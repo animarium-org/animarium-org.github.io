@@ -180,6 +180,24 @@ try {
       assert.equal(await run(`const b=document.querySelector('[data-contents-toggle]'); if (!b) return true; const before=b.getAttribute('aria-expanded'); b.click(); const changed=b.getAttribute('aria-expanded') !== before; b.click(); return changed;`), true);
       assert.equal(await run(`const c=document.querySelector('[data-navigation-visibility]'); c.checked=false; c.dispatchEvent(new Event('change')); const hidden=getComputedStyle(document.querySelector('[data-context-nav]')).display === 'none'; c.checked=true; c.dispatchEvent(new Event('change')); return hidden;`), true);
     }
+    if (contract.Routes.some(route => route.Path === "/references/")) {
+      await navigate(`${origin}/edition/references/`);
+      for (const width of [1440, 390]) {
+        await viewport(width, width === 390);
+        const failures = await run(`
+          const rows = [...document.querySelectorAll('.reference-list > li')];
+          if (!rows.length) return ['empty bibliography'];
+          return rows.filter(row => {
+            const [label, body] = row.children;
+            if (row.children.length !== 2 || !label.matches('.reference-label') || !body.matches('.reference-body')) return true;
+            if ([...row.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())) return true;
+            const a = label.getBoundingClientRect(), b = body.getBoundingClientRect();
+            return matchMedia('(max-width: 620px)').matches ? a.bottom > b.top + 1 : a.right > b.left + 1;
+          }).map(row => row.id);`);
+        assert.deepEqual(failures, [], `Misaligned bibliography entries in ${contract.WorkId} at ${width}px`);
+      }
+      await viewport(1440);
+    }
     const readingModelFile = path.join(edition, "_meta/reading-navigation.json");
     if (fs.existsSync(readingModelFile)) {
       const model = JSON.parse(fs.readFileSync(readingModelFile, "utf8"));
