@@ -87,7 +87,7 @@ function renderTagPage(tag, target) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tag ${tag}</title>
+  <title>Tag ${tag} · Animarium</title>
   ${redirect}
 </head>
 <body>

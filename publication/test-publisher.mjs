@@ -123,6 +123,7 @@ try {
   assert.throws(() => publishWork(configPath, { websiteRoot: root, checkOnly: true }), /Reader asset differs/);
   installReaderShell(candidateRoot, "_assets/reader");
   const currentTag = path.join(root, "tag", "0002", "index.html");
+  assert.match(fs.readFileSync(currentTag, "utf8"), /<title>Tag 0002 · Animarium<\/title>/);
   fs.writeFileSync(currentTag, "stale redirect");
   assert.throws(() => publishWork(configPath, { websiteRoot: root, checkOnly: true }), /Missing or stale page for tag 0002/);
   manageEntryTags(root);
@@ -185,6 +186,7 @@ try {
   assert.match(fs.readFileSync(path.join(root, "tag", "0001", "index.html"), "utf8"), /href="\/notes\/test-notes\/entry\/current\/"/);
   const tombstone = fs.readFileSync(path.join(root, "notes", "test-notes", "entry", "retired", "index.html"), "utf8");
   assert.match(tombstone, /Page retired/);
+  assert.match(tombstone, /<title>Page retired · test-notes · Animarium<\/title>/);
   assert.match(tombstone, /id="result:Retired"/);
 
   writeCandidate({ includeRetiredRoute: false, includeOldFragment: false, pdfContents: "PDF version 2" });

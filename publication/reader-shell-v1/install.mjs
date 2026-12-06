@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const inputs = ["components.mjs", "install.mjs", "reader.js", "reading-navigation.mjs", "style.css", "../latex-web-v1/html-prose.mjs"];
+const inputs = ["components.mjs", "install.mjs", "reader.js", "reading-navigation.mjs", "titles.mjs", "style.css", "../latex-web-v1/html-prose.mjs"];
 const hash = (value) => crypto.createHash("sha256").update(value).digest("hex");
 
 export function readerRevision() {

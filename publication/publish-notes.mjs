@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { installRelatedResult } from "./related-results.mjs";
 import { installEntryLinks, loadPublicationTags } from "./entry-tags.mjs";
 import { validateReaderShell } from "./reader-shell-v1/install.mjs";
+import { workTitles } from "./reader-shell-v1/titles.mjs";
 import { withSiteFooter } from "./site-footer.mjs";
 
 const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -446,7 +447,7 @@ function renderRouteRetirement(route, contract, publicBase) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <link rel="canonical" href="${escapeHtml(canonical)}">
-  <title>${title}</title>
+  <title>${title} · ${escapeHtml(workTitles[contract.WorkId] ?? contract.WorkId)} · Animarium</title>
   ${retirementStyles()}
   ${redirectScript}
 </head>

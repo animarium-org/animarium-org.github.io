@@ -103,3 +103,4 @@ try {
   assert.equal(fs.readFileSync(page, "utf8"), once, "Refreshing navigation must be idempotent.");
 } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
 console.log("Validated reader-shell-v1 components, style, installation, and revision contract.");
+import './test-titles.mjs';
