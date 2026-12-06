@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { normalizeTexQuotes } from "../latex-web-v1/html-prose.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { installReaderShell, readerRevision } from "./install.mjs";
@@ -100,7 +101,7 @@ export function refreshReaderAssets(outputRoot) {
       const file = path.join(directory, entry.name);
       if (entry.isDirectory()) visit(file);
       else if (entry.name === "index.html") {
-        const html = fs.readFileSync(file, "utf8");
+        const html = normalizeTexQuotes(fs.readFileSync(file, "utf8"));
         if (html.includes("data-notes-reader=")) fs.writeFileSync(file, html.replace(/data-reader-revision="[^"]+"/g, `data-reader-revision="${revision}"`));
       }
     }

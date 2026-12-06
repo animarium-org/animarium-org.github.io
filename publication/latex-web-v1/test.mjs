@@ -30,3 +30,4 @@ const restored=restoreTabularHtml('<p><span class="source-table-start" data-colu
 assert.equal(restored,'<table class="source-data-table"><thead><tr><th scope="col">A</th><th scope="col"><em>B</em></th></tr></thead><tbody></tbody></table>');
 assert.equal(restoreTabularHtml('<span class="source-table-start" data-columns="1"></span><span data-column="0" class="source-table-cell" data-row="0"></span>A<span class="source-table-cell-end"></span><span class="source-table-end"></span>'),'<table class="source-data-table"><thead><tr><th scope="col">A</th></tr></thead><tbody></tbody></table>');
 console.log('Validated prose-table conversion with nested TeX groups and HTML entities.');
+import './test-html-prose.mjs';
