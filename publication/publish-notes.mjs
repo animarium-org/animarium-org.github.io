@@ -7,6 +7,7 @@ import { installEntryLinks, loadPublicationTags } from "./entry-tags.mjs";
 import { validateReaderShell } from "./reader-shell-v1/install.mjs";
 import { workTitles } from "./reader-shell-v1/titles.mjs";
 import { withSiteFooter } from "./site-footer.mjs";
+import { discoveryFiles, renderDiscovery, installDiscovery } from "./discovery.mjs";
 
 const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
 const defaultWebsiteRoot = path.resolve(moduleDirectory, "..");
@@ -143,6 +144,8 @@ function validateLocalReferences(root, publicBase) {
       if (/^(?:https?:|mailto:|tel:|data:|javascript:)/i.test(reference)) continue;
       const [rawPath, rawFragment = ""] = reference.split("#", 2);
       const withoutQuery = rawPath.split("?", 1)[0];
+      // These generated site-root files are valid before their first install.
+      if (discoveryFiles.some(name => withoutQuery === `/${name}`)) continue;
       if (withoutQuery.startsWith("/") && !withoutQuery.startsWith(publicBase)) continue;
       const decodedPath = decodeURIComponent(withoutQuery);
       let target;
@@ -264,6 +267,7 @@ function candidateLedgerRoute(route, publicBase) {
     Path: fullRoute(publicBase, route.Path),
     Kind: route.Kind,
     Status: route.Kind === "alias" ? "redirect" : "live",
+    ...(route.LastModified || route.Lastmod ? { LastModified: route.LastModified ?? route.Lastmod } : {}),
     ...(route.Kind === "alias" ? { Target: fullRoute(publicBase, route.Target) } : {}),
     Fragments: [...route.FragmentsById.values()].map((fragment) => ({
       Id: fragment.Id,
@@ -708,6 +712,7 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
     ledger.PublishedBundleSha256 = directoryHash(stageRoot);
     ledger.PublishedPdfSha256 = fileHash(stagedPdf);
     writeJson(stagedLock, ledger);
+    const discovery = renderDiscovery(root, { ledger, directory: stageRoot });
     if (checkOnly) {
       fs.rmSync(stageRoot, { recursive: true, force: true });
       fs.rmSync(stagedPdf, { force: true });
@@ -716,6 +721,7 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
       return ledger;
     }
     replacePublication(root, stageRoot, publicRoot, stagedPdf, publicPdf, stagedLock, lockPath);
+    installDiscovery(root, discovery);
     console.log(`Published ${config.WorkId} to ${publicBase} with ${ledger.Routes.length} locked routes.`);
     return ledger;
   } catch (error) {

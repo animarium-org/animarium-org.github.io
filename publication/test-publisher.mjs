@@ -28,8 +28,8 @@ function writeCandidate({ includeRetiredRoute = true, includeOldFragment = true,
   fs.rmSync(candidateRoot, { recursive: true, force: true });
   fs.mkdirSync(candidateRoot, { recursive: true });
   fs.writeFileSync(candidatePdf, pdfContents, "utf8");
-  writePage("/", [], ["entry/current/", "book.pdf"]);
-  const routes = [{ Path: "/", Kind: "work", Fragments: [] }];
+  writePage("/", [], ["entry/current/", "book.pdf", "/sitemap.xml", "/robots.txt"]);
+  const routes = [{ Path: "/", Kind: "work", LastModified: "2026-12-01", Fragments: [] }];
   if (includeRetiredRoute) {
     writePage("/entry/retired/", ["result:Retired"]);
     routes.push({
@@ -127,7 +127,13 @@ try {
   fs.writeFileSync(currentTag, "stale redirect");
   assert.throws(() => publishWork(configPath, { websiteRoot: root, checkOnly: true }), /Missing or stale page for tag 0002/);
   manageEntryTags(root);
+  publishWork(configPath, { websiteRoot: root, checkOnly: true });
+  assert.ok(!fs.existsSync(path.join(root, 'sitemap.xml')), 'Preflight must not install a sitemap.');
+  assert.ok(!fs.existsSync(path.join(root, 'robots.txt')), 'Preflight must not install robots.txt.');
   publishWork(configPath, { websiteRoot: root });
+  assert.ok(fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8').includes('<urlset'));
+  assert.ok(fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8').includes('<lastmod>2026-12-01</lastmod>'));
+  assert.equal(fs.readFileSync(path.join(root, 'robots.txt'), 'utf8'), 'User-agent: *\nAllow: /\nSitemap: https://animarium.org/sitemap.xml\n');
   fs.unlinkSync(path.join(root, "historical-lock.json"));
   assert.deepEqual(manageEntryTags(root, { check: true }), { total: 2, added: 0 });
   assert.match(fs.readFileSync(currentTag, "utf8"), /href="\/notes\/test-notes\/entry\/current\/"/);
@@ -244,7 +250,9 @@ try {
     ["0004", "/notes/other-notes/entry/first/"],
   ];
   assert.deepEqual(JSON.parse(fs.readFileSync(registryPath, "utf8")).Tags, expectedTags);
+  const discoveryBefore = ['sitemap.xml', 'robots.txt'].map(name => fs.readFileSync(path.join(root, name), 'utf8'));
   publishWork(configPath, { websiteRoot: root, checkOnly: true });
+  assert.deepEqual(['sitemap.xml', 'robots.txt'].map(name => fs.readFileSync(path.join(root, name), 'utf8')), discoveryBefore);
 
   writePage("/entry/overflow/", []);
   contract.Routes.push({ Path: "/entry/overflow/", Kind: "entry", Fragments: [] });
@@ -259,3 +267,4 @@ try {
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }
+import './test-discovery.mjs';
