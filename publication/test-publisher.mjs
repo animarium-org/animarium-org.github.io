@@ -289,6 +289,21 @@ try {
   fs.writeFileSync(publicPdf, "stray PDF", "utf8");
   publishWork(configPath, { websiteRoot: root, checkOnly: true });
   assert.ok(!fs.existsSync(publicPdf), "Recovery removes a PDF that an external-PDF lock does not record.");
+
+  // The publication date replaces the build date on the work's pages and on
+  // the collection home page entry for this work only.
+  const currentPagePath = path.join(candidateRoot, "entry", "current", "index.html");
+  fs.writeFileSync(currentPagePath, fs.readFileSync(currentPagePath, "utf8").replace("</body>", "<p>Updated <time data-edition-updated datetime=\"2000-01-01\">1 January 2000</time></p></body>"), "utf8");
+  fs.writeFileSync(path.join(root, "index.html"), '<p><time data-edition-updated="test-notes">old</time> <time data-edition-updated="other-notes">other</time></p>\n', "utf8");
+  publishWork(configPath, { websiteRoot: root, publishedOn: new Date(2026, 11, 12, 9, 0) });
+  assert.match(fs.readFileSync(path.join(root, "notes", "test-notes", "entry", "current", "index.html"), "utf8"), /<time data-edition-updated datetime="2026-12-12">12 December 2026<\/time>/);
+  assert.equal(fs.readFileSync(path.join(root, "index.html"), "utf8"), '<p><time data-edition-updated="test-notes" datetime="2026-12-12">12 December 2026</time> <time data-edition-updated="other-notes">other</time></p>\n');
+
+  // Converting line endings, as core.autocrlf does on checkout, keeps the lock valid.
+  const lockedPage = path.join(root, "notes", "test-notes", "entry", "current", "index.html");
+  fs.writeFileSync(lockedPage, fs.readFileSync(lockedPage, "utf8").replaceAll("\n", "\r\n"), "utf8");
+  publishWork(configPath, { websiteRoot: root, checkOnly: true });
+  assert.match(fs.readFileSync(lockedPage, "utf8"), /\r\n/, "A matching CRLF checkout must not be rolled back.");
   console.log("Notes-publication regression tests passed.");
 } finally {
   fs.rmSync(root, { recursive: true, force: true });

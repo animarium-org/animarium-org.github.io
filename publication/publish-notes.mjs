@@ -104,7 +104,15 @@ function contractHash(contract) {
   return crypto.createHash("sha256").update(`${JSON.stringify(contract, null, 2)}\n`).digest("hex");
 }
 
-function directoryHash(root) {
+// Line endings are normalized for text files, so that a checkout with
+// core.autocrlf (or any other machine) reproduces the recorded hashes.
+function normalizedContent(file) {
+  const data = fs.readFileSync(file);
+  if (data.includes(0) || !data.includes(13)) return data;
+  return Buffer.from(data.toString("latin1").replaceAll("\r\n", "\n"), "latin1");
+}
+
+export function directoryHash(root) {
   const files = fs.readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)).replaceAll(path.sep, "/"))
@@ -113,7 +121,7 @@ function directoryHash(root) {
   for (const relative of files) {
     hash.update(relative);
     hash.update("\0");
-    hash.update(fs.readFileSync(path.join(root, ...relative.split("/"))));
+    hash.update(normalizedContent(path.join(root, ...relative.split("/"))));
     hash.update("\0");
   }
   return hash.digest("hex");
@@ -521,6 +529,45 @@ function validateLedgerFiles(stageRoot, ledger, publicBase) {
   validateLocalReferences(stageRoot, publicBase);
 }
 
+// A page marks where the date of its last publication goes with
+// <time data-edition-updated>; the build fills in its build date and the
+// publisher replaces it with the publication date. The collection home page
+// names the work, as in <time data-edition-updated="work-id">.
+const editionDatePattern = /<time\b[^>]*\bdata-edition-updated(?:=(["'])([^"']*)\1)?[^>]*>[\s\S]*?<\/time>/g;
+
+function localIsoDate(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+export function stampEditionDates(html, workId, date, { requireWorkId = false } = {}) {
+  const iso = localIsoDate(date);
+  const label = date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  let count = 0;
+  const updated = html.replace(editionDatePattern, (element, _quote, value) => {
+    if (requireWorkId ? value !== workId : value !== undefined && value !== "" && value !== workId) return element;
+    count += 1;
+    const name = value ? `="${value}"` : "";
+    return `<time data-edition-updated${name} datetime="${iso}">${label}</time>`;
+  });
+  return { html: updated, count };
+}
+
+function stampStagedEditionDates(root, workId, date) {
+  for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".html")) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    const { html, count } = stampEditionDates(fs.readFileSync(file, "utf8"), workId, date);
+    if (count) fs.writeFileSync(file, html, "utf8");
+  }
+}
+
+function stampHomeEditionDate(root, workId, date) {
+  const home = path.join(root, "index.html");
+  if (!fs.existsSync(home)) return;
+  const { html, count } = stampEditionDates(fs.readFileSync(home, "utf8"), workId, date, { requireWorkId: true });
+  if (count) fs.writeFileSync(home, html, "utf8");
+}
+
 function removeManagedPath(target) {
   if (fs.existsSync(target)) fs.rmSync(target, { recursive: true, force: true });
 }
@@ -662,7 +709,7 @@ function replacePublication(websiteRoot, stageRoot, publicRoot, stagedPdf, publi
   }
 }
 
-export function publishWork(configPath, { checkOnly = false, websiteRoot = defaultWebsiteRoot } = {}) {
+export function publishWork(configPath, { checkOnly = false, websiteRoot = defaultWebsiteRoot, publishedOn = new Date() } = {}) {
   const root = path.resolve(websiteRoot);
   const config = readJson(path.resolve(configPath), "publication configuration");
   if (config.SchemaVersion !== 1) throw new Error("The publication configuration has an unsupported schema version.");
@@ -729,6 +776,7 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
     }
     materializeRetirements(stageRoot, ledger, currentRoutes, contract, publicBase);
     installSiteFooters(stageRoot);
+    stampStagedEditionDates(stageRoot, config.WorkId, publishedOn);
     if (entryTags?.length) installEntryLinks(stageRoot, contract.CanonicalBase, entryTags);
     for (const note of config.RelatedResults ?? []) installRelatedResult(root, stageRoot, contract, note);
     validateLedgerFiles(stageRoot, ledger, publicBase);
@@ -745,6 +793,7 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
     }
     replacePublication(root, stageRoot, publicRoot, stagedPdf, publicPdf, stagedLock, lockPath);
     installDiscovery(root, discovery);
+    stampHomeEditionDate(root, config.WorkId, publishedOn);
     console.log(`Published ${config.WorkId} to ${publicBase} with ${ledger.Routes.length} locked routes.`);
     return ledger;
   } catch (error) {

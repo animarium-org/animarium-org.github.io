@@ -35,6 +35,14 @@ A work whose PDF is hosted elsewhere sets `ExternalPdfUrl` in place of
 `/<work-id>.pdf`, and an earlier PDF there is removed. Synthetic Category
 Theory links to its Google Drive copy this way.
 
+The publisher writes the publication date into every `<time data-edition-updated>`
+element of the edition, replacing the build date the converter put there, and
+into the element `<time data-edition-updated="<work-id>">` on the home page.
+Readers compare it with the PDF to see whether the web edition is behind.
+
+Bundle hashes in the locks ignore line endings, so a checkout with
+`core.autocrlf` still matches its lock.
+
 The cumulative ledger in `locks/` records chapter, section, entry, and alias
 addresses and their promised LaTeX and proof anchors. The SHT+HA and Topos
 ledgers include the address history from the personal site. For a first
