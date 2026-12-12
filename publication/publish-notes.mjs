@@ -164,7 +164,9 @@ function validateLocalReferences(root, publicBase) {
   }
 }
 
-function canonicalizeEmbeddedPdf(root, embeddedPdf, canonicalPdfHref) {
+// With an external PDF address the local #page or ?query suffixes cannot be
+// carried over, so every embedded link goes to the address itself.
+function canonicalizeEmbeddedPdf(root, embeddedPdf, canonicalPdfHref, { external = false } = {}) {
   if (embeddedPdf === undefined) return;
   if (typeof embeddedPdf !== "string" || !embeddedPdf || path.isAbsolute(embeddedPdf)) {
     throw new Error("EmbeddedPdf must be a nonempty relative path inside the candidate bundle.");
@@ -189,7 +191,8 @@ function canonicalizeEmbeddedPdf(root, embeddedPdf, canonicalPdfHref) {
       html = html.replace(new RegExp(`\\bhref=${quote}([^${quote}]+)${quote}`, "g"), (attribute, href) => {
         if (href !== relativePdfHref && !href.startsWith(`${relativePdfHref}#`) && !href.startsWith(`${relativePdfHref}?`)) return attribute;
         replacements += 1;
-        return `href=${quote}${canonicalPdfHref}${href.slice(relativePdfHref.length)}${quote}`;
+        const target = external ? canonicalPdfHref : `${canonicalPdfHref}${href.slice(relativePdfHref.length)}`;
+        return `href=${quote}${target.replaceAll("&", "&amp;")}${quote}`;
       });
     }
     fs.writeFileSync(htmlPath, html, "utf8");
@@ -522,10 +525,16 @@ function removeManagedPath(target) {
   if (fs.existsSync(target)) fs.rmSync(target, { recursive: true, force: true });
 }
 
+// A lock with ExternalPdfUrl records a publication whose PDF lives elsewhere:
+// it matches only when no PDF is installed at the sibling path.
 function publicationMatchesLock(siteRoot, pdfPath, lockPath) {
-  if (!fs.existsSync(siteRoot) || !fs.existsSync(pdfPath) || !fs.existsSync(lockPath)) return false;
-  if (!fs.statSync(siteRoot).isDirectory() || !fs.statSync(pdfPath).isFile()) return false;
+  if (!fs.existsSync(siteRoot) || !fs.existsSync(lockPath) || !fs.statSync(siteRoot).isDirectory()) return false;
   const lock = readJson(lockPath, "transaction lockfile");
+  if (typeof lock.ExternalPdfUrl === "string") {
+    if (fs.existsSync(pdfPath)) return false;
+    return typeof lock.PublishedBundleSha256 === "string" && directoryHash(siteRoot) === lock.PublishedBundleSha256;
+  }
+  if (!fs.existsSync(pdfPath) || !fs.statSync(pdfPath).isFile()) return false;
   if (typeof lock.PublishedBundleSha256 !== "string" || directoryHash(siteRoot) !== lock.PublishedBundleSha256) return false;
   if (typeof lock.PublishedPdfSha256 !== "string") return true;
   return fileHash(pdfPath) === lock.PublishedPdfSha256;
@@ -538,7 +547,7 @@ function restorePublicationPair(publicRoot, publicPdf, siteCandidate, pdfCandida
   }
   if (pdfCandidate !== publicPdf) {
     removeManagedPath(publicPdf);
-    fs.renameSync(pdfCandidate, publicPdf);
+    if (fs.existsSync(pdfCandidate)) fs.renameSync(pdfCandidate, publicPdf);
   }
 }
 
@@ -625,8 +634,10 @@ function replacePublication(websiteRoot, stageRoot, publicRoot, stagedPdf, publi
       fs.renameSync(publicPdf, previousPdf);
       previousPdfExists = true;
     }
-    fs.renameSync(stagedPdf, publicPdf);
-    stagedPdfInstalled = true;
+    if (fs.existsSync(stagedPdf)) {
+      fs.renameSync(stagedPdf, publicPdf);
+      stagedPdfInstalled = true;
+    }
     if (fs.existsSync(lockPath)) {
       fs.renameSync(lockPath, previousLock);
       previousLockExists = true;
@@ -658,8 +669,17 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
   const publicBase = normalizePublicBase(config.PublicBase);
   if (config.WorkId !== publicBase.split("/").filter(Boolean).at(-1)) throw new Error("The work ID must equal the final segment of the public base.");
   if (config.PublicDirectory.replaceAll("\\", "/") !== publicBase.slice(1, -1)) throw new Error("PublicDirectory must be the repository path represented by PublicBase.");
-  if (typeof config.SourcePdf !== "string" || typeof config.PublicPdf !== "string") {
-    throw new Error("The publication configuration must define SourcePdf and PublicPdf.");
+  // ExternalPdfUrl publishes the PDF elsewhere: PDF links point there, nothing
+  // is installed at PublicPdf, and an earlier PDF at that path is removed.
+  const externalPdfUrl = config.ExternalPdfUrl;
+  if (externalPdfUrl !== undefined) {
+    if (typeof externalPdfUrl !== "string" || !/^https:\/\/[^\s"'<>]+$/.test(externalPdfUrl)) {
+      throw new Error("ExternalPdfUrl must be an https address.");
+    }
+    if (config.SourcePdf !== undefined) throw new Error("Give either SourcePdf or ExternalPdfUrl, not both.");
+  }
+  if ((externalPdfUrl === undefined && typeof config.SourcePdf !== "string") || typeof config.PublicPdf !== "string") {
+    throw new Error("The publication configuration must define SourcePdf (or ExternalPdfUrl) and PublicPdf.");
   }
   if (config.PublicPdf.replaceAll("\\", "/") !== `${publicBase.slice(1, -1)}.pdf`) {
     throw new Error("PublicPdf must be the sibling PDF path represented by PublicBase.");
@@ -667,8 +687,8 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
 
   const sourceRoot = path.resolve(root, config.SourceBundle);
   if (!fs.existsSync(sourceRoot)) throw new Error(`The candidate bundle does not exist: ${sourceRoot}`);
-  const sourcePdf = path.resolve(root, config.SourcePdf);
-  if (!fs.existsSync(sourcePdf) || !fs.statSync(sourcePdf).isFile()) throw new Error(`The candidate PDF does not exist: ${sourcePdf}`);
+  const sourcePdf = externalPdfUrl === undefined ? path.resolve(root, config.SourcePdf) : null;
+  if (sourcePdf && (!fs.existsSync(sourcePdf) || !fs.statSync(sourcePdf).isFile())) throw new Error(`The candidate PDF does not exist: ${sourcePdf}`);
   const publicRoot = assertManagedPath(root, path.resolve(root, config.PublicDirectory), "public site directory");
   const publicPdf = assertManagedPath(root, path.resolve(root, config.PublicPdf), "public PDF");
   const publicPdfHref = `/${config.PublicPdf.replaceAll("\\", "/")}`;
@@ -692,7 +712,8 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
   const ledger = buildLedger(contract, currentRoutes, previous, retirements, publicBase);
   const entryTags = config.EntryTags === true ? loadPublicationTags(root, publicBase, currentRoutes.values()) : null;
   ledger.SourceBundleSha256 = directoryHash(sourceRoot);
-  ledger.SourcePdfSha256 = fileHash(sourcePdf);
+  if (sourcePdf) ledger.SourcePdfSha256 = fileHash(sourcePdf);
+  else ledger.ExternalPdfUrl = externalPdfUrl;
 
   const stageRoot = assertManagedPath(root, `${publicRoot}.__staging__`, "staged site directory");
   const stagedPdf = assertManagedPath(root, `${publicPdf}.__staging__`, "staged PDF");
@@ -701,16 +722,18 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
   try {
     fs.mkdirSync(path.dirname(stageRoot), { recursive: true });
     fs.cpSync(sourceRoot, stageRoot, { recursive: true, errorOnExist: true });
-    canonicalizeEmbeddedPdf(stageRoot, config.EmbeddedPdf, publicPdfHref);
-    fs.mkdirSync(path.dirname(stagedPdf), { recursive: true });
-    fs.copyFileSync(sourcePdf, stagedPdf);
+    canonicalizeEmbeddedPdf(stageRoot, config.EmbeddedPdf, externalPdfUrl ?? publicPdfHref, { external: Boolean(externalPdfUrl) });
+    if (sourcePdf) {
+      fs.mkdirSync(path.dirname(stagedPdf), { recursive: true });
+      fs.copyFileSync(sourcePdf, stagedPdf);
+    }
     materializeRetirements(stageRoot, ledger, currentRoutes, contract, publicBase);
     installSiteFooters(stageRoot);
     if (entryTags?.length) installEntryLinks(stageRoot, contract.CanonicalBase, entryTags);
     for (const note of config.RelatedResults ?? []) installRelatedResult(root, stageRoot, contract, note);
     validateLedgerFiles(stageRoot, ledger, publicBase);
     ledger.PublishedBundleSha256 = directoryHash(stageRoot);
-    ledger.PublishedPdfSha256 = fileHash(stagedPdf);
+    if (sourcePdf) ledger.PublishedPdfSha256 = fileHash(stagedPdf);
     writeJson(stagedLock, ledger);
     const discovery = renderDiscovery(root, { ledger, directory: stageRoot });
     if (checkOnly) {

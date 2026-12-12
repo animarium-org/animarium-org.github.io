@@ -30,6 +30,11 @@ Each work lives at `/<work-id>/`, with its PDF at `/<work-id>.pdf`. Its
 configuration in `works/` gives the sibling source paths. During publication
 links to a configured embedded PDF are rewritten to the sibling PDF.
 
+A work whose PDF is hosted elsewhere sets `ExternalPdfUrl` in place of
+`SourcePdf`. Its PDF links then point to that address, nothing is installed at
+`/<work-id>.pdf`, and an earlier PDF there is removed. Synthetic Category
+Theory links to its Google Drive copy this way.
+
 The cumulative ledger in `locks/` records chapter, section, entry, and alias
 addresses and their promised LaTeX and proof anchors. The SHT+HA and Topos
 ledgers include the address history from the personal site. For a first

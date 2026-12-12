@@ -263,6 +263,32 @@ try {
     ...expectedTags,
     ["0005", "/notes/test-notes/entry/overflow/"],
   ]);
+
+  // Moving the PDF to an external address removes the installed copy.
+  const externalPdfUrl = "https://example.test/file/view?usp=link&x=1";
+  const externalConfig = JSON.parse(fs.readFileSync(configPath, "utf8"));
+  writeJson(configPath, { ...externalConfig, ExternalPdfUrl: externalPdfUrl });
+  assert.throws(() => publishWork(configPath, { websiteRoot: root, checkOnly: true }), /either SourcePdf or ExternalPdfUrl/);
+  delete externalConfig.SourcePdf;
+  writeJson(configPath, { ...externalConfig, ExternalPdfUrl: "http://example.test/book.pdf" });
+  assert.throws(() => publishWork(configPath, { websiteRoot: root, checkOnly: true }), /ExternalPdfUrl must be an https address/);
+  writeJson(configPath, { ...externalConfig, ExternalPdfUrl: externalPdfUrl });
+  fs.rmSync(candidatePdf);
+  fs.writeFileSync(candidatePdf, "embedded placeholder", "utf8");
+  publishWork(configPath, { websiteRoot: root });
+  assert.ok(!fs.existsSync(publicPdf));
+  assert.ok(!fs.existsSync(previousPdf));
+  const externalPage = fs.readFileSync(path.join(root, "notes", "test-notes", "entry", "current", "index.html"), "utf8");
+  assert.equal(externalPage.match(/href='https:\/\/example\.test\/file\/view\?usp=link&amp;x=1'/g).length, 3);
+  assert.doesNotMatch(externalPage, /test-notes\.pdf/);
+  const externalLedger = JSON.parse(fs.readFileSync(path.join(root, "publication", "locks", "test-notes.json"), "utf8"));
+  assert.equal(externalLedger.ExternalPdfUrl, externalPdfUrl);
+  assert.equal(externalLedger.SourcePdfSha256, undefined);
+  assert.equal(externalLedger.PublishedPdfSha256, undefined);
+  publishWork(configPath, { websiteRoot: root });
+  fs.writeFileSync(publicPdf, "stray PDF", "utf8");
+  publishWork(configPath, { websiteRoot: root, checkOnly: true });
+  assert.ok(!fs.existsSync(publicPdf), "Recovery removes a PDF that an external-PDF lock does not record.");
   console.log("Notes-publication regression tests passed.");
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
