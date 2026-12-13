@@ -1,0 +1,311 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS04_TrianglePresentations.TriangleBoundaries
+
+/-! Reading a represented triangle boundary preserves its three literal edges
+and the full vertex matching squares.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle.Boundary
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Triangle.Unit
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.PointEvaluation
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square
+open SCT.Ident.Coherence.Boundaries SCT.Ident.EndpointTransport
+open SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P T : CAT Γ}
+
+/-- The source coordinate is first read from the first short edge to the long
+edge. Swapping this cone gives the usual source corner orientation. -/
+def sourceCoordinate (s : Cone (outerEndpoints T) (arrowEndpoints T) P) :
+    Cone (ev₀ (C := T)) ev₀ P where
+  left := pullback₁ ◦ s.left
+  right := s.right
+  «match» := changeEndpoints
+    (comp_assoc s.left pullback₁ ev₀ ∙ project_pair₁ (ev₀ ◦ (pullback₁ : MAP (Composable T) (Ar T))) (ev₁ ◦ pullback₂) s.left)
+    (project_pair₁ ev₀ ev₁ s.right) (pr₁ ◁ s.match)
+
+def targetCoordinate (s : Cone (outerEndpoints T) (arrowEndpoints T) P) :
+    Cone (ev₁ (C := T)) ev₁ P where
+  left := pullback₂ ◦ s.left
+  right := s.right
+  «match» := changeEndpoints
+    (comp_assoc s.left pullback₂ ev₁ ∙ project_pair₂ (ev₀ ◦ (pullback₁ : MAP (Composable T) (Ar T))) (ev₁ ◦ pullback₂) s.left)
+    (project_pair₂ ev₀ ev₁ s.right) (pr₂ ◁ s.match)
+
+def sourceCoordinateCompare {s t : Cone (outerEndpoints T) (arrowEndpoints T) P}
+    (given : ConeIdentification₁ s t) :
+    ConeIdentification₁ (sourceCoordinate s) (sourceCoordinate t) where
+  left := pullback₁ ◁ given.left
+  right := given.right
+  compatible := transport_square _ _ _ _ _ _ _ _ _ _
+    (paste_square₂ (Single.restrict_change_square pr₁ (outerEndpoints T) _
+      (pair_β₁ _ _) given.left) (Single.postWhisker_comp given.left pullback₁ ev₀))
+    (Single.restrict_change_square pr₁ (arrowEndpoints T) ev₀ (pair_β₁ ev₀ ev₁) given.right)
+    (post_square₂ pr₁ given.compatible)
+
+def targetCoordinateCompare {s t : Cone (outerEndpoints T) (arrowEndpoints T) P}
+    (given : ConeIdentification₁ s t) :
+    ConeIdentification₁ (targetCoordinate s) (targetCoordinate t) where
+  left := pullback₂ ◁ given.left
+  right := given.right
+  compatible := transport_square _ _ _ _ _ _ _ _ _ _
+    (paste_square₂ (Single.restrict_change_square pr₂ (outerEndpoints T) _
+      (pair_β₂ _ _) given.left) (Single.postWhisker_comp given.left pullback₂ ev₁))
+    (Single.restrict_change_square pr₂ (arrowEndpoints T) ev₁ (pair_β₂ ev₀ ev₁) given.right)
+    (post_square₂ pr₂ given.compatible)
+
+/-- A coordinate calculation with an associated short edge normalizes to the
+native corner followed by that short edge's comparison. -/
+private def normalizeRoute {a b c d e f : MAP P T}
+    (raw : a =₁ b) (left : a =₁ c) (right : b =₁ f)
+    (associate : c =₁ d) (edge : d =₁ e) (corner : e =₁ f)
+    (calculation : SquareCell₂ raw (corner ∙ (edge ∙ associate)) left right) :
+    changeEndpoints (associate ∙ left) right raw =₂ (corner ∙ edge) :=
+  square_to_changeEndpoints _ _ _ _ (by
+    calc
+      _ =₂ (corner ∙ (edge ∙ associate)) ∙ left := by exact calculation
+      _ =₂ ((corner ∙ edge) ∙ associate) ∙ left := by
+        exact comp₂_cong ((comp₂_assoc corner edge associate) ⁻¹) (id₂ left)
+      _ =₂ _ := by exact comp₂_assoc (corner ∙ edge) associate left)
+def nativeSourceMatching : (sourceCoordinate (native T)).match =₂
+    ((Corner.evaluate (C := T) triangle_source).match ⁻¹ ∙
+      (ev₀ ◁ (short_edges_image T).left)) :=
+  normalizeRoute _ _ _ _ _ _ (sourceMatchingImage T)
+
+def nativeTargetMatching : (targetCoordinate (native T)).match =₂
+    ((Corner.evaluate (C := T) triangle_target).match ∙
+      (ev₁ ◁ (short_edges_image T).right)) :=
+  normalizeRoute _ _ _ _ _ _ (targetMatchingImage T)
+
+/-- Full source and target corner images use the same short-edge comparisons
+as the middle matching. -/
+def nativeSourceImage : ConeIdentification₁ (sourceCoordinate (native T))
+    (cone_swap (Corner.evaluate (C := T) triangle_source)) where
+  left := (short_edges_image T).left
+  right := id₂ edge₁
+  compatible := by
+    calc
+      _ =₂ (sourceCoordinate (native T)).match := by exact nativeSourceMatching ⁻¹
+      _ =₂ id₂ _ ∙ (sourceCoordinate (native T)).match := by exact (Single.comp₂_unitL _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong ((postWhisker_id₂ ev₀ edge₁) ⁻¹) (id₂ _)
+
+def nativeTargetImage : ConeIdentification₁ (targetCoordinate (native T))
+    (Corner.evaluate (C := T) triangle_target) where
+  left := (short_edges_image T).right
+  right := id₂ edge₁
+  compatible := by
+    calc
+      _ =₂ (targetCoordinate (native T)).match := by exact nativeTargetMatching ⁻¹
+      _ =₂ id₂ _ ∙ (targetCoordinate (native T)).match := by exact (Single.comp₂_unitL _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong ((postWhisker_id₂ ev₁ edge₁) ⁻¹) (id₂ _)
+
+def sourceImage : ConeIdentification₁
+    (cone_swap (sourceCoordinate
+      (cone_restrict (map T) (pullback_cone (outerEndpoints T) (arrowEndpoints T)))))
+    (Corner.evaluate (C := T) triangle_source) :=
+  cone_compose (cone_swap_twice _)
+    (cone_swap_identification (cone_compose nativeSourceImage (sourceCoordinateCompare (image T))))
+
+def targetImage : ConeIdentification₁
+    (targetCoordinate
+      (cone_restrict (map T) (pullback_cone (outerEndpoints T) (arrowEndpoints T))))
+    (Corner.evaluate (C := T) triangle_target) :=
+  cone_compose nativeTargetImage (targetCoordinateCompare (image T))
+
+end SCT.Triangle.Boundary
+
+
+namespace SCT.Triangle.Boundary
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square
+open SCT.Ident.Coherence.Boundaries SCT.Ident.EndpointTransport
+open SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.Triangle.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q T : CAT Γ}
+
+/-- Reading the source coordinate commutes with parameter restriction, keeping
+its literal long edge and the associator on its short edge. -/
+def sourceCoordinateRestrict (r : MAP Q P)
+    (s : Cone (outerEndpoints T) (arrowEndpoints T) P) :
+    ConeIdentification₁ (sourceCoordinate (cone_restrict r s))
+      (cone_restrict r (sourceCoordinate s)) := by
+  let leftLeg := (comp_assoc r s.left (pullback₁ : MAP (Composable T) (Ar T))) ⁻¹
+  let leftAssoc := comp_assoc r ((sourceCoordinate s).left) ev₀
+  let rightAssoc := comp_assoc r s.right ev₀
+  let leftChange := leftAssoc ⁻¹ ∙ (ev₀ ◁ leftLeg)
+  let leftNormal := comp_assoc s.left pullback₁ ev₀ ∙ project_pair₁ (ev₀ ◦ (pullback₁ : MAP (Composable T) (Ar T))) (ev₁ ◦ pullback₂) s.left
+  let rightNormal := project_pair₁ ev₀ ev₁ s.right
+  let nextLeft := comp_assoc (s.left ◦ r) pullback₁ ev₀ ∙ project_pair₁ (ev₀ ◦ (pullback₁ : MAP (Composable T) (Ar T))) (ev₁ ◦ pullback₂) (s.left ◦ r)
+  let nextRight := project_pair₁ ev₀ ev₁ (s.right ◦ r)
+  let delta := (sourceCoordinate s).match ▷ r
+  let next := (sourceCoordinate (cone_restrict r s)).match
+  have calculation := Projected.coordinateRestriction pr₁ s r leftNormal rightNormal
+    nextLeft (rightAssoc ⁻¹ ∙ nextRight) leftChange
+    (composite_normalization_pre pr₁ (outerEndpoints T) pullback₁ ev₀
+      (pair_β₁ _ _) s.left r)
+    (evaluateThenRestrict pr₁ (arrowEndpoints T) ev₀ (pair_β₁ ev₀ ev₁) s.right r)
+  refine { left := leftLeg, right := id₂ _, compatible := ?_ }
+  calc
+    _ =₂ rightAssoc ∙ (delta ∙ leftChange) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ rightAssoc ∙ ((rightAssoc ⁻¹ ∙ nextRight) ∙
+        ((pr₁ ◁ (cone_restrict r s).match) ∙ nextLeft ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (calculation ⁻¹)
+    _ =₂ rightAssoc ∙ (rightAssoc ⁻¹ ∙ next) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (ev₀ ◁ id₂ (s.right ◦ r)) ∙ next := by
+      exact comp₂_cong ((postWhisker_id₂ ev₀ (s.right ◦ r)) ⁻¹) (id₂ next) ∙
+        ((Single.comp₂_unitL next) ⁻¹ ∙ comp_inv_left rightAssoc next)
+
+/-- The same restriction law for the target coordinate. -/
+def targetCoordinateRestrict (r : MAP Q P)
+    (s : Cone (outerEndpoints T) (arrowEndpoints T) P) :
+    ConeIdentification₁ (targetCoordinate (cone_restrict r s))
+      (cone_restrict r (targetCoordinate s)) := by
+  let leftLeg := (comp_assoc r s.left (pullback₂ : MAP (Composable T) (Ar T))) ⁻¹
+  let leftAssoc := comp_assoc r ((targetCoordinate s).left) ev₁
+  let rightAssoc := comp_assoc r s.right ev₁
+  let leftChange := leftAssoc ⁻¹ ∙ (ev₁ ◁ leftLeg)
+  let leftNormal := comp_assoc s.left pullback₂ ev₁ ∙ project_pair₂ (ev₀ ◦ (pullback₁ : MAP (Composable T) (Ar T))) (ev₁ ◦ pullback₂) s.left
+  let rightNormal := project_pair₂ ev₀ ev₁ s.right
+  let nextLeft := comp_assoc (s.left ◦ r) pullback₂ ev₁ ∙ project_pair₂ (ev₀ ◦ (pullback₁ : MAP (Composable T) (Ar T))) (ev₁ ◦ pullback₂) (s.left ◦ r)
+  let nextRight := project_pair₂ ev₀ ev₁ (s.right ◦ r)
+  let delta := (targetCoordinate s).match ▷ r
+  let next := (targetCoordinate (cone_restrict r s)).match
+  have calculation := Projected.coordinateRestriction pr₂ s r leftNormal rightNormal
+    nextLeft (rightAssoc ⁻¹ ∙ nextRight) leftChange
+    (composite_normalization_pre pr₂ (outerEndpoints T) pullback₂ ev₁
+      (pair_β₂ _ _) s.left r)
+    (evaluateThenRestrict pr₂ (arrowEndpoints T) ev₁ (pair_β₂ ev₀ ev₁) s.right r)
+  refine { left := leftLeg, right := id₂ _, compatible := ?_ }
+  calc
+    _ =₂ rightAssoc ∙ (delta ∙ leftChange) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ rightAssoc ∙ ((rightAssoc ⁻¹ ∙ nextRight) ∙
+        ((pr₂ ◁ (cone_restrict r s).match) ∙ nextLeft ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (calculation ⁻¹)
+    _ =₂ rightAssoc ∙ (rightAssoc ⁻¹ ∙ next) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (ev₁ ◁ id₂ (s.right ◦ r)) ∙ next := by
+      exact comp₂_cong ((postWhisker_id₂ ev₁ (s.right ◦ r)) ⁻¹) (id₂ next) ∙
+        ((Single.comp₂_unitL next) ⁻¹ ∙ comp_inv_left rightAssoc next)
+
+end SCT.Triangle.Boundary
+
+
+
+
+
+
+/-! Assemble a comparison of full triangle boundaries from a specified spine
+comparison, a specified long-edge comparison and their two corner squares.
+Product faithfulness detects the outer matching; no new comparison is chosen
+for any of the three edges. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle.Boundary
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus SCT.Product.Pairing
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Ident.Triangle
+open SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P T : CAT Γ}
+  {s t : Cone (outerEndpoints T) (arrowEndpoints T) P}
+  (spine : s.left =₁ t.left) (long : s.right =₁ t.right)
+
+private def sourceReflection
+    (square : SquareCell₂ (ev₀ ◁ (pullback₁ ◁ spine)) (ev₀ ◁ long)
+      (sourceCoordinate s).match (sourceCoordinate t).match) :
+    (pr₁ ◁ (t.match ∙ (outerEndpoints T ◁ spine))) =₂
+      (pr₁ ◁ ((arrowEndpoints T ◁ long) ∙ s.match)) :=
+  (postWhisker_comp₂ pr₁ _ _) ⁻¹ ∙
+    (reflect_transported_square _ _ _ _ _ _ _ _ _ _
+      (paste_square₂ (Single.restrict_change_square pr₁ (outerEndpoints T) _
+        (pair_β₁ _ _) spine) (Single.postWhisker_comp spine pullback₁ ev₀))
+      (Single.restrict_change_square pr₁ (arrowEndpoints T) ev₀ (pair_β₁ ev₀ ev₁) long)
+      square ∙ postWhisker_comp₂ pr₁ _ _)
+
+private def targetReflection
+    (square : SquareCell₂ (ev₁ ◁ (pullback₂ ◁ spine)) (ev₁ ◁ long)
+      (targetCoordinate s).match (targetCoordinate t).match) :
+    (pr₂ ◁ (t.match ∙ (outerEndpoints T ◁ spine))) =₂
+      (pr₂ ◁ ((arrowEndpoints T ◁ long) ∙ s.match)) :=
+  (postWhisker_comp₂ pr₂ _ _) ⁻¹ ∙
+    (reflect_transported_square _ _ _ _ _ _ _ _ _ _
+      (paste_square₂ (Single.restrict_change_square pr₂ (outerEndpoints T) _
+        (pair_β₂ _ _) spine) (Single.postWhisker_comp spine pullback₂ ev₁))
+      (Single.restrict_change_square pr₂ (arrowEndpoints T) ev₁ (pair_β₂ ev₀ ev₁) long)
+      square ∙ postWhisker_comp₂ pr₂ _ _)
+
+/-- A boundary comparison retains the supplied spine and long-edge maps.
+Its outer matching is detected by the source and target corner squares. -/
+def compare
+    (source : SquareCell₂ (ev₀ ◁ (pullback₁ ◁ spine)) (ev₀ ◁ long)
+      (sourceCoordinate s).match (sourceCoordinate t).match)
+    (target : SquareCell₂ (ev₁ ◁ (pullback₂ ◁ spine)) (ev₁ ◁ long)
+      (targetCoordinate s).match (targetCoordinate t).match) : ConeIdentification₁ s t where
+  left := spine
+  right := long
+  compatible := pair₂_extensionality
+    (sourceReflection spine long source) (targetReflection spine long target)
+
+end SCT.Triangle.Boundary
+
+
+
+/-! The native boundary image for a parameterized triangle uses one specified
+comparison on each short edge. Reading its outer corners must retain those
+same comparisons, rather than choose new edge identifications. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle.Boundary
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Triangle.Unit
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.PointEvaluation
+open SCT.Cone.Framed.Universal
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P T : CAT Γ} (r : MAP P (Triangles T))
+
+local notation "spineImage" => Recovery.bridge (universal := triangle_cone T) r
+
+private def sourceRaw :=
+  cone_compose (cone_swap_restrict r (Corner.evaluate (C := T) triangle_source))
+    (cone_compose (cone_identification_restrict_One r (nativeSourceImage (T := T)))
+      (sourceCoordinateRestrict r (native T)))
+
+private def targetRaw :=
+  cone_compose (cone_identification_restrict_One r (nativeTargetImage (T := T)))
+    (targetCoordinateRestrict r (native T))
+
+/-- Both source-corner legs are the prescribed native comparisons: the first
+short-edge image of the spine, and the identity on the long edge. -/
+def sourceAt : ConeIdentification₁ (sourceCoordinate (cone_restrict r (native T)))
+    (cone_swap (cone_restrict r (Corner.evaluate (C := T) triangle_source))) := by
+  have first : (sourceRaw r).left =₂ (spineImage).left := Single.comp₂_unitL _
+  have long : (sourceRaw r).right =₂ id₂ (edge₁ ◦ r) := by
+    exact preWhisker_id₂ edge₁ r ∙ (Single.comp₂_unitR _ ∙ Single.comp₂_unitL _)
+  exact {
+    left := (spineImage).left
+    right := id₂ (edge₁ ◦ r)
+    compatible := replace_edges₂ (postWhisker ev₀ ◁ first)
+      (postWhisker ev₀ ◁ long) (sourceRaw r).compatible }
+
+/-- The target corner retains the same second-edge comparison as the spine. -/
+def targetAt : ConeIdentification₁ (targetCoordinate (cone_restrict r (native T)))
+    (cone_restrict r (Corner.evaluate (C := T) triangle_target)) := by
+  have first : (targetRaw r).left =₂ (spineImage).right := id₂ _
+  have long : (targetRaw r).right =₂ id₂ (edge₁ ◦ r) := by
+    exact preWhisker_id₂ edge₁ r ∙ Single.comp₂_unitR _
+  exact {
+    left := (spineImage).right
+    right := id₂ (edge₁ ◦ r)
+    compatible := replace_edges₂ (postWhisker ev₁ ◁ first)
+      (postWhisker ev₁ ◁ long) (targetRaw r).compatible }
+
+end SCT.Triangle.Boundary

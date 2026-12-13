@@ -1,0 +1,106 @@
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS01_GenericPoint.ContextualProjection
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.Morphisms
+
+/-! Generic-object readback of a local factorization. The sum reflection
+constructs its global triangle and exposes the exact local image before
+transport along the specified terminal-total equivalence. The consumer
+starts with an actual local constant-arrow factor.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.GenericFactorization
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Over SCT.Over.Factorization SCT.Ident.Coherence
+open SCT.Equivalence SCT.Equivalence.Whiskering SCT.Morphism
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {X : AN Γ} {W : Core Γ (extend Γ X)}
+  (P : Products.Data W) (S : Sums.Data W) (U : Sums.Universal W P S)
+  (e : Equiv (S.total (One : CAT (extend Γ X))) X.category)
+  {A B : CAT Γ} (f : MAP A B) (h : MAP X.category B)
+  (given : Factorization (W.map f) (W.map h ◦ Recovery.generic S e))
+
+/-- The supplied local triangle is inserted between the two sum images. -/
+def localRoute : S.flatten (f ◦ S.extend (factor given)) =₁
+    S.flatten (h ◦ e.functor) := by
+  calc
+    _ =₁ W.map f ◦ S.flatten (S.extend (factor given)) := by
+      exact S.flattenPost _ _
+    _ =₁ W.map f ◦ factor given := by
+      exact W.map f ◁ (S.beta (factor given)) ⁻¹
+    _ =₁ W.map h ◦ Recovery.generic S e := by
+      exact triangle given
+    _ =₁ _ := by
+      exact (S.flattenPost h e.functor) ⁻¹
+
+def totalTriangle : (f ◦ S.extend (factor given)) =₁ (h ◦ e.functor) :=
+  Sums.Reflection.point P S U (localRoute S e f h given)
+
+/-- The constructed total triangle has exactly the prescribed local route. -/
+def totalTriangleImage :
+    Sums.Reflection.action S (totalTriangle P S U e f h given) =₂
+      localRoute S e f h given :=
+  Sums.Reflection.pointImage P S U _
+
+/-- A local factor at the generic object yields a factor over the whole anima. -/
+def readback : Factorization f h := by
+  refine FunctorOverBase.functor_over (S.extend (factor given) ◦ e.isEquiv.inverse) ?_
+  calc
+    _ =₁ (f ◦ S.extend (factor given)) ◦ e.isEquiv.inverse := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (h ◦ e.functor) ◦ e.isEquiv.inverse := by
+      exact totalTriangle P S U e f h given ▷ e.isEquiv.inverse
+    _ =₁ h ◦ (e.functor ◦ e.isEquiv.inverse) := by
+      exact comp_assoc _ _ _
+    _ =₁ h ◦ id₁ X.category := by
+      exact h ◁ e.isEquiv.right_inverse_law ⁻¹
+    _ =₁ h := by
+      exact comp_unitR h
+
+end SCT.Contexts.GenericFactorization
+
+namespace SCT.Contexts.GenericFactorization.Constants
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Over SCT.Over.Factorization SCT.Ident.Coherence
+open SCT.Equivalence SCT.Equivalence.Whiskering SCT.Morphism
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {X : AN Γ} {W : Core Γ (extend Γ X)}
+  (P : Products.Data W) (S : Sums.Data W) (U : Sums.Universal W P S)
+  (e : Equiv (S.total (One : CAT (extend Γ X))) X.category)
+  {A : CAT Γ} (kappa : Equiv (W.obj (Ar A)) (Ar (W.obj A)))
+  (constantImage : (kappa.functor ◦ W.map (identityArrow (C := A))) =₁
+    (identityArrow (C := W.obj A)))
+  (family : MAP X.category (Ar A))
+  (given : Factorization identityArrow
+    (kappa.functor ◦ (W.map family ◦ Recovery.generic S e)))
+
+/-- This route involves the actual local identity-arrow map and supplied factor. -/
+def localRoute : (kappa.functor ◦ (W.map identityArrow ◦ factor given)) =₁
+    (kappa.functor ◦ (W.map family ◦ Recovery.generic S e)) := by
+  calc
+    _ =₁ (kappa.functor ◦ W.map identityArrow) ◦ factor given := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ identityArrow ◦ factor given := by
+      exact constantImage ▷ factor given
+    _ =₁ _ := by
+      exact triangle given
+
+def weakenedFactor : Factorization (W.map identityArrow)
+    (W.map family ◦ Recovery.generic S e) :=
+  FunctorOverBase.functor_over (factor given)
+    (factor (factor_through_postWhisker kappa.functor kappa.isEquiv
+      (localRoute S e kappa constantImage family given)))
+
+/-- Cancellation uses the selected inverse of postwhiskering, with its image. -/
+def weakenedFactorImage :
+    (kappa.functor ◁ triangle (weakenedFactor S e kappa constantImage family given)) =₂
+      localRoute S e kappa constantImage family given :=
+  triangle (factor_through_postWhisker kappa.functor kappa.isEquiv
+    (localRoute S e kappa constantImage family given))
+
+/-- Actual local constancy gives a coherent factor over the original anima. -/
+def readback : Factorization identityArrow family :=
+  GenericFactorization.readback P S U e identityArrow family
+    (weakenedFactor S e kappa constantImage family given)
+
+end SCT.Contexts.GenericFactorization.Constants

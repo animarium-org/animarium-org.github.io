@@ -1,0 +1,89 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.EquivalentLegs
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Triangles
+
+/-! # Changing a leg along a triangle
+
+Given `k : B → B'` and `b' : B' → D` with `e : b' ◦ k = b`, a cone over `b, v`
+gives a cone over `b', v` by composing its left leg with `k`. This passage is
+compatible with identifications of cones and with restriction, preserves
+pullback squares when `k` is an equivalence, and is compatible with composing
+triangles.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.LegChange
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+variable {Γ : Context} {B B' C D P Q : CAT Γ} {b : MAP B D} {v : MAP C D}
+    (k : MAP B B') (b' : MAP B' D) (e : (b' ◦ k) =₁ b)
+local notation "op" => Composite.cone k b' ∘ cone_change_left (e ⁻¹)
+
+/-- Send a cone along a map of left legs, using its specified triangle. -/
+def along (s : Cone b v P) : Cone b' v P :=
+  ⟨k ◦ s.left, s.right, s.match ∙ restrict_triangle b' k e s.left⟩
+
+/-- It is the change of left map along `e⁻¹` followed by composing with `k`. -/
+def alongImage (s : Cone b v P) : op s ≅ᶜ along k b' e s := by
+  apply cone_retarget_match_identification
+  calc
+    _ =₂ (s.match ∙ ((e ⁻¹) ▷ s.left) ⁻¹) ∙ (comp_assoc _ _ _) ⁻¹ := by
+      exact comp₂_cong (cone_change_left_matching _ _) (id₂ _)
+    _ =₂ _ := by
+      exact comp₂_assoc _ _ _ ∙ comp₂_cong (comp₂_cong (id₂ _)
+        (inverse_inverse _ ∙ (inv₂ ◁ preWhisker_inverse e s.left))) (id₂ _)
+
+/-- It preserves identifications of cones. -/
+def alongCompare {s t : Cone b v P} (h : s ≅ᶜ t) : along k b' e s ≅ᶜ along k b' e t :=
+  cone_compose (alongImage _ _ _ _) (cone_compose (Composite.compare _ _ (cone_change_left_identification _ h))
+    (cone_inverse (alongImage _ _ _ _)))
+
+/-- It commutes with restriction. -/
+def alongRestrict (s : Cone b v P) (r : MAP Q P) :
+    cone_restrict r (along k b' e s) ≅ᶜ along k b' e (cone_restrict r s) := by
+  calc
+    _ ≅ᶜ cone_restrict r (op s) := by exact cone_identification_restrict_One _ (cone_inverse (alongImage _ _ _ _))
+    _ ≅ᶜ Composite.cone k b' (cone_restrict r (cone_change_left (e ⁻¹) s)) := by exact Composite.restrict _ _ _ _
+    _ ≅ᶜ op (cone_restrict r s) := by exact Composite.compare _ _ (cone_change_left_restrict _ _ _)
+    _ ≅ᶜ _ := by exact alongImage _ _ _ _
+
+/-- For an equivalence `k` it preserves pullback squares. -/
+def alongUniversal (ek : IsEquiv k) (s : Cone b v P) (es : IsPullback s) : IsPullback (along k b' e s) :=
+  isPullback_cone_identification (alongImage _ _ _ _)
+    (EquivalentLegs.compositeIsPullback _ _ _ ek _ (isPullback_change_left _ _ es))
+
+section Compose
+open SCT.Ident.Coherence.Boundaries SCT.Ident.Square
+variable {B'' : CAT Γ} (j : MAP B' B'') (b'' : MAP B'' D) (e' : (b'' ◦ j) =₁ b')
+    (l : MAP B B'') (m : (b'' ◦ l) =₁ b) (a : (j ◦ k) =₁ l)
+    (cell : SquareCell₂ (b'' ◁ a) e (restrict_triangle b'' j e' k) m)
+
+/-- Changing along two triangles in turn is changing along a composite triangle,
+given a square `cell` comparing the triangles. -/
+def composeAlong (s : Cone b v P) : along j b'' e' (along k b' e s) ≅ᶜ along l b'' m s := by
+  let r := s.left
+  let x := comp_assoc r k j
+  let left := (a ▷ r) ∙ x ⁻¹
+  let first := restrict_triangle_assoc b'' j e' k r
+  let turn := transpose_square₂ (inverse_square₂ (transpose_square₂ first))
+  let second := Single.restrict_square b'' a e _ _ r cell
+  let whole := adjoin_square₂ turn second
+  have ih : (b'' ◁ left) =₂ ((b'' ◁ (a ▷ r)) ∙ (b'' ◁ x) ⁻¹) :=
+    comp₂_cong (id₂ _) (postWhisker_inverse _ _) ∙ postWhisker_comp₂ _ _ _
+  refine ⟨left,id₂ _,?_⟩
+  let t := restrict_triangle b'' l m r
+  let u := restrict_triangle b' k e r
+  let z := restrict_triangle b'' j e' (k ◦ r)
+  calc
+    _ =₂ s.match ∙ (t ∙ ((b'' ◁ (a ▷ r)) ∙ (b'' ◁ x) ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ih) ∙ (comp₂_assoc _ _ _)
+    _ =₂ s.match ∙ (u ∙ z) := by exact comp₂_cong (id₂ _) whole
+    _ =₂ _ := by
+      exact comp₂_cong ((postWhisker_id₂ _ _) ⁻¹) (id₂ _) ∙
+        (Single.comp₂_unitL _) ⁻¹ ∙ (comp₂_assoc _ _ _) ⁻¹
+end Compose
+
+end SCT.Cone.LegChange

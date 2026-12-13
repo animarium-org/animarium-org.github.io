@@ -1,0 +1,78 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS01_Substitution.TotalNaturality
+
+/-! The full restricted square of the geometric pullback comparison. Pasting
+in the contextual fiber recovers both coordinates of the weakened absolute
+pullback, with their matching.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.RestrictedSquare
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Terminal.Constructions
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Contexts.Recovery
+open SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B : AN Γ} {WA : Core Γ (extend Γ A)} {WB : Core Γ (extend Γ B)}
+  {G : Core (extend Γ A) (extend Γ B)}
+  (L : Constants WA WB G) (SA : Sums.Data WA) (SB : Sums.Data WB)
+  (eA : Equiv (SA.total (One : CAT (extend Γ A))) A.category)
+  (eB : Equiv (SB.total (One : CAT (extend Γ B))) B.category)
+  (g : MAP B.category A.category)
+  (pointImage : (L.component A.category).functor ◦ (G.map (generic SA eA) ◦ G.back) =₁
+    WB.map g ◦ generic SB eB) (C : CAT (extend Γ A))
+  (P : Products.Data WB) (PU : Products.Universal WB P) (U : Sums.Universal WB P SB)
+  (O : FamilyOperations.Finite WB)
+local notation "p" => Recovery.projection SA eA C
+local notation "b" => generic SB eB
+local notation "v" => WB.map g
+local notation "q" => (pullback₁ : MAP (Pullback g p) B.category)
+local notation "datum" => fiberData L SA SB eA eB g pointImage C
+local notation "x" => GenericFiber.chosenFactor datum
+local notation "j" => ContextualFiber.inverse P PU SB U O eB p g
+local notation "geom" => ContextualFiber.Total.map P PU SB U O eB p g
+local notation "totalComparison" => geom ◦ SB.map x
+local notation "op" => ContextualFiber.operation SB eB p g
+local notation "outer" => ContextualFiber.outer (W := WB) p g
+local notation "inner" => pullback_cone (WB.map q) b
+
+def localCone := Composite.cone b v (cone_swap (GenericFiber.square datum))
+
+def geometry : (op).act (cone_restrict (j ◦ x) inner) ≅ᶜ GenericFiber.square datum := by
+  calc
+    _ ≅ᶜ (op).act (cone_restrict x (cone_restrict j inner)) := by
+      exact (op).compare (cone_inverse (cone_restrict_assoc _ _ _))
+    _ ≅ᶜ cone_restrict x ((op).act (cone_restrict j inner)) := by
+      exact cone_inverse ((op).restrict _ _)
+    _ ≅ᶜ cone_restrict x (cone_restrict j (ContextualFiber.cone SB eB p g)) := by
+      exact cone_identification_restrict_One _ (cone_inverse ((op).restrict inner j))
+    _ ≅ᶜ cone_restrict x (pullback_cone (WB.map p) (v ◦ b)) := by
+      exact cone_identification_restrict_One _ (ContextualFiber.inverseImage P PU SB U O eB p g)
+    _ ≅ᶜ _ := by exact GenericFiber.chosenFactorBeta datum
+
+def flatImage : SB.flatten totalComparison =₁ (inner).left ◦ (j ◦ x) := by
+  calc
+    _ =₁ SB.flatten geom ◦ x := by exact SB.flattenPre _ _
+    _ =₁ ((inner).left ◦ j) ◦ x := by exact (ContextualFiber.Total.mapImage P PU SB U O eB p g) ⁻¹ ▷ x
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+/-- Restrict the absolute square of the geometric total comparison. The
+complete cone image is the substituted generic square with its generic leg
+composed into the B-projection. -/
+def image : Sums.ConeExtension.read SB (cone_restrict totalComparison (pullback_cone g p)) ≅ᶜ
+    localCone L SA SB eA eB g pointImage C := by
+  let i := cone_swap (cone_restrict (j ◦ x) inner)
+  let pasted := SCT.Cone.Pasting.flatten b v outer i
+  have pasting : pasted ≅ᶜ cone_swap (GenericFiber.square datum) :=
+    cone_compose (cone_swap_identification (geometry L SA SB eA eB g pointImage C P PU U O))
+      (cone_inverse (cone_swap_twice pasted))
+  calc
+    _ ≅ᶜ cone_restrict (SB.flatten totalComparison) outer := by
+      exact Sums.ConeExtension.restrict SB O _ _
+    _ ≅ᶜ cone_restrict i.right outer := by
+      exact cone_action_One _ (flatImage L SA SB eA eB g pointImage C P PU U O)
+    _ ≅ᶜ Composite.cone b v pasted := by
+      exact cone_inverse (SCT.Cone.Pasting.composite b v outer i)
+    _ ≅ᶜ _ := by exact Composite.compare b v pasting
+
+end SCT.Contexts.Substitution.RestrictedSquare
+end

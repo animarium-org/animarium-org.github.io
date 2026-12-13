@@ -1,0 +1,113 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS01_DirectedPullbacks.ArrowConeFamilies
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChange.BaseChange
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS03_PullbacksOverBase.RelativeTerminal
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.SectionBaseChangeEndpoints
+
+/-! Encode prescribed object and counit data as the actual section over a
+parameter of the directed right projection. The object image and complete
+arrow-family image come from the same universal cone. This is input data for
+612; it does not assert terminality or existence of a global adjunction.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.UniversalArrows.PrescribedInputs
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.DirectedPullback SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Cone.Universality SCT.Over SCT.Ident.Coherence SCT.Ident.Triangle
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A C D : CAT Γ} (f : MAP C D)
+  (c : MAP A C) (d : MAP A D) (epsilon : MorphismFamily (f ◦ c) d)
+
+namespace Right
+
+def input : MorphismFamily (f ◦ c) (id₁ D ◦ d) :=
+  retarget_family epsilon (id₂ _) ((comp_unitL d) ⁻¹)
+
+def cone := arrowCone f (id₁ D) c d (input f c d epsilon)
+
+def point : MAP A (DirectedPullback.category f (id₁ D)) :=
+  DirectedPullback.lift f (id₁ D) (cone f c d epsilon)
+
+def pointImage : cone_restrict (point f c d epsilon) (DirectedPullback.cone f (id₁ D)) ≅ᶜ
+    cone f c d epsilon := DirectedPullback.liftImage f (id₁ D) _
+
+def target : (DirectedPullback.right f (id₁ D) ◦ point f c d epsilon) =₁ d :=
+  ArrowConeFamilies.rightVertex f (id₁ D) c d (input f c d epsilon)
+    (point f c d epsilon) (pointImage f c d epsilon)
+
+/-- The relative input has the identity parameter as its base projection. -/
+def over : FunctorOverMap d (RelativeTerminal.object A)
+    ⟨DirectedPullback.category f (id₁ D), DirectedPullback.right f (id₁ D)⟩ :=
+  ⟨point f c d epsilon, (comp_unitR d) ⁻¹ ∙ target f c d epsilon⟩
+
+variable (B : BaseChange.Presentation d
+  ⟨DirectedPullback.category f (id₁ D), DirectedPullback.right f (id₁ D)⟩)
+
+/-- The section exists for any actual presentation, including overCore. -/
+def sectionOver : FunctorOverBase (RelativeTerminal.object A) B.over :=
+  BaseChange.lift B (over f c d epsilon)
+
+def sectionImage : cone_restrict (sectionOver f c d epsilon B).functor B.cone ≅ᶜ
+    BaseChange.liftingCone (over f c d epsilon) :=
+  BaseChange.liftImage B (over f c d epsilon)
+
+def representedPoint : MAP A (DirectedPullback.category f (id₁ D)) :=
+  B.cone.left ◦ (sectionOver f c d epsilon B).functor
+
+/-- Preserve the original whole arrow cone after the second pullback lift. -/
+def representedImage : cone_restrict (representedPoint f c d epsilon B)
+    (DirectedPullback.cone f (id₁ D)) ≅ᶜ cone f c d epsilon :=
+  cone_compose (pointImage f c d epsilon)
+    (cone_action_One (DirectedPullback.cone f (id₁ D))
+      (sectionImage f c d epsilon B).left)
+
+def objectImage : (DirectedPullback.left f (id₁ D) ◦ representedPoint f c d epsilon B) =₁ c :=
+  ArrowConeFamilies.leftVertex f (id₁ D) c d (input f c d epsilon)
+    (representedPoint f c d epsilon B) (representedImage f c d epsilon B)
+
+def targetImage : (DirectedPullback.right f (id₁ D) ◦ representedPoint f c d epsilon B) =₁ d :=
+  ArrowConeFamilies.rightVertex f (id₁ D) c d (input f c d epsilon)
+    (representedPoint f c d epsilon B) (representedImage f c d epsilon B)
+
+/-- Full source and target frames are included; the result compares to the
+prescribed epsilon itself, after removing its one identity-functor adapter. -/
+def arrowImage :=
+  FamilySquare.compose
+    (FamilySquare.retarget epsilon (id₂ _) ((comp_unitL d) ⁻¹)).inverse
+    (ArrowConeFamilies.image f (id₁ D) c d (input f c d epsilon)
+      (representedPoint f c d epsilon B) (representedImage f c d epsilon B))
+
+variable (global : SCT.Equivalence.Section (DirectedPullback.right f (id₁ D)))
+  (agreement : IdentificationOver (A := One)
+    (BaseChange.Section.over (BaseChange.Section.pulledBack global B))
+    (sectionOver f c d epsilon B))
+
+/-- This is exactly the kind of agreement supplied by TerminalExtension.
+It identifies the actual restricted global section with the prescribed lift. -/
+def globalPointImage : (global.section ◦ d) =₁ representedPoint f c d epsilon B :=
+  (B.cone.left ◁ agreement.identification) ∙
+    (BaseChange.Section.image global B).left ⁻¹
+
+def globalConeImage : cone_restrict (global.section ◦ d)
+    (DirectedPullback.cone f (id₁ D)) ≅ᶜ cone f c d epsilon :=
+  cone_compose (representedImage f c d epsilon B)
+    (cone_action_One (DirectedPullback.cone f (id₁ D))
+      (globalPointImage f c d epsilon B global agreement))
+
+def globalObjectImage : (DirectedPullback.left f (id₁ D) ◦ (global.section ◦ d)) =₁ c :=
+  ArrowConeFamilies.leftVertex f (id₁ D) c d (input f c d epsilon)
+    (global.section ◦ d) (globalConeImage f c d epsilon B global agreement)
+
+/-- Agreement over the parameter recovers the supplied arrow as a complete
+family. The separate comparison with the composed adjunction counit is not
+claimed here. -/
+def globalArrowImage :=
+  FamilySquare.compose
+    (FamilySquare.retarget epsilon (id₂ _) ((comp_unitL d) ⁻¹)).inverse
+    (ArrowConeFamilies.image f (id₁ D) c d (input f c d epsilon)
+      (global.section ◦ d) (globalConeImage f c d epsilon B global agreement))
+
+end Right
+end SCT.UniversalArrows.PrescribedInputs

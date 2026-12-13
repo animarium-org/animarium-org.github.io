@@ -1,0 +1,111 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.RightFibers.ProjectedRightFibers
+
+/-! # Operations on right fibers
+
+Taking the fiber of a cone over its right leg respects identifications and
+restriction, so it is a cone operation. The fiber is the pasted square cone
+`rightTarget`, it is compatible with restricting the base cone along a functor,
+and with replacing the base cone by an identified one.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Projected.Fibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B Z Q X P R : CAT Γ}
+  {F : MAP A Z} {G : MAP B Z} (c : Cone F G Q) (x : MAP X B)
+
+/-- Identified cones have identified fibers. -/
+def compare {s t : Cone c.right x P} (given : s ≅ᶜ t) : fiber c x s ≅ᶜ fiber c x t :=
+  cone_swap_identification (Pasting.compare x G (cone_swap c) (cone_swap_identification given))
+
+/-- Taking fibers commutes with restriction. -/
+def restrict (s : Cone c.right x P) (r : MAP R P) :
+    cone_restrict r (fiber c x s) ≅ᶜ fiber c x (cone_restrict r s) := by
+  calc
+    _ ≅ᶜ cone_swap (cone_restrict r (Pasting.flatten x G (cone_swap c) (cone_swap s))) :=
+      cone_swap_restrict _ _
+    _ ≅ᶜ cone_swap (Pasting.flatten x G (cone_swap c) (cone_restrict r (cone_swap s))) :=
+      cone_swap_identification (Pasting.restrict _ _ _ _ _)
+    _ ≅ᶜ _ := cone_swap_identification (Pasting.compare _ _ _ (cone_swap_restrict _ _))
+
+/-- Taking fibers is a cone operation. -/
+def operation : ConeOperation c.right x F (G ◦ x) where
+  act := fiber c x
+  compare := compare c x
+  restrict := restrict c x
+
+/-- The fiber is the pasted square cone. -/
+def asRightTarget (s : Cone c.right x P) :
+    fiber c x s ≅ᶜ RightFibers.rightTarget c.left G c.right F c.match x s := by
+  apply cone_retarget_match_identification
+  apply cancel_left (comp_assoc s.right x G)
+  calc
+    _ =₂ (expanded c x s).match := (expandedFiberMatching c x s) ⁻¹
+    _ =₂ (G ◁ s.match) ∙ (cone_restrict s.left c).match := expandedMatching c x s
+    _ =₂ _ := (comp_inv_left _ _) ⁻¹
+
+/-- The fiber of a composite cone is the fiber of the restricted base cone. -/
+def composite {K : CAT Γ} (j : MAP K Q) (s : Cone (c.right ◦ j) x P) :
+    fiber c x (Composite.cone j c.right s) ≅ᶜ fiber (cone_restrict j c) x s := by
+  let source := fiber c x (Composite.cone j c.right s)
+  let target := fiber (cone_restrict j c) x s
+  let a := comp_assoc s.left j c.left
+  let b := comp_assoc s.left j c.right
+  let r := cone_restrict_assoc s.left j c
+  have incident : ((cone_restrict s.left (cone_restrict j c)).match ∙ (F ◁ a ⁻¹)) =₂
+      ((G ◁ b ⁻¹) ∙ (cone_restrict (j ◦ s.left) c).match) :=
+    comp₂_cong ((postWhisker_inverse G b) ⁻¹) (id₂ _) ∙
+      (transpose_square₂ (inverse_square₂ (transpose_square₂ r.compatible)) ∙ comp₂_cong (id₂ _) (postWhisker_inverse F a))
+  refine ⟨a ⁻¹, id₂ s.right, ?_⟩
+  apply (fun normalization => (Single.comp₂_unitL _ ∙
+    comp₂_cong (postWhisker_id₂ (G ◦ x) s.right) (id₂ _)) ⁻¹ ∙ normalization)
+  apply cancel_left (comp_assoc s.right x G)
+  calc
+    _ =₂ (comp_assoc s.right x G ∙ target.match) ∙ (F ◁ a ⁻¹) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((G ◁ s.match) ∙ (cone_restrict s.left (cone_restrict j c)).match) ∙ (F ◁ a ⁻¹) :=
+      comp₂_cong (expandedMatching (cone_restrict j c) x s ∙
+        (expandedFiberMatching (cone_restrict j c) x s) ⁻¹) (id₂ _)
+    _ =₂ (G ◁ s.match) ∙ ((cone_restrict s.left (cone_restrict j c)).match ∙ (F ◁ a ⁻¹)) :=
+      comp₂_assoc _ _ _
+    _ =₂ (G ◁ s.match) ∙ ((G ◁ b ⁻¹) ∙ (cone_restrict (j ◦ s.left) c).match) :=
+      comp₂_cong (id₂ _) incident
+    _ =₂ ((G ◁ s.match) ∙ (G ◁ b ⁻¹)) ∙ (cone_restrict (j ◦ s.left) c).match :=
+      (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (G ◁ (s.match ∙ b ⁻¹)) ∙ (cone_restrict (j ◦ s.left) c).match :=
+      comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := expandedFiberMatching c x (Composite.cone j c.right s) ∙
+      (expandedMatching c x (Composite.cone j c.right s)) ⁻¹
+
+/-- Replacing the base cone by an identified one. -/
+def changeCone {d : Cone F G Q} (given : c ≅ᶜ d) (s : Cone d.right x P) :
+    fiber c x (cone_change_left (given.right ⁻¹) s) ≅ᶜ fiber d x s := by
+  let changed := cone_change_left (given.right ⁻¹) s
+  let projected := cone_identification_restrict_One s.left given
+  have matching : changed.match =₂ (s.match ∙ (given.right ▷ s.left)) :=
+    comp₂_cong (id₂ _) (inverse_inverse _ ∙ (inv₂ ◁ preWhisker_inverse given.right s.left)) ∙
+      cone_change_left_matching (given.right ⁻¹) s
+  refine ⟨given.left ▷ s.left, id₂ s.right, ?_⟩
+  apply (fun normalization => (Single.comp₂_unitL _ ∙
+    comp₂_cong (postWhisker_id₂ (G ◦ x) s.right) (id₂ _)) ⁻¹ ∙ normalization)
+  apply cancel_left (comp_assoc s.right x G)
+  calc
+    _ =₂ (comp_assoc s.right x G ∙ (fiber d x s).match) ∙ (F ◁ (given.left ▷ s.left)) :=
+      (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((G ◁ s.match) ∙ (cone_restrict s.left d).match) ∙ (F ◁ (given.left ▷ s.left)) :=
+      comp₂_cong (expandedMatching d x s ∙ (expandedFiberMatching d x s) ⁻¹) (id₂ _)
+    _ =₂ (G ◁ s.match) ∙ ((cone_restrict s.left d).match ∙ (F ◁ (given.left ▷ s.left))) :=
+      comp₂_assoc _ _ _
+    _ =₂ (G ◁ s.match) ∙ ((G ◁ (given.right ▷ s.left)) ∙ (cone_restrict s.left c).match) :=
+      comp₂_cong (id₂ _) projected.compatible
+    _ =₂ ((G ◁ s.match) ∙ (G ◁ (given.right ▷ s.left))) ∙ (cone_restrict s.left c).match :=
+      (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (G ◁ (s.match ∙ (given.right ▷ s.left))) ∙ (cone_restrict s.left c).match :=
+      comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ (G ◁ changed.match) ∙ (cone_restrict s.left c).match :=
+      comp₂_cong (postWhisker G ◁ matching ⁻¹) (id₂ _)
+    _ =₂ _ := expandedFiberMatching c x changed ∙ (expandedMatching c x changed) ⁻¹
+
+end SCT.Cone.Projected.Fibers

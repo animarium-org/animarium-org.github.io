@@ -1,0 +1,77 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS02_IsomorphismEmbedding.SourceCompositionActions.SourceCompositionCancellation
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS01_Isomorphisms.UniversalInverseData
+
+/-! Fixing the first short edge identifies triangles with arrows starting
+at its target. Their long-edge cone is precomposition with the fixed edge.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.LeftTriangleAction
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Triangle SCT.Triangle.Segal SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {B C : CAT Γ} (fixed : MAP B (Ar C))
+local notation "raw" => pullback_cone fixed (edge₂ (C := C))
+local notation "diagram" => Cone.right raw
+local notation "base" => Cone.left raw
+local notation "rectangle" => SCT.Cone.Pasting.flatten fixed ev₁ (triangle_cone C) raw
+
+def arrow : MorphismFamily (ev₀ ◦ fixed) (ev₁ ◦ fixed) where
+  arrow := fixed
+  source_frame := id₂ _
+  target_frame := id₂ _
+
+def inputCone : Cone ev₀ (ev₁ ◦ fixed) (Pullback fixed edge₂) := cone_swap rectangle
+
+def inputUniversal (segal : IsEquiv (short_edges C)) : IsPullback (inputCone fixed) :=
+  SwappedCone.isPullback (e := SCT.Pullback.Pasting.pasteIsPullback fixed ev₁ (triangle_cone C)
+    segal raw (pullback_cone_isPullback _ _))
+
+local notation "firstFamily" => restrict_family (arrow fixed) base
+local notation "secondFamily" => CompositionAtSource.input (inputCone fixed)
+local notation "pairCone" => SCT.Cone.Framed.FramedCone.cone (composable firstFamily secondFamily)
+
+def shortEdges : cone_restrict diagram (triangle_cone C) ≅ᶜ pairCone := by
+  have normalized : (SCT.Cone.Composite.cone fixed ev₁ rectangle).match =₂ (pairCone).match :=
+    comp₂_cong ((inverse_inverse (rectangle).match) ⁻¹)
+      ((Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)) ⁻¹)
+  calc
+    _ ≅ᶜ SCT.Cone.Composite.cone fixed ev₁ rectangle := by
+      exact cone_inverse (SCT.Cone.Pasting.composite _ _ _ _)
+    _ ≅ᶜ pairCone := by exact cone_retarget_match_identification _ _ normalized
+
+def framedTriangle : FramedTriangle ((ev₀ ◦ fixed) ◦ base) ((ev₁ ◦ fixed) ◦ base)
+    (ev₁ ◦ (secondFamily).arrow) where
+  map := diagram
+  first := (firstFamily).source_frame ∙ (ev₀ ◁ (shortEdges fixed).left)
+  middle := (firstFamily).target_frame ∙ (ev₁ ◁ (shortEdges fixed).left)
+  last := (secondFamily).target_frame ∙ (ev₁ ◁ (shortEdges fixed).right)
+
+def presentation : TrianglePresentation firstFamily secondFamily (framedTriangle fixed).long where
+  triangle := framedTriangle fixed
+  boundary := { cone := shortEdges fixed, first := id₂ _, middle := id₂ _, last := id₂ _ }
+  long := frameComparison _ (id₂ _) (id₂ _)
+
+def longCone : Cone ev₀ (ev₀ ◦ fixed) (Pullback fixed edge₂) where
+  left := edge₁ ◦ diagram
+  right := base
+  «match» := (framedTriangle fixed).long.source_frame
+
+def longUniversal (segal : IsEquiv (short_edges C))
+    (arrowSegal : IsEquiv (short_edges (Ar C))) (squares : SCT.Square.Gluing.SquareCondition C)
+    (inverses : InverseData (arrow fixed)) : IsPullback (longCone fixed) := by
+  let comparison := (presentation fixed).comparison segal
+  apply isPullback_cone_identification
+    (s := CompositionAtSource.act segal (arrow fixed) (inputCone fixed))
+  · refine { left := comparison.identification, right := id₂ base, compatible := ?_ }
+    exact (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) ⁻¹ ∙
+      FamilyComparison.source (given := comparison)
+  · exact (CompositionAtSource.operation segal (arrow fixed)).preservesPullback
+      (CompositionAtSource.isEquiv segal arrowSegal squares (arrow fixed) inverses.left inverses.right
+        (inverses.leftTriangle.comparison segal) (inverses.rightTriangle.comparison segal))
+      (inputCone fixed) (inputUniversal fixed segal)
+end SCT.Isomorphism.LeftTriangleAction

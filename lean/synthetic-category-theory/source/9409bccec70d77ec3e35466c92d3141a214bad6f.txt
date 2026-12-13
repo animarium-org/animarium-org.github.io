@@ -1,0 +1,137 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS02_CovariantTransport.FramedTransport
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS03_FiberTransport.FiberTransportCandidates
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.SquareCalculus
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.CompositionParameterChanges.CompositionParameterChanges
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.FunctorsPreserveComposites.CompositionPostcomposition
+
+/-! Composition of the actual fiber maps. The second chosen lift is restricted
+along the first fiber map, and its shared vertex is aligned by that map's full
+fiber beta. Segal witnesses remain explicit.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FiberTransportComposition
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Morphism
+open SCT.Pullback.Squares
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Triangle.Segal
+open SCT.Triangle SCT.Triangle.Walking
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B P : CAT Γ} (f : MAP A B) (b c d : MAP P B)
+  (alpha : MorphismFamily b c) (beta : MorphismFamily c d)
+
+namespace Covariant
+variable (given : IsLeftFibration f)
+local notation "D₀" => pullback_cone f b
+local notation "D₁" => pullback_cone f c
+local notation "D₂" => pullback_cone f d
+local notation "m₀" => FiberTransport.Covariant.map f b c alpha given
+local notation "m₁" => FiberTransport.Covariant.map f c d beta given
+local notation "O₀" => FiberTransport.Covariant.output f b c alpha given
+local notation "O₁" => FiberTransport.Covariant.output f c d beta given
+local notation "B₀" => FiberTransport.Covariant.image f b c alpha given
+local notation "firstFamily" => FramedTransport.Covariant.familyOf f given (Cone.left D₀)
+  (restrict_family alpha (Cone.right D₀)) (Cone.«match» D₀)
+local notation "secondFamily" => FramedTransport.Covariant.familyOf f given (Cone.left D₁)
+  (restrict_family beta (Cone.right D₁)) (Cone.«match» D₁)
+
+def second : MorphismFamily (O₀).left ((O₁).left ◦ m₀) :=
+  retarget_family (restrict_family secondFamily m₀) (B₀).left (id₂ _)
+
+def firstSquare : FamilySquare (Postcomposition.map f firstFamily)
+    (restrict_family alpha (D₀).right) (D₀).match (O₀).match :=
+  FramedTransport.Covariant.imageOf f given _ _ _
+
+def targetTriangle : (f ◦ ((O₁).left ◦ m₀)) =₁ (d ◦ (D₀).right) :=
+  (d ◁ (B₀).right) ∙ (cone_restrict m₀ O₁).match
+
+def secondUnaligned : FamilySquare (Postcomposition.map f (restrict_family secondFamily m₀))
+    (restrict_family beta (D₀).right)
+    ((c ◁ (B₀).right) ∙ (cone_restrict m₀ D₁).match)
+    (targetTriangle f b c d alpha beta given) :=
+  (FamilySquare.parameter beta (B₀).right).compose
+    ((FamilySquare.restrictTwice beta (D₁).right m₀).compose
+      (((FramedTransport.Covariant.imageOf f given (D₁).left
+        (restrict_family beta (D₁).right) (D₁).match).restrict m₀).compose
+        (FamilySquare.postRestriction f secondFamily m₀).inverse))
+
+def secondSquare : FamilySquare (Postcomposition.map f (second f b c d alpha beta given))
+    (restrict_family beta (D₀).right) (O₀).match (targetTriangle f b c d alpha beta given) := by
+  let square := (secondUnaligned f b c d alpha beta given).compose
+    ((FamilySquare.retarget (restrict_family secondFamily m₀) (B₀).left (id₂ _)).postcompose f).inverse
+  apply square.adjust
+  · calc
+      _ =₂ ((O₀).match ∙ (f ◁ (B₀).left)) ∙ (f ◁ (B₀).left) ⁻¹ := by
+        exact comp₂_cong ((B₀).compatible ⁻¹) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  · calc
+      _ =₂ targetTriangle f b c d alpha beta given ∙ (id₂ _) ⁻¹ := by
+        exact comp₂_cong (id₂ _) (inv₂ ◁ postWhisker_id₂ f _)
+      _ =₂ targetTriangle f b c d alpha beta given ∙ id₂ _ := by
+        exact comp₂_cong (id₂ _) (inverse_identity _)
+      _ =₂ _ := by exact Single.comp₂_unitR _
+
+variable (sourceSegal : IsEquiv (short_edges A)) (targetSegal : IsEquiv (short_edges B))
+
+def candidate : MorphismFamily (D₀).left ((O₁).left ◦ m₀) :=
+  compose sourceSegal firstFamily (second f b c d alpha beta given)
+
+def candidateSquare : FamilySquare (Postcomposition.map f (candidate f b c d alpha beta given sourceSegal))
+    (restrict_family (compose targetSegal alpha beta) (D₀).right)
+    (D₀).match (targetTriangle f b c d alpha beta given) := by
+  let composed := compositionSquare targetSegal (firstSquare f b c alpha given)
+    (secondSquare f b c d alpha beta given)
+  let preserved := (FamilySquare.ofIdentification
+    (preserveComposition f sourceSegal targetSegal firstFamily (second f b c d alpha beta given))).inverse
+  let raw := composed.compose preserved
+  have clean : FamilySquare (Postcomposition.map f (candidate f b c d alpha beta given sourceSegal))
+      (compose targetSegal (restrict_family alpha (D₀).right) (restrict_family beta (D₀).right))
+      (D₀).match (targetTriangle f b c d alpha beta given) :=
+    raw.adjust (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (inverse_identity _))
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (inverse_identity _))
+  exact ((FamilySquare.ofIdentification (restrictComposition targetSegal alpha beta (D₀).right)).compose clean).adjust
+    (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+
+def compositeOutput : Cone f d (Pullback f b) where
+  left := (O₁).left ◦ m₀
+  right := (D₀).right
+  «match» := targetTriangle f b c d alpha beta given
+
+def restrictedOutputImage : ConeIdentification₁ (cone_restrict m₀ O₁)
+    (compositeOutput f b c d alpha beta given) where
+  left := id₂ _
+  right := (B₀).right
+  compatible := Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ f _)
+
+def compositeImage : ConeIdentification₁ (cone_restrict (m₁ ◦ m₀) D₂)
+    (compositeOutput f b c d alpha beta given) :=
+  cone_compose (restrictedOutputImage f b c d alpha beta given)
+    (cone_restrict_image m₀ (FiberTransport.Covariant.image f c d beta given))
+
+def directOutputImage : ConeIdentification₁
+    (FiberTransport.Covariant.output f b d (compose targetSegal alpha beta) given)
+    (compositeOutput f b c d alpha beta given) :=
+  FiberTransportCandidates.Covariant.outputComparison f b d (compose targetSegal alpha beta)
+    (candidate f b c d alpha beta given sourceSegal) (targetTriangle f b c d alpha beta given)
+    (candidateSquare f b c d alpha beta given sourceSegal targetSegal) given
+
+def comparison : ConeIdentification₁
+    (cone_restrict (FiberTransport.Covariant.map f b d (compose targetSegal alpha beta) given) D₂)
+    (cone_restrict (m₁ ◦ m₀) D₂) :=
+  cone_compose (cone_inverse (compositeImage f b c d alpha beta given))
+    (cone_compose (directOutputImage f b c d alpha beta given sourceSegal targetSegal)
+      (FiberTransport.Covariant.image f b d (compose targetSegal alpha beta) given))
+
+def map : FiberTransport.Covariant.map f b d (compose targetSegal alpha beta) given =₁ (m₁ ◦ m₀) :=
+  PullbackRecovery.identification
+    (Φ := cone_identification (comparison f b c d alpha beta given sourceSegal targetSegal))
+
+def image : ConeIdentificationEquality
+    (cone_action D₂ (map f b c d alpha beta given sourceSegal targetSegal))
+    (cone_identification (comparison f b c d alpha beta given sourceSegal targetSegal)) :=
+  PullbackRecovery.recovery_law
+    (Φ := cone_identification (comparison f b c d alpha beta given sourceSegal targetSegal))
+
+end Covariant
+end SCT.Fibration.FiberTransportComposition

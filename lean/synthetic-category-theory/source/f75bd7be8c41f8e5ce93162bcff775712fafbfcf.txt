@@ -1,0 +1,103 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.EndpointReindexing
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.EndpointChanges.EndpointConeOperations
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairingRestriction
+
+/-! The actual reindexing map sends a represented family to the same family
+over the composite parameter. The two associator frames and the entire paired
+matching are recovered from the geometric insertion construction.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.ReindexingConeImage
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Product.UniversalProperty.Calculus SCT.Product.Pairing SCT.Product.PairingRestriction
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P Q C T : CAT Γ} (x y : MAP P C) (r : MAP Q P)
+
+/-- This is the same geometric action used in the accepted insertion map. -/
+def onCone (s : Cone (endpointMap C) (pair (x ◦ r) (y ◦ r)) T) :
+    Cone (endpointMap C) (pair x y) T :=
+  cone_swap (Composite.cone r (pair x y)
+    (cone_change_left ((pair_pre x y r) ⁻¹) (cone_swap s)))
+
+def compare {s t : Cone (endpointMap C) (pair (x ◦ r) (y ◦ r)) T} (given : s ≅ᶜ t) :
+    onCone x y r s ≅ᶜ onCone x y r t :=
+  cone_swap_identification (Composite.compare r (pair x y)
+    (cone_change_left_identification _ (cone_swap_identification given)))
+
+private def matching (s : Cone (endpointMap C) (pair (x ◦ r) (y ◦ r)) T) :
+    (onCone x y r s).match =₂
+      (comp_assoc s.right r (pair x y) ∙ (((pair_pre x y r) ⁻¹ ▷ s.right) ∙ s.match)) := by
+  let a := comp_assoc s.right r (pair x y)
+  let d := (pair_pre x y r) ⁻¹ ▷ s.right
+  calc
+    _ =₂ ((a ⁻¹) ⁻¹) ∙ ((d ∙ ((s.match ⁻¹) ⁻¹)) ⁻¹) ⁻¹ := by
+      exact inverse_composite _ _
+    _ =₂ a ∙ (d ∙ ((s.match ⁻¹) ⁻¹)) := by
+      exact comp₂_cong (inverse_inverse a) (inverse_inverse _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (inverse_inverse s.match))
+
+/-- The paired matching computes with both original family frames. -/
+def boundaryImage (b : MAP T Q) (alpha : MorphismFamily ((x ◦ r) ◦ b) ((y ◦ r) ◦ b)) :
+    onCone x y r (boundary_cone b alpha) ≅ᶜ
+    boundary_cone (r ◦ b) (retarget_family alpha (comp_assoc b r x) (comp_assoc b r y)) := by
+  let p := pair_pre x y r
+  let first := pair_pre (x ◦ r) (y ◦ r) b
+  let last := pair_pre x y (r ◦ b)
+  let a := comp_assoc b r (pair x y)
+  let frames := pair_eq (comp_assoc b r x) (comp_assoc b r y)
+  let input := pair_eq alpha.source_frame alpha.target_frame ∙ pair_pre ev₀ ev₁ alpha.arrow
+  apply cone_retarget_match_identification
+  apply cancel_left last
+  calc
+    _ =₂ last ∙ (a ∙ ((p ⁻¹ ▷ b) ∙ (first ⁻¹ ∙ input))) := by
+      exact comp₂_cong (id₂ _) (matching x y r (boundary_cone b alpha))
+    _ =₂ (last ∙ a) ∙ ((p ⁻¹ ▷ b) ∙ (first ⁻¹ ∙ input)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (frames ∙ (first ∙ (p ▷ b))) ∙ ((p ▷ b) ⁻¹ ∙ (first ⁻¹ ∙ input)) := by
+      exact comp₂_cong (pair_pre_iterated x y r b)
+        (comp₂_cong (preWhisker_inverse p b) (id₂ _))
+    _ =₂ frames ∙ ((first ∙ (p ▷ b)) ∙ ((p ▷ b) ⁻¹ ∙ (first ⁻¹ ∙ input))) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ frames ∙ (first ∙ ((p ▷ b) ∙ ((p ▷ b) ⁻¹ ∙ (first ⁻¹ ∙ input)))) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ frames ∙ (first ∙ (first ⁻¹ ∙ input)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp_inv_left _ _))
+    _ =₂ frames ∙ input := by exact comp₂_cong (id₂ _) (comp_inv_left _ _)
+    _ =₂ (frames ∙ pair_eq alpha.source_frame alpha.target_frame) ∙ pair_pre ev₀ ev₁ alpha.arrow := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ pair_eq ((comp_assoc b r x) ∙ alpha.source_frame)
+        ((comp_assoc b r y) ∙ alpha.target_frame) ∙ pair_pre ev₀ ev₁ alpha.arrow := by
+      exact comp₂_cong ((pair_eq_comp _ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact (comp_inv_left _ _) ⁻¹
+
+/-- Read the original inserted map in the unswapped universal cone. -/
+def ambientImage :
+    cone_restrict (EndpointReindexing.map x y r) (universal (f := x) (g := y)) ≅ᶜ
+      onCone x y r (universal (f := x ◦ r) (g := y ◦ r)) := by
+  calc
+    _ ≅ᶜ cone_restrict (EndpointReindexing.map x y r)
+        (cone_swap (cone_swap (universal (f := x) (g := y)))) := by
+      exact cone_identification_restrict_One _ (cone_inverse (cone_swap_twice _))
+    _ ≅ᶜ cone_swap (cone_restrict (EndpointReindexing.map x y r)
+        (cone_swap (universal (f := x) (g := y)))) := by
+      exact cone_swap_restrict _ _
+    _ ≅ᶜ _ := by exact cone_swap_identification (EndpointReindexing.ambientImage x y r)
+
+/-- Full represented-family image for the actual, previously accepted map. -/
+def familyConeImage :
+    cone_restrict (EndpointReindexing.map x y r) (universal (f := x) (g := y)) ≅ᶜ
+    boundary_cone (r ◦ base (f := x ◦ r) (g := y ◦ r))
+      (retarget_family (EndpointFiber.family (f := x ◦ r) (g := y ◦ r))
+        (comp_assoc base r x) (comp_assoc base r y)) := by
+  calc
+    _ ≅ᶜ onCone x y r (universal (f := x ◦ r) (g := y ◦ r)) := by
+      exact ambientImage x y r
+    _ ≅ᶜ onCone x y r (boundary_cone base (EndpointFiber.family (f := x ◦ r) (g := y ◦ r))) := by
+      exact compare x y r (cone_inverse (reencode _))
+    _ ≅ᶜ _ := by exact boundaryImage x y r _ _
+end SCT.Fibration.Pointwise.ReindexingConeImage

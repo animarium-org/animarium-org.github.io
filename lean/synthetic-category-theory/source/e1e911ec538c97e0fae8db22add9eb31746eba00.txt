@@ -1,0 +1,115 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.ConstantDiagrams
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS06_RepresentedDiagrams.RepresentationParameters
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS03_InsertingPoints.InsertionProjections
+
+/-! Evaluation of constant-diagram naturality retains the specified constant
+endpoint frames. The parameter-insertion projection is the geometric step.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Groupoid.Constants.Evaluation
+open SCT SCT.Operations SCT.Morphism SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Functoriality SCT.FunctorCategory.Evaluation SCT.PointEvaluation
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Ident.Square SCT.Ident.Coherence.Boundaries
+open SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I A B : CAT Γ} (b : MAP One I) (f : MAP A B)
+local notation "i" => insert (P := A) b
+local notation "j" => insert (P := B) b
+local notation "S" => productMap f (id₁ I)
+local notation "α" => pair_β₁ (id₁ A) (const b)
+local notation "β" => pair_β₁ (id₁ B) (const b)
+local notation "p" => pair_β₁ (f ◦ pr₁) (id₁ I ◦ pr₂)
+local notation "δ" => Parameters.ParameterInsertion.value (a := b) f
+local notation "change" => EvaluationRestrictionSquare.change pr₁ j f S i δ
+
+def finish : ((f ◦ pr₁) ◦ i) =₁ f :=
+  comp_unitR f ∙ post_triangle f pr₁ i α
+
+def insertionImage : ((finish b f ∙ (p ▷ i)) ∙ change) =₂
+    (comp_unitL f ∙ (β ▷ f)) := by
+  let a := comp_assoc i S pr₁
+  let z := comp_assoc f j pr₁
+  let v := pr₁ ◁ δ
+  have prefixImage : ((finish b f ∙ (p ▷ i)) ∙ a ⁻¹) =₂ InsertionProjections.outgoing₁ b f :=
+    comp₂_assoc _ _ _
+  calc
+    _ =₂ (((finish b f ∙ (p ▷ i)) ∙ a ⁻¹) ∙ v) ∙ z := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (InsertionProjections.outgoing₁ b f ∙ v) ∙ z := by
+      exact comp₂_cong (comp₂_cong prefixImage (id₂ _)) (id₂ _)
+    _ =₂ InsertionProjections.incoming₁ b f ∙ z := by
+      exact comp₂_cong (InsertionProjections.projection₁ b f) (id₂ _)
+    _ =₂ comp_unitL f ∙ (((β ▷ f) ∙ z ⁻¹) ∙ z) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (inv_comp_right _ _)
+
+local notation "CA" => constantArrow I A
+local notation "CB" => constantArrow I B
+local notation "inputBeta" => Representations.postcompose f CA pr₁ (constantArrow_image I A)
+local notation "outputBeta" => Constants.restriction (I := I) f
+local notation "inputPoint" => AtPoint.represented_point (a := b) (funPost f ◦ CA) (f ◦ pr₁) inputBeta
+local notation "outputPoint" => AtPoint.represented_point (a := b) (CB ◦ f) (f ◦ pr₁) outputBeta
+
+def sourceFrame : (evAt b ◦ (funPost f ◦ CA)) =₁ f :=
+  comp_unitR f ∙ ((f ◁ evAt_constant b) ∙ Postcomposition.point f CA b)
+
+def targetFrame : (evAt b ◦ (CB ◦ f)) =₁ f :=
+  comp_unitL f ∙ ((evAt_constant b ▷ f) ∙ (comp_assoc f CB (evAt b)) ⁻¹)
+
+def sourceImage : (finish b f ∙ inputPoint) =₂ sourceFrame b f := by
+  let c := AtPoint.curry_image (a := b) (pr₁ (C := A) (D := I))
+  calc
+    _ =₂ comp_unitR f ∙ ((f ◁ α) ∙ (comp_assoc i pr₁ f ∙ inputPoint)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ comp_unitR f ∙ ((f ◁ α) ∙ ((f ◁ c) ∙ Postcomposition.point f CA b)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (Representations.postcomposePoint f CA pr₁ (constantArrow_image I A) b))
+    _ =₂ comp_unitR f ∙ (((f ◁ α) ∙ (f ◁ c)) ∙ Postcomposition.point f CA b) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong ((postWhisker_comp₂ f _ _) ⁻¹) (id₂ _))
+
+def targetImage : (finish b f ∙ outputPoint) =₂ targetFrame b f := by
+  let c := AtPoint.curry_image (a := b) (pr₁ (C := B) (D := I))
+  let raw := AtPoint.represented_point (a := b) (CB ◦ f) (pr₁ ◦ S)
+    (Representations.restrict CB pr₁ (constantArrow_image I B) f)
+  let a := comp_assoc f CB (evAt b)
+  have rawImage : (change ∙ ((c ▷ f) ∙ a ⁻¹)) =₂ raw :=
+    comp_inv_left _ _ ∙ comp₂_cong (id₂ _) (RepresentationParameters.restrictPoint b CB pr₁ (constantArrow_image I B) f)
+  calc
+    _ =₂ finish b f ∙ ((p ▷ i) ∙ raw) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _ ∙ comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _))
+    _ =₂ (finish b f ∙ (p ▷ i)) ∙ (change ∙ ((c ▷ f) ∙ a ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (rawImage ⁻¹) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((finish b f ∙ (p ▷ i)) ∙ change) ∙ ((c ▷ f) ∙ a ⁻¹) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (comp_unitL f ∙ (β ▷ f)) ∙ ((c ▷ f) ∙ a ⁻¹) := by
+      exact comp₂_cong (insertionImage b f) (id₂ _)
+    _ =₂ comp_unitL f ∙ (((β ▷ f) ∙ (c ▷ f)) ∙ a ⁻¹) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+
+def naturality : (targetFrame b f ∙ (evAt b ◁ Constants.naturality (I := I) f)) =₂ sourceFrame b f := by
+  have image : (outputBeta ∙ evaluate_eq funEval (Constants.naturality (I := I) f)) =₂ inputBeta :=
+    comp_inv_left _ _ ∙ comp₂_cong (id₂ _) (reflect_β funEval (funUniversal I B) _ _ _)
+  have pointImage : (outputPoint ∙ (evAt b ◁ Constants.naturality (I := I) f)) =₂ inputPoint := by
+    calc
+      _ =₂ (outputBeta ▷ i) ∙ (AtPoint.uncurry_image (a := b) (CB ◦ f) ∙
+          (evAt b ◁ Constants.naturality (I := I) f)) := by exact comp₂_assoc _ _ _
+      _ =₂ (outputBeta ▷ i) ∙ ((evaluate_eq funEval (Constants.naturality (I := I) f) ▷ i) ∙
+          AtPoint.uncurry_image (a := b) (funPost f ◦ CA)) := by
+        exact comp₂_cong (id₂ _) (unconst_sides₂ (AtPoint.uncurry_square (a := b) (Constants.naturality (I := I) f)))
+      _ =₂ ((outputBeta ∙ evaluate_eq funEval (Constants.naturality (I := I) f)) ▷ i) ∙
+          AtPoint.uncurry_image (a := b) (funPost f ◦ CA) := by
+        exact comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong (preWhisker i ◁ image) (id₂ _)
+  calc
+    _ =₂ (finish b f ∙ outputPoint) ∙ (evAt b ◁ Constants.naturality (I := I) f) := by
+      exact comp₂_cong ((targetImage b f) ⁻¹) (id₂ _)
+    _ =₂ finish b f ∙ inputPoint := by
+      exact comp₂_cong (id₂ _) pointImage ∙ comp₂_assoc _ _ _
+    _ =₂ _ := by exact sourceImage b f
+
+end SCT.Groupoid.Constants.Evaluation

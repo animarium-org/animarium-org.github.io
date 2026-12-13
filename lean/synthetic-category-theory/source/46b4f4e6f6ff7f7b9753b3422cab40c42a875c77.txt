@@ -1,0 +1,110 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.FunctorCategories.Evaluation
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS03_FunctorsOfTwoVariables.BinaryFunctors
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductPairing.ProductPairing
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.WhiskeringEquivalence
+
+/-! # Evaluating over the terminal category
+
+For `e : F × * → C` let `F → C` be the functor `x ↦ e(x, *)`. Its composite with
+`h : P → F` is identified with `evaluate e h` restricted along `P ≃ P × *`, naturally
+in `h`. Hence if evaluation along `e` acts on identifications by an equivalence, so does
+this functor.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.TerminalEvaluation
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Whiskering SCT.Equivalence SCT.Equivalence.Whiskering
+open SCT.Product.UniversalProperty SCT.Product.ProductFunctor
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Product.Constructions SCT.Product.Pairing SCT.Product.ProductPairing
+open SCT.Product.BinaryFunctors SCT.FunctorCategory.Evaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {F C P X : CAT Γ} (e : MAP (F ×ₛ One) C)
+
+/-- The functor `F → C`, `x ↦ e(x, *)`. -/
+def atTerminal : MAP F C := e ◦ product_unitR_inverse F
+
+/-- `atTerminal e ◦ h` in normal form `e ◦ (h, !)`. -/
+def leftNormal (h : MAP P F) : (atTerminal e ◦ h) =₁ (e ◦ pair h (terminate P)) :=
+  (e ◁ pair_eq (comp_unitL h) (terminal_identification _ _)) ∙
+    binary_pre e (id₁ F) (terminate F) h
+
+/-- `evaluate e h` restricted along `P ≃ P × *`, in normal form `e ◦ (h, !)`. -/
+def rightNormal (h : MAP P F) : (evaluate e h ◦ product_unitR_inverse P) =₁ (e ◦ pair h (terminate P)) :=
+  (e ◁ pair_eq (comp_unitR h) (comp_unitL (terminate P))) ∙
+    ((e ◁ productMap_pair h (id₁ One) (id₁ P) (terminate P)) ∙
+      comp_assoc (product_unitR_inverse P) (productMap h (id₁ One)) e)
+
+/-- The comparison `atTerminal e ◦ h = evaluate e h ◦ (P ≃ P × *)`. -/
+def comparison (h : MAP P F) : (atTerminal e ◦ h) =₁ (evaluate e h ◦ product_unitR_inverse P) :=
+  (rightNormal e h) ⁻¹ ∙ leftNormal e h
+
+section
+local infix:10 " ＝ " => Equalities.EqA X
+/-- Any family of identifications into `*` is trivial. -/
+private def terminalSquare {h k : MAP P F} (α : h ＝ k) :
+    SquareCell₂ (terminate F ◁ α) (const (id₂ (terminate P)))
+      (const (terminal_identification (terminate F ◦ h) (terminate P)))
+      (const (terminal_identification (terminate F ◦ k) (terminate P))) :=
+  contractible_unique (terminal_identifications_isEquiv (terminate F ◦ h) (terminate P)) _ _
+
+/-- `leftNormal` is natural in `h`. -/
+private def leftSquare {h k : MAP P F} (α : h ＝ k) :
+    SquareCell₂ (atTerminal e ◁ α) (e ◁ pair_eq α (const (id₂ (terminate P))))
+      (const (leftNormal e h)) (const (leftNormal e k)) := by
+  have paired := replace_sides₂
+    (pair_eq_constant (comp_unitL h) (terminal_identification _ _))
+    (pair_eq_constant (comp_unitL k) (terminal_identification _ _))
+    (pair_eq_square (postWhisker_id α) (terminalSquare α))
+  have after := replace_sides₂ (post_constant e _) (post_constant e _) (post_square₂ e paired)
+  exact replace_sides₂ (const_comp _ _) (const_comp _ _)
+    (paste_square₂ (binary_pre_substitution e (id₁ F) (terminate F) α) after)
+
+/-- The left unitor of `! : P → *` is natural with respect to the constant identity
+family. -/
+private def secondUnitSquare :
+    SquareCell₂ (const (P := X) (id₂ (id₁ (One : CAT Γ))) ▷ terminate P)
+      (const (id₂ (terminate P))) (const (comp_unitL (terminate P))) (const (comp_unitL (terminate P))) := by
+  apply replace_edges₂
+    ((const_cong (preWhisker_id₂ (id₁ One) (terminate P)) ∙ pre_constant (id₂ (id₁ One)) (terminate P)) ⁻¹) (id₂ _)
+  exact (comp₂_unitL _) ⁻¹ ∙ comp₂_unitR _
+
+/-- `rightNormal` is natural in `h`. -/
+private def rightSquare {h k : MAP P F} (α : h ＝ k) :
+    SquareCell₂ (evaluate_eq e α ▷ product_unitR_inverse P) (e ◁ pair_eq α (const (id₂ (terminate P))))
+      (const (rightNormal e h)) (const (rightNormal e k)) := by
+  have first := whisker_assoc (productMap_cong α (const (id₂ (id₁ One)))) (product_unitR_inverse P) e
+  have second := replace_sides₂ (post_constant e _) (post_constant e _)
+    (post_square₂ e (productMap_pair_outer α (const (id₂ (id₁ One))) (id₁ P) (terminate P)))
+  have paired := replace_sides₂ (pair_eq_constant _ _) (pair_eq_constant _ _)
+    (pair_eq_square (preWhisker_id α) (secondUnitSquare (P := P)))
+  have third := replace_sides₂ (post_constant e _) (post_constant e _) (post_square₂ e paired)
+  exact replace_sides₂ (const_comp _ _) (const_comp _ _)
+    (paste_square₂ (replace_sides₂ (const_comp _ _) (const_comp _ _) (paste_square₂ first second)) third)
+
+/-- The comparison is natural in identifications `h ＝ k`. -/
+def naturality {h k : MAP P F} (α : h ＝ k) :
+    SquareCell₂ (atTerminal e ◁ α) (evaluate_eq e α ▷ product_unitR_inverse P)
+      (const (comparison e h)) (const (comparison e k)) := by
+  have inverse := replace_sides₂ ((const_inv _) ⁻¹) ((const_inv _) ⁻¹) (inverse_square₂ (rightSquare e α))
+  exact replace_sides₂ (const_comp _ _) (const_comp _ _) (paste_square₂ (leftSquare e α) inverse)
+end
+
+/-- If evaluation along `e` acts on identifications `h = k` by an equivalence, so does
+`atTerminal e`. -/
+def actionIsEquiv (h k : MAP P F) (given : IsEquiv (evaluation_action e h k)) :
+    IsEquiv (postWhisker (f := h) (g := k) (atTerminal e)) := by
+  let insertion := product_unitR_inverse P
+  have normalized : evaluate_eq e (id₁ (Ident h k)) =₁ evaluation_action e h k :=
+    comp_unitR _ ∙ (evaluation_action_evaluate e (id₁ (Ident h k))) ⁻¹
+  apply endpoint_change_reflects_isEquiv
+    (postWhisker (atTerminal e)) (preWhisker insertion ◦ evaluation_action e h k)
+    (comparison e h) (comparison e k)
+  · exact replace_edges₂ (comp_unitR _) (preWhisker insertion ◁ normalized)
+      (naturality e (id₁ (Ident h k)))
+  · exact equiv_compose _ _ given
+      (preWhisker_isEquiv insertion (equiv_inverse (product_unitR_isEquiv P)) _ _)
+end SCT.FunctorCategory.TerminalEvaluation

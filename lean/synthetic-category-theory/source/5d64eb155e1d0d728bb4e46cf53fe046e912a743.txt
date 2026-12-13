@@ -1,0 +1,97 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS11_RelativeAdjunctions.RelativeNativeMate
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS01_DirectedPullbacks.DirectedPullbacks
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeInverses.RelativeInverseLaws
+
+/-! One coherent native mate inverse over the actual directed pullback of the
+two base maps. The total Hom categories use normalized endpoint presentations;
+no identification with the separately chosen directed Hom maps is asserted.
+The inverse formula retains the entire cone for arbitrary varying endpoints.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.Relative.Mates.Global
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Adjunction.HomComparison SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Cone SCT.Cone.Identifications SCT.Product.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Triangle SCT.Square.Gluing
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S}
+
+private def firstEndpoint : FunctorOverBase
+    (⟨X.category ×ₛ Y.category, X.map ◦ pr₁⟩ : CategoryOverBase S) X :=
+  ⟨pr₁, id₂ _⟩
+
+private def secondEndpoint : FunctorOverBase
+    (⟨X.category ×ₛ Y.category, Y.map ◦ pr₂⟩ : CategoryOverBase S) Y :=
+  ⟨pr₂, id₂ _⟩
+
+variable (L : FunctorOverBase X Y) (R : FunctorOverBase Y X)
+local notation "x" => firstEndpoint (X := X) (Y := Y)
+local notation "y" => secondEndpoint (X := X) (Y := Y)
+local notation "B" => DirectedPullback.category X.map Y.map
+
+/-- The source projection is the actual native projection to `p ↓ q`. -/
+def source : CategoryOverBase B :=
+  ⟨EndpointFiber.category (f := pr₁) (g := R.functor ◦ pr₂),
+    EndpointFiber.Functoriality.map X.map pr₁ (R.functor ◦ pr₂)
+      (X.map ◦ pr₁) (Y.map ◦ pr₂) (id₂ _)
+      (FunctorOverBase.cell (comp_over R y))⟩
+
+/-- The target uses the original composite relative cell for `L`. -/
+def target : CategoryOverBase B :=
+  ⟨EndpointFiber.category (f := L.functor ◦ pr₁) (g := pr₂),
+    EndpointFiber.Functoriality.map Y.map (L.functor ◦ pr₁) pr₂
+      (X.map ◦ pr₁) (Y.map ◦ pr₂)
+      (FunctorOverBase.cell (comp_over L x)) (id₂ _)⟩
+
+variable (given : CounitPresentation L R)
+  (segalBase : IsEquiv (short_edges S))
+  (segalX : IsEquiv (short_edges X.category)) (segalY : IsEquiv (short_edges Y.category))
+  (arrowSegalX : IsEquiv (short_edges (Ar X.category)))
+  (arrowSegalY : IsEquiv (short_edges (Ar Y.category)))
+  (squaresX : SquareCondition X.category) (squaresY : SquareCondition Y.category)
+
+/-- A single equivalence with both endpoints variable over the directed base. -/
+def equivalence : EquivalenceOver (source R) (target L) :=
+  Native.counitEquivalence L R given segalBase segalY x y
+    segalX arrowSegalX arrowSegalY squaresX squaresY
+
+local notation "globalEquivalence" => equivalence L R given segalBase segalX segalY
+  arrowSegalX arrowSegalY squaresX squaresY
+local notation "backward" => EquivalenceOver.functor_over_base (globalEquivalence)
+
+/-- Its relative cell is chosen once from the global counit mate. -/
+def inverse : FunctorOverBase (target L) (source R) :=
+  inverse_over (backward) (globalEquivalence).isEquiv
+
+local notation "forward" => inverse L R given segalBase segalX segalY
+  arrowSegalX arrowSegalY squaresX squaresY
+
+def inverseFormula : (forward).functor =
+    NativeEndpoints.Forward.map pr₁ pr₂ given.adjunction segalX := rfl
+
+/-- Both inverse laws use this same global relative cell. -/
+def rightInverse : IdentificationOver (A := One)
+    (comp_over (backward) (forward)) (id_over (target L)) :=
+  InverseLaws.RelativeInverse.right_law (F := backward) (e := (globalEquivalence).isEquiv)
+
+def leftInverse : IdentificationOver (A := One)
+    (comp_over (forward) (backward)) (id_over (source R)) :=
+  InverseLaws.RelativeInverse.left_law (F := backward) (e := (globalEquivalence).isEquiv)
+
+/-- Full unit-formula image for arbitrary endpoint-pair families. The relative
+cell remains the coherent inverse cell, not the independently derived unit cell. -/
+def inverseConeFormula {P : CAT Γ}
+    (c : Cone (endpointMap Y.category) (pair (L.functor ◦ pr₁) pr₂) P) :
+    cone_restrict ((forward).functor ◦ SCT.Pullback.pullback_factor c)
+      (EndpointFiber.universal (f := pr₁) (g := R.functor ◦ pr₂)) ≅ᶜ
+    EndpointFiber.boundary_cone c.right
+      (NativeEndpoints.Forward.output pr₁ pr₂ given.adjunction segalX c) := by
+  calc
+    _ ≅ᶜ (NativeEndpoints.Forward.operation pr₁ pr₂ given.adjunction segalX).act c :=
+      (NativeEndpoints.Forward.operation pr₁ pr₂ given.adjunction segalX).computation c
+    _ ≅ᶜ _ := NativeEndpoints.Forward.coneFormula pr₁ pr₂ given.adjunction segalX c
+
+end SCT.Adjunction.Relative.Mates.Global

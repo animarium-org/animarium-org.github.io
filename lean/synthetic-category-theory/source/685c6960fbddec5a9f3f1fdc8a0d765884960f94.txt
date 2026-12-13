@@ -1,0 +1,122 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS01_Objectwise.ObjectwiseFirstEdge
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS05_Closure.MappedBaseChangeCube
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS07_SourceTarget.WalkingSquarePushout
+
+/-! The two face maps of a posted square carry the canonical
+precomposition–postcomposition interchange. The full cube transfers
+the native diagonal pullback test to either triangular face.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.Objectwise.SquareFaces
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Cocone SCT.Triangle SCT.Triangle.Walking SCT.Square.Gluing SCT.Morphism.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.Pushout.FunctorMapping SCT.MappingAnima.Pullbacks
+open SCT.Product.Constructions SCT.Product.ProductRestriction SCT.Product.ProductFunctorCoherence
+open SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {C D : CAT Γ} (p : MAP C D)
+local notation "shape" => WalkingSquarePushout.diagonal (Γ := Γ)
+local notation "c[" X "]" => SCT.Square.Gluing.squareCone X
+local notation "U" => funEval (C := «[1]» ×ₛ «[1]») (D := C)
+local notation "F" => funPost (C := «[1]» ×ₛ «[1]») p
+local notation "native" => SCT.Cocone.Product.value (Squares C) shape
+local notation "base" => Postcomposition.cone p c[C]
+local notation "lifted" => cone_restrict F c[D]
+
+private def evaluated : CoconeIdentification₁ (CurriedCocones.uncurry lifted)
+    (cocone_postcompose (funUncurry F) native) :=
+  evaluatePresentation shape c[D] (WalkingSquarePushout.decodedImage D) F
+
+private def uncurried : CoconeIdentification₁ (CurriedCocones.uncurry lifted) (CurriedCocones.uncurry base) :=
+  compare_compose (compare_inverse (Postcomposition.image p c[C]))
+    (compare_compose (post_compare p (compare_inverse (WalkingSquarePushout.decodedImage C)))
+      (compare_compose (post_associativity U p native)
+        (compare_compose (post_action native (funPost_β p)) (evaluated p))))
+
+local notation "reflected" => CurriedCocones.reflect (uncurried p)
+local notation "r[" k "]" => productMap (id₁ (Squares C)) k
+local notation "β[" k "]" => (p ◁ funPre_β (D := C) k) ∙ funPost_uncurry p (funPre (D := C) k)
+local notation "at[" k "]" => funPre_uncurry k F
+local notation "θ[" k "]" => comp_assoc r[k] U p ∙ ((funPost_β (C := «[1]» ×ₛ «[1]») p ▷ r[k]) ∙ at[k])
+
+private def nativeFace (k : MAP «[2]» («[1]» ×ₛ «[1]»))
+    {leg : (funPre (D := D) k ◦ F) =₁ (funPost p ◦ funPre k)}
+    (image : evaluate_eq funEval leg =₂
+      (funPost_uncurry p (funPre (D := C) k)) ⁻¹ ∙ ((p ◁ (funPre_β k) ⁻¹) ∙ θ[k])) :
+    leg =₂ funPost_funPre k p := by
+  apply evaluation_reflect₂ funEval (funUniversal _ _)
+  have glob : evaluate_eq funEval (funPost_funPre k p) =₂ (β[k] ⁻¹ ∙ θ[k]) :=
+    reflect_β funEval (funUniversal _ _) _ _ _
+  calc
+    _ =₂ _ := image
+    _ =₂ β[k] ⁻¹ ∙ θ[k] := by normalize_ident_whiskering
+    _ =₂ _ := glob ⁻¹
+
+private def posted : lifted ≅ᶜ base :=
+  SCT.Cone.Pasting.adjust reflected (funPost_funPre upper p) (funPost_funPre lower p)
+    (nativeFace p upper (reflect_β funEval (funUniversal _ _) _ _ (uncurried p).left))
+    (nativeFace p lower (reflect_β funEval (funUniversal _ _) _ _ (uncurried p).right))
+
+local notation "cell[" k "]" => funPost_funPre k p
+local notation "test[" k "]" => Presentations.squareCone (Over.Square.Square.square (funPost p) (funPost p) cell[k])
+
+/-- The diagonal cube uses the actual global comparison on each face. -/
+def cube : Diagonal.read test[d₁] c[C] ≅ᶜ lifted :=
+  SCT.Cone.Pasting.adjust (cone_compose (cone_inverse (posted p)) (PrePostRestriction.diagonalCone d₁ p c[C]))
+    (cell[upper] ⁻¹) (cell[lower] ⁻¹) (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+
+private def swapRead {A B Z R P : CAT Γ} {f : MAP A Z} {g : MAP B Z}
+    (c : Cone f g R) (s : Cone c.right c.right P) :
+    Diagonal.read c (cone_swap s) ≅ᶜ cone_swap (Diagonal.read c s) := by
+  apply cone_retarget_match_identification (Diagonal.read c (cone_swap s))
+  calc
+    _ =₂ ((cone_restrict s.left c).match ⁻¹ ∙ ((g ◁ s.match ⁻¹) ∙ (cone_restrict s.right c).match)) :=
+      Diagonal.readMatching c _
+    _ =₂ ((cone_restrict s.right c).match ⁻¹ ∙ ((g ◁ s.match) ∙ (cone_restrict s.left c).match)) ⁻¹ := by
+      normalize_ident_whiskering
+    _ =₂ _ := inv₂ ◁ (Diagonal.readMatching c s) ⁻¹
+
+private def swappedCube : Diagonal.read test[d₁] (cone_swap c[C]) ≅ᶜ cone_restrict F (cone_swap c[D]) := by
+  let image := cone_compose (cone_inverse (cone_swap_restrict F c[D]))
+    (cone_compose (cone_swap_identification (cube p)) (swapRead test[d₁] c[C]))
+  apply SCT.Cone.Pasting.adjust image (cell[lower] ⁻¹) (cell[upper] ⁻¹)
+  · change (id₂ _) ⁻¹ ∙ (cell[lower] ⁻¹ ∙ id₂ _) =₂ _
+    normalize_ident_whiskering
+  · change (id₂ _) ⁻¹ ∙ (cell[upper] ⁻¹ ∙ id₂ _) =₂ _
+    normalize_ident_whiskering
+
+variable (S : Theory.SegalTheory) (given : IsPullback (square zero p))
+
+private def swappedLong : IsPullback (mappedCone One (cone_swap test[d₁])) :=
+  Presentations.swap _ (SquareGluing.DiagonalCoordinates.longEdgeUniversal p S given)
+
+/-- The given base square and a lift of its lower triangle determine a
+unique lift of the entire square, with its native postcomposition frame. -/
+def lowerUniversal : IsPullback (mappedCone One test[lower]) := by
+  have side := BaseChangeCube.mappedRight (cube p) (S.squares C) (S.squares D) (swappedLong p S given)
+  exact isPullback_cone_identification (compare (cone_swap_twice test[lower])) (Presentations.swap _ side)
+
+/-- The same lifting property holds with the upper triangle prescribed. -/
+def upperUniversal : IsPullback (mappedCone One test[upper]) := by
+  have side := BaseChangeCube.mappedRight (swappedCube p)
+    (SwappedCone.isPullback (e := S.squares C)) (SwappedCone.isPullback (e := S.squares D)) (swappedLong p S given)
+  exact isPullback_cone_identification (compare (cone_swap_twice test[upper])) (Presentations.swap _ side)
+
+/-- Restricting to the first edge of the upper triangle is the initial
+horizontal side of the square. Pasting retains the side matching. -/
+def upperFirst := SCT.Cone.Pasting.flatten (funPre (D := D) upper) (edge₂ (C := D)) test[d₂] test[upper]
+
+def upperFirstUniversal : IsPullback (mappedCone One (upperFirst p)) :=
+  Presentations.pasteMapped _ _ _ (FirstEdge.universal p S given) (upperUniversal p S given)
+
+def lowerFirst := SCT.Cone.Pasting.flatten (funPre (D := D) lower) (edge₂ (C := D)) test[d₂] test[lower]
+
+def lowerFirstUniversal : IsPullback (mappedCone One (lowerFirst p)) :=
+  Presentations.pasteMapped _ _ _ (FirstEdge.universal p S given) (lowerUniversal p S given)
+
+end SCT.Fibration.Objectwise.SquareFaces

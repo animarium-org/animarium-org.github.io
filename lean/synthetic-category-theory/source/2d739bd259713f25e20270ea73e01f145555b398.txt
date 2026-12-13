@@ -1,0 +1,83 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalInvertibleInputs
+
+/-! If an arrow's base interval parametrizes the entire base by an
+equivalence, the local diagonal tests its genuine cocartesianness.
+This applies to a crossing arrow in an individual interval.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.IntervalTest.Crossing
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.HomAndSlices
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.Terminal SCT.Terminal.Constructions SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.DirectedPullback SCT.Over.Factorization
+open SCT.Theory SCT.Ident.Specialization SCT.Ident.Coherence SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Morphism.Family.Calculation
+variable {Γ : Context} {A B : CAT Γ} (p : MAP A B) (alpha : MAP One (Ar A))
+local notation "u" => Points.decode alpha
+local notation "b" => p ◦ u
+local notation "L" => LocalArrow.category p u
+local notation "q" => LocalArrow.projection p u
+local notation "a" => (pullback₁ (f := p) (g := b))
+local notation "diag" => LocalArrow.diagonal p u
+variable (e : IsEquiv (p ◦ Points.decode alpha))
+local notation "old" => pullback_cone p b
+local notation "back" => IsEquiv.inverse e
+
+def sectionCone : Cone p b A :=
+  ⟨id₁ A, back ◦ p, (triangle (factor_through_equiv e p)) ⁻¹ ∙ comp_unitR p⟩
+
+def sectionMap := pullback_factor (sectionCone p alpha e)
+def sectionImage : cone_restrict (sectionMap p alpha e) old ≅ᶜ sectionCone p alpha e := pullback_factor_β _
+
+private def sectionEquiv : IsEquiv (sectionMap p alpha e) :=
+  equiv_cancel_left _ a (left_isEquiv_from_isPullback e old (pullback_cone_isPullback _ _))
+    (equiv_transport ((sectionImage p alpha e).left ⁻¹) (id_isEquiv _))
+
+def diagonalComparison : (sectionMap p alpha e ◦ u) =₁ diag := by
+  apply equiv_reflect (left_isEquiv_from_isPullback e old (pullback_cone_isPullback _ _))
+  exact (LocalArrow.image p u).left ⁻¹ ∙
+    (comp_unitL u ∙ (((sectionImage p alpha e).left ▷ u) ∙ (comp_assoc _ _ _) ⁻¹))
+
+def genuine (given : IsLocallyCocartesianArrow p alpha) : IsCocartesianArrow p alpha := by
+  let r := sectionMap p alpha e
+  let c : Cone back q A := ⟨p,r,(sectionImage p alpha e).right ⁻¹⟩
+  apply Cocartesian.LocalBaseChange.point p q r back c.match
+    (PastingEquivalences.rightEdges c (equiv_inverse e) (sectionEquiv p alpha e))
+  let h := Points.nameIdentification (diagonalComparison p alpha e) ∙
+    (funName_post r u ∙ ((funPost r ◁ Realization.Objectwise.nameDecode alpha) ⁻¹))
+  exact fun P an z => EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source q)
+    (h ▷ terminate P) (id₂ _) (given P an z)
+
+variable (x : MAP One A) (t : MAP One B) (w : MorphismFamily (p ◦ x) (id₁ B ◦ t))
+
+def lift (given : LocallyCocartesianLifts p) (eqv : IsEquiv (Points.decode w.arrow)) :
+    Sigma fun chosen : MAP One (Ar A) => IsCocartesianArrow p chosen ×
+      ConeIdentification₁ (cone_restrict chosen (DirectedEvaluation.sourceCone p)) (arrowCone p (id₁ B) x t w) := by
+  let h := given x t w
+  let chosen := h.1
+  have projected : (p ◦ Points.decode chosen) =₁ Points.decode w.arrow := by
+    apply (fun cell => Points.decodeIdentification cell ∙ (Points.decodeName _) ⁻¹)
+    exact h.2.2.left ∙ ((funPost p ◁ Realization.Objectwise.nameDecode chosen) ∙ (funName_post _ _) ⁻¹)
+  exact ⟨chosen, genuine p chosen (equiv_transport (projected ⁻¹) eqv) h.2.1, h.2.2⟩
+
+section Endpoints
+variable (v : MAP «[1]» («[1]» : CAT Γ)) (source : (v ◦ zero) =₁ zero) (target : (v ◦ one) =₁ one)
+
+/-- The universal arrow out of zero identifies a crossing interval
+diagram with the walking morphism, with both supplied endpoint frames. -/
+def crossingFamily : MorphismFamily (zero (Γ := Γ)) one :=
+  ⟨funName v, source ∙ Realization.Objectwise.nameEvaluation v zero,
+    target ∙ Realization.Objectwise.nameEvaluation v one⟩
+
+def walkingImage : (crossingFamily v source target) ≅ₘ Triangle.Walking.vertex₁_family :=
+  UniversalObjects.fromInitial zero interval_zero_initial ((const_over_terminal zero) ⁻¹) _ _
+
+def baseEquiv : IsEquiv v := by
+  apply equiv_transport _ (id_isEquiv _)
+  exact (Points.decodeName v) ∙ ((Points.decodeIdentification (walkingImage v source target).identification) ⁻¹ ∙
+    (Points.decodeName (id₁ _)) ⁻¹)
+end Endpoints
+end SCT.Fibration.IntervalTest.Crossing
+end

@@ -1,0 +1,91 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointFunctoriality.EndpointFunctoriality
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.EndpointChanges.EndpointConeOperations
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.WhiskeringFrames
+
+/-! The endpoint-fiber functor acts on entire cones. The restriction law is
+the ordinary restriction-of-a-triangle law, including its associators.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomAndSlices.EndpointFiber.Functoriality
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Ident.Coherence SCT.Ident.Triangle
+open SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P A B T U : CAT Γ}
+  (F : MAP A B) (x y : MAP P A) (x' y' : MAP P B)
+  (source : (F ◦ x) =₁ x') (target : (F ◦ y) =₁ y')
+
+def onFamily (r : MAP T P) (alpha : MorphismFamily (x ◦ r) (y ◦ r)) :
+    MorphismFamily (x' ◦ r) (y' ◦ r) :=
+  retarget_family (Postcomposition.map F alpha)
+    (restrict_triangle F x source r) (restrict_triangle F y target r)
+
+def onSquare {r s : MAP T P} {alpha : MorphismFamily (x ◦ r) (y ◦ r)}
+    {beta : MorphismFamily (x ◦ s) (y ◦ s)} (change : r =₁ s)
+    (given : FamilySquare alpha beta (x ◁ change) (y ◁ change)) :
+    FamilySquare (onFamily F x y x' y' source target r alpha)
+      (onFamily F x y x' y' source target s beta) (x' ◁ change) (y' ◁ change) :=
+  (given.postcompose F).reframe _ _ _ _ _ _
+    (Single.restrict_change_square F x x' source change)
+    (Single.restrict_change_square F y y' target change)
+
+def onCone (s : Cone (endpointMap A) (pair x y) T) :
+    Cone (endpointMap B) (pair x' y') T :=
+  boundary_cone s.right (onFamily F x y x' y' source target s.right (familyOfCone s))
+
+def onComparison {s t : Cone (endpointMap A) (pair x y) T} (given : s ≅ᶜ t) :
+    onCone F x y x' y' source target s ≅ᶜ onCone F x y x' y' source target t :=
+  boundarySquare given.right
+    (onSquare F x y x' y' source target given.right (EndpointFiber.image given))
+
+private def restrictionFrame (r : MAP T P) (t : MAP U T) :
+    (((restrict_triangle F x source (r ◦ t) ∙ (F ◁ comp_assoc t r x)) ∙
+      comp_assoc t (x ◦ r) F) ∙ (restrict_triangle F x source r ▷ t) ⁻¹) =₂
+        comp_assoc t r x' := by
+  calc
+    _ =₂ (((comp_assoc t r x' ∙ (restrict_triangle F x source r ▷ t)) ∙
+        (comp_assoc t (x ◦ r) F) ⁻¹) ∙ comp_assoc t (x ◦ r) F) ∙
+          (restrict_triangle F x source r ▷ t) ⁻¹ :=
+      comp₂_cong (comp₂_cong ((restrict_triangle_twice F x source r t) ⁻¹) (id₂ _)) (id₂ _)
+    _ =₂ (comp_assoc t r x' ∙ (restrict_triangle F x source r ▷ t)) ∙
+        (restrict_triangle F x source r ▷ t) ⁻¹ :=
+      comp₂_cong (inv_comp_right _ _) (id₂ _)
+    _ =₂ _ := comp_inv_right _ _
+
+def onRestriction (s : Cone (endpointMap A) (pair x y) T) (t : MAP U T) :
+    cone_restrict t (onCone F x y x' y' source target s) ≅ᶜ
+      onCone F x y x' y' source target (cone_restrict t s) := by
+  let before := (FamilySquare.retarget (Postcomposition.map F (familyOfCone s))
+    (restrict_triangle F x source s.right) (restrict_triangle F y target s.right)).restrict t
+  let reading := (FamilySquare.ofComparison (Family.Calculation.reverse (restriction s t))).postcompose F
+  let after := FamilySquare.compose
+    (FamilySquare.compose
+      (FamilySquare.retarget (Postcomposition.map F (familyOfCone (cone_restrict t s)))
+        (restrict_triangle F x source (s.right ◦ t)) (restrict_triangle F y target (s.right ◦ t)))
+      reading)
+    (FamilySquare.postRestriction F (familyOfCone s) t)
+  calc
+    _ ≅ᶜ boundary_cone (s.right ◦ t)
+        (retarget_family (restrict_family (onFamily F x y x' y' source target s.right (familyOfCone s)) t)
+          (comp_assoc t s.right x') (comp_assoc t s.right y')) :=
+      boundaryRestriction _ _ t
+    _ ≅ᶜ _ := boundaryComparison _
+      (((FamilySquare.compose after before.inverse).adjust
+        (restrictionFrame F x x' source s.right t)
+        (restrictionFrame F y y' target s.right t)).comparison)
+
+def operation : ConeOperation (endpointMap A) (pair x y) (endpointMap B) (pair x' y') where
+  act := onCone F x y x' y' source target
+  compare := onComparison F x y x' y' source target
+  restrict := onRestriction F x y x' y' source target
+
+/-- Compute the specified map on any presented endpoint cone, with its matching. -/
+def computation (s : Cone (endpointMap A) (pair x y) T) :
+    cone_restrict (map F x y x' y' source target ◦ SCT.Pullback.pullback_factor s)
+      (universal (f := x') (g := y')) ≅ᶜ onCone F x y x' y' source target s :=
+  (operation F x y x' y' source target).computation s
+
+end SCT.Morphism.HomAndSlices.EndpointFiber.Functoriality

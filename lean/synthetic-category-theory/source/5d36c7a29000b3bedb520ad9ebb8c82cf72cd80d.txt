@@ -1,0 +1,93 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS04_CompositionLaws.RelativeEvaluation
+
+/-! # Unit and associativity laws for internal composition
+
+A family `f : P → Map(C, D)` over an anima `P` is determined by its evaluation, the
+functor `P × C → P × D` over `P`. Evaluation turns composition of families into
+composition of functors. So each law is proved by evaluating both sides, using the
+corresponding law for functors, and recovering the identification of families.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.CompositionLaws
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.MappingAnima SCT.MappingAnima.Composition
+open SCT.Over SCT.Over.Identifications.OverBase SCT.MappingAnima.RelativeEvaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P A B C D : CAT Γ}
+
+namespace Relative
+variable {S : CAT Γ} {U V W : CategoryOverBase S}
+/-- Precompose an identification of functors over a base with a fixed functor. -/
+def pre (K : FunctorOverBase U V) {F G : FunctorOverBase V W}
+    (α : IdentificationOver (A := One) F G) :
+    IdentificationOver (A := One) (comp_over F K) (comp_over G K) :=
+  ⟨α.identification ▷ K.functor, identification_over_pre K α.over⟩
+/-- Postcompose an identification of functors over a base with a fixed functor. -/
+def post (H : FunctorOverBase V W) {F G : FunctorOverBase U V}
+    (α : IdentificationOver (A := One) F G) :
+    IdentificationOver (A := One) (comp_over H F) (comp_over H G) :=
+  ⟨H.functor ◁ α.identification, identification_over_post H α.over⟩
+end Relative
+
+/-- The evaluated left unit law: compare with the composite of evaluations, remove the
+identity, and use the left unitor of functors. -/
+def leftUnitImage (f : MAP P (Map C D)) :
+    IdentificationOver (A := One) (evaluated (compose (identityFamily D) f)) (evaluated f) :=
+  comp_identification_over
+    ⟨comp_unitL (evaluated f).functor, identification_over_unitL (evaluated f)⟩
+    (comp_identification_over (Relative.pre (evaluated f) (RelativeEvaluation.identity P D))
+      (RelativeEvaluation.composition (identityFamily D) f))
+
+/-- The evaluated right unit law. -/
+def rightUnitImage (f : MAP P (Map C D)) :
+    IdentificationOver (A := One) (evaluated (compose f (identityFamily C))) (evaluated f) :=
+  comp_identification_over
+    ⟨comp_unitR (evaluated f).functor, identification_over_unitR (evaluated f)⟩
+    (comp_identification_over (Relative.post (evaluated f) (RelativeEvaluation.identity P C))
+      (RelativeEvaluation.composition f (identityFamily C)))
+
+/-- The evaluated associativity law: compare both sides with composites of evaluations
+and use associativity of functors. -/
+def associativityImage (h : MAP P (Map C D)) (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    IdentificationOver (A := One) (evaluated (compose (compose h g) f))
+      (evaluated (compose h (compose g f))) := by
+  let separate := comp_identification_over
+    (Relative.pre (evaluated f) (RelativeEvaluation.composition h g))
+    (RelativeEvaluation.composition (compose h g) f)
+  let associate : IdentificationOver (A := One)
+      (comp_over (comp_over (evaluated h) (evaluated g)) (evaluated f))
+      (comp_over (evaluated h) (comp_over (evaluated g) (evaluated f))) :=
+    ⟨comp_assoc (evaluated f).functor (evaluated g).functor (evaluated h).functor,
+      identification_over_assoc (evaluated h) (evaluated g) (evaluated f)⟩
+  let reassemble := inverse_identification_over (comp_identification_over
+    (Relative.post (evaluated h) (RelativeEvaluation.composition g f))
+    (RelativeEvaluation.composition h (compose g f)))
+  exact comp_identification_over reassemble (comp_identification_over associate separate)
+
+variable (pAn : isAn P)
+/-- The left unit law `id ∘ f = f`, recovered from its evaluation. -/
+def leftUnit (f : MAP P (Map C D)) : compose (identityFamily D) f =₁ f :=
+  recover pAn (leftUnitImage f)
+/-- The right unit law `f ∘ id = f`, recovered from its evaluation. -/
+def rightUnit (f : MAP P (Map C D)) : compose f (identityFamily C) =₁ f :=
+  recover pAn (rightUnitImage f)
+/-- Associativity `(h ∘ g) ∘ f = h ∘ (g ∘ f)`, recovered from its evaluation. -/
+def associativity (h : MAP P (Map C D)) (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    compose (compose h g) f =₁ compose h (compose g f) :=
+  recover pAn (associativityImage h g f)
+
+/-- The left unit law evaluates to `leftUnitImage`. -/
+def leftUnitEvaluation (f : MAP P (Map C D)) :
+    (action (leftUnit pAn f)).identification =₂ (leftUnitImage f).identification :=
+  recoverImage pAn (leftUnitImage f)
+/-- The right unit law evaluates to `rightUnitImage`. -/
+def rightUnitEvaluation (f : MAP P (Map C D)) :
+    (action (rightUnit pAn f)).identification =₂ (rightUnitImage f).identification :=
+  recoverImage pAn (rightUnitImage f)
+/-- The associativity law evaluates to `associativityImage`. -/
+def associativityEvaluation (h : MAP P (Map C D)) (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    (action (associativity pAn h g f)).identification =₂ (associativityImage h g f).identification :=
+  recoverImage pAn (associativityImage h g f)
+end SCT.MappingAnima.CompositionLaws

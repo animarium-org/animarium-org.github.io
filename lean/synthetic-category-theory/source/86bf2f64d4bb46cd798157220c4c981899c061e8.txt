@@ -1,0 +1,128 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS01_EvaluationAndRepresentation.EvaluationRestrictionTriangles.EvaluationChangedRestriction
+
+/-! # Evaluating a square of parameter maps
+
+For a square `δ : g ◦ r = s ◦ t` of parameter maps, the two ways of restricting
+`evaluate e f` in two stages are compared through the identification
+`(f ◦ g) ◦ r = (f ◦ s) ◦ t` induced by `δ`. The comparison of the two frames is
+then expressed through the square of products `(s × id) ◦ (t × id) = (g × id) ◦ (r × id)`.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.EvaluationRestrictionSquare
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.Product.Constructions SCT.Product.ProductFunctorCoherence
+open SCT.Product.ProductFunctor
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.FunctorCategory.EvaluationSubstitution
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {F C D A P Q T : CAT Γ} (e : MAP (F ×ₛ C) D)
+  (f : MAP A F) (g : MAP P A) (r : MAP Q P) (s : MAP T A) (t : MAP Q T)
+  (δ : (g ◦ r) =₁ (s ◦ t))
+
+/-- The identification `(f ◦ g) ◦ r = (f ◦ s) ◦ t` induced by `δ : g ◦ r = s ◦ t`. -/
+def change : ((f ◦ g) ◦ r) =₁ ((f ◦ s) ◦ t) :=
+  (comp_assoc t s f) ⁻¹ ∙ post_triangle f g r δ
+
+/-- `change` is natural in `f`. -/
+def changeInputs {f' : MAP A F} (β : f =₁ f') :
+    SCT.Ident.Coherence.Boundaries.SquareCell₂ (change f g r s t δ) (change f' g r s t δ)
+      ((β ▷ g) ▷ r) ((β ▷ s) ▷ t) :=
+  SCT.Ident.Square.inv_comp_square₂
+    (SCT.Ident.Square.transpose_square₂ (SCT.Ident.Square.unconst_sides₂
+      (post_triangle_outer β g r δ)))
+    (SCT.Ident.Square.transpose_square₂ (SCT.Ident.Square.unconst_sides₂
+      (SCT.Ident.Whiskering.preWhisker_comp β s t)))
+
+/-- The frame of the triangle `g ◦ r = s ◦ t`. -/
+def sourceFrame := EvaluationChangedRestriction.frame e f g r (s ◦ t) δ
+
+/-- The frame of restricting along `s` and then `t`, compared with restricting along
+`s ◦ t`. -/
+def targetFrame :
+    ((evaluate e f ◦ productMap s (id₁ C)) ◦ productMap t (id₁ C)) =₁
+      (evaluate e f ◦ productMap (s ◦ t) (id₁ C)) :=
+  (evaluate e f ◁ productMap_first_comp s t) ∙
+    comp_assoc (productMap t (id₁ C)) (productMap s (id₁ C)) (evaluate e f)
+
+/-- The evaluation of `change` compares the two routes of restricting `evaluate e f` in
+two stages. -/
+def image :
+    (((evaluate_restrict e f s ▷ productMap t (id₁ C)) ∙ evaluate_restrict e (f ◦ s) t) ∙
+      evaluate_eq e (change f g r s t δ)) =₂
+    (((targetFrame e f s t) ⁻¹ ∙ sourceFrame e f g r s t δ) ∙
+      ((evaluate_restrict e f g ▷ productMap r (id₁ C)) ∙ evaluate_restrict e (f ◦ g) r)) := by
+  let u := evaluate_restrict e f (s ◦ t)
+  let a := evaluate_eq e (comp_assoc t s f)
+  let b := evaluate_eq e (post_triangle f g r δ)
+  let left := (evaluate_restrict e f s ▷ productMap t (id₁ C)) ∙ evaluate_restrict e (f ◦ s) t
+  let right := (evaluate_restrict e f g ▷ productMap r (id₁ C)) ∙ evaluate_restrict e (f ◦ g) r
+  let source := sourceFrame e f g r s t δ
+  let target := targetFrame e f s t
+  have targetImage : (u ∙ a) =₂ (target ∙ left) :=
+    (comp₂_assoc _ _ _) ⁻¹ ∙ evaluate_restrict_assoc e f s t ∙
+      comp₂_cong (id₂ _) (evaluate_eq_absolute e _)
+  have changeImage : evaluate_eq e (change f g r s t δ) =₂ (a ⁻¹ ∙ b) :=
+    comp₂_cong (EvaluationChangedRestriction.inverse e _) (id₂ _) ∙ evaluate_eq_composition e _ _
+  apply cancel_left target
+  calc
+    _ =₂ (target ∙ left) ∙ evaluate_eq e (change f g r s t δ) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (u ∙ a) ∙ (a ⁻¹ ∙ b) := comp₂_cong (targetImage ⁻¹) changeImage
+    _ =₂ u ∙ (a ∙ (a ⁻¹ ∙ b)) := comp₂_assoc _ _ _
+    _ =₂ u ∙ b := comp₂_cong (id₂ _) (comp_inv_left _ _)
+    _ =₂ source ∙ right := EvaluationChangedRestriction.triangle e f g r (s ◦ t) δ
+    _ =₂ target ∙ (target ⁻¹ ∙ (source ∙ right)) := (comp_inv_left _ _) ⁻¹
+    _ =₂ _ := comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+
+/-- `productMap_cong` in the first factor commutes with inverses. -/
+private def firstInverse {X Y Z : CAT Γ} {u v : MAP X Y} (α : u =₁ v) :
+    productMap_cong (α ⁻¹) (id₂ (id₁ Z)) =₂
+      (productMap_cong α (id₂ (id₁ Z))) ⁻¹ := by
+  apply cancel_right (productMap_cong α (id₂ (id₁ Z)))
+  calc
+    _ =₂ productMap_cong (α ⁻¹ ∙ α) (id₂ (id₁ Z) ∙ id₂ (id₁ Z)) :=
+      (productMap_cong_comp _ _ _ _) ⁻¹
+    _ =₂ productMap_cong (id₂ u) (id₂ (id₁ Z)) :=
+      productMap_cong₂ (Single.comp₂_inverseL α) (Single.comp₂_unitL _)
+    _ =₂ id₂ (productMap u (id₁ Z)) := productMap_cong_id_One _ _
+    _ =₂ _ := (Single.comp₂_inverseL _) ⁻¹
+
+/-- The square `(s × id) ◦ (t × id) = (g × id) ◦ (r × id)` induced by `δ`. -/
+def productComparison :
+    (productMap s (id₁ C) ◦ productMap t (id₁ C)) =₁
+      (productMap g (id₁ C) ◦ productMap r (id₁ C)) :=
+  (productMap_first_comp g r) ⁻¹ ∙
+    (productMap_cong (δ ⁻¹) (id₂ (id₁ C)) ∙ productMap_first_comp s t)
+
+/-- The quotient of the two frames is the image of the product square
+`productComparison`. -/
+def frameImage :
+    ((sourceFrame e f g r s t δ) ⁻¹ ∙ targetFrame e f s t) =₂
+    ((comp_assoc (productMap r (id₁ C)) (productMap g (id₁ C)) (evaluate e f)) ⁻¹ ∙
+      ((evaluate e f ◁ productComparison (C := C) g r s t δ) ∙
+        comp_assoc (productMap t (id₁ C)) (productMap s (id₁ C)) (evaluate e f))) := by
+  let D := evaluate e f
+  let u := productMap_first_comp (C := C) g r
+  let v := productMap_first_comp (C := C) s t
+  let q := productMap_cong δ (id₂ (id₁ C))
+  let a := comp_assoc (productMap r (id₁ C)) (productMap g (id₁ C)) D
+  let b := comp_assoc (productMap t (id₁ C)) (productMap s (id₁ C)) D
+  have middle : ((D ◁ (q ∙ u)) ⁻¹ ∙ (D ◁ v)) =₂
+      (D ◁ productComparison (C := C) g r s t δ) := by
+    calc
+      _ =₂ (D ◁ ((q ∙ u) ⁻¹)) ∙ (D ◁ v) :=
+        comp₂_cong ((postWhisker_inverse _ _) ⁻¹) (id₂ _)
+      _ =₂ D ◁ ((q ∙ u) ⁻¹ ∙ v) := (postWhisker_comp₂ _ _ _) ⁻¹
+      _ =₂ D ◁ ((u ⁻¹ ∙ q ⁻¹) ∙ v) :=
+        postWhisker D ◁ comp₂_cong (inverse_composite _ _) (id₂ _)
+      _ =₂ D ◁ (u ⁻¹ ∙ (q ⁻¹ ∙ v)) := postWhisker D ◁ comp₂_assoc _ _ _
+      _ =₂ _ := postWhisker D ◁ comp₂_cong (id₂ _)
+        (comp₂_cong ((firstInverse δ) ⁻¹) (id₂ _))
+  calc
+    _ =₂ (a ⁻¹ ∙ (D ◁ (q ∙ u)) ⁻¹) ∙ ((D ◁ v) ∙ b) :=
+      comp₂_cong (inverse_composite _ _) (id₂ _)
+    _ =₂ a ⁻¹ ∙ (((D ◁ (q ∙ u)) ⁻¹ ∙ (D ◁ v)) ∙ b) :=
+      comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ _ := comp₂_cong (id₂ _) (comp₂_cong middle (id₂ _))
+end SCT.FunctorCategory.EvaluationRestrictionSquare

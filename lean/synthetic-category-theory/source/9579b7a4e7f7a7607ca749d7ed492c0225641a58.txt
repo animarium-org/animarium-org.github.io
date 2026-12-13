@@ -1,0 +1,109 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeCartesian.BaseChangeMapSquare
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackInsertion
+import SCT.Tactics.IdentificationNormalization
+
+/-! # Base-changed fibers along a map of bases
+
+Let `F : X → Y` be a functor over `S` with base change along `v : T → S`, and
+let a pullback square of `F` and a pullback along `j : H → T` be given. Inserting
+them into the pullback square of the base-changed functor presents the fiber as a
+base change along `j` of the base change of `X`. The second part specializes to
+fibers that are themselves base changes.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Over.BaseChange.FiberInsertion.Presented
+open SCT SCT.Operations SCT.Over SCT.Over.BaseChange SCT.Cone SCT.Cone.Transport SCT.Cone.Identifications
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {P S T H V Z : CAT Γ} {j : MAP H T} {v : MAP T S}
+  {X Y : CategoryOverBase S} (B : Presentation v X) (D : Presentation v Y) (F : FunctorOverBase X Y)
+  {out : MAP V Y.category} (prior : Cone out F.functor Z) (J : Cone D.cone.right j V)
+  (jh : (D.cone.left ◦ J.left) =₁ out)
+local notation "l" => (BaseChange.map B D F).functor
+local notation "k" => prior.left
+local notation "sq" => (⟨l, B.cone.left, (liftImage D (comp_over F B.projection)).left⟩ : Cone D.cone.left F.functor B.category)
+local notation "pb" => MapSquare.reverseUniversal B D F
+
+local notation "rect" => cone_change_left (jh ⁻¹) prior
+
+/-- The fiber square inserted into the pullback square of the base-changed functor. -/
+def square := Insertion.cone J.left D.cone.left sq pb rect
+/-- The inserted square is a pullback. -/
+def universal (uPrior : IsPullback prior) := Insertion.isPullback J.left D.cone.left sq pb rect
+  (isPullback_change_left (jh ⁻¹) _ uPrior)
+
+local notation "inner" => square B D F prior J jh
+local notation "inc" => Cone.right inner
+local notation "middle" => Insertion.middleImage J.left D.cone.left sq pb rect
+local notation "whole" => Pasting.flatten l D.cone.right J (cone_swap inner)
+
+/-- The fiber category also presents the base change along `j` of the base change of `X`. -/
+def source (uPrior : IsPullback prior) (uj : IsPullback J) : Presentation j B.over where
+  category := Z
+  cone := cone_change_left (BaseChange.map B D F).cell whole
+  universal := isPullback_change_left _ _ (Pullback.Pasting.pasteIsPullback l D.cone.right J uj
+    (cone_swap inner) (SwappedCone.isPullback (e := universal B D F prior J jh uPrior)))
+
+variable (z : MAP P Z)
+local notation "oz" => cone_restrict z prior
+
+/-- The image of a point `z` of the fiber in the base change. -/
+def pointImage : cone_restrict (inc ◦ z) sq ≅ᶜ Composite.cone J.left D.cone.left (cone_change_left (jh ⁻¹) oz) := by
+  calc
+    _ ≅ᶜ cone_restrict z (Composite.cone J.left D.cone.left rect) := cone_restrict_image z middle
+    _ ≅ᶜ Composite.cone J.left D.cone.left (cone_restrict z rect) := Composite.restrict _ _ _ _
+    _ ≅ᶜ _ := Composite.compare _ _ (cone_change_left_restrict _ _ _)
+
+local notation "im" => pointImage B D F prior J jh z
+
+/-- The projection of a point of the fiber, in the base change of `X`. -/
+def sourceFrame : (B.cone.left ◦ (inc ◦ z)) =₁ (prior.right ◦ z) := (im).right
+
+private def pointImageLeft : (im).left =₂ (cone_restrict z inner).match ⁻¹ := by
+  let m := (middle).left
+  let b := comp_assoc z k J.left
+  let a := comp_assoc z inc l
+  change ((J.left ◁ (id₂ _ ∙ (id₂ _ ∙ id₂ _))) ∙ (b ∙ ((m ▷ z) ∙ a ⁻¹))) =₂ (a ∙ ((m ⁻¹ ▷ z) ∙ b ⁻¹)) ⁻¹
+  normalize_ident_whiskering
+
+/-- At a point `z`, the filling of the inserted square relates the given fiber square to
+the two nested squares. -/
+def matching :
+    ((F.functor ◁ sourceFrame B D F prior J jh z) ∙ (cone_restrict (inc ◦ z) sq).match) =₂
+    (((oz).match ∙ restrict_triangle D.cone.left J.left jh (k ◦ z)) ∙ (D.cone.left ◁ (cone_restrict z inner).match ⁻¹)) := by
+  apply (· ∙ (im).compatible ⁻¹)
+  apply comp₂_cong _ (postWhisker D.cone.left ◁ pointImageLeft B D F prior J jh z)
+  let m := (cone_change_left (jh ⁻¹) oz).match
+  let a := comp_assoc (k ◦ z) J.left D.cone.left
+  change (m ∙ a ⁻¹) =₂ ((oz).match ∙ ((jh ▷ (k ◦ z)) ∙ a ⁻¹))
+  calc
+    _ =₂ (((oz).match ∙ ((jh ⁻¹) ▷ (k ◦ z)) ⁻¹) ∙ a ⁻¹) := comp₂_cong (cone_change_left_matching (jh ⁻¹) oz) (id₂ _)
+    _ =₂ _ := by normalize_ident_whiskering
+
+end SCT.Over.BaseChange.FiberInsertion.Presented
+
+namespace SCT.Over.BaseChange.FiberInsertion
+open SCT SCT.Operations SCT.Over SCT.Over.BaseChange SCT.Cone SCT.Cone.Transport SCT.Cone.Identifications
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {P S T H : CAT Γ} {t : MAP H S} {j : MAP H T} {v : MAP T S}
+  {X Y : CategoryOverBase S} (B : Presentation v X) (D : Presentation v Y) (F : FunctorOverBase X Y)
+  (C : Presentation t X) (E : Presentation t Y) (J : Cone D.cone.right j E.category)
+  (jh : (D.cone.left ◦ J.left) =₁ E.cone.left)
+local notation "k" => (BaseChange.map C E F).functor
+local notation "old" => (⟨k, C.cone.left, (liftImage E (comp_over F C.projection)).left⟩ : Cone E.cone.left F.functor C.category)
+
+abbrev square := Presented.square B D F old J jh
+abbrev universal := Presented.universal B D F old J jh (MapSquare.reverseUniversal C E F)
+abbrev source := Presented.source B D F old J jh (MapSquare.reverseUniversal C E F)
+variable (z : MAP P C.category)
+abbrev pointImage := Presented.pointImage B D F old J jh z
+abbrev sourceFrame := Presented.sourceFrame B D F old J jh z
+abbrev matching := Presented.matching B D F old J jh z
+
+end SCT.Over.BaseChange.FiberInsertion

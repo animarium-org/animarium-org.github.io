@@ -1,0 +1,104 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.EvaluatedCones
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.EvaluationRepresentation
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.FixedSideSquares
+
+/-! # Evaluating families of cone identifications
+
+The constructions of `EvaluatedCones.lean` for identifications parametrized by a
+category `X`: cone identifications over `X` evaluate to cone identifications,
+and they are reflected when evaluation is faithful on families of
+identifications.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Evaluation
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.FunctorCategory.Evaluation SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Coherence.Boundaries SCT.Ident.Square SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I P A B Z C D E X : CAT Γ}
+
+/-- A leg whose naturality holds for families of identifications over any `X`. -/
+structure FamilyLeg (eA : MAP (A ×ₛ I) C) (eZ : MAP (Z ×ₛ I) E)
+    (F : MAP A Z) (f : MAP C E) (P : CAT Γ) where
+  frame : (a : MAP P A) → evaluate eZ (F ◦ a) =₁ (f ◦ evaluate eA a)
+  naturality : {X : CAT Γ} → {a b : MAP P A} → (α : MAP X (Ident a b)) →
+    FixedSides.Square (evaluate_eq eZ (F ◁ α)) (f ◁ evaluate_eq eA α) (frame a) (frame b)
+
+/-- Forget to a leg, using constant families. -/
+def FamilyLeg.toLeg {eA : MAP (A ×ₛ I) C} {eZ : MAP (Z ×ₛ I) E}
+    {F : MAP A Z} {f : MAP C E} (leg : FamilyLeg eA eZ F f P) : Leg eA eZ F f P :=
+  ⟨leg.frame, fun α => unconst_sides₂ (leg.naturality α)⟩
+
+/-- Evaluation of a constant identification is the constant evaluated identification. -/
+def constantImage {e : MAP (A ×ₛ I) C} {a b : MAP P A} (α : a =₁ b) :
+    evaluate_eq e (const (P := X) α) =₁ const (evaluate_eq e α) :=
+  const_cong ((evaluate_eq_absolute e α) ⁻¹) ∙ evaluate_eq_constant e α
+
+/-- Changing endpoints commutes with constant families. -/
+def constantEndpoints {U V : CAT Γ} {a a' b b' : MAP U V}
+    (left : a =₁ a') (right : b =₁ b') (matching : a =₁ b) :
+    changeEndpoints (const (P := X) left) (const right) (const matching) =₁
+      const (changeEndpoints left right matching) :=
+  const_comp right _ ∙ comp₂_cong (id₂ _) (const_comp matching _ ∙
+    comp₂_cong (id₂ _) ((const_inv left) ⁻¹))
+
+variable {eA : MAP (A ×ₛ I) C} {eB : MAP (B ×ₛ I) D} {eZ : MAP (Z ×ₛ I) E}
+  {F : MAP A Z} {G : MAP B Z} {f : MAP C E} {g : MAP D E}
+  (leftLeg : FamilyLeg eA eZ F f P) (rightLeg : FamilyLeg eB eZ G g P)
+
+local notation "evaluated" => cone leftLeg.toLeg rightLeg.toLeg
+
+private def matchingImage (s : Cone F G P) :
+    changeEndpoints (const (P := X) (leftLeg.frame s.left)) (const (rightLeg.frame s.right))
+      (evaluate_eq eZ (const s.match)) =₁ const (evaluated s).match :=
+  constantEndpoints _ _ _ ∙ changeEndpoints_cong _ _ (constantImage s.match)
+
+/-- Cone identifications over `X` evaluate to cone identifications. -/
+def compareFamily {s t : Cone F G P} (given : ConeIdentification X s t) :
+    ConeIdentification X (evaluated s) (evaluated t) where
+  left := evaluate_eq eA given.left
+  right := evaluate_eq eB given.right
+  compatible := by
+    apply replace_sides₂ (matchingImage leftLeg rightLeg s) (matchingImage leftLeg rightLeg t)
+    apply transport_square _ _ _ _ _ _ _ _ _ _
+      (leftLeg.naturality given.left) (rightLeg.naturality given.right)
+    calc
+      _ =₁ evaluate_eq eZ (const t.match ∙ (F ◁ given.left)) := by
+        exact (evaluate_eq_composition eZ _ _) ⁻¹
+      _ =₁ evaluate_eq eZ ((G ◁ given.right) ∙ const s.match) := by
+        exact evaluate_eq_cong eZ given.compatible
+      _ =₁ _ := by exact evaluate_eq_composition eZ _ _
+
+/-- The evaluated square of matchings, recovered from an evaluated cone identification. -/
+def reflectionSquare
+    {s t : Cone F G P} (given : ConeIdentification X (evaluated s) (evaluated t))
+    (left : MAP X (Ident s.left t.left)) (right : MAP X (Ident s.right t.right))
+    (leftImage : evaluate_eq eA left =₁ given.left)
+    (rightImage : evaluate_eq eB right =₁ given.right) :
+    evaluate_eq eZ (const t.match ∙ (F ◁ left)) =₁
+      evaluate_eq eZ ((G ◁ right) ∙ const s.match) := by
+  have adjusted := replace_edges₂ (postWhisker f ◁ leftImage ⁻¹)
+    (postWhisker g ◁ rightImage ⁻¹) given.compatible
+  have raw := reflect_transported_square _ _ _ _ _ _ _ _ _ _
+    (leftLeg.naturality left) (rightLeg.naturality right)
+    (replace_sides₂ ((matchingImage leftLeg rightLeg s) ⁻¹)
+      ((matchingImage leftLeg rightLeg t) ⁻¹) adjusted)
+  calc
+    _ =₁ evaluate_eq eZ (const t.match) ∙ evaluate_eq eZ (F ◁ left) := by
+      exact evaluate_eq_composition eZ _ _
+    _ =₁ evaluate_eq eZ (G ◁ right) ∙ evaluate_eq eZ (const s.match) := by exact raw
+    _ =₁ _ := by exact (evaluate_eq_composition eZ _ _) ⁻¹
+
+/-- Reflect a cone identification over `X`, given lifts of its legs. -/
+def reflectFamily
+    (faithful : {a b : MAP P Z} → (α β : MAP X (Ident a b)) →
+      (evaluate_eq eZ α =₁ evaluate_eq eZ β) → (α =₁ β))
+    {s t : Cone F G P} (given : ConeIdentification X (evaluated s) (evaluated t))
+    (left : MAP X (Ident s.left t.left)) (right : MAP X (Ident s.right t.right))
+    (leftImage : evaluate_eq eA left =₁ given.left)
+    (rightImage : evaluate_eq eB right =₁ given.right) : ConeIdentification X s t :=
+  ⟨left, right, faithful _ _ (reflectionSquare leftLeg rightLeg given left right leftImage rightImage)⟩
+end SCT.Cone.Evaluation

@@ -1,0 +1,56 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS04_TransportNaturality.FiberParameterCones.FiberParameterCones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+
+/-! The actual parameter-reindexing map is the horizontal map of a pullback
+square. Its matching is read from the complete image in the swapped rectangle.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FiberParameterSquares
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B P Q : CAT Γ}
+  (f : MAP A B) (b : MAP P B) (r : MAP Q P)
+local notation "U" => pullback_cone f (b ◦ r)
+local notation "V" => pullback_cone f b
+local notation "e" => FiberParameterCones.map f b r
+local notation "outer" => cone_swap V
+local notation "rectangle" => cone_swap U
+
+def rectangleImage : cone_restrict e outer ≅ᶜ Composite.cone r b rectangle := by
+  calc
+    _ ≅ᶜ cone_swap (cone_restrict e V) := by exact cone_swap_restrict e V
+    _ ≅ᶜ cone_swap (FiberParameterCones.cone f b r U) := by
+      exact cone_swap_identification (FiberParameterCones.image f b r)
+    _ ≅ᶜ _ := by exact cone_retarget_match_identification _ _ (inverse_composite _ _)
+
+def insertion : Cone r (V).right (Pullback f (b ◦ r)) where
+  left := (U).right
+  right := e
+  «match» := (rectangleImage f b r).left ⁻¹
+
+def pastedImage : SCT.Cone.Pasting.flatten r b outer (insertion f b r) ≅ᶜ rectangle := by
+  let raw := cone_compose (rectangleImage f b r)
+    (SCT.Cone.Pasting.composite r b outer (insertion f b r))
+  have leftImage : raw.left =₂ (r ◁ id₂ (U).right) :=
+    (postWhisker_id₂ r _) ⁻¹ ∙ Single.comp₂_inverseR _
+  have rightImage : raw.right =₂ (rectangleImage f b r).right := Single.comp₂_unitR _
+  exact Composite.compatible r b _ _ (id₂ _) (rectangleImage f b r).right
+    (SCT.Cone.Pasting.adjust raw _ _ leftImage rightImage).compatible
+
+def insertionIsPullback : IsPullback (insertion f b r) :=
+  SCT.Pullback.Pasting.cancelIsPullback r b outer
+    (SwappedCone.isPullback («e» := pullback_cone_isPullback f b)) (insertion f b r)
+    (isPullback_cone_identification (cone_inverse (pastedImage f b r))
+      (SwappedCone.isPullback («e» := pullback_cone_isPullback f (b ◦ r))))
+
+def square : Cone (V).right r (Pullback f (b ◦ r)) := cone_swap (insertion f b r)
+
+def isPullback : IsPullback (square f b r) := SwappedCone.isPullback («e» := insertionIsPullback f b r)
+
+def mapIsEquiv (given : IsEquiv r) : IsEquiv (FiberParameterCones.map f b r) :=
+  left_isEquiv_from_isPullback given (square f b r) (isPullback f b r)
+end SCT.Fibration.FiberParameterSquares

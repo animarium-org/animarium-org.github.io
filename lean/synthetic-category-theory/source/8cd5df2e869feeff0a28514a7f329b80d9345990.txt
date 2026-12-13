@@ -1,0 +1,84 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.HomAndSlices
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS01_Substitution.Substitution
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS03_EvaluationTransport.ArrowTransport
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS01_ContextChange.PreservesWalkingInterval
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.PullbackProjectionEquivalences
+
+/-! Terminal objects under substitution, through their actual endpoint slice.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.TerminalSubstitution
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Equivalence
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices SCT.Ident.Coherence
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Product.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Cone.Transport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ Δ : Context} {W : Core Γ Δ} (P : PreservesProducts W)
+  (J : PreservesWalkingInterval W)
+
+def constant {C : CAT Γ} (t : MAP One C) (X : CAT Γ) :
+    W.map (const (P := X) t) =₁ const (P := W.obj X) (W.map t ◦ W.back) := by
+  have terminal : W.map (terminate X) =₁ W.back ◦ terminate (W.obj X) :=
+    equiv_reflect W.terminal.isEquiv _ _ (terminal_identification _ _)
+  exact (comp_assoc _ _ _) ⁻¹ ∙ (W.map t ◁ terminal) ∙ W.comp t (terminate X)
+
+def comparisonAt {I C : CAT Γ} (a : MAP One I) :
+    evAt (W.map a ◦ W.back) ◦ FunctorComparison.comparison P I C =₁ W.map (evAt (C := C) a) := by
+  let F := Fun I C
+  let q := W.map a ◦ W.back
+  have insertion : P.inverse F I ◦ insert (P := W.obj F) q =₁ W.map (insert a) :=
+    P.inversePair (id₁ F) (const a) ∙
+      (P.inverse F I ◁ pair_eq ((W.unit F) ⁻¹) ((constant (W := W) a F) ⁻¹))
+  calc
+    _ =₁ P.evaluation funEval ◦ insert q := by
+      exact AtPoint.represented_point _ _ (FunctorComparison.evaluation P I C)
+    _ =₁ W.map funEval ◦ (P.inverse F I ◦ insert q) := by exact comp_assoc _ _ _
+    _ =₁ W.map funEval ◦ W.map (insert a) := by exact W.map funEval ◁ insertion
+    _ =₁ _ := by exact (W.comp _ _) ⁻¹
+
+def endpoint {C : CAT Γ} (a : MAP (One : CAT Γ) «[1]») (b : MAP (One : CAT Δ) «[1]»)
+    (h : J.interval.functor ◦ W.map a =₁ b ◦ W.terminal.functor) :
+    evAt b ◦ ArrowTransport.map P J.interval C =₁ W.map (evAt (C := C) a) := by
+  let k := FunctorComparison.comparison P «[1]» C
+  calc
+    _ =₁ (evAt b ◦ funPre J.interval.isEquiv.inverse) ◦ k := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ evAt (J.interval.isEquiv.inverse ◦ b) ◦ k := by exact evAt_pre _ _ ▷ k
+    _ =₁ evAt (W.map a ◦ W.back) ◦ k := by exact evAt_cong (J.vertexInverse a b h) ▷ k
+    _ =₁ _ := by exact comparisonAt P a
+
+variable {C : CAT Γ} (t : MAP One C)
+local notation "x" => W.map t ◦ W.back
+
+def leftSquare :
+    W.productComparison C C ◦ W.map (endpointMap C) =₁
+      endpointMap (W.obj C) ◦ ArrowTransport.map P J.interval C :=
+  (pair_pre _ _ _) ⁻¹ ∙ pair_eq ((endpoint P J zero zero J.zeroImage) ⁻¹)
+    ((endpoint P J one one J.oneImage) ⁻¹) ∙ W.pairingImage ev₀ ev₁
+
+def graphSquare :
+    W.productComparison C C ◦ W.map (pair (id₁ C) (const t)) =₁
+      pair (id₁ (W.obj C)) (const x) ◦ id₁ (W.obj C) :=
+  (comp_unitR _) ⁻¹ ∙ pair_eq (W.unit C) (constant t C) ∙ W.pairingImage _ _
+
+variable (preserves : IsPullback (ConeTransport.cone W
+  (pullback_cone (endpointMap C) (pair (id₁ C) (const t)))))
+  (arrowEquiv : IsEquiv (FunctorComparison.comparison P «[1]» C))
+
+/-- A change of theory preserves the terminal object through the defining
+slice pullback, using its right projection onto the whole category. -/
+def terminal (old : IsTerminal t) : IsTerminal x := by
+  let c := ConeTransport.cone W (pullback_cone (endpointMap C) (pair (id₁ C) (const t)))
+  let e := ArrowTransport.map P J.interval C
+  let s := Projected.read _ _ _ _ e (id₁ (W.obj C)) (W.productComparison C C)
+    (leftSquare P J) (graphSquare (W := W) t) c
+  have pull : IsPullback s := EquivalentCospans.preserves _ _ _ _ _ _ _ (leftSquare P J)
+    (graphSquare (W := W) t) (ArrowTransport.mapIsEquiv P J.interval C arrowEquiv)
+    (id_isEquiv _) (P.isEquiv C C) c preserves
+  exact ProjectionEquivalences.second s pull
+    (equiv_transport ((comp_unitL _) ⁻¹) (mapEquivalence W old))
+
+end SCT.Contexts.Substitution.TerminalSubstitution
+end

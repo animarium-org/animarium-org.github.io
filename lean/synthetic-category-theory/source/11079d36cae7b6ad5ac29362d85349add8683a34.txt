@@ -1,0 +1,132 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappingConeRestriction
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.PullbackConstructions.PullbackConstructions
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS05_CoreAndInitialCategory.EquivalenceDetection
+
+/-! # Mapping animae detect pullback squares
+
+`prop:Map_Detects_Pullback`: a cone is a pullback square if and only if applying
+`Map(I, −)` gives a pullback square for every category `I`. The mapped cone is
+obtained by currying the restriction of the cone along evaluation. Factorization
+and reflection are checked after uncurrying, where they follow from the
+universal property of the original square.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.Pullbacks
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Pullback.Constructions SCT.Equivalence
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.Product.Constructions SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {I C D E S P : CAT Γ} {f : MAP C E} {g : MAP D E}
+
+/-- The cone `Map(I, s)` over `f_*, g_*`, with vertex `Map(I, S)`. -/
+def mappedCone (I : CAT Γ) (s : Cone f g S) : Cone (mapPost (C := I) f) (mapPost g) (Map I S) :=
+  CurriedCones.Curry.cone (map_isAn I S) (cone_restrict mapEval s)
+
+/-- Evaluation retains both legs and the matching of the original cone. -/
+def evaluation (s : Cone f g S) (h : MAP P (Map I S)) :
+    CurriedCones.uncurry (cone_restrict h (mappedCone I s)) ≅ᶜ cone_restrict (uncurry h) s := by
+  calc
+    _ ≅ᶜ cone_restrict (productMap h (id₁ I)) (CurriedCones.uncurry (mappedCone I s)) := by
+      exact CurriedCones.Restriction.comparison h _
+    _ ≅ᶜ cone_restrict (productMap h (id₁ I)) (cone_restrict mapEval s) := by
+      exact cone_identification_restrict_One _ (CurriedCones.Curry.image (map_isAn I S) _)
+    _ ≅ᶜ _ := by exact cone_restrict_assoc _ _ _
+
+namespace Universal
+variable (s : Cone f g S) (universal : IsPullback s)
+
+/-- A cone over `f_*, g_*` with anima vertex `P` uncurries to a cone with vertex `P × I`;
+factor it through `s` and curry back. -/
+def factor (pAn : isAn P) (t : Cone (mapPost (C := I) f) (mapPost g) P) : MAP P (Map I S) :=
+  mapCurry pAn (UniversalCone.factor (s := s) (e := universal) (CurriedCones.uncurry t))
+
+/-- The factorization recovers the given cone: check after uncurrying. -/
+def image (pAn : isAn P) (t : Cone (mapPost (C := I) f) (mapPost g) P) :
+    cone_restrict (factor s universal pAn t) (mappedCone I s) ≅ᶜ t := by
+  apply CurriedCones.reflect pAn
+  calc
+    _ ≅ᶜ cone_restrict (uncurry (factor s universal pAn t)) s := by exact evaluation s _
+    _ ≅ᶜ cone_restrict (UniversalCone.factor (s := s) (e := universal) (CurriedCones.uncurry t)) s := by
+      exact cone_action_One s (mapCurry_β pAn _)
+    _ ≅ᶜ _ := by exact UniversalCone.β (s := s) (e := universal) _
+
+/-- Two functors into `Map(I,S)` with identified restricted cones are identified:
+after uncurrying, use the uniqueness part of the universal property of `s`. -/
+def reflect (pAn : isAn P) (h k : MAP P (Map I S))
+    (given : cone_restrict h (mappedCone I s) ≅ᶜ cone_restrict k (mappedCone I s)) : h =₁ k := by
+  apply uncurry_reflect pAn
+  apply UniversalCone.reflect (s := s) (e := universal)
+  calc
+    _ ≅ᶜ CurriedCones.uncurry (cone_restrict h (mappedCone I s)) := by exact cone_inverse (evaluation s h)
+    _ ≅ᶜ CurriedCones.uncurry (cone_restrict k (mappedCone I s)) := by exact CurriedCones.compare given
+    _ ≅ᶜ _ := by exact evaluation s k
+end Universal
+
+/-- `prop:Map_Detects_Pullback`, preservation: `Map(I, −)` sends a pullback square to a
+pullback square. Both relevant vertices are animae, so factorization and reflection
+for anima test vertices suffice. -/
+def preserves (I : CAT Γ) (s : Cone f g S) (universal : IsPullback s) : IsPullback (mappedCone I s) := by
+  have targetAn := pullback_isAn (mapPost (C := I) f) (mapPost g)
+    (map_isAn I C) (map_isAn I D) (map_isAn I E)
+  exact isPullback_from_factor_and_reflection (mappedCone I s)
+    (Universal.factor s universal targetAn (pullback_cone _ _))
+    (Universal.image s universal targetAn _)
+    (Universal.reflect s universal (map_isAn I S))
+
+/-- The comparison `Map(I, C ×_E D) → Map(I, C) ×_Map(I, E) Map(I, D)`. -/
+def comparison (I : CAT Γ) (f : MAP C E) (g : MAP D E) :=
+  pullback_factor (mappedCone I (pullback_cone f g))
+
+/-- It is an equivalence. -/
+def comparisonIsEquiv (I : CAT Γ) (f : MAP C E) (g : MAP D E) : IsEquiv (comparison I f g) :=
+  preserves I _ (pullback_cone_isPullback f g)
+
+/-! ## Detection -/
+section Detection
+open SCT.MappingAnima.EquivalenceDetection
+variable {R : CAT Γ}
+
+/-- Identified cones have identified mapped cones. -/
+def compare {s t : Cone f g S} (given : s ≅ᶜ t) : mappedCone I s ≅ᶜ mappedCone I t := by
+  apply CurriedCones.reflect (map_isAn I S)
+  calc
+    _ ≅ᶜ cone_restrict mapEval s := by exact CurriedCones.Curry.image (map_isAn I S) _
+    _ ≅ᶜ cone_restrict mapEval t := by exact cone_identification_restrict_One _ given
+    _ ≅ᶜ _ := by exact cone_inverse (CurriedCones.Curry.image (map_isAn I S) _)
+
+/-- `Map(I, −)` commutes with restriction along `r : R → S`. -/
+def restrictMapped (r : MAP R S) (s : Cone f g S) :
+    cone_restrict (mapPost r) (mappedCone I s) ≅ᶜ mappedCone I (cone_restrict r s) := by
+  apply CurriedCones.reflect (map_isAn I R)
+  calc
+    _ ≅ᶜ cone_restrict (uncurry (mapPost r)) s := by exact evaluation s _
+    _ ≅ᶜ cone_restrict (r ◦ mapEval) s := by exact cone_action_One s (mapPost_β r)
+    _ ≅ᶜ cone_restrict mapEval (cone_restrict r s) := by exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ _ := by exact cone_inverse (CurriedCones.Curry.image (map_isAn I R) _)
+
+/-- The factorization of the mapped cone is the comparison `Map(I, C ×_E D) →
+Map(I, C) ×_Map(I, E) Map(I, D)` after `Map(I, −)` of the factorization of `s`. -/
+def factorComparison (I : CAT Γ) (s : Cone f g S) :
+    pullback_factor (mappedCone I s) =₁ (comparison I f g ◦ mapPost (pullback_factor s)) := by
+  calc
+    _ =₁ pullback_factor (cone_restrict (mapPost (pullback_factor s)) (mappedCone I (pullback_cone f g))) := by
+      apply pullback_factor_cong
+      exact cone_inverse (cone_compose (compare (pullback_factor_β s)) (restrictMapped _ _))
+    _ =₁ _ := by exact pullback_factor_restrict _ _
+
+/-- `prop:Map_Detects_Pullback`, detection: a square is a pullback if `Map(I, −)` sends
+it to a pullback for every category `I`. The comparison `Map(I,S) → Map(I, C ×_E D)`
+is then an equivalence for every `I`, being identified with a composite of the mapped
+comparison and the inverse of `Map(I, C ×_E D) ≃ Map(I,C) ×_{Map(I,E)} Map(I,D)`.
+No restriction is imposed on the test category. -/
+def detects (s : Cone f g S) (tests : (I : CAT Γ) → IsPullback (mappedCone I s)) : IsPullback s :=
+  let postComparisonIsEquiv := fun I =>
+    let mappedComparisonIsEquiv := equiv_transport (factorComparison I s) (tests I)
+    equiv_cancel_left (mapPost (pullback_factor s)) (comparison I f g)
+      (comparisonIsEquiv I f g) mappedComparisonIsEquiv
+  post_tests_all (pullback_factor s) postComparisonIsEquiv
+end Detection
+end SCT.MappingAnima.Pullbacks

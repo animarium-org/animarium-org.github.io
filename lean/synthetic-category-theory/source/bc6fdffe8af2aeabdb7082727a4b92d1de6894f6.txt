@@ -1,0 +1,71 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionFunctoriality
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS06_DetectingIsomorphisms.EndpointCompositionEquivalences
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS06_DetectingIsomorphisms.HomInverseDetection
+
+/-! Native Hom-based full faithfulness reflects isomorphisms
+(`prop:Fully_Faithful_Functor_Is_Conservative`). The proof transfers the
+precomposition tests through the actual Hom square, then constructs inverse
+triangles. It uses neither the square-form Fundamental Theorem nor a conversion
+between the two formulations of full faithfulness. All statements are in the
+fixed arbitrary ambient context; no context-substitution coherence is asserted.
+
+Manuscript: Section 6.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.FullyFaithful
+open SCT SCT.Operations SCT.Equivalence SCT.Ident.Coherence SCT.Morphism
+open SCT.Morphism.Family SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Triangle SCT.Square.Gluing SCT.Isomorphism SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : CAT Γ}
+
+/-- The actual functor-induced maps on native Hom categories are equivalences. -/
+def Condition (F : MAP A B) :=
+  (x y : MAP One A) → IsEquiv (CompositionFunctoriality.map F x y)
+
+variable (F : MAP A B)
+  (segalA : IsEquiv (short_edges A)) (segalB : IsEquiv (short_edges B))
+  (arrowSegalB : IsEquiv (short_edges (Ar B))) (squaresB : SquareCondition B)
+  {P : CAT Γ} (x y : MAP P A) (alpha : MorphismFamily x y)
+  (imageInverse : InverseData (Postcomposition.map F alpha))
+
+/-- Two native Hom equivalences transfer one precomposition test.
+The matching is the previously proved complete composition-functoriality image. -/
+def precomposeIsEquiv (z : MAP P A)
+    (source : IsEquiv (CompositionFunctoriality.map F y z))
+    (target : IsEquiv (CompositionFunctoriality.map F x z)) :
+    IsEquiv (Composition.Precompose.map segalA x y z alpha) := by
+  have imageTest := Composition.Precompose.isEquiv segalB arrowSegalB squaresB
+    (F ◦ x) (F ◦ y) (F ◦ z) imageInverse
+  exact equiv_cancel_left _ _ target
+    (equiv_transport ((CompositionFunctoriality.Precompose.matching F segalA segalB x y z alpha) ⁻¹)
+      (equiv_compose _ _ source imageTest))
+
+variable (x y : MAP One A) (alpha : MorphismFamily x y)
+  (imageInverse : InverseData (Postcomposition.map F alpha))
+variable (arrowSegalA : IsEquiv (short_edges (Ar A))) (squaresA : SquareCondition A)
+
+/-- Only four Hom maps are needed to recover both complete inverse triangles. -/
+def inverseDataOfFourHoms
+    (xx : IsEquiv (CompositionFunctoriality.map F x x))
+    (yx : IsEquiv (CompositionFunctoriality.map F y x))
+    (xy : IsEquiv (CompositionFunctoriality.map F x y))
+    (yy : IsEquiv (CompositionFunctoriality.map F y y)) : InverseData alpha :=
+  HomDetection.Precompose.nativeInverseData segalA x y alpha arrowSegalA squaresA
+    (precomposeIsEquiv F segalA segalB arrowSegalB squaresB x y alpha imageInverse x yx xx)
+    (precomposeIsEquiv F segalA segalB arrowSegalB squaresB x y alpha imageInverse y yy xy)
+
+def reflectsInverseData (fullyFaithful : Condition F) : InverseData alpha :=
+  inverseDataOfFourHoms F segalA segalB arrowSegalB squaresB x y alpha imageInverse
+    arrowSegalA squaresA (fullyFaithful x x) (fullyFaithful y x)
+    (fullyFaithful x y) (fullyFaithful y y)
+
+/-- An actual factorization of the image arrow through Iso(B) supplies a
+factorization of the original arrow through Iso(A), with its ambient triangle. -/
+def reflectsIsoFactor (fullyFaithful : Condition F)
+    (imageFactor : Factorization (projection (C := B)) (Postcomposition.map F alpha).arrow) :
+    Factorization (projection (C := A)) alpha.arrow :=
+  (reflectsInverseData F segalA segalB arrowSegalB squaresB x y alpha
+    (InverseData.ofLift imageFactor) arrowSegalA squaresA fullyFaithful).lift
+
+end SCT.FunctorialityUniversals.FullyFaithful

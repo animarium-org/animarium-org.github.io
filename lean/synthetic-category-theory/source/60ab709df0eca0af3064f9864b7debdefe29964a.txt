@@ -1,0 +1,75 @@
+import SCT.VolumeI.Chapter03_Constructions.S02_Localizations.SS01_InvertingFunctors.PreservationOfIsomorphisms
+import SCT.VolumeI.Chapter03_Constructions.S02_Localizations.SS01_InvertingFunctors.InvertingFunctoriality
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreComparisonNaturality.Points
+
+/-! Restriction along an inverting functor, with its ambient triangle.
+The supplied presentations need not be the generated presentations.
+
+Manuscript: Section 3.3. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Localization
+open SCT SCT.Operations SCT.Subcategory SCT.InvertingFunctors
+open SCT.MappingAnima.InternalPostcomposition
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun SCT.FunctorCategory.Functoriality
+open SCT.Morphism.Walking SCT.Isomorphism SCT.Equivalence SCT.Ident.Coherence
+open SCT.Over SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+/-- The already constructed inverting categories, supplied uniformly in the target. -/
+structure InvertingCategories (Γ : Context) where
+  isoEmbedding : (D : CAT Γ) → Embedding.IsEmbedding (projection (C := D))
+  full : {C : CAT Γ} → (W : ArrowCollection «[1]» C) → (D : CAT Γ) →
+    ObjectPresentation (objects W (isoEmbedding D))
+
+variable (categories : InvertingCategories Γ) {C L D : CAT Γ} (W : ArrowCollection «[1]» C)
+
+def Inverts (l : MAP C L) : Type :=
+  ArrowCollection.Preserves W (isoCollection L (categories.isoEmbedding L)) l
+
+/-- Extend restriction from the isomorphism collection, whose object inclusion
+is an equivalence by source Rezk. -/
+def restrictionObjects (l : MAP C L) (inverts : Inverts categories W l) (rezk : RezkCondition L) :
+    Factorization (objects W (categories.isoEmbedding D)).inclusion (mapPost (funPre (D := D) l)) := by
+  let all := allIsomorphismObjects (categories.isoEmbedding L) (categories.isoEmbedding D) rezk
+  let restricted := Precomposition.onObjects inverts (categories.isoEmbedding D)
+  refine FunctorOverBase.functor_over (factor restricted ◦ all.inverse) ?_
+  calc
+    _ =₁ ((objects W (categories.isoEmbedding D)).inclusion ◦ factor restricted) ◦ all.inverse := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (mapPost (funPre l) ◦ (objects (isoCollection L (categories.isoEmbedding L)) (categories.isoEmbedding D)).inclusion) ◦ all.inverse := by exact triangle restricted ▷ _
+    _ =₁ mapPost (funPre l) ◦ ((objects (isoCollection L (categories.isoEmbedding L)) (categories.isoEmbedding D)).inclusion ◦ all.inverse) := by exact comp_assoc _ _ _
+    _ =₁ mapPost (funPre l) ◦ id₁ _ := by exact _ ◁ all.right_inverse_law ⁻¹
+    _ =₁ _ := by exact comp_unitR _
+
+def restriction (l : MAP C L) (inverts : Inverts categories W l) (rezk : RezkCondition L) :
+    Factorization (categories.full W D).inclusion (funPre l) :=
+  ArrowPresentation.Factorizations.factorization (categories.full W D)
+    (restrictionObjects categories W l inverts rezk)
+
+/-- An individual inverting functor is a point of the full subcategory. -/
+def member (g : MAP C D) (inverts : Inverts categories W g) :
+    Factorization (categories.full W D).inclusion (funName g) := by
+  let lift := SCT.MappingAnima.Points.name (factor inverts)
+  have actionFrame : (mapPost (isoArrow D) ◦ lift) =₁
+      (objectAction W ◦ SCT.MappingAnima.Points.name (funName g)) := by
+    calc
+      _ =₁ SCT.MappingAnima.Points.name (isoArrow D ◦ factor inverts) := by exact mapPost_name _ _
+      _ =₁ SCT.MappingAnima.Points.name (mapPost g ◦ W.inclusion) := by exact SCT.MappingAnima.Points.name_eq (triangle inverts)
+      _ =₁ (mapPre W.inclusion ◦ SCT.MappingAnima.Points.name (mapPost g)) := by exact (mapPre_name _ _) ⁻¹
+      _ =₁ (mapPre W.inclusion ◦ (post «[1]» C D ◦ SCT.MappingAnima.Points.name g)) := by exact (_ ◁ (SCT.MappingAnima.InternalPostcomposition.atFunctor «[1]» g) ⁻¹)
+      _ =₁ action W ◦ SCT.MappingAnima.Points.name g := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ ((action W) ◦ (coreFunUncurrying ◦ SCT.MappingAnima.Points.name (funName g))) := by exact (_ ◁ (SCT.FunctorCategory.Points.coreUncurryingName g) ⁻¹)
+      _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+  let member := membership W (categories.isoEmbedding D) _ (FunctorOverBase.functor_over lift actionFrame)
+  let liftCore := factor_through_equiv (categories.full W D).coreEquivalence (factor member)
+  apply SCT.MappingAnima.PointFactorizations.decodeFactorization
+  refine FunctorOverBase.functor_over (factor liftCore) ?_
+  calc
+    _ =₁ ((objects W (categories.isoEmbedding D)).inclusion ◦ factor (categories.full W D).arrows) ◦ factor liftCore := by exact (triangle (categories.full W D).arrows) ⁻¹ ▷ _
+    _ =₁ (objects W (categories.isoEmbedding D)).inclusion ◦ (factor (categories.full W D).arrows ◦ factor liftCore) := by exact comp_assoc _ _ _
+    _ =₁ (objects W (categories.isoEmbedding D)).inclusion ◦ factor member := by exact _ ◁ triangle liftCore
+    _ =₁ _ := by exact triangle member
+end SCT.Localization

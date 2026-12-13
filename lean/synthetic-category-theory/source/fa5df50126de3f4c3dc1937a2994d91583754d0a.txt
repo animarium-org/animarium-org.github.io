@@ -1,0 +1,238 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS01_ContextChange.Comparisons
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS01_DependentProducts.ContextualDependentProducts.DependentProducts
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS02_Preservation.ComparisonRecipes
+
+/-! Canonical Pi comparison and the constructed context-change beta route.
+Source: 4_Contexts.tex, preservation convention and dependent-product axiom.
+Only the canonical q being an equivalence is a constructor-preservation input.
+Neither evaluation, uncurrying, curry comparison nor its beta is a field.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Products
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ Δ : Context} {A : AN Γ} {A' : AN Δ}
+variable (W : Core Γ Δ) (S : Core Γ (extend Γ A))
+  (T : Core Δ (extend Δ A')) (V : Core (extend Γ A) (extend Δ A'))
+
+/-- The object and functor part of the lifted weakening comparison.
+Identification compatibility is a separate higher boundary, not implied here. -/
+structure WeakeningComparison where
+  object : (C : CAT Γ) → Equiv (V.obj (S.obj C)) (T.obj (W.obj C))
+  naturality : {C D : CAT Γ} → (f : MAP C D) →
+    (object D).functor ◦ V.map (S.map f) =₁ T.map (W.map f) ◦ (object C).functor
+
+namespace WeakeningComparison
+variable {W S T V} (L : WeakeningComparison W S T V)
+
+def comparedObject (C : CAT Γ) : V.Object (S.obj C) := ⟨T.obj (W.obj C), L.object C⟩
+
+def comparedArrow {C D : CAT Γ} (f : MAP C D) :
+    V.ComparedArrow (L.comparedObject C) (L.comparedObject D) (S.map f) :=
+  ⟨T.map (W.map f), L.naturality f⟩
+end WeakeningComparison
+
+namespace Change
+variable {W S T V} (L : WeakeningComparison W S T V) (P : Data S) (Q : Data T)
+
+def localEvaluation (B : CAT (extend Γ A)) :=
+  V.map (P.evaluation B) ◦ (L.object (P.product B)).isEquiv.inverse
+
+def q (B : CAT (extend Γ A)) := Q.curry (localEvaluation L P B)
+
+def evaluation (B : CAT (extend Γ A)) :
+    V.ComparedArrow (L.comparedObject (P.product B)) (V.literalObject B) (P.evaluation B) where
+  target := Q.evaluation (V.obj B) ◦ T.map (q L P Q B)
+  comparison := by
+    let e := L.object (P.product B)
+    calc
+      _ =₁ V.map (P.evaluation B) := by exact comp_unitL _
+      _ =₁ V.map (P.evaluation B) ◦ id₁ _ := by exact (comp_unitR _) ⁻¹
+      _ =₁ V.map (P.evaluation B) ◦ (e.isEquiv.inverse ◦ e.functor) := by
+        exact V.map (P.evaluation B) ◁ e.isEquiv.left_inverse_law
+      _ =₁ localEvaluation L P B ◦ e.functor := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ _ := by exact Q.beta (localEvaluation L P B) ▷ e.functor
+
+def transported {X : CAT Γ} {B : CAT (extend Γ A)} (h : MAP X (P.product B)) :=
+  q L P Q B ◦ W.map h
+
+def uncurryTargetComparison {X : CAT Γ} {B : CAT (extend Γ A)} (h : MAP X (P.product B)) :
+    (evaluation L P Q B).target ◦ T.map (W.map h) =₁ Q.uncurry (transported L P Q h) := by
+  calc
+    _ =₁ Q.evaluation (V.obj B) ◦ (T.map (q L P Q B) ◦ T.map (W.map h)) := by
+      exact comp_assoc _ _ _
+    _ =₁ _ := by exact Q.evaluation (V.obj B) ◁ (T.comp _ _) ⁻¹
+
+/-- Select the unary comparison once. Family certification below follows this
+same composition and retargeting, without requiring its inputs here. -/
+def uncurryRecipe {X : CAT Γ} {B : CAT (extend Γ A)} :=
+  (ComparisonRecipes.Recipe.post (evaluation L P Q B)
+    (.atom (fun h : MAP X (P.product B) => L.comparedArrow h))).retarget
+      (fun h => Q.uncurry (transported L P Q h))
+      (fun h => uncurryTargetComparison L P Q h)
+
+/-- Unary data access retains only the original L, P and Q prerequisites.
+Zeta below is exactly its comparison component. -/
+def uncurryCompared {X : CAT Γ} {B : CAT (extend Γ A)} (h : MAP X (P.product B)) :
+    V.ComparedArrow (L.comparedObject X) (V.literalObject B) (P.uncurry h) :=
+  (uncurryRecipe L P Q).selected h
+
+def zeta {X : CAT Γ} {B : CAT (extend Γ A)} (h : MAP X (P.product B)) :=
+  (uncurryCompared L P Q h).comparison
+
+def localMap {X : CAT Γ} {B : CAT (extend Γ A)} (f : MAP (S.obj X) B) :=
+  V.map f ◦ (L.object X).isEquiv.inverse
+
+def localCompared {X : CAT Γ} {B : CAT (extend Γ A)} (f : MAP (S.obj X) B) :
+    V.ComparedArrow (L.comparedObject X) (V.literalObject B) f where
+  target := localMap L f
+  comparison := by
+    let e := L.object X
+    calc
+      _ =₁ V.map f := by exact comp_unitL _
+      _ =₁ V.map f ◦ id₁ _ := by exact (comp_unitR _) ⁻¹
+      _ =₁ V.map f ◦ (e.isEquiv.inverse ◦ e.functor) := by exact V.map f ◁ e.isEquiv.left_inverse_law
+      _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+def betaObject {X : CAT Γ} {B : CAT (extend Γ A)} (f : MAP (S.obj X) B) :=
+  V.identObject (localCompared L f) (uncurryCompared L P Q (P.curry f))
+
+/-- Normalize through the actual shared compared-identification constructor.
+No independent cancellation recipe is selected for this route. -/
+def betaRoute {X : CAT Γ} {B : CAT (extend Γ A)} (f : MAP (S.obj X) B) :
+    localMap L f =₁ Q.uncurry (transported L P Q (P.curry f)) :=
+  (betaObject L P Q f).point (P.beta f)
+
+def delta (U : Universal T Q) {X : CAT Γ} {B : CAT (extend Γ A)} (f : MAP (S.obj X) B) :=
+  Reflection.curryComparison Q U (localMap L f) (transported L P Q (P.curry f)) (betaRoute L P Q f)
+
+def deltaBeta (U : Universal T Q) {X : CAT Γ} {B : CAT (extend Γ A)} (f : MAP (S.obj X) B) :
+    Reflection.action Q (delta L P Q U f) ∙ betaRoute L P Q f =₂ Q.beta (localMap L f) :=
+  Reflection.curryBeta Q U _ _ (betaRoute L P Q f)
+
+def specifiedBetaObject (U : Universal T Q) {X : CAT Γ} {B : CAT (extend Γ A)}
+    (f : MAP (S.obj X) B) :=
+  Core.retargetIdentificationRight (betaObject L P Q f).comparison
+    (Reflection.action Q (delta L P Q U f))
+
+def specifiedBetaImage (U : Universal T Q) {X : CAT Γ} {B : CAT (extend Γ A)}
+    (f : MAP (S.obj X) B) :
+    (specifiedBetaObject L P Q U f).point (P.beta f) =₂ Q.beta (localMap L f) :=
+  deltaBeta L P Q U f ∙ Core.retargetIdentificationRight_image _ _ _
+
+/-- Whole-V(One) preservation of the specified beta, using the same
+normalized source image, endpoint retargeting and reflected delta. -/
+def specifiedBetaCompared (U : Universal T Q) {X : CAT Γ} {B : CAT (extend Γ A)}
+    (f : MAP (S.obj X) B) :
+    V.ComparedArrow V.terminalObject (specifiedBetaObject L P Q U f) (P.beta f) :=
+  ((specifiedBetaObject L P Q U f).pointComparison (P.beta f)).retarget
+    (Q.beta (localMap L f)) (specifiedBetaImage L P Q U f)
+
+/-- Canonical constructor preservation, not a second chosen comparison. -/
+structure Preserves where
+  canonical : (B : CAT (extend Γ A)) → IsEquiv (q L P Q B)
+
+def productObject (H : Preserves L P Q) (B : CAT (extend Γ A)) : W.Object (P.product B) :=
+  ⟨Q.product (V.obj B), ⟨q L P Q B, H.canonical B⟩⟩
+
+end Change
+end SCT.Contexts.Products
+end
+
+/-! Identification-level lifted weakening and the full uncurrying family.
+The only additional input here is the manuscript's identification-level
+compatibility of lifted weakening, on its entire transported parameter. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Products
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Terminal.Constructions SCT.Ident.Specialization SCT.Ident.Square
+open SCT.Ident.Whiskering SCT.Ident.EndpointTransport SCT.Equivalence SCT.Equivalence.Whiskering
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ Δ : Context} {A : AN Γ} {A' : AN Δ}
+variable {W : Core Γ Δ} {S : Core Γ (extend Γ A)}
+  {T : Core Δ (extend Δ A')} {V : Core (extend Γ A) (extend Δ A')}
+
+namespace WeakeningComparison
+variable (L : WeakeningComparison W S T V)
+
+/-- Literal whole-parameter boundary of the identification compatibility in
+the preservation convention, including both selected path comparisons. -/
+structure Identification where
+  square : {C D : CAT Γ} → (f g : MAP C D) →
+    FamilySquares.Square (L.naturality f) (L.naturality g)
+      ((L.object D).functor ◁ V.family (S.paths f g).functor)
+      ((T.family (W.paths f g).functor ◦ (L.object (f ＝ g)).functor) ▷ (L.object C).functor)
+end WeakeningComparison
+
+namespace Change
+variable (L : WeakeningComparison W S T V) (P : Data S) (Q : Data T)
+
+/-- The identification comparison for postcomposition by the single q. -/
+def domainComparison {X : CAT Γ} {B : CAT (extend Γ A)} (h k : MAP X (P.product B)) :=
+  postWhisker (q L P Q B) ◦ (W.paths h k).functor
+
+def domainObject (H : Preserves L P Q) {X : CAT Γ} {B : CAT (extend Γ A)}
+    (h k : MAP X (P.product B)) : W.Object (h ＝ k) :=
+  ⟨transported L P Q h ＝ transported L P Q k,
+    ⟨domainComparison L P Q h k, equiv_compose _ _ (W.paths h k).isEquiv
+      (postWhisker_isEquiv _ (H.canonical B) _ _)⟩⟩
+
+def localIdentification {X : CAT Γ} {B : CAT (extend Γ A)} (h k : MAP X (P.product B)) :=
+  V.identObject (uncurryCompared L P Q h) (uncurryCompared L P Q k)
+
+def targetFamily {X : CAT Γ} {B : CAT (extend Γ A)} (h k : MAP X (P.product B)) :=
+  Q.evaluation (V.obj B) ◁
+    (T.family (domainComparison L P Q h k) ◦ (L.object (h ＝ k)).functor)
+
+def targetNaturality (OT : FamilyOperations.Preservation T) {X : CAT Γ}
+    {B : CAT (extend Γ A)} (h k : MAP X (P.product B)) :
+    FamilySquares.Square (uncurryTargetComparison L P Q h) (uncurryTargetComparison L P Q k)
+      ((evaluation L P Q B).target ◁
+        (T.family (W.paths h k).functor ◦ (L.object (h ＝ k)).functor))
+      (targetFamily L P Q h k) := by
+  let r := (L.object (h ＝ k)).functor
+  let α := T.family (W.paths h k).functor ◦ r
+  let first := postWhisker_comp α (T.map (q L P Q B)) (Q.evaluation (V.obj B))
+  let second := FamilySquares.reparameterize r
+    (FamilySquares.inverse (FamilySquares.postImage OT (q L P Q B) (W.paths h k).functor))
+  let second' := replace_edges₂ (postWhisker_pre _ _ _) (id₂ _) second
+  exact FamilySquares.paste first (FamilySquares.post (Q.evaluation (V.obj B)) second')
+
+/-- The generated obligations are the weakening square, operation preservation,
+and target-compositor square. The comparison tree is already fixed above. -/
+def uncurryFamilyInputs (I : L.Identification) (OV : FamilyOperations.Preservation V)
+    (OT : FamilyOperations.Preservation T) {X : CAT Γ} {B : CAT (extend Γ A)}
+    (h k : MAP X (P.product B)) :
+    ((uncurryRecipe L P Q).familyProblem h k (S.obj (h ＝ k))).Input where
+  prior := ⟨OV, {
+    source := (S.paths h k).functor
+    target := T.family (W.paths h k).functor ◦ (L.object (h ＝ k)).functor
+    image := I.square h k }⟩
+  target := targetFamily L P Q h k
+  image := targetNaturality L P Q OT h k
+
+def zetaNaturality (I : L.Identification) (OV : FamilyOperations.Preservation V)
+    (OT : FamilyOperations.Preservation T) {X : CAT Γ} {B : CAT (extend Γ A)}
+    (h k : MAP X (P.product B)) :
+    FamilySquares.Square (zeta L P Q h) (zeta L P Q k)
+      (id₁ (V.obj B) ◁ V.family (P.uncurryFamily h k))
+      (targetFamily L P Q h k ▷ (L.object X).functor) :=
+  ((uncurryRecipe L P Q).familyProblem h k (S.obj (h ＝ k))).square
+    (uncurryFamilyInputs L P Q I OV OT h k)
+
+/-- Image on V(S(Ident h k)), not only on weakened points. -/
+def localFamilyImage (I : L.Identification) (OV : FamilyOperations.Preservation V)
+    (OT : FamilyOperations.Preservation T) {X : CAT Γ} {B : CAT (extend Γ A)}
+    (h k : MAP X (P.product B)) :
+    (localIdentification L P Q h k).comparison.functor ◦ V.map (P.uncurryFamily h k) =₁
+      targetFamily L P Q h k :=
+  FamilySquares.identificationImage _ _ _ _ (zetaNaturality L P Q I OV OT h k)
+
+end Change
+end SCT.Contexts.Products
+end

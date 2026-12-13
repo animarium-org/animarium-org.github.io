@@ -1,0 +1,70 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS01_Objectwise.ObjectwiseArrowEvaluation
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS06_FunctorCategories.FunctorCategoryClosure
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappedPullbackPasting
+
+/-! Exchange the parameter with the walking arrow before testing directed
+evaluation. Both variances use the same comparison of endpoint cones.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.Objectwise.ArrowEvaluation
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.FunctorCategory.Currying SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.ArgumentExchange
+open SCT.MappingAnima SCT.MappingAnima.Functoriality SCT.Morphism SCT.Morphism.Walking
+open SCT.FunctorCategory.CoreOfFun
+open SCT.Pullback.Squares SCT.Equivalence SCT.Ident.Coherence SCT.Theory
+open SCT.Fibration.FunctorExchangeCones SCT.FunctorialityUniversals.FundamentalTheorem
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D I E : CAT Γ} (a : MAP One I) (p : MAP C D)
+
+private def exchangeCore (given : IsPullback (MappingAnima.Pullbacks.mappedCone One (native a (funPost (C := E) p)))) :
+    IsPullback (MappingAnima.Pullbacks.mappedCone One (mappedRestricted a p (id₁ (Fun I (Fun E C))))) := by
+  let s := native a (funPost (C := E) p)
+  let op := FiberFunctorCones.operation (funPost (C := E) (evAt (C := D) a)) (evAt (C := Fun E D) a)
+    (exchange I E D) (FunctorExchangeEndpoints.endpoint a E D) (funPost (C := E) p)
+  have read := MappingAnima.Pullbacks.Presentations.applyOperation op
+    (mapPost_isEquiv (A := One) _ (FiberFunctorCones.isEquiv _ _ _ _ _ (exchangeIsEquiv I E D)))
+    (cone_restrict (id₁ _) s) (isPullback_cone_identification
+      (MappingAnima.Pullbacks.compare (cone_inverse (cone_restrict_id s))) given)
+  exact isPullback_cone_identification (MappingAnima.Pullbacks.compare (FunctorExchangeCube.comparison a p (id₁ _))) read
+
+/-- A pullback on the core of the iterated endpoint square detects
+equivalence of the actual evaluator on all E-shaped diagrams in its mapping anima. -/
+def diagramEquivalence {Q : CAT Γ} (e : MAP (Fun I C) Q) (s : Cone (evAt (C := D) a) p Q)
+    (universal : IsPullback s) (image : cone_restrict e s ≅ᶜ native a p)
+    (given : IsPullback (MappingAnima.Pullbacks.mappedCone One (native a (funPost (C := E) p)))) :
+    IsEquiv (mapPost (C := E) e) := by
+  let r := exchange I E C ◦ id₁ _
+  let target := FunctorCategory.Pullbacks.mappedCone E s
+  have chart : IsEquiv r := equiv_transport ((comp_unitR _) ⁻¹) (exchangeIsEquiv I E C)
+  have cell : cone_restrict (funPost e ◦ r) target ≅ᶜ mappedRestricted a p (id₁ _) := by
+    apply FunctorCategory.CurriedCones.reflect
+    calc
+      _ ≅ᶜ cone_restrict (funUncurry (funPost e ◦ r)) s := FunctorCategory.Pullbacks.evaluation _ _
+      _ ≅ᶜ cone_restrict (e ◦ funUncurry r) s := cone_action_One _ (funPost_uncurry e r)
+      _ ≅ᶜ cone_restrict (funUncurry r) (cone_restrict e s) := cone_inverse (cone_restrict_assoc _ _ _)
+      _ ≅ᶜ cone_restrict (funUncurry r) (native a p) := cone_identification_restrict_One _ image
+      _ ≅ᶜ _ := cone_inverse (FunctorCategory.Pullbacks.evaluation _ _)
+  have read := exchangeCore a p given
+  have full := cone_compose (MappingAnima.Pullbacks.compare (I := One) cell) (MappingAnima.Pullbacks.restrictMapped (funPost e ◦ r) target)
+  have compound := restrictionIsEquiv _ _ (MappingAnima.Pullbacks.preserves One target
+    (FunctorCategory.Pullbacks.preserves E s universal)) (isPullback_cone_identification (cone_inverse full) read)
+  have tested := equiv_cancel_right _ _ (mapPost_isEquiv (A := One) _ chart) (equiv_transport ((mapPost_comp _ _) ⁻¹) compound)
+  exact equiv_cancel_right coreFunUncurrying _ coreFunUncurrying_isEquiv
+    (equiv_transport (CoreOfFun.post e) (equiv_compose _ _ tested coreFunUncurrying_isEquiv))
+
+variable (T : FunctorialityTheory) (L : LocalizationTheory) (finite : InitialCoproductTheory)
+
+def sourceOfIterated (given : IsPullback (MappingAnima.Pullbacks.mappedCone One (native zero (funPost (C := «[1]») p)))) :
+    ContextualArrowTest.Condition T.toSubstitutionTheory.toContextTheory (DirectedEvaluation.source p) :=
+  ContextualArrowTest.ofArrowEquivalence _ _ L finite (diagramEquivalence zero p _ _
+    (DirectedPullback.Endpoint.sourceIsPullback p) (Pointwise.CosliceEvaluationFrames.evaluationImage p) given)
+
+def targetOfIterated (given : IsPullback (MappingAnima.Pullbacks.mappedCone One (native one (funPost (C := «[1]») p)))) :
+    ContextualArrowTest.Condition T.toSubstitutionTheory.toContextTheory (DirectedEvaluation.target p) :=
+  ContextualArrowTest.ofArrowEquivalence _ _ L finite (diagramEquivalence one p _ _
+    (DirectedPullback.Endpoint.targetIsPullback p) (Pointwise.SliceDirectedHom.evaluationImage p) given)
+
+end SCT.Fibration.Objectwise.ArrowEvaluation

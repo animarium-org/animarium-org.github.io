@@ -1,0 +1,73 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedRetractions
+
+/-! # A square read through a cube of squares
+
+A square `s` from `e₀` to `e₁` is a cone over `e₁` and the target map of `s`.
+Given squares `L`, `V` relating `s` to a second square `t`, with the two
+composite squares identified, reading the cone of `s` through `L` and `V` gives
+the cone of `t` restricted along the source map of `V`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+set_option maxHeartbeats 20000
+noncomputable section
+namespace SCT.Cone.Projected.SquareImages
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {X Y X' Y' A B A' B' : CAT Γ}
+variable {e₀ : MAP X A} {e₁ : MAP Y B} {e₀' : MAP X' A'} {e₁' : MAP Y' B'}
+
+/-- A square from `e₀` to `e₁`, viewed as a cone. -/
+def cone (s : Square e₀ e₁) : Cone e₁ s.target_map X :=
+  ⟨s.source_map, e₀, s.cell⟩
+
+/-- Reading the cone of `s` through the cube gives the restricted cone of `t`. -/
+def image (s : Square e₀ e₁) (t : Square e₀' e₁')
+    (L : Square e₁ e₁') (V : Square e₀ e₀')
+    (β : (t.target_map ◦ V.target_map) =₁ (L.target_map ◦ s.target_map))
+    (coherence : SquareEquality (comp_square L s) (comp_square t V))
+    (targetImage : coherence.target_identification =₂ β ⁻¹) :
+    Projected.read e₁ s.target_map e₁' t.target_map L.source_map V.target_map L.target_map
+      (L.cell ⁻¹) (β ⁻¹) (cone s) ≅ᶜ cone_restrict V.source_map (cone t) := by
+  let u := s.source_map
+  let f := s.target_map
+  let a := V.source_map
+  let i := V.target_map
+  let g := t.target_map
+  let j := L.target_map
+  let sourceCone := Projected.read e₁ f e₁' g L.source_map i j (L.cell ⁻¹) (β ⁻¹) (cone s)
+  let α := coherence.source_identification
+  let N := Parameters.cell L u
+  let M := Parameters.cell t a
+  let leftAssoc := comp_assoc e₀ f j
+  let rightAssoc := comp_assoc e₀ i g
+  let first := j ◁ s.cell
+  let second := g ◁ V.cell
+  let last := e₁' ◁ α
+  have leftFrame : ((Retractions.frame L u) ⁻¹) =₂ N :=
+    inverse_inverse N ∙ (inv₂ ◁ Retractions.frameInverse L u)
+  have pasted : ((β ⁻¹ ▷ e₀) ∙ (comp_square L s).cell) =₂
+      ((comp_square t V).cell ∙ last) :=
+    coherence.compatibility ∙ comp₂_cong (preWhisker e₀ ◁ (targetImage ⁻¹)) (id₂ _)
+  have matching : sourceCone.match =₂ (second ∙ (M ∙ last)) := by
+    calc
+      _ =₂ (rightAssoc ∙ ((β ⁻¹ ▷ e₀) ∙ leftAssoc ⁻¹)) ∙ (first ∙ N) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) leftFrame)
+      _ =₂ rightAssoc ∙ ((β ⁻¹ ▷ e₀) ∙ (leftAssoc ⁻¹ ∙ (first ∙ N))) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+      _ =₂ rightAssoc ∙ ((comp_square t V).cell ∙ last) := by
+        exact comp₂_cong (id₂ _) pasted
+      _ =₂ rightAssoc ∙ (rightAssoc ⁻¹ ∙ ((second ∙ M) ∙ last)) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+      _ =₂ (second ∙ M) ∙ last := by exact comp_inv_left _ _
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+  have restored : ((g ◁ V.cell ⁻¹) ∙ sourceCone.match) =₂ (M ∙ last) := by
+    calc
+      _ =₂ second ⁻¹ ∙ sourceCone.match := by exact comp₂_cong (postWhisker_inverse g V.cell) (id₂ _)
+      _ =₂ second ⁻¹ ∙ (second ∙ (M ∙ last)) := by exact comp₂_cong (id₂ _) matching
+      _ =₂ _ := by exact inv_comp_left _ _
+  exact { left := α, right := V.cell ⁻¹, compatible := restored ⁻¹ }
+
+end SCT.Cone.Projected.SquareImages

@@ -1,0 +1,107 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+
+/-! # Cones over a composite
+
+A cone over `g ◦ f, h` gives a cone over `g, h` by composing its left leg with
+`f`; the associator becomes part of the matching. This is a cone operation, whose
+realization is the comparison `C ×_Z X → B ×_Z X` for `C →f B →g Z`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Composite
+open SCT SCT.Operations SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Coherence.Composition SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B X Z P Q : CAT Γ}
+variable (f : MAP A B) (g : MAP B Z) {h : MAP X Z}
+
+/-- The cone `(f ◦ left, right)` over `g, h`. -/
+def cone (s : Cone (g ◦ f) h P) : Cone g h P where
+  left := f ◦ s.left
+  right := s.right
+  «match» := s.match ∙ (comp_assoc s.left f g) ⁻¹
+
+/-- It preserves identifications of cones. -/
+def compare {s t : Cone (g ◦ f) h P} (given : s ≅ᶜ t) :
+    cone f g s ≅ᶜ cone f g t where
+  left := f ◁ given.left
+  right := given.right
+  compatible := paste_square₂
+    (inverse_square₂ (Single.postWhisker_comp given.left f g))
+    given.compatible
+
+/-- Conversely, identifications of legs that are compatible after composing with
+`f` give an identification of the original cones. -/
+def compatible (s t : Cone (g ◦ f) h P) (left : s.left =₁ t.left)
+    (right : s.right =₁ t.right)
+    (square : ((cone f g t).match ∙ (g ◁ (f ◁ left))) =₂
+      ((h ◁ right) ∙ (cone f g s).match)) : s ≅ᶜ t where
+  left := left
+  right := right
+  compatible := by
+    apply cancel_right ((comp_assoc s.left f g) ⁻¹)
+    calc
+      _ =₂ t.match ∙ (((g ◦ f) ◁ left) ∙ (comp_assoc s.left f g) ⁻¹) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ t.match ∙ ((comp_assoc t.left f g) ⁻¹ ∙ (g ◁ (f ◁ left))) := by
+        exact comp₂_cong (id₂ _) ((inverse_square₂ (t := (g ◦ f) ◁ left) (b := g ◁ (f ◁ left))
+          (l := comp_assoc s.left f g) (r := comp_assoc t.left f g)
+          (Single.postWhisker_comp left f g)) ⁻¹)
+      _ =₂ (cone f g t).match ∙ (g ◁ (f ◁ left)) := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (h ◁ right) ∙ (cone f g s).match := by exact square
+      _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+/-- It commutes with restriction. -/
+def restrict (s : Cone (g ◦ f) h P) (r : MAP Q P) :
+    cone_restrict r (cone f g s) ≅ᶜ cone f g (cone_restrict r s) where
+  left := comp_assoc r s.left f
+  right := id₂ (s.right ◦ r)
+  compatible := by
+    let input := comp_assoc s.left f g
+    let outer := comp_assoc r (f ◦ s.left) g
+    let whole := comp_assoc r s.left (g ◦ f)
+    let inner := comp_assoc (s.left ◦ r) f g
+    let leftImage := g ◁ comp_assoc r s.left f
+    let output := comp_assoc r s.right h
+    let matching := s.match ▷ r
+    let restricted := (cone_restrict r s).match
+    have corner : (inner ⁻¹ ∙ leftImage) =₂ (whole ∙ (outer ∙ (input ▷ r)) ⁻¹) :=
+      inverse_square₂ (t := whole) (b := leftImage)
+        (l := outer ∙ (input ▷ r)) (r := inner) (Whiskered.pentagon_regrouped r s.left f g)
+    have cancelAssociator : ((cone f g (cone_restrict r s)).match ∙ leftImage) =₂
+        ((output ∙ matching) ∙ (outer ∙ (input ▷ r)) ⁻¹) := by
+      calc
+         (cone f g (cone_restrict r s)).match ∙ leftImage
+            =₂ restricted ∙ (inner ⁻¹ ∙ leftImage) := by exact comp₂_assoc _ _ _
+        _ =₂ restricted ∙ (whole ∙ (outer ∙ (input ▷ r)) ⁻¹) := by
+          exact comp₂_cong (id₂ _) corner
+        _ =₂ (restricted ∙ whole) ∙ (outer ∙ (input ▷ r)) ⁻¹ := by
+          exact (comp₂_assoc _ _ _) ⁻¹
+        _ =₂ (output ∙ matching) ∙ (outer ∙ (input ▷ r)) ⁻¹ := by
+          exact comp₂_cong (comp₂_cong (id₂ output) (inv_comp_right matching whole) ∙
+            comp₂_assoc output _ whole) (id₂ _)
+    apply (fun normalization =>
+      ((Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ h _) (id₂ _)) ⁻¹) ∙ normalization)
+    calc
+      _ =₂ (output ∙ matching) ∙ (outer ∙ (input ▷ r)) ⁻¹ := by exact cancelAssociator
+      _ =₂ output ∙ (matching ∙ (outer ∙ (input ▷ r)) ⁻¹) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ output ∙ (matching ∙ ((input ▷ r) ⁻¹ ∙ outer ⁻¹)) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (inverse_composite _ _))
+      _ =₂ output ∙ ((matching ∙ (input ▷ r) ⁻¹) ∙ outer ⁻¹) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ output ∙ ((matching ∙ (input ⁻¹ ▷ r)) ∙ outer ⁻¹) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong
+          (comp₂_cong (id₂ _) ((preWhisker_inverse input r) ⁻¹)) (id₂ _))
+      _ =₂ (cone_restrict r (cone f g s)).match := by
+        exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+
+/-- The cone operation. -/
+def operation : ConeOperation (g ◦ f) h g h where
+  act := cone f g
+  compare := compare f g
+  restrict := restrict f g
+end SCT.Cone.Composite

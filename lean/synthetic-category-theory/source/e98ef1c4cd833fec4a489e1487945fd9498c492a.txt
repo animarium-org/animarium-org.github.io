@@ -1,0 +1,199 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.ShapeNormalization
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS03_InsertingPoints.PointEvaluationAction.Action
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.Cones
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS04_PushoutAxiom.Cocones
+
+/-!
+Evaluate a shape corner and retain its matching under restriction.
+The target corner is specified independently by its native endpoint frames.
+The only substantive square is point-evaluation naturality; the rest of the
+construction cancels those frames. No pullback or Segal assumption is used.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+-- Optional Lean-equality injectivity lemmas would introduce propext.
+set_option genInjectivity false
+noncomputable section
+namespace SCT.PointEvaluation.Corner
+open SCT SCT.Operations SCT.Cone SCT.Cocone
+open SCT.Ident.Coherence (id₂ comp_assoc)
+open SCT.Ident.Coherence.Composition SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Morphism
+open SCT.PointEvaluation.Action
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {I J K D C : CAT Γ} {u : MAP One I} {v : MAP One J}
+
+/-- Combine the three evaluated parts of a native vertex route into its shape path. -/
+def vertex_image (first : MAP I J) (second : MAP J K) (point : MAP One I)
+    {normal : MAP I K} (shape : (second ◦ first) =₁ normal)
+    {vertex : MAP One K} (finish : (normal ◦ point) =₁ vertex) :
+    ((evAt_cong (C := C) finish ∙ evAt_cong (shape ▷ point)) ∙
+      (evAt_cong (comp_assoc point first second)) ⁻¹) =₂
+        evAt_cong (finish ∙ restrict_triangle second first shape point) := by
+  calc
+    _ =₂ evAt_cong finish ∙
+        (evAt_cong (shape ▷ point) ∙ (evAt_cong (comp_assoc point first second)) ⁻¹) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ evAt_cong finish ∙
+        (evAt_cong (shape ▷ point) ∙ evAt_cong ((comp_assoc point first second) ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((evaluation_point_inverse _) ⁻¹))
+    _ =₂ evAt_cong finish ∙ evAt_cong (restrict_triangle second first shape point) := by
+      exact comp₂_cong (id₂ _) ((evaluation_point_comp _ _) ⁻¹)
+    _ =₂ _ := by exact (evaluation_point_comp _ _) ⁻¹
+
+/-- Express a vertex square using the specified inverse face. -/
+def reverse_vertex {A B : CAT Γ} {x y : MAP A B} (face : x =₁ y)
+    {vertex : MAP A D} (map : MAP B D)
+    (leftFrame : (map ◦ y) =₁ vertex) (rightFrame : (map ◦ x) =₁ vertex)
+    (square : (leftFrame ∙ (map ◁ face)) =₂ rightFrame) :
+    (rightFrame ∙ (map ◁ face ⁻¹)) =₂ leftFrame := by
+  calc
+    _ =₂ rightFrame ∙ (map ◁ face) ⁻¹ := by
+      exact comp₂_cong (id₂ _) (postWhisker_inverse _ _)
+    _ =₂ (leftFrame ∙ (map ◁ face)) ∙ (map ◁ face) ⁻¹ := by
+      exact comp₂_cong (square ⁻¹) (id₂ _)
+    _ =₂ leftFrame := by exact comp_inv_right _ _
+
+/-- A native endpoint comparison, together with its specified shape vertex image.
+The native leg is an index: presenting it cannot change the target arrow.
+-/
+structure Endpoint (first : MAP I K) (restriction : MAP K D) (point : MAP One I)
+    (vertex : MAP One D) (nativeLeg : MAP (Fun D C) (Fun I C)) where
+  nativeFrame : (evAt point ◦ nativeLeg) =₁ evAt vertex
+  comparison : (funPre first ◦ funPre restriction) =₁ nativeLeg
+  vertexFrame : (restriction ◦ (first ◦ point)) =₁ vertex
+  image : (nativeFrame ∙ (evAt point ◁ comparison)) =₂
+    (evAt_cong vertexFrame ∙ Composition.PrecompositionPointComposition.successiveRoute
+      (a := point) (f := first) (g := restriction))
+
+/-- Evaluate both legs and the specified matching of a shape corner. -/
+def evaluate (shape : Cocone u v K) : Cone (evAt (C := C) u) (evAt v) (Fun K C) where
+  left := funPre shape.left
+  right := funPre shape.right
+  «match» := (evAt_pre v shape.right) ⁻¹ ∙
+    (evAt_cong shape.match ∙ evAt_pre u shape.left)
+
+section Restriction
+variable (shape : Cocone u v K) (restriction : MAP K D)
+local notation "restrictDiagrams" => funPre (D := C) restriction
+local notation "leftEvaluation" => evAt_pre (C := C) u shape.left
+local notation "rightEvaluation" => evAt_pre (C := C) v shape.right
+local notation "vertexImage" => evAt_cong (C := C) shape.match
+local notation "leftAssociator" => comp_assoc restrictDiagrams (funPre shape.left) (evAt u)
+local notation "rightAssociator" => comp_assoc restrictDiagrams (funPre shape.right) (evAt v)
+local notation "leftFrame" => (leftEvaluation ▷ restrictDiagrams) ∙ leftAssociator ⁻¹
+local notation "rightFrame" => (rightEvaluation ▷ restrictDiagrams) ∙ rightAssociator ⁻¹
+local notation "matching" => Cone.match (cone_restrict restrictDiagrams (evaluate shape))
+local notation "leftRoute" => Composition.PrecompositionPointComposition.successiveRoute
+  (C := C) (a := u) (f := shape.left) (g := restriction)
+local notation "rightRoute" => Composition.PrecompositionPointComposition.successiveRoute
+  (C := C) (a := v) (f := shape.right) (g := restriction)
+
+/-- Successive native evaluation carries the actual restricted cone matching. -/
+def restrict_matching :
+    (rightRoute ∙ matching) =₂ (evAt_cong (restriction ◁ shape.match) ∙ leftRoute) := by
+  have matchingImage :
+      ((evaluate (C := C) shape).match ▷ restrictDiagrams) =₂
+        ((rightEvaluation ▷ restrictDiagrams) ⁻¹ ∙
+          ((vertexImage ▷ restrictDiagrams) ∙ (leftEvaluation ▷ restrictDiagrams))) := by
+    calc
+      _ =₂ ((rightEvaluation ⁻¹ ▷ restrictDiagrams) ∙
+          ((vertexImage ∙ leftEvaluation) ▷ restrictDiagrams)) := by
+        exact preWhisker_comp₂ _ _ _
+      _ =₂ _ := by
+        exact comp₂_cong (preWhisker_inverse _ _) (preWhisker_comp₂ _ _ _)
+  have clearFrames : (rightFrame ∙ matching) =₂ ((vertexImage ▷ restrictDiagrams) ∙ leftFrame) := by
+    calc
+      _ =₂ (rightEvaluation ▷ restrictDiagrams) ∙ (rightAssociator ⁻¹ ∙ matching) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ (rightEvaluation ▷ restrictDiagrams) ∙
+          (((evaluate (C := C) shape).match ▷ restrictDiagrams) ∙ leftAssociator ⁻¹) := by
+        exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+      _ =₂ (rightEvaluation ▷ restrictDiagrams) ∙
+          (((rightEvaluation ▷ restrictDiagrams) ⁻¹ ∙
+            ((vertexImage ▷ restrictDiagrams) ∙ (leftEvaluation ▷ restrictDiagrams))) ∙
+              leftAssociator ⁻¹) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong matchingImage (id₂ _))
+      _ =₂ ((rightEvaluation ▷ restrictDiagrams) ∙
+          ((rightEvaluation ▷ restrictDiagrams) ⁻¹ ∙
+            ((vertexImage ▷ restrictDiagrams) ∙ (leftEvaluation ▷ restrictDiagrams)))) ∙
+              leftAssociator ⁻¹ := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((vertexImage ▷ restrictDiagrams) ∙ (leftEvaluation ▷ restrictDiagrams)) ∙
+          leftAssociator ⁻¹ := by
+        exact comp₂_cong (comp_inv_left _ _) (id₂ _)
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+  calc
+    _ =₂ evAt_pre (shape.right ◦ v) restriction ∙ (rightFrame ∙ matching) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ evAt_pre (shape.right ◦ v) restriction ∙
+        ((vertexImage ▷ restrictDiagrams) ∙ leftFrame) := by
+      exact comp₂_cong (id₂ _) clearFrames
+    _ =₂ (evAt_pre (shape.right ◦ v) restriction ∙ (vertexImage ▷ restrictDiagrams)) ∙
+        leftFrame := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (evAt_cong (restriction ◁ shape.match) ∙ evAt_pre (shape.left ◦ u) restriction) ∙
+        leftFrame := by
+      exact comp₂_cong (Parameters.RestrictionPointNaturality.point_square (α := shape.match)) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+/-- Two native endpoint images and a shape vertex square identify the whole corner.
+The target matching is independently specified by `leftFrame` and `rightFrame`.
+-/
+def compare {z : MAP One D} (target : Cone (evAt (C := C) u) (evAt v) (Fun D C))
+    (nativeLeftFrame : (evAt u ◦ target.left) =₁ evAt z)
+    (nativeRightFrame : (evAt v ◦ target.right) =₁ evAt z)
+    (targetMatching : target.match =₂ (nativeRightFrame ⁻¹ ∙ nativeLeftFrame))
+    (left : (funPre shape.left ◦ restrictDiagrams) =₁ target.left)
+    (right : (funPre shape.right ◦ restrictDiagrams) =₁ target.right)
+    (leftVertex : (restriction ◦ (shape.left ◦ u)) =₁ z)
+    (rightVertex : (restriction ◦ (shape.right ◦ v)) =₁ z)
+    (vertexSquare : (rightVertex ∙ (restriction ◁ shape.match)) =₂ leftVertex)
+    (leftImage : (nativeLeftFrame ∙ (evAt u ◁ left)) =₂ (evAt_cong leftVertex ∙ leftRoute))
+    (rightImage : (nativeRightFrame ∙ (evAt v ◁ right)) =₂ (evAt_cong rightVertex ∙ rightRoute)) :
+    ConeIdentification₁ (cone_restrict restrictDiagrams (evaluate shape)) target where
+  left := left
+  right := right
+  compatible := by
+    apply cancel_left nativeRightFrame
+    calc
+      nativeRightFrame ∙ (target.match ∙ (evAt u ◁ left)) =₂
+          nativeRightFrame ∙ ((nativeRightFrame ⁻¹ ∙ nativeLeftFrame) ∙ (evAt u ◁ left)) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong targetMatching (id₂ _))
+      _ =₂ (nativeRightFrame ∙ (nativeRightFrame ⁻¹ ∙ nativeLeftFrame)) ∙ (evAt u ◁ left) := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ nativeLeftFrame ∙ (evAt u ◁ left) := by
+        exact comp₂_cong (comp_inv_left _ _) (id₂ _)
+      _ =₂ evAt_cong leftVertex ∙ leftRoute := by exact leftImage
+      _ =₂ (evAt_cong rightVertex ∙ evAt_cong (restriction ◁ shape.match)) ∙ leftRoute := by
+        exact comp₂_cong
+          (evaluation_point_comp _ _ ∙ evaluation_point_cong (vertexSquare ⁻¹)) (id₂ _)
+      _ =₂ evAt_cong rightVertex ∙ (evAt_cong (restriction ◁ shape.match) ∙ leftRoute) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ evAt_cong rightVertex ∙ (rightRoute ∙ matching) := by
+        exact comp₂_cong (id₂ _) ((restrict_matching shape restriction) ⁻¹)
+      _ =₂ (evAt_cong rightVertex ∙ rightRoute) ∙ matching := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (nativeRightFrame ∙ (evAt v ◁ right)) ∙ matching := by
+        exact comp₂_cong (rightImage ⁻¹) (id₂ _)
+      _ =₂ nativeRightFrame ∙ ((evAt v ◁ right) ∙ matching) := by
+        exact comp₂_assoc _ _ _
+end Restriction
+
+namespace Endpoint
+
+/-- Compare a native corner by its two endpoint presentations and vertex square. -/
+def compare (shape : Cocone u v K) (restriction : MAP K D)
+    (target : Cone (evAt (C := C) u) (evAt v) (Fun D C)) {vertex : MAP One D}
+    (left : Endpoint shape.left restriction u vertex target.left)
+    (right : Endpoint shape.right restriction v vertex target.right)
+    (targetMatching : target.match =₂ (right.nativeFrame ⁻¹ ∙ left.nativeFrame))
+    (vertexSquare : (right.vertexFrame ∙ (restriction ◁ shape.match)) =₂ left.vertexFrame) :
+    ConeIdentification₁ (cone_restrict (funPre restriction) (evaluate shape)) target :=
+  Corner.compare shape restriction target left.nativeFrame right.nativeFrame targetMatching
+    left.comparison right.comparison left.vertexFrame right.vertexFrame vertexSquare left.image right.image
+
+end Endpoint
+
+end SCT.PointEvaluation.Corner

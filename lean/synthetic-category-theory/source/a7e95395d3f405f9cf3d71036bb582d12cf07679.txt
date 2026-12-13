@@ -1,0 +1,131 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS02_DependentSums.SumFunctoriality
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS04_RelativeFamilies.RelativeFamilies
+
+/-! Faithfulness of the actual restriction comparison and its operation
+images. The additional Products.Universal input is the manuscript Π
+identification clause; no higher reflection or recovery equation is assumed.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Sums.Restriction
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Square SCT.Ident.Whiskering SCT.Ident.EndpointTransport
+open SCT.Ident.Triangle
+open SCT.Equivalence SCT.Equivalence.Whiskering
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (SCT.extend Γ A)}
+variable (P : Products.Data W) (PU : Products.Universal W P)
+  (S : Data W) (U : Universal W P S)
+
+namespace Along
+variable {X R : CAT Γ} {Y : CAT (SCT.extend Γ A)}
+  (f : MAP (W.obj X) Y) (e : IsEquiv (P.curry f))
+
+/-- The bridge uses the specified curry beta and the actual compositor. -/
+def image (a : MAP R X) : P.uncurry (P.curry f ◦ a) =₁ f ◦ W.map a := by
+  calc
+    _ =₁ P.evaluation Y ◦ (W.map (P.curry f) ◦ W.map a) := by
+      exact P.evaluation Y ◁ W.comp _ _
+    _ =₁ (P.evaluation Y ◦ W.map (P.curry f)) ◦ W.map a := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact (P.beta f) ⁻¹ ▷ W.map a
+
+def reflect {a b : MAP R X} (t : f ◦ W.map a =₁ f ◦ W.map b) : a =₁ b :=
+  equiv_reflect e _ _ (Products.Reflection.point P PU
+    ((image P f b) ⁻¹ ∙ (t ∙ image P f a)))
+end Along
+
+variable {B : CAT (SCT.extend Γ A)} {D : CAT Γ} {h k : MAP (S.total B) D}
+
+def familyReflect {R : CAT Γ} {a b : MAP R (h ＝ k)}
+    (t : S.flattenFamily h k ◦ W.map a =₁ S.flattenFamily h k ◦ W.map b) : a =₁ b :=
+  Along.reflect P PU (S.flattenFamily h k) (U.identification h k) t
+
+def action (a : h =₁ k) : S.flatten h =₁ S.flatten k := W.point a ▷ S.pair B
+
+def actionImage (a : h =₁ k) : Reflection.action S a =₂ action S a := by
+  calc
+    _ =₂ (preWhisker (S.pair B) ◦ ((W.paths h k).functor ◦ W.map a)) ◦ W.back := by
+      exact comp_assoc _ _ _ ▷ W.back
+    _ =₂ _ := by exact comp_assoc _ _ _
+
+def pointImage (t : S.flatten h =₁ S.flatten k) : action S (Reflection.point P S U t) =₂ t :=
+  Reflection.pointImage P S U t ∙ (actionImage S _) ⁻¹
+
+def reflect {a b : h =₁ k} (t : action S a =₂ action S b) : a =₂ b := by
+  apply familyReflect P PU S U
+  exact (preWhisker_isEquiv W.back (equiv_inverse W.terminal.isEquiv) _ _).inverse ◦
+    ((actionImage S b) ⁻¹ ∙ (t ∙ actionImage S a))
+
+variable (F : FamilyOperations.Finite W)
+
+def vertical {j : MAP (S.total B) D} (b : k =₁ j) (a : h =₁ k) :
+    action S (b ∙ a) =₂ action S b ∙ action S a := by
+  calc
+    _ =₂ (W.point b ∙ W.point a) ▷ S.pair B := by exact preWhisker (S.pair B) ◁ F.scalarInstances.vertical b a
+    _ =₂ _ := by exact preWhisker_comp₂ _ _ _
+
+def inverse (a : h =₁ k) : action S (a ⁻¹) =₂ (action S a) ⁻¹ := by
+  calc
+    _ =₂ (W.point a) ⁻¹ ▷ S.pair B := by exact preWhisker (S.pair B) ◁ F.scalarInstances.inverse a
+    _ =₂ _ := by exact preWhisker_inverse _ _
+
+def post {E : CAT Γ} (p : MAP D E) (a : h =₁ k) :
+    SquareCell₂ (action S (p ◁ a)) (W.map p ◁ action S a)
+      (S.flattenPost p h) (S.flattenPost p k) :=
+  paste_square₂ (pre_square₂ (S.pair B) (F.scalarInstances.post p a))
+    (unconst_sides₂ (whisker_assoc (W.point a) (S.pair B) (W.map p)))
+
+/-- Restrict the transported specified triangle along the actual pair. -/
+def triangleImage {B' : CAT (SCT.extend Γ A)} {D' E' : CAT Γ} (p : MAP D' E')
+    (h : MAP (S.total B') D') {k : MAP (S.total B') E'} (c : p ◦ h =₁ k) :
+    restrict_triangle (W.map p) (W.map h) (W.point c ∙ (W.comp p h) ⁻¹) (S.pair B') =₂
+      action S c ∙ (S.flattenPost p h) ⁻¹ := by
+  calc
+    _ =₂ ((W.point c ▷ S.pair B') ∙ ((W.comp p h) ⁻¹ ▷ S.pair B')) ∙ (comp_assoc (S.pair B') (W.map h) (W.map p)) ⁻¹ := by
+      exact comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _)
+    _ =₂ (W.point c ▷ S.pair B') ∙ (((W.comp p h) ⁻¹ ▷ S.pair B') ∙ (comp_assoc (S.pair B') (W.map h) (W.map p)) ⁻¹) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (W.point c ▷ S.pair B') ∙ (((W.comp p h ▷ S.pair B') ⁻¹) ∙ (comp_assoc (S.pair B') (W.map h) (W.map p)) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker_inverse _ _) (id₂ _))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((inverse_composite _ _) ⁻¹)
+
+section WholeFamilies
+variable {R : CAT Γ}
+variable (K : FamilyOperations.Finite W)
+/-- Restriction on the entire weakened parameter, without terminal evaluation. -/
+def actionFamily (α : MAP R (h ＝ k)) := W.family α ▷ S.pair B
+
+def actionFamilyImage (α : MAP R (h ＝ k)) :
+    S.flattenFamily h k ◦ W.map α =₁ actionFamily S α := comp_assoc _ _ _
+
+def constantFamily (α : h =₁ k) :
+    actionFamily S (const (P := R) α) =₁ const (P := W.obj R) (action S α) := by
+  calc
+    _ =₁ const (W.point α) ▷ S.pair B := by
+      exact preWhisker (S.pair B) ◁ RelativeFamilies.constant α
+    _ =₁ _ := by exact pre_constant _ _
+
+def verticalFamily {j : MAP (S.total B) D} (β : MAP R (k ＝ j)) (α : MAP R (h ＝ k)) :
+    actionFamily S (β ∙ α) =₁ actionFamily S β ∙ actionFamily S α := by
+  calc
+    _ =₁ (W.family β ∙ W.family α) ▷ S.pair B := by
+      exact preWhisker (S.pair B) ◁ K.vertical.family β α
+    _ =₁ _ := by exact preWhisker_comp₂ _ _ _
+
+def postFamily {E : CAT Γ} (p : MAP D E) (α : MAP R (h ＝ k)) :
+    FamilySquares.Square (S.flattenPost p h) (S.flattenPost p k)
+      (actionFamily S (p ◁ α)) (W.map p ◁ actionFamily S α) :=
+  FamilySquares.paste (FamilySquares.pre (S.pair B) (FamilySquares.postImage K.operations p α))
+    (whisker_assoc (W.family α) (S.pair B) (W.map p))
+
+def reflectFamily (P : Products.Data W) (PU : Products.Universal W P)
+    (U : Sums.Universal W P S) {α β : MAP R (h ＝ k)}
+    (image : actionFamily S α =₁ actionFamily S β) : α =₁ β :=
+  familyReflect P PU S U ((actionFamilyImage S β) ⁻¹ ∙ (image ∙ actionFamilyImage S α))
+end WholeFamilies
+
+end SCT.Contexts.Sums.Restriction
+end

@@ -1,0 +1,77 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.FunctorCategories.Evaluation
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.ConePasting
+
+/-! # Evaluating cones
+
+Let `eA`, `eZ` evaluate functors into `A` and `Z` at a parameter `I`. A leg is a
+functor `F : A → Z` with a functor `f : C → E` and identifications
+`eZ (F a) = f (eA a)`, natural in `a`. A cone over `(F, G)` with vertex `P` then
+evaluates to a cone over `(f, g)` with vertex `P × I`. Identified cones have
+identified evaluations; if evaluation is faithful on identifications, prescribed
+lifts of the legs lift an identification of evaluated cones.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Cone.Evaluation
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.FunctorCategory.Evaluation SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Coherence.Boundaries SCT.Ident.Square SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {I P A B Z C D E : CAT Γ}
+
+/-- A leg `F` with evaluated functor `f` and a natural identification `eZ (F a) = f (eA a)`. -/
+structure Leg (eA : MAP (A ×ₛ I) C) (eZ : MAP (Z ×ₛ I) E)
+    (F : MAP A Z) (f : MAP C E) (P : CAT Γ) where
+  frame : (a : MAP P A) → evaluate eZ (F ◦ a) =₁ (f ◦ evaluate eA a)
+  naturality : {a b : MAP P A} → (α : a =₁ b) →
+    SquareCell₂ (evaluate_eq eZ (F ◁ α)) (f ◁ evaluate_eq eA α) (frame a) (frame b)
+
+variable {eA : MAP (A ×ₛ I) C} {eB : MAP (B ×ₛ I) D} {eZ : MAP (Z ×ₛ I) E}
+  {F : MAP A Z} {G : MAP B Z} {f : MAP C E} {g : MAP D E}
+  (leftLeg : Leg eA eZ F f P) (rightLeg : Leg eB eZ G g P)
+
+/-- The evaluation of a cone, with vertex `P × I`. -/
+def cone (s : Cone F G P) : Cone f g (P ×ₛ I) where
+  left := evaluate eA s.left
+  right := evaluate eB s.right
+  «match» := changeEndpoints (leftLeg.frame s.left) (rightLeg.frame s.right)
+    (evaluate_eq eZ s.match)
+
+local notation "evaluated" => cone leftLeg rightLeg
+
+/-- Identified cones have identified evaluations. -/
+def compare {s t : Cone F G P} (given : s ≅ᶜ t) : evaluated s ≅ᶜ evaluated t where
+  left := evaluate_eq eA given.left
+  right := evaluate_eq eB given.right
+  compatible := by
+    apply transport_square _ _ _ _ _ _ _ _ _ _
+      (leftLeg.naturality given.left) (rightLeg.naturality given.right)
+    calc
+      _ =₂ evaluate_eq eZ (t.match ∙ (F ◁ given.left)) := by
+        exact (evaluate_eq_composition eZ _ _) ⁻¹
+      _ =₂ evaluate_eq eZ ((G ◁ given.right) ∙ s.match) := by
+        exact evaluate_eq_cong eZ given.compatible
+      _ =₂ _ := by exact evaluate_eq_composition eZ _ _
+
+/-- Lift an identification of evaluated cones, given lifts of both legs. -/
+def reflect
+    (faithful : {a b : MAP P Z} → (α β : a =₁ b) →
+      (evaluate_eq eZ α =₂ evaluate_eq eZ β) → (α =₂ β))
+    {s t : Cone F G P} (given : evaluated s ≅ᶜ evaluated t)
+    (left : s.left =₁ t.left) (right : s.right =₁ t.right)
+    (leftImage : evaluate_eq eA left =₂ given.left)
+    (rightImage : evaluate_eq eB right =₂ given.right) : s ≅ᶜ t := by
+  let adjusted := SCT.Cone.Pasting.adjust given _ _ (leftImage ⁻¹) (rightImage ⁻¹)
+  refine ⟨left, right, ?_⟩
+  apply faithful
+  have raw := reflect_transported_square _ _ _ _ _ _ _ _ _ _
+    (leftLeg.naturality left) (rightLeg.naturality right) adjusted.compatible
+  calc
+    _ =₂ evaluate_eq eZ t.match ∙ evaluate_eq eZ (F ◁ left) := by
+      exact evaluate_eq_composition eZ _ _
+    _ =₂ evaluate_eq eZ (G ◁ right) ∙ evaluate_eq eZ s.match := by exact raw
+    _ =₂ _ := by exact (evaluate_eq_composition eZ _ _) ⁻¹
+
+end SCT.Cone.Evaluation

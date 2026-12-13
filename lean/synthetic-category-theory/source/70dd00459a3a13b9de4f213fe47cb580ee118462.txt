@@ -1,0 +1,358 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS04_TrianglePresentations.TriangleBoundaryCorners
+
+
+/-! Represent the boundary prescribed by three framed morphism families.
+The middle matching comes from their common vertex frame. The outer matching
+uses both long-edge frames, so the represented boundary retains all three
+corners rather than only its three arrows.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle.Boundary.Framed
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Triangle.Segal
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Framed SCT.Pullback
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.Triangle SCT.Product.PairingRestriction
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {T P : CAT Γ} {x y z : MAP P T}
+  (first : MorphismFamily x y) (second : MorphismFamily y z)
+  (long : MorphismFamily x z)
+
+local notation "spine" => FramedCone.factor (composable first second)
+
+/-- The two outer routes use the actual framed presentation of the spine. -/
+def sourceRoute : ((ev₀ ◦ (pullback₁ : MAP (Composable T) (Ar T))) ◦ (spine).map) =₁
+    (ev₀ ◦ long.arrow) := long.source_frame ⁻¹ ∙ (spine).first
+
+def targetRoute : ((ev₁ ◦ (pullback₂ : MAP (Composable T) (Ar T))) ◦ (spine).map) =₁
+    (ev₁ ◦ long.arrow) := long.target_frame ⁻¹ ∙ (spine).last
+
+/-- The prescribed boundary is assembled from shared vertex frames. -/
+def cone : Cone (outerEndpoints T) (arrowEndpoints T) P where
+  left := (spine).map
+  right := long.arrow
+  «match» := (pair_pre ev₀ ev₁ long.arrow) ⁻¹ ∙
+    (pair_eq (sourceRoute first second long) (targetRoute first second long) ∙
+      pair_pre _ _ (spine).map)
+
+def map : MAP P (Boundary T) := pullback_factor (cone first second long)
+
+/-- The image retains the outer matching and the chosen composable spine. -/
+def image : ConeIdentification₁
+    (cone_restrict (map first second long)
+      (pullback_cone (outerEndpoints T) (arrowEndpoints T))) (cone first second long) :=
+  pullback_factor_β (cone first second long)
+
+/-- The represented short edges recover their full original middle corner. -/
+def middleImage : ConeIdentification₁
+    (cone_restrict ((pullback₁ : MAP (Boundary T) (Composable T)) ◦ map first second long)
+      (pullback_cone (ev₁ (C := T)) ev₀)) (composable first second).cone :=
+  cone_compose (spine).image
+    (cone_action_One (pullback_cone (ev₁ (C := T)) ev₀) (image first second long).left)
+
+/-- Projection of the chosen outer matching computes to the supplied source route. -/
+def sourceMatchingImage : SquareCell₂ (pr₁ ◁ (cone first second long).match)
+    (sourceRoute first second long)
+    (project_pair₁ (ev₀ ◦ (pullback₁ : MAP (Composable T) (Ar T)))
+      (ev₁ ◦ pullback₂) (spine).map) (project_pair₁ ev₀ ev₁ long.arrow) :=
+  replace_edges₂ (id₂ _)
+    (Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _))
+    (lies_over_comp pr₁
+      (pair_evaluation_over₁_One _ _ (spine).map
+        (sourceRoute first second long) (targetRoute first second long))
+      (lies_over_inverse pr₁ (pair_pre_over₁_One ev₀ ev₁ long.arrow)))
+
+def targetMatchingImage : SquareCell₂ (pr₂ ◁ (cone first second long).match)
+    (targetRoute first second long)
+    (project_pair₂ (ev₀ ◦ (pullback₁ : MAP (Composable T) (Ar T)))
+      (ev₁ ◦ pullback₂) (spine).map) (project_pair₂ ev₀ ev₁ long.arrow) :=
+  replace_edges₂ (id₂ _)
+    (Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _))
+    (lies_over_comp pr₂
+      (pair_evaluation_over₂_One _ _ (spine).map
+        (sourceRoute first second long) (targetRoute first second long))
+      (lies_over_inverse pr₂ (pair_pre_over₂_One ev₀ ev₁ long.arrow)))
+
+end SCT.Triangle.Boundary.Framed
+
+namespace SCT.Triangle.Boundary.Framed.Presentation
+open SCT SCT.Operations SCT.Morphism SCT.Triangle.Segal
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Framed SCT.Pullback
+open SCT.Pullback.Squares SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {T P : CAT Γ} {x y z : MAP P T}
+  {first : MorphismFamily x y} {second : MorphismFamily y z} {long : MorphismFamily x z}
+  (given : TriangleEdgePresentation first second long)
+local notation "spine" => FramedCone.factor (composable first second)
+
+/-- The supplied middle square is precisely a comparison of composable cones. -/
+def middle : ConeIdentification₁ (cone_restrict given.diagram (triangle_cone T))
+    (composable first second).cone where
+  left := given.firstEdge
+  right := given.secondEdge
+  compatible := given.middle
+
+/-- Recover the spine with its prescribed two projections and matching square. -/
+def spineCone : ConeIdentification₁
+    (cone_restrict (short_edges T ◦ given.diagram) (pullback_cone (ev₁ (C := T)) ev₀))
+    (cone_restrict (spine).map (pullback_cone (ev₁ (C := T)) ev₀)) :=
+  cone_compose (cone_inverse (spine).image)
+    (cone_compose (middle given)
+      (Universal.Recovery.bridge (universal := triangle_cone T) given.diagram))
+
+def spineComparison : (short_edges T ◦ given.diagram) =₁ (spine).map :=
+  PullbackRecovery.identification (Φ := cone_identification (spineCone given))
+
+def spineImage : ConeIdentificationEquality
+    (cone_action (pullback_cone (ev₁ (C := T)) ev₀) (spineComparison given))
+    (cone_identification (spineCone given)) :=
+  PullbackRecovery.recovery_law (Φ := cone_identification (spineCone given))
+
+end SCT.Triangle.Boundary.Framed.Presentation
+
+
+namespace SCT.Triangle.Boundary.Framed
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Triangle.Segal
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Framed SCT.Pullback
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {T P : CAT Γ} {x y z : MAP P T}
+  (first : MorphismFamily x y) (second : MorphismFamily y z) (long : MorphismFamily x z)
+local notation "spine" => FramedCone.factor (composable first second)
+
+/-- Source and target coordinate cones specified by the common vertex frames. -/
+def sourceFrame : Cone (ev₀ (C := T)) ev₀ P where
+  left := first.arrow
+  right := long.arrow
+  «match» := long.source_frame ⁻¹ ∙ first.source_frame
+
+def targetFrame : Cone (ev₁ (C := T)) ev₁ P where
+  left := second.arrow
+  right := long.arrow
+  «match» := long.target_frame ⁻¹ ∙ second.target_frame
+
+def sourceCoordinateMatching : (sourceCoordinate (cone first second long)).match =₂
+    ((sourceFrame first long).match ∙ (ev₀ ◁ (spine).image.left)) := by
+  apply square_to_changeEndpoints
+  calc
+    _ =₂ sourceRoute first second long ∙ project_pair₁ _ _ (spine).map := by
+      exact sourceMatchingImage first second long
+    _ =₂ ((long.source_frame ⁻¹ ∙
+        (first.source_frame ∙ (ev₀ ◁ (spine).image.left))) ∙
+        comp_assoc (spine).map pullback₁ ev₀) ∙ project_pair₁ _ _ (spine).map := by
+      exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₂ (((long.source_frame ⁻¹ ∙ first.source_frame) ∙
+        (ev₀ ◁ (spine).image.left)) ∙ comp_assoc (spine).map pullback₁ ev₀) ∙
+        project_pair₁ _ _ (spine).map := by
+      exact comp₂_cong (comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+def targetCoordinateMatching : (targetCoordinate (cone first second long)).match =₂
+    ((targetFrame second long).match ∙ (ev₁ ◁ (spine).image.right)) := by
+  apply square_to_changeEndpoints
+  calc
+    _ =₂ targetRoute first second long ∙ project_pair₂ _ _ (spine).map := by
+      exact targetMatchingImage first second long
+    _ =₂ ((long.target_frame ⁻¹ ∙
+        (second.target_frame ∙ (ev₁ ◁ (spine).image.right))) ∙
+        comp_assoc (spine).map pullback₂ ev₁) ∙ project_pair₂ _ _ (spine).map := by
+      exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₂ (((long.target_frame ⁻¹ ∙ second.target_frame) ∙
+        (ev₁ ◁ (spine).image.right)) ∙ comp_assoc (spine).map pullback₂ ev₁) ∙
+        project_pair₂ _ _ (spine).map := by
+      exact comp₂_cong (comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+def sourceCoordinateImage : ConeIdentification₁ (sourceCoordinate (cone first second long))
+    (sourceFrame first long) where
+  left := (spine).image.left
+  right := id₂ long.arrow
+  compatible := by
+    calc
+      _ =₂ (sourceCoordinate (cone first second long)).match := by
+        exact (sourceCoordinateMatching first second long) ⁻¹
+      _ =₂ id₂ _ ∙ (sourceCoordinate (cone first second long)).match := by
+        exact (Single.comp₂_unitL _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong ((postWhisker_id₂ ev₀ long.arrow) ⁻¹) (id₂ _)
+
+def targetCoordinateImage : ConeIdentification₁ (targetCoordinate (cone first second long))
+    (targetFrame second long) where
+  left := (spine).image.right
+  right := id₂ long.arrow
+  compatible := by
+    calc
+      _ =₂ (targetCoordinate (cone first second long)).match := by
+        exact (targetCoordinateMatching first second long) ⁻¹
+      _ =₂ id₂ _ ∙ (targetCoordinate (cone first second long)).match := by
+        exact (Single.comp₂_unitL _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong ((postWhisker_id₂ ev₁ long.arrow) ⁻¹) (id₂ _)
+
+end SCT.Triangle.Boundary.Framed
+
+
+
+
+/-! A framed triangle presentation gives a comparison in the represented full
+boundary category, retaining all three prescribed edge images and corners. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle.Boundary.Framed.Presentation
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Triangle.Unit SCT.Triangle.Segal
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Framed SCT.Pullback
+open SCT.PointEvaluation SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {T P : CAT Γ} {x y z : MAP P T}
+  {first : MorphismFamily x y} {second : MorphismFamily y z} {long : MorphismFamily x z}
+  (given : TriangleEdgePresentation first second long)
+
+/-- Reverse the supplied source corner to the outer-coordinate orientation.
+The comparison still uses exactly the supplied first and long edge images. -/
+def sourceCorner : ConeIdentification₁
+    (cone_swap (cone_restrict given.diagram (Corner.evaluate (C := T) triangle_source)))
+    (sourceFrame first long) where
+  left := given.firstEdge
+  right := given.longEdge
+  compatible := replace_sides₂ (id₂ _)
+    (comp₂_cong (id₂ _) (inverse_inverse first.source_frame) ∙
+      inverse_composite (first.source_frame ⁻¹) long.source_frame)
+    (inverse_square₂ given.source)
+
+def targetCorner : ConeIdentification₁
+    (cone_restrict given.diagram (Corner.evaluate (C := T) triangle_target))
+    (targetFrame second long) where
+  left := given.secondEdge
+  right := given.longEdge
+  compatible := given.target
+
+end SCT.Triangle.Boundary.Framed.Presentation
+
+namespace SCT.Triangle.Boundary.Framed.Presentation
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Triangle.Segal
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Framed SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {T P : CAT Γ} {x y z : MAP P T}
+  {first : MorphismFamily x y} {second : MorphismFamily y z} {long : MorphismFamily x z}
+  (given : TriangleEdgePresentation first second long)
+
+private def sourceComparison :=
+  cone_compose (cone_inverse (sourceCoordinateImage first second long))
+    (cone_compose (sourceCorner given) (Boundary.sourceAt given.diagram))
+
+private def targetComparison :=
+  cone_compose (cone_inverse (targetCoordinateImage first second long))
+    (cone_compose (targetCorner given) (Boundary.targetAt given.diagram))
+
+private def sourceLong : (sourceComparison given).right =₂ given.longEdge := by
+  calc
+    _ =₂ id₂ long.arrow ∙ (given.longEdge ∙ id₂ (edge₁ ◦ given.diagram)) := by
+      exact comp₂_cong (inverse_identity _) (id₂ _)
+    _ =₂ given.longEdge ∙ id₂ (edge₁ ◦ given.diagram) := by exact Single.comp₂_unitL _
+    _ =₂ _ := by exact Single.comp₂_unitR _
+
+private def targetLong : (targetComparison given).right =₂ given.longEdge := by
+  calc
+    _ =₂ id₂ long.arrow ∙ (given.longEdge ∙ id₂ (edge₁ ◦ given.diagram)) := by
+      exact comp₂_cong (inverse_identity _) (id₂ _)
+    _ =₂ given.longEdge ∙ id₂ (edge₁ ◦ given.diagram) := by exact Single.comp₂_unitL _
+    _ =₂ _ := by exact Single.comp₂_unitR _
+
+/-- The full outer boundary comparison is assembled from the supplied three
+corner squares. Recovery of the spine retains exactly its supplied edge images. -/
+def boundaryCone : ConeIdentification₁ (cone_restrict given.diagram (Boundary.native T))
+    (Framed.cone first second long) :=
+  Boundary.compare (spineComparison given) given.longEdge
+    (replace_edges₂ (postWhisker ev₀ ◁ ((spineImage given).left) ⁻¹)
+      (postWhisker ev₀ ◁ sourceLong given) (sourceComparison given).compatible)
+    (replace_edges₂ (postWhisker ev₁ ◁ ((spineImage given).right) ⁻¹)
+      (postWhisker ev₁ ◁ targetLong given) (targetComparison given).compatible)
+
+/-- The comparison is prescribed on entire represented cones before reflection. -/
+def representedCone : ConeIdentification₁
+    (cone_restrict (Boundary.map T ◦ given.diagram)
+      (pullback_cone (outerEndpoints T) (arrowEndpoints T)))
+    (cone_restrict (Framed.map first second long)
+      (pullback_cone (outerEndpoints T) (arrowEndpoints T))) :=
+  cone_compose (cone_inverse (Framed.image first second long))
+    (cone_compose (boundaryCone given)
+      (Universal.Recovery.bridge (universal := Boundary.native T) given.diagram))
+
+def comparison : (Boundary.map T ◦ given.diagram) =₁ Framed.map first second long :=
+  PullbackRecovery.identification (Φ := cone_identification (representedCone given))
+
+/-- Full computation law, including both projected edges and the matching
+compatibility, for the represented boundary comparison. -/
+def comparisonImage : ConeIdentificationEquality
+    (cone_action (pullback_cone (outerEndpoints T) (arrowEndpoints T)) (comparison given))
+    (cone_identification (representedCone given)) :=
+  PullbackRecovery.recovery_law (Φ := cone_identification (representedCone given))
+
+end SCT.Triangle.Boundary.Framed.Presentation
+
+
+
+namespace SCT.Triangle.Boundary.Framed.Reading
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Triangle.Unit SCT.Triangle.Segal
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Framed SCT.Pullback
+open SCT.Cone.Framed.Universal SCT.PointEvaluation
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {T P : CAT Γ} {x y z : MAP P T}
+  {first : MorphismFamily x y} {second : MorphismFamily y z} {long : MorphismFamily x z}
+  (triangle : MAP P (Triangles T))
+  (matching : (Boundary.map T ◦ triangle) =₁ Framed.map first second long)
+
+/-- Read a represented matching as a comparison of complete boundary cones. -/
+def boundaryCone : ConeIdentification₁ (cone_restrict triangle (Boundary.native T))
+    (Framed.cone first second long) :=
+  cone_compose (Framed.image first second long)
+    (cone_compose (cone_action_One (pullback_cone (outerEndpoints T) (arrowEndpoints T)) matching)
+      (cone_inverse (Recovery.bridge (universal := Boundary.native T) triangle)))
+
+local notation "boundary" => boundaryCone triangle matching
+local notation "spine" => FramedCone.factor (composable first second)
+
+/-- Reading the middle corner uses the same spine comparison as both outer corners. -/
+def middle : ConeIdentification₁ (cone_restrict triangle (triangle_cone T))
+    (composable first second).cone :=
+  cone_compose (spine).image
+    (cone_compose (cone_action_One (pullback_cone (ev₁ (C := T)) ev₀) (boundary).left)
+      (cone_inverse (Recovery.bridge (universal := triangle_cone T) triangle)))
+
+private def sourceImage :=
+  cone_compose (sourceCoordinateImage first second long)
+    (cone_compose (sourceCoordinateCompare boundary) (cone_inverse (Boundary.sourceAt triangle)))
+
+private def targetImage :=
+  cone_compose (targetCoordinateImage first second long)
+    (cone_compose (targetCoordinateCompare boundary) (cone_inverse (Boundary.targetAt triangle)))
+
+private def identityFrames {A B : CAT Γ} {f g : MAP A B} (change : f =₁ g) :
+    (id₂ g ∙ (change ∙ (id₂ f) ⁻¹)) =₂ change :=
+  Single.comp₂_unitR change ∙
+    (Single.comp₂_unitL _ ∙ comp₂_cong (id₂ _) (comp₂_cong (id₂ change) (inverse_identity _)))
+
+/-- A comparison in the represented boundary category supplies all three
+edges and all three corner squares of an actual triangle presentation.
+No agreement of higher witnesses between the two reading directions is asserted. -/
+def presentation : TriangleEdgePresentation first second long where
+  diagram := triangle
+  firstEdge := (middle triangle matching).left
+  secondEdge := (middle triangle matching).right
+  longEdge := (boundary).right
+  middle := (middle triangle matching).compatible
+  source := replace_sides₂ (inverse_inverse _)
+    (comp₂_cong (id₂ _) (inverse_inverse long.source_frame) ∙
+      inverse_composite (long.source_frame ⁻¹) first.source_frame)
+    (inverse_square₂ (replace_edges₂ (id₂ _)
+      (postWhisker ev₀ ◁ identityFrames (boundary).right) (sourceImage triangle matching).compatible))
+  target := replace_edges₂ (id₂ _)
+    (postWhisker ev₁ ◁ identityFrames (boundary).right) (targetImage triangle matching).compatible
+
+end SCT.Triangle.Boundary.Framed.Reading

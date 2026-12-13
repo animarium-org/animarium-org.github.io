@@ -1,0 +1,63 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS03_GeometricSquares.GeometricSquares.SquareCornerEndpoints
+
+/-! A geometric square with its four prescribed edges and complete corner squares.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Square
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory
+open SCT.Morphism.Family.Operations SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Coherence.Boundaries SCT.PointEvaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P C : CAT Γ} {x y z w : MAP P C}
+  (top : MorphismFamily x y) (right : MorphismFamily y z)
+  (left : MorphismFamily x w) (bottom : MorphismFamily w z)
+
+structure GeometricSquare where
+  diagram : MAP P (Fun («[1]» ×ₛ «[1]») C)
+  topEdge : Currying.Horizontal.side diagram zero =₁ top.arrow
+  rightEdge : Currying.Vertical.side diagram one =₁ right.arrow
+  leftEdge : Currying.Vertical.side diagram zero =₁ left.arrow
+  bottomEdge : Currying.Horizontal.side diagram one =₁ bottom.arrow
+  sourceCorner : SquareCell₂ (ev₀ ◁ topEdge) (ev₀ ◁ leftEdge)
+    (CornerNativeImage.corner diagram zero zero) (left.source_frame ⁻¹ ∙ top.source_frame)
+  upperCorner : SquareCell₂ (ev₁ ◁ topEdge) (ev₀ ◁ rightEdge)
+    (CornerNativeImage.corner diagram zero one) (right.source_frame ⁻¹ ∙ top.target_frame)
+  lowerCorner : SquareCell₂ (ev₀ ◁ bottomEdge) (ev₁ ◁ leftEdge)
+    (CornerNativeImage.corner diagram one zero) (left.target_frame ⁻¹ ∙ bottom.source_frame)
+  targetCorner : SquareCell₂ (ev₁ ◁ bottomEdge) (ev₁ ◁ rightEdge)
+    (CornerNativeImage.corner diagram one one) (right.target_frame ⁻¹ ∙ bottom.target_frame)
+
+namespace GeometricSquare
+variable {top right left bottom}
+
+def vertical (given : GeometricSquare top right left bottom) : MorphismFamily left.arrow right.arrow where
+  arrow := Currying.nested given.diagram
+  source_frame := given.leftEdge ∙ Currying.Vertical.boundary given.diagram zero
+  target_frame := given.rightEdge ∙ Currying.Vertical.boundary given.diagram one
+
+private def imageFrame {D : CAT Γ} (F : MAP (Ar C) D) {l r : MAP P (Ar C)}
+    (arrow : MorphismFamily l r) {vertex : MAP P D} (point : MAP One «[1]»)
+    {endpoint : MAP P (Ar C)} (frame : (evAt point ◦ arrow.arrow) =₁ endpoint)
+    (finish : (F ◦ endpoint) =₁ vertex) :
+    (finish ∙ Family.Postcomposition.frame F point arrow.arrow frame) =₂
+      (finish ∙ ((F ◁ frame) ∙ Postcomposition.point F arrow.arrow point)) :=
+  comp₂_cong (id₂ finish) (Postcomposition.frameNormalization F arrow.arrow point frame)
+
+/-- Assemble the arrow-category square, retaining all four endpoint clauses. -/
+def framed (given : GeometricSquare top right left bottom) : FramedSquare top right left bottom where
+  vertical := given.vertical
+  topEdge := family_comparison _ _ (given.topEdge ∙ Currying.Horizontal.comparison given.diagram zero)
+    ((imageFrame ev₀ given.vertical zero given.vertical.source_frame left.source_frame) ⁻¹ ∙
+      CornerEndpoints.forward given.diagram zero zero top.source_frame left.source_frame given.topEdge given.leftEdge given.sourceCorner)
+    ((imageFrame ev₀ given.vertical one given.vertical.target_frame right.source_frame) ⁻¹ ∙
+      CornerEndpoints.forward given.diagram zero one top.target_frame right.source_frame given.topEdge given.rightEdge given.upperCorner)
+  bottomEdge := family_comparison _ _ (given.bottomEdge ∙ Currying.Horizontal.comparison given.diagram one)
+    ((imageFrame ev₁ given.vertical zero given.vertical.source_frame left.target_frame) ⁻¹ ∙
+      CornerEndpoints.forward given.diagram one zero bottom.source_frame left.target_frame given.bottomEdge given.leftEdge given.lowerCorner)
+    ((imageFrame ev₁ given.vertical one given.vertical.target_frame right.target_frame) ⁻¹ ∙
+      CornerEndpoints.forward given.diagram one one bottom.target_frame right.target_frame given.bottomEdge given.rightEdge given.targetCorner)
+end GeometricSquare
+end SCT.Square

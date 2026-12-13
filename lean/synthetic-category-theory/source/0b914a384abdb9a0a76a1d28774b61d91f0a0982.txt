@@ -1,0 +1,87 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS08_CurryingRestriction.ShapeCurryingFrames.ShapeCurryingFrames
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.ShapeVertexImages
+
+/-! Curry a shape corner with its actual two restriction identifications.
+The native matching is compared through a specified common vertex.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.ShapeCurrying
+open SCT SCT.Operations SCT.Morphism SCT.Product.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.PointEvaluation SCT.PointEvaluation.Parameters SCT.PointEvaluation.Composition
+open SCT.Cone SCT.Cocone SCT.PointEvaluation.CornerRestriction
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P B D I J K : CAT Γ}
+
+/-- The diagram frame obtained from a shape edge and its specified vertex path. -/
+def edgeDiagramFrame (diagram : MAP ((P ×ₛ B) ×ₛ K) D) (edge : MAP I K) (point : MAP One I)
+    {vertex : MAP One K} (finish : edge ◦ point =₁ vertex)
+    {value : MAP (P ×ₛ B) D} (frame : diagram ◦ insert vertex =₁ value) :
+    restrictedDiagram diagram edge ◦ insert point =₁ value :=
+  (frame ∙ (diagram ◁ PointNaturality.insertion_action finish)) ∙
+    post_triangle diagram (productMap (id₁ (P ×ₛ B)) edge) (insert point) (InsertionComposition.χ edge point)
+
+def edgeVertexFrame (diagram : MAP ((P ×ₛ B) ×ₛ K) D) (edge : MAP I K) (point : MAP One I)
+    {vertex : MAP One K} (finish : edge ◦ point =₁ vertex)
+    {value : MAP (P ×ₛ B) D} (frame : diagram ◦ insert vertex =₁ value) :
+    evAt point ◦ family (restrictedDiagram diagram edge) =₁ funCurry value :=
+  vertexFrame (restrictedDiagram diagram edge) point (edgeDiagramFrame diagram edge point finish frame)
+
+/-- The actual native point frame, restricted along the chosen curried diagram. -/
+def nativeVertexFrame (diagram : MAP ((P ×ₛ B) ×ₛ K) D) (edge : MAP I K) (point : MAP One I)
+    {vertex : MAP One K} (finish : edge ◦ point =₁ vertex) :
+    evAt point ◦ (funPre edge ◦ family diagram) =₁ evAt vertex ◦ family diagram :=
+  ShapeVertices.native (family diagram) edge point finish
+
+/-- The chosen restriction has its full image at a specified shape vertex. -/
+def edgeVertexImage (diagram : MAP ((P ×ₛ B) ×ₛ K) D) (edge : MAP I K) (point : MAP One I)
+    {vertex : MAP One K} (finish : edge ◦ point =₁ vertex)
+    {value : MAP (P ×ₛ B) D} (frame : diagram ◦ insert vertex =₁ value) :
+    (edgeVertexFrame diagram edge point finish frame ∙ (evAt point ◁ restriction diagram edge)) =₂
+      (vertexFrame diagram vertex frame ∙ nativeVertexFrame diagram edge point finish) := by
+  let intermediate := frame ∙ (diagram ◁ PointNaturality.insertion_action finish)
+  calc
+    _ =₂ vertexFrame diagram (edge ◦ point) intermediate ∙
+        Representations.precompositionPoint (family diagram) edge point := by
+      exact vertexFrameRestriction diagram edge point (edgeDiagramFrame diagram edge point finish frame)
+        intermediate (id₂ _)
+    _ =₂ (vertexFrame diagram vertex frame ∙ (evAt_cong finish ▷ family diagram)) ∙
+        Representations.precompositionPoint (family diagram) edge point := by
+      exact comp₂_cong ((vertexFramePointChange diagram finish intermediate frame (id₂ _)) ⁻¹) (id₂ _)
+    _ =₂ vertexFrame diagram vertex frame ∙ ((evAt_cong finish ▷ family diagram) ∙
+        Representations.precompositionPoint (family diagram) edge point) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((ShapeVertices.nativeNormalization (family diagram) edge point finish) ⁻¹)
+
+/-- Full native-corner transport, with the two prescribed shape restrictions. -/
+def cornerComparison (diagram : MAP ((P ×ₛ B) ×ₛ K) D)
+    {u : MAP One I} {v : MAP One J} (shape : Cocone u v K)
+    {vertex : MAP One K} (left : shape.left ◦ u =₁ vertex) (right : shape.right ◦ v =₁ vertex)
+    (matching : (right ∙ shape.match) =₂ left)
+    {value : MAP (P ×ₛ B) D} (frame : diagram ◦ insert vertex =₁ value) :
+    ConeIdentification₁ (cone_restrict (family diagram) (Corner.evaluate shape))
+      (framedCone (evAt u) (evAt v) (family (restrictedDiagram diagram shape.left))
+        (family (restrictedDiagram diagram shape.right))
+        (edgeVertexFrame diagram shape.left u left frame) (edgeVertexFrame diagram shape.right v right frame)) where
+  left := restriction diagram shape.left
+  right := restriction diagram shape.right
+  compatible := by
+    apply SCT.Cone.Framed.cornerFromFrames
+      (s := cone_restrict (family diagram) (Corner.evaluate shape))
+      (edgeVertexFrame diagram shape.left u left frame) (edgeVertexFrame diagram shape.right v right frame)
+      (restriction diagram shape.left) (restriction diagram shape.right)
+      (nativeLeft := vertexFrame diagram vertex frame ∙ nativeVertexFrame diagram shape.left u left)
+      (nativeRight := vertexFrame diagram vertex frame ∙ nativeVertexFrame diagram shape.right v right)
+    · calc
+        _ =₂ vertexFrame diagram vertex frame ∙ (nativeVertexFrame diagram shape.right v right ∙
+            (cone_restrict (family diagram) (Corner.evaluate shape)).match) := by exact comp₂_assoc _ _ _
+        _ =₂ _ := by exact comp₂_cong (id₂ _) (VertexFrames.restrict (Corner.evaluate shape)
+          (pointFrame shape.left u left) (pointFrame shape.right v right)
+          (VertexFrames.native shape left right matching) (family diagram))
+    · exact edgeVertexImage diagram shape.left u left frame
+    · exact edgeVertexImage diagram shape.right v right frame
+
+end SCT.Morphism.Family.ShapeCurrying

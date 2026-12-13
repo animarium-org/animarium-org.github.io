@@ -1,0 +1,77 @@
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS01_ArrowCoreSquares.CoreEndpointAction
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointConeFraming.EndpointFunctorialityEquivalences
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionFunctoriality
+
+/-! On the universal pair of base objects the arrow projection of the base
+endpoint pullback is an equivalence. Thus its arrow leg detects the selected
+lift test, including for a native Hom action with independently chosen frames.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.SelectedNativeLifts
+open SCT SCT.Operations SCT.Equivalence SCT.Ident.Coherence
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices
+open SCT.Product.Constructions SCT.Product.ProductPairing SCT.Product.UniversalProperty.Calculus
+open SCT.Cone SCT.Pullback SCT.Pullback.Constructions SCT.Pullback.Squares
+open SCT.FunctorialityUniversals.FundamentalTheorem
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {D C : CAT Γ} (p : MAP D C) (s : Section (mapPost (C := One) p))
+local notation "a" => (pr₁ : MAP (Core C ×ₛ Core C) (Core C))
+local notation "b" => (pr₂ : MAP (Core C ×ₛ Core C) (Core C))
+local notation "x" => (s.section ◦ a)
+local notation "y" => (s.section ◦ b)
+local notation "src" => (coreInclusion D ◦ x)
+local notation "dst" => (coreInclusion D ◦ y)
+local notation "target" => (pullback_cone (boundary C) (pair a b))
+local notation "source" => (pullback_cone (boundary D) (pair x y))
+
+/-- Detect the prescribed-section test using the native action on its two
+selected endpoints. Only the arrow leg is needed after passing to the
+universal pair; its projection in the base is an equivalence. -/
+def uniqueLifts (endD : IsPullback (Realization.Endpoints.square D))
+    (endC : IsPullback (Realization.Endpoints.square C))
+    (embedding : Embedding.IsEmbedding (mappingInclusion «[1]» C))
+    (native : IsEquiv (EndpointFiber.CompositionFunctoriality.map p src dst)) :
+    UniqueArrowSections.UniqueLifts p s := by
+  let l := CoreEndpointAction.endpointImage p x a (CoreEndpointAction.sectionFrame p s a)
+  let r := CoreEndpointAction.endpointImage p y b (CoreEndpointAction.sectionFrame p s b)
+  let f := CoreEndpointPresentation.comparison x y
+  let g := CoreEndpointPresentation.comparison a b
+  let h := EndpointFiber.Functoriality.map p src dst _ _ l r
+  let eg := CoreEndpointPresentation.isEquiv a b endC
+  let t := eg.inverse ◦ (h ◦ f)
+  have et : IsEquiv t := equiv_compose _ _
+    (equiv_compose _ _ (CoreEndpointPresentation.isEquiv x y endD)
+      (EndpointFiber.Functoriality.retargetIsEquiv p src dst _ _ l r native)) (equiv_inverse eg)
+  have comm : g ◦ t =₁ h ◦ f :=
+    comp_unitL _ ∙ ((eg.right_inverse_law ⁻¹ ▷ _) ∙ (comp_assoc _ _ _) ⁻¹)
+  let z := EndpointFiber.arrow (f := coreInclusion C ◦ a) (g := coreInclusion C ◦ b)
+  let w := EndpointFiber.arrow (f := src) (g := dst)
+  let i := mappingInclusion «[1]» C
+  let j := mappingInclusion «[1]» D
+  let q := mapPost (C := «[1]») p
+  have gt : z ◦ g =₁ i ◦ (target).left := (CoreEndpointPresentation.image a b).left
+  have fs : w ◦ f =₁ j ◦ (source).left := (CoreEndpointPresentation.image x y).left
+  have hImage : z ◦ h =₁ funPost p ◦ w :=
+    (EndpointFiber.Functoriality.image p src dst _ _ l r).left
+  have image : i ◦ ((target).left ◦ t) =₁ i ◦ (q ◦ (source).left) := by
+    calc
+      _ =₁ (i ◦ (target).left) ◦ t := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (z ◦ g) ◦ t := by exact gt ⁻¹ ▷ t
+      _ =₁ z ◦ (h ◦ f) := by exact (z ◁ comm) ∙ comp_assoc _ _ _
+      _ =₁ (funPost p ◦ w) ◦ f := by exact (hImage ▷ f) ∙ (comp_assoc _ _ _) ⁻¹
+      _ =₁ funPost p ◦ (j ◦ (source).left) := by exact (funPost p ◁ fs) ∙ comp_assoc _ _ _
+      _ =₁ (i ◦ q) ◦ (source).left := by exact (mappingInclusion_post ▷ (source).left) ∙ (comp_assoc _ _ _) ⁻¹
+      _ =₁ _ := by exact comp_assoc _ _ _
+  have left := (Embedding.liftIdentification embedding image).identification
+  have proj : IsEquiv (target).left := pullback₁_isEquiv _ _
+    (equiv_transport (pair_projections ⁻¹) (id_isEquiv _))
+  exact equiv_cancel_left _ (target).left proj (equiv_transport
+    ((UniqueArrowSections.liftMapImage p s a b).left ⁻¹ ∙ left)
+    (equiv_compose _ _ et proj))
+
+end SCT.FunctorialityUniversals.SelectedNativeLifts

@@ -1,0 +1,93 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS04_PushoutAxiom.CoconeTransport
+
+/-! # Identifying cocones through their legs
+
+Two criteria identify a cocone obtained by an operation with a given cocone. A
+postcomposed cocone `p ∘ s` is identified with `t` by identifications of the legs
+together with a commutative square relating the two matchings. A cube of cocones,
+given by a map of spans, a functor `d : T → T'` of vertices and two side faces,
+identifies the restriction of `t` with `d ∘ s` once the restricted matching of `t`
+is the one prescribed by the cube.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cocone
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C K D : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+/-- Identify `p ∘ source` with `target` from identifications `p ∘ left = left′` and
+`p ∘ right = right′` of the legs, and a commutative square relating the two matchings
+through these identifications restricted to `A`. -/
+def ofRestrictedFrames (p : MAP K D) (source : Cocone u v K) (target : Cocone u v D)
+    (left : p ◦ source.left =₁ target.left) (right : p ◦ source.right =₁ target.right)
+    (matching : SquareCell₂ (p ◁ source.match) target.match
+      (restrict_triangle p source.left left u) (restrict_triangle p source.right right v)) :
+    CoconeIdentification₁ (cocone_postcompose p source) target := by
+  let first := comp_assoc u source.left p
+  let second := comp_assoc v source.right p
+  refine ⟨left, right, ?_⟩
+  calc
+    _ =₂ (target.match ∙ ((left ▷ u) ∙ first ⁻¹)) ∙ first := by
+      exact (comp₂_cong (id₂ _) (inv_comp_right _ _) ∙ comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (((right ▷ v) ∙ second ⁻¹) ∙ (p ◁ source.match)) ∙ first := by
+      exact comp₂_cong (matching ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _ ∙ comp₂_assoc _ _ _
+
+end SCT.Cocone
+
+namespace SCT.Cocone.Cube
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C T A' B' C' T' : CAT Γ}
+variable {u : MAP A B} {v : MAP A C} {u' : MAP A' B'} {v' : MAP A' C'}
+  (i : MAP A A') (j : MAP B B') (k : MAP C C') (d : MAP T T')
+  (upper : (u' ◦ i) =₁ (j ◦ u)) (lower : (v' ◦ i) =₁ (k ◦ v))
+  (s : Cocone u v T) (t : Cocone u' v' T')
+  (left : (t.left ◦ j) =₁ (d ◦ s.left))
+  (right : (t.right ◦ k) =₁ (d ◦ s.right))
+
+/-- The left face of the cube: `(t.left ∘ u') ∘ i = d ∘ (s.left ∘ u)`. -/
+def leftFrame : ((t.left ◦ u') ◦ i) =₁ (d ◦ (s.left ◦ u)) :=
+  comp_assoc u s.left d ∙
+    ((left ▷ u) ∙ (Restriction.frame u u' i j upper t.left) ⁻¹)
+
+/-- The right face of the cube: `(t.right ∘ v') ∘ i = d ∘ (s.right ∘ v)`. -/
+def rightFrame : ((t.right ◦ v') ◦ i) =₁ (d ◦ (s.right ◦ v)) :=
+  comp_assoc v s.right d ∙
+    ((right ▷ v) ∙ (Restriction.frame v v' i k lower t.right) ⁻¹)
+
+/-- The identification the restricted matching of `t` must equal for the cube to
+commute: the matching of `s` postcomposed with `d`, between the two faces. -/
+def prescribedMatching :=
+  (rightFrame i k d lower s t right) ⁻¹ ∙
+    ((d ◁ s.match) ∙ leftFrame i j d upper s t left)
+
+/-- If the matching of `t`, restricted along `i`, is the prescribed identification,
+then the restriction of `t` along the map of spans is identified with `d ∘ s`. -/
+def comparison (image : (t.match ▷ i) =₂ prescribedMatching i j k d upper lower s t left right) :
+    CoconeIdentification₁ (Restriction.value u v u' v' i j k upper lower t)
+      (cocone_postcompose d s) := by
+  let L := Restriction.frame u u' i j upper t.left
+  let R := Restriction.frame v v' i k lower t.right
+  let a := comp_assoc u s.left d
+  let b := comp_assoc v s.right d
+  let p := leftFrame i j d upper s t left
+  let q := rightFrame i k d lower s t right
+  have middle : ((d ◁ s.match) ∙ p) =₂ (q ∙ (t.match ▷ i)) := by
+    calc
+      _ =₂ q ∙ (q ⁻¹ ∙ ((d ◁ s.match) ∙ p)) := by exact (comp_inv_left _ _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong (id₂ _) (image ⁻¹)
+  have leftSquare : ((a ⁻¹) ∙ p) =₂ ((left ▷ u) ∙ L ⁻¹) := inv_comp_left _ _
+  have rightSquare : ((b ⁻¹) ∙ q) =₂ ((right ▷ v) ∙ R ⁻¹) := inv_comp_left _ _
+  refine ⟨left, right, ?_⟩
+  apply replace_sides₂
+    (comp₂_cong (id₂ (R ⁻¹)) (comp₂_cong (id₂ _) (inverse_inverse L)))
+    (comp₂_cong (id₂ (b ⁻¹)) (comp₂_cong (id₂ _) (inverse_inverse a)))
+  exact transport_square (L ⁻¹) (a ⁻¹) (R ⁻¹) (b ⁻¹)
+    (t.match ▷ i) (d ◁ s.match) p q (left ▷ u) (right ▷ v)
+    leftSquare rightSquare middle
+end SCT.Cocone.Cube

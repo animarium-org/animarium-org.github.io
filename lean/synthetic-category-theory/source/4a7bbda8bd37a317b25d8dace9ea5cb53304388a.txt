@@ -1,0 +1,158 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS04_PushoutAxiom.CoconeTransport
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.Currying
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.EvaluationSubstitution.EvaluationTransport
+
+/-! # Cocones into a functor category
+
+Let `e : F × P → D` exhibit `F` as the functor category `Fun(P, D)`. A cocone under
+`u`, `v` with vertex `F` evaluates to a cocone under `u × P`, `v × P` with vertex `D`.
+Evaluation respects identifications of cocones and reflects them, and every cocone
+under `u × P`, `v × P` is the evaluation of a curried cocone. Finally, evaluation of
+a cocone `s` is postcomposition of the product cocone `s × P` with `e`.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cocone.Exponential
+open SCT SCT.Operations SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.Product.Constructions SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C P D F : CAT Γ} {u : MAP A B} {v : MAP A C}
+  (e : MAP (F ×ₛ P) D)
+
+/-- Evaluate a cocone with vertex `F` to a cocone under `u × P`, `v × P` with vertex `D`. -/
+def evaluate (s : Cocone u v F) :
+    Cocone (productMap u (id₁ P)) (productMap v (id₁ P)) D where
+  left := Evaluation.evaluate e s.left
+  right := Evaluation.evaluate e s.right
+  «match» := changeEndpoints (evaluate_restrict e s.left u) (evaluate_restrict e s.right v)
+    (evaluate_eq e s.match)
+
+/-- Evaluation carries identifications of cocones to identifications. -/
+def compare {s t : Cocone u v F} (given : CoconeIdentification₁ s t) :
+    CoconeIdentification₁ (evaluate e s) (evaluate e t) where
+  left := evaluate_eq e given.left
+  right := evaluate_eq e given.right
+  compatible := by
+    apply transport_square _ _ _ _ _ _ _ _ _ _
+      (unconst_sides₂ (evaluate_restrict_inputs e given.left u))
+      (unconst_sides₂ (evaluate_restrict_inputs e given.right v))
+    exact evaluate_eq_composition e _ _ ∙
+      (evaluate_eq_cong e given.compatible ∙ (evaluate_eq_composition e _ _) ⁻¹)
+
+variable (universal : IsFunctorCategory e)
+
+/-- If `e` exhibits a functor category, evaluation reflects identifications of cocones. -/
+def reflect {s t : Cocone u v F}
+    (given : CoconeIdentification₁ (evaluate e s) (evaluate e t)) : CoconeIdentification₁ s t := by
+  let left := Currying.reflect e universal s.left t.left given.left
+  let right := Currying.reflect e universal s.right t.right given.right
+  have leftImage := reflect_β e universal s.left t.left given.left
+  have rightImage := reflect_β e universal s.right t.right given.right
+  refine ⟨left, right, ?_⟩
+  apply evaluation_reflect₂ e universal
+  have adjusted := replace_edges₂ ((preWhisker (productMap u (id₁ P)) ◁ leftImage) ⁻¹)
+    ((preWhisker (productMap v (id₁ P)) ◁ rightImage) ⁻¹) given.compatible
+  have raw := reflect_transported_square _ _ _ _ _ _ _ _ _ _
+    (unconst_sides₂ (evaluate_restrict_inputs e left u))
+    (unconst_sides₂ (evaluate_restrict_inputs e right v)) adjusted
+  exact (evaluate_eq_composition e _ _) ⁻¹ ∙ (raw ∙ evaluate_eq_composition e _ _)
+
+namespace Curry
+variable (s : Cocone (productMap u (id₁ P)) (productMap v (id₁ P)) D)
+
+/-- The evaluated left leg of the curried cocone, restricted along `u`, is the left
+leg of `s` restricted along `u × P`. -/
+def leftFrame : Evaluation.evaluate e (Currying.curry e universal s.left ◦ u) =₁
+    (s.left ◦ productMap u (id₁ P)) :=
+  (curry_β e universal s.left ▷ _) ∙ evaluate_restrict e _ u
+
+/-- The same for the right leg. -/
+def rightFrame : Evaluation.evaluate e (Currying.curry e universal s.right ◦ v) =₁
+    (s.right ◦ productMap v (id₁ P)) :=
+  (curry_β e universal s.right ▷ _) ∙ evaluate_restrict e _ v
+
+/-- The curried cocone: curried legs, and the matching reflected along evaluation. -/
+def value : Cocone u v F where
+  left := Currying.curry e universal s.left
+  right := Currying.curry e universal s.right
+  «match» := Currying.reflect e universal _ _
+    ((rightFrame e universal s) ⁻¹ ∙ (s.match ∙ leftFrame e universal s))
+
+/-- Evaluating the curried cocone gives back `s`. -/
+def image : CoconeIdentification₁ (evaluate e (value e universal s)) s where
+  left := curry_β e universal s.left
+  right := curry_β e universal s.right
+  compatible := encoded_restriction_square
+    (evaluate_restrict e _ u) (evaluate_restrict e _ v)
+    (curry_β e universal s.left ▷ _) (curry_β e universal s.right ▷ _)
+    s.match (evaluate_eq e (value e universal s).match)
+    (reflect_β e universal _ _ _)
+
+end Curry
+
+/-- Currying carries identifications of cocones to identifications. -/
+def curryComparison
+    {s t : Cocone (productMap u (id₁ P)) (productMap v (id₁ P)) D}
+    (given : CoconeIdentification₁ s t) :
+    CoconeIdentification₁ (Curry.value e universal s) (Curry.value e universal t) :=
+  reflect e universal (compare_compose (compare_inverse (Curry.image e universal t))
+    (compare_compose given (Curry.image e universal s)))
+
+/-- Currying the evaluation of a cocone gives the cocone back. -/
+def roundtrip (s : Cocone u v F) :
+    CoconeIdentification₁ (Curry.value e universal (evaluate e s)) s :=
+  reflect e universal (Curry.image e universal (evaluate e s))
+
+end SCT.Cocone.Exponential
+
+namespace SCT.Cocone.Exponential.Product
+open SCT SCT.Operations SCT.Product.Constructions SCT.Product.ProductFunctor
+open SCT.Product.ProductFunctorCoherence SCT.FunctorCategory.Evaluation
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.EndpointTransport
+open SCT.Ident.Inverses SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P F D A B C : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+/-- The product cocone `s × P`, with legs `left × P` and `right × P`. -/
+def value (P : CAT Γ) (s : Cocone u v F) :
+    Cocone (productMap u (id₁ P)) (productMap v (id₁ P)) (F ×ₛ P) where
+  left := productMap s.left (id₁ P)
+  right := productMap s.right (id₁ P)
+  «match» := (productMap_first_comp s.right v) ⁻¹ ∙
+    (productMap_cong s.match (id₂ (id₁ P)) ∙ productMap_first_comp s.left u)
+
+variable (e : MAP (F ×ₛ P) D)
+
+/-- The matching of `e ∘ (s × P)` is the evaluated matching of `s`, between the
+identifications computing the evaluated legs restricted to `A × P`. -/
+private def postMatching (s : Cocone u v F) :
+    (cocone_postcompose e (value P s)).match =₂
+      changeEndpoints (evaluate_restrict e s.left u) (evaluate_restrict e s.right v)
+        (evaluate_cong e s.match) := by
+  calc
+    _ =₂ changeEndpoints
+        ((comp_assoc (productMap u (id₁ P)) (productMap s.left (id₁ P)) e) ⁻¹)
+        ((comp_assoc (productMap v (id₁ P)) (productMap s.right (id₁ P)) e) ⁻¹)
+        (e ◁ (value P s).match) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))
+    _ =₂ _ := by
+      exact changeEndpoints_iterated _ _ _ _ _ ∙ changeEndpoints_cong _ _
+        (postWhisker_changeEndpoints _ _ _ _ ∙ (postWhisker e ◁ comp₂_cong (id₂ _)
+          (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))))
+
+/-- The evaluation of `s` is `e ∘ (s × P)`. The legs agree by definition; the
+matchings are identified. -/
+def evaluation (s : Cocone u v F) :
+    CoconeIdentification₁ (Exponential.evaluate e s) (cocone_postcompose e (value P s)) where
+  left := id₂ _
+  right := id₂ _
+  compatible := by
+    have seam : (Exponential.evaluate e s).match =₂ (cocone_postcompose e (value P s)).match :=
+      (postMatching e s) ⁻¹ ∙ changeEndpoints_cong _ _ (evaluate_eq_absolute e s.match)
+    exact (Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)) ⁻¹ ∙
+      (seam ⁻¹ ∙ (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (preWhisker_id₂ _ _)))
+
+end SCT.Cocone.Exponential.Product

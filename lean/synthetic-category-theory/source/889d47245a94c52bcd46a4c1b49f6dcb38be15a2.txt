@@ -1,0 +1,118 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.CurriedEndpointComparison
+
+/-! Posting a nested family and restricting its outer endpoint agrees,
+including the matching, with posting the flattened family and its side.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.FunctorCategory.CurriedEndpoint
+open SCT SCT.Operations SCT.Morphism SCT.PointEvaluation SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.Functoriality SCT.Product.Constructions SCT.Product.ProductRestriction
+open SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Triangle SCT.Ident.Triangle.Coherence SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {P I E X Y : CAT Γ} (a : MAP One I) (p : MAP X Y) (h : MAP P (Fun I (Fun E X)))
+local notation "F" => funPost (C := E) p
+local notation "k" => side a E
+local notation "R" => product_restriction (P := P) k
+local notation "B" => Associativity.backward (C := P) (D := I) (E := E)
+local notation "J" => productMap (insert (P := P) a) (id₁ E)
+local notation "z" => funPost F ◦ h
+local notation "w" => InternalCurrying.comparison I E X ◦ h
+local notation "v" => InternalCurrying.comparison I E Y ◦ z
+local notation "D[" t "]" => InternalCurrying.doubleUncurry t
+local notation "C[" t "]" => InternalCurrying.comparisonImage t
+local notation "pt[" t "]" => IteratedPostcomposition.pointFrame a t
+local notation "η[" t "]" => comparison a t
+local notation "ω[" d "]" => post_triangle d B R (coordinates a P E)
+local notation "postβ" => IteratedPostcomposition.postFrame p h
+local notation "λ₀" => InternalCurrying.Postcomposition.family p h
+local notation "μ" => PointEvaluation.Postcomposition.point F h a
+local notation "r" => Pushout.FunctorMapping.Postcomposition.restriction p k w
+local notation "ev" => evaluate_eq (funEval (C := E) (D := Y))
+local notation "large" => evaluate_eq (funEval (C := I ×ₛ E) (D := Y))
+local notation "start" => (p ◁ pt[h]) ∙ funPost_uncurry p (evAt a ◦ h)
+local notation "finish" => comp_assoc J D[h] p ∙ ((postβ ▷ J) ∙ geometricFrame a z)
+local notation "lo" => (p ◁ funPre_uncurry k w) ∙ funPost_uncurry p (funPre k ◦ w)
+local notation "hi" => (comp_assoc R (funUncurry w) p ∙ (funPost_uncurry p w ▷ R)) ∙ funPre_uncurry k (funPost p ◦ w)
+
+private def chartPost :
+    ((p ◁ C[h]) ∙ funPost_uncurry p w) ∙ large λ₀ =₂ comp_assoc B D[h] p ∙ ((postβ ▷ B) ∙ C[z]) := by
+  let c := comp_assoc B D[h] p
+  let d := postβ ▷ B
+  let x := p ◁ C[h] ⁻¹
+  let g := funPost_uncurry p w
+  let q := InternalCurrying.Postcomposition.doubleImage p h
+  have double : postβ =₂ q := comp₂_cong (id₂ _) (evaluate_eq_absolute funEval _)
+  have raw0 : large λ₀ =₂ _ := reflect_β funEval (funUniversal (I ×ₛ E) Y) _ _ _
+  have raw : large λ₀ =₂ g ⁻¹ ∙ (x ∙ (c ∙ (d ∙ C[z]))) := by
+    refine ?_ ∙ raw0
+    refine comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (preWhisker B ◁ double ⁻¹) (id₂ _)))) ∙ ?_
+    exact id₂ _
+  calc
+    _ =₂ ((p ◁ C[h]) ∙ g) ∙ (g ⁻¹ ∙ (x ∙ (c ∙ (d ∙ C[z])))) := comp₂_cong (id₂ _) raw
+    _ =₂ _ := by dsimp only [x, c, d]; normalize_ident_whiskering
+
+private def nestedRoute : start ∙ ev (μ ∙ η[z]) =₂ finish := by
+  have native := IteratedPostcomposition.compatibility a p h
+  calc
+    _ =₂ start ∙ (ev μ ∙ ev η[z]) := comp₂_cong (id₂ _) (evaluate_eq_composition funEval _ _)
+    _ =₂ ((p ◁ pt[h]) ∙ IteratedPostcomposition.pointPost a p h) ∙ ev η[z] := by
+      dsimp only [IteratedPostcomposition.pointPost]; normalize_ident_whiskering
+    _ =₂ (comp_assoc J D[h] p ∙ ((postβ ▷ J) ∙ pt[z])) ∙ ev η[z] := comp₂_cong native (id₂ _)
+    _ =₂ comp_assoc J D[h] p ∙ ((postβ ▷ J) ∙ (pt[z] ∙ ev η[z])) := by normalize_ident_whiskering
+    _ =₂ _ := comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (image a z))
+
+private def initialFrame : start ∙ ev (F ◁ η[h]) =₂
+    (p ◁ ω[D[h]]) ∙ ((p ◁ (C[h] ▷ R)) ∙ lo) := by
+  have inputs := unconst_sides₂ (funPost_uncurry_inputs p η[h])
+  let e := evaluate_eq (funEval (C := E) (D := X)) η[h]
+  calc
+    _ =₂ (p ◁ pt[h]) ∙ (funPost_uncurry p (evAt a ◦ h) ∙ ev (F ◁ η[h])) := comp₂_assoc _ _ _
+    _ =₂ (p ◁ pt[h]) ∙ ((p ◁ e) ∙ funPost_uncurry p (funPre k ◦ w)) := comp₂_cong (id₂ _) inputs
+    _ =₂ (p ◁ (pt[h] ∙ e)) ∙ funPost_uncurry p (funPre k ◦ w) := by normalize_ident_whiskering
+    _ =₂ (p ◁ geometricFrame a h) ∙ funPost_uncurry p (funPre k ◦ w) := comp₂_cong (postWhisker p ◁ image a h) (id₂ _)
+    _ =₂ _ := by dsimp only [geometricFrame]; normalize_ident_whiskering
+
+private def geometricRoute : start ∙ ev ((F ◁ η[h]) ∙ (r ∙ (funPre k ◁ λ₀))) =₂ finish := by
+  let x := p ◁ ω[D[h]]
+  let y := p ◁ (C[h] ▷ R)
+  let t := funPre_uncurry k v
+  let b := comp_assoc R (funUncurry w) p
+  let b' := comp_assoc R (D[h] ◦ B) p
+  let c := comp_assoc B D[h] p
+  let q := postβ ▷ B
+  let m := large λ₀
+  let small := ev r ∙ ev (funPre k ◁ λ₀)
+  have short : lo ∙ ev r =₂ hi := comp_inv_left _ _ ∙ comp₂_cong (id₂ _) (Pushout.FunctorMapping.Postcomposition.restrictionImage p k w)
+  have inputs := unconst_sides₂ (funPre_uncurry_inputs k λ₀)
+  have move := Single.whisker_assoc C[h] R p
+  have outer := unconst_sides₂ (post_triangle_outer postβ B R (coordinates a P E))
+  have triangle := post_triangle_comp p D[h] B R (coordinates a P E)
+  calc
+    _ =₂ start ∙ (ev (F ◁ η[h]) ∙ small) := comp₂_cong (id₂ _)
+      (comp₂_cong (id₂ _) (evaluate_eq_composition funEval _ _) ∙ evaluate_eq_composition funEval _ _)
+    _ =₂ (start ∙ ev (F ◁ η[h])) ∙ small := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (x ∙ (y ∙ lo)) ∙ small := comp₂_cong (initialFrame a p h) (id₂ _)
+    _ =₂ x ∙ (y ∙ ((lo ∙ ev r) ∙ ev (funPre k ◁ λ₀))) := by dsimp only [small]; normalize_ident_whiskering
+    _ =₂ x ∙ (y ∙ (hi ∙ ev (funPre k ◁ λ₀))) := comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong short (id₂ _)))
+    _ =₂ x ∙ ((y ∙ b) ∙ ((funPost_uncurry p w ▷ R) ∙ (funPre_uncurry k (funPost p ◦ w) ∙ ev (funPre k ◁ λ₀)))) := by
+      dsimp only [b]; normalize_ident_whiskering
+    _ =₂ x ∙ ((b' ∙ ((p ◁ C[h]) ▷ R)) ∙ ((funPost_uncurry p w ▷ R) ∙ ((m ▷ R) ∙ t))) :=
+      comp₂_cong (id₂ _) (comp₂_cong (move ⁻¹) (comp₂_cong (id₂ _) inputs))
+    _ =₂ x ∙ (b' ∙ (((((p ◁ C[h]) ∙ funPost_uncurry p w) ∙ m) ▷ R) ∙ t)) := by normalize_ident_whiskering
+    _ =₂ x ∙ (b' ∙ (((c ∙ (q ∙ C[z])) ▷ R) ∙ t)) :=
+      comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (preWhisker R ◁ chartPost p h) (id₂ _)))
+    _ =₂ (x ∙ (b' ∙ (c ▷ R))) ∙ ((q ▷ R) ∙ ((C[z] ▷ R) ∙ t)) := by normalize_ident_whiskering
+    _ =₂ (comp_assoc J D[h] p ∙ ω[p ◦ D[h]]) ∙ ((q ▷ R) ∙ ((C[z] ▷ R) ∙ t)) := comp₂_cong (triangle ⁻¹) (id₂ _)
+    _ =₂ comp_assoc J D[h] p ∙ ((ω[p ◦ D[h]] ∙ (q ▷ R)) ∙ ((C[z] ▷ R) ∙ t)) := by normalize_ident_whiskering
+    _ =₂ comp_assoc J D[h] p ∙ (((postβ ▷ J) ∙ ω[D[z]]) ∙ ((C[z] ▷ R) ∙ t)) := comp₂_cong (id₂ _) (comp₂_cong outer (id₂ _))
+    _ =₂ _ := by dsimp only [geometricFrame, t]; normalize_ident_whiskering
+
+def matching : (F ◁ η[h]) ∙ (r ∙ (funPre k ◁ λ₀)) =₂ μ ∙ η[z] := by
+  apply evaluation_reflect₂ funEval (funUniversal E Y)
+  exact cancel_left start ((nestedRoute a p h) ⁻¹ ∙ geometricRoute a p h)
+
+end SCT.FunctorCategory.CurriedEndpoint

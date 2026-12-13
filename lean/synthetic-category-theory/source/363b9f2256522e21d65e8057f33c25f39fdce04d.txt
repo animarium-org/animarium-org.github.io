@@ -1,0 +1,112 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS04_TrianglePresentations.TriangleBoundaryPresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.CornerPasting
+
+/-! Restriction of a prescribed triangle boundary is computed first on its
+composable spine, retaining the entire middle matching before reflection.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle.Boundary.Framed.Restriction
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family.Operations SCT.Triangle.Segal
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Framed SCT.Pullback
+open SCT.Cone.Framed.Universal
+open SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q T : CAT Γ} {x y z : MAP P T}
+  (first : MorphismFamily x y) (second : MorphismFamily y z) (parameters : MAP Q P)
+
+local notation "oldSpine" => FramedCone.factor (composable first second)
+local notation "newSpine" => FramedCone.factor
+  (composable (restrict_family first parameters) (restrict_family second parameters))
+
+/-- Restrict the common middle vertex together with both of its endpoint frames. -/
+def middle : ConeIdentification₁ (cone_restrict parameters (composable first second).cone)
+    (composable (restrict_family first parameters) (restrict_family second parameters)).cone :=
+  SCT.Square.CornerPasting.restrictFrames first.target_frame second.source_frame parameters
+
+/-- Both presentations are compared on their full pullback cones. -/
+def spineCone : ConeIdentification₁
+    (cone_restrict ((oldSpine).map ◦ parameters) (pullback_cone (ev₁ (C := T)) ev₀))
+    (cone_restrict (newSpine).map (pullback_cone (ev₁ (C := T)) ev₀)) :=
+  cone_compose (cone_inverse (newSpine).image)
+    (cone_compose (middle first second parameters)
+      (Recovery.bridge (universal := (composable first second).cone) parameters))
+
+def spine : ((oldSpine).map ◦ parameters) =₁ (newSpine).map :=
+  PullbackRecovery.identification (Φ := cone_identification (spineCone first second parameters))
+
+/-- Restriction computes on both short edges and their matching square. -/
+def spineImage : ConeIdentificationEquality
+    (cone_action (pullback_cone (ev₁ (C := T)) ev₀) (spine first second parameters))
+    (cone_identification (spineCone first second parameters)) :=
+  PullbackRecovery.recovery_law (Φ := cone_identification (spineCone first second parameters))
+
+variable (long : MorphismFamily x z)
+local notation "newFirst" => restrict_family first parameters
+local notation "newSecond" => restrict_family second parameters
+local notation "newLong" => restrict_family long parameters
+
+/-- Restricting each outer corner uses the same short-edge image as the spine. -/
+private def sourceComparison :=
+  cone_compose (cone_inverse (sourceCoordinateImage newFirst newSecond newLong))
+    (cone_compose
+      (SCT.Square.CornerPasting.restrictFrames first.source_frame long.source_frame parameters)
+      (cone_compose
+        (cone_identification_restrict_One parameters (sourceCoordinateImage first second long))
+        (sourceCoordinateRestrict parameters (Framed.cone first second long))))
+
+private def targetComparison :=
+  cone_compose (cone_inverse (targetCoordinateImage newFirst newSecond newLong))
+    (cone_compose
+      (SCT.Square.CornerPasting.restrictFrames second.target_frame long.target_frame parameters)
+      (cone_compose
+        (cone_identification_restrict_One parameters (targetCoordinateImage first second long))
+        (targetCoordinateRestrict parameters (Framed.cone first second long))))
+
+private def longIdentity {A : CAT Γ} (arrow : MAP P A) (r : MAP Q P) :
+    ((id₂ (arrow ◦ r)) ⁻¹ ∙
+      (id₂ (arrow ◦ r) ∙ ((id₂ arrow ▷ r) ∙ id₂ (arrow ◦ r)))) =₂
+      id₂ (arrow ◦ r) := by
+  calc
+    _ =₂ (id₂ arrow ▷ r) ∙ id₂ (arrow ◦ r) := by exact inv_comp_left _ _
+    _ =₂ id₂ arrow ▷ r := by exact Single.comp₂_unitR _
+    _ =₂ _ := by exact preWhisker_id₂ arrow r
+
+/-- Assemble the outer pullback comparison only after recovering the prescribed
+spine image, so the shared short edges agree in all three corners. -/
+def boundaryCone : ConeIdentification₁
+    (cone_restrict parameters (Framed.cone first second long))
+    (Framed.cone newFirst newSecond newLong) :=
+  Boundary.compare (spine first second parameters) (id₂ (long.arrow ◦ parameters))
+    (replace_edges₂ (postWhisker ev₀ ◁ ((spineImage first second parameters).left) ⁻¹)
+      (postWhisker ev₀ ◁ longIdentity long.arrow parameters)
+      (sourceComparison first second parameters long).compatible)
+    (replace_edges₂ (postWhisker ev₁ ◁ ((spineImage first second parameters).right) ⁻¹)
+      (postWhisker ev₁ ◁ longIdentity long.arrow parameters)
+      (targetComparison first second parameters long).compatible)
+
+def representedCone : ConeIdentification₁
+    (cone_restrict (Framed.map first second long ◦ parameters)
+      (pullback_cone (outerEndpoints T) (arrowEndpoints T)))
+    (cone_restrict (Framed.map newFirst newSecond newLong)
+      (pullback_cone (outerEndpoints T) (arrowEndpoints T))) :=
+  cone_compose (cone_inverse (Framed.image newFirst newSecond newLong))
+    (cone_compose (boundaryCone first second parameters long)
+      (Recovery.bridge (universal := Framed.cone first second long) parameters))
+
+def comparison : (Framed.map first second long ◦ parameters) =₁
+    Framed.map newFirst newSecond newLong :=
+  PullbackRecovery.identification
+    (Φ := cone_identification (representedCone first second parameters long))
+
+def comparisonImage : ConeIdentificationEquality
+    (cone_action (pullback_cone (outerEndpoints T) (arrowEndpoints T))
+      (comparison first second parameters long))
+    (cone_identification (representedCone first second parameters long)) :=
+  PullbackRecovery.recovery_law
+    (Φ := cone_identification (representedCone first second parameters long))
+
+end SCT.Triangle.Boundary.Framed.Restriction
+

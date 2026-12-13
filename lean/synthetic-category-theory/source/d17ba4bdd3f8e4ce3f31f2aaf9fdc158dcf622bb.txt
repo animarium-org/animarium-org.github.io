@@ -1,0 +1,128 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS03_BaseChange.AdjointSectionRestrictionEquations
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS04_InverseData.InverseDataCancellation.InverseDataComposition
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS02_HomMaps.HomInverseFamilies
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS09_Evaluation.BousfieldTheory
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS04_CommaProjections.CocartesianSquareCollapse
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareFaces.SquareFaces
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.ConstantDiagrams
+
+/-! The first source-side endpoint mate. Transpose the actual posted source
+unit using the given base adjunction. Its full unit recovery is a conclusion
+of the existing Hom inverse law, with the original square's endpoint frames.
+The image of the section proves this mate invertible.
+
+Manuscript: Section 4.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.UniversalArrows.SourceEndpointMate
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Adjunction SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C₀ C₁ E₀ E₁ : CAT Γ} {L : MAP C₀ C₁} {P : MAP E₀ E₁}
+  (B : MAP C₀ E₀) (b : MAP C₁ E₁)
+  (source : LeftAdjointSection L) (base : LeftAdjointSection P)
+  (beta : (P ◦ B) =₁ (b ◦ L))
+local notation "R" => source.sectionFunctor
+local notation "Q" => base.sectionFunctor
+
+/-- Evaluate the given left square at the actual section, keeping associators. -/
+def atSection : (P ◦ (B ◦ R)) =₁ (b ◦ (L ◦ R)) := by
+  calc
+    _ =₁ (P ◦ B) ◦ R := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (b ◦ L) ◦ R := by exact beta ▷ R
+    _ =₁ b ◦ (L ◦ R) := by exact comp_assoc _ _ _
+
+/-- The source unit itself, with its target read through the left square. -/
+def input : MorphismFamily b (P ◦ (B ◦ R)) :=
+  retarget_family (Postcomposition.map b source.adjunction.unit)
+    (comp_unitR b) ((atSection B b source beta) ⁻¹)
+
+variable (segalE₀ : IsEquiv (short_edges E₀))
+
+/-- The selected left mate is the existing arbitrary-family Hom transpose. -/
+def mate : MorphismFamily (Q ◦ b) (B ◦ R) :=
+  HomComparison.toLeft base.adjunction segalE₀ (input B b source beta)
+
+variable (segalE₁ : IsEquiv (short_edges E₁))
+  (arrowSegalE₁ : IsEquiv (short_edges (Ar E₁))) (squaresE₁ : SquareCondition E₁)
+
+/-- Recover the whole posted unit family through the selected mate. -/
+def unitEquation :
+    HomComparison.toRight base.adjunction segalE₁
+      (mate B b source base beta segalE₀) ≅ₘ input B b source beta :=
+  HomComparison.rightInverse base.adjunction segalE₁ segalE₀ arrowSegalE₁ squaresE₁ _
+
+open SCT.Isomorphism
+
+/-- On the image of the section, the counit in the transpose formula is
+invertible. The image witness does not replace the canonical mate. -/
+def inverse (rezk : RezkCondition E₁) (arrowSegal : IsEquiv (short_edges (Ar E₀)))
+    (squares : SquareCondition E₀) (image : (B ◦ R) =₁ (Q ◦ b)) :
+    InverseData (mate B b source base beta segalE₀) := by
+  have atSection : InverseData (restrict_family base.adjunction.counit Q) :=
+    InverseData.ofSquare (LeftAdjointSection.counitOnSection rezk segalE₀ arrowSegal squares base)
+      ((InverseData.identification (id₂ Q)).change (IdentificationConversion.identity Q))
+  have atComposite := InverseData.ofSquare (FamilySquare.restrictTwice base.adjunction.counit Q b).inverse
+    (atSection.restrict b)
+  have atImage := InverseData.ofSquare (FamilySquare.parameter base.adjunction.counit image) atComposite
+  have first : InverseData (input B b source beta) :=
+    (source.unitInverse.postcompose b).retarget (comp_unitR b) ((SourceEndpointMate.atSection B b source beta) ⁻¹)
+  exact InverseData.compose segalE₀ arrowSegal squares (first.postcompose Q)
+    (atImage.retarget (comp_assoc _ _ _) (comp_unitL _))
+
+namespace Comma
+open SCT.Theory SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Morphism.Walking SCT.Triangle.Walking SCT.Square SCT.Terminal SCT.Terminal.Constructions
+variable (T : UnivalentTheory) {C D : CAT Γ} (f : MAP C D)
+local notation "src" => SegalTheory.sourceEvaluation (UnivalentTheory.toSegalTheory T)
+local notation "side" => insert (P := «[1]» (Γ := Γ)) zero
+
+/-- The parameter arm of the varying-source pullback sends an identity
+arrow of C to an identity arrow of D, for any f. -/
+def parameterInverse :=
+  inverse (funPost (C := «[1]») f) f (src C) (src D) (Postcomposition.evaluation zero f)
+    (T.segal _) (T.rezk _) (T.segal _) (T.squares _) (Groupoid.Constants.naturality f)
+
+private def sideSource : (side ◦ zero) =₁ (upper ◦ vertex₀) :=
+  Faces.upperSource ⁻¹ ∙ Corners.verticalVertex zero zero
+
+def boundary (D : CAT Γ) : (ev₀ ◦ funPre (D := D) side) =₁ (evAt vertex₀ ◦ funPre upper) :=
+  (evAt_pre vertex₀ upper) ⁻¹ ∙ (evAt_cong sideSource ∙ evAt_pre zero side)
+
+local notation "r" => CocartesianSquareCollapse.retraction (fun X => T.squares X) (T.rezk _)
+  (T.segal _) (T.segal _) (T.segal _) (T.segal _) (T.segal _)
+
+private def collapsed : (r ◦ side) =₁ const vertex₀ := by
+  have lowerFace := CocartesianSquareCollapse.lowerImage (Γ := Γ) (fun X => T.squares X) (T.rezk _)
+    (T.segal _) (T.segal _) (T.segal _) (T.segal _) (T.segal _)
+  calc
+    _ =₁ r ◦ (lower ◦ d₂) := by exact r ◁ (Faces.lowerFirst ⁻¹)
+    _ =₁ (r ◦ lower) ◦ d₂ := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (d₁ ◦ s₀) ◦ d₂ := by exact lowerFace ▷ d₂
+    _ =₁ d₁ ◦ (s₀ ◦ d₂) := by exact comp_assoc _ _ _
+    _ =₁ d₁ ◦ const zero := by exact d₁ ◁ s₀_d₂
+    _ =₁ (d₁ ◦ zero) ◦ terminate «[1]» := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact d₁_zero ▷ terminate «[1]»
+
+def geometricImage (D : CAT Γ) : (funPre (D := D) side ◦ funPre r) =₁ (identityArrow ◦ evAt vertex₀) := by
+  calc
+    _ =₁ funPre (r ◦ side) := by exact funPre_comp _ _
+    _ =₁ funPre (const vertex₀) := by exact funPre_cong (collapsed T (Γ := Γ))
+    _ =₁ funPre (terminate «[1]») ◦ funPre vertex₀ := by exact (funPre_comp _ _) ⁻¹
+    _ =₁ (identityArrow ◦ Point.evaluation D) ◦ funPre vertex₀ := by
+      exact (TerminalRestriction.comparison «[1]» D) ⁻¹ ▷ _
+    _ =₁ identityArrow ◦ (Point.evaluation D ◦ funPre vertex₀) := by exact comp_assoc _ _ _
+    _ =₁ _ := by exact identityArrow ◁ EndpointRestriction.evaluation vertex₀
+
+/-- On the geometric arm, the left side of the collapsed square is the
+identity of its first vertex. This makes the mate for restriction invertible. -/
+def geometricInverse (D : CAT Γ) :=
+  inverse (funPre (D := D) side) (evAt vertex₀)
+    (CocartesianSquareCollapse.restrictionSection (fun X => T.squares X) (T.rezk _)
+      (T.segal _) (T.segal _) (T.segal _) (T.segal _) (T.segal _) (T.identityEmbedding _) D)
+    (src D) (boundary D) (T.segal _) (T.rezk _) (T.segal _) (T.squares _) (geometricImage T D)
+
+end Comma
+end SCT.UniversalArrows.SourceEndpointMate

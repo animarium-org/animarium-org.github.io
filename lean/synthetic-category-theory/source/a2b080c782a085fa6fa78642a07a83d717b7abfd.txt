@@ -1,0 +1,145 @@
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS02_HomMaps.HomFormulaRestriction
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointFunctoriality.EndpointFunctorialityLaws
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionLaws
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+
+/-! Native endpoint Hom formulas are represented by composition of the
+existing endpoint functor and composition operations. This is a recorded
+derived choice over the unchanged parameter P. No identification with the
+separately chosen base-change map Endpoints.forward is asserted.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.HomComparison.NativeEndpoints
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Morphism.Family.WhiskeringFrames
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Triangle SCT.Triangle.Segal SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation SCT.Cone.Calculation
+variable {Γ : Context} {C D P Q : CAT Γ} {l : MAP C D} {r : MAP D C}
+  (x : MAP P C) (y : MAP P D) (adj : Data l r)
+
+private def identityAdapterInverse {A B T U : CAT Γ} (F : MAP A B) (z : MAP T A) (b : MAP U T) :
+    (restrict_triangle F z (id₂ (F ◦ z)) b) ⁻¹ =₂ comp_assoc b z F :=
+  inverse_inverse _ ∙ (inv₂ ◁ (Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)))
+
+private def mappedInput {A B T U : CAT Γ} (F : MAP A B) (a b : MAP T A) (base : MAP U T)
+    (arrow : MorphismFamily (a ◦ base) (b ◦ base))
+    {a' b' : MAP U A} (source : (a ◦ base) =₁ a') (target : (b ◦ base) =₁ b') :
+    FamilySquare (Functoriality.onFamily F a b (F ◦ a) (F ◦ b) (id₂ _) (id₂ _) base arrow)
+      (Postcomposition.map F (retarget_family arrow source target))
+      ((F ◁ source) ∙ comp_assoc base a F) ((F ◁ target) ∙ comp_assoc base b F) :=
+  (FamilySquare.compose (FamilySquare.postcompose F (FamilySquare.retarget arrow source target))
+    (FamilySquare.retarget (Postcomposition.map F arrow)
+      (restrict_triangle F a (id₂ _) base) (restrict_triangle F b (id₂ _) base)).inverse).adjust
+      (comp₂_cong (id₂ _) (identityAdapterInverse F a base))
+      (comp₂_cong (id₂ _) (identityAdapterInverse F b base))
+
+namespace Forward
+variable (segal : IsEquiv (short_edges C))
+  (s : Cone (endpointMap D) (pair (l ◦ x) y) Q)
+
+def input : MorphismFamily (l ◦ (x ◦ s.right)) (y ◦ s.right) :=
+  retarget_family (familyOfCone s) (comp_assoc s.right x l) (id₂ _)
+
+def output : MorphismFamily (x ◦ s.right) ((r ◦ y) ◦ s.right) :=
+  retarget_family (toRight adj segal (input x y s)) ((id₂ _) ⁻¹) ((comp_assoc s.right y r) ⁻¹)
+
+def operation : ConeOperation (endpointMap D) (pair (l ◦ x) y) (endpointMap C) (pair x (r ◦ y)) :=
+  ConeOperation.comp (Composition.Precompose.operation segal x (r ◦ (l ◦ x)) (r ◦ y) (unitAt adj x))
+    (Functoriality.operation r (l ◦ x) y (r ◦ (l ◦ x)) (r ◦ y) (id₂ _) (id₂ _))
+
+private def formula :
+    compose segal (restrict_family (unitAt adj x) s.right)
+      (Functoriality.onFamily r (l ◦ x) y (r ◦ (l ◦ x)) (r ◦ y) (id₂ _) (id₂ _) s.right (familyOfCone s)) ≅ₘ
+      output x y adj segal s := by
+  let post := (mappedInput r (l ◦ x) y s.right (familyOfCone s) (comp_assoc s.right x l) (id₂ _)).adjust
+    (id₂ _) (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _))
+  exact familyInverse (compositionSquare segal (unitAtRestriction adj x s.right) post).inverse.comparison
+
+def coneFormula : (operation x y adj segal).act s ≅ᶜ boundary_cone s.right (output x y adj segal s) :=
+  boundaryComparison _ (followedBy (composeComparison segal (refl _) (boundaryImage _ _))
+    (formula x y adj segal s))
+
+def familyFormula : familyOfCone ((operation x y adj segal).act s) ≅ₘ output x y adj segal s :=
+  followedBy (boundaryImage _ _) (followedBy (composeComparison segal (refl _) (boundaryImage _ _))
+    (formula x y adj segal s))
+
+def map : MAP (category (f := l ◦ x) (g := y)) (category (f := x) (g := r ◦ y)) :=
+  (operation x y adj segal).realize
+
+def image : cone_restrict (map x y adj segal) (universal (f := x) (g := r ◦ y)) ≅ᶜ
+    (operation x y adj segal).act (universal (f := l ◦ x) (g := y)) :=
+  SCT.Pullback.pullback_factor_β _
+
+def baseImage : (base (f := x) (g := r ◦ y) ◦ map x y adj segal) =₁ base (f := l ◦ x) (g := y) :=
+  (image x y adj segal).right
+
+def mapFormulaCone :
+    cone_restrict (map x y adj segal) (universal (f := x) (g := r ◦ y)) ≅ᶜ
+      cone_restrict
+        (Composition.Precompose.map segal x (r ◦ (l ◦ x)) (r ◦ y) (unitAt adj x) ◦
+          Functoriality.map r (l ◦ x) y (r ◦ (l ◦ x)) (r ◦ y) (id₂ _) (id₂ _))
+        (universal (f := x) (g := r ◦ y)) := ConeOperation.compositionCone _ _
+
+def mapFormula : map x y adj segal =₁
+    (Composition.Precompose.map segal x (r ◦ (l ◦ x)) (r ◦ y) (unitAt adj x) ◦
+      Functoriality.map r (l ◦ x) y (r ◦ (l ◦ x)) (r ◦ y) (id₂ _) (id₂ _)) :=
+  ConeOperation.composition _ _
+end Forward
+
+namespace Backward
+variable (segal : IsEquiv (short_edges D))
+  (s : Cone (endpointMap C) (pair x (r ◦ y)) Q)
+
+def input : MorphismFamily (x ◦ s.right) (r ◦ (y ◦ s.right)) :=
+  retarget_family (familyOfCone s) (id₂ _) (comp_assoc s.right y r)
+
+def output : MorphismFamily ((l ◦ x) ◦ s.right) (y ◦ s.right) :=
+  retarget_family (toLeft adj segal (input x y s)) ((comp_assoc s.right x l) ⁻¹) ((id₂ _) ⁻¹)
+
+def operation : ConeOperation (endpointMap C) (pair x (r ◦ y)) (endpointMap D) (pair (l ◦ x) y) :=
+  ConeOperation.comp (Composition.Postcompose.operation segal (l ◦ x) (l ◦ (r ◦ y)) y (counitAt adj y))
+    (Functoriality.operation l x (r ◦ y) (l ◦ x) (l ◦ (r ◦ y)) (id₂ _) (id₂ _))
+
+private def formula :
+    compose segal
+      (Functoriality.onFamily l x (r ◦ y) (l ◦ x) (l ◦ (r ◦ y)) (id₂ _) (id₂ _) s.right (familyOfCone s))
+      (restrict_family (counitAt adj y) s.right) ≅ₘ output x y adj segal s := by
+  let post := (mappedInput l x (r ◦ y) s.right (familyOfCone s) (id₂ _) (comp_assoc s.right y r)).adjust
+    (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) (id₂ _)
+  exact familyInverse (compositionSquare segal post (counitAtRestriction adj y s.right)).inverse.comparison
+
+def coneFormula : (operation x y adj segal).act s ≅ᶜ boundary_cone s.right (output x y adj segal s) :=
+  boundaryComparison _ (followedBy (composeComparison segal (boundaryImage _ _) (refl _))
+    (formula x y adj segal s))
+
+def familyFormula : familyOfCone ((operation x y adj segal).act s) ≅ₘ output x y adj segal s :=
+  followedBy (boundaryImage _ _) (followedBy (composeComparison segal (boundaryImage _ _) (refl _))
+    (formula x y adj segal s))
+
+def map : MAP (category (f := x) (g := r ◦ y)) (category (f := l ◦ x) (g := y)) :=
+  (operation x y adj segal).realize
+
+def image : cone_restrict (map x y adj segal) (universal (f := l ◦ x) (g := y)) ≅ᶜ
+    (operation x y adj segal).act (universal (f := x) (g := r ◦ y)) :=
+  SCT.Pullback.pullback_factor_β _
+
+def baseImage : (base (f := l ◦ x) (g := y) ◦ map x y adj segal) =₁ base (f := x) (g := r ◦ y) :=
+  (image x y adj segal).right
+
+def mapFormulaCone :
+    cone_restrict (map x y adj segal) (universal (f := l ◦ x) (g := y)) ≅ᶜ
+      cone_restrict
+        (Composition.Postcompose.map segal (l ◦ x) (l ◦ (r ◦ y)) y (counitAt adj y) ◦
+          Functoriality.map l x (r ◦ y) (l ◦ x) (l ◦ (r ◦ y)) (id₂ _) (id₂ _))
+        (universal (f := l ◦ x) (g := y)) := ConeOperation.compositionCone _ _
+
+def mapFormula : map x y adj segal =₁
+    (Composition.Postcompose.map segal (l ◦ x) (l ◦ (r ◦ y)) y (counitAt adj y) ◦
+      Functoriality.map l x (r ◦ y) (l ◦ x) (l ◦ (r ◦ y)) (id₂ _) (id₂ _)) :=
+  ConeOperation.composition _ _
+end Backward
+end SCT.Adjunction.HomComparison.NativeEndpoints

@@ -1,0 +1,85 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS02_CocartesianMorphisms.MorphismHomSquares
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.RightFibers.ProjectedFibers
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+
+/-! The fiber comparison used in `lem:universals-have-unique-arrow-lifts`.
+This takes an actual cocartesian Hom-square witness. It does not assert that
+the chosen lift of a cocartesian fibration has that property. Contractibility
+of the vertical lift fiber is an explicit input; its identification with the
+Hom anima in the contextual fiber remains a separate theorem.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.CocartesianLiftFibers
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.HomAndSlices
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.Triangle SCT.Fibration
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Over SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P A B T : CAT Γ} (f : MAP A B)
+  (segalA : IsEquiv (short_edges A)) (segalB : IsEquiv (short_edges B))
+  (x y z : MAP P A) (alpha : MorphismFamily x y)
+
+local notation "homSquare" => CocartesianMorphism.square f segalA segalB x y z alpha
+
+variable (beta : MAP T (category (f := f ◦ y) (g := f ◦ z)))
+
+/-- Lifts of beta before precomposing by the supplied cocartesian arrow. -/
+def source := Pullback (CompositionFunctoriality.map f y z) beta
+
+/-- Lifts of the actual composite of beta with the image of alpha. -/
+def target := Pullback (CompositionFunctoriality.map f x z)
+  (Composition.Precompose.map segalB (f ◦ x) (f ◦ y) (f ◦ z)
+    (Postcomposition.map f alpha) ◦ beta)
+
+def cone : Cone (CompositionFunctoriality.map f x z)
+    (Composition.Precompose.map segalB (f ◦ x) (f ◦ y) (f ◦ z)
+      (Postcomposition.map f alpha) ◦ beta) (source f y z beta) :=
+  Projected.Fibers.fiber homSquare beta (pullback_cone (homSquare).right beta)
+
+/-- The selected comparison retains the whole pasted Hom-square matching. -/
+def comparison : MAP (source f y z beta) (target f segalB x y z alpha beta) :=
+  pullback_factor (cone f segalA segalB x y z alpha beta)
+
+def image : cone_restrict (comparison f segalA segalB x y z alpha beta)
+    (pullback_cone _ _) ≅ᶜ cone f segalA segalB x y z alpha beta :=
+  pullback_factor_β _
+
+def isEquiv (given : IsPullback (CocartesianMorphism.square f segalA segalB x y z alpha)) :
+    IsEquiv (comparison f segalA segalB x y z alpha beta) :=
+  SwappedCone.isPullback (e := Pasting.pasteIsPullback beta _ (cone_swap homSquare)
+    (SwappedCone.isPullback (e := given)) _
+    (SwappedCone.isPullback (e := pullback_cone_isPullback (homSquare).right beta)))
+
+/-- The equivalence is over the original parameter, with the right leg of
+the same complete cone image supplying its base triangle. -/
+def equivalenceOver
+    (given : IsPullback (CocartesianMorphism.square f segalA segalB x y z alpha)) :
+    EquivalenceOver
+      ⟨source f y z beta, (pullback_cone (CompositionFunctoriality.map f y z) beta).right⟩
+      ⟨target f segalB x y z alpha beta, (pullback_cone _ _).right⟩ where
+  functor_over_base := ⟨comparison f segalA segalB x y z alpha beta,
+    (image f segalA segalB x y z alpha beta).right⟩
+  isEquiv := isEquiv f segalA segalB x y z alpha beta given
+
+/-- Fiberwise uniqueness over T transfers without assuming that T itself is
+contractible. This is the family-level unique-lift conclusion. -/
+def uniqueTargetLifts
+    (given : IsPullback (CocartesianMorphism.square f segalA segalB x y z alpha))
+    (vertical : IsEquiv (pullback_cone (CompositionFunctoriality.map f y z) beta).right) :
+    IsEquiv (pullback_cone (CompositionFunctoriality.map f x z)
+      (Composition.Precompose.map segalB (f ◦ x) (f ◦ y) (f ◦ z)
+        (Postcomposition.map f alpha) ◦ beta)).right :=
+  equiv_cancel_right _ _ (isEquiv f segalA segalB x y z alpha beta given)
+    (equiv_transport ((image f segalA segalB x y z alpha beta).right ⁻¹) vertical)
+
+/-- Absolute contractibility of the total lift object also transfers. For
+general T this is distinct from fiberwise uniqueness over T. -/
+def targetContractible (given : IsPullback (CocartesianMorphism.square f segalA segalB x y z alpha))
+    (vertical : IsContractible (source f y z beta)) :
+    IsContractible (target f segalB x y z alpha beta) :=
+  contractible_source _ (equiv_inverse (isEquiv f segalA segalB x y z alpha beta given)) vertical
+
+end SCT.FunctorialityUniversals.CocartesianLiftFibers

@@ -1,0 +1,65 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChange.BaseChange
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+
+/-! # Postcomposing cones with a functor over a base
+
+A functor `a : X → Y` over `S` sends cones over `p : X → S ← T : v` to cones over
+`q : Y → S ← T : v`, compatibly with identifications of cones and with restriction.
+In other words it is a cone operation (Section 1.6).
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.ConePostcomposition
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T P Q : CAT Γ} {X Y : CategoryOverBase S}
+  (a : FunctorOverBase X Y) {v : MAP T S}
+
+/-- Postcomposing the left leg of a cone over `p` and `v` with `a` gives a cone over
+`q` and `v`. -/
+def cone (c : Cone X.map v P) : Cone Y.map v P :=
+  ⟨a.functor ◦ c.left, c.right, c.match ∙ restrict_triangle Y.map a.functor a.cell c.left⟩
+
+/-- Postcomposition respects identifications of cones. -/
+def compare {c d : Cone X.map v P} (given : ConeIdentification₁ c d) :
+    ConeIdentification₁ (cone a c) (cone a d) :=
+  ⟨a.functor ◁ given.left, given.right,
+    paste_square₂ (Single.restrict_change_square Y.map a.functor X.map a.cell given.left) given.compatible⟩
+
+/-- Postcomposition commutes with restriction of cones. -/
+def restrict (c : Cone X.map v P) (r : MAP Q P) :
+    ConeIdentification₁ (cone_restrict r (cone a c)) (cone a (cone_restrict r c)) where
+  left := comp_assoc r c.left a.functor
+  right := id₂ _
+  compatible := by
+    let tail := restrict_triangle Y.map a.functor a.cell c.left
+    let twice := restrict_triangle Y.map (a.functor ◦ c.left) tail r
+    let A := comp_assoc r c.left X.map
+    let B := comp_assoc r c.right v
+    let next := restrict_triangle Y.map a.functor a.cell (c.left ◦ r)
+    let matching := c.match ▷ r
+    apply (fun normalization =>
+      ((Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ v (c.right ◦ r)) (id₂ _)) ⁻¹) ∙ normalization)
+    calc
+      _ =₂ (cone_restrict r c).match ∙ (next ∙ (Y.map ◁ comp_assoc r c.left a.functor)) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ (cone_restrict r c).match ∙ (A ∙ twice) := by
+        exact comp₂_cong (id₂ _) (restrict_triangle_assoc Y.map a.functor a.cell c.left r)
+      _ =₂ (B ∙ (matching ∙ A ⁻¹)) ∙ (A ∙ twice) := by exact id₂ _
+      _ =₂ B ∙ (matching ∙ (A ⁻¹ ∙ (A ∙ twice))) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+      _ =₂ B ∙ (matching ∙ twice) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (inv_comp_left _ _))
+      _ =₂ B ∙ ((matching ∙ (tail ▷ r)) ∙ (comp_assoc r (a.functor ◦ c.left) Y.map) ⁻¹) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ (cone_restrict r (cone a c)).match := by
+        exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+
+/-- Postcomposition with `a` as a cone operation. -/
+def operation : ConeOperation X.map v Y.map v where
+  act := cone a
+  compare := compare a
+  restrict := restrict a
+end SCT.Over.ConePostcomposition

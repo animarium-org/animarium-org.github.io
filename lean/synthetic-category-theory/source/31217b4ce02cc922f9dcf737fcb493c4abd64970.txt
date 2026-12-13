@@ -1,0 +1,66 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS05_WeakeningPullbacks.SumConeExtension
+
+/-! Full cone reflection through sum restriction. The matching is reflected
+using the existing product identification universality; it is not inferred
+from the two projected identifications.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Sums.ConeExtension
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.EndpointTransport
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (PU : Products.Universal W P)
+  (S : Data W) (U : Universal W P S) (K : FamilyOperations.Finite W)
+  {C D E : CAT Γ} {f : MAP C E} {g : MAP D E}
+  {B : CAT (extend Γ A)}
+
+def compare {s t : Cone f g (S.total B)} (v : s ≅ᶜ t) :
+    read S s ≅ᶜ read S t :=
+  cone_identification_restrict_One (S.pair B)
+    (Internal.ConeTransport.compare K.scalarInstances v)
+
+/-- Lift both supplied legs and reflect their complete matching. -/
+def reflect {s t : Cone f g (S.total B)} (v : read S s ≅ᶜ read S t) : s ≅ᶜ t := by
+  let l := Reflection.point P S U v.left
+  let r := Reflection.point P S U v.right
+  refine ⟨l, r, ?_⟩
+  apply Restriction.reflect P PU S U
+  have transported := replace_sides₂ (matching S s) (matching S t)
+    (replace_edges₂
+      ((postWhisker (W.map f) ◁ Restriction.pointImage P S U v.left) ⁻¹)
+      ((postWhisker (W.map g) ◁ Restriction.pointImage P S U v.right) ⁻¹)
+      v.compatible)
+  calc
+    _ =₂ Restriction.action S t.match ∙ Restriction.action S (f ◁ l) := by
+      exact Restriction.vertical S K _ _
+    _ =₂ Restriction.action S (g ◁ r) ∙ Restriction.action S s.match := by
+      exact reflect_transported_square _ _ _ _ _ _ _ _ _ _
+        (Restriction.post S K f l) (Restriction.post S K g r) transported
+    _ =₂ _ := by exact (Restriction.vertical S K _ _) ⁻¹
+
+/-- Restriction of the same transported cone along a flattened map. -/
+def restrict {X : CAT Γ} (s : Cone f g X) (r : MAP (S.total B) X) :
+    read S (cone_restrict r s) ≅ᶜ
+      cone_restrict (S.flatten r) (Internal.ConeTransport.cone W s) := by
+  calc
+    _ ≅ᶜ cone_restrict (S.pair B)
+        (cone_restrict (W.map r) (Internal.ConeTransport.cone W s)) := by
+      exact cone_identification_restrict_One _ (Internal.ConeTransport.restrict K.scalarInstances r s)
+    _ ≅ᶜ _ := by exact cone_restrict_assoc _ _ _
+
+/-- The given local map and the restriction of its chosen extension have
+the full cone comparison supplied by its actual sum beta. -/
+def extendImage {X : CAT Γ} (s : Cone f g X) (h : MAP B (W.obj X)) :
+    read S (cone_restrict (S.extend h) s) ≅ᶜ
+      cone_restrict h (Internal.ConeTransport.cone W s) := by
+  calc
+    _ ≅ᶜ cone_restrict (S.flatten (S.extend h)) (Internal.ConeTransport.cone W s) := by
+      exact restrict S K s (S.extend h)
+    _ ≅ᶜ _ := by exact cone_action_One _ ((S.beta h) ⁻¹)
+
+end SCT.Contexts.Sums.ConeExtension
+end

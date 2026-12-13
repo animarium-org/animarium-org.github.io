@@ -1,0 +1,73 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS08_RelativePushoutsAndGluing.RelativeCocones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS03_PullbacksOverBase.RelativeTerminal
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS01_CommutativeTriangles.Triangles
+
+/-! The actual Segal cocone as a relative cocone over the walking triangle.
+Normalize terminal projection triangles, then use the native middle-vertex
+junction. Its underlying matching remains the specified face identification.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DependentProduct.RelativeSegalCocone
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Cocone SCT.Cocone.Relative SCT.Morphism.Walking SCT.Triangle.Walking
+open SCT.Ident.Coherence SCT.Ident.FunctorCoherence SCT.Ident.Inverses SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+private def projectionFrame {S : CAT Γ} {A B : CategoryOverBase S}
+    (u : FunctorOverBase A B) :
+    (comp_over (RelativeTerminal.projection B) u).cell =₂
+      (u.cell ∙ comp_unitL (B.map ◦ u.functor)) := by
+  calc
+    _ =₂ u.cell ∙ ((comp_unitL (B.map ◦ u.functor) ∙ comp_assoc u.functor B.map (id₁ S)) ∙
+        (comp_assoc u.functor B.map (id₁ S)) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((left_unitor_comp _ _) ⁻¹) (id₂ _))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp_inv_right _ _)
+
+/-- A specified junction of the two structural triangles lifts the same
+underlying matching into the relative terminal object. -/
+private def terminalMatching {S : CAT Γ} {A B C : CategoryOverBase S}
+    (u : FunctorOverBase A B) (v : FunctorOverBase A C)
+    (matching : (B.map ◦ u.functor) =₁ (C.map ◦ v.functor))
+    (junction : (v.cell ∙ matching) =₂ u.cell) :
+    IdentificationOver (A := One)
+      (comp_over (RelativeTerminal.projection B) u)
+      (comp_over (RelativeTerminal.projection C) v) := by
+  refine ⟨matching, compatible_to_over ?_⟩
+  calc
+    _ =₂ (v.cell ∙ comp_unitL (C.map ◦ v.functor)) ∙ (id₁ S ◁ matching) := by
+      exact comp₂_cong (projectionFrame v) (id₂ _)
+    _ =₂ v.cell ∙ (comp_unitL (C.map ◦ v.functor) ∙ (id₁ S ◁ matching)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ v.cell ∙ (matching ∙ comp_unitL (B.map ◦ u.functor)) := by
+      exact comp₂_cong (id₂ _) (Single.postWhisker_id matching)
+    _ =₂ (v.cell ∙ matching) ∙ comp_unitL (B.map ◦ u.functor) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ u.cell ∙ comp_unitL (B.map ◦ u.functor) := by
+      exact comp₂_cong junction (id₂ _)
+    _ =₂ _ := by exact (projectionFrame u) ⁻¹
+
+def middle : CategoryOverBase («[2]» (Γ := Γ)) := ⟨One, vertex₁⟩
+def first : CategoryOverBase («[2]» (Γ := Γ)) := ⟨«[1]», d₂⟩
+def second : CategoryOverBase («[2]» (Γ := Γ)) := ⟨«[1]», d₀⟩
+
+def firstVertex : FunctorOverBase (middle (Γ := Γ)) first := ⟨one, d₂_one⟩
+def secondVertex : FunctorOverBase (middle (Γ := Γ)) second := ⟨zero, d₀_zero⟩
+
+/-- The native middle face is compatible with the two specified vertex frames. -/
+def junction : (d₀_zero (Γ := Γ) ∙ (face_middle ⁻¹)) =₂ d₂_one :=
+  cancel_right face_middle
+    ((comp_inv_left d₂_one d₀_zero) ⁻¹ ∙ inv_comp_right d₀_zero face_middle)
+
+def diagram : Diagram (firstVertex (Γ := Γ)) secondVertex (RelativeTerminal.object «[2]») where
+  left := RelativeTerminal.projection first
+  right := RelativeTerminal.projection second
+  matching := terminalMatching firstVertex secondVertex (face_middle ⁻¹) junction
+
+/-- The ordinary cocone is literally the Segal spine, with its native matching. -/
+def underlying : (diagram (Γ := Γ)).underlying =
+    (⟨d₂, d₀, face_middle ⁻¹⟩ : Cocone one zero «[2]») := rfl
+
+end SCT.DependentProduct.RelativeSegalCocone

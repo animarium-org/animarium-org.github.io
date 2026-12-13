@@ -1,0 +1,114 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS02_PostcompositionAndPrecomposition.PrecompositionCompositionImages.PrecompositionCompositionImages
+import SCT.Tactics.IdentificationNormalization
+
+/-! # Evaluating identifications of precomposition functors on families
+
+An identification `α : f = g` of functors `I → J` gives `f^* = g^*`. Restricted along a
+family `h : P → Fun(J, X)`, its evaluation is `uncurry h` whiskered with `id × α`.
+Combined with the composition identification, this evaluates, for any triangle
+`v ◦ u = w`, the induced triangle `u^* ◦ v^* = w^*` restricted along a family.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.FunctorCategory.PrecompositionImages
+open SCT SCT.Operations SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence SCT.Product.ProductRestriction
+open SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Triangle SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {I J X P : CAT Γ} {f g : MAP I J} (α : f =₁ g) (h : MAP P (Fun J X))
+local notation "U" => funEval (C := J) (D := X)
+local notation "A" => productMap h (id₁ I)
+local notation "B" => productMap h (id₁ J)
+local notation "change[" Q "]" => productMap_cong (id₂ (id₁ Q)) α
+local notation "ac" => change[Fun J X]
+local notation "ap" => change[P]
+local notation "fr[" k "]" => Separation.frame U h k
+local notation "src[" k "]" => comp_assoc A (product_restriction (P := Fun J X) k) U
+local notation "dst[" k "]" => comp_assoc (product_restriction (P := P) k) B U
+local notation "s[" k "]" => productMap_separate h k
+
+/-- The separation frames for `f` and `g` are related by `α`. -/
+private def frameChange : fr[g] ∙ ((U ◁ ac) ▷ A) =₂ ((U ◦ B) ◁ ap) ∙ fr[f] := by
+  let u := U ◁ (ac ▷ A)
+  let v := U ◁ (B ◁ ap)
+  have before : src[g] ∙ ((U ◁ ac) ▷ A) =₂ u ∙ src[f] := Single.whisker_assoc ac A U
+  have middle : (U ◁ s[g]) ∙ u =₂ v ∙ (U ◁ s[f]) :=
+    post_square₂ U (SeparationSecondInput.compatibility (h := h) (α := α))
+  have after : dst[g] ⁻¹ ∙ v =₂ (((U ◦ B) ◁ ap) ∙ dst[f] ⁻¹) :=
+    inverse_square₂ (Single.postWhisker_comp ap B U)
+  calc
+    _ =₂ dst[g] ⁻¹ ∙ ((U ◁ s[g]) ∙ (src[g] ∙ ((U ◁ ac) ▷ A))) := by
+      change (dst[g] ⁻¹ ∙ ((U ◁ s[g]) ∙ src[g])) ∙ _ =₂ _
+      normalize_ident_whiskering
+    _ =₂ dst[g] ⁻¹ ∙ ((U ◁ s[g]) ∙ (u ∙ src[f])) := comp₂_cong (id₂ _) (comp₂_cong (id₂ _) before)
+    _ =₂ dst[g] ⁻¹ ∙ (((U ◁ s[g]) ∙ u) ∙ src[f]) := by normalize_ident_whiskering
+    _ =₂ dst[g] ⁻¹ ∙ ((v ∙ (U ◁ s[f])) ∙ src[f]) := comp₂_cong (id₂ _) (comp₂_cong middle (id₂ _))
+    _ =₂ (dst[g] ⁻¹ ∙ v) ∙ ((U ◁ s[f]) ∙ src[f]) := by normalize_ident_whiskering
+    _ =₂ (((U ◦ B) ◁ ap) ∙ dst[f] ⁻¹) ∙ ((U ◁ s[f]) ∙ src[f]) := comp₂_cong after (id₂ _)
+    _ =₂ _ := by change _ =₂ ((U ◦ B) ◁ ap) ∙ (dst[f] ⁻¹ ∙ ((U ◁ s[f]) ∙ src[f])); normalize_ident_whiskering
+
+/-- The evaluation of `f^* = g^*`, restricted to a family `h`, is `uncurry h` whiskered
+with `id × α`, up to the comparisons. -/
+def identificationAction : funPre_uncurry g h ∙ evaluate_eq funEval (funPre_eq (D := X) α ▷ h) =₂
+    (funUncurry h ◁ ap) ∙ funPre_uncurry f h := by
+  let e := funPre_eq (D := X) α
+  let d := evaluate_eq funEval e
+  let m := evaluate_eq funEval (e ▷ h)
+  let r := evaluate_restrict funEval (funPre (D := X) f) h
+  let t := evaluate_restrict funEval (funPre (D := X) g) h
+  have reindex : t ∙ m =₂ (d ▷ A) ∙ r := unconst_sides₂ (evaluate_restrict_inputs funEval e h)
+  have image := identification (D := X) α
+  calc
+    _ =₂ (fr[g] ∙ ((funPre_β g ▷ A) ∙ t)) ∙ m := comp₂_cong (uncurryFrame g h) (id₂ _)
+    _ =₂ fr[g] ∙ ((funPre_β g ▷ A) ∙ (t ∙ m)) := by normalize_ident_whiskering
+    _ =₂ fr[g] ∙ ((funPre_β g ▷ A) ∙ ((d ▷ A) ∙ r)) := comp₂_cong (id₂ _) (comp₂_cong (id₂ _) reindex)
+    _ =₂ fr[g] ∙ (((funPre_β g ∙ d) ▷ A) ∙ r) := by normalize_ident_whiskering
+    _ =₂ fr[g] ∙ ((((U ◁ ac) ∙ funPre_β f) ▷ A) ∙ r) :=
+      comp₂_cong (id₂ _) (comp₂_cong (preWhisker A ◁ image) (id₂ _))
+    _ =₂ (fr[g] ∙ ((U ◁ ac) ▷ A)) ∙ ((funPre_β f ▷ A) ∙ r) := by normalize_ident_whiskering
+    _ =₂ (((U ◦ B) ◁ ap) ∙ fr[f]) ∙ ((funPre_β f ▷ A) ∙ r) := comp₂_cong (frameChange α h) (id₂ _)
+    _ =₂ ((U ◦ B) ◁ ap) ∙ (fr[f] ∙ ((funPre_β f ▷ A) ∙ r)) := by normalize_ident_whiskering
+    _ =₂ _ := comp₂_cong (id₂ _) ((uncurryFrame f h) ⁻¹)
+
+section Composition
+variable {K : CAT Γ} (u : MAP I J) (v : MAP J K) {w : MAP I K} (change : (v ◦ u) =₁ w)
+    (diagram : MAP P (Fun K X))
+local notation "φ" => funPre_eq (D := X) change
+local notation "ψ" => funPre_comp (D := X) u v
+local notation "A₀" => comp_assoc diagram (funPre v) (funPre (D := X) u)
+local notation "act" => evaluate_eq (funEval (C := I) (D := X))
+local notation "z" => productMap_cong (id₂ (id₁ P)) change
+local notation "μ" => restriction_compositor (P := P) u v
+local notation "D₀" => funUncurry diagram
+local notation "R[" k "]" => product_restriction (P := P) k
+local notation "tail" => (funPre_uncurry v diagram ▷ R[u]) ∙ funPre_uncurry u (funPre v ◦ diagram)
+
+/-- The evaluation of the triangle `u^* ◦ v^* = w^*`, restricted to a family, for a
+triangle `change : v ◦ u = w`. -/
+def compositionChangeAction :
+    (funPre_uncurry w diagram ∙ act (restrict_triangle (funPre u) (funPre v) (φ ∙ ψ) diagram)) =₂
+      post_triangle D₀ R[v] R[u] (z ∙ μ) ∙ tail := by
+  let c := act (ψ ▷ diagram)
+  let d := act (φ ▷ diagram)
+  let a := act A₀
+  have raw : act (restrict_triangle (funPre u) (funPre v) (φ ∙ ψ) diagram) =₂ (d ∙ c) ∙ a ⁻¹ :=
+    comp₂_cong (evaluate_eq_composition funEval _ _ ∙ evaluate_eq_cong funEval (preWhisker_comp₂ _ _ _))
+      (evaluate_eq_inverse funEval _) ∙ evaluate_eq_composition funEval _ _
+  have changeImage := identificationAction change diagram
+  have compImage := compositionAction u v diagram
+  calc
+    _ =₂ funPre_uncurry w diagram ∙ ((d ∙ c) ∙ a ⁻¹) := comp₂_cong (id₂ _) raw
+    _ =₂ (funPre_uncurry w diagram ∙ d) ∙ (c ∙ a ⁻¹) := by normalize_ident_whiskering
+    _ =₂ ((D₀ ◁ z) ∙ funPre_uncurry (v ◦ u) diagram) ∙ (c ∙ a ⁻¹) := comp₂_cong changeImage (id₂ _)
+    _ =₂ (D₀ ◁ z) ∙ ((funPre_uncurry (v ◦ u) diagram ∙ c) ∙ a ⁻¹) := by normalize_ident_whiskering
+    _ =₂ (D₀ ◁ z) ∙ ((post_triangle D₀ R[v] R[u] μ ∙
+      ((funPre_uncurry v diagram ▷ R[u]) ∙ (funPre_uncurry u (funPre v ◦ diagram) ∙ a))) ∙ a ⁻¹) :=
+      comp₂_cong (id₂ _) (comp₂_cong compImage (id₂ _))
+    _ =₂ _ := by dsimp only [post_triangle]; normalize_ident_whiskering
+end Composition
+
+end SCT.FunctorCategory.PrecompositionImages

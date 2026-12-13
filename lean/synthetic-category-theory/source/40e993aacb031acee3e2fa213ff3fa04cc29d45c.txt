@@ -1,0 +1,80 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS02_CoproductsAndFiniteCategories.Universality
+/-! # Distributivity of products over coproducts
+
+The canonical functor `(C × E) ⊔ (D × E) → (C ⊔ D) × E` is an equivalence
+(`cor:Distributivity_Products_And_Coproducts`). Over the terminal category,
+products are pullbacks, so this is descent for coproducts with the parameter `E`.
+Composing with the symmetry of the product gives the version
+`(E × C) ⊔ (E × D) ≃ E × (C ⊔ D)` with the parameter on the left.
+
+Manuscript: Section 1.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Coproduct.Distributivity
+open SCT SCT.Operations SCT.Coproduct SCT.Coproduct.Copairing SCT.Coproduct.Calculus
+open SCT.Cone SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition
+variable {Γ : Context} (C D E : CAT Γ)
+
+/-- The canonical functor `(C × E) ⊔ (D × E) → (C ⊔ D) × E`, copairing `in₁ × E` and `in₂ × E`. -/
+def comparison : MAP ((C ×ₛ E) ⊔ (D ×ₛ E)) ((C ⊔ D) ×ₛ E) :=
+  copair (productMap in₁ (id₁ E)) (productMap in₂ (id₁ E))
+private def firstProjectionImage : (pr₁ ◦ comparison C D E) =₁ map (pr₁ (C := C) (D := E)) (pr₁ (C := D) (D := E)) :=
+  copair_cong (pair_β₁ _ _) (pair_β₁ _ _) ∙ copair_post _ _ _
+private def secondProjectionImage : (pr₂ ◦ comparison C D E) =₁ copair (pr₂ (C := C) (D := E)) (pr₂ (C := D) (D := E)) :=
+  copair_cong (comp_unitL pr₂ ∙ pair_β₂ _ _) (comp_unitL pr₂ ∙ pair_β₂ _ _) ∙ copair_post _ _ _
+
+/-- The descent comparison for the product squares over the terminal category, followed by
+the identification of the pullback over `*` with the product, is the canonical functor. -/
+def comparisonImage :
+    (TerminalBase.to_product ◦ PullbackDescent.comparison (terminate C) (terminate D) (terminate E)
+      (TerminalBase.product_cone (f := terminate C) (g := terminate E))
+      (TerminalBase.product_cone (f := terminate D) (g := terminate E))) =₁ comparison C D E := by
+  let first := TerminalBase.product_cone (f := terminate C) (g := terminate E)
+  let second := TerminalBase.product_cone (f := terminate D) (g := terminate E)
+  calc
+    _ =₁ pair (pullback₁ ◦ PullbackDescent.comparison (terminate C) (terminate D) (terminate E) first second)
+      (pullback₂ ◦ PullbackDescent.comparison (terminate C) (terminate D) (terminate E) first second) := by
+      exact pair_pre _ _ _
+    _ =₁ pair (map pr₁ pr₁) (copair pr₂ pr₂) := by
+      exact pair_eq (PullbackDescent.leftImage _ _ _ first second) (PullbackDescent.rightImage _ _ _ first second)
+    _ =₁ pair (pr₁ ◦ comparison C D E) (pr₂ ◦ comparison C D E) := by
+      exact pair_eq ((firstProjectionImage C D E) ⁻¹) ((secondProjectionImage C D E) ⁻¹)
+    _ =₁ comparison C D E := by exact pair_η _
+
+/-- `cor:Distributivity_Products_And_Coproducts`, with the parameter on the right. -/
+def isEquiv (universality : Universality Γ) : IsEquiv (comparison C D E) :=
+  equiv_transport (comparisonImage C D E) (equiv_compose _ _
+    (PullbackDescent.comparisonIsEquiv (terminate C) (terminate D) (terminate E)
+      _ TerminalBase.product_cone_isPullback _ TerminalBase.product_cone_isPullback universality)
+    TerminalBase.to_product_isEquiv)
+namespace Left
+variable {C D E}
+private def swapProduct {A B K L : CAT Γ} (f : MAP A K) (g : MAP B L) :
+    (swap ◦ productMap f g) =₁ (productMap g f ◦ swap) := by
+  calc
+    _ =₁ pair (g ◦ pr₂) (f ◦ pr₁) := by
+      exact pair_eq (pair_β₂ _ _) (pair_β₁ _ _) ∙ pair_pre _ _ _
+    _ =₁ pair ((g ◦ pr₁) ◦ swap) ((f ◦ pr₂) ◦ swap) := by
+      exact pair_eq ((g ◁ pair_β₁ _ _ ∙ comp_assoc _ _ _) ⁻¹)
+        ((f ◁ pair_β₂ _ _ ∙ comp_assoc _ _ _) ⁻¹)
+    _ =₁ _ := by exact (pair_pre _ _ _) ⁻¹
+
+/-- The canonical functor `(E × C) ⊔ (E × D) → E × (C ⊔ D)`. -/
+def comparison (E C D : CAT Γ) : MAP ((E ×ₛ C) ⊔ (E ×ₛ D)) (E ×ₛ (C ⊔ D)) :=
+  copair (productMap (id₁ E) in₁) (productMap (id₁ E) in₂)
+/-- The two canonical functors agree up to the symmetries of the products. -/
+def symmetryImage (E C D : CAT Γ) :
+    (comparison E C D ◦ map (swap (C := C) (D := E)) (swap (C := D) (D := E))) =₁
+      (swap ◦ SCT.Coproduct.Distributivity.comparison C D E) :=
+  (copair_post _ _ _) ⁻¹ ∙ (copair_cong ((swapProduct in₁ (id₁ E)) ⁻¹)
+    ((swapProduct in₂ (id₁ E)) ⁻¹) ∙ copairMap _ _ _ _)
+/-- The manuscript's parameter-on-the-left formulation. -/
+def isEquiv (universality : Universality Γ) (E C D : CAT Γ) : IsEquiv (comparison E C D) :=
+  equiv_cancel_right _ _ (mapIsEquiv _ _ (swap_isEquiv C E) (swap_isEquiv D E))
+    (equiv_transport ((symmetryImage E C D) ⁻¹)
+      (equiv_compose _ _ (SCT.Coproduct.Distributivity.isEquiv C D E universality) (swap_isEquiv _ _)))
+end Left
+end SCT.Coproduct.Distributivity

@@ -1,0 +1,208 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Terminal
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.ProductConstructions
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Equivalences
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.Factorizations
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.WhiskeringEquivalence
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.MappingSpecialization
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.FunctorCategories.Evaluation
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.EvaluationRepresentation
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.FunctorCategories.FunctorCategories
+/-! # Currying into a functor category
+
+If `e : F × C → D` exhibits a functor category, every `f : T × C → D` has a curried
+form `T → F`, unique up to identification, and identifications are reflected along
+evaluation. Consequences: functor categories are unique up to equivalence
+(`prop:Uniqueness_Of_Functor_Categories`), currying for the chosen `Fun(C, D)`, and
+`Fun(I, *)` is contractible (`lem:Functor_Category_Into_Terminal_Category`).
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.Currying
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E K P Q R T W X Y Z : CAT Γ}
+open SCT.Ident.Specialization
+open SCT.Product.Constructions
+open SCT.Equivalence
+open SCT.Over.Factorization
+open SCT.Equivalence.Whiskering
+open SCT.MappingAnima.MappingSpecialization
+open SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.EvaluationRepresentation
+open SCT.FunctorCategory
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+variable {Γ : Context} {F C D : CAT Γ} (e : MAP (F ×ₛ C) D)
+/-- A curried form of `f : T × C → D`: a functor `T → F` whose evaluation is identified
+with `f`. -/
+structure CurriedRepresentation {T : CAT Γ} (f : MAP (T ×ₛ C) D) where
+  term : MAP T F
+  evaluation : evaluate e term =₁ f
+variable (universal : IsFunctorCategory e)
+
+/-- The specialization factorization of `f` through evaluation, given by the universal
+property of `e`. -/
+private def chosen_factor {T : CAT Γ} (f : MAP (T ×ₛ C) D) :
+    SpecializationFactorization (evaluation_forward e T) f :=
+  factor_through_specialize_map (evaluation_forward e T) (universal T) f
+
+/-- The curried form of `f : T × C → D`, chosen using the universal property of `e`. -/
+def curry {T : CAT Γ} (f : MAP (T ×ₛ C) D) :
+    MAP T F :=
+  SpecializationFactorization.factor ((chosen_factor e universal) f)
+
+/-- Evaluating the curried form of `f` gives back `f`. -/
+def curry_β {T : CAT Γ} (f : MAP (T ×ₛ C) D) :
+    evaluate e ((curry e universal) f) =₁ f :=
+  SpecializationFactorization.triangle ((chosen_factor e universal) f) ∙
+  (evaluation_specialize e T ((curry e universal) f)) ⁻¹
+
+/-- The curried form of `f`, packaged with its evaluation. -/
+def curried_representation {T : CAT Γ} (f : MAP (T ×ₛ C) D) :
+    (CurriedRepresentation e) f :=
+  { term := (curry e universal) f, evaluation := (curry_β e universal) f }
+variable {X T : CAT Γ}
+
+section
+local infix:10 " ＝ " => Equalities.EqA X
+/-- Evaluation acts on identifications by an equivalence, so every identification of
+evaluations factors through it. -/
+def evaluation_reflection (f g : MAP T F) (α : evaluate e f ＝ evaluate e g) :
+    SCT.Over.Factorization.Factorization (evaluation_action e f g) α :=
+  SCT.Over.Factorization.factor_through_equiv (evaluation_action_isEquiv e T (universal T) f g) α
+
+/-- An identification `evaluate e f ＝ evaluate e g` gives an identification `f ＝ g`. -/
+def reflect (f g : MAP T F) (α : evaluate e f ＝ evaluate e g) :
+    f ＝ g :=
+  SCT.Over.Factorization.factor ((evaluation_reflection e universal) f g α)
+
+/-- Evaluating the reflected identification gives back the given one. -/
+def reflect_β (f g : MAP T F) (α : evaluate e f ＝ evaluate e g) :
+    evaluate_eq e ((reflect e universal) f g α) =₁ α :=
+  SCT.Over.Factorization.triangle ((evaluation_reflection e universal) f g α) ∙
+  (evaluation_action_evaluate e ((reflect e universal) f g α)) ⁻¹
+
+/-- Two identifications `f ＝ g` with identified evaluations are identified. -/
+def evaluation_reflect₂ {f g : MAP T F} (α β : f ＝ g) (p : evaluate_eq e α =₁ evaluate_eq e β) :
+    α =₁ β :=
+  equiv_reflect (evaluation_action_isEquiv e T (universal T) f g) α β
+  ((evaluation_action_evaluate e β) ⁻¹ ∙ (p ∙ evaluation_action_evaluate e α))
+
+/-- Identifications between evaluated identifications factor through evaluation as well. -/
+def evaluation_reflection₂ {Y : CAT Γ} {f g : MAP T F} (α β : f ＝ g) (p : MAP Y (Ident (evaluation_action e f g ◦ α) (evaluation_action e f g ◦ β))) :
+    SCT.Over.Factorization.Factorization (postWhisker (evaluation_action e f g)) p :=
+  factor_through_postWhisker (evaluation_action e f g)
+  (evaluation_action_isEquiv e T (universal T) f g) (f := α) (g := β) p
+
+/-- Currying acts on identifications: `f ＝ g` gives `curry f ＝ curry g`. -/
+def curry_eq {f g : MAP (T ×ₛ C) D} (α : f ＝ g) :
+    (curry e universal) f ＝ (curry e universal) g :=
+  (reflect e universal) ((curry e universal) f) ((curry e universal) g)
+  ((const ((curry_β e universal) g)) ⁻¹ ∙ (α ∙ const ((curry_β e universal) f)))
+
+/-- Evaluating `curry_eq α` gives `α`, up to the identifications `curry_β`. -/
+def curry_eq_evaluation {f g : MAP (T ×ₛ C) D} (α : f ＝ g) :
+    SquareCell₂ (evaluate_eq e ((curry_eq e universal) α)) α (const ((curry_β e universal) f)) (const ((curry_β e universal) g)) :=
+  comp_inv_left (const ((curry_β e universal) g)) (α ∙ const ((curry_β e universal) f)) ∙
+  comp₂_cong (id₂ (const ((curry_β e universal) g)))
+    ((reflect_β e universal) ((curry e universal) f) ((curry e universal) g) ((const ((curry_β e universal) g)) ⁻¹ ∙ (α ∙ const ((curry_β e universal) f))))
+
+/-- Curried forms are unique up to identification. -/
+def representation_unique {T : CAT Γ} {f : MAP (T ×ₛ C) D} (r s : (CurriedRepresentation e) f) :
+    CurriedRepresentation.term r =₁ CurriedRepresentation.term s :=
+  (reflect e universal) _ _
+  ((CurriedRepresentation.evaluation s) ⁻¹ ∙ CurriedRepresentation.evaluation r)
+
+/-- Currying the evaluation of `g` gives back `g`. -/
+def curry_η {T : CAT Γ} (g : MAP T F) :
+    (curry e universal) (evaluate e g) =₁ g :=
+  (representation_unique e universal) ((curried_representation e universal) (evaluate e g))
+  ({ term := g, evaluation := id₂ (evaluate e g) })
+
+/-- `reflect_β` for single identifications. -/
+def reflect_cong_β {T : CAT Γ} (f g : MAP T F) (α : evaluate e f =₁ evaluate e g) :
+    evaluate_cong e ((reflect e universal) f g α) =₂ α :=
+  (SCT.FunctorCategory.Currying.reflect_β e universal) f g α ∙ (evaluate_eq_absolute e ((reflect e universal) f g α)) ⁻¹
+
+/-- Currying commutes with restriction of the parameter. -/
+def curry_restrict {S T : CAT Γ} (f : MAP (T ×ₛ C) D) (r : MAP S T) :
+    (curry e universal) (f ◦ productMap r (SCT.id₁ C)) =₁ ((curry e universal) f ◦ r) :=
+  (reflect e universal) _ _
+  ((evaluate_restrict e ((curry e universal) f) r) ⁻¹ ∙
+    (((curry_β e universal) f ▷ productMap r (SCT.id₁ C)) ⁻¹ ∙ (curry_β e universal) (f ◦ productMap r (SCT.id₁ C))))
+end
+variable {Γ : Context} {F G C D : CAT Γ} (e : MAP (F ×ₛ C) D) (u : IsFunctorCategory e) (d : MAP (G ×ₛ C) D) (v : IsFunctorCategory d)
+
+/-- For functor categories `F` and `G` from `C` to `D`, the comparison `F → G` is the
+curried form of the evaluation of `F` along that of `G`. -/
+def functor_category_comparison  :
+    MAP F G :=
+  curry d v e
+
+/-- Evaluating the comparison along `d` gives `e`. -/
+def functor_category_comparison_β  :
+    evaluate d (functor_category_comparison e d v) =₁ e :=
+  curry_β d v e
+
+/-- The comparison between two functor categories is an equivalence
+(`prop:Uniqueness_Of_Functor_Categories`). -/
+def functor_category_comparison_isEquiv  :
+    IsEquiv (functor_category_comparison e d v) :=
+  let back : MAP G F := curry e u d
+  let left : (back ◦ (functor_category_comparison e d v)) =₁ SCT.id₁ F := reflect e u _ _
+    ((evaluate_id e) ⁻¹ ∙
+      ((functor_category_comparison_β e d v) ∙
+        ((curry_β e u d ▷ productMap (functor_category_comparison e d v) (SCT.id₁ C)) ∙
+          evaluate_restrict e back (functor_category_comparison e d v))))
+  let right : ((functor_category_comparison e d v) ◦ back) =₁ SCT.id₁ G := reflect d v _ _
+    ((evaluate_id d) ⁻¹ ∙
+      (curry_β e u d ∙
+        (((functor_category_comparison_β e d v) ▷ productMap back (SCT.id₁ C)) ∙
+          evaluate_restrict d (functor_category_comparison e d v) back)))
+  { inverse := back, left_inverse_law := left ⁻¹, right_inverse_law := right ⁻¹ }
+variable {Γ : Context} {C D : CAT Γ}
+
+/-- Uncurrying into `Fun(C, D)`: evaluation along `funEval`. -/
+def funUncurry {T : CAT Γ} :
+    MAP T (Fun C D) → MAP (T ×ₛ C) D :=
+  evaluate (funEval (C := C) (D := D))
+
+/-- Currying into `Fun(C, D)`. -/
+def funCurry {T : CAT Γ} :
+    MAP (T ×ₛ C) D → MAP T (Fun C D) :=
+  curry (funEval (C := C) (D := D)) (funUniversal C D)
+
+/-- `uncurry (curry f) = f` for `Fun(C, D)`. -/
+def funCurry_β {T : CAT Γ} (f : MAP (T ×ₛ C) D) :
+    funUncurry (funCurry f) =₁ f :=
+  curry_β (funEval (C := C) (D := D)) (funUniversal C D) f
+
+/-- `curry (uncurry g) = g` for `Fun(C, D)`. -/
+def funCurry_η {T : CAT Γ} (g : MAP T (Fun C D)) :
+    funCurry (funUncurry g) =₁ g :=
+  curry_η (funEval (C := C) (D := D)) (funUniversal C D) g
+end SCT.FunctorCategory.Currying
+
+namespace SCT.FunctorCategory
+open SCT SCT.Operations SCT.Equivalence SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.FunctorCategory.Currying
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+/-- `Fun(I, *)` is contractible. Its center is the constant functor. Every
+endofunctor of `Fun(I, *)` is the identity, since two functors into `Fun(I, *)`
+agree once evaluated, both landing in `*`. -/
+def intoPointIsContractible (I : CAT Γ) : IsContractible (Fun I One) := by
+  let constantFunctor : MAP One (Fun I One) := funCurry (C := I) (D := One) (pr₁ (C := One) (D := I))
+  refine ⟨constantFunctor, ?_, ?_⟩
+  · apply reflect funEval (funUniversal I One)
+    exact terminal_identification _ _
+  · exact terminal_identification _ _
+
+end SCT.FunctorCategory

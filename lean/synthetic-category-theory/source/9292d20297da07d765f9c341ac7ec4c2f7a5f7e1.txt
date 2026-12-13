@@ -1,0 +1,254 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.RelativeMappingOperations.RelativeMappingOperations
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.EvaluatedConeRestriction
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeCalculus
+
+/-! # Parameter substitution in relative mapping animae
+
+For `h : P → Map_S(X, Y)` and `r : Q → P`, the evaluation of `h ∘ r` is the
+evaluation of `h` precomposed with `r × id`, as an identification over `S`. Hence
+every evaluated family is a substitution of the universal family, and an operation
+on families that commutes with substitution is computed by any map that represents
+it (`representedEvaluation`); postcomposition is the first example. The last part
+shows that these comparisons are natural in families of parameter maps.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping.Restriction
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Whiskering SCT.Ident.Inverses
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Points SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.FunctorCategory.PostcompositionRestriction SCT.Cone.Identifications
+open SCT.Terminal SCT.Terminal.Constructions SCT.Cone SCT.Over.Identifications.OverBase SCT.Pullback
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q R C S : CAT Γ}
+
+/-- The projection law for `z ∘ r` is the projection law for `z` restricted along `r`,
+followed by the one for `r`. -/
+def sourceProjectionRestrict (z : MAP P R) (r : MAP Q P) :
+    (sourceProjection (C := C) r ∙
+      ((sourceProjection z ▷ productMap r (id₁ C)) ∙ evaluate_restrict pr₂ z r)) =₂
+    sourceProjection (z ◦ r) := by
+  let substitution := productMap r (id₁ C)
+  let coordinate := pair_β₂ (z ◦ pr₁) (id₁ C ◦ pr₂)
+  let composite := pair_β₂ ((z ◦ r) ◦ pr₁) (id₁ C ◦ pr₂)
+  let second := Product.FirstFactorSubstitution.Coordinates.second (C := C) (σ := r)
+  let projected := project_pair₂ (z ◦ pr₁) (id₁ C ◦ pr₂) substitution
+  let comparison := pr₂ ◁ productMap_first_comp (C := C) z r
+  have raw : (second ∙ (projected ∙ (pr₂ ◁ (productMap_first_comp (C := C) z r) ⁻¹))) =₂ composite := by
+    calc
+      _ =₂ (second ∙ projected) ∙ comparison ⁻¹ := by
+        exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (postWhisker_inverse _ _))
+      _ =₂ (composite ∙ comparison) ∙ comparison ⁻¹ := by
+        exact comp₂_cong ((Product.FirstFactorSubstitution.Coordinates.projection₂ (f := z) (σ := r)) ⁻¹) (id₂ _)
+      _ =₂ composite := by exact comp_inv_right _ _
+  calc
+    _ =₂ comp_unitL pr₂ ∙ (pair_β₂ (r ◦ pr₁) (id₁ C ◦ pr₂) ∙
+        ((sourceProjection z ▷ substitution) ∙ evaluate_restrict pr₂ z r)) := by exact comp₂_assoc _ _ _
+    _ =₂ comp_unitL pr₂ ∙ (pair_β₂ (r ◦ pr₁) (id₁ C ◦ pr₂) ∙
+        (((comp_unitL pr₂ ▷ substitution) ∙ (coordinate ▷ substitution)) ∙ evaluate_restrict pr₂ z r)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _)))
+    _ =₂ comp_unitL pr₂ ∙ ((pair_β₂ (r ◦ pr₁) (id₁ C ◦ pr₂) ∙ (comp_unitL pr₂ ▷ substitution)) ∙
+        ((coordinate ▷ substitution) ∙ evaluate_restrict pr₂ z r)) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _))
+    _ =₂ comp_unitL pr₂ ∙ (second ∙ ((coordinate ▷ substitution) ∙ evaluate_restrict pr₂ z r)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((Product.FirstFactorSubstitution.second_normalization C z r) ⁻¹) (id₂ _))
+    _ =₂ comp_unitL pr₂ ∙ (second ∙ (projected ∙ (pr₂ ◁ (productMap_first_comp (C := C) z r) ⁻¹))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) raw
+
+/-- The functor `r × id : Q × X → P × X` over `S`. -/
+def sourceMap (r : MAP Q P) (X : CategoryOverBase S) :
+    FunctorOverBase (familySource Q X) (familySource P X) :=
+  ⟨productMap r (id₁ X.category),
+    (X.map ◁ sourceProjection r) ∙ comp_assoc _ _ _⟩
+
+/-- Evaluating a restricted cone is restricting the evaluated cone along `r × id`. -/
+def evaluatedConeComparison (r : MAP Q P) (X Y : CategoryOverBase S)
+    (s : Cone (mapPost Y.map) (MappingAnima.Points.name X.map) P) :
+    ConeIdentification₁ (evaluatedCone X Y (cone_restrict r s))
+      (cone_restrict (productMap r (id₁ X.category)) (evaluatedCone X Y s)) :=
+  Cone.Evaluation.Restriction.comparison (postLeg X Y) (namedLeg X) (postLeg X Y) (namedLeg X) r s
+    (((comp₂_assoc _ _ _) ⁻¹ ∙ MappingAnima.Evaluation.restrict Y.map s.left r) ⁻¹)
+    (((comp₂_assoc _ _ _) ⁻¹ ∙ restrictEvaluation pr₂ mapEval X.map (MappingAnima.Points.name X.map)
+      (name_representation X.map).evaluation s.right r) ⁻¹)
+
+/-- The triangle of the family of `s` composed with `r × id`, written out. -/
+def restrictedCell (r : MAP Q P) (X Y : CategoryOverBase S)
+    (s : Cone (mapPost Y.map) (MappingAnima.Points.name X.map) P) :
+    (comp_over (coneFamily X Y s) (sourceMap r X)).cell =₂
+      ((X.map ◁ (sourceProjection r ∙ (sourceProjection s.right ▷ productMap r (id₁ X.category)))) ∙
+        (cone_restrict (productMap r (id₁ X.category)) (evaluatedCone X Y s)).match) := by
+  let R := productMap r (id₁ X.category)
+  let source := sourceProjection (C := X.category) s.right
+  let base := sourceProjection (C := X.category) r
+  let matching := (evaluatedCone X Y s).match
+  let tail := (matching ▷ R) ∙ (comp_assoc R (evaluatedCone X Y s).left Y.map) ⁻¹
+  calc
+    _ =₂ ((X.map ◁ base) ∙ comp_assoc R pr₂ X.map) ∙
+        (((X.map ◁ source) ▷ R) ∙ tail) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _ ∙ comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _))
+    _ =₂ (X.map ◁ base) ∙ ((comp_assoc R pr₂ X.map ∙ ((X.map ◁ source) ▷ R)) ∙ tail) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ (X.map ◁ base) ∙ (((X.map ◁ (source ▷ R)) ∙
+        comp_assoc R (evaluatedCone X Y s).right X.map) ∙ tail) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (unconst_sides₂ (whisker_assoc source R X.map)) (id₂ _))
+    _ =₂ ((X.map ◁ base) ∙ (X.map ◁ (source ▷ R))) ∙
+        (comp_assoc R (evaluatedCone X Y s).right X.map ∙ tail) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := by exact comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+
+/-- The family of the restricted cone `s ∘ r` is the family of `s` composed with
+`r × id`, over `S`. -/
+def coneComparison (r : MAP Q P) (X Y : CategoryOverBase S)
+    (s : Cone (mapPost Y.map) (MappingAnima.Points.name X.map) P) :
+    IdentificationOver (A := One) (coneFamily X Y (cone_restrict r s))
+      (comp_over (coneFamily X Y s) (sourceMap r X)) := by
+  let image := evaluatedConeComparison r X Y s
+  let R := productMap r (id₁ X.category)
+  let frame := sourceProjection (C := X.category) r ∙ (sourceProjection s.right ▷ R)
+  refine ⟨image.left, compatible_to_over ?_⟩
+  calc
+    _ =₂ ((X.map ◁ frame) ∙ (cone_restrict R (evaluatedCone X Y s)).match) ∙
+        (Y.map ◁ image.left) := by exact comp₂_cong (restrictedCell r X Y s) (id₂ _)
+    _ =₂ (X.map ◁ frame) ∙ ((cone_restrict R (evaluatedCone X Y s)).match ∙
+        (Y.map ◁ image.left)) := by exact comp₂_assoc _ _ _
+    _ =₂ (X.map ◁ frame) ∙ ((X.map ◁ image.right) ∙
+        (evaluatedCone X Y (cone_restrict r s)).match) := by
+      exact comp₂_cong (id₂ _) image.compatible
+    _ =₂ (X.map ◁ (frame ∙ image.right)) ∙ (evaluatedCone X Y (cone_restrict r s)).match := by
+      exact comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by
+      exact comp₂_cong (postWhisker X.map ◁
+        (sourceProjectionRestrict s.right r ∙ comp₂_assoc _ _ _)) (id₂ _)
+
+/-- The evaluation of `h ∘ r` is the evaluation of `h` composed with `r × id`, over `S`. -/
+def evaluation (r : MAP Q P) {X Y : CategoryOverBase S} (h : MAP P (object X Y)) :
+    IdentificationOver (A := One) (RelativeMapping.evaluate X Y (h ◦ r))
+      (comp_over (RelativeMapping.evaluate X Y h) (sourceMap r X)) :=
+  comp_identification_over (coneComparison r X Y (cone_restrict h (pullback_cone _ _)))
+    (coneFamilyCompare X Y (cone_inverse (cone_restrict_assoc r h (pullback_cone _ _))))
+
+/-- Every evaluated family is the universal family composed with `h × id`, over `S`. -/
+def universal {X Y : CategoryOverBase S} (h : MAP P (object X Y)) :
+    IdentificationOver (A := One) (RelativeMapping.evaluate X Y h)
+      (comp_over (universalFamily X Y) (sourceMap h X)) :=
+  comp_identification_over (evaluation h (id₁ _))
+    (inverse_identification_over (Families.action (comp_unitL h)))
+
+/-- Beta law for `curry F ∘ r`: its evaluation is `F` composed with `r × id`. -/
+def beta (pAn : isAn P) {X Y : CategoryOverBase S}
+    (family : FunctorOverBase (familySource P X) Y) (r : MAP Q P) :
+    IdentificationOver (A := One) (RelativeMapping.evaluate X Y (curry pAn family ◦ r))
+      (comp_over family (sourceMap r X)) := by
+  let image := RelativeMapping.beta pAn family
+  exact comp_identification_over
+    ⟨image.identification ▷ (sourceMap r X).functor,
+      identification_over_pre (sourceMap r X) image.over⟩
+    (evaluation r (curry pAn family))
+
+/-- Let an operation on families over `S` respect identifications over `S` and
+commute with substitution. If a map `m` represents it on the universal family, then
+the evaluation of `m ∘ h` is the operation applied to the evaluation of `h`. -/
+def representedEvaluation {T : CAT Γ} {X Y : CategoryOverBase S} {X' Y' : CategoryOverBase T}
+    (action : {P : CAT Γ} → FunctorOverBase (familySource P X) Y →
+      FunctorOverBase (familySource P X') Y')
+    (onIdentification : {P : CAT Γ} → {a b : FunctorOverBase (familySource P X) Y} →
+      IdentificationOver (A := One) a b → IdentificationOver (A := One) (action a) (action b))
+    (substitution : {P Q : CAT Γ} → (a : FunctorOverBase (familySource P X) Y) → (r : MAP Q P) →
+      IdentificationOver (A := One) (comp_over (action a) (sourceMap r X'))
+        (action (comp_over a (sourceMap r X))))
+    (represented : MAP (object X Y) (object X' Y'))
+    (image : IdentificationOver (A := One) (RelativeMapping.evaluate X' Y' represented)
+      (action (universalFamily X Y)))
+    (h : MAP P (object X Y)) :
+    IdentificationOver (A := One) (RelativeMapping.evaluate X' Y' (represented ◦ h))
+      (action (RelativeMapping.evaluate X Y h)) := by
+  let restrictedImage : IdentificationOver (A := One)
+      (RelativeMapping.evaluate X' Y' (represented ◦ h))
+      (comp_over (action (universalFamily X Y)) (sourceMap h X')) :=
+    comp_identification_over
+      ⟨image.identification ▷ (sourceMap h X').functor,
+        identification_over_pre (sourceMap h X') image.over⟩
+      (evaluation h represented)
+  calc
+    IdentificationOver (A := One)
+        (RelativeMapping.evaluate X' Y' (represented ◦ h))
+        (comp_over (action (universalFamily X Y)) (sourceMap h X')) := by
+      exact restrictedImage
+    IdentificationOver (A := One) _
+        (action (comp_over (universalFamily X Y) (sourceMap h X))) := by
+      exact substitution (universalFamily X Y) h
+    IdentificationOver (A := One) _
+        (action (RelativeMapping.evaluate X Y h)) := by
+      exact onIdentification (inverse_identification_over (universal h))
+
+/-- The evaluation of `post a ∘ h` is `a` composed with the evaluation of `h`. -/
+def post {X Y Z : CategoryOverBase S} (a : FunctorOverBase Y Z) (h : MAP P (object X Y)) :
+    IdentificationOver (A := One) (RelativeMapping.evaluate X Z (RelativeMapping.post a X ◦ h))
+      (comp_over a (RelativeMapping.evaluate X Y h)) :=
+  representedEvaluation
+    (action := fun family => comp_over a family)
+    (onIdentification := fun comparison =>
+      ⟨a.functor ◁ comparison.identification, identification_over_post a comparison.over⟩)
+    (substitution := fun family r =>
+      ⟨comp_assoc _ _ _, identification_over_assoc a family (sourceMap r X)⟩)
+    (represented := RelativeMapping.post a X)
+    (image := postBeta a X)
+    (h := h)
+
+end SCT.Over.RelativeMapping.Restriction
+
+namespace SCT.Over.RelativeMapping.Restriction
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Whiskering
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Pullback
+open SCT.MappingAnima
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I J D V : CAT Γ} (e : MAP (J ×ₛ I) D)
+
+private def evaluationConstant {T : CAT Γ} {f g : MAP T J} (alpha : f =₁ g) :
+    evaluate_eq e (const (P := V) alpha) =₁ const (evaluate_eq e alpha) :=
+  const_cong ((evaluate_eq_absolute e alpha) ⁻¹) ∙ evaluate_eq_constant e alpha
+
+/-- Evaluation preserves commutative squares of families of identifications. -/
+def evaluationSquare {T : CAT Γ} {f g f' g' : MAP T J}
+    {alpha : MAP V (f ＝ g)} {delta : MAP V (f' ＝ g')}
+    {l : f =₁ f'} {r : g =₁ g'} (square : FixedSides.Square alpha delta l r) :
+    FixedSides.Square (evaluate_eq e alpha) (evaluate_eq e delta)
+      (evaluate_eq e l) (evaluate_eq e r) := by
+  calc
+    _ =₁ evaluate_eq e (const r) ∙ evaluate_eq e alpha := by
+      exact comp₂_cong ((evaluationConstant e r) ⁻¹) (id₂ _)
+    _ =₁ evaluate_eq e (const r ∙ alpha) := by exact (evaluate_eq_composition e _ _) ⁻¹
+    _ =₁ evaluate_eq e (delta ∙ const l) := by exact evaluate_eq_cong e square
+    _ =₁ evaluate_eq e delta ∙ evaluate_eq e (const l) := by exact evaluate_eq_composition e _ _
+    _ =₁ _ := by exact comp₂_cong (id₂ _) (evaluationConstant e l)
+
+variable {S P Q : CAT Γ} {X Y : CategoryOverBase S}
+
+/-- `evaluation r h` is natural in families of identifications `r = s`. -/
+def evaluationParameter (h : MAP P (object X Y)) {r s : MAP Q P}
+    (delta : MAP V (r ＝ s)) :
+    FixedSides.Square (Families.action (h ◁ delta)).identification
+      ((RelativeMapping.evaluate X Y h).functor ◁ productMap_cong delta (const (id₂ (id₁ X.category))))
+      (evaluation r h).identification (evaluation s h).identification :=
+  FixedSides.followedBy
+    (evaluationSquare mapEval (FixedSides.reverse (postWhisker_comp delta h pullback₁)))
+    (evaluate_restrict_substitution mapEval (pullback₁ ◦ h) delta)
+
+/-- `universal h` is natural in families of identifications `h = k`. -/
+def universalParameter {h k : MAP P (object X Y)} (delta : MAP V (h ＝ k)) :
+    FixedSides.Square (Families.action delta).identification
+      ((universalFamily X Y).functor ◁ productMap_cong delta (const (id₂ (id₁ X.category))))
+      (universal h).identification (universal k).identification :=
+  FixedSides.followedBy
+    (FixedSides.reverse (evaluationSquare mapEval (FixedSides.post pullback₁ (postWhisker_id delta))))
+    (evaluationParameter (id₁ _) delta)
+
+end SCT.Over.RelativeMapping.Restriction

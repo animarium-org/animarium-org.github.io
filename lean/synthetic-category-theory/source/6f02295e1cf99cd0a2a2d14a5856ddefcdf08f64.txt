@@ -1,0 +1,71 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.FramedPullbackHoms
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFunctoriality.BaseChangeCalculus
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.OverBaseChangeOfBase.ChangeOfBase
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS11_RelativeAdjunctions.RelativeNativeMate
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.BaseChangeEquivalences
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.DirectedMateProjection
+
+/-! Native Hom categories in a base change of a relative adjunction. Each
+is the pullback of its original Hom projection along the same map of base
+Hom categories. Both endpoints may vary over a categorical parameter.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.RelativeAdjunctions.BaseChangedHoms
+open SCT SCT.Operations SCT.Over SCT.Over.BaseChange SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction SCT.Adjunction.Relative SCT.Triangle SCT.Square.Gluing
+open SCT.Fibration.Pointwise SCT.Cone SCT.Cone.Identifications SCT.Equivalence
+open SCT.Ident.Coherence SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {S T P : CAT Γ} {v : MAP T S} {X Y : CategoryOverBase S}
+  (B : Presentation v X) (D : Presentation v Y) (L : FunctorOverBase X Y) (R : FunctorOverBase Y X)
+  (x : MAP P B.category) (y : MAP P D.category)
+local notation "ox" => comp_over_map v B.projection (DirectedMateProjection.point (A := B.over) x)
+local notation "oy" => comp_over_map v D.projection (DirectedMateProjection.point (A := D.over) y)
+local notation "old" => EndpointFiber.category (f := v ◦ (B.cone.right ◦ x)) (g := v ◦ (D.cone.right ◦ y))
+local notation "bottom" => CompositionFunctoriality.map v (B.cone.right ◦ x) (D.cone.right ◦ y)
+local notation "l" => (BaseChange.map B D L).functor
+local notation "r" => (BaseChange.map D B R).functor
+
+def pointImage : cone_restrict x B.cone ≅ᶜ liftingCone ox :=
+  restrictLiftingCone B.projection (DirectedMateProjection.point (A := B.over) x)
+
+def mapPointImage : cone_restrict (l ◦ x) D.cone ≅ᶜ liftingCone (comp_over L ox) := by
+  calc
+    _ ≅ᶜ cone_restrict x (liftingCone (comp_over L B.projection)) :=
+      cone_restrict_image x (liftImage D (comp_over L B.projection))
+    _ ≅ᶜ liftingCone (comp_over_map v (comp_over L B.projection) (DirectedMateProjection.point (A := B.over) x)) :=
+      restrictLiftingCone (comp_over L B.projection) (DirectedMateProjection.point (A := B.over) x)
+    _ ≅ᶜ _ := liftingComparison (ChangeOfBase.associativity v L B.projection (DirectedMateProjection.point (A := B.over) x))
+
+def leftHom : CategoryOverBase old :=
+  ⟨EndpointFiber.category (f := L.functor ◦ (B.cone.left ◦ x)) (g := D.cone.left ◦ y),
+    Functoriality.map Y.map _ _ _ _ (comp_over L ox).cell (oy).cell⟩
+def rightHom : CategoryOverBase old :=
+  ⟨EndpointFiber.category (f := B.cone.left ◦ x) (g := R.functor ◦ (D.cone.left ◦ y)),
+    Functoriality.map X.map _ _ _ _ (ox).cell (comp_over R oy).cell⟩
+
+def leftPresentation : Presentation bottom (leftHom B D L x y) :=
+  ⟨EndpointFiber.category (f := l ◦ x) (g := y),
+    FramedPullbackHoms.square D.cone D.universal _ _ (mapPointImage B D L x) (pointImage D y),
+    FramedPullbackHoms.universal D.cone D.universal _ _ _ _⟩
+def rightPresentation : Presentation bottom (rightHom B D R x y) :=
+  ⟨EndpointFiber.category (f := x) (g := r ◦ y),
+    FramedPullbackHoms.square B.cone B.universal _ _ (pointImage B x) (mapPointImage D B R y),
+    FramedPullbackHoms.universal B.cone B.universal _ _ _ _⟩
+
+variable (given : CounitPresentation L R) (segalBase : IsEquiv (short_edges S))
+  (segalX : IsEquiv (short_edges X.category)) (segalY : IsEquiv (short_edges Y.category))
+  (arrowX : IsEquiv (short_edges (Ar X.category))) (arrowY : IsEquiv (short_edges (Ar Y.category)))
+  (sqX : SquareCondition X.category) (sqY : SquareCondition Y.category)
+
+/-- The equivalence after base change lies over the actual varying base Hom. -/
+def equivalence : EquivalenceOver (leftPresentation B D L x y).over (rightPresentation B D R x y).over := by
+  let e := Mates.Native.counitEquivalence L R given segalBase segalY
+    (s := v ◦ (B.cone.right ◦ x)) (t := v ◦ (D.cone.right ◦ y))
+    ⟨(ox).functor, (ox).cell⟩ ⟨(oy).functor, (oy).cell⟩ segalX arrowX arrowY sqX sqY
+  exact BaseChange.mapEquivalence _ _ (inverse_equivalence_over e)
+
+end SCT.RelativeAdjunctions.BaseChangedHoms

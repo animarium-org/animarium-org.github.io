@@ -1,0 +1,84 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS05_RelativeFunctorCategories.RelativeFunctorPullbackNative
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS05_ProductsOfSquares.ProjectionSquares.ProductProjectionSquares
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.BaseChangeEquivalences
+
+/-! The source of the product-projection dependent product. Currying the
+identity gives its classifying family; its uncurrying is compared with the
+literal product pullback, including the structural map.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DependentProduct.ProductProjection
+open SCT SCT.Operations SCT.Over SCT.Ident.Coherence
+open SCT.Product.Constructions SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} (T I : CAT Γ)
+
+def classifyingMap : MAP T (Fun I (T ×ₛ I)) := funCurry (id₁ (T ×ₛ I))
+
+variable {T I} (X : CategoryOverBase T)
+
+def source : CategoryOverBase (T ×ₛ I) :=
+  ⟨X.category ×ₛ I, productMap X.map (id₁ I)⟩
+
+def sourceFrame : (RelativeFunctorPullback.source (classifyingMap T I) X).map =₁
+    (source (I := I) X).map := by
+  calc
+    _ =₁ funUncurry (classifyingMap T I) ◦ productMap X.map (id₁ I) :=
+      evaluate_restrict funEval (classifyingMap T I) X.map
+    _ =₁ id₁ (T ×ₛ I) ◦ productMap X.map (id₁ I) := funCurry_β _ ▷ _
+    _ =₁ _ := comp_unitL _
+
+/-- The explicit product is a witnessed pullback of the projection. -/
+def sourcePresentation : Over.BaseChange.Presentation (pr₁ : MAP (T ×ₛ I) T) X :=
+  ⟨X.category ×ₛ I, Pullback.ProductProjection.first X.map,
+    Pullback.ProductProjection.firstIsPullback X.map⟩
+
+def sourceEquivalence : EquivalenceOver
+    (Over.BaseChange.object (pr₁ : MAP (T ×ₛ I) T) X) (source (I := I) X) :=
+  Over.BaseChange.comparisonEquivalence (Over.BaseChange.canonical pr₁ X) (sourcePresentation X)
+
+variable (C : CategoryOverBase (T ×ₛ I))
+  (H : RelativeFunctorPullback.Presentation (classifyingMap T I) C)
+
+/-- Evaluation on the literal product source, before choosing a canonical
+pullback representative. -/
+def evaluate {X : CategoryOverBase T} (a : FunctorOverBase X H.over) :
+    FunctorOverBase (source (I := I) X) C :=
+  SourceTransport.transport (sourceFrame X)
+    (RelativeFunctorPullback.uncurry (classifyingMap T I) C H a)
+
+def evaluateFamily {W : CAT Γ} (a : FunctorOverBase (RelativeMapping.familySource W X) H.over) :
+    FunctorOverBase (RelativeMapping.familySource W (source (I := I) X)) C :=
+  SourceTransport.transport (sourceFrame X ▷ pr₂)
+    (RelativeFunctorPullback.Native.evaluateFamily (classifyingMap T I) C H X a)
+
+def mapping : MAP (RelativeMapping.object X H.over) (RelativeMapping.object (source (I := I) X) C) :=
+  SourceTransport.Native.mapping (sourceFrame X) C ◦
+    RelativeFunctorPullback.Native.mapping (classifyingMap T I) C H X
+
+def mappingIsEquiv : IsEquiv (mapping X C H) :=
+  SCT.Equivalence.equiv_compose _ _
+    (RelativeFunctorPullback.Native.isEquiv (classifyingMap T I) C H X)
+    (SourceTransport.Native.isEquiv (sourceFrame X) C)
+
+def familyImage {W : CAT Γ} (h : MAP W (RelativeMapping.object X H.over)) :
+    IdentificationOver (A := One)
+      (RelativeMapping.evaluate (source (I := I) X) C (mapping X C H ◦ h))
+      (evaluateFamily X C H (RelativeMapping.evaluate X H.over h)) := by
+  calc
+    IdentificationOver (A := One) _
+        (RelativeMapping.evaluate (source (I := I) X) C
+          (SourceTransport.Native.mapping (sourceFrame X) C ◦
+            (RelativeFunctorPullback.Native.mapping (classifyingMap T I) C H X ◦ h))) :=
+      RelativeMapping.Families.action (comp_assoc _ _ _)
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (sourceFrame X ▷ pr₂)
+          (RelativeMapping.evaluate (RelativeFunctorPullback.source (classifyingMap T I) X) C
+            (RelativeFunctorPullback.Native.mapping (classifyingMap T I) C H X ◦ h))) :=
+      SourceTransport.Native.familyImage _ _ _
+    IdentificationOver (A := One) _ _ := SourceTransport.compare _
+      (RelativeFunctorPullback.Native.familyImage (classifyingMap T I) C H X h)
+end SCT.DependentProduct.ProductProjection

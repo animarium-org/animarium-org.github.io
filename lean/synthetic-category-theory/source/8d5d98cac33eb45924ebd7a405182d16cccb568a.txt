@@ -1,0 +1,64 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS02_IsomorphismEmbedding.SourceCompositionActions.SourceCompositionActions
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS06_Associativity.Associativity.Associativity
+
+/-! Cancellation for precomposition, retaining the source matching.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.CompositionAtSource
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Triangle SCT.Triangle.Segal SCT.Equivalence
+open SCT.Ident.Coherence SCT.Ident.Coherence.Composition SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation SCT.Cone.Calculation
+variable {Γ : Context} {B C P : CAT Γ} {x y : MAP B C}
+variable (segal : IsEquiv (short_edges C)) (arrowSegal : IsEquiv (short_edges (Ar C)))
+  (squares : SCT.Square.Gluing.SquareCondition C)
+
+def cancellation (forward : MorphismFamily x y) (backward : MorphismFamily y x)
+    (law : compose segal backward forward ≅ₘ identity_family y) (cone : Cone ev₀ y P) :
+    act segal backward (act segal forward cone) ≅ᶜ cone := by
+  let original := input cone
+  let first := restrict_family forward cone.right
+  let second := restrict_family backward cone.right
+  let composed := compose segal first original
+  let inputSquare : FamilySquare (input (act segal forward cone)) composed
+      (id₂ (x ◦ cone.right)) composed.target_frame := {
+    arrow := id₂ composed.arrow
+    sourceSquare := (Single.comp₂_unitL _) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+    targetSquare := (Single.comp₂_unitR _) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)) }
+  have restrictedLaw : compose segal second first ≅ₘ identity_family (y ◦ cone.right) := by
+    calc
+      _ ≅ₘ restrict_family (compose segal backward forward) cone.right := by
+        exact restrictComposition segal backward forward cone.right
+      _ ≅ₘ restrict_family (identity_family y) cone.right := by
+        exact restrict_family_comparison cone.right law
+      _ ≅ₘ identity_family (y ◦ cone.right) := by exact IdentityTransport.restriction _ _
+  have result : retarget_family (composite segal backward (act segal forward cone))
+      (id₂ (y ◦ cone.right)) composed.target_frame ≅ₘ original := by
+    calc
+      _ ≅ₘ compose segal second composed := by
+        exact (compositionSquare segal (FamilySquare.refl second) inputSquare).comparison
+      _ ≅ₘ compose segal (compose segal second first) original := by
+        exact familyInverse (associativity segal arrowSegal squares second first original)
+      _ ≅ₘ compose segal (identity_family (y ◦ cone.right)) original := by
+        exact composeComparison segal restrictedLaw (frameComparison original.arrow (id₂ _) (id₂ _))
+      _ ≅ₘ original := by exact SCT.Triangle.Unit.FamilyPresentations.sourceUnit original segal
+  refine { left := result.identification, right := id₂ cone.right, compatible := ?_ }
+  exact comp₂_cong ((postWhisker_id₂ y cone.right) ⁻¹) (id₂ _) ∙
+    FamilyComparison.source (given := result)
+
+def isEquiv (arrow : MorphismFamily x y) (left right : MorphismFamily y x)
+    (leftLaw : compose segal arrow left ≅ₘ identity_family x)
+    (rightLaw : compose segal right arrow ≅ₘ identity_family y) :
+    IsEquiv (operation segal arrow).realize :=
+  section_retraction_isEquiv
+    { «section» := (operation segal left).realize
+      section_law := ((operation segal left).inverseLaw (operation segal arrow)
+        (cancellation segal arrowSegal squares left arrow leftLaw)) ⁻¹ }
+    { retraction := (operation segal right).realize
+      retraction_law := ((operation segal arrow).inverseLaw (operation segal right)
+        (cancellation segal arrowSegal squares arrow right rightLaw)) ⁻¹ }
+end SCT.Isomorphism.CompositionAtSource

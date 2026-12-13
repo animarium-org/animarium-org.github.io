@@ -1,0 +1,181 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.Functoriality
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.PostcompositionFrames.PostcompositionRestriction
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.EvaluationSubstitution.EvaluationTransport
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.FixedSideSquares
+
+/-! # Evaluating identifications of curried families
+
+The evaluation of an identification `α : a = b` of families `P → Map(I, C)` is its
+uncurried form `a^u = b^u`. Over an anima, evaluation recovers identifications and
+equations between them. This file records how evaluation interacts with postcomposition
+and precomposition: with identifications of families, with restriction of the parameter,
+and with named points.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.Evaluation
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Whiskering
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationSubstitution
+open SCT.Terminal SCT.Terminal.Constructions SCT.FunctorCategory.EvaluationRepresentation
+open SCT.FunctorCategory.PostcompositionRestriction
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I C D P Q : CAT Γ}
+
+/-- The evaluation `a^u = b^u` of an identification `α : a = b`. -/
+abbrev action {a b : MAP P (Map I C)} (α : a =₁ b) := evaluate_eq mapEval α
+
+/-- Over an anima, an identification of evaluations gives an identification of families. -/
+def reflect (pAn : isAn P) (a b : MAP P (Map I C)) (α : uncurry a =₁ uncurry b) : a =₁ b :=
+  uncurry_reflect pAn a b α
+
+/-- Evaluating the recovered identification gives back the given one. -/
+def image (pAn : isAn P) (a b : MAP P (Map I C)) (α : uncurry a =₁ uncurry b) :
+    action (reflect pAn a b α) =₂ α :=
+  uncurry_reflect_β pAn a b α ∙ (uncurry_eq_evaluate _) ⁻¹
+
+/-- Over an anima, evaluation reflects equations between identifications. -/
+def reflectEquality (pAn : isAn P) {a b : MAP P (Map I C)} (α β : a =₁ b)
+    (given : action α =₂ action β) : α =₂ β :=
+  uncurry_eq_reflect pAn α β ((uncurry_eq_evaluate β) ⁻¹ ∙ (given ∙ uncurry_eq_evaluate α))
+
+/-- Evaluating `f_* ∘ α` is `f` applied to the evaluation of `α`, up to
+`mapPost_uncurry`. -/
+def postInputs (f : MAP C D) {a b : MAP P (Map I C)} (α : a =₁ b) :
+    SquareCell₂ (action (mapPost f ◁ α)) (f ◁ action α)
+      (mapPost_uncurry f a) (mapPost_uncurry f b) :=
+  unconst_sides₂ (FixedSides.followedBy (FixedSides.followedBy
+    (evaluate_restrict_substitution mapEval (mapPost f) α)
+    (interchange_fixedOuter (mapPost_β f) (productMap_cong α (const (id₂ (id₁ I))))))
+    (postWhisker_comp (productMap_cong α (const (id₂ (id₁ I)))) mapEval f))
+
+/-- The identification `mapPost_uncurry` is compatible with restriction of the
+parameter. -/
+def restrict (f : MAP C D) (u : MAP P (Map I C)) (r : MAP Q P) :
+    ((f ◁ evaluate_restrict mapEval u r) ∙
+      (mapPost_uncurry f (u ◦ r) ∙ evaluate_eq mapEval (comp_assoc r u (mapPost f)))) =₂
+    (comp_assoc (productMap r (id₁ I)) (uncurry u) f ∙
+      ((mapPost_uncurry f u ▷ productMap r (id₁ I)) ∙ evaluate_restrict mapEval (mapPost f ◦ u) r)) :=
+  restrictEvaluation mapEval mapEval f (mapPost f) (mapPost_β f) u r
+end SCT.MappingAnima.Evaluation
+
+/-! ## Evaluation and precomposition
+
+The identifications `(g^* ∘ f^*)^u = ev ∘ (id × (g ∘ f))` and `(f^* ∘ k)^u = k^u ∘ (id × f)`
+are compatible with the composition law of precomposition and with identifications. -/
+namespace SCT.MappingAnima.PrecompositionEvaluation
+open SCT SCT.Operations SCT.Terminal.Constructions SCT.MappingAnima SCT.MappingAnima.Currying
+open SCT.MappingAnima.Functoriality SCT.MappingAnima.Evaluation
+open SCT.FunctorCategory.EvaluationRepresentation
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationSubstitution
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Whiskering SCT.Ident.Square SCT.Ident.Square.FixedSides
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D P : CAT Γ}
+
+/-- The uncurried form of `f^* ∘ g^*` is `ev ∘ (id × (g ∘ f))`. -/
+def compositeFrame (f : MAP A B) (g : MAP B C) :
+    uncurry (mapPre (D := D) f ◦ mapPre g) =₁
+      (mapEval ◦ productMap (id₁ (Map C D)) (g ◦ f)) :=
+  (mapEval ◁ (productMap_cong (comp_unitL (id₁ (Map C D))) (id₂ (g ◦ f)) ∙
+     productMap_comp (id₁ (Map C D)) (id₁ (Map C D)) f g)) ∙
+  (comp_assoc (productMap (id₁ (Map C D)) f) (productMap (id₁ (Map C D)) g) mapEval ∙
+  ((mapPre_β g ▷ productMap (id₁ (Map C D)) f) ∙ mapPre_uncurry f (mapPre g)))
+
+/-- Evaluating `mapPre_comp` gives `compositeFrame`, up to `mapPre_β`. -/
+def compositeImage (f : MAP A B) (g : MAP B C) :
+    action (mapPre_comp (D := D) f g) =₂ ((mapPre_β (g ◦ f)) ⁻¹ ∙ compositeFrame (D := D) f g) :=
+  Evaluation.image (map_isAn C D) _ _ _
+
+/-- Evaluating `mapPre_eq` is evaluation whiskered with the identification of arrows. -/
+def arrowImage {f g : MAP A B} (change : f =₁ g) :
+    SquareCell₂ (action (mapPre_eq (D := D) change))
+      (mapEval ◁ productMap_cong (const (id₂ (id₁ (Map B D)))) change)
+      (mapPre_β f) (mapPre_β g) :=
+  replace_edges₂ (uncurry_eq_evaluate _) (id₂ _) (unconst_sides₂ (mapPre_β_natural change))
+
+/-- The identification `mapPre_uncurry` is natural in the family. -/
+def inputs (k : MAP A B) {first second : MAP P (Map B D)} (change : first =₁ second) :
+    SquareCell₂ (action (mapPre k ◁ change)) (action change ▷ productMap (id₁ P) k)
+      (mapPre_uncurry k first) (mapPre_uncurry k second) :=
+  unconst_sides₂ (followedBy (followedBy (followedBy (followedBy
+    (evaluate_restrict_substitution mapEval (mapPre k) change)
+    (interchange_fixedOuter (mapPre_β k) (productMap_cong change (const (id₂ (id₁ A))))))
+    (postWhisker_comp (productMap_cong change (const (id₂ (id₁ A))))
+      (productMap (id₁ (Map B D)) k) mapEval))
+    (FixedSides.post mapEval (productMap_separate_inputs change k)))
+    (FixedSides.reverse (whisker_assoc (productMap_cong change (const (id₂ (id₁ B))))
+      (productMap (id₁ P) k) mapEval)))
+end SCT.MappingAnima.PrecompositionEvaluation
+
+/-! ## Precomposition of named functors
+
+The identification `f^* ∘ name g = name (g ∘ f)` is natural in `g`. The proof evaluates
+both sides and pastes six squares. -/
+set_option maxHeartbeats 20000
+namespace SCT.MappingAnima.NamedRestriction
+open SCT SCT.Operations SCT.MappingAnima SCT.MappingAnima.Points SCT.MappingAnima.Currying
+open SCT.MappingAnima.Functoriality SCT.MappingAnima.Evaluation
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Whiskering
+open SCT.Ident.Coherence.Boundaries
+open SCT.Terminal SCT.Terminal.Constructions SCT.FunctorCategory.Evaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {B C D : CAT Γ} (f : MAP B C)
+
+/-- The uncurried forms of `f^* ∘ name g` and `name (g ∘ f)` agree. -/
+def evaluationFrame (g : MAP C D) :
+    uncurry (mapPre f ◦ name g) =₁ uncurry (name (g ◦ f)) :=
+  (mapCurry_β one_isAn ((g ◦ f) ◦ pr₂)) ⁻¹ ∙
+  ((comp_assoc pr₂ f g) ⁻¹ ∙
+  ((g ◁ pair_β₂ (id₁ One ◦ pr₁) (f ◦ pr₂)) ∙
+  (comp_assoc (productMap (id₁ One) f) pr₂ g ∙
+  ((mapCurry_β one_isAn (g ◦ pr₂) ▷ productMap (id₁ One) f) ∙ mapPre_uncurry f (name g)))))
+
+/-- Evaluating `mapPre_name` gives `evaluationFrame`. -/
+def image (g : MAP C D) : action (mapPre_name f g) =₂ evaluationFrame f g :=
+  Evaluation.image one_isAn _ _ _
+
+private def namedImage {g h : MAP C D} (α : g =₁ h) :
+    FixedSides.Square (action (name_eq α)) (α ▷ pr₂)
+      (mapCurry_β one_isAn (g ◦ pr₂)) (mapCurry_β one_isAn (h ◦ pr₂)) :=
+  replace_edges₂ (uncurry_eq_evaluate _) (id₂ _) (name_eq_evaluation α)
+
+/-- The naturality square of `mapPre_name`, after evaluation. -/
+def evaluatedNaturality {g h : MAP C D} (α : g =₁ h) :
+    SquareCell₂ (action (mapPre f ◁ name_eq α)) (action (name_eq (α ▷ f)))
+      (evaluationFrame f g) (evaluationFrame f h) := by
+  let R := productMap (id₁ One) f
+  have first := const_sides₂ (PrecompositionEvaluation.inputs f (name_eq α))
+  have second := FixedSides.pre R (namedImage α)
+  have third := preWhisker_comp α pr₂ R
+  have fourth := (interchange_fixedInner α (pair_β₂ (id₁ One ◦ pr₁) (f ◦ pr₂))) ⁻¹
+  have fifthForward : FixedSides.Square ((α ▷ f) ▷ (pr₂ : MAP (One ×ₛ B) B)) (α ▷ (f ◦ pr₂))
+      (comp_assoc pr₂ f g) (comp_assoc pr₂ f h) := preWhisker_comp α f pr₂
+  have fifth := FixedSides.reverse fifthForward
+  have sixth := FixedSides.reverse (namedImage (α ▷ f))
+  exact unconst_sides₂ (FixedSides.followedBy
+    (FixedSides.followedBy (FixedSides.followedBy (FixedSides.followedBy
+      (FixedSides.followedBy first second) third) fourth) fifth) sixth)
+
+/-- The identification `f^* ∘ name g = name (g ∘ f)` is natural in `g`. -/
+def naturality {g h : MAP C D} (α : g =₁ h) :
+    SquareCell₂ (mapPre f ◁ name_eq α) (name_eq (α ▷ f))
+      (mapPre_name f g) (mapPre_name f h) := by
+  apply Evaluation.reflectEquality one_isAn
+  calc
+    _ =₂ action (mapPre_name f h) ∙ action (mapPre f ◁ name_eq α) := by
+      exact evaluate_eq_composition mapEval _ _
+    _ =₂ evaluationFrame f h ∙ action (mapPre f ◁ name_eq α) := by
+      exact comp₂_cong (image f h) (id₂ _)
+    _ =₂ action (name_eq (α ▷ f)) ∙ evaluationFrame f g := by
+      exact evaluatedNaturality f α
+    _ =₂ action (name_eq (α ▷ f)) ∙ action (mapPre_name f g) := by
+      exact comp₂_cong (id₂ _) ((image f g) ⁻¹)
+    _ =₂ _ := by exact (evaluate_eq_composition mapEval _ _) ⁻¹
+
+end SCT.MappingAnima.NamedRestriction

@@ -1,0 +1,77 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.FramedPullbackHoms
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointFunctoriality.EndpointFunctorialityLaws
+import SCT.Tactics.IdentificationNormalization
+
+/-! Read and realize sections of the parameter of a native Hom. Functoriality
+uses a square of framed families with both specified endpoint cells.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.HomSections
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Equivalence SCT.UniversalArrows.RelativeSliceHom
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+
+open SCT.Morphism.Family.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P A B : CAT Γ} {x y : MAP P A} {u v : MAP P B}
+
+private def unitFamily (alpha : MorphismFamily x y) :=
+  retarget_family alpha ((comp_unitR x) ⁻¹) ((comp_unitR y) ⁻¹)
+def point (alpha : MorphismFamily x y) := extension (id₁ P) (unitFamily alpha)
+
+variable (h : MAP P (category (f := x) (g := y))) (over : (base ◦ h) =₁ id₁ P)
+local notation "c" => cone_restrict h (universal (f := x) (g := y))
+local notation "l" => comp_unitR x ∙ (x ◁ over)
+local notation "r" => comp_unitR y ∙ (y ◁ over)
+
+def read : MorphismFamily x y := retarget_family (familyOfCone c) l r
+def pointRead : point (read h over) =₁ h := by
+  have image := (FamilySquare.retarget (read h over) ((comp_unitR x) ⁻¹) ((comp_unitR y) ⁻¹)).compose
+    (FamilySquare.retarget (familyOfCone c) l r)
+  have change : FamilySquare (familyOfCone c) (unitFamily (read h over)) (x ◁ over) (y ◁ over) :=
+    image.adjust (inv_comp_left _ _) (inv_comp_left _ _)
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ _ := extension_image (id₁ P) (unitFamily (read h over))
+    _ ≅ᶜ _ := cone_inverse (boundarySquare over change)
+    _ ≅ᶜ _ := reencode c
+
+private def unitFrame (F : MAP A B) (x : MAP P A) (u : MAP P B) (sx : (F ◦ x) =₁ u) :
+    (restrict_triangle F x sx (id₁ P) ∙ (F ◁ (comp_unitR x) ⁻¹)) =₂ ((comp_unitR u) ⁻¹ ∙ sx) := by
+  apply cancel_left (comp_unitR u)
+  calc
+    _ =₂ (comp_unitR u ∙ restrict_triangle F x sx (id₁ P)) ∙ (F ◁ (comp_unitR x) ⁻¹) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (sx ∙ (F ◁ comp_unitR x)) ∙ (F ◁ (comp_unitR x) ⁻¹) :=
+      comp₂_cong (restrict_triangle_id F x u sx) (id₂ _)
+    _ =₂ _ := by normalize_ident_whiskering
+
+variable (F : MAP A B) (alpha : MorphismFamily x y) (beta : MorphismFamily u v)
+  (sx : (F ◦ x) =₁ u) (sy : (F ◦ y) =₁ v)
+  (given : FamilySquare (Postcomposition.map F alpha) beta sx sy)
+
+private def normalized : Functoriality.onFamily F x y u v sx sy (id₁ P) (unitFamily alpha) ≅ₘ unitFamily beta := by
+  let start := (FamilySquare.retarget alpha ((comp_unitR x) ⁻¹) ((comp_unitR y) ⁻¹)).postcompose F
+  let first := (FamilySquare.retarget (Postcomposition.map F (unitFamily alpha))
+    (restrict_triangle F x sx (id₁ P)) (restrict_triangle F y sy (id₁ P))).compose start
+  let second := (FamilySquare.retarget beta ((comp_unitR u) ⁻¹) ((comp_unitR v) ⁻¹)).compose given
+  let matchFirst := first.adjust (unitFrame F x u sx) (unitFrame F y v sy)
+  let joined := (second.compose matchFirst.inverse).adjust (Single.comp₂_inverseR _) (Single.comp₂_inverseR _)
+  exact family_comparison _ _ joined.arrow (Single.comp₂_unitL _ ∙ joined.sourceSquare)
+    (Single.comp₂_unitL _ ∙ joined.targetSquare)
+
+def action : (Functoriality.map F x y u v sx sy ◦ point alpha) =₁ point beta := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ _ := Functoriality.computation F x y u v sx sy (boundary_cone (id₁ P) (unitFamily alpha))
+    _ ≅ᶜ _ := by
+      apply boundaryComparison (id₁ P)
+      exact followedBy (retarget_family_comparison _ _ (Postcomposition.comparison F (boundaryImage _ _)))
+        (normalized F alpha beta sx sy given)
+    _ ≅ᶜ _ := cone_inverse (extension_image (id₁ P) (unitFamily beta))
+
+end SCT.Fibration.Cocartesian.HomSections

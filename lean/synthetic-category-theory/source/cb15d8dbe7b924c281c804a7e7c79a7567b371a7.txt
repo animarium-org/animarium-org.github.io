@@ -1,0 +1,137 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.HomComposition
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS05_Unitality.FamilyUnitTriangles.FamilyUnitPresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.CompositionParameterChanges.CompositionParameterChanges
+
+/-! Reading a realized Hom family and the identity laws for its fixed
+composition maps, with the original endpoint cones retained.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomComposition
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.Family.Calculation
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Triangle.Coherence SCT.Ident.Inverses SCT.Triangle.Segal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C P : CAT Γ} (x y : MAP One C)
+
+def familyImage (t : MAP P (Hom C x y))
+    (alpha : MorphismFamily (const (P := P) x) (const y))
+    (given : cone_restrict t (EndpointFiber.universal (f := x) (g := y)) ≅ᶜ cone x y alpha) :
+    read x y t ≅ₘ alpha := by
+  let original := EndpointFiber.family (f := x) (g := y)
+  let eta := terminal_identification (EndpointFiber.base (f := x) (g := y)) (terminate (Hom C x y))
+  let normal := FamilySquare.restrict (FamilySquare.retarget original (x ◁ eta) (y ◁ eta)) t
+  let square := FamilySquare.compose (EndpointFiber.representedImage t (terminate P) alpha given) normal.inverse
+  apply (square.adjust ?_ ?_).comparison
+  · calc
+      _ =₂ (const_pre x t ∙ ((x ◁ eta) ▷ t)) ∙ ((x ◁ eta) ▷ t) ⁻¹ := by
+        exact comp₂_cong (terminal_frame_restrict x _ t given.right) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  · calc
+      _ =₂ (const_pre y t ∙ ((y ◁ eta) ▷ t)) ∙ ((y ◁ eta) ▷ t) ⁻¹ := by
+        exact comp₂_cong (terminal_frame_restrict y _ t given.right) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+
+def realizeFamily (alpha : MorphismFamily (const (P := P) x) (const y)) :
+    read x y (realize x y alpha) ≅ₘ alpha :=
+  familyImage x y _ alpha (image x y alpha)
+
+def realizeTautological : realize x y (tautological x y) =₁ id₁ (Hom C x y) :=
+  pullback_reflect _ _ (cone_compose (cone_inverse (cone_restrict_id _))
+    (cone_compose (cone_inverse (tautologicalConeImage x y)) (image x y _)))
+
+def readRestriction {Q : CAT Γ} (t : MAP P (Hom C x y)) (r : MAP Q P) :
+    retarget_family (restrict_family (read x y t) r) (const_pre x r) (const_pre y r) ≅ₘ
+      read x y (t ◦ r) := by
+  let normal := FamilySquare.restrict
+    (FamilySquare.retarget (restrict_family (tautological x y) t) (const_pre x t) (const_pre y t)) r
+  let twice := FamilySquare.compose
+    (FamilySquare.retarget (restrict_family (tautological x y) (t ◦ r))
+      (const_pre x (t ◦ r)) (const_pre y (t ◦ r)))
+    (FamilySquare.restrictTwice (tautological x y) t r)
+  exact ((FamilySquare.compose twice normal.inverse).adjust
+    (comp_inv_right _ _ ∙ comp₂_cong (const_pre_iterated x t r) (id₂ _))
+    (comp_inv_right _ _ ∙ comp₂_cong (const_pre_iterated y t r) (id₂ _))).comparison
+
+def realizeRestriction {Q : CAT Γ}
+    (alpha : MorphismFamily (const (P := P) x) (const y)) (r : MAP Q P) :
+    (realize x y alpha ◦ r) =₁
+      realize x y (retarget_family (restrict_family alpha r) (const_pre x r) (const_pre y r)) :=
+  reflect x y _ _ (followedBy (reverse (readRestriction x y _ r))
+    (retarget_family_comparison (const_pre x r) (const_pre y r)
+      (restrict_family_comparison r (realizeFamily x y alpha))))
+
+private def readRealizeRestriction {Q : CAT Γ}
+    (alpha : MorphismFamily (const (P := P) x) (const y)) (r : MAP Q P) :
+    read x y (realize x y alpha ◦ r) ≅ₘ
+      retarget_family (restrict_family alpha r) (const_pre x r) (const_pre y r) :=
+  followedBy (reverse (readRestriction x y _ r))
+    (retarget_family_comparison (const_pre x r) (const_pre y r)
+      (restrict_family_comparison r (realizeFamily x y alpha)))
+
+variable (segal : IsEquiv (Triangle.short_edges C))
+
+def postcomposeIdentity : postcompose x y y segal (identity_family y) =₁ id₁ (Hom C x y) := by
+  let law : compose segal (tautological x y)
+      (restrict_family (identity_family y) (terminate (Hom C x y))) ≅ₘ tautological x y := by
+    calc
+      _ ≅ₘ compose segal (tautological x y) (identity_family (const y)) :=
+        composeComparison segal (refl _) (IdentityTransport.restriction y _)
+      _ ≅ₘ _ := Triangle.Unit.FamilyPresentations.targetUnit _ segal
+  exact realizeTautological x y ∙ comparison x y law
+
+def precomposeIdentity : precompose x x y segal (identity_family x) =₁ id₁ (Hom C x y) := by
+  let law : compose segal (restrict_family (identity_family x) (terminate (Hom C x y)))
+      (tautological x y) ≅ₘ tautological x y := by
+    calc
+      _ ≅ₘ compose segal (identity_family (const x)) (tautological x y) :=
+        composeComparison segal (IdentityTransport.restriction x _) (refl _)
+      _ ≅ₘ _ := Triangle.Unit.FamilyPresentations.sourceUnit _ segal
+  exact realizeTautological x y ∙ comparison x y law
+
+def readPostcompose (z : MAP One C) (arrow : MorphismFamily y z)
+    (t : MAP P (Hom C x y)) :
+    read x z (postcompose x y z segal arrow ◦ t) ≅ₘ
+      compose segal (read x y t) (restrict_family arrow (terminate P)) := by
+  let first := tautological x y
+  let second := restrict_family arrow (terminate (Hom C x y))
+  calc
+    _ ≅ₘ retarget_family (restrict_family (compose segal first second) t)
+        (const_pre x t) (const_pre z t) := readRealizeRestriction x z _ t
+    _ ≅ₘ retarget_family (compose segal (restrict_family first t) (restrict_family second t))
+        (const_pre x t) (const_pre z t) :=
+      retarget_family_comparison _ _ (reverse (restrictComposition segal first second t))
+    _ ≅ₘ _ := (compositionSquare segal
+      (FamilySquare.retarget (restrict_family first t) (const_pre x t) (const_pre y t))
+      (FamilySquare.constantRestriction arrow t)).comparison
+
+def postcomposeEvaluation (z : MAP One C) (arrow : MorphismFamily y z)
+    (t : MAP P (Hom C x y)) :
+    (postcompose x y z segal arrow ◦ t) =₁
+      realize x z (compose segal (read x y t) (restrict_family arrow (terminate P))) :=
+  reflect x z _ _ (readPostcompose x y segal z arrow t)
+
+def readPrecompose (z : MAP One C) (arrow : MorphismFamily x y)
+    (t : MAP P (Hom C y z)) :
+    read x z (precompose x y z segal arrow ◦ t) ≅ₘ
+      compose segal (restrict_family arrow (terminate P)) (read y z t) := by
+  let first := restrict_family arrow (terminate (Hom C y z))
+  let second := tautological y z
+  calc
+    _ ≅ₘ retarget_family (restrict_family (compose segal first second) t)
+        (const_pre x t) (const_pre z t) := readRealizeRestriction x z _ t
+    _ ≅ₘ retarget_family (compose segal (restrict_family first t) (restrict_family second t))
+        (const_pre x t) (const_pre z t) :=
+      retarget_family_comparison _ _ (reverse (restrictComposition segal first second t))
+    _ ≅ₘ _ := (compositionSquare segal (FamilySquare.constantRestriction arrow t)
+      (FamilySquare.retarget (restrict_family second t) (const_pre y t) (const_pre z t))).comparison
+
+def precomposeEvaluation (z : MAP One C) (arrow : MorphismFamily x y)
+    (t : MAP P (Hom C y z)) :
+    (precompose x y z segal arrow ◦ t) =₁
+      realize x z (compose segal (restrict_family arrow (terminate P)) (read y z t)) :=
+  reflect x z _ _ (readPrecompose x y segal z arrow t)
+end SCT.Morphism.HomComposition

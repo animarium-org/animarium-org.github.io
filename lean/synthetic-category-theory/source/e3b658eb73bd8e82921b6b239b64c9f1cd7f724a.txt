@@ -1,0 +1,100 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS08_Coproducts.Coproducts
+
+/-! # Finite sets of points
+
+The categories `Two = * ⊔ *`, `Three = Two ⊔ *` and `Four = Two ⊔ Two`, used later
+for the walking shapes. A functor out of `Three` or `Four` is a list of points of
+the target, assembled by iterated copairing; this file records how such lists
+restrict to the points and behave under postcomposition and identifications.
+Three of the four points of `Four` form a retract `Three → Four → Three`.
+
+Manuscript: Section 1.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Coproduct.Finite
+open SCT SCT.Operations SCT.Terminal SCT.Coproduct SCT.Coproduct.Copairing SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D A B : CAT Γ}
+
+/-- The two-point category `* ⊔ *`. -/
+def Two : CAT Γ := One ⊔ One
+/-- The three-point category `(* ⊔ *) ⊔ *`. -/
+def Three : CAT Γ := Two ⊔ One
+/-- The four-point category `(* ⊔ *) ⊔ (* ⊔ *)`. -/
+def Four : CAT Γ := Two ⊔ Two
+
+/-- The three points of `Three`. -/
+def point₀ : MAP One (Three (Γ := Γ)) := in₁ ◦ in₁
+def point₁ : MAP One (Three (Γ := Γ)) := in₁ ◦ in₂
+def point₂ : MAP One (Three (Γ := Γ)) := in₂
+
+/-- The functor `Three → C` with the given three points. -/
+def three (first middle last : MAP One C) : MAP Three C := copair (copair first middle) last
+/-- The functor `Four → C` with the given four points. -/
+def four (first second third fourth : MAP One C) : MAP Four C :=
+  copair (copair first second) (copair third fourth)
+
+/-- `three a b c` sends the three points to `a`, `b` and `c`. -/
+def threeFirst (a b c : MAP One C) : (three a b c ◦ point₀) =₁ a :=
+  copair_β₁ a b ∙ copair_pre₁ (copair a b) c in₁
+
+def threeMiddle (a b c : MAP One C) : (three a b c ◦ point₁) =₁ b :=
+  copair_β₂ a b ∙ copair_pre₁ (copair a b) c in₂
+
+def threeLast (a b c : MAP One C) : (three a b c ◦ point₂) =₁ c := copair_β₂ _ _
+
+/-- Postcomposition acts pointwise on lists of points. -/
+def threePost (a b c : MAP One C) (f : MAP C D) :
+    (f ◦ three a b c) =₁ three (f ◦ a) (f ◦ b) (f ◦ c) :=
+  copair_cong (copair_post a b f) (id₂ _) ∙ copair_post _ _ _
+
+def fourPost (a b c d : MAP One C) (f : MAP C D) :
+    (f ◦ four a b c d) =₁ four (f ◦ a) (f ◦ b) (f ◦ c) (f ◦ d) :=
+  copair_cong (copair_post a b f) (copair_post c d f) ∙ copair_post _ _ _
+
+/-- Identified points give identified lists of points. -/
+def threeCong {a a' b b' c c' : MAP One C} (first : a =₁ a') (middle : b =₁ b') (last : c =₁ c') :
+    three a b c =₁ three a' b' c' := copair_cong (copair_cong first middle) last
+
+def fourCong {a a' b b' c c' d d' : MAP One C}
+    (first : a =₁ a') (second : b =₁ b') (third : c =₁ c') (fourth : d =₁ d') :
+    four a b c d =₁ four a' b' c' d' := copair_cong (copair_cong first second) (copair_cong third fourth)
+
+/-- Two functors out of `A ⊔ B` are identified if their restrictions to both summands are. -/
+def reflect (h k : MAP (A ⊔ B) C)
+    (left : (h ◦ in₁) =₁ (k ◦ in₁)) (right : (h ◦ in₂) =₁ (k ◦ in₂)) : h =₁ k :=
+  copair_η k ∙ (copair_cong left right ∙ (copair_η h) ⁻¹)
+
+/-- The list of the three points of `Three` is the identity. -/
+def threeIdentity : three (point₀ (Γ := Γ)) point₁ point₂ =₁ id₁ Three :=
+  copair_inclusions Two One ∙
+    copair_cong (comp_unitR in₁ ∙ ((in₁ ◁ copair_inclusions One One) ∙ (copair_post in₁ in₂ in₁) ⁻¹)) (id₂ _)
+
+namespace TriangleInSquare
+/-- Select corners 00, 01 and 11. The outer binary index is the second coordinate. -/
+def includePoints : MAP (Three (Γ := Γ)) Four :=
+  three (in₁ ◦ in₁) (in₂ ◦ in₁) (in₂ ◦ in₂)
+
+/-- Collapse `Four` onto `Three` by identifying the corners 00 and 10. -/
+def collapsePoints : MAP (Four (Γ := Γ)) Three := four point₀ point₀ point₁ point₂
+
+/-- `Three` is a retract of `Four`. -/
+def retractLaw : (collapsePoints (Γ := Γ) ◦ includePoints) =₁ id₁ Three :=
+  threeIdentity ∙ (threeCong
+    (copair_β₁ _ _ ∙ copair_pre₁ _ _ in₁)
+    (copair_β₁ _ _ ∙ copair_pre₂ _ _ in₁)
+    (copair_β₂ _ _ ∙ copair_pre₂ _ _ in₂) ∙ threePost _ _ _ collapsePoints)
+
+/-- A four-point family restricts to the three selected corners. -/
+def includeImage (a b c d : MAP One C) :
+    (four a b c d ◦ includePoints) =₁ three a c d :=
+  threeCong (copair_β₁ _ _ ∙ copair_pre₁ _ _ in₁)
+    (copair_β₁ _ _ ∙ copair_pre₂ _ _ in₁)
+    (copair_β₂ _ _ ∙ copair_pre₂ _ _ in₂) ∙ threePost _ _ _ _
+
+/-- A three-point family pulls back along the collapse to a four-point family. -/
+def collapseImage (a b c : MAP One C) :
+    (three a b c ◦ collapsePoints) =₁ four a a b c :=
+  fourCong (threeFirst a b c) (threeFirst a b c) (threeMiddle a b c) (threeLast a b c) ∙ fourPost _ _ _ _ _
+end TriangleInSquare
+end SCT.Coproduct.Finite

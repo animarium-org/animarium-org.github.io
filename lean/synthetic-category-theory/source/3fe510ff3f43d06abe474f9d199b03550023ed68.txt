@@ -1,0 +1,91 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS07_SourceTarget.AnimaIndexedSliceArrows
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.EndpointConeOperations
+
+/-! Chosen lifts for the directed projection with an arbitrary parameter
+category. Restriction to collapsed triangles is an equivalence onto the actual
+directed inputs. This gives a section and its full input image; no adjunction
+or cartesian-fibration assertion is made without its remaining triangles.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.DirectedProjectionLifts
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Triangle SCT.Triangle.Walking SCT.Square.Gluing SCT.Ident.Coherence
+open SCT.Fibration.AnimaIndexedSlices
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A X P : CAT Γ} (t : MAP A X)
+  (geometry : SquareCondition («[2]» (Γ := Γ)))
+local notation "p" => DirectedPullback.left (id₁ X) t
+local notation "s" => DirectedPullback.Endpoint.target t
+local notation "k" => AnimaIndexedSlices.arrowComparison t geometry
+local notation "n" => Projected.SquareImages.cone (NativeEndpointProjection.composite one (Cone.left s) ev₀)
+local notation "frame" => AnimaIndexedSlices.projectionFrame t
+
+/-- Universality only after restricting to the selected collapsed triangles.
+No groupoid assumption on A is used. -/
+def restrictedTargetUniversal (segal : IsEquiv (short_edges X)) :
+    IsPullback (cone_restrict k (EndpointCriterion.targetSquare p)) := by
+  let nativeFrame := (NativeEndpointProjection.law one (Cone.left s) ev₀ p frame).target_identification
+  have changed : IsPullback (cone_change_right nativeFrame (cone_restrict k n)) :=
+    RightArrowChange.isPullback (e := AnimaIndexedSlices.restrictedUniversal t geometry segal)
+  have restricted : IsPullback (cone_restrict k (cone_change_right nativeFrame n)) :=
+    isPullback_cone_identification (cone_inverse (cone_change_right_restrict nativeFrame k n)) changed
+  exact isPullback_cone_identification
+    (cone_identification_restrict_One k (NativeEndpointProjection.image one (Cone.left s) ev₀ p frame)) restricted
+
+def restrictedDirectedUniversal (segal : IsEquiv (short_edges X)) :
+    IsPullback (cone_restrict k (DirectedEvaluation.targetCone p)) := by
+  apply DirectedPullback.Endpoint.targetReflectsPullback p
+  apply isPullback_cone_identification (DirectedPullback.Endpoint.targetRestrict p _ k)
+  exact isPullback_cone_identification
+    (cone_inverse (cone_identification_restrict_One k (EndpointCriterion.targetComparison p)))
+    (restrictedTargetUniversal t geometry segal)
+
+/-- The comparison is the literal directed evaluation of the selected arrow. -/
+def inputComparison : MAP (Pullback (evAt vertex₂) t)
+    (DirectedPullback.category (id₁ X) p) :=
+  DirectedEvaluation.target p ◦ k
+
+def inputComparisonIsEquiv (segal : IsEquiv (short_edges X)) :
+    IsEquiv (inputComparison t geometry) :=
+  equiv_transport (pullback_factor_restrict k (DirectedEvaluation.targetCone p))
+    (restrictedDirectedUniversal t geometry segal)
+
+variable (segal : IsEquiv (short_edges X))
+local notation "e" => inputComparisonIsEquiv t geometry segal
+
+def sectionMap : MAP (DirectedPullback.category (id₁ X) p)
+    (Ar (DirectedPullback.category (id₁ X) t)) :=
+  k ◦ (e).inverse
+
+def sectionLaw : (DirectedEvaluation.target p ◦ sectionMap t geometry segal) =₁ id₁ _ := by
+  calc
+    _ =₁ (DirectedEvaluation.target p ◦ k) ◦ (e).inverse := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact (e).right_inverse_law ⁻¹
+
+def lift (input : MAP P (DirectedPullback.category (id₁ X) p)) :
+    MAP P (Ar (DirectedPullback.category (id₁ X) t)) :=
+  sectionMap t geometry segal ◦ input
+
+/-- Full recovery of both vertices, arrow, and paired matching of the input. -/
+def inputImage (input : MAP P (DirectedPullback.category (id₁ X) p)) :
+    cone_restrict (lift t geometry segal input) (DirectedEvaluation.targetCone p) ≅ᶜ
+      cone_restrict input (DirectedPullback.cone (id₁ X) p) := by
+  let chosen := sectionMap t geometry segal
+  let universal := DirectedPullback.cone (id₁ X) p
+  calc
+    _ ≅ᶜ cone_restrict (chosen ◦ input)
+        (cone_restrict (DirectedEvaluation.target p) universal) := by
+      exact cone_inverse (cone_identification_restrict_One _ (DirectedEvaluation.targetImage p))
+    _ ≅ᶜ cone_restrict (DirectedEvaluation.target p ◦ (chosen ◦ input)) universal := by
+      exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict ((DirectedEvaluation.target p ◦ chosen) ◦ input) universal := by
+      exact cone_action_One _ ((comp_assoc _ _ _) ⁻¹)
+    _ ≅ᶜ cone_restrict (id₁ _ ◦ input) universal := by
+      exact cone_action_One _ (sectionLaw t geometry segal ▷ input)
+    _ ≅ᶜ _ := by exact cone_action_One _ (comp_unitL input)
+
+end SCT.Fibration.DirectedProjectionLifts

@@ -1,0 +1,79 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.Composites.TrianglePresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.RestrictionShapes.RestrictionShape
+
+/-! The actual square axiom, retained as a local C-valued pullback hypothesis.
+Its matching is the specified diagonal comparison, not an arbitrary cell.
+Manuscript: axiom:Commutative_Square_Axiom.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Square.Gluing
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Triangle SCT.Triangle.Walking
+open SCT.Triangle.Segal SCT.Cone SCT.Cone.Identifications SCT.Pullback.Squares
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Product.UniversalProperty SCT.Product.UniversalProperty.Calculus SCT.Product.Pairing
+open SCT.Ident.Coherence SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context}
+
+def Squares (C : CAT Γ) : CAT Γ := Fun («[1]» ×ₛ «[1]») C
+
+def upper : MAP («[2]» (Γ := Γ)) («[1]» ×ₛ «[1]») := pair s₀ s₁
+def lower : MAP («[2]» (Γ := Γ)) («[1]» ×ₛ «[1]») := pair s₁ s₀
+
+def upperDiagonal : (upper (Γ := Γ) ◦ d₁) =₁ pair (id₁ «[1]») (id₁ «[1]») :=
+  pair_eq s₀_d₁ s₁_d₁ ∙ pair_pre s₀ s₁ d₁
+
+def lowerDiagonal : (lower (Γ := Γ) ◦ d₁) =₁ pair (id₁ «[1]») (id₁ «[1]») :=
+  pair_eq s₁_d₁ s₀_d₁ ∙ pair_pre s₁ s₀ d₁
+
+def diagonalMatching : (upper (Γ := Γ) ◦ d₁) =₁ (lower ◦ d₁) :=
+  lowerDiagonal ⁻¹ ∙ upperDiagonal
+
+/-- Restrict a square to its two triangles, retaining the whole diagonal cell. -/
+def squareCone (C : CAT Γ) : Cone (edge₁ (C := C)) edge₁ (Squares C) where
+  left := funPre upper
+  right := funPre lower
+  «match» := (SCT.PointEvaluation.RestrictionShape.comparison d₁ lower lowerDiagonal) ⁻¹ ∙
+    SCT.PointEvaluation.RestrictionShape.comparison d₁ upper upperDiagonal
+
+/-- The C-valued instance of the manuscript's commutative-square axiom. -/
+def SquareCondition (C : CAT Γ) : Type := IsPullback (squareCone C)
+
+variable {P C : CAT Γ}
+
+/-- Glue specified triangles along a specified identification of their long edges. -/
+def glue (squares : SquareCondition C) (boundary : Cone (edge₁ (C := C)) edge₁ P) :
+    MAP P (Squares C) :=
+  UniversalCone.factor (s := squareCone C) (e := squares) boundary
+
+/-- Both face comparisons and their diagonal compatibility come from universality. -/
+def glueImage (squares : SquareCondition C) (boundary : Cone (edge₁ (C := C)) edge₁ P) :
+    ConeIdentification₁ (cone_restrict (glue squares boundary) (squareCone C)) boundary :=
+  UniversalCone.β (s := squareCone C) (e := squares) boundary
+
+variable {x y z w : MAP P C}
+  {top : MorphismFamily x y} {right : MorphismFamily y z}
+  {left : MorphismFamily x w} {bottom : MorphismFamily w z}
+  {diagonal : MorphismFamily x z}
+
+/-- Complete presentations determine the gluing cell through their common long edge. -/
+def presentedBoundary (above : TrianglePresentation top right diagonal)
+    (below : TrianglePresentation left bottom diagonal) : Cone (edge₁ (C := C)) edge₁ P where
+  left := above.triangle.map
+  right := below.triangle.map
+  «match» := below.long.identification ⁻¹ ∙ above.long.identification
+
+def presentedSquare (squares : SquareCondition C)
+    (above : TrianglePresentation top right diagonal)
+    (below : TrianglePresentation left bottom diagonal) : MAP P (Squares C) :=
+  glue squares (presentedBoundary above below)
+
+/-- The gluing cell itself preserves both prescribed endpoints. -/
+def diagonalComparison (above : TrianglePresentation top right diagonal)
+    (below : TrianglePresentation left bottom diagonal) :
+    MorphismFamilyIdentification One above.triangle.long below.triangle.long :=
+  familyTrans above.long (familyInverse below.long)
+
+end SCT.Square.Gluing

@@ -1,0 +1,97 @@
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS01_AdjunctionData.Data
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.CompositionParameterChanges.CompositionParameterChanges
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.WhiskeringFrames
+
+/-! Components of arbitrary unit and counit families. These calculations precede
+triangle laws and can therefore be used to construct an adjunction.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.Components
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C D P : CAT Γ} {l : MAP C D} {r : MAP D C}
+
+def unitAt (eta : MorphismFamily (id₁ C) (r ◦ l)) (x : MAP P C) :
+    MorphismFamily x (r ◦ (l ◦ x)) :=
+  retarget_family (restrict_family eta x) (comp_unitL x) (comp_assoc x l r)
+
+def counitAt (epsilon : MorphismFamily (l ◦ r) (id₁ D)) (y : MAP P D) :
+    MorphismFamily (l ◦ (r ◦ y)) y :=
+  retarget_family (restrict_family epsilon y) (comp_assoc y r l) (comp_unitL y)
+
+def unitChange (eta : MorphismFamily (id₁ C) (r ◦ l))
+    {x x' : MAP P C} (change : x =₁ x') :
+    FamilySquare (unitAt eta x) (unitAt eta x') change (r ◁ (l ◁ change)) :=
+  (FamilySquare.parameter eta change).reframe
+    (comp_unitL x) (comp_assoc x l r) (comp_unitL x') (comp_assoc x' l r)
+    change (r ◁ (l ◁ change)) (Single.postWhisker_id change) (Single.postWhisker_comp change l r)
+
+def counitChange (epsilon : MorphismFamily (l ◦ r) (id₁ D))
+    {y y' : MAP P D} (change : y =₁ y') :
+    FamilySquare (counitAt epsilon y) (counitAt epsilon y') (l ◁ (r ◁ change)) change :=
+  (FamilySquare.parameter epsilon change).reframe
+    (comp_assoc y r l) (comp_unitL y) (comp_assoc y' r l) (comp_unitL y')
+    (l ◁ (r ◁ change)) change (Single.postWhisker_comp change r l) (Single.postWhisker_id change)
+
+private def reframeInput {A Q : CAT Γ} {a b a' b' z w : MAP Q A}
+    {alpha : MorphismFamily a b} {beta : MorphismFamily z w}
+    {s : a =₁ z} {t : b =₁ w} (given : FamilySquare alpha beta s t)
+    (left : a =₁ a') (right : b =₁ b') (source : a' =₁ z) (target : b' =₁ w)
+    (sourceImage : s =₂ source ∙ left) (targetImage : t =₂ target ∙ right) :
+    FamilySquare (retarget_family alpha left right) beta source target where
+  arrow := given.arrow
+  sourceSquare := by
+    calc
+      _ =₂ s ∙ alpha.source_frame := by exact given.sourceSquare
+      _ =₂ (source ∙ left) ∙ alpha.source_frame := by exact comp₂_cong sourceImage (id₂ _)
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+  targetSquare := by
+    calc
+      _ =₂ t ∙ alpha.target_frame := by exact given.targetSquare
+      _ =₂ (target ∙ right) ∙ alpha.target_frame := by exact comp₂_cong targetImage (id₂ _)
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+
+def unitIdentity (eta : MorphismFamily (id₁ C) (r ◦ l)) :
+    FamilySquare (unitAt eta (id₁ C)) eta (id₂ (id₁ C)) (r ◁ comp_unitR l) :=
+  reframeInput (FamilySquare.ofComparison (restrict_family_id eta))
+    (comp_unitL (id₁ C)) (comp_assoc (id₁ C) l r) (id₂ (id₁ C)) (r ◁ comp_unitR l)
+    ((Single.comp₂_unitL _) ⁻¹ ∙ identity_unitors C) (right_unitor_comp l r)
+
+def counitIdentity (epsilon : MorphismFamily (l ◦ r) (id₁ D)) :
+    FamilySquare (counitAt epsilon (id₁ D)) epsilon (l ◁ comp_unitR r) (id₂ (id₁ D)) :=
+  reframeInput (FamilySquare.ofComparison (restrict_family_id epsilon))
+    (comp_assoc (id₁ D) r l) (comp_unitL (id₁ D)) (l ◁ comp_unitR r) (id₂ (id₁ D))
+    (right_unitor_comp r l) ((Single.comp₂_unitL _) ⁻¹ ∙ identity_unitors D)
+
+open SCT.Triangle SCT.Triangle.Segal
+variable (eta : MorphismFamily (id₁ C) (r ◦ l)) (epsilon : MorphismFamily (l ◦ r) (id₁ D))
+
+/-- Normalize the parameterized left triangle at the identity functor. -/
+def leftTriangleSquare (segal : IsEquiv (short_edges D)) :
+    FamilySquare
+      (compose segal (Postcomposition.map l (unitAt eta (id₁ C))) (counitAt epsilon (l ◦ id₁ C)))
+      (compose segal (leftFirst l r eta) (leftSecond l r epsilon)) (comp_unitR l) (comp_unitR l) := by
+  let first := (FamilySquare.compose
+    (FamilySquare.retarget (Postcomposition.map l eta) (comp_unitR l) (id₂ _))
+    ((unitIdentity eta).postcompose l)).adjust
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ l (id₁ C)))
+      (Single.comp₂_unitL _)
+  exact compositionSquare segal first (counitChange epsilon (comp_unitR l))
+
+/-- Normalize the parameterized right triangle at the identity functor. -/
+def rightTriangleSquare (segal : IsEquiv (short_edges C)) :
+    FamilySquare
+      (compose segal (unitAt eta (r ◦ id₁ D)) (Postcomposition.map r (counitAt epsilon (id₁ D))))
+      (compose segal (rightFirst l r eta) (rightSecond l r epsilon)) (comp_unitR r) (comp_unitR r) := by
+  let second := (FamilySquare.compose
+    (FamilySquare.retarget (Postcomposition.map r epsilon) (id₂ _) (comp_unitR r))
+    ((counitIdentity epsilon).postcompose r)).adjust
+      (Single.comp₂_unitL _)
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ r (id₁ D)))
+  exact compositionSquare segal (unitChange eta (comp_unitR r)) second
+end SCT.Adjunction.Components
+

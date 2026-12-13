@@ -1,0 +1,179 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS01_LeftRightFibrations.CategoriesOfLifts.Lifts
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackInsertion
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.RelativeFunctors
+
+/-! External relative directed evaluation over a category. The ambient context
+remains an anima context. Vertical arrows are defined by pulling back the actual
+identity-arrow map; evaluation retains the full inserted pullback square.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeDirectedEvaluation
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Cone.Universality SCT.Morphism SCT.FunctorCategory
+open SCT.FunctorCategory.Functoriality SCT.Pullback SCT.Pullback.Constructions
+open SCT.Equivalence SCT.Ident.Coherence SCT.Over SCT.Morphism.Walking
+open SCT.Ident.Specialization SCT.Pullback.Squares SCT.Ident.Coherence.Composition
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B S : CAT Γ}
+
+def verticalArrows (p : MAP A S) : CategoryOverBase S :=
+  ⟨Pullback (funPost p) (identityArrow (C := S)), pullback₂⟩
+
+namespace Source
+variable (p : MAP A S) (q : MAP B S) (f : MAP A B) (δ : (q ◦ f) =₁ p)
+
+def arrowBase : MAP (DirectedPullback.category f (id₁ B)) (Ar S) :=
+  funPost q ◦ DirectedPullback.diagram f (id₁ B)
+
+def evaluationFrame (δ : (q ◦ f) =₁ p) : (arrowBase q f ◦ DirectedEvaluation.source f) =₁ funPost (C := «[1]») p := by
+  refine (funPost_cong (C := «[1]») δ) ∙ ?_
+  exact calc
+      (arrowBase q f ◦ DirectedEvaluation.source f) =₁ funPost (C := «[1]») q ◦ (DirectedPullback.diagram f (id₁ B) ◦ DirectedEvaluation.source f) := by
+        exact comp_assoc _ _ _
+      _ =₁ funPost (C := «[1]») q ◦ funPost (C := «[1]») f := by
+        exact funPost q ◁ (DirectedEvaluation.sourceImage f).left
+      _ =₁ funPost (C := «[1]») (q ◦ f) := by exact funPost_comp (A := «[1]») f q
+
+def directedPullback : CategoryOverBase S :=
+  ⟨Pullback (arrowBase q f) (identityArrow (C := S)), pullback₂⟩
+
+local notation "outer" => pullback_cone (arrowBase q f) (identityArrow (C := S))
+local notation "outerUniversal" => pullback_cone_isPullback (arrowBase q f) (identityArrow (C := S))
+
+def rectangle : Cone (arrowBase q f ◦ DirectedEvaluation.source f)
+    (identityArrow (C := S)) (verticalArrows p).category :=
+  cone_change_left ((evaluationFrame p q f δ) ⁻¹)
+    (pullback_cone (funPost p) (identityArrow (C := S)))
+
+local notation "rect" => rectangle p q f δ
+
+def evaluation : FunctorOverBase (verticalArrows p) (directedPullback q f) :=
+  ⟨Insertion.middle (DirectedEvaluation.source f) (arrowBase q f) outer outerUniversal rect,
+    (Insertion.middleImage (DirectedEvaluation.source f) (arrowBase q f) outer outerUniversal rect).right⟩
+
+/-- Both output legs and their matching are the chosen pullback beta image. -/
+def evaluationImage : cone_restrict (evaluation p q f δ).functor outer ≅ᶜ
+    Composite.cone (DirectedEvaluation.source f) (arrowBase q f) rect :=
+  Insertion.middleImage _ _ outer outerUniversal rect
+
+def evaluationSquare : Cone (DirectedEvaluation.source f) (outer).left
+    (verticalArrows p).category :=
+  Insertion.cone _ _ outer outerUniversal rect
+
+/-- Pasting with the defining relative pullback recovers the original vertical
+arrow cone, including the base matching transported along the structural cell. -/
+def evaluationSquareImage : SCT.Cone.Pasting.flatten
+    (DirectedEvaluation.source f) (arrowBase q f) outer
+    (evaluationSquare p q f δ) ≅ᶜ rect :=
+  Insertion.image _ _ outer outerUniversal rect
+
+def evaluationSquareUniversal : IsPullback (evaluationSquare p q f δ) :=
+  Insertion.isPullback _ _ outer outerUniversal rect
+    (isPullback_change_left _ _ (pullback_cone_isPullback _ _))
+
+def ofAbsolute (given : Fibration.IsLeftFibration f) :
+    IsEquiv (evaluation p q f δ).functor :=
+  left_isEquiv_from_isPullback given (cone_swap (evaluationSquare p q f δ))
+    (SwappedCone.isPullback (e := evaluationSquareUniversal p q f δ))
+
+end Source
+
+namespace Target
+variable (p : MAP A S) (q : MAP B S) (f : MAP A B) (δ : (q ◦ f) =₁ p)
+
+def arrowBase : MAP (DirectedPullback.category (id₁ B) f) (Ar S) :=
+  funPost q ◦ DirectedPullback.diagram (id₁ B) f
+
+def evaluationFrame (δ : (q ◦ f) =₁ p) : (arrowBase q f ◦ DirectedEvaluation.target f) =₁ funPost (C := «[1]») p := by
+  refine (funPost_cong (C := «[1]») δ) ∙ ?_
+  exact calc
+      (arrowBase q f ◦ DirectedEvaluation.target f) =₁ funPost (C := «[1]») q ◦ (DirectedPullback.diagram (id₁ B) f ◦ DirectedEvaluation.target f) := by
+        exact comp_assoc _ _ _
+      _ =₁ funPost (C := «[1]») q ◦ funPost (C := «[1]») f := by
+        exact funPost q ◁ (DirectedEvaluation.targetImage f).left
+      _ =₁ funPost (C := «[1]») (q ◦ f) := by exact funPost_comp (A := «[1]») f q
+
+def directedPullback : CategoryOverBase S :=
+  ⟨Pullback (arrowBase q f) (identityArrow (C := S)), pullback₂⟩
+
+local notation "outer" => pullback_cone (arrowBase q f) (identityArrow (C := S))
+local notation "outerUniversal" => pullback_cone_isPullback (arrowBase q f) (identityArrow (C := S))
+
+def rectangle : Cone (arrowBase q f ◦ DirectedEvaluation.target f)
+    (identityArrow (C := S)) (verticalArrows p).category :=
+  cone_change_left ((evaluationFrame p q f δ) ⁻¹)
+    (pullback_cone (funPost p) (identityArrow (C := S)))
+
+local notation "rect" => rectangle p q f δ
+
+def evaluation : FunctorOverBase (verticalArrows p) (directedPullback q f) :=
+  ⟨Insertion.middle (DirectedEvaluation.target f) (arrowBase q f) outer outerUniversal rect,
+    (Insertion.middleImage (DirectedEvaluation.target f) (arrowBase q f) outer outerUniversal rect).right⟩
+
+/-- Both output legs and their matching are the chosen pullback beta image. -/
+def evaluationImage : cone_restrict (evaluation p q f δ).functor outer ≅ᶜ
+    Composite.cone (DirectedEvaluation.target f) (arrowBase q f) rect :=
+  Insertion.middleImage _ _ outer outerUniversal rect
+
+def evaluationSquare : Cone (DirectedEvaluation.target f) (outer).left
+    (verticalArrows p).category :=
+  Insertion.cone _ _ outer outerUniversal rect
+
+/-- Pasting with the defining relative pullback recovers the original vertical
+arrow cone, including the base matching transported along the structural cell. -/
+def evaluationSquareImage : SCT.Cone.Pasting.flatten
+    (DirectedEvaluation.target f) (arrowBase q f) outer
+    (evaluationSquare p q f δ) ≅ᶜ rect :=
+  Insertion.image _ _ outer outerUniversal rect
+
+def evaluationSquareUniversal : IsPullback (evaluationSquare p q f δ) :=
+  Insertion.isPullback _ _ outer outerUniversal rect
+    (isPullback_change_left _ _ (pullback_cone_isPullback _ _))
+
+def ofAbsolute (given : Fibration.IsRightFibration f) :
+    IsEquiv (evaluation p q f δ).functor :=
+  left_isEquiv_from_isPullback given (cone_swap (evaluationSquare p q f δ))
+    (SwappedCone.isPullback (e := evaluationSquareUniversal p q f δ))
+
+end Target
+
+end SCT.RelativeDirectedEvaluation
+
+namespace SCT.Fibration.Relative
+open SCT SCT.Operations SCT.Over SCT.RelativeDirectedEvaluation
+open scoped SCT SCT.Operations
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S}
+
+def IsLeftFibration (F : FunctorOverBase X Y) : Type :=
+  IsEquiv (Source.evaluation X.map Y.map F.functor F.cell).functor
+
+def IsRightFibration (F : FunctorOverBase X Y) : Type :=
+  IsEquiv (Target.evaluation X.map Y.map F.functor F.cell).functor
+
+def leftEquivalence (F : FunctorOverBase X Y) (given : IsLeftFibration F) :
+    EquivalenceOver (verticalArrows X.map) (Source.directedPullback Y.map F.functor) :=
+  ⟨Source.evaluation X.map Y.map F.functor F.cell, given⟩
+
+def rightEquivalence (F : FunctorOverBase X Y) (given : IsRightFibration F) :
+    EquivalenceOver (verticalArrows X.map) (Target.directedPullback Y.map F.functor) :=
+  ⟨Target.evaluation X.map Y.map F.functor F.cell, given⟩
+
+def leftOfAbsolute (F : FunctorOverBase X Y) (given : SCT.Fibration.IsLeftFibration F.functor) :
+    IsLeftFibration F := Source.ofAbsolute X.map Y.map F.functor F.cell given
+
+def rightOfAbsolute (F : FunctorOverBase X Y) (given : SCT.Fibration.IsRightFibration F.functor) :
+    IsRightFibration F := Target.ofAbsolute X.map Y.map F.functor F.cell given
+
+end SCT.Fibration.Relative
+
+
+
+
+
+
+
+
+
+

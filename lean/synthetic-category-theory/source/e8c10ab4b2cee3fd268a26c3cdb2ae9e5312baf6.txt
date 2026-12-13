@@ -1,0 +1,78 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS02_SquareCoordinates.SquareRecovery.SquareUncurrying
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS03_SquareCorners.CornerCompatibility.SquareCornerCompatibility
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+
+/-! A global comparison of complete corner cones, then restriction of that
+chosen comparison. No equality with an independently selected familywise
+normalization is assumed.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Square.UncurryingCorners
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.PointEvaluation SCT.Ident.Coherence
+open SCT.Ident.Inverses SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P C : CAT Γ} (a b : MAP One («[1]» (Γ := Γ)))
+
+def native : Cone (evAt (C := C) b) (evAt a) (Ar (Ar C)) where
+  left := funPost (evAt a)
+  right := evAt b
+  «match» := Family.Postcomposition.evaluation b (evAt a)
+
+def geometric : Cone (evAt (C := C) b) (evAt a) (Fun («[1]» ×ₛ «[1]») C) :=
+  Corner.evaluate (Corners.shape a b)
+
+def represented (q : MAP P (Fun («[1]» ×ₛ «[1]») C)) :
+    cone_restrict (Currying.nested q) (native (C := C) a b) ≅ᶜ
+      cone_restrict q (geometric a b) where
+  left := Currying.Horizontal.comparison q a
+  right := Currying.Vertical.boundary q b
+  compatible := CornerCompatibility.compatibility q a b
+
+/-- The fixed global representation is compared once, including its matching. -/
+def global : native (C := C) a b ≅ᶜ
+    cone_restrict (Uncurrying.comparison C) (geometric a b) := by
+  let q := Uncurrying.comparison C ◦ id₁ (Ar (Ar C))
+  calc
+    _ ≅ᶜ cone_restrict (id₁ _) (native a b) := by exact cone_inverse (cone_restrict_id _)
+    _ ≅ᶜ cone_restrict (Currying.nested q) (native a b) := by
+      exact cone_inverse (cone_action_One _ (Uncurrying.nestedImage (id₁ _)))
+    _ ≅ᶜ cone_restrict q (geometric a b) := by exact represented a b q
+    _ ≅ᶜ _ := by exact cone_action_One _ (comp_unitR _)
+
+/-- The global vertical image agrees with the already chosen side law. -/
+def rightImage : (global (C := C) a b).right =₂ (Uncurrying.side (C := C) b) ⁻¹ := by
+  let J := Uncurrying.comparison C
+  let q := J ◦ id₁ (Ar (Ar C))
+  let S := funPre (D := C) (insert (P := «[1]») b)
+  let u := comp_unitR (evAt (C := Ar C) b)
+  let e := evAt b ◁ Uncurrying.nestedImage (C := C) (id₁ (Ar (Ar C)))
+  let v := Currying.Vertical.boundary q b
+  let d := S ◁ comp_unitR J
+  let w := S ◁ (comp_unitR J) ⁻¹
+  have last : w ⁻¹ =₂ d :=
+    inverse_inverse d ∙ (inv₂ ◁ postWhisker_inverse S (comp_unitR J))
+  have normalized : (Uncurrying.side (C := C) b) ⁻¹ =₂ (global (C := C) a b).right := by
+    calc
+      _ =₂ (e ∙ (v ⁻¹ ∙ w)) ⁻¹ ∙ u ⁻¹ := by exact inverse_composite u _
+      _ =₂ ((v ⁻¹ ∙ w) ⁻¹ ∙ e ⁻¹) ∙ u ⁻¹ := by
+        exact comp₂_cong (inverse_composite e _) (id₂ _)
+      _ =₂ ((w ⁻¹ ∙ (v ⁻¹) ⁻¹) ∙ e ⁻¹) ∙ u ⁻¹ := by
+        exact comp₂_cong (comp₂_cong (inverse_composite (v ⁻¹) w) (id₂ _)) (id₂ _)
+      _ =₂ ((d ∙ v) ∙ e ⁻¹) ∙ u ⁻¹ := by
+        exact comp₂_cong (comp₂_cong (comp₂_cong last (inverse_inverse v)) (id₂ _)) (id₂ _)
+      _ =₂ d ∙ (v ∙ (e ⁻¹ ∙ u ⁻¹)) := by
+        exact comp₂_assoc d v _ ∙ comp₂_assoc (d ∙ v) (e ⁻¹) (u ⁻¹)
+  exact normalized ⁻¹
+
+/-- Every later family uses restriction of the same full global comparison. -/
+def restricted (h : MAP P (Ar (Ar C))) :
+    cone_restrict h (native a b) ≅ᶜ
+      cone_restrict (Uncurrying.comparison C ◦ h) (geometric a b) :=
+  cone_compose (cone_restrict_assoc _ _ _)
+    (cone_identification_restrict_One h (global a b))
+
+end SCT.Square.UncurryingCorners

@@ -1,0 +1,119 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS01_EvaluationAndRepresentation.EvaluationRestrictionTriangles.EvaluationChangedRestriction
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS01_EvaluationAndRepresentation.RegroupingEvaluation.RegroupingEvaluation
+
+/-! # The represented evaluation comparison under restriction
+
+The identification `evaluation_represents` of `Evaluation.lean` is a composite of
+three steps: the represented comparison, a regrouping, and a second evaluation.
+Each step is compatible with restricting the parameter, hence so is the composite.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.EvaluationParameterRestriction
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence SCT.Ident.Square
+open SCT.Ident.Triangle
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence
+open SCT.Product.FirstFactorSubstitution
+open SCT.MappingAnima SCT.MappingAnima.Currying
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationSubstitution
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {F C D T P Q : CAT Γ} (e : MAP (F ×ₛ C) D)
+  (g : MAP P (Map T F)) (r : MAP Q P)
+local notation "Jg" => productMap g (id₁ T)
+local notation "Jr" => productMap r (id₁ T)
+local notation "Jgr" => productMap (g ◦ r) (id₁ T)
+local notation "Rg" => productMap g (id₁ (T ×ₛ C))
+local notation "Rr" => productMap r (id₁ (T ×ₛ C))
+local notation "Lg" => productMap Jg (id₁ C)
+local notation "Lr" => productMap Jr (id₁ C)
+local notation "Bp" => Associativity.backward (C := P) (D := T) (E := C)
+local notation "Bq" => Associativity.backward (C := Q) (D := T) (E := C)
+local notation "nr" => backward_natural (X := T) (C := C) r
+local notation "V" => evaluate e (mapEval (C := T) (D := F))
+local notation "κL" => Backward.Composition.leftCompositor (X := T) (C := C) g r
+local notation "K" => (V ◁ κL) ∙ comp_assoc Lr Lg V
+local notation "Mr" => post_square_cell (V ◦ Lg) Bq Lr Bp Rr nr
+
+/-- First step of `evaluation_represents`: the comparison
+`uncurry (u_T ◦ h) = universal ◦ (h × id)` of a represented family. -/
+def represented (h : MAP P (Map T F)) :=
+  RepresentedFamilyRestriction.comparison (evaluation_forward e T)
+    (evaluation_universal e T) (mapCurry_β (map_isAn T F) (evaluation_universal e T)) h
+
+/-- Second step: the naturality of the regrouping, postcomposed with the evaluated
+universal family. -/
+def regroup (h : MAP P (Map T F)) := RegroupingEvaluation.comparison h V
+
+/-- Third step: the restriction identification of the evaluation of `ev`, inverted and
+restricted along the regrouping. -/
+def secondEvaluation (h : MAP P (Map T F)) :=
+  (evaluate_restrict e mapEval (productMap h (id₁ T))) ⁻¹ ▷ Bp
+
+/-- `evaluation_represents` is the composite of the three steps. -/
+def formula : evaluation_represents e T g =₂
+    (secondEvaluation e g ∙ (regroup e g ∙ represented e g)) := by
+  apply comp₂_cong (id₂ _)
+  exact (comp₂_assoc _ _ _) ⁻¹ ∙
+    comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+
+/-- The restriction frame of the middle family, through the left-hand compositor and the
+naturality square of the regrouping. -/
+def middleFrame := Mr ⁻¹ ∙ (K ⁻¹ ▷ Bq)
+
+/-- The second step is compatible with restricting the parameter. -/
+def regroupRestriction : SquareCell₂ (regroup e (g ◦ r)) (regroup e g ▷ Rr)
+    (RepresentedFamilyRestriction.universalFrame (evaluation_universal e T) g r)
+    (middleFrame e g r) := by
+  let delta := ((evaluation_universal e T) ◁ productMap_first_comp g r) ∙
+    comp_assoc Rr Rg (evaluation_universal e T)
+  have law : SquareCell₂ delta (K ▷ Bq ∙ Mr) (regroup e g ▷ Rr) (regroup e (g ◦ r)) :=
+    (comp₂_assoc _ _ _) ⁻¹ ∙ RegroupingEvaluation.restriction g r V
+  exact replace_sides₂ (id₂ _)
+    (comp₂_cong (id₂ _) ((preWhisker_inverse K Bq) ⁻¹) ∙ inverse_composite (K ▷ Bq) Mr)
+    (inverse_square₂ (transpose_square₂ law))
+
+/-- The restriction frame of the evaluated family `evaluate e (uncurry g) ◦ B`. -/
+def targetFrame :
+    (evaluate e (uncurry (g ◦ r)) ◦ Bq) =₁
+      ((evaluate e (uncurry g) ◦ Bp) ◦ Rr) :=
+  (post_square_cell (evaluate e (uncurry g)) Bq Lr Bp Rr nr) ⁻¹ ∙
+    ((evaluate_restrict e (uncurry g) Jr ∙ evaluate_eq e (uncurry_restrict g r)) ▷ Bq)
+
+/-- The third step is compatible with restricting the parameter. -/
+def secondRestriction : SquareCell₂ (secondEvaluation e (g ◦ r))
+    (secondEvaluation e g ▷ Rr) (middleFrame e g r) (targetFrame e g r) := by
+  let a := evaluate_restrict e mapEval Jg
+  let first := EvaluationChangedRestriction.restriction e mapEval Jg Jr Jgr
+    (productMap_first_comp g r)
+  have inputImage :
+      evaluate_eq e ((post_triangle mapEval Jg Jr (productMap_first_comp g r)) ⁻¹) =₂
+        evaluate_eq e (uncurry_restrict g r) :=
+    evaluate_eq_cong e ((evaluate_restrict_inverse_triangle mapEval g r) ⁻¹)
+  let first' := replace_sides₂ (id₂ _)
+    (comp₂_cong (id₂ _) inputImage) first
+  let last := inverse_square₂ (unconst_sides₂
+    (post_square_cell_outer Bq Lr Bp Rr nr (a ⁻¹)))
+  exact paste_square₂ (pre_square₂ Bq first') last
+
+/-- `evaluation_represents` is compatible with restricting the parameter: paste the
+squares of the three steps. -/
+def restriction : SquareCell₂ (evaluation_represents e T (g ◦ r))
+    (evaluation_represents e T g ▷ Rr)
+    (RepresentedFamilyRestriction.sourceFrame (evaluation_forward e T) g r)
+    (targetFrame e g r) := by
+  let first := RepresentedFamilyRestriction.restriction (evaluation_forward e T)
+    (evaluation_universal e T) (mapCurry_β (map_isAn T F) (evaluation_universal e T)) g r
+  let square := adjoin_square₂ (adjoin_square₂ first (regroupRestriction e g r)) (secondRestriction e g r)
+  have top : (secondEvaluation e (g ◦ r) ∙
+      (regroup e (g ◦ r) ∙ represented e (g ◦ r))) =₂ evaluation_represents e T (g ◦ r) :=
+    (formula e (g ◦ r)) ⁻¹
+  have bottom : ((secondEvaluation e g ▷ Rr) ∙
+      ((regroup e g ▷ Rr) ∙ (represented e g ▷ Rr))) =₂
+      (evaluation_represents e T g ▷ Rr) :=
+    (preWhisker Rr ◁ (formula e g) ⁻¹) ∙
+      ((preWhisker_comp₂ _ _ Rr) ⁻¹ ∙
+        comp₂_cong (id₂ _) ((preWhisker_comp₂ _ _ Rr) ⁻¹))
+  exact replace_edges₂ top bottom square
+end SCT.FunctorCategory.EvaluationParameterRestriction

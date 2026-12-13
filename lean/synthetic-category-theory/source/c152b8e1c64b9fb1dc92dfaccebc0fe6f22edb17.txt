@@ -1,0 +1,91 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS07_SourceTarget.EndpointMateHom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkRecovery
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.ConvertedIdentificationSquares.IdentificationSquares
+
+/-! Recover the canonical invertible mate as an identification and prove
+its full counit square. The recovered comparison is used consistently;
+the independently supplied right comparison only witnesses invertibility.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.EndpointMateCounit
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Adjunction SCT.Isomorphism
+open SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context}
+
+private def composeIdentification {C T : CAT Γ} {x y z : MAP T C}
+    (segal : IsEquiv (short_edges C)) (change : x =₁ y) (arrow : MorphismFamily y z) :
+    FamilySquare (compose segal (identification_family change) arrow) arrow change (id₂ z) := by
+  let framed := compositionSquare segal (IdentificationConversion.targetIdentitySquare change)
+    (FamilySquare.refl arrow)
+  let unit := FamilySquare.ofIdentification (Unit.FamilyPresentations.sourceUnit arrow segal)
+  exact (FamilySquare.compose unit framed).adjust (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+
+variable {C₀ C₁ E₀ E₁ : CAT Γ} {L : MAP C₀ C₁} {P : MAP E₀ E₁}
+  (B : MAP C₀ E₀) (b : MAP C₁ E₁)
+  (source : RightAdjointSection L) (base : RightAdjointSection P)
+  (beta : (P ◦ B) =₁ (b ◦ L))
+  (segalE₀ : IsEquiv (short_edges E₀)) (rezkE₁ : RezkCondition E₁)
+  (arrowSegalE₀ : IsEquiv (short_edges (Ar E₀))) (squaresE₀ : SquareCondition E₀)
+  (image : (B ◦ source.sectionFunctor) =₁ (base.sectionFunctor ◦ b))
+  (rezkE₀ : RezkCondition E₀)
+local notation "R" => source.sectionFunctor
+local notation "Q" => base.sectionFunctor
+local notation "chosen" => EndpointMates.mate B b source base beta segalE₀
+local notation "inverse" => EndpointMates.inverse B b source base beta segalE₀ rezkE₁
+  arrowSegalE₀ squaresE₀ image
+
+def identification : (B ◦ R) =₁ (Q ◦ b) :=
+  Recovery.identification rezkE₀ chosen (inverse).lift
+
+local notation "sigma" => identification B b source base beta segalE₀ rezkE₁
+  arrowSegalE₀ squaresE₀ image rezkE₀
+
+def recovery : identification_family sigma ≅ₘ chosen :=
+  Recovery.recovery rezkE₀ chosen (inverse).lift
+
+local notation "recovered" => recovery B b source base beta segalE₀ rezkE₁
+  arrowSegalE₀ squaresE₀ image rezkE₀
+
+variable (segalE₁ : IsEquiv (short_edges E₁))
+  (arrowSegalE₁ : IsEquiv (short_edges (Ar E₁))) (squaresE₁ : SquareCondition E₁)
+
+/-- The normalized counit law with the recovered mate as its source frame. -/
+def normalized : FamilySquare (EndpointMateHom.input B b source beta)
+    (HomComparison.counitAt base.adjunction b) (P ◁ sigma) (id₂ b) := by
+  have posted : Postcomposition.map P chosen ≅ₘ identification_family (P ◁ sigma) :=
+    followedBy (reverse (Postcomposition.comparison P recovered))
+      (IdentificationConversion.postcomposition P sigma)
+  have original : HomComparison.toLeft base.adjunction segalE₁ chosen ≅ₘ
+      EndpointMateHom.input B b source beta :=
+    EndpointMateHom.counitEquation B b source base beta segalE₀ segalE₁ arrowSegalE₁ squaresE₁
+  have compared : HomComparison.toLeft base.adjunction segalE₁ chosen ≅ₘ
+      compose segalE₁ (identification_family (P ◁ sigma)) (HomComparison.counitAt base.adjunction b) :=
+    composeComparison segalE₁ posted (refl _)
+  let input := FamilySquare.ofIdentification (followedBy (reverse original) compared)
+  exact (FamilySquare.compose
+    (composeIdentification segalE₁ (P ◁ sigma) (HomComparison.counitAt base.adjunction b)) input).adjust
+      (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+
+local notation "delta" => EndpointMateHom.atRight B b source beta
+local notation "law" => normalized B b source base beta segalE₀ rezkE₁
+  arrowSegalE₀ squaresE₀ image rezkE₀ segalE₁ arrowSegalE₁ squaresE₁
+
+/-- Full counit compatibility for the cospan leg, including its actual
+associator and unitor routes. This is one of the required mate laws. -/
+def square : FamilySquare (Postcomposition.map b source.adjunction.counit)
+    (restrict_family base.adjunction.counit b)
+    ((comp_assoc b Q P) ⁻¹ ∙ ((P ◁ sigma) ∙ delta ⁻¹))
+    ((comp_unitL b) ⁻¹ ∙ comp_unitR b) := by
+  let before := FamilySquare.retarget (Postcomposition.map b source.adjunction.counit)
+    (delta ⁻¹) (comp_unitR b)
+  let after := FamilySquare.retarget (restrict_family base.adjunction.counit b)
+    (comp_assoc b Q P) (comp_unitL b)
+  exact (FamilySquare.compose after.inverse (FamilySquare.compose law before)).adjust
+    (id₂ _) (comp₂_cong (id₂ _) (Single.comp₂_unitL _))
+
+end SCT.Fibration.EndpointMateCounit

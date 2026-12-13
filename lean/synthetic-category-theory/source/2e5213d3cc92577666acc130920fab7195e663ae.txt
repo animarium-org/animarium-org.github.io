@@ -1,0 +1,86 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.CosliceDirectedSquare
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS04_SliceCriterion.SliceTargetFamily
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS06_LocallyCocartesian.LocalArrows
+
+/-! For a locally cocartesian arrow, precomposition along its diagonal in
+the interval pullback induces an equivalence on Homs into every family
+over the terminal endpoint. This is the vertical factorization used in
+the composition criterion.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.LocalFactorization
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.Pointwise SCT.Morphism SCT.Morphism.Walking
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Terminal SCT.Terminal.Constructions SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.CoreOfFun SCT.Cone SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Triangle SCT.Theory SCT.Ident.Coherence SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B P : CAT Γ}
+
+/-- The parameter of a family of Homs ending at a terminal point is an
+equivalence, also for a target identified with the constant terminal point. -/
+def homIntoTerminal (t : MAP One B) (terminal : IsTerminal t) (w v : MAP P B)
+    (frame : v =₁ const t) : IsEquiv (base (f := w) (g := v)) := by
+  let raw := SliceTargetFamily.homFiber t w
+  have first := left_isEquiv_from_isPullback terminal (cone_swap raw.cone)
+    (SwappedCone.isPullback (e := raw.universal))
+  have standard : IsEquiv (base (f := w) (g := const t)) :=
+    equiv_transport (Changes.image ((comp_unitL w) ⁻¹) ((const_pre t w) ⁻¹)).right first
+  exact equiv_transport (Changes.image (id₂ w) frame).right
+    (equiv_compose _ _ (Changes.isEquiv (id₂ w) frame) standard)
+
+section Precomposition
+variable (p : MAP A B) (S : SegalTheory) {x y : MAP P A} (a : MorphismFamily x y) (z : MAP P A)
+  (t : MAP One B) (terminal : IsTerminal t) (frame : (p ◦ z) =₁ const t)
+local notation "pre" => Composition.Precompose.map (S.segal A) x y z a
+local notation "bottom" => Composition.Precompose.map (S.segal B) (p ◦ x) (p ◦ y) (p ◦ z) (Postcomposition.map p a)
+
+/-- For a cocartesian arrow and a target lying over a terminal base point,
+precomposition on the original native Homs is an equivalence. -/
+def precompose (h : IsEquiv (CocartesianArrow.homMap p a.arrow z)) : IsEquiv pre := by
+  have eb : IsEquiv bottom := by
+    apply equiv_cancel_left _ (base (f := p ◦ x) (g := p ◦ z)) (homIntoTerminal t terminal _ _ frame)
+    exact equiv_transport ((Composition.Precompose.baseImage (S.segal B) (p ◦ x) (p ◦ y) (p ◦ z)
+      (Postcomposition.map p a)) ⁻¹) (homIntoTerminal t terminal _ _ frame)
+  exact left_isEquiv_from_isPullback eb (CosliceDirectedSquare.square p a z (S.atContext Γ))
+    (CosliceDirectedSquare.ofDirected p a z (S.atContext Γ) h)
+end Precomposition
+
+section Interval
+variable (p : MAP A B) (S : SegalTheory) (alpha : MAP One (Ar A))
+local notation "u" => Points.decode alpha
+local notation "L" => LocalArrow.category p u
+local notation "q" => LocalArrow.projection p u
+local notation "d" => funName (LocalArrow.diagonal p u)
+
+def diagonalFamily : MorphismFamily (ev₀ ◦ d) (ev₁ ◦ d) := ⟨d, id₂ _, id₂ _⟩
+
+local notation "a" => restrict_family (diagonalFamily p alpha) (terminate P)
+
+/-- The actual map of Homs along the local diagonal is an equivalence for
+every anima family in the upper endpoint of the interval pullback. -/
+def diagonalPrecompose (h : IsLocallyCocartesianArrow p alpha) (an : isAn P)
+    (z : MAP P L) (overOne : (q ◦ z) =₁ const one) :
+    IsEquiv (Composition.Precompose.map (S.segal L) (const (ev₀ ◦ d)) (const (ev₁ ◦ d)) z a) :=
+  precompose q S a z one interval_one_terminal overOne (h P an z)
+
+/-- Lift a given target family in A to the upper endpoint of the interval
+using its supplied identification with the target of the base arrow. -/
+def target (z : MAP P A) (frame : (p ◦ z) =₁ ((p ◦ u) ◦ const one)) : MAP P L :=
+  pullback_factor (⟨z, const one, frame⟩ : Cone p (p ◦ u) P)
+
+def targetImage (z : MAP P A) (frame : (p ◦ z) =₁ ((p ◦ u) ◦ const one)) :
+    cone_restrict (target p alpha z frame) (pullback_cone p (p ◦ u)) ≅ᶜ (⟨z, const one, frame⟩ : Cone p (p ◦ u) P) :=
+  pullback_factor_β _
+
+/-- Applied to a specified upper-endpoint target in A, the inverse gives
+the vertical factor and its inverse laws give composition and uniqueness. -/
+def verticalFactorization (h : IsLocallyCocartesianArrow p alpha) (an : isAn P) (z : MAP P A)
+    (frame : (p ◦ z) =₁ ((p ◦ u) ◦ const one)) :
+    IsEquiv (Composition.Precompose.map (S.segal L) (const (ev₀ ◦ d)) (const (ev₁ ◦ d)) (target p alpha z frame) a) :=
+  diagonalPrecompose p S alpha h an (target p alpha z frame) (targetImage p alpha z frame).right
+end Interval
+end SCT.Fibration.Cocartesian.LocalFactorization

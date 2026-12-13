@@ -1,0 +1,243 @@
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS03_SliceFibrations.EndpointSharedLegs
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.EndpointPresentations
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.ConeFibers.EndpointConeAssembly
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.Recognition
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.EndpointConeOperations
+
+/-! Normalize composable inputs of the comma projection by triangles with
+fixed first vertex. The collapsed square determines a lift over every input
+category and computes the whole input cone.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.CommaProjectionLifts
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.PointEvaluation SCT.Triangle SCT.Triangle.Walking SCT.Square.Gluing
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A X P : CAT Γ} (t : MAP A X)
+  (geometry : SquareCondition («[2]» (Γ := Γ)))
+local notation "proj" => DirectedPullback.right t (id₁ X)
+local notation "s" => DirectedPullback.Endpoint.source t
+local notation "sUniversal" => DirectedPullback.Endpoint.sourceIsPullback t
+local notation "c" => CollapsedSquares.Source.cone (C := X) geometry
+local notation "v" => pullback_cone (evAt (C := X) vertex₀) t
+
+/-- Restrict the global collapsed-square cone at the whole parameter A. -/
+def triangleFiber : Cone (funPre (D := X) CollapsedSquares.Source.side)
+    (identityArrow ◦ t) (Pullback (evAt vertex₀) t) :=
+  cone_swap (SCT.Cone.Pasting.flatten t identityArrow (cone_swap c) (cone_swap v))
+
+def triangleFiberUniversal (squares : SquareCondition X) (segal : IsEquiv (short_edges X)) :
+    IsPullback (triangleFiber t geometry) :=
+  SwappedCone.isPullback (e := Pasting.pasteIsPullback t identityArrow _
+    (SwappedCone.isPullback (e := CollapsedSquares.Source.universal geometry squares segal))
+    _ (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)))
+
+def transposedCone : Cone (funPre (D := X) (SCT.Square.Coordinates.coinsert zero))
+    (funPost (C := «[1]») t) (Pullback (evAt vertex₀) t) :=
+  TransposedCollapsedFibers.transpose zero t (triangleFiber t geometry)
+
+def arrowComparison : MAP (Pullback (evAt vertex₀) t)
+    (Ar (DirectedPullback.category t (id₁ X))) :=
+  HorizontalEndpointFibers.comparison zero t s sUniversal (transposedCone t geometry)
+
+local notation "k" => arrowComparison t geometry
+local notation "transposed" => transposedCone t geometry
+local notation "corner" => CollapsedEndpointFibers.Coslice.corner (C := X) geometry
+local notation "p" => funPre (D := X) (SCT.Square.Coordinates.coinsert zero)
+local notation "beta" => Cone.match (cone_swap (SCT.Square.UncurryingCorners.geometric (C := X) zero zero))
+local notation "gamma" => evAt_constant (C := X) zero
+
+def vertex : Cone (ev₀ ◦ (Cone.right corner)) t (Pullback (evAt vertex₀) t) :=
+  Projected.Fibers.vertex c t v ev₀ p ev₀ beta gamma
+
+def vertexUniversal : IsPullback (vertex t geometry) :=
+  isPullback_change_left _ _ (pullback_cone_isPullback _ _)
+
+def evaluatedImage :
+    TransposedEndpointImages.original zero zero t (triangleFiber t geometry) ≅ᶜ
+      Composite.cone (Cone.right corner) ev₀ (vertex t geometry) := by
+  calc
+    _ ≅ᶜ Projected.Fibers.coordinate c t v ev₀ p ev₀ beta gamma := by
+      exact Projected.Fibers.projectedImage c t v ev₀ p ev₀ beta gamma
+    _ ≅ᶜ _ := by exact Projected.Fibers.coordinateImage c t v ev₀ p ev₀ beta gamma
+
+/-- Complete image of the actual source object of the chosen arrow. -/
+def objectImage : cone_restrict (ev₀ ◦ k) s ≅ᶜ
+    Composite.cone (Cone.right corner) ev₀ (vertex t geometry) := by
+  calc
+    _ ≅ᶜ Cones.cone zero (HorizontalEndpointFibers.lift zero t transposed) := by
+      exact cone_inverse (HorizontalEndpointFibers.endpointImage zero t s sUniversal transposed zero)
+    _ ≅ᶜ HorizontalEndpointImages.geometric zero zero t transposed := by
+      exact cone_inverse (HorizontalEndpointImages.liftImage zero zero t transposed)
+    _ ≅ᶜ TransposedEndpointImages.original zero zero t (triangleFiber t geometry) := by
+      exact TransposedEndpointImages.evaluation zero zero t (triangleFiber t geometry)
+    _ ≅ᶜ _ := by exact evaluatedImage t geometry
+
+local notation "n" => Projected.SquareImages.cone (NativeEndpointProjection.composite zero (Cone.left s) ev₁)
+local notation "outer" => NativeEndpointCorners.outer
+  (EndpointSquares.square zero (Cone.left s)) (EndpointSquares.square zero (ev₁ (C := X)))
+
+/-- Complete image of the outer corner of native source evaluation. -/
+def cornerImage : cone_restrict k outer ≅ᶜ cone_restrict (Cone.left v) corner := by
+  let collapse := (Cone.left c)
+  calc
+    _ ≅ᶜ cone_restrict k (cone_restrict (funPost (Cone.left s))
+        (SCT.Square.UncurryingCorners.native one zero)) := by
+      exact cone_identification_restrict_One k (NativeEndpointCorners.outerImage _ _)
+    _ ≅ᶜ cone_restrict (funPost (Cone.left s) ◦ k)
+        (SCT.Square.UncurryingCorners.native one zero) := by
+      exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict (Cone.left transposed)
+        (SCT.Square.UncurryingCorners.geometric one zero) := by
+      exact CollapsedEndpointCorners.cornerImage zero t s sUniversal transposed one zero
+    _ ≅ᶜ cone_restrict (collapse ◦ (Cone.left v))
+        (cone_swap (SCT.Square.UncurryingCorners.geometric zero one)) := by
+      exact CollapsedEndpointCorners.transposedImage one zero _
+    _ ≅ᶜ cone_restrict (Cone.left v)
+        (cone_restrict collapse (cone_swap (SCT.Square.UncurryingCorners.geometric zero one))) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ _ := by exact cone_identification_restrict_One (Cone.left v) (cone_swap_restrict collapse _)
+
+local notation "W" => funPre (D := X) (SCT.Square.Coordinates.coinsert zero)
+local notation "a" => (comp_assoc (Cone.left v) (Cone.left c) W) ⁻¹
+local notation "T" => ConeIdentification₁.right
+  (CollapsedEndpointCorners.transposedImage (C := X) one zero ((Cone.left c) ◦ (Cone.left v)))
+local notation "G" => ConeIdentification₁.right
+  (CollapsedEndpointCorners.cornerImage zero t s sUniversal transposed one zero)
+local notation "q" => (Postcomposition.point (Cone.left s) k zero) ⁻¹
+local notation "O" => cornerImage t geometry
+local notation "N" => objectImage t geometry
+
+def objectLeg : (N).left =₂ (a ∙ (T ∙ (G ∙ q))) := by
+  calc
+    _ =₂ a ∙ ((TransposedEndpointImages.evaluation zero zero t (triangleFiber t geometry)).left ∙
+        ((cone_inverse (HorizontalEndpointImages.liftImage zero zero t transposed)).left ∙
+          (cone_inverse (HorizontalEndpointFibers.endpointImage zero t s sUniversal transposed zero)).left)) := by
+      exact comp₂_cong (Single.comp₂_unitR _) (id₂ _)
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong
+        (EndpointImageLegs.transpose zero zero t (triangleFiber t geometry))
+        (EndpointImageLegs.horizontalObject zero zero t s sUniversal transposed))
+
+def cornerLeg : (O).right =₂
+    (a ∙ (T ∙ (G ∙ (comp_assoc k (funPost (Cone.left s)) (evAt zero) ∙
+      ((Family.Postcomposition.evaluation zero (Cone.left s)) ⁻¹ ▷ k))))) := by
+  calc
+    _ =₂ id₂ _ ∙ (a ∙ (T ∙ (G ∙ (comp_assoc k (funPost (Cone.left s)) (evAt zero) ∙
+        ((Family.Postcomposition.evaluation zero (Cone.left s)) ⁻¹ ▷ k))))) := by
+      exact comp₂_cong (preWhisker_id₂ _ _) (id₂ _)
+    _ =₂ _ := by exact Single.comp₂_unitL _
+
+/-- The two complete images agree on their common object-arrow comparison. -/
+def sharedLeg : (O).right =₂ ((N).left ∙ comp_assoc k ev₀ (Cone.left s)) := by
+  let d := comp_assoc k ev₀ (Cone.left s)
+  have route : ((N).left ∙ d) =₂ (O).right := by
+    calc
+      _ =₂ (a ∙ (T ∙ (G ∙ q))) ∙ d := by exact comp₂_cong (objectLeg t geometry) (id₂ _)
+      _ =₂ a ∙ (T ∙ (G ∙ (q ∙ d))) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+      _ =₂ a ∙ (T ∙ (G ∙ (comp_assoc k (funPost (Cone.left s)) (evAt zero) ∙
+          ((Family.Postcomposition.evaluation zero (Cone.left s)) ⁻¹ ▷ k)))) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+          (EndpointImageLegs.pointInverse zero (Cone.left s) k)))
+      _ =₂ _ := by exact (cornerLeg t geometry) ⁻¹
+  exact route ⁻¹
+
+def assembledCorner : EndpointAssembly.outer ev₀ t s (cone_restrict k n) ≅ᶜ
+    cone_restrict (vertex t geometry).left corner :=
+  cone_compose O (EndpointAssembly.outerRestriction ev₀ t s n k)
+
+def assembledShared : (N).left =₂ (assembledCorner t geometry).right := by
+  let d := comp_assoc k ev₀ (Cone.left s)
+  calc
+    _ =₂ ((N).left ∙ d) ∙ d ⁻¹ := by exact (comp_inv_right _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong ((sharedLeg t geometry) ⁻¹) (id₂ _)
+
+def restrictedUniversal (segal : IsEquiv (short_edges X)) : IsPullback (cone_restrict k n) :=
+  EndpointAssembly.universal corner ev₀ t s (cone_restrict k n) (vertex t geometry)
+    (assembledCorner t geometry) N (assembledShared t geometry)
+    (CollapsedEndpointFibers.Coslice.cornerUniversal geometry segal) sUniversal (vertexUniversal t geometry)
+
+def projectionFrame : (ev₁ ◦ (Cone.left s)) =₁ DirectedPullback.right t (id₁ X) :=
+  comp_unitL _ ∙ DirectedPullback.targetFrame t (id₁ X)
+
+local notation "frame" => projectionFrame t
+
+def restrictedSourceUniversal (segal : IsEquiv (short_edges X)) :
+    IsPullback (cone_restrict k (EndpointCriterion.sourceSquare proj)) := by
+  let nativeFrame := (NativeEndpointProjection.law zero (Cone.left s) ev₁ proj frame).target_identification
+  have changed : IsPullback (cone_change_right nativeFrame (cone_restrict k n)) :=
+    RightArrowChange.isPullback (e := restrictedUniversal t geometry segal)
+  have restricted : IsPullback (cone_restrict k (cone_change_right nativeFrame n)) :=
+    isPullback_cone_identification (cone_inverse (cone_change_right_restrict nativeFrame k n)) changed
+  exact isPullback_cone_identification
+    (cone_identification_restrict_One k (NativeEndpointProjection.image zero (Cone.left s) ev₁ proj frame)) restricted
+
+def restrictedDirectedUniversal (segal : IsEquiv (short_edges X)) :
+    IsPullback (cone_restrict k (DirectedEvaluation.sourceCone proj)) := by
+  apply DirectedPullback.Endpoint.sourceReflectsPullback proj
+  apply isPullback_cone_identification (DirectedPullback.Endpoint.sourceRestrict proj _ k)
+  exact isPullback_cone_identification
+    (cone_inverse (cone_identification_restrict_One k (EndpointCriterion.sourceComparison proj)))
+    (restrictedSourceUniversal t geometry segal)
+
+/-- The comparison is the literal directed evaluation of the selected arrow. -/
+def inputComparison : MAP (Pullback (evAt vertex₀) t)
+    (DirectedPullback.category proj (id₁ X)) :=
+  DirectedEvaluation.source proj ◦ k
+
+def inputComparisonIsEquiv (segal : IsEquiv (short_edges X)) :
+    IsEquiv (inputComparison t geometry) :=
+  equiv_transport (pullback_factor_restrict k (DirectedEvaluation.sourceCone proj))
+    (restrictedDirectedUniversal t geometry segal)
+
+variable (segal : IsEquiv (short_edges X))
+local notation "e" => inputComparisonIsEquiv t geometry segal
+
+def sectionMap : MAP (DirectedPullback.category proj (id₁ X))
+    (Ar (DirectedPullback.category t (id₁ X))) :=
+  k ◦ (e).inverse
+
+def sectionLaw : (DirectedEvaluation.source proj ◦ sectionMap t geometry segal) =₁ id₁ _ := by
+  calc
+    _ =₁ (DirectedEvaluation.source proj ◦ k) ◦ (e).inverse := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact (e).right_inverse_law ⁻¹
+
+def lift (input : MAP P (DirectedPullback.category proj (id₁ X))) :
+    MAP P (Ar (DirectedPullback.category t (id₁ X))) :=
+  sectionMap t geometry segal ◦ input
+
+/-- Full recovery of both vertices, arrow, and paired matching of the input. -/
+def inputImage (input : MAP P (DirectedPullback.category proj (id₁ X))) :
+    cone_restrict (lift t geometry segal input) (DirectedEvaluation.sourceCone proj) ≅ᶜ
+      cone_restrict input (DirectedPullback.cone proj (id₁ X)) := by
+  let chosen := sectionMap t geometry segal
+  let universal := DirectedPullback.cone proj (id₁ X)
+  calc
+    _ ≅ᶜ cone_restrict (chosen ◦ input)
+        (cone_restrict (DirectedEvaluation.source proj) universal) := by
+      exact cone_inverse (cone_identification_restrict_One _ (DirectedEvaluation.sourceImage proj))
+    _ ≅ᶜ cone_restrict (DirectedEvaluation.source proj ◦ (chosen ◦ input)) universal := by
+      exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict ((DirectedEvaluation.source proj ◦ chosen) ◦ input) universal := by
+      exact cone_action_One _ ((comp_assoc _ _ _) ⁻¹)
+    _ ≅ᶜ cone_restrict (id₁ _ ◦ input) universal := by
+      exact cone_action_One _ (sectionLaw t geometry segal ▷ input)
+    _ ≅ᶜ _ := by exact cone_action_One _ (comp_unitL input)
+
+/-- When the source is a groupoid every arrow is represented by the
+collapsed-side square. Source evaluation is then an equivalence. -/
+def leftFibration (groupoid : SCT.Groupoid.IsGroupoid A)
+    (squares : SquareCondition X) : IsLeftFibration proj := by
+  have collapsed := TransposedCollapsedFibers.transposeUniversalOver zero t groupoid _
+    (triangleFiberUniversal t geometry squares segal)
+  have arrows := HorizontalEndpointFibers.comparisonIsEquiv zero t s sUniversal _ collapsed
+  exact equiv_cancel_right k (DirectedEvaluation.source proj) arrows (inputComparisonIsEquiv t geometry segal)
+
+end SCT.Fibration.CommaProjectionLifts
+end

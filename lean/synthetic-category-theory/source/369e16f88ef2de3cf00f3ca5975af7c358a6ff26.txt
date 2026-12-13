@@ -1,0 +1,107 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS02_UniversalLifts.LiftFiberFraming
+
+/-! Transfer of terminal-fiber uniqueness through one complete universal cone.
+Extracted from the reviewed shared-Hom investigation. The application to the
+chosen lift supplies all three coordinate equations in ChosenLiftHomUniversality.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.ChosenLiftTransfer
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Fibration
+open SCT.Isomorphism SCT.Ident.Coherence SCT.Equivalence SCT.Over.Factorization
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.FunctorialityUniversals
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+section GeneralTransfer
+variable {Γ : Context} {U Q H C U' Q' H' C' T : CAT Γ} {g : MAP Q C} {h : MAP H C}
+  (S : Cone g h U) (universal : IsPullback S)
+  (Fvertical : MAP U' Q') (Fgamma : MAP H' C') (beta : MAP T Q') (gammaT : MAP T C')
+  (u : MAP U U') (eu : IsEquiv u) (e : MAP Q Q') (ee : IsEquiv e)
+  (v : MAP H H') (ev : IsEquiv v) (c : MAP C C') (ec : IsEquiv c)
+local notation "qLift" => factor_through_equiv ee beta
+local notation "q" => SCT.Over.Factorization.factor qLift
+
+/-- Pasting transfers a known vertical uniqueness result through the same
+complete universal cone. Both variance-specific applications supply it. -/
+def fromVertical
+    (verticalImage : e ◦ S.left =₁ Fvertical ◦ u)
+    (objectImage : c ◦ h =₁ Fgamma ◦ v)
+    (gammaImage : c ◦ (g ◦ q) =₁ gammaT ◦ id₁ T)
+    (verticalUnique : IsEquiv (pullback_cone Fvertical beta).right) :
+    IsEquiv (pullback_cone Fgamma gammaT).right := by
+  let qImage : e ◦ q =₁ beta ◦ id₁ T := (comp_unitR beta) ⁻¹ ∙ triangle qLift
+  let raw := pullback_cone S.left q
+  let verticalCone := Projected.read S.left q Fvertical beta u (id₁ T) e verticalImage qImage raw
+  have verticalUniversal : IsPullback verticalCone :=
+    EquivalentCospans.preserves S.left q Fvertical beta u (id₁ T) e
+      verticalImage qImage eu (id_isEquiv T) ee raw (pullback_cone_isPullback _ _)
+  have rawUnique : IsEquiv raw.right :=
+    equiv_transport (comp_unitL raw.right ∙ (pullback_factor_β verticalCone).right)
+      (equiv_compose _ _ verticalUniversal verticalUnique)
+  let fiber := Projected.Fibers.fiber (cone_swap S) q raw
+  have fiberUniversal : IsPullback fiber :=
+    SwappedCone.isPullback (e := Pasting.pasteIsPullback q g (cone_swap (cone_swap S))
+      (SwappedCone.isPullback (e := SwappedCone.isPullback (e := universal)))
+      (cone_swap raw) (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)))
+  let targetCone := Projected.read h (g ◦ q) Fgamma gammaT v (id₁ T) c objectImage gammaImage fiber
+  have targetUniversal : IsPullback targetCone :=
+    EquivalentCospans.preserves h (g ◦ q) Fgamma gammaT v (id₁ T) c
+      objectImage gammaImage ev (id_isEquiv T) ec fiber fiberUniversal
+  exact ProjectionEquivalences.second targetCone targetUniversal
+    (equiv_compose _ _ rawUnique (id_isEquiv T))
+end GeneralTransfer
+
+variable {Γ : Context} {A B T : CAT Γ} (f : MAP A B)
+  (d : MAP One A) (b : MAP One B) (gamma : MorphismFamily (f ◦ d) b)
+  (z : MAP One (Pullback f b))
+
+/-- The literal native Hom(f) fiber over the prescribed gamma. -/
+def Goal : Type := IsEquiv (pullback_cone
+  (EndpointFiber.Functoriality.map f d ((pullback_cone f b).left ◦ z) (f ◦ d) b
+    (id₂ _) (PrescribedBaseImages.frame (pullback_cone f b) z))
+  (PrescribedBaseImages.prescribedBase (T := T) d gamma)).right
+
+local notation "s" => pullback_cone f b
+local notation "Fgamma" => EndpointFiber.Functoriality.map f d (Cone.left s ◦ z) (f ◦ d) b
+  (id₂ _) (PrescribedBaseImages.frame s z)
+local notation "gammaT" => PrescribedBaseImages.prescribedBase (T := T) d gamma
+
+section Transfer
+variable {U Q H C : CAT Γ} {g : MAP Q C} {h : MAP H C}
+  (S : Cone g h U) (universal : IsPullback S) (x : MAP One (Pullback f b))
+local notation "Fvertical" => TerminalFiberLifts.framedMap s x z
+local notation "verticalParameter" => IsEquiv.inverse (TerminalFiberLifts.terminalHom s x z) ◦ terminate T
+local notation "beta" => TerminalFiberLifts.baseMap s x z ◦ verticalParameter
+variable
+  (u : MAP U (Hom A ((pullback_cone f b).left ◦ x) ((pullback_cone f b).left ◦ z))) (eu : IsEquiv u)
+  (e : MAP Q (Hom B (b ◦ ((pullback_cone f b).right ◦ x))
+    (b ◦ ((pullback_cone f b).right ◦ z)))) (ee : IsEquiv e)
+  (v : MAP H (Hom A d ((pullback_cone f b).left ◦ z))) (ev : IsEquiv v)
+  (c : MAP C (Hom B (f ◦ d) b)) (ec : IsEquiv c)
+
+local notation "qLift" => factor_through_equiv ee beta
+local notation "q" => SCT.Over.Factorization.factor qLift
+
+/-- The projection comparison required by terminal-fiber uniqueness. -/
+def VerticalImage : Type := e ◦ S.left =₁ Fvertical ◦ u
+
+/-- The jointly selected base square recovers the prescribed gamma. -/
+def PrescribedImage : Type := c ◦ (g ◦ q) =₁ gammaT ◦ id₁ T
+
+/-- Transfer through a universal cone with specified coordinate comparisons.
+ChosenLiftHom.uniqueLifts supplies every comparison for the chosen lift. -/
+def fromSharedCone
+    (verticalImage : e ◦ S.left =₁ Fvertical ◦ u)
+    (objectImage : c ◦ h =₁ Fgamma ◦ v)
+    (gammaImage : c ◦ (g ◦ q) =₁ gammaT ◦ id₁ T)
+    (terminal : IsTerminal z) : Goal (T := T) f d b gamma z :=
+  fromVertical S universal Fvertical Fgamma beta gammaT u eu e ee v ev c ec
+    verticalImage objectImage gammaImage
+    (TerminalFiberLifts.uniqueLifts s (pullback_cone_isPullback _ _) x z verticalParameter terminal)
+end Transfer
+
+end SCT.FunctorialityUniversals.ChosenLiftTransfer
+

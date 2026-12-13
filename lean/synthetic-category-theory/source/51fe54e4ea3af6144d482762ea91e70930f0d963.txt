@@ -1,0 +1,146 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.Currying
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS03_FunctorsOfTwoVariables.BinaryFunctors
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductPairing.ProductPairing
+import SCT.Syntax.GeneralizedElements
+
+/-! # Internal composition
+
+Composition `Map(D, E) × Map(C, D) → Map(C, E)` is the curried form of double evaluation
+`(g, f, x) ↦ g(f(x))`, and the identity of `C` is the name of `id_C`. Families
+`P → Map(C, D)` can be applied to families `P → C` and composed with each other. Both
+operations commute with restriction and act on identifications, and evaluating a
+composite is applying twice.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+open SCT SCT.Operations SCT.MappingAnima SCT.MappingAnima.Currying
+open SCT.Terminal SCT.Terminal.Constructions SCT.Product.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Product.ProductPairing SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+open scoped SCT.Syntax.GeneralizedElements
+variable {Γ : Context} {P Q C D E : CAT Γ}
+
+namespace SCT.MappingAnima.Composition
+
+/-- Apply a family `f : P → Map(C, D)` to a family `x : P → C`. -/
+def apply (f : MAP P (Map C D)) (x : MAP P C) : MAP P D :=
+  SCT.Product.BinaryFunctors.binary_apply mapEval f x
+
+/- The readable recipe is authoritative for both family application and its
+universal interpretation. Coordinate images and restriction are generated. -/
+construction doubleApplication (g : Map D E) (f : Map C D) (x : C) : E := g(f(x))
+
+/-- Double evaluation `(g, f, x) ↦ g(f(x))`. -/
+def doubleEvaluation : MAP ((Map D E ×ₛ Map C D) ×ₛ C) E :=
+  doubleApplication.universal
+
+/-- Internal composition `Map(D, E) × Map(C, D) → Map(C, E)`. -/
+def composition : MAP (Map D E ×ₛ Map C D) (Map C E) :=
+  mapCurry (product_isAn (map_isAn D E) (map_isAn C D)) doubleEvaluation
+
+/-- The uncurried form of composition is double evaluation. -/
+def compositionImage : uncurry (composition (C := C) (D := D) (E := E)) =₁ doubleEvaluation :=
+  mapCurry_β (product_isAn (map_isAn D E) (map_isAn C D)) doubleEvaluation
+
+/-- The identity point `* → Map(C, C)`, the curried form of `pr₂`. -/
+def identity (C : CAT Γ) : MAP One (Map C C) := mapCurry one_isAn pr₂
+
+/-- The uncurried form of the identity point is the projection. -/
+def identityImage (C : CAT Γ) : uncurry (identity C) =₁ pr₂ := mapCurry_β one_isAn pr₂
+
+/-- Composition of families `P → Map(D, E)` and `P → Map(C, D)`. -/
+def compose (g : MAP P (Map D E)) (f : MAP P (Map C D)) : MAP P (Map C E) :=
+  SCT.Product.BinaryFunctors.binary_apply composition g f
+
+end SCT.MappingAnima.Composition
+
+namespace SCT.Syntax.MappingComposition
+
+/- Internal composition extends the generalized-element grammar only after its
+representing map exists. The core frontend has no dependency on this module. -/
+scoped syntax:60 sctElement:61 " ∘ " sctElement:60 : sctElement
+macro_rules
+  | `(sctElement| $g:sctElement ∘ $f:sctElement) =>
+    `(sctElement| binary[SCT.MappingAnima.Composition.composition]($g, $f))
+
+end SCT.Syntax.MappingComposition
+
+open scoped SCT.Syntax.MappingComposition
+namespace SCT.MappingAnima.Composition
+
+/-- The constant family at the identity of `C`. -/
+def identityFamily (C : CAT Γ) : MAP P (Map C C) := const (identity C)
+
+/-- Application commutes with restriction of the parameter. -/
+def applyRestriction (f : MAP P (Map C D)) (x : MAP P C) (r : MAP Q P) :
+    (apply f x ◦ r) =₁ apply (f ◦ r) (x ◦ r) :=
+  SCT.Product.BinaryFunctors.binary_pre mapEval f x r
+
+/-- Composition commutes with restriction of the parameter. -/
+def composeRestriction (g : MAP P (Map D E)) (f : MAP P (Map C D)) (r : MAP Q P) :
+    (compose g f ◦ r) =₁ compose (g ◦ r) (f ◦ r) :=
+  SCT.Product.BinaryFunctors.binary_pre composition g f r
+
+section
+variable {X : CAT Γ}
+local infix:10 " ＝ " => Equalities.EqA X
+
+/-- Application on identifications. -/
+def applyAction {f f' : MAP P (Map C D)} {x x' : MAP P C}
+    (α : f ＝ f') (β : x ＝ x') : apply f x ＝ apply f' x' :=
+  SCT.Product.BinaryFunctors.binary_cong mapEval α β
+
+/-- Composition on identifications. -/
+def composeAction {g g' : MAP P (Map D E)} {f f' : MAP P (Map C D)}
+    (α : g ＝ g') (β : f ＝ f') : compose g f ＝ compose g' f' :=
+  SCT.Product.BinaryFunctors.binary_cong composition α β
+
+/-- Composition on identifications respects composition of identifications. -/
+def composeActionComposition {g₀ g₁ g₂ : MAP P (Map D E)} {f₀ f₁ f₂ : MAP P (Map C D)}
+    (α₂ : g₁ ＝ g₂) (α₁ : g₀ ＝ g₁) (β₂ : f₁ ＝ f₂) (β₁ : f₀ ＝ f₁) :
+    composeAction (α₂ ∙ α₁) (β₂ ∙ β₁) =₁ (composeAction α₂ β₂ ∙ composeAction α₁ β₁) :=
+  SCT.Product.BinaryFunctors.binary_cong_comp composition α₂ α₁ β₂ β₁
+end
+
+/-- Uncurrying, then inserting a parameter and an argument, is application. -/
+def uncurryAt (f : MAP P (Map C D)) (parameter : MAP Q P) (argument : MAP Q C) :
+    (uncurry f ◦ pair parameter argument) =₁ apply (f ◦ parameter) argument := by
+  calc
+    _ =₁ mapEval ◦ (productMap f (id₁ C) ◦ pair parameter argument) := by
+      exact comp_assoc _ _ _
+    _ =₁ mapEval ◦ pair (f ◦ parameter) (id₁ C ◦ argument) := by
+      exact mapEval ◁ productMap_pair f (id₁ C) parameter argument
+    _ =₁ _ := by exact mapEval ◁ pair_eq (id₂ _) (comp_unitL argument)
+
+/- The computation witness now groups the final evaluation as one recipe image.
+Its higher naturality follows this same grouping in EvaluationNaturality. -/
+family_theorem applyComposite (g : Map D E) (f : Map C D) (x : C) :
+    (g ∘ f)(x) =₁ g(f(x)) := by
+  let arguments := doubleApplication.arguments g f x
+  calc
+    _ =₁ uncurry composition ◦ arguments := by exact (uncurryAt composition (pair g f) x) ⁻¹
+    _ =₁ doubleEvaluation ◦ arguments := by exact compositionImage ▷ arguments
+    _ =₁ _ := by exact doubleApplication.image g f x
+
+/-- Restricting double application along `r ∘ s` agrees with restricting along `r` and
+then along `s`. -/
+def doubleApplicationRestriction {R : CAT Γ}
+    (g : MAP P (Map D E)) (f : MAP P (Map C D)) (x : MAP P C)
+    (r : MAP Q P) (s : MAP R Q) :
+    (doubleApplication.restriction g f x (r ◦ s) ∙
+      comp_assoc s r (doubleApplication g f x)) =₂
+    (applyAction (comp_assoc s r g) (applyAction (comp_assoc s r f) (comp_assoc s r x)) ∙
+      (doubleApplication.restriction (g ◦ r) (f ◦ r) (x ◦ r) s ∙
+        (doubleApplication.restriction g f x r ▷ s))) :=
+  SCT.Construction.Substitution.restrictionIterated (doubleApplication.environment g f x) r s
+    doubleApplication.recipe
+
+/-- Applying the identity family returns the argument. -/
+def applyIdentity (x : MAP P C) : apply (identityFamily C) x =₁ x := by
+  calc
+    _ =₁ uncurry (identity C) ◦ pair (terminate P) x := by exact (uncurryAt _ _ _) ⁻¹
+    _ =₁ pr₂ ◦ pair (terminate P) x := by exact identityImage C ▷ _
+    _ =₁ x := by exact pair_β₂ _ _
+end SCT.MappingAnima.Composition

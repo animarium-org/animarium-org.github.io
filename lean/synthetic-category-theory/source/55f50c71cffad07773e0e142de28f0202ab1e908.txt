@@ -1,0 +1,135 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS03_FiberTransport.FiberTransport
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS02_CovariantTransport.FramedTransport
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.SquareCalculus
+
+/-! Restrict the chosen transport along a represented starting cone. The full
+input image aligns the fixed endpoint; its matching is essential to the square.
+The resulting output image describes the actual composite fiber map.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FiberTransportRestriction
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B P Q : CAT Γ} (f : MAP A B)
+  (b c : MAP P B) (arrow : MorphismFamily b c)
+
+namespace Covariant
+variable (givenF : IsLeftFibration f) (t : Cone f b Q)
+  (e : MAP Q (Pullback f b))
+  (givenImage : ConeIdentification₁ (cone_restrict e (pullback_cone f b)) t)
+local notation "V" => pullback_cone f b
+local notation "W" => pullback_cone f c
+local notation "n" => FiberTransport.Covariant.map f b c arrow givenF
+local notation "N" => FiberTransport.Covariant.output f b c arrow givenF
+local notation "familyF" => FramedTransport.Covariant.familyOf f givenF (Cone.left V)
+  (restrict_family arrow (Cone.right V)) (Cone.«match» V)
+
+def first : MorphismFamily t.left ((N).left ◦ e) :=
+  retarget_family (restrict_family familyF e) givenImage.left (id₂ _)
+
+def firstOver : (f ◦ ((N).left ◦ e)) =₁ (c ◦ t.right) :=
+  (c ◁ givenImage.right) ∙ (cone_restrict e N).match
+
+def firstUnaligned : FamilySquare (Postcomposition.map f (restrict_family familyF e))
+    (restrict_family arrow t.right)
+    ((b ◁ givenImage.right) ∙ (cone_restrict e V).match)
+    (firstOver f b c arrow givenF t e givenImage) :=
+  (FamilySquare.parameter arrow givenImage.right).compose
+    ((FamilySquare.restrictTwice arrow (V).right e).compose
+      (((FramedTransport.Covariant.imageOf f givenF (V).left
+        (restrict_family arrow (V).right) (V).match).restrict e).compose
+        (FamilySquare.postRestriction f familyF e).inverse))
+
+def firstSquare : FamilySquare (Postcomposition.map f (first f b c arrow givenF t e givenImage))
+    (restrict_family arrow t.right) t.match
+    (firstOver f b c arrow givenF t e givenImage) := by
+  let raw := (firstUnaligned f b c arrow givenF t e givenImage).compose
+    ((FamilySquare.retarget (restrict_family familyF e) givenImage.left (id₂ _)).postcompose f).inverse
+  apply raw.adjust
+  · calc
+      _ =₂ (t.match ∙ (f ◁ givenImage.left)) ∙ (f ◁ givenImage.left) ⁻¹ := by
+        exact comp₂_cong (givenImage.compatible ⁻¹) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  · calc
+      _ =₂ firstOver f b c arrow givenF t e givenImage ∙ (id₂ _) ⁻¹ := by
+        exact comp₂_cong (id₂ _) (inv₂ ◁ postWhisker_id₂ f _)
+      _ =₂ firstOver f b c arrow givenF t e givenImage ∙ id₂ _ := by
+        exact comp₂_cong (id₂ _) (inverse_identity _)
+      _ =₂ _ := by exact Single.comp₂_unitR _
+
+def firstOutput : Cone f c Q :=
+  Cone.mk ((N).left ◦ e) t.right (firstOver f b c arrow givenF t e givenImage)
+
+def firstOutputImage : ConeIdentification₁ (cone_restrict e N) (firstOutput f b c arrow givenF t e givenImage) where
+  left := id₂ _
+  right := givenImage.right
+  compatible := Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ f _)
+
+def firstImage : ConeIdentification₁ (cone_restrict (n ◦ e) W) (firstOutput f b c arrow givenF t e givenImage) :=
+  cone_compose (firstOutputImage f b c arrow givenF t e givenImage)
+    (cone_restrict_image e (FiberTransport.Covariant.image f b c arrow givenF))
+
+end Covariant
+
+namespace Contravariant
+variable (givenF : IsRightFibration f) (t : Cone f c Q)
+  (e : MAP Q (Pullback f c))
+  (givenImage : ConeIdentification₁ (cone_restrict e (pullback_cone f c)) t)
+local notation "V" => pullback_cone f c
+local notation "W" => pullback_cone f b
+local notation "n" => FiberTransport.Contravariant.map f b c arrow givenF
+local notation "N" => FiberTransport.Contravariant.output f b c arrow givenF
+local notation "familyF" => FramedTransport.Contravariant.familyOf f givenF (Cone.left V)
+  (restrict_family arrow (Cone.right V)) (Cone.«match» V)
+
+def first : MorphismFamily ((N).left ◦ e) t.left :=
+  retarget_family (restrict_family familyF e) (id₂ _) givenImage.left
+
+def firstOver : (f ◦ ((N).left ◦ e)) =₁ (b ◦ t.right) :=
+  (b ◁ givenImage.right) ∙ (cone_restrict e N).match
+
+def firstUnaligned : FamilySquare (Postcomposition.map f (restrict_family familyF e))
+    (restrict_family arrow t.right)
+    (firstOver f b c arrow givenF t e givenImage)
+    ((c ◁ givenImage.right) ∙ (cone_restrict e V).match) :=
+  (FamilySquare.parameter arrow givenImage.right).compose
+    ((FamilySquare.restrictTwice arrow (V).right e).compose
+      (((FramedTransport.Contravariant.imageOf f givenF (V).left
+        (restrict_family arrow (V).right) (V).match).restrict e).compose
+        (FamilySquare.postRestriction f familyF e).inverse))
+
+def firstSquare : FamilySquare (Postcomposition.map f (first f b c arrow givenF t e givenImage))
+    (restrict_family arrow t.right)
+    (firstOver f b c arrow givenF t e givenImage) t.match := by
+  let raw := (firstUnaligned f b c arrow givenF t e givenImage).compose
+    ((FamilySquare.retarget (restrict_family familyF e) (id₂ _) givenImage.left).postcompose f).inverse
+  apply raw.adjust
+  · calc
+      _ =₂ firstOver f b c arrow givenF t e givenImage ∙ (id₂ _) ⁻¹ := by
+        exact comp₂_cong (id₂ _) (inv₂ ◁ postWhisker_id₂ f _)
+      _ =₂ firstOver f b c arrow givenF t e givenImage ∙ id₂ _ := by
+        exact comp₂_cong (id₂ _) (inverse_identity _)
+      _ =₂ _ := by exact Single.comp₂_unitR _
+  · calc
+      _ =₂ (t.match ∙ (f ◁ givenImage.left)) ∙ (f ◁ givenImage.left) ⁻¹ := by
+        exact comp₂_cong (givenImage.compatible ⁻¹) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+
+def firstOutput : Cone f b Q :=
+  Cone.mk ((N).left ◦ e) t.right (firstOver f b c arrow givenF t e givenImage)
+
+def firstOutputImage : ConeIdentification₁ (cone_restrict e N) (firstOutput f b c arrow givenF t e givenImage) where
+  left := id₂ _
+  right := givenImage.right
+  compatible := Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ f _)
+
+def firstImage : ConeIdentification₁ (cone_restrict (n ◦ e) W) (firstOutput f b c arrow givenF t e givenImage) :=
+  cone_compose (firstOutputImage f b c arrow givenF t e givenImage)
+    (cone_restrict_image e (FiberTransport.Contravariant.image f b c arrow givenF))
+
+end Contravariant
+end SCT.Fibration.FiberTransportRestriction

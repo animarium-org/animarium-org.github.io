@@ -1,0 +1,139 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Squares
+
+/-! # Squares restricted along a functor
+
+The cell of a square restricted along a functor `u : T → A`, and how the
+restricted cell behaves under identifications of squares, identity squares,
+composite squares and retractions.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.Square.Parameters
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.FunctorCoherence SCT.Ident.Triangle SCT.Ident.Inverses
+open SCT.Ident.Coherence.Boundaries
+open SCT.Over.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B A' B' A'' B'' T : CAT Γ}
+variable {f : MAP A B} {f' : MAP A' B'} {f'' : MAP A'' B''}
+
+/-- The cell of a square `P` restricted along `u : T → A`. -/
+def cell (P : Square f f') (u : MAP T A) :
+    (f' ◦ (P.source_map ◦ u)) =₁ (P.target_map ◦ (f ◦ u)) :=
+  comp_assoc u f P.target_map ∙ restrict_triangle f' P.source_map P.cell u
+
+/-- An identification of squares gives a square between the restricted cells. -/
+def compare {P Q : Square f f'} (change : SquareEquality P Q) (u : MAP T A) :
+    SquareCell₂ (cell P u) (cell Q u)
+      (f' ◁ (change.source_identification ▷ u)) (change.target_identification ▷ (f ◦ u)) := by
+  have first := transpose_square₂ (inverse_square₂
+    (Single.whisker_assoc change.source_identification u f'))
+  have second := pre_square₂ u (square_equality_cell change)
+  have third := transpose_square₂ (Single.preWhisker_comp change.target_identification f u)
+  exact adjoin_square₂ (adjoin_square₂ first second) third
+
+/-- The restricted cell of an identity square is a unitor. -/
+def identity (u : MAP T A) :
+    (comp_unitL (f ◦ u) ∙ cell (id_square f) u) =₂ (f ◁ comp_unitL u) := by
+  let a := comp_assoc u (id₁ A) f
+  let v := (id_square f).cell ▷ u
+  calc
+    _ =₂ (comp_unitL (f ◦ u) ∙ comp_assoc u f (id₁ B)) ∙ (v ∙ a ⁻¹) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (comp_unitL f ▷ u) ∙ (v ∙ a ⁻¹) := by
+      exact comp₂_cong (left_unitor_comp u f) (id₂ _)
+    _ =₂ ((comp_unitL f ▷ u) ∙ v) ∙ a ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((comp_unitL f ∙ (id_square f).cell) ▷ u) ∙ a ⁻¹ := by
+      exact comp₂_cong ((preWhisker_comp₂ _ _ u) ⁻¹) (id₂ _)
+    _ =₂ (comp_unitR f ▷ u) ∙ a ⁻¹ := by
+      exact comp₂_cong (preWhisker u ◁ comp_inv_left (comp_unitL f) (comp_unitR f)) (id₂ _)
+    _ =₂ ((f ◁ comp_unitL u) ∙ a) ∙ a ⁻¹ := by
+      exact comp₂_cong (Whiskered.triangle u f) (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+/-- The restricted cell of a composite square is the paste of the restricted cells. -/
+def composition (Q : Square f' f'') (P : Square f f') (u : MAP T A) :
+    (comp_assoc (f ◦ u) P.target_map Q.target_map ∙ cell (comp_square Q P) u) =₂
+    ((Q.target_map ◁ cell P u) ∙
+      (cell Q (P.source_map ◦ u) ∙ (f'' ◁ comp_assoc u P.source_map Q.source_map))) := by
+  let p := P.source_map
+  let q := Q.source_map
+  let π := P.target_map
+  let ρ := Q.target_map
+  let c := restrict_triangle f'' (q ◦ p) (comp_square Q P).cell u
+  let a := comp_assoc u f π
+  let b := comp_assoc u (π ◦ f) ρ
+  let d := comp_assoc f π ρ ▷ u
+  let v := restrict_triangle f' p P.cell u
+  let w := restrict_triangle f'' q Q.cell (p ◦ u)
+  let z := f'' ◁ comp_assoc u p q
+  calc
+    _ =₂ (comp_assoc (f ◦ u) π ρ ∙ comp_assoc u f (ρ ◦ π)) ∙ c := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((ρ ◁ a) ∙ (b ∙ d)) ∙ c := by
+      exact comp₂_cong (Whiskered.pentagon_regrouped u f π ρ) (id₂ c)
+    _ =₂ (ρ ◁ a) ∙ (b ∙ (d ∙ c)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ (ρ ◁ a) ∙ ((ρ ◁ v) ∙ (comp_assoc (p ◦ u) f' ρ ∙ (w ∙ z))) := by
+      exact comp₂_cong (id₂ _) (restrict_paste u Q.cell P.cell)
+    _ =₂ ((ρ ◁ a) ∙ (ρ ◁ v)) ∙ ((comp_assoc (p ◦ u) f' ρ ∙ w) ∙ z) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong ((postWhisker_comp₂ ρ a v) ⁻¹) (id₂ _)
+
+/-- For a retraction `r ∘ i = id`, the identification `r ∘ (i ∘ u) = u`. -/
+def retraction {X Y : CAT Γ} (r : MAP Y X) (i : MAP X Y)
+    (law : (r ◦ i) =₁ id₁ X) (u : MAP T X) : (r ◦ (i ◦ u)) =₁ u :=
+  (comp_unitL u ∙ (law ▷ u)) ∙ (comp_assoc u i r) ⁻¹
+
+/-- The identification `r ∘ (i ∘ u) = u` is natural in `u`. -/
+def retractionNatural {X Y : CAT Γ} (r : MAP Y X) (i : MAP X Y)
+    (law : (r ◦ i) =₁ id₁ X) {u v : MAP T X} (δ : u =₁ v) :
+    SquareCell₂ (r ◁ (i ◁ δ)) δ (retraction r i law u) (retraction r i law v) :=
+  paste_square₂ (inverse_square₂ (Single.postWhisker_comp δ i r))
+    (paste_square₂ (interchange law δ) (Single.postWhisker_id δ))
+
+/-- If `Q ∘ P` is identified with the identity square, the restricted cells of `P` and
+`Q` paste to the identity, compatibly with the retractions of the frames. -/
+def retractCell (Q : Square f' f) (P : Square f f')
+    (law : SquareEquality (comp_square Q P) (id_square f)) (u : MAP T A) :
+    (retraction Q.target_map P.target_map law.target_identification (f ◦ u) ∙
+      ((Q.target_map ◁ cell P u) ∙ cell Q (P.source_map ◦ u))) =₂
+    (f ◁ retraction Q.source_map P.source_map law.source_identification u) := by
+  let p := P.source_map
+  let q := Q.source_map
+  let π := P.target_map
+  let ρ := Q.target_map
+  let sourceUnit := comp_unitL u ∙ (law.source_identification ▷ u)
+  let targetUnit := comp_unitL (f ◦ u) ∙ (law.target_identification ▷ (f ◦ u))
+  let sourceAssoc := comp_assoc u p q
+  let targetAssoc := comp_assoc (f ◦ u) π ρ
+  let composite := cell (comp_square Q P) u
+  let nested := (ρ ◁ cell P u) ∙ cell Q (p ◦ u)
+  have pasted : (targetAssoc ∙ composite) =₂ (nested ∙ (f ◁ sourceAssoc)) :=
+    (comp₂_assoc _ _ _) ⁻¹ ∙ composition Q P u
+  have compatible : (targetUnit ∙ composite) =₂ (f ◁ sourceUnit) := by
+    calc
+      _ =₂ comp_unitL (f ◦ u) ∙ ((law.target_identification ▷ (f ◦ u)) ∙ composite) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ comp_unitL (f ◦ u) ∙ (cell (id_square f) u ∙ (f ◁ (law.source_identification ▷ u))) := by
+        exact comp₂_cong (id₂ _) (compare law u)
+      _ =₂ (comp_unitL (f ◦ u) ∙ cell (id_square f) u) ∙ (f ◁ (law.source_identification ▷ u)) := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (f ◁ comp_unitL u) ∙ (f ◁ (law.source_identification ▷ u)) := by
+        exact comp₂_cong (identity u) (id₂ _)
+      _ =₂ _ := by exact (postWhisker_comp₂ _ _ _) ⁻¹
+  apply cancel_right (f ◁ sourceAssoc)
+  calc
+    _ =₂ (targetUnit ∙ targetAssoc ⁻¹) ∙ (nested ∙ (f ◁ sourceAssoc)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (targetUnit ∙ targetAssoc ⁻¹) ∙ (targetAssoc ∙ composite) := by
+      exact comp₂_cong (id₂ _) (pasted ⁻¹)
+    _ =₂ targetUnit ∙ composite := by
+      exact comp₂_cong (id₂ _) (inv_comp_left targetAssoc composite) ∙ comp₂_assoc _ _ _
+    _ =₂ f ◁ sourceUnit := by exact compatible
+    _ =₂ f ◁ ((sourceUnit ∙ sourceAssoc ⁻¹) ∙ sourceAssoc) := by
+      exact postWhisker f ◁ (inv_comp_right sourceUnit sourceAssoc) ⁻¹
+    _ =₂ _ := by exact postWhisker_comp₂ _ _ _
+
+end SCT.Over.Square.Parameters

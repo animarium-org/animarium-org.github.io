@@ -1,0 +1,138 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS03_EvaluationTransport.EvaluationTransport
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS04_RelativeFamilies.RelativeComposition
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativePullbackPreservation.RelativeMappingPostCones
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeIdentificationObjects.RelativeIdentificationObjects
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeFamilyCalculus.RelativeFamilyCalculus
+
+/-! Relative evaluation inverts the forward relative product comparison.
+Its underlying inverse is the specified absolute product inverse. Its triangle
+and inverse laws are derived together in the category over the base.
+
+Manuscript: Section 5.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.RelativeEvaluationTransport
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Over SCT.Terminal
+open SCT.Over.Identifications.OverBase SCT.Over.RelativeMapping
+open SCT.Over.InverseLaws
+open SCT.Cone SCT.MappingAnima SCT.MappingAnima.Functoriality
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Inverses SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ Δ : Context} {W : Core Γ Δ} (P : PreservesProducts W) (O : FamilyOperations.Finite W)
+  {Z : CAT Γ} (R : CAT Γ) (X : CategoryOverBase Z)
+
+/-- The forward comparison is framed by the transported relative projection. -/
+def sourceForward :
+    FunctorOverBase (RelativeFamilies.object (W := W) (familySource R X))
+      (familySource (W.obj R) (RelativeFamilies.object (W := W) X)) :=
+  ⟨W.productComparison R X.category,
+    (RelativeFamilies.functor (parameterProjection R X)).cell ∙
+      ((W.map X.map ◁ pair_β₂ (W.map pr₁) (W.map pr₂)) ∙ comp_assoc _ _ _)⟩
+
+def sourceForwardProjection : IdentificationOver (A := One)
+    (comp_over (parameterProjection (W.obj R) (RelativeFamilies.object (W := W) X))
+      (sourceForward R X))
+    (RelativeFamilies.functor (parameterProjection R X)) := by
+  let c := (RelativeFamilies.functor (W := W) (parameterProjection R X)).cell
+  let coordinate := pair_β₂ (W.map (pr₁ : MAP (R ×ₛ X.category) R)) (W.map pr₂)
+  let association := comp_assoc (W.productComparison R X.category) pr₂ (W.map X.map)
+  refine ⟨coordinate, compatible_to_over ?_⟩
+  apply SCT.Ident.Coherence.Composition.inv
+  calc
+    _ =₂ (c ∙ ((W.map X.map ◁ coordinate) ∙ association)) ∙ association ⁻¹ := by
+      exact comp₂_cong (id₂ _) (Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _))
+    _ =₂ ((c ∙ (W.map X.map ◁ coordinate)) ∙ association) ∙ association ⁻¹ := by
+      exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+/-- One relative inverse supplies both its triangle and complete inverse laws. -/
+def sourceComparison :
+    FunctorOverBase (familySource (W.obj R) (RelativeFamilies.object (W := W) X))
+      (RelativeFamilies.object (W := W) (familySource R X)) :=
+  RelativeInverse.inverse (F := sourceForward R X) (e := P.isEquiv R X.category)
+
+def sourceLeftLaw : IdentificationOver (A := One)
+    (comp_over (sourceComparison P R X) (sourceForward R X))
+    (id_over (RelativeFamilies.object (W := W) (familySource R X))) :=
+  RelativeInverse.left_law (F := sourceForward R X) (e := P.isEquiv R X.category)
+
+def sourceRightLaw : IdentificationOver (A := One)
+    (comp_over (sourceForward R X) (sourceComparison P R X))
+    (id_over (familySource (W.obj R) (RelativeFamilies.object (W := W) X))) :=
+  RelativeInverse.right_law (F := sourceForward R X) (e := P.isEquiv R X.category)
+
+variable {R X} {Y T : CategoryOverBase Z}
+
+def family (F : FunctorOverBase (familySource R X) Y) :
+    FunctorOverBase (familySource (W.obj R) (RelativeFamilies.object (W := W) X))
+      (RelativeFamilies.object (W := W) Y) :=
+  comp_over (RelativeFamilies.functor F) (sourceComparison P R X)
+
+/-- This is the existing absolute evaluation map, with its base triangle. -/
+theorem underlying (F : FunctorOverBase (familySource R X) Y) :
+    (family P F).functor = P.evaluation F.functor := rfl
+
+def compare {F G : FunctorOverBase (familySource R X) Y}
+    (d : IdentificationOver (A := One) F G) :
+    IdentificationOver (A := W.obj One) (family P F) (family P G) :=
+  (RelativeFamilies.family O d).precompose (sourceComparison P R X)
+
+def comparePoint {F G : FunctorOverBase (familySource R X) Y}
+    (d : IdentificationOver (A := One) F G) :
+    IdentificationOver (A := One) (family P F) (family P G) :=
+  (RelativeIdentification.Parameter.restrict W.back (RelativeFamilies.family O d)).precompose
+    (sourceComparison P R X)
+
+/-- The actual relative composite is transported, including its supplied
+structural triangle, before the fixed source comparison is applied. -/
+def post (G : FunctorOverBase Y T) (F : FunctorOverBase (familySource R X) Y) :
+    IdentificationOver (A := One) (family P (comp_over G F))
+      (comp_over (RelativeFamilies.functor G) (family P F)) :=
+  comp_identification_over
+    (IdentificationOver.associator (RelativeFamilies.functor G)
+      (RelativeFamilies.functor F) (sourceComparison P R X))
+    ((RelativeFamilies.composition O G F).precompose (sourceComparison P R X))
+
+/-- The native postcomposition cone, after full relative evaluation and context
+transport, gives actual composition with the weakened relative functor. -/
+def postCone (G : FunctorOverBase Y T)
+    (s : Cone (mapPost (C := X.category) Y.map) (MappingAnima.Points.name X.map) R) :
+    IdentificationOver (A := One)
+      (family P (coneFamily X T (Pullbacks.postCone X G s)))
+      (comp_over (RelativeFamilies.functor G) (family P (coneFamily X Y s))) :=
+  comp_identification_over (post P O G (coneFamily X Y s))
+    (comparePoint P O (Pullbacks.postConeEvaluation X G s))
+
+end SCT.Contexts.RelativeEvaluationTransport
+end
+
+noncomputable section
+namespace SCT.Contexts.RelativeEvaluationTransport
+open SCT SCT.Operations SCT.Over
+open SCT.Over.RelativeMapping SCT.Over.Identifications.OverBase
+open SCT.Equivalence SCT.Over.InverseLaws
+open scoped SCT SCT.Operations
+variable {Γ Δ : Context} {W : Core Γ Δ} (K : PreservesProducts W)
+  {Z : CAT Γ} (R : CAT Γ) (X : CategoryOverBase Z)
+
+/-- The projection of the chosen relative inverse is determined by the same
+forward projection comparison and its full right inverse law. -/
+def inverseProjection : IdentificationOver (A := One)
+    (comp_over (RelativeFamilies.functor (parameterProjection R X))
+      (sourceComparison K R X))
+    (parameterProjection (W.obj R) (RelativeFamilies.object (W := W) X)) := by
+  let i := sourceComparison K R X
+  let f := sourceForward (W := W) R X
+  let projection := parameterProjection (W.obj R) (RelativeFamilies.object (W := W) X)
+  calc
+    IdentificationOver (A := One) _ (comp_over (comp_over projection f) i) := by
+      exact (sourceForwardProjection R X).symm.precompose i
+    IdentificationOver (A := One) _ (comp_over projection (comp_over f i)) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over projection (id_over _)) := by
+      exact (sourceRightLaw K R X).postcompose projection
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.rightUnit _
+
+end SCT.Contexts.RelativeEvaluationTransport
+end

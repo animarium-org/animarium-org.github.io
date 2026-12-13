@@ -1,0 +1,95 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.Composites.TrianglePresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.PostcomposedCorners.FramedCornerPostcomposition
+
+/-! A triangle presentation can be supplied by its three edges and three corner
+squares. This interface is convenient for transporting and gluing diagrams.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Triangle.Segal
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family.Operations
+open SCT.Triangle.Unit SCT.Cone SCT.Cone.Framed SCT.PointEvaluation SCT.Triangle.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {C P : CAT Γ} {x y z : MAP P C}
+
+structure TriangleEdgePresentation (first : MorphismFamily x y) (second : MorphismFamily y z)
+    (result : MorphismFamily x z) where
+  diagram : MAP P (Triangles C)
+  firstEdge : (edge₂ ◦ diagram) =₁ first.arrow
+  secondEdge : (edge₀ ◦ diagram) =₁ second.arrow
+  longEdge : (edge₁ ◦ diagram) =₁ result.arrow
+  middle : SquareCell₂ (ev₁ ◁ firstEdge) (ev₀ ◁ secondEdge)
+    (cone_restrict diagram (triangle_cone C)).match (second.source_frame ⁻¹ ∙ first.target_frame)
+  source : SquareCell₂ (ev₀ ◁ longEdge) (ev₀ ◁ firstEdge)
+    (cone_restrict diagram (Corner.evaluate triangle_source)).match (first.source_frame ⁻¹ ∙ result.source_frame)
+  target : SquareCell₂ (ev₁ ◁ secondEdge) (ev₁ ◁ longEdge)
+    (cone_restrict diagram (Corner.evaluate triangle_target)).match (result.target_frame ⁻¹ ∙ second.target_frame)
+
+/-- Restore a framed matching from a square over the quotient of two frames. -/
+def cornerFrames {A B D : CAT Γ} {f : MAP A D} {g : MAP B D}
+    {s : Cone f g P} {left : MAP P A} {right : MAP P B} {vertex : MAP P D}
+    (leftFrame : (f ◦ left) =₁ vertex) (rightFrame : (g ◦ right) =₁ vertex)
+    (leftEdge : s.left =₁ left) (rightEdge : s.right =₁ right)
+    (square : SquareCell₂ (f ◁ leftEdge) (g ◁ rightEdge) s.match (rightFrame ⁻¹ ∙ leftFrame)) :
+    ((rightFrame ∙ (g ◁ rightEdge)) ∙ s.match) =₂ (leftFrame ∙ (f ◁ leftEdge)) := by
+  calc
+    _ =₂ rightFrame ∙ ((g ◁ rightEdge) ∙ s.match) := comp₂_assoc _ _ _
+    _ =₂ rightFrame ∙ ((rightFrame ⁻¹ ∙ leftFrame) ∙ (f ◁ leftEdge)) :=
+      comp₂_cong (id₂ _) (square ⁻¹)
+    _ =₂ (rightFrame ∙ (rightFrame ⁻¹ ∙ leftFrame)) ∙ (f ◁ leftEdge) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := comp₂_cong (comp_inv_left _ _) (id₂ _)
+
+namespace TriangleEdgePresentation
+variable {first : MorphismFamily x y} {second : MorphismFamily y z} {result : MorphismFamily x z}
+
+def presentation (given : TriangleEdgePresentation first second result) :
+    TrianglePresentation first second result where
+  triangle := {
+    map := given.diagram
+    first := first.source_frame ∙ (ev₀ ◁ given.firstEdge)
+    middle := first.target_frame ∙ (ev₁ ◁ given.firstEdge)
+    last := second.target_frame ∙ (ev₁ ◁ given.secondEdge) }
+  boundary := {
+    cone := { left := given.firstEdge, right := given.secondEdge, compatible := given.middle }
+    first := id₂ _, middle := id₂ _, last := id₂ _ }
+  long := family_comparison _ _ given.longEdge
+    ((cornerFrames (s := cone_restrict given.diagram (Corner.evaluate triangle_source)) result.source_frame first.source_frame given.longEdge given.firstEdge given.source) ⁻¹)
+    (by
+      apply cancel_right (cone_restrict given.diagram (Corner.evaluate triangle_target)).match
+      calc
+        _ =₂ second.target_frame ∙ (ev₁ ◁ given.secondEdge) :=
+          cornerFrames (s := cone_restrict given.diagram (Corner.evaluate triangle_target)) second.target_frame result.target_frame given.secondEdge given.longEdge given.target
+        _ =₂ _ := (inv_comp_right _ _) ⁻¹)
+end TriangleEdgePresentation
+
+def cornerFromFrames {A B D : CAT Γ} {f : MAP A D} {g : MAP B D}
+    {s : Cone f g P} {left : MAP P A} {right : MAP P B} {vertex : MAP P D}
+    (leftFrame : (f ◦ left) =₁ vertex) (rightFrame : (g ◦ right) =₁ vertex)
+    (leftEdge : s.left =₁ left) (rightEdge : s.right =₁ right)
+    {nativeLeft : (f ◦ s.left) =₁ vertex} {nativeRight : (g ◦ s.right) =₁ vertex}
+    (matching : (nativeRight ∙ s.match) =₂ nativeLeft)
+    (leftImage : (leftFrame ∙ (f ◁ leftEdge)) =₂ nativeLeft)
+    (rightImage : (rightFrame ∙ (g ◁ rightEdge)) =₂ nativeRight) :
+    SquareCell₂ (f ◁ leftEdge) (g ◁ rightEdge) s.match (rightFrame ⁻¹ ∙ leftFrame) :=
+  SCT.Cone.Framed.cornerFromFrames leftFrame rightFrame leftEdge rightEdge matching leftImage rightImage
+
+def TrianglePresentation.edges {first : MorphismFamily x y} {second : MorphismFamily y z}
+    {result : MorphismFamily x z} (given : TrianglePresentation first second result) :
+    TriangleEdgePresentation first second result where
+  diagram := given.triangle.map
+  firstEdge := given.boundary.cone.left
+  secondEdge := given.boundary.cone.right
+  longEdge := given.long.identification
+  middle := given.boundary.cone.compatible
+  source := cornerFromFrames (s := cone_restrict given.triangle.map (Corner.evaluate triangle_source))
+    result.source_frame first.source_frame given.long.identification given.boundary.cone.left
+    (id₂ _) (FamilyComparison.source (given := given.long)) given.boundary.first
+  target := cornerFromFrames (s := cone_restrict given.triangle.map (Corner.evaluate triangle_target))
+    second.target_frame result.target_frame given.boundary.cone.right given.long.identification
+    (inv_comp_right _ _) given.boundary.last (FamilyComparison.target (given := given.long))
+end SCT.Triangle.Segal

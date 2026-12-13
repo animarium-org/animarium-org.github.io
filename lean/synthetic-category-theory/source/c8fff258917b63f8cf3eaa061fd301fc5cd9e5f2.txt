@@ -1,0 +1,136 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackInsertion
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS05_ProductsOfSquares.ProjectionSquares.ProductProjectionSquares
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctor
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS05_ProductsOfSquares.PairedCoordinates
+
+/-! # Eliminating a product coordinate
+
+Let `c` be a pullback cone over `(a × b, (f, g))` and `r` a pullback of the second
+coordinate of its left leg along `j`. If `b j` is an equivalence, the first
+coordinate of `c` restricted along `r` is again a pullback, over `(a, f)`. The
+proof pastes `c` with a projection square, changes the cospan along an
+equivalence, and pastes with a second projection square.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pullback.CoordinateElimination
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {U W V C D S Q R : CAT Γ}
+  (a : MAP U C) (b : MAP W D) (f : MAP V C) (g : MAP V D) (j : MAP S W)
+  (c : Cone (productMap a b) (pair f g) Q)
+  (r : Cone ((pr₂ : MAP (U ×ₛ W) W) ◦ c.left) j R)
+local notation "J" => productMap (id₁ U) j
+local notation "M" => productMap a b
+local notation "N" => pair f g
+local notation "L" => productMap a (id₁ D)
+local notation "K" => productMap (id₁ U) (b ◦ j)
+local notation "outer" => cone_swap (ProductProjection.second (D := U) j)
+local notation "outerUniversal" => SwappedCone.isPullback (e := ProductProjection.secondIsPullback (D := U) j)
+
+/-- Insert the pullback `r` against the second projection square of `j`. -/
+def insertion : Cone c.left J R :=
+  Insertion.cone c.left pr₂ outer outerUniversal r
+
+def insertionImage : SCT.Cone.Pasting.flatten c.left pr₂ outer (insertion a b f g j c r) ≅ᶜ r :=
+  Insertion.image c.left pr₂ outer outerUniversal r
+
+/-- Paste `c` with the inserted cone, a cone over `((a × b)(id × j), (f, g))`. -/
+def changed : Cone (M ◦ J) N R :=
+  SCT.Cone.Pasting.flatten J M c (cone_swap (insertion a b f g j c r))
+
+def changedImage : Composite.cone J M (changed a b f g j c r) ≅ᶜ cone_restrict r.left c :=
+  SCT.Cone.Pasting.composite J M c (cone_swap (insertion a b f g j c r))
+
+/-- The pasted cone is a pullback. -/
+def changedUniversal (ec : IsPullback c) (er : IsPullback r) :
+    IsPullback (changed a b f g j c r) :=
+  Pasting.pasteIsPullback J M c ec _ (SwappedCone.isPullback
+    (e := Insertion.isPullback c.left pr₂ outer outerUniversal r er))
+
+/-- The factorization `(a × b)(id × j) = (a × id)(id × b j)`. -/
+def factorFrame : (M ◦ J) =₁ (L ◦ K) := by
+  calc
+    _ =₁ productMap (a ◦ id₁ U) (b ◦ j) := by exact productMap_comp _ _ _ _
+    _ =₁ productMap a (b ◦ j) := by exact productMap_cong (comp_unitR a) (id₂ _)
+    _ =₁ productMap (a ◦ id₁ U) (id₁ D ◦ (b ◦ j)) := by
+      exact (productMap_cong (comp_unitR a) (comp_unitL _)) ⁻¹
+    _ =₁ _ := by exact (productMap_comp _ _ _ _) ⁻¹
+
+local notation "beta" => factorFrame a b j ∙ comp_unitL (M ◦ J)
+local notation "gamma" => (comp_unitR N) ⁻¹ ∙ comp_unitL N
+
+/-- Read the pasted cone over `(a × id, (f, g))` through the factorization. -/
+def reduced : Cone L N R :=
+  Projected.read (M ◦ J) N L N K (id₁ V) (id₁ _) beta gamma (changed a b f g j c r)
+
+/-- The reduced cone is a pullback, since `id × b j` is an equivalence. -/
+def reducedUniversal (ec : IsPullback c) (er : IsPullback r) (ej : IsEquiv (b ◦ j)) :
+    IsPullback (reduced a b f g j c r) :=
+  EquivalentCospans.preserves (M ◦ J) N L N K (id₁ V) (id₁ _) beta gamma
+    (SCT.Product.Equivalences.mapIsEquiv _ _ (id_isEquiv U) ej)
+    (id_isEquiv V) (id_isEquiv _) _ (changedUniversal a b f g j c r ec er)
+
+local notation "projection" => cone_swap (ProductProjection.first (D := D) a)
+local notation "projectionUniversal" => SwappedCone.isPullback (e := ProductProjection.firstIsPullback (D := D) a)
+
+/-- Paste with the first projection square of `a`, a cone over `(a, f)`. -/
+def surviving : Cone a f R :=
+  cone_swap (cone_change_left (pair_β₁ f g)
+    (SCT.Cone.Pasting.flatten N pr₁ projection (cone_swap (reduced a b f g j c r))))
+
+/-- The surviving cone is a pullback. -/
+def survivingUniversal (ec : IsPullback c) (er : IsPullback r) (ej : IsEquiv (b ◦ j)) :
+    IsPullback (surviving a b f g j c r) :=
+  SwappedCone.isPullback (e := isPullback_change_left _ _
+    (Pasting.pasteIsPullback N pr₁ projection projectionUniversal _
+      (SwappedCone.isPullback (e := reducedUniversal a b f g j c r ec er ej))))
+
+/-- The left leg of the surviving cone is `pr₁ (c.left r.left)`. -/
+def firstImage : (surviving a b f g j c r).left =₁ (pr₁ ◦ (c.left ◦ r.left)) := by
+  let m := Insertion.middle c.left pr₂ outer outerUniversal r
+  have coordinate (k : MAP S W) :
+      (pr₁ ◦ (productMap (id₁ U) k ◦ m)) =₁ (pr₁ ◦ m) := by
+    calc
+      _ =₁ (pr₁ ◦ productMap (id₁ U) k) ◦ m := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (id₁ U ◦ pr₁) ◦ m := by exact pair_β₁ _ _ ▷ m
+      _ =₁ _ := by exact comp_unitL pr₁ ▷ m
+  have leftK : (pr₁ ◦ (K ◦ m)) =₁ (pr₁ ◦ m) := by
+    calc
+      _ =₁ (pr₁ ◦ K) ◦ m := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (id₁ U ◦ pr₁) ◦ m := by exact pair_β₁ _ _ ▷ m
+      _ =₁ _ := by exact comp_unitL pr₁ ▷ m
+  calc
+    _ =₁ pr₁ ◦ m := by exact leftK
+    _ =₁ pr₁ ◦ (J ◦ m) := by exact (coordinate j) ⁻¹
+    _ =₁ _ := by exact pr₁ ◁ (Insertion.middleImage c.left pr₂ outer outerUniversal r).left
+
+/-- The surviving cone with legs `pr₁ (c.left r.left)` and `c.right r.left`. -/
+def cone : Cone a f R :=
+  cone_change_legs (surviving a b f g j c r) (pr₁ ◦ (c.left ◦ r.left)) (c.right ◦ r.left)
+    (firstImage a b f g j c r) (comp_unitL _)
+
+/-- The surviving cone is the normalized cone. -/
+def image : surviving a b f g j c r ≅ᶜ cone a b f g j c r :=
+  cone_change_legs_β _ _ _ _ _
+
+/-- The first coordinate of `c` restricted along `r` is a pullback. -/
+def universal (ec : IsPullback c) (er : IsPullback r) (ej : IsEquiv (b ◦ j)) :
+    IsPullback (cone a b f g j c r) :=
+  isPullback_cone_identification (image a b f g j c r) (survivingUniversal a b f g j c r ec er ej)
+
+/-- The identification `(b j) r.right = g (cone.right)`, from the matchings of `r` and `c`. -/
+def baseImage : ((b ◦ j) ◦ r.right) =₁ (g ◦ (cone a b f g j c r).right) := by
+  calc
+    _ =₁ b ◦ (j ◦ r.right) := by exact comp_assoc _ _ _
+    _ =₁ b ◦ ((pr₂ ◦ c.left) ◦ r.left) := by exact b ◁ r.match ⁻¹
+    _ =₁ b ◦ (pr₂ ◦ (c.left ◦ r.left)) := by exact b ◁ comp_assoc _ _ _
+    _ =₁ (b ◦ pr₂) ◦ (c.left ◦ r.left) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact (PairedCoordinates.second (a ◦ pr₁) (b ◦ pr₂) f g (cone_restrict r.left c)).match
+
+end SCT.Pullback.CoordinateElimination
+

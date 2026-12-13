@@ -1,0 +1,222 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS05_WeakeningPullbacks.WeakeningBaseChange
+import SCT.VolumeI.Chapter05_Contexts.S04_SectionsAndTotals.SS03_WeakeningTotals.TotalPullback
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS04_RelativeSums.RelativeSumHomAction
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS01_DependentProducts.Functoriality
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeInverses.RelativePreCancellation
+
+/-! Maps into a weakened dependent product are classified by extending a
+contextual test to its total, then using the original dependent product.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Theory.ContextTheory.DependentProductTests
+open SCT SCT.Contexts SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Cone SCT.Cone.Identifications SCT.Ident.Coherence SCT.Equivalence
+open SCT.Terminal SCT.Terminal.Constructions SCT.Pullback
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {K : AN Γ} (ext : ContextExtension K) {S T : CAT Γ}
+abbrev weakened {A : CAT Γ} (X : CategoryOverBase A) := RelativeFamilies.object (W := ext.weakening) X
+
+section Total
+variable {A : CAT Γ} (B : CategoryOverBase (ext.weakening.obj A)) {Y : CategoryOverBase A}
+
+abbrev total : CategoryOverBase A := ⟨ext.sums.total B.category, ext.sums.extend B.map⟩
+abbrev pair : FunctorOverBase B (weakened ext (total ext B)) := ⟨ext.sums.pair B.category, (ext.sums.beta _) ⁻¹⟩
+
+abbrev read (F : FunctorOverBase (total ext B) Y) : FunctorOverBase B (weakened ext Y) :=
+  comp_over (RelativeFamilies.functor F) (pair ext B)
+
+def extendMap (a : FunctorOverBase B (weakened ext Y)) : FunctorOverBase (total ext B) Y :=
+  Sums.RelativeExtension.functor ext.products ext.sums ext.sumUniversal _ B.map
+    ((ext.sums.beta _) ⁻¹) Y.map a (ext.sums.extend a.functor) (ext.sums.beta _)
+
+def extensionBeta (a : FunctorOverBase B (weakened ext Y)) :
+    IdentificationOver (A := One) a (read ext B (extendMap ext B a)) :=
+  Sums.RelativeExtension.image ext.products ext.sums ext.sumUniversal _ B.map
+    ((ext.sums.beta _) ⁻¹) Y.map a _ (ext.sums.beta _)
+
+def readComparison {F G : FunctorOverBase (total ext B) Y} (d : IdentificationOver (A := One) F G) :
+    IdentificationOver (A := One) (read ext B F) (read ext B G) :=
+  (RelativeIdentification.Parameter.restrict ext.weakening.back (RelativeFamilies.family ext.finite d)).precompose _
+
+def reflect {F G : FunctorOverBase (total ext B) Y}
+    (d : IdentificationOver (A := One) (read ext B F) (read ext B G)) : IdentificationOver (A := One) F G :=
+  Sums.RelativeRepresentation.Paths.recover ext.finite.products ext.functors ext.finite ext.products
+    ext.productUniversal ext.productAnimae ext.sums ext.sumUniversal _ B.map ((ext.sums.beta _) ⁻¹)
+    Y.map F G (RelativeIdentification.Parameter.restrict (terminate (ext.weakening.obj One)) d)
+
+def readPost {Z : CategoryOverBase A} (g : FunctorOverBase Y Z) (F : FunctorOverBase (total ext B) Y) :
+    IdentificationOver (A := One) (read ext B (comp_over g F))
+      (comp_over (RelativeFamilies.functor g) (read ext B F)) :=
+  comp_identification_over (IdentificationOver.associator _ _ _)
+    ((RelativeFamilies.composition ext.finite g F).precompose (pair ext B))
+
+end Total
+
+variable (f : MAP T S) {C : CategoryOverBase T} (H : DependentProduct.Presentation f C)
+variable (B : CategoryOverBase (ext.weakening.obj S))
+
+abbrev domain := BaseChange.object (ext.weakening.map f) B
+abbrev sourceComparison := TotalPullback.comparisonOver ext B.map f
+
+/-- Evaluate via the weakened evaluation on the weakened presentation of
+the pullback, using the base change of the actual contextual functor. -/
+def evaluate (a : FunctorOverBase B (weakened ext H.product)) : FunctorOverBase (domain ext f B) (weakened ext C) :=
+  comp_over (RelativeFamilies.functor H.evaluation)
+    (BaseChange.map (BaseChange.canonical _ B) (WeakeningBaseChange.presentation ext f H.product) a)
+
+def evaluateComparison {a b : FunctorOverBase B (weakened ext H.product)} (d : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (evaluate ext f H B a) (evaluate ext f H B b) :=
+  (BaseChange.mapComparison (BaseChange.canonical _ B) (WeakeningBaseChange.presentation ext f H.product) d).postcompose
+    (RelativeFamilies.functor (W := ext.weakening) H.evaluation)
+
+/-- Restricting the global uncurrying of F agrees with evaluating its
+contextual restriction. Each identification is over the base W T. -/
+def naturality (F : FunctorOverBase (total ext B) H.product) :
+    IdentificationOver (A := One)
+      (read ext (domain ext f B) (comp_over (DependentProduct.uncurry H.toEvaluation F) (sourceComparison ext f B)))
+      (evaluate ext f H B (read ext B F)) := by
+  let oldB := BaseChange.canonical f (total ext B)
+  let oldH := BaseChange.canonical f H.product
+  let newB := BaseChange.canonical (ext.weakening.map f) B
+  let weakB := WeakeningBaseChange.presentation ext f (total ext B)
+  let weakH := WeakeningBaseChange.presentation ext f H.product
+  let source := sourceComparison ext f B
+  let mappedF := BaseChange.map oldB oldH F
+  let ev := RelativeFamilies.functor (W := ext.weakening) H.evaluation
+  let paired := TotalPullback.pullbackPair ext B.map f
+  calc
+    IdentificationOver (A := One) _ (comp_over (RelativeFamilies.functor (DependentProduct.uncurry H.toEvaluation F))
+        (read ext (domain ext f B) source)) :=
+      readPost ext (domain ext f B) (DependentProduct.uncurry H.toEvaluation F) source
+    IdentificationOver (A := One) _ (comp_over (RelativeFamilies.functor (DependentProduct.uncurry H.toEvaluation F)) paired) :=
+      (TotalPullback.relativeImage ext B.map f).symm.postcompose _
+    IdentificationOver (A := One) _ (comp_over (comp_over ev (RelativeFamilies.functor mappedF)) paired) :=
+      (RelativeFamilies.composition ext.finite H.evaluation mappedF).precompose paired
+    IdentificationOver (A := One) _ (comp_over ev (comp_over (RelativeFamilies.functor mappedF) paired)) :=
+      IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over ev (comp_over (BaseChange.map weakB weakH (RelativeFamilies.functor F)) paired)) :=
+      ((WeakeningBaseChange.naturality ext f F).precompose paired).postcompose ev
+    IdentificationOver (A := One) _ _ :=
+      (BaseChange.mapComposition newB weakB weakH (pair ext B) (RelativeFamilies.functor F)).postcompose ev
+
+
+def undoSource := inverse_over (sourceComparison ext f B) (TotalPullback.comparisonIsEquiv ext B.map f)
+
+/-- Classify an actual contextual map using the chosen dependent product in
+the original context, transported across the total-pullback equivalence. -/
+def classify (g : FunctorOverBase (domain ext f B) (weakened ext C)) :
+    FunctorOverBase B (weakened ext H.product) :=
+  read ext B (DependentProduct.curry H (comp_over (extendMap ext (domain ext f B) g) (undoSource ext f B)))
+
+def classificationBeta (g : FunctorOverBase (domain ext f B) (weakened ext C)) :
+    IdentificationOver (A := One) (evaluate ext f H B (classify ext f H B g)) g := by
+  let src := sourceComparison ext f B
+  let inv := undoSource ext f B
+  let extended := extendMap ext (domain ext f B) g
+  let absolute := comp_over extended inv
+  let classified := DependentProduct.curry H (E := total ext B) absolute
+  have undo : IdentificationOver (A := One) (comp_over absolute src) extended :=
+    comp_identification_over (IdentificationOver.rightUnit extended)
+      (comp_identification_over
+        ((InverseLaws.RelativeInverse.left_law (F := src)
+          (e := TotalPullback.comparisonIsEquiv ext B.map f)).postcompose extended)
+        (IdentificationOver.associator extended inv src))
+  calc
+    IdentificationOver (A := One) _ (read ext (domain ext f B)
+        (comp_over (DependentProduct.uncurry H.toEvaluation classified) src)) :=
+      (naturality ext f H B classified).symm
+    IdentificationOver (A := One) _ (read ext (domain ext f B) extended) :=
+      readComparison ext _ (comp_identification_over undo ((DependentProduct.beta H (E := total ext B) absolute).precompose src))
+    IdentificationOver (A := One) _ _ := (extensionBeta ext _ g).symm
+
+/-- Two contextual maps into the weakened product agree if their evaluations
+agree. Reading their extensions is faithful and the original curry is unique. -/
+def evaluationReflect {a b : FunctorOverBase B (weakened ext H.product)}
+    (d : IdentificationOver (A := One) (evaluate ext f H B a) (evaluate ext f H B b)) :
+    IdentificationOver (A := One) a b := by
+  let F := extendMap ext B a
+  let G := extendMap ext B b
+  let src := sourceComparison ext f B
+  have globally : IdentificationOver (A := One)
+      (comp_over (DependentProduct.uncurry H.toEvaluation F) src)
+      (comp_over (DependentProduct.uncurry H.toEvaluation G) src) := by
+    apply reflect ext (domain ext f B)
+    calc
+      IdentificationOver (A := One) _ (evaluate ext f H B (read ext B F)) := naturality ext f H B F
+      IdentificationOver (A := One) _ (evaluate ext f H B a) :=
+        (evaluateComparison ext f H B (extensionBeta ext B a)).symm
+      IdentificationOver (A := One) _ (evaluate ext f H B b) := d
+      IdentificationOver (A := One) _ (evaluate ext f H B (read ext B G)) :=
+        evaluateComparison ext f H B (extensionBeta ext B b)
+      IdentificationOver (A := One) _ _ := (naturality ext f H B G).symm
+  have old := RelativePreCancellation.value src (TotalPullback.comparisonIsEquiv ext B.map f) globally
+  have equal : IdentificationOver (A := One) F G :=
+    comp_identification_over (DependentProduct.eta H G)
+      (comp_identification_over (DependentProduct.curryComparison H old) (DependentProduct.eta H F).symm)
+  exact comp_identification_over (extensionBeta ext B b).symm
+    (comp_identification_over (readComparison ext B equal) (extensionBeta ext B a))
+
+
+def pulled {A B : CategoryOverBase (ext.weakening.obj S)} (a : FunctorOverBase A B) :=
+  BaseChange.map (BaseChange.canonical (ext.weakening.map f) A) (BaseChange.canonical _ B) a
+
+def evaluatePrecompose {A B : CategoryOverBase (ext.weakening.obj S)}
+    (a : FunctorOverBase B (weakened ext H.product)) (b : FunctorOverBase A B) :
+    IdentificationOver (A := One) (evaluate ext f H A (comp_over a b))
+      (comp_over (evaluate ext f H B a) (pulled ext f b)) :=
+  comp_identification_over (IdentificationOver.associator _ _ _).symm
+    ((BaseChange.mapComposition (BaseChange.canonical _ A) (BaseChange.canonical _ B)
+      (WeakeningBaseChange.presentation ext f H.product) b a).symm.postcompose
+      (RelativeFamilies.functor (W := ext.weakening) H.evaluation))
+
+section Comparison
+variable (Q : DependentProduct.Presentation (ext.weakening.map f) (weakened ext C))
+
+/-- The selected local product classifies the weakened evaluation. -/
+def comparison : FunctorOverBase (weakened ext H.product) Q.product :=
+  DependentProduct.curry Q (evaluate ext f H _ (id_over _))
+
+/-- The inverse classifies local evaluation in the original context by
+taking the total, using the original product and restricting back. -/
+def inverse : FunctorOverBase Q.product (weakened ext H.product) :=
+  classify ext f H _ Q.evaluation
+
+def comparisonEvaluation {B : CategoryOverBase (ext.weakening.obj S)} (a : FunctorOverBase B (weakened ext H.product)) :
+    IdentificationOver (A := One) (DependentProduct.uncurry Q.toEvaluation (comp_over (comparison ext f H Q) a))
+      (evaluate ext f H B a) := by
+  let ev := evaluate ext f H (weakened ext H.product) (id_over _)
+  let r := pulled ext f a
+  calc
+    IdentificationOver (A := One) _ (comp_over (DependentProduct.uncurry Q.toEvaluation (comparison ext f H Q)) r) :=
+      DependentProduct.uncurryPrecompose Q.toEvaluation _ _
+    IdentificationOver (A := One) _ (comp_over ev r) := (DependentProduct.beta Q ev).precompose r
+    IdentificationOver (A := One) _ (evaluate ext f H B (comp_over (id_over _) a)) :=
+      (evaluatePrecompose ext f H (id_over _) a).symm
+    IdentificationOver (A := One) _ _ := evaluateComparison ext f H B (IdentificationOver.leftUnit a)
+
+def rightLaw : IdentificationOver (A := One) (comp_over (comparison ext f H Q) (inverse ext f H Q)) (id_over _) :=
+  DependentProduct.unique Q (comp_identification_over (DependentProduct.uncurryIdentity Q.toEvaluation).symm
+    (comp_identification_over (classificationBeta ext f H _ Q.evaluation) (comparisonEvaluation ext f H Q _)))
+
+def leftLaw : IdentificationOver (A := One) (comp_over (inverse ext f H Q) (comparison ext f H Q)) (id_over _) := by
+  let c := comparison ext f H Q
+  let inv := inverse ext f H Q
+  let r := pulled ext f c
+  apply evaluationReflect ext f H
+  calc
+    IdentificationOver (A := One) _ (comp_over (evaluate ext f H _ inv) r) := evaluatePrecompose ext f H inv c
+    IdentificationOver (A := One) _ (comp_over Q.evaluation r) := (classificationBeta ext f H _ Q.evaluation).precompose r
+    IdentificationOver (A := One) _ _ := DependentProduct.beta Q (evaluate ext f H _ (id_over _))
+
+def comparisonIsEquiv : IsEquiv (comparison ext f H Q).functor where
+  inverse := (inverse ext f H Q).functor
+  left_inverse_law := (leftLaw ext f H Q).identification ⁻¹
+  right_inverse_law := (rightLaw ext f H Q).identification ⁻¹
+
+end Comparison
+
+end SCT.Theory.ContextTheory.DependentProductTests
+end

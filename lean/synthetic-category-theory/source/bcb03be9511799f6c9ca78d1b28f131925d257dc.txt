@@ -1,0 +1,72 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.TriangleEdgePresentations
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS03_PastingCalculus.ConeIdentificationReflection
+
+/-! Normalize the actual edges-to-presentation reconstruction before comparing
+posted triangle witnesses. The three displayed vertex frames change; the
+chosen reflected map has the same complete canonical spine image. This does
+not assert postcomposition naturality or historical square matching.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.NativeLiftTriangleReconstruction
+open SCT.Triangle
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Triangle.Segal
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Framed SCT.Cone.Framed.Universal
+open SCT.Pullback SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C P : CAT Γ} {x y z : MAP P C}
+  {first : MorphismFamily x y} {second : MorphismFamily y z}
+  {result : MorphismFamily x z} (tau : TrianglePresentation first second result)
+
+private def identityFrame {K L M N : CAT Γ} (edge : MAP K L)
+    (vertex : MAP L M) (diagram : MAP N K) {point : MAP N M}
+    (frame : (vertex ◦ (edge ◦ diagram)) =₁ point) :
+    (frame ∙ (vertex ◁ (edge ◁ id₂ diagram))) =₂ frame := by
+  calc
+    _ =₂ frame ∙ (vertex ◁ id₂ (edge ◦ diagram)) := by
+      exact comp₂_cong (id₂ _) (postWhisker vertex ◁ postWhisker_id₂ edge diagram)
+    _ =₂ frame ∙ id₂ (vertex ◦ (edge ◦ diagram)) := by
+      exact comp₂_cong (id₂ _) (postWhisker_id₂ vertex _)
+    _ =₂ frame := by exact Single.comp₂_unitR _
+
+/-- Reconstructing the three edges changes the vertex frames by the original
+boundary's three supplied frame equations. No equality of frames is assumed. -/
+def triangleComparison :
+    FramedTriangle.Comparison tau.edges.presentation.triangle tau.triangle where
+  identification := id₂ tau.triangle.map
+  first := by
+    calc
+      _ =₂ tau.triangle.first := by exact identityFrame edge₂ ev₀ _ _
+      _ =₂ _ := by exact tau.boundary.first ⁻¹
+  middle := by
+    calc
+      _ =₂ tau.triangle.middle := by exact identityFrame edge₂ ev₁ _ _
+      _ =₂ _ := by exact tau.boundary.middle ⁻¹
+  last := by
+    calc
+      _ =₂ tau.triangle.last := by exact identityFrame edge₀ ev₁ _ _
+      _ =₂ _ := by exact tau.boundary.last ⁻¹
+
+/-- The same reconstruction comparison carries both long-edge frames. This
+compares the framed long families, not the two supplied long comparison cells. -/
+def longComparison : MorphismFamilyIdentification One
+    tau.edges.presentation.triangle.long tau.triangle.long :=
+  (triangleComparison tau).long
+
+variable (segal : IsEquiv (short_edges C))
+local notation "originalBoundary" =>
+  tau.boundary.inverse.compose (completionImage segal (composable first second))
+local notation "rebuiltBoundary" =>
+  tau.edges.presentation.boundary.inverse.compose (completionImage segal (composable first second))
+
+/-- The actual rebuilt reflection has the original complete canonical image,
+including the matching compatibility and the unchanged factorization bridges. -/
+def canonicalImage : ConeIdentificationEquality
+    (cone_action (pullback_cone (ev₁ (C := C)) ev₀)
+      (pullback_factor (triangle_cone C) ◁
+        (FramedTriangle.reflect segal rebuiltBoundary).identification))
+    (cone_identification (Recovery.pullbackComparison (originalBoundary).cone)) :=
+  Recovery.canonicalImage (originalBoundary).cone segal
+
+end SCT.Fibration.NativeLiftTriangleReconstruction

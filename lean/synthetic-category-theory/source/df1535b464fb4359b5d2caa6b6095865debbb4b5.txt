@@ -1,0 +1,83 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationRestriction.PresentationSquares
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.SquareCalculus
+
+/-! Recover the full diagram square of a family square in two specified
+presentations. Both endpoint equations are transported through their actual
+representation witnesses.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Morphism.Family
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory
+open SCT.FunctorCategory.Evaluation SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P C : CAT Γ} {x y x' y' x'' y'' : MAP P C}
+
+structure DiagramFamilySquare (first : DiagramFamily x y) (second : DiagramFamily x' y')
+    (source : x =₁ x') (target : y =₁ y') where
+  identification : first.diagram =₁ second.diagram
+  sourceSquare : SquareCell₂ (identification ▷ insert zero) source first.source_frame second.source_frame
+  targetSquare : SquareCell₂ (identification ▷ insert one) target first.target_frame second.target_frame
+
+namespace DiagramFamilySquare
+variable {first : DiagramFamily x y} {second : DiagramFamily x' y'} {third : DiagramFamily x'' y''}
+  {source : x =₁ x'} {target : y =₁ y'} {source' : x' =₁ x''} {target' : y' =₁ y''}
+
+def compose (after : DiagramFamilySquare second third source' target')
+    (before : DiagramFamilySquare first second source target) :
+    DiagramFamilySquare first third (source' ∙ source) (target' ∙ target) where
+  identification := after.identification ∙ before.identification
+  sourceSquare := replace_edges₂ ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+    (adjoin_square₂ before.sourceSquare after.sourceSquare)
+  targetSquare := replace_edges₂ ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+    (adjoin_square₂ before.targetSquare after.targetSquare)
+
+def inverse (given : DiagramFamilySquare first second source target) :
+    DiagramFamilySquare second first (source ⁻¹) (target ⁻¹) where
+  identification := given.identification ⁻¹
+  sourceSquare := replace_edges₂ ((preWhisker_inverse _ _) ⁻¹) (id₂ _)
+    (transpose_square₂ (inverse_square₂ (transpose_square₂ given.sourceSquare)))
+  targetSquare := replace_edges₂ ((preWhisker_inverse _ _) ⁻¹) (id₂ _)
+    (transpose_square₂ (inverse_square₂ (transpose_square₂ given.targetSquare)))
+
+def adjust (given : DiagramFamilySquare first second source target)
+    {sourceNew : x =₁ x'} {targetNew : y =₁ y'}
+    (left : source =₂ sourceNew) (right : target =₂ targetNew) :
+    DiagramFamilySquare first second sourceNew targetNew where
+  identification := given.identification
+  sourceSquare := replace_edges₂ (id₂ _) left given.sourceSquare
+  targetSquare := replace_edges₂ (id₂ _) right given.targetSquare
+
+def ofIdentification {other : DiagramFamily x y} (given : DiagramFamilyIdentification One first other) :
+    DiagramFamilySquare first other (id₂ x) (id₂ y) where
+  identification := given.identification
+  sourceSquare := (Single.comp₂_unitL _) ⁻¹ ∙ (const_over_terminal _ ∙
+    (given.source_compatible ∙ comp₂_cong ((const_over_terminal _) ⁻¹) (id₂ _)))
+  targetSquare := (Single.comp₂_unitL _) ⁻¹ ∙ (const_over_terminal _ ∙
+    (given.target_compatible ∙ comp₂_cong ((const_over_terminal _) ⁻¹) (id₂ _)))
+
+def ofFamilySquare {first : MorphismFamily x y} {second : MorphismFamily x' y'}
+    (given : FamilySquare first second source target) :
+    DiagramFamilySquare (decode first) (decode second) source target where
+  identification := evaluate_eq funEval given.arrow
+  sourceSquare := paste_square₂ (inverse_square₂ (unconst_sides₂ (AtPoint.uncurry_square (a := zero) given.arrow)))
+    given.sourceSquare
+  targetSquare := paste_square₂ (inverse_square₂ (unconst_sides₂ (AtPoint.uncurry_square (a := one) given.arrow)))
+    given.targetSquare
+end DiagramFamilySquare
+
+def Presentation.diagramSquare {first : MorphismFamily x y} {second : MorphismFamily x' y'}
+    {before : DiagramFamily x y} {after : DiagramFamily x' y'}
+    (left : Presentation first before) (right : Presentation second after)
+    {source : x =₁ x'} {target : y =₁ y'} (given : FamilySquare first second source target) :
+    DiagramFamilySquare before after source target :=
+  (DiagramFamilySquare.compose (DiagramFamilySquare.ofIdentification right.decodeComparison)
+    (DiagramFamilySquare.compose (DiagramFamilySquare.ofFamilySquare given)
+      (DiagramFamilySquare.inverse (DiagramFamilySquare.ofIdentification left.decodeComparison)))).adjust
+    (Single.comp₂_unitR _ ∙ (comp₂_cong (id₂ _) (inverse_identity _) ∙ Single.comp₂_unitL _))
+    (Single.comp₂_unitR _ ∙ (comp₂_cong (id₂ _) (inverse_identity _) ∙ Single.comp₂_unitL _))
+
+end SCT.Morphism.Family

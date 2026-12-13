@@ -1,0 +1,98 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS02_RelativeCurrying.RelativeCurryingNative.RelativeCurryingNative
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS02_RelativeCurrying.RelativeCurrying.RelativeCurryingFamilies
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.EvaluatedProjectedCones
+
+/-! # The evaluated matching of relative currying
+
+The matching of the curried cone is double evaluation of the original matching,
+between two endpoint frames. Given that these frames agree with those of the
+external uncurrying of `RelativeCurryingFamilies` (`assemble`), the two uncurried
+families agree over `S`.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeCurrying.Native.Matching
+open SCT SCT.Operations SCT.Over SCT.Ident.Coherence
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Points SCT.MappingAnima.Functoriality
+open SCT.Product.Constructions SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Square SCT.Ident.EndpointTransport
+open SCT.Ident.Inverses SCT.Ident.Specialization SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I S P W : CAT Γ} (Y : CategoryOverBase S) (base : MAP P (Fun I S))
+  (s : Cone (mapPost (funPost (C := I) Y.map)) (name base) W)
+
+local notation "post" => RelativeMapping.postLeg (RelativeCurrying.source base) Y
+local notation "point" => RelativeMapping.namedLeg (RelativeCurrying.source base)
+
+/-- The cone of `h` mapped along the cospan map. -/
+def projectedCone :=
+  Cone.Projected.read (mapPost (funPost Y.map)) (name base)
+    (mapPost Y.map) (name (funUncurry base))
+    (evaluation_forward funEval P) (id₁ One) (evaluation_forward funEval P)
+    (postSquare Y) (pointSquare base) s
+
+/-- The postcomposition frame of the mapped cone. -/
+def leftFrame :=
+  Cone.Evaluation.Projected.leftFrame (postSquare Y) post s ∙
+    (evaluation_represents funEval P (mapPost (funPost Y.map) ◦ s.left)) ⁻¹
+
+/-- The structural frame of the mapped cone. -/
+def rightFrame :=
+  Cone.Evaluation.Projected.rightFrame (pointSquare base) point s ∙
+    (evaluation_represents funEval P (name base ◦ s.right)) ⁻¹
+
+/-- The matching of the evaluated mapped cone is the doubly evaluated matching of
+`s`, regrouped, between `leftFrame` and `rightFrame`. -/
+def image :
+    (RelativeMapping.evaluatedCone (RelativeCurrying.source base) Y (projectedCone Y base s)).match =₂
+    changeEndpoints (leftFrame Y base s) (rightFrame Y base s)
+      (evaluate_eq funEval (evaluate_eq mapEval s.match) ▷ Associativity.backward) :=
+  Cone.Evaluation.Projected.representedMatching (postSquare Y) (pointSquare base) post point s
+    _ _ _ (unconst_sides₂ (evaluation_represents_inputs funEval P s.match))
+
+/-- `rightFrame` with the projection law included. -/
+def sourceFrame := (funUncurry base ◁ RelativeMapping.sourceProjection (id₁ One ◦ s.right)) ∙
+  rightFrame Y base s
+
+/-- The triangle of the family of the mapped cone. -/
+def relativeTriangle :
+    (RelativeMapping.coneFamily (RelativeCurrying.source base) Y (projectedCone Y base s)).cell =₂
+      changeEndpoints (leftFrame Y base s) (sourceFrame Y base s)
+        (evaluate_eq funEval (evaluate_eq mapEval s.match) ▷ Associativity.backward) :=
+  (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (image Y base s)
+
+/-- If the frames of `RelativeCurryingFamilies` agree with these frames, the family of
+the mapped cone is the regrouped uncurried family, over `S`. -/
+def assemble
+    (postImage : Families.ConeCalculation.leftFrame Y base s =₂
+      ((Y.map ◁ evaluation_represents funEval P s.left) ∙ leftFrame Y base s))
+    (baseImage : Families.ConeCalculation.rightFrame Y base s =₂ sourceFrame Y base s) :
+    IdentificationOver (A := One)
+      (RelativeMapping.coneFamily (RelativeCurrying.source base) Y (projectedCone Y base s))
+      (Families.uncurry Y base (RelativeMapping.coneFamily ⟨P, base⟩ (RelativeCurrying.target Y) s)) := by
+  let native := RelativeMapping.coneFamily (RelativeCurrying.source base) Y (projectedCone Y base s)
+  let external := Families.uncurry Y base (RelativeMapping.coneFamily ⟨P, base⟩ (RelativeCurrying.target Y) s)
+  let comparison := evaluation_represents funEval P s.left
+  let left := leftFrame Y base s
+  let right := sourceFrame Y base s
+  let externalLeft := Families.ConeCalculation.leftFrame Y base s
+  let externalRight := Families.ConeCalculation.rightFrame Y base s
+  let delta := evaluate_eq funEval (evaluate_eq mapEval s.match) ▷ Associativity.backward
+  refine ⟨comparison, compatible_to_over ?_⟩
+  apply cancel_right left
+  calc
+    _ =₂ external.cell ∙ ((Y.map ◁ comparison) ∙ left) := by exact comp₂_assoc _ _ _
+    _ =₂ external.cell ∙ externalLeft := by exact comp₂_cong (id₂ _) (postImage ⁻¹)
+    _ =₂ changeEndpoints externalLeft externalRight delta ∙ externalLeft := by
+      exact comp₂_cong (Families.ConeCalculation.triangle Y base s) (id₂ _)
+    _ =₂ externalRight ∙ delta := by
+      exact (changeEndpoints_to_square _ _ _ _ (id₂ _)) ⁻¹
+    _ =₂ right ∙ delta := by exact comp₂_cong baseImage (id₂ _)
+    _ =₂ changeEndpoints left right delta ∙ left := by
+      exact changeEndpoints_to_square _ _ _ _ (id₂ _)
+    _ =₂ native.cell ∙ left := by exact comp₂_cong ((relativeTriangle Y base s) ⁻¹) (id₂ _)
+
+end SCT.Over.RelativeCurrying.Native.Matching

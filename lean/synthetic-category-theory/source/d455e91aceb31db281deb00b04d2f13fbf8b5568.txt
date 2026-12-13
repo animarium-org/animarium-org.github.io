@@ -1,0 +1,100 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.PostcompositionFrames.EvaluationPostcomposition
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.EvaluationRepresentation
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.RestrictionDiagrams.RestrictionSourceChange
+
+/-! # Represented families under restriction of the parameter
+
+Let `forward : F → Map(K, D)` have uncurried form identified with
+`universal : F × K → D`. For `g : P → F` this gives a comparison
+`uncurry (forward ◦ g) = universal ◦ (g × id)`. The comparison is compatible with
+restricting `g` along `r : Q → P`: the square formed with the two restriction
+identifications commutes.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.RepresentedFamilyRestriction
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence SCT.Ident.Square
+open SCT.Product.Constructions SCT.Product.ProductFunctorCoherence
+open SCT.MappingAnima SCT.MappingAnima.Currying
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationSubstitution
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {F K D P Q : CAT Γ}
+  (forward : MAP F (Map K D)) (universal : MAP (F ×ₛ K) D)
+  (beta : uncurry forward =₁ universal)
+
+/-- The comparison `uncurry (forward ◦ g) = universal ◦ (g × id)` given by `beta` and
+the restriction of the uncurried form. -/
+def comparison (g : MAP P F) : uncurry (forward ◦ g) =₁ (universal ◦ productMap g (id₁ K)) :=
+  (beta ▷ productMap g (id₁ K)) ∙ uncurry_restrict forward g
+
+/-- Restriction of the uncurried form:
+`uncurry (forward ◦ (g ◦ r)) = uncurry (forward ◦ g) ◦ (r × id)`. -/
+def sourceFrame (g : MAP P F) (r : MAP Q P) :
+    uncurry (forward ◦ (g ◦ r)) =₁ (uncurry (forward ◦ g) ◦ productMap r (id₁ K)) :=
+  uncurry_restrict (forward ◦ g) r ∙ (evaluate_eq mapEval (comp_assoc r g forward)) ⁻¹
+
+/-- Restriction of `universal`:
+`universal ◦ ((g ◦ r) × id) = (universal ◦ (g × id)) ◦ (r × id)`. -/
+def universalFrame (g : MAP P F) (r : MAP Q P) :
+    (universal ◦ productMap (g ◦ r) (id₁ K)) =₁
+      ((universal ◦ productMap g (id₁ K)) ◦ productMap r (id₁ K)) :=
+  ((universal ◁ productMap_first_comp g r) ∙
+    comp_assoc (productMap r (id₁ K)) (productMap g (id₁ K)) universal) ⁻¹
+
+/-- The comparison for `g ◦ r` against the comparison for `g`, restricted along `r`, as
+an equation of identifications. -/
+def forwardImage (g : MAP P F) (r : MAP Q P) :
+    (comparison forward universal beta (g ◦ r) ∙ evaluate_eq mapEval (comp_assoc r g forward)) =₂
+    (((universal ◁ productMap_first_comp g r) ∙
+       comp_assoc (productMap r (id₁ K)) (productMap g (id₁ K)) universal) ∙
+      ((comparison forward universal beta g ▷ productMap r (id₁ K)) ∙ uncurry_restrict (forward ◦ g) r)) := by
+  let G := productMap g (id₁ K)
+  let R := productMap r (id₁ K)
+  let change := productMap_first_comp (C := K) g r
+  let before := uncurry forward
+  let delta := (before ◁ change) ∙ comp_assoc R G before
+  let afterDelta := (universal ◁ change) ∙ comp_assoc R G universal
+  let rest := uncurry_restrict forward g
+  let next := uncurry_restrict (forward ◦ g) r
+  have iterate : (uncurry_restrict forward (g ◦ r) ∙ evaluate_eq mapEval (comp_assoc r g forward)) =₂
+      (delta ∙ ((rest ▷ R) ∙ next)) :=
+    (comp₂_assoc _ _ _) ⁻¹ ∙
+      (evaluate_restrict_assoc mapEval forward g r ∙
+        comp₂_cong (id₂ _) (evaluate_eq_absolute mapEval _))
+  have natural : ((beta ▷ productMap (g ◦ r) (id₁ K)) ∙ delta) =₂
+      (afterDelta ∙ ((beta ▷ G) ▷ R)) :=
+    SCT.Ident.RestrictionDiagrams.restrictionRouteNatural
+      (.restriction_diagram G R (productMap (g ◦ r) (id₁ K)) change) beta
+  calc
+    _ =₂ (beta ▷ productMap (g ◦ r) (id₁ K)) ∙
+        (uncurry_restrict forward (g ◦ r) ∙ evaluate_eq mapEval (comp_assoc r g forward)) := comp₂_assoc _ _ _
+    _ =₂ (beta ▷ productMap (g ◦ r) (id₁ K)) ∙ (delta ∙ ((rest ▷ R) ∙ next)) := comp₂_cong (id₂ _) iterate
+    _ =₂ ((beta ▷ productMap (g ◦ r) (id₁ K)) ∙ delta) ∙ ((rest ▷ R) ∙ next) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (afterDelta ∙ ((beta ▷ G) ▷ R)) ∙ ((rest ▷ R) ∙ next) := comp₂_cong natural (id₂ _)
+    _ =₂ afterDelta ∙ (((beta ▷ G) ▷ R) ∙ ((rest ▷ R) ∙ next)) := comp₂_assoc _ _ _
+    _ =₂ afterDelta ∙ ((((beta ▷ G) ▷ R) ∙ (rest ▷ R)) ∙ next) := comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ _ := comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ R) ⁻¹) (id₂ next))
+
+/-- The comparison is compatible with restricting `g` along `r`: the square with the two
+restriction frames commutes. -/
+def restriction (g : MAP P F) (r : MAP Q P) :
+    SquareCell₂ (comparison forward universal beta (g ◦ r))
+      (comparison forward universal beta g ▷ productMap r (id₁ K))
+      (sourceFrame forward g r) (universalFrame universal g r) := by
+  let direct := comparison forward universal beta (g ◦ r)
+  let old := comparison forward universal beta g ▷ productMap r (id₁ K)
+  let source := evaluate_eq mapEval (comp_assoc r g forward)
+  let next := uncurry_restrict (forward ◦ g) r
+  let target := (universal ◁ productMap_first_comp g r) ∙
+    comp_assoc (productMap r (id₁ K)) (productMap g (id₁ K)) universal
+  apply cancel_right source
+  calc
+    (target ⁻¹ ∙ direct) ∙ source =₂ target ⁻¹ ∙ (direct ∙ source) := comp₂_assoc _ _ _
+    _ =₂ target ⁻¹ ∙ (target ∙ (old ∙ next)) :=
+      comp₂_cong (id₂ _) (forwardImage forward universal beta g r)
+    _ =₂ old ∙ next := inv_comp_left _ _
+    _ =₂ old ∙ ((next ∙ source ⁻¹) ∙ source) := comp₂_cong (id₂ old) ((inv_comp_right next source) ⁻¹)
+    _ =₂ (old ∙ (next ∙ source ⁻¹)) ∙ source := (comp₂_assoc _ _ _) ⁻¹
+end SCT.FunctorCategory.RepresentedFamilyRestriction

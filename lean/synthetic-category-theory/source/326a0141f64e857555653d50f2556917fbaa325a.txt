@@ -1,0 +1,200 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointConeFraming.EndpointConeFraming
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.EndpointChanges.EndpointChanges
+
+/-! Endpoint changes in the source of a native Hom map. The frames are
+compared before reflecting the entire cone image to a map identification.
+This finite naturality calculation is used to reattach chosen-lift Hom data.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomAndSlices.EndpointFiber.Functoriality.InputChange
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Ident.Square SCT.Ident.FunctorCoherence SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P A B T : CAT Γ} (F : MAP A B)
+
+private def frame {x x' : MAP P A} (change : x =₁ x') {b : MAP P B}
+    (before : (F ◦ x) =₁ b) (after : (F ◦ x') =₁ b)
+    (law : before =₂ (after ∙ (F ◁ change))) (r : MAP T P) :
+    (restrict_triangle F x' after r ∙ (F ◁ (change ▷ r))) =₂
+      restrict_triangle F x before r := by
+  calc
+    _ =₂ (after ▷ r) ∙ ((comp_assoc r x' F) ⁻¹ ∙ (F ◁ (change ▷ r))) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (after ▷ r) ∙ (((F ◁ change) ▷ r) ∙ (comp_assoc r x F) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (inverse_square₂ (Single.whisker_assoc change r F))
+    _ =₂ ((after ▷ r) ∙ ((F ◁ change) ▷ r)) ∙ (comp_assoc r x F) ⁻¹ := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((after ∙ (F ◁ change)) ▷ r) ∙ (comp_assoc r x F) ⁻¹ := by
+      exact comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp₂_cong (preWhisker r ◁ law ⁻¹) (id₂ _)
+
+variable {x y x' y' : MAP P A} (sx : x =₁ x') (sy : y =₁ y')
+  (b c : MAP P B) (bx : (F ◦ x) =₁ b) (by0 : (F ◦ y) =₁ c)
+  (ax : (F ◦ x') =₁ b) (ay : (F ◦ y') =₁ c)
+  (lx : bx =₂ (ax ∙ (F ◁ sx))) (ly : by0 =₂ (ay ∙ (F ◁ sy)))
+
+def familyComparison (r : MAP T P) (alpha : MorphismFamily (x ◦ r) (y ◦ r)) :
+    onFamily F x y b c bx by0 r alpha ≅ₘ
+      onFamily F x' y' b c ax ay r (retarget_family alpha (sx ▷ r) (sy ▷ r)) := by
+  let before := FamilySquare.retarget (Postcomposition.map F alpha)
+    (restrict_triangle F x bx r) (restrict_triangle F y by0 r)
+  let after := FamilySquare.compose
+    (FamilySquare.retarget (Postcomposition.map F (retarget_family alpha (sx ▷ r) (sy ▷ r)))
+      (restrict_triangle F x' ax r) (restrict_triangle F y' ay r))
+    ((FamilySquare.retarget alpha (sx ▷ r) (sy ▷ r)).postcompose F)
+  let route := (FamilySquare.compose after before.inverse).adjust
+    (Single.comp₂_inverseR _ ∙ comp₂_cong (frame F sx bx ax lx r) (id₂ _))
+    (Single.comp₂_inverseR _ ∙ comp₂_cong (frame F sy by0 ay ly r) (id₂ _))
+  exact family_comparison _ _ route.arrow
+    (Single.comp₂_unitL _ ∙ route.sourceSquare) (Single.comp₂_unitL _ ∙ route.targetSquare)
+
+private def onBoundary {u v : MAP P A} (b0 c0 : MAP P B)
+    (bu : (F ◦ u) =₁ b0) (bv : (F ◦ v) =₁ c0)
+    (r : MAP T P) (alpha : MorphismFamily (u ◦ r) (v ◦ r)) :
+    onCone F u v b0 c0 bu bv (boundary_cone r alpha) ≅ᶜ
+      boundary_cone r (onFamily F u v b0 c0 bu bv r alpha) :=
+  boundaryComparison r (retarget_family_comparison _ _
+    (Postcomposition.comparison F (boundaryImage r alpha)))
+
+def coneComparison (s : Cone (endpointMap A) (pair x y) T) :
+    onCone F x' y' b c ax ay (cone_change_right (pair_eq sx sy) s) ≅ᶜ
+      onCone F x y b c bx by0 s := by
+  calc
+    _ ≅ᶜ onCone F x' y' b c ax ay
+        (cone_change_right (pair_eq sx sy) (boundary_cone s.right (familyOfCone s))) := by
+      exact onComparison F x' y' b c ax ay
+        (cone_change_right_identification _ (cone_inverse (reencode s)))
+    _ ≅ᶜ onCone F x' y' b c ax ay
+        (boundary_cone s.right (retarget_family (familyOfCone s) (sx ▷ s.right) (sy ▷ s.right))) := by
+      exact onComparison F x' y' b c ax ay (Framing.boundary sx sy s.right (familyOfCone s))
+    _ ≅ᶜ boundary_cone s.right
+        (onFamily F x' y' b c ax ay s.right
+          (retarget_family (familyOfCone s) (sx ▷ s.right) (sy ▷ s.right))) := by
+      exact onBoundary F b c ax ay s.right _
+    _ ≅ᶜ _ := by
+      exact boundaryComparison s.right
+        (Family.Calculation.reverse (familyComparison F sx sy b c bx by0 ax ay lx ly s.right _))
+
+/-- The complete image has the same parameter and all paired matching data. -/
+def mapConeComparison :
+    cone_restrict (map F x' y' b c ax ay ◦ Changes.map sx sy) (universal (f := b) (g := c)) ≅ᶜ
+      cone_restrict (map F x y b c bx by0) (universal (f := b) (g := c)) := by
+  calc
+    _ ≅ᶜ onCone F x' y' b c ax ay (Changes.cone sx sy) := by
+      exact computation F x' y' b c ax ay (Changes.cone sx sy)
+    _ ≅ᶜ onCone F x y b c bx by0 (universal (f := x) (g := y)) := by
+      exact coneComparison F sx sy b c bx by0 ax ay lx ly _
+    _ ≅ᶜ _ := by exact cone_inverse (image F x y b c bx by0)
+
+def mapComparison : (map F x' y' b c ax ay ◦ Changes.map sx sy) =₁ map F x y b c bx by0 :=
+  pullback_reflect _ _ (mapConeComparison F sx sy b c bx by0 ax ay lx ly)
+
+def mapRecovery : ConeIdentificationEquality
+    (cone_action (universal (f := b) (g := c)) (mapComparison F sx sy b c bx by0 ax ay lx ly))
+    (cone_identification (mapConeComparison F sx sy b c bx by0 ax ay lx ly)) :=
+  PullbackRecovery.recovery_law
+
+end SCT.Morphism.HomAndSlices.EndpointFiber.Functoriality.InputChange
+
+namespace SCT.Morphism.HomAndSlices.EndpointFiber.Functoriality.OutputChange
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Product.UniversalProperty.Calculus SCT.Product.Pairing
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P A B T : CAT Γ} (F : MAP A B)
+  (x y : MAP P A) {b c b' c' : MAP P B}
+  (source : (F ◦ x) =₁ b) (target : (F ◦ y) =₁ c) (sx : b =₁ b') (sy : c =₁ c')
+
+private def frame {u : MAP P A} {v v' : MAP P B}
+    (before : (F ◦ u) =₁ v) (after : v =₁ v') (r : MAP T P) :
+    ((after ▷ r) ∙ restrict_triangle F u before r) =₂
+      restrict_triangle F u (after ∙ before) r := by
+  calc
+    _ =₂ ((after ▷ r) ∙ (before ▷ r)) ∙ (comp_assoc r u F) ⁻¹ := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+
+/-- Compose arbitrary output frames before realizing the native Hom map. -/
+def coneComparison (s : Cone (endpointMap A) (pair x y) T) :
+    cone_change_right (pair_eq sx sy) (onCone F x y b c source target s) ≅ᶜ
+      onCone F x y b' c' (sx ∙ source) (sy ∙ target) s := by
+  calc
+    _ ≅ᶜ boundary_cone s.right
+        (retarget_family (onFamily F x y b c source target s.right (familyOfCone s))
+          (sx ▷ s.right) (sy ▷ s.right)) := by
+      exact Framing.boundary sx sy s.right _
+    _ ≅ᶜ _ := by
+      apply cone_retarget_match_identification
+      exact comp₂_cong (id₂ _) (comp₂_cong
+        (pair_eq_cong
+          (comp₂_cong (frame F source sx s.right) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹)
+          (comp₂_cong (frame F target sy s.right) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹))
+        (id₂ _))
+
+def mapConeComparison :
+    cone_restrict (Changes.map sx sy ◦ map F x y b c source target)
+      (universal (f := b') (g := c')) ≅ᶜ
+    cone_restrict (map F x y b' c' (sx ∙ source) (sy ∙ target))
+      (universal (f := b') (g := c')) := by
+  calc
+    _ ≅ᶜ cone_restrict (map F x y b c source target)
+        (cone_restrict (Changes.map sx sy) (universal (f := b') (g := c'))) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (map F x y b c source target) (Changes.cone sx sy) := by
+      exact cone_identification_restrict_One _ (Changes.image sx sy)
+    _ ≅ᶜ cone_change_right (pair_eq sx sy)
+        (cone_restrict (map F x y b c source target) (universal (f := b) (g := c))) := by
+      exact cone_change_right_restrict _ _ _
+    _ ≅ᶜ cone_change_right (pair_eq sx sy)
+        (onCone F x y b c source target (universal (f := x) (g := y))) := by
+      exact cone_change_right_identification _ (image F x y b c source target)
+    _ ≅ᶜ onCone F x y b' c' (sx ∙ source) (sy ∙ target) (universal (f := x) (g := y)) := by
+      exact coneComparison F x y source target sx sy _
+    _ ≅ᶜ _ := by exact cone_inverse (image F x y b' c' (sx ∙ source) (sy ∙ target))
+
+def mapComparison : (Changes.map sx sy ◦ map F x y b c source target) =₁
+    map F x y b' c' (sx ∙ source) (sy ∙ target) :=
+  pullback_reflect _ _ (mapConeComparison F x y source target sx sy)
+
+def mapRecovery : ConeIdentificationEquality
+    (cone_action (universal (f := b') (g := c')) (mapComparison F x y source target sx sy))
+    (cone_identification (mapConeComparison F x y source target sx sy)) := PullbackRecovery.recovery_law
+
+end SCT.Morphism.HomAndSlices.EndpointFiber.Functoriality.OutputChange
+
+namespace SCT.Morphism.HomAndSlices.EndpointFiber.Functoriality
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P A B : CAT Γ}
+
+/-- Forgetting prescribed output frames preserves equivalence. -/
+def unframeIsEquiv (F : MAP A B) (x y : MAP P A) (x' y' : MAP P B)
+    (sx : (F ◦ x) =₁ x') (sy : (F ◦ y) =₁ y')
+    (given : IsEquiv (map F x y x' y' sx sy)) :
+    IsEquiv (map F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _)) := by
+  let c := onCone F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) (universal (f := x) (g := y))
+  have changed : IsPullback (cone_change_right (SCT.Product.UniversalProperty.Calculus.pair_eq sx sy) c) :=
+    isPullback_cone_identification (cone_inverse (retargetCone F x y x' y' sx sy _)) given
+  exact isPullback_cone_identification (cone_change_right_inverse _ c)
+    (RightArrowChange.isPullback (δ := (SCT.Product.UniversalProperty.Calculus.pair_eq sx sy) ⁻¹) (e := changed))
+
+/-- Equivalence of a Hom action is invariant under identification of its inputs. -/
+def inputIsEquiv (F : MAP A B) {x y x' y' : MAP P A}
+    (sx : x =₁ x') (sy : y =₁ y')
+    (given : IsEquiv (map F x' y' (F ◦ x') (F ◦ y') (id₂ _) (id₂ _))) :
+    IsEquiv (map F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _)) := by
+  let bx := id₂ (F ◦ x') ∙ (F ◁ sx)
+  let by0 := id₂ (F ◦ y') ∙ (F ◁ sy)
+  have framed := equiv_transport
+    (InputChange.mapComparison F sx sy (F ◦ x') (F ◦ y') bx by0 (id₂ _) (id₂ _) (id₂ _) (id₂ _))
+    (equiv_compose (Changes.map sx sy) _ (Changes.isEquiv sx sy) given)
+  exact unframeIsEquiv F x y (F ◦ x') (F ◦ y') bx by0 framed
+
+end SCT.Morphism.HomAndSlices.EndpointFiber.Functoriality

@@ -1,0 +1,314 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS04_InitialTerminalInterval.WalkingTriangle
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS01_CommutativeTriangles.DegenerateEdges.DegeneracyEvaluation
+
+/-!
+The edges of a degenerate triangle and their native endpoint images.
+Shape normalization and reflection turn the simplicial identities into
+comparisons with the universal arrow and native identity family.
+Source correspondence: records/normalization/mapping.json and correspondence/reference.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle.Unit
+open SCT SCT.Operations
+open SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ comp_unitL comp_unitR comp_assoc)
+open SCT.Ident.Coherence.Composition SCT.Ident.Specialization
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductRestriction
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.Currying
+open SCT.Morphism SCT.Morphism.Walking SCT.Triangle.Walking
+open SCT.Morphism.Family.Reflection
+open SCT.PointEvaluation.Identity SCT.PointEvaluation.ConstantRestriction
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+
+variable {Γ : Context}
+
+namespace UniversalEdges
+variable {Γ : Context} {C : CAT Γ}
+local notation "arrows" => Ar C
+local notation "evaluation" => funEval (C := «[1]») (D := C)
+
+/-- The universal arrow, with its native endpoint frames. -/
+def universal_arrow : MorphismFamily (ev₀ (C := C)) ev₁ where
+  arrow := id₁ arrows
+  source_frame := comp_unitR ev₀
+  target_frame := comp_unitR ev₁
+
+private def identity_evaluation :
+    (evaluation ◦ productMap (id₁ arrows) (id₁ «[1]»)) =₁ evaluation :=
+  comp_unitR evaluation ∙ (evaluation ◁ productMap_id arrows «[1]»)
+
+namespace Degeneracy
+variable {s : MAP («[2]» (Γ := Γ)) «[1]»}
+
+def triangle : MAP arrows (Fun «[2]» C) := funPre s
+
+/-- The edge of a degenerate triangle is represented by restriction along s ◦ d. -/
+def edge_image (d : MAP («[1]» (Γ := Γ)) «[2]») :
+    funUncurry (funPre d ◦ triangle (C := C) (s := s)) =₁
+      (evaluation ◦ productMap (id₁ arrows) (s ◦ d)) := by
+  calc
+    funUncurry (funPre d ◦ triangle)
+        =₁ funUncurry (triangle (C := C) (s := s)) ◦ product_restriction d := by
+      exact funPre_uncurry d triangle
+    _ =₁ (evaluation ◦ product_restriction s) ◦ product_restriction d := by
+      exact funPre_β s ▷ product_restriction d
+    _ =₁ evaluation ◦ (product_restriction s ◦ product_restriction d) := by
+      exact comp_assoc _ _ _
+    _ =₁ evaluation ◦ productMap (id₁ arrows) (s ◦ d) := by
+      exact evaluation ◁ restriction_compositor d s
+
+namespace IdentityEdge
+variable {d : MAP («[1]» (Γ := Γ)) «[2]»} {ε : (s ◦ d) =₁ id₁ «[1]»}
+local notation "edge" => funPre (D := C) d ◦ triangle (s := s)
+
+def diagram_image : funUncurry edge =₁ evaluation :=
+  identity_evaluation ∙
+    ((evaluation ◁ productMap_cong (id₂ (id₁ arrows)) ε) ∙ edge_image d)
+
+local notation "diagramImage" => diagram_image (C := C) (ε := ε)
+
+def comparison : edge =₁ id₁ arrows :=
+  ReflectedEndpoint.comparison (β := evaluate_id evaluation) (θ := diagramImage)
+
+local notation "edgeComparison" => comparison (C := C) (ε := ε)
+
+def image : evaluate_cong evaluation edgeComparison =₂
+    (evaluate_id evaluation) ⁻¹ ∙ diagramImage :=
+  ReflectedEndpoint.image (β := evaluate_id evaluation) (θ := diagramImage)
+
+def endpoint (x : MAP One («[1]» (Γ := Γ))) :
+    (AtPoint.represented_point (a := x) (id₁ arrows) evaluation (evaluate_id evaluation) ∙
+      (evAt x ◁ edgeComparison)) =₂ AtPoint.represented_point edge evaluation diagramImage :=
+  ReflectedEndpoint.endpoint (β := evaluate_id evaluation) (θ := diagramImage) x
+end IdentityEdge
+
+namespace ConstantEdge
+variable {d : MAP («[1]» (Γ := Γ)) «[2]»} {z : MAP One «[1]»} {ε : (s ◦ d) =₁ const z}
+local notation "edge" => funPre (D := C) d ◦ triangle (s := s)
+local notation "constantDiagram" => evAt (C := C) z ◦ pr₁ (D := «[1]»)
+local notation "identityArrow" => MorphismFamily.arrow (identity_family (evAt (C := C) z))
+local notation "identityImage" => funCurry_β constantDiagram
+
+def diagram_image : funUncurry edge =₁ constantDiagram :=
+  ConstantEvaluation.comparison ∙
+    ((evaluation ◁ productMap_cong (id₂ (id₁ arrows)) ε) ∙ edge_image d)
+
+local notation "diagramImage" => diagram_image (C := C) (ε := ε)
+
+def comparison : edge =₁ identityArrow :=
+  ReflectedEndpoint.comparison (β := identityImage) (θ := diagramImage)
+
+local notation "edgeComparison" => comparison (C := C) (ε := ε)
+
+def image : evaluate_cong evaluation edgeComparison =₂ identityImage ⁻¹ ∙ diagramImage :=
+  ReflectedEndpoint.image (β := identityImage) (θ := diagramImage)
+
+def endpoint (x : MAP One («[1]» (Γ := Γ))) :
+    (AtPoint.represented_point (a := x) identityArrow constantDiagram identityImage ∙
+      (evAt x ◁ edgeComparison)) =₂ AtPoint.represented_point edge constantDiagram diagramImage :=
+  ReflectedEndpoint.endpoint (β := identityImage) (θ := diagramImage) x
+end ConstantEdge
+end Degeneracy
+
+/- The six named faces specialize the common degeneracy constructions. -/
+namespace Source
+namespace D
+def edge_image (d : MAP («[1]» (Γ := Γ)) «[2]») := Degeneracy.edge_image (C := C) (s := s₀) d
+namespace IdentityEdge
+variable {d : MAP («[1]» (Γ := Γ)) «[2]»}
+variable {ε : (s₀ ◦ d) =₁ SCT.id₁ «[1]»}
+def diagram_image := Degeneracy.IdentityEdge.diagram_image (C := C) (s := s₀) (d := d) (ε := ε)
+def comparison := Degeneracy.IdentityEdge.comparison (C := C) (s := s₀) (d := d) (ε := ε)
+def image := Degeneracy.IdentityEdge.image (C := C) (s := s₀) (d := d) (ε := ε)
+def endpoint := Degeneracy.IdentityEdge.endpoint (C := C) (s := s₀) (d := d) (ε := ε)
+end IdentityEdge
+namespace ConstantEdge
+variable {d : MAP («[1]» (Γ := Γ)) «[2]»}
+variable {z : MAP One («[1]» (Γ := Γ))} {ε : (s₀ ◦ d) =₁ const z}
+def diagram_image := Degeneracy.ConstantEdge.diagram_image (C := C) (s := s₀) (d := d) (z := z) (ε := ε)
+def comparison := Degeneracy.ConstantEdge.comparison (C := C) (s := s₀) (d := d) (z := z) (ε := ε)
+def image := Degeneracy.ConstantEdge.image (C := C) (s := s₀) (d := d) (z := z) (ε := ε)
+def endpoint := Degeneracy.ConstantEdge.endpoint (C := C) (s := s₀) (d := d) (z := z) (ε := ε)
+end ConstantEdge
+end D
+namespace First
+def diagram_image := Degeneracy.ConstantEdge.diagram_image (C := C) (s := s₀) (d := d₂) (z := zero) (ε := s₀_d₂)
+def comparison := Degeneracy.ConstantEdge.comparison (C := C) (s := s₀) (d := d₂) (z := zero) (ε := s₀_d₂)
+def image := Degeneracy.ConstantEdge.image (C := C) (s := s₀) (d := d₂) (z := zero) (ε := s₀_d₂)
+def endpoint := Degeneracy.ConstantEdge.endpoint (C := C) (s := s₀) (d := d₂) (z := zero) (ε := s₀_d₂)
+end First
+namespace Second
+def diagram_image := Degeneracy.IdentityEdge.diagram_image (C := C) (s := s₀) (d := d₀) (ε := s₀_d₀)
+def comparison := Degeneracy.IdentityEdge.comparison (C := C) (s := s₀) (d := d₀) (ε := s₀_d₀)
+def image := Degeneracy.IdentityEdge.image (C := C) (s := s₀) (d := d₀) (ε := s₀_d₀)
+def endpoint := Degeneracy.IdentityEdge.endpoint (C := C) (s := s₀) (d := d₀) (ε := s₀_d₀)
+end Second
+namespace Long
+def diagram_image := Degeneracy.IdentityEdge.diagram_image (C := C) (s := s₀) (d := d₁) (ε := s₀_d₁)
+def comparison := Degeneracy.IdentityEdge.comparison (C := C) (s := s₀) (d := d₁) (ε := s₀_d₁)
+def image := Degeneracy.IdentityEdge.image (C := C) (s := s₀) (d := d₁) (ε := s₀_d₁)
+def endpoint := Degeneracy.IdentityEdge.endpoint (C := C) (s := s₀) (d := d₁) (ε := s₀_d₁)
+end Long
+end Source
+namespace Target
+namespace D
+def edge_image (d : MAP («[1]» (Γ := Γ)) «[2]») := Degeneracy.edge_image (C := C) (s := s₁) d
+namespace IdentityEdge
+variable {d : MAP («[1]» (Γ := Γ)) «[2]»}
+variable {ε : (s₁ ◦ d) =₁ SCT.id₁ «[1]»}
+def diagram_image := Degeneracy.IdentityEdge.diagram_image (C := C) (s := s₁) (d := d) (ε := ε)
+def comparison := Degeneracy.IdentityEdge.comparison (C := C) (s := s₁) (d := d) (ε := ε)
+def image := Degeneracy.IdentityEdge.image (C := C) (s := s₁) (d := d) (ε := ε)
+def endpoint := Degeneracy.IdentityEdge.endpoint (C := C) (s := s₁) (d := d) (ε := ε)
+end IdentityEdge
+namespace ConstantEdge
+variable {d : MAP («[1]» (Γ := Γ)) «[2]»}
+variable {z : MAP One («[1]» (Γ := Γ))} {ε : (s₁ ◦ d) =₁ const z}
+def diagram_image := Degeneracy.ConstantEdge.diagram_image (C := C) (s := s₁) (d := d) (z := z) (ε := ε)
+def comparison := Degeneracy.ConstantEdge.comparison (C := C) (s := s₁) (d := d) (z := z) (ε := ε)
+def image := Degeneracy.ConstantEdge.image (C := C) (s := s₁) (d := d) (z := z) (ε := ε)
+def endpoint := Degeneracy.ConstantEdge.endpoint (C := C) (s := s₁) (d := d) (z := z) (ε := ε)
+end ConstantEdge
+end D
+namespace First
+def diagram_image := Degeneracy.IdentityEdge.diagram_image (C := C) (s := s₁) (d := d₂) (ε := s₁_d₂)
+def comparison := Degeneracy.IdentityEdge.comparison (C := C) (s := s₁) (d := d₂) (ε := s₁_d₂)
+def image := Degeneracy.IdentityEdge.image (C := C) (s := s₁) (d := d₂) (ε := s₁_d₂)
+def endpoint := Degeneracy.IdentityEdge.endpoint (C := C) (s := s₁) (d := d₂) (ε := s₁_d₂)
+end First
+namespace Second
+def diagram_image := Degeneracy.ConstantEdge.diagram_image (C := C) (s := s₁) (d := d₀) (z := one) (ε := s₁_d₀)
+def comparison := Degeneracy.ConstantEdge.comparison (C := C) (s := s₁) (d := d₀) (z := one) (ε := s₁_d₀)
+def image := Degeneracy.ConstantEdge.image (C := C) (s := s₁) (d := d₀) (z := one) (ε := s₁_d₀)
+def endpoint := Degeneracy.ConstantEdge.endpoint (C := C) (s := s₁) (d := d₀) (z := one) (ε := s₁_d₀)
+end Second
+namespace Long
+def diagram_image := Degeneracy.IdentityEdge.diagram_image (C := C) (s := s₁) (d := d₁) (ε := s₁_d₁)
+def comparison := Degeneracy.IdentityEdge.comparison (C := C) (s := s₁) (d := d₁) (ε := s₁_d₁)
+def image := Degeneracy.IdentityEdge.image (C := C) (s := s₁) (d := d₁) (ε := s₁_d₁)
+def endpoint := Degeneracy.IdentityEdge.endpoint (C := C) (s := s₁) (d := d₁) (ε := s₁_d₁)
+end Long
+end Target
+end UniversalEdges
+namespace IdentityDegeneracyEndpoint
+variable {Γ : Context} {C : CAT Γ}
+  {s : MAP («[2]» (Γ := Γ)) «[1]»} {d : MAP («[1]» (Γ := Γ)) «[2]»}
+  {epsilon : (s ◦ d) =₁ id₁ «[1]»} {a : MAP One («[1]» (Γ := Γ))}
+
+local notation "edge" => funPre (D := C) d ◦ funPre s
+local notation "comparison" => UniversalEdges.Degeneracy.IdentityEdge.comparison (C := C) (ε := epsilon)
+local notation "diagramImage" => UniversalEdges.Degeneracy.IdentityEdge.diagram_image (C := C) (ε := epsilon)
+
+/-- The universal arrow's native endpoint frame agrees with the reflected diagram. -/
+def endpoint_image :
+    (comp_unitR (evAt (C := C) a) ∙ (evAt a ◁ comparison)) =₂
+      AtPoint.represented_point edge funEval diagramImage := by
+  calc
+    _ =₂ AtPoint.represented_point (id₁ (Ar C)) funEval (evaluate_id funEval) ∙
+        (evAt a ◁ comparison) := by
+      exact comp₂_cong ((PointEvaluationIdentity.identity_normalization (a := a)) ⁻¹) (id₂ _)
+    _ =₂ AtPoint.represented_point edge funEval diagramImage := by
+      exact UniversalEdges.Degeneracy.IdentityEdge.endpoint (ε := epsilon) a
+end IdentityDegeneracyEndpoint
+namespace ConstantDegeneracyEndpoint
+variable {Γ : Context} {C : CAT Γ}
+  {s : MAP («[2]» (Γ := Γ)) «[1]»} {d : MAP («[1]» (Γ := Γ)) «[2]»}
+  {z : MAP One («[1]» (Γ := Γ))} {epsilon : (s ◦ d) =₁ const z}
+
+local notation "edge" => funPre (D := C) d ◦ funPre s
+local notation "comparison" => UniversalEdges.Degeneracy.ConstantEdge.comparison (C := C) (ε := epsilon)
+local notation "diagramImage" => UniversalEdges.Degeneracy.ConstantEdge.diagram_image (C := C) (ε := epsilon)
+
+def prefix_path (a : MAP One («[1]» (Γ := Γ))) :
+    ((evAt (C := C) z ◦ pr₁) ◦ insert a) =₁ evAt z :=
+  SCT.Morphism.Family.constantFrame (evAt z) a
+
+/-- The native identity-family source frame is retained by reflection. -/
+def source_image :
+    ((identity_family (evAt (C := C) z)).source_frame ∙ (ev₀ ◁ comparison)) =₂
+      prefix_path zero ∙ AtPoint.represented_point edge (evAt z ◦ pr₁) diagramImage :=
+  ReflectedEndpoint.framed_endpoint zero (prefix_path zero)
+    (SCT.Morphism.Family.identityPresentation (evAt z)).source_image (id₂ _)
+
+/-- The same argument retains the native target frame. -/
+def target_image :
+    ((identity_family (evAt (C := C) z)).target_frame ∙ (ev₁ ◁ comparison)) =₂
+      prefix_path one ∙ AtPoint.represented_point edge (evAt z ◦ pr₁) diagramImage :=
+  ReflectedEndpoint.framed_endpoint one (prefix_path one)
+    (SCT.Morphism.Family.identityPresentation (evAt z)).target_image (id₂ _)
+end ConstantDegeneracyEndpoint
+namespace IdentityEdgePointEvaluation
+variable {Γ : Context} {C : CAT Γ}
+  {s : MAP («[2]» (Γ := Γ)) «[1]»} {d : MAP («[1]» (Γ := Γ)) «[2]»}
+  {epsilon : (s ◦ d) =₁ id₁ «[1]»} {a : MAP One («[1]» (Γ := Γ))}
+
+local notation "edge" => funPre (D := C) d ◦ funPre s
+local notation "edgeImage" => UniversalEdges.Degeneracy.edge_image (C := C) (s := s) d
+local notation "comparison" => UniversalEdges.Degeneracy.IdentityEdge.comparison (C := C) (ε := epsilon)
+local notation "diagramImage" => UniversalEdges.Degeneracy.IdentityEdge.diagram_image (C := C) (ε := epsilon)
+
+/-- Evaluate the degenerate edge by its simplicial identity. -/
+def shape_route : (evAt a ◦ edge) =₁ evAt a :=
+  ((SCT.PointEvaluation.ShapeNormalization.identity a C).changeShape epsilon).route edgeImage
+
+/-- The reflected edge comparison has exactly this endpoint route. -/
+def endpoint_shape :
+    (comp_unitR (evAt (C := C) a) ∙ (evAt a ◁ comparison)) =₂
+      shape_route (C := C) (epsilon := epsilon) (a := a) := by
+  apply ReflectedEndpoint.framed_endpoint (h := edge) (k := id₁ (Ar C))
+    (β := evaluate_id funEval) (θ := diagramImage) a (id₂ (evAt a))
+  · exact SCT.Morphism.Family.universalFrame_image a
+  · exact (SCT.PointEvaluation.ShapeNormalization.identity a C).changeShape_route_image epsilon edgeImage
+end IdentityEdgePointEvaluation
+
+namespace ConstantEdgePointEvaluation
+variable {Γ : Context} {C : CAT Γ}
+  {s : MAP («[2]» (Γ := Γ)) «[1]»} {d : MAP («[1]» (Γ := Γ)) «[2]»}
+  {z : MAP One («[1]» (Γ := Γ))} {epsilon : (s ◦ d) =₁ const z}
+
+local notation "edge" => funPre (D := C) d ◦ funPre s
+local notation "edgeImage" => UniversalEdges.Degeneracy.edge_image (C := C) (s := s) d
+local notation "comparison" => UniversalEdges.Degeneracy.ConstantEdge.comparison (C := C) (ε := epsilon)
+local notation "diagramImage" => UniversalEdges.Degeneracy.ConstantEdge.diagram_image (C := C) (ε := epsilon)
+
+namespace At
+variable {a : MAP One («[1]» (Γ := Γ))}
+
+/-- Evaluate the degenerate edge by its constant simplicial shape. -/
+def shape_route : (evAt a ◦ edge) =₁ evAt z :=
+  ((SCT.PointEvaluation.ShapeNormalization.constant a z C).changeShape epsilon).route edgeImage
+
+/-- Normalization commutes with evaluation, including the constant diagram frame. -/
+def diagram_shape :
+    (ConstantDegeneracyEndpoint.prefix_path (C := C) (z := z) a ∙
+      AtPoint.represented_point edge (evAt z ◦ pr₁) diagramImage) =₂
+      shape_route (C := C) (epsilon := epsilon) (a := a) :=
+  (SCT.PointEvaluation.ShapeNormalization.constant a z C).changeShape_route_image epsilon edgeImage
+end At
+
+/-- The source frame of the identity family is the evaluated simplicial route. -/
+def source_shape :
+    ((identity_family (evAt (C := C) z)).source_frame ∙ (ev₀ ◁ comparison)) =₂
+      At.shape_route (C := C) (epsilon := epsilon) (a := zero) := by
+  calc
+    _ =₂ ConstantDegeneracyEndpoint.prefix_path (C := C) (z := z) zero ∙
+        AtPoint.represented_point edge (evAt z ◦ pr₁) diagramImage := by
+      exact ConstantDegeneracyEndpoint.source_image
+    _ =₂ At.shape_route (C := C) (epsilon := epsilon) (a := zero) := by
+      exact At.diagram_shape
+
+/-- The target frame is retained by the same point-evaluation argument. -/
+def target_shape :
+    ((identity_family (evAt (C := C) z)).target_frame ∙ (ev₁ ◁ comparison)) =₂
+      At.shape_route (C := C) (epsilon := epsilon) (a := one) := by
+  calc
+    _ =₂ ConstantDegeneracyEndpoint.prefix_path (C := C) (z := z) one ∙
+        AtPoint.represented_point edge (evAt z ◦ pr₁) diagramImage := by
+      exact ConstantDegeneracyEndpoint.target_image
+    _ =₂ At.shape_route (C := C) (epsilon := epsilon) (a := one) := by
+      exact At.diagram_shape
+end ConstantEdgePointEvaluation
+end SCT.Triangle.Unit

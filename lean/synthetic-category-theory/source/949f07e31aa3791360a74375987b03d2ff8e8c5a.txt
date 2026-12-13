@@ -1,0 +1,98 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.Tautological
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.FunctorsPreserveComposites.CompositionRetargeting
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeTransport.ConeUniversality
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.ConstantEvaluation
+
+/-! Realization of fully framed families in the original Hom categories.
+The composition maps use the same fixed Segal composition as arrow families.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomComposition
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Terminal SCT.Terminal.Constructions
+open SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Ident.Triangle.Coherence
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Triangle SCT.Triangle.Segal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C P : CAT Γ} (x y : MAP One C)
+
+def cone (alpha : MorphismFamily (const (P := P) x) (const y)) :
+    Cone (endpointMap C) (pair x y) P :=
+  EndpointFiber.boundary_cone (terminate P) alpha
+
+def realize (alpha : MorphismFamily (const (P := P) x) (const y)) : MAP P (Hom C x y) :=
+  pullback_factor (cone x y alpha)
+
+def image (alpha : MorphismFamily (const (P := P) x) (const y)) :
+    cone_restrict (realize x y alpha) (EndpointFiber.universal (f := x) (g := y)) ≅ᶜ cone x y alpha :=
+  pullback_factor_β _
+
+def comparison {alpha beta : MorphismFamily (const (P := P) x) (const y)} (given : alpha ≅ₘ beta) :
+    realize x y alpha =₁ realize x y beta :=
+  pullback_factor_cong (EndpointFiber.boundaryComparison (terminate P) given)
+
+def tautological : MorphismFamily (const (P := Hom C x y) x) (const y) :=
+  retarget_family (EndpointFiber.family (f := x) (g := y))
+    (x ◁ terminal_identification _ _) (y ◁ terminal_identification _ _)
+
+private def normalizedCone :=
+  cone_change_legs (EndpointFiber.universal (f := x) (g := y))
+    (EndpointFiber.arrow (f := x) (g := y)) (terminate (Hom C x y)) (id₂ _) (terminal_identification _ _)
+
+private def normalization : EndpointFiber.universal (f := x) (g := y) ≅ᶜ normalizedCone x y :=
+  cone_change_legs_β _ _ _ _ _
+
+def tautologicalConeImage : EndpointFiber.universal (f := x) (g := y) ≅ᶜ
+    cone x y (tautological x y) := by
+  let familyImage : EndpointFiber.familyOfCone (normalizedCone x y) ≅ₘ
+      EndpointFiber.familyOfCone (cone x y (tautological x y)) :=
+    calc
+      _ ≅ₘ tautological x y := Family.Calculation.reverse (EndpointFiber.image (normalization x y)).comparison
+      _ ≅ₘ _ := Family.Calculation.reverse (EndpointFiber.boundaryImage _ _)
+  let normalizedImage : normalizedCone x y ≅ᶜ cone x y (tautological x y) :=
+    EndpointFiber.recover (id₂ _) ((FamilySquare.ofIdentification familyImage).adjust
+      ((postWhisker_id₂ x _) ⁻¹) ((postWhisker_id₂ y _) ⁻¹))
+  exact cone_compose normalizedImage (normalization x y)
+
+def tautologicalUniversal : IsPullback (cone x y (tautological x y)) :=
+  isPullback_cone_identification (tautologicalConeImage x y) (pullback_cone_isPullback _ _)
+
+def read (t : MAP P (Hom C x y)) : MorphismFamily (const (P := P) x) (const y) :=
+  retarget_family (restrict_family (tautological x y) t) (const_pre x t) (const_pre y t)
+
+def representation (t : MAP P (Hom C x y))
+    (alpha : MorphismFamily (const (P := P) x) (const y)) (given : read x y t ≅ₘ alpha) :
+    cone_restrict t (EndpointFiber.universal (f := x) (g := y)) ≅ᶜ cone x y alpha := by
+  let delta := terminal_identification (EndpointFiber.base (f := x) (g := y) ◦ t) (terminate P)
+  let original := EndpointFiber.family (f := x) (g := y)
+  let normal := FamilySquare.restrict (FamilySquare.retarget original
+    (x ◁ terminal_identification (EndpointFiber.base (f := x) (g := y)) (terminate (Hom C x y)))
+    (y ◁ terminal_identification (EndpointFiber.base (f := x) (g := y)) (terminate (Hom C x y)))) t
+  let square := FamilySquare.compose (FamilySquare.ofComparison given) normal
+  exact EndpointFiber.representedComparison t (terminate P) alpha delta
+    (square.adjust ((terminal_frame_restrict x _ t delta) ⁻¹)
+      ((terminal_frame_restrict y _ t delta) ⁻¹))
+
+def readImage (t : MAP P (Hom C x y)) :
+    cone_restrict t (EndpointFiber.universal (f := x) (g := y)) ≅ᶜ cone x y (read x y t) :=
+  representation x y t _ (Family.Calculation.refl _)
+
+def realizeRead (t : MAP P (Hom C x y)) : realize x y (read x y t) =₁ t :=
+  pullback_reflect _ _ (cone_compose (cone_inverse (readImage x y t)) (image x y _))
+
+def reflect (t : MAP P (Hom C x y))
+    (alpha : MorphismFamily (const (P := P) x) (const y)) (given : read x y t ≅ₘ alpha) :
+    t =₁ realize x y alpha :=
+  pullback_reflect _ _ (cone_compose (cone_inverse (image x y alpha)) (representation x y t alpha given))
+
+variable (z : MAP One C) (segal : IsEquiv (short_edges C))
+
+def postcompose (arrow : MorphismFamily y z) : MAP (Hom C x y) (Hom C x z) :=
+  realize x z (compose segal (tautological x y) (restrict_family arrow (terminate (Hom C x y))))
+
+def precompose (arrow : MorphismFamily x y) : MAP (Hom C y z) (Hom C x z) :=
+  realize x z (compose segal (restrict_family arrow (terminate (Hom C y z))) (tautological y z))
+end SCT.Morphism.HomComposition

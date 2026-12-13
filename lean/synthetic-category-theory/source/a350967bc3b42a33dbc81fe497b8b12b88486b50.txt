@@ -1,0 +1,177 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS01_Substitution.PresentedSubstitution
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS01_Substitution.PresentedComposition
+
+/-! # Substitution in the unitors
+
+Restricting the unit laws of internal composition along `r : Q → P` gives the unit laws over
+`Q`, up to substitution identifications obtained from presentations. The proofs use the
+identity square and the unit laws for pasting squares.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.UnitorSubstitution
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.FunctorCoherence
+open SCT.MappingAnima SCT.MappingAnima.Composition SCT.MappingAnima.RelativeEvaluation
+open SCT.MappingAnima.EvaluationRestriction SCT.MappingAnima.CompositionFrames
+open SCT.MappingAnima.CompositionLaws SCT.MappingAnima.CompositionSubstitution
+open SCT.MappingAnima.PresentedSubstitution
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Over.ChangeOfBase SCT.Over.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q A B : CAT Γ}
+
+/-- The substitution of the identity family, as an identification over `r`. -/
+abbrev identityChange (qAn : isAn Q) (r : MAP Q P) (C : CAT Γ) :=
+  normalizedRelative r (identityFamily (P := P) C) (CompositionSubstitution.identity qAn r C)
+
+/-- A presentation of the substitution of `id ∘ f`. -/
+def leftPresentation (qAn : isAn Q) (r : MAP Q P) (f : MAP P (Map A B)) :
+    Presentation r (compose (identityFamily B) f) (compose (identityFamily B) (f ◦ r)) :=
+  { before := comp_over (evaluated (identityFamily B)) (evaluated f)
+    after := comp_over (evaluated (identityFamily B)) (evaluated (f ◦ r))
+    beforeFrame := RelativeEvaluation.composition (identityFamily B) f
+    afterFrame := RelativeEvaluation.composition (identityFamily B) (f ◦ r)
+    square := paste r (changeParameter r A) (changeParameter r B) (changeParameter r B)
+      (evaluated (f ◦ r)) (evaluated (identityFamily B)) (evaluated f) (evaluated (identityFamily B))
+      (comparison f r) (identityChange qAn r B) }
+
+/-- A presentation of the substitution of `f ∘ id`. -/
+def rightPresentation (qAn : isAn Q) (r : MAP Q P) (f : MAP P (Map A B)) :
+    Presentation r (compose f (identityFamily A)) (compose (f ◦ r) (identityFamily A)) :=
+  { before := comp_over (evaluated f) (evaluated (identityFamily A))
+    after := comp_over (evaluated (f ◦ r)) (evaluated (identityFamily A))
+    beforeFrame := RelativeEvaluation.composition f (identityFamily A)
+    afterFrame := RelativeEvaluation.composition (f ◦ r) (identityFamily A)
+    square := paste r (changeParameter r A) (changeParameter r A) (changeParameter r B)
+      (evaluated (identityFamily A)) (evaluated (f ◦ r)) (evaluated (identityFamily A)) (evaluated f)
+      (identityChange qAn r A) (comparison f r) }
+
+/-- The presented square of `id ∘ f` is the evaluation square of `f`. -/
+def leftSquare (qAn : isAn Q) (r : MAP Q P) (f : MAP P (Map A B)) :=
+  square_equality_trans ((leftPresentation qAn r f).squareComparison qAn)
+    (square_equality_trans (comp_square_congL (identitySquare qAn r B) (familySquare r f))
+      (comp_square_unitL (familySquare r f)))
+
+/-- The presented square of `f ∘ id` is the evaluation square of `f`. -/
+def rightSquare (qAn : isAn Q) (r : MAP Q P) (f : MAP P (Map A B)) :=
+  square_equality_trans ((rightPresentation qAn r f).squareComparison qAn)
+    (square_equality_trans (comp_square_congR (familySquare r f) (identitySquare qAn r A))
+      (comp_square_unitR (familySquare r f)))
+
+/-- The left side of the pasted square is the evaluation of the left unit law. -/
+def leftSide (pAn : isAn P) (f : MAP P (Map A B)) :
+    ((comp_unitL (value f) ∙ ((RelativeEvaluation.identity P B).identification ▷ value f)) ∙
+      binary (identityFamily B) f) =₂ CompositionFrames.image (leftUnit pAn f) :=
+  (leftUnitEvaluation pAn f) ⁻¹ ∙
+    comp₂_assoc (comp_unitL (value f)) ((RelativeEvaluation.identity P B).identification ▷ value f) _
+
+/-- The right side of the pasted square is the evaluation of the right unit law. -/
+def rightSide (pAn : isAn P) (f : MAP P (Map A B)) :
+    ((comp_unitR (value f) ∙ (value f ◁ (RelativeEvaluation.identity P A).identification)) ∙
+      binary f (identityFamily A)) =₂ CompositionFrames.image (rightUnit pAn f) :=
+  (rightUnitEvaluation pAn f) ⁻¹ ∙
+    comp₂_assoc (comp_unitR (value f)) (value f ◁ (RelativeEvaluation.identity P A).identification) _
+
+/-- Restricting the left unit law along `r` gives the left unit law over `Q`, after the
+substitution. -/
+def leftNatural (pAn : isAn P) (qAn : isAn Q) (r : MAP Q P) (f : MAP P (Map A B)) :
+    (leftUnit pAn f ▷ r) =₂ (leftUnit qAn (f ◦ r) ∙ (leftPresentation qAn r f).substitute qAn) :=
+  reflectToFamilySquare qAn r (leftUnit pAn f) (leftUnit qAn (f ◦ r)) _
+    (replace_sides₂ (postWhisker (productMap r (id₁ B)) ◁ leftSide qAn (f ◦ r))
+      (preWhisker (productMap r (id₁ A)) ◁ leftSide pAn f)
+      (square_equality_cell (leftSquare qAn r f)))
+
+/-- Restricting the right unit law along `r` gives the right unit law over `Q`, after
+the substitution. -/
+def rightNatural (pAn : isAn P) (qAn : isAn Q) (r : MAP Q P) (f : MAP P (Map A B)) :
+    (rightUnit pAn f ▷ r) =₂ (rightUnit qAn (f ◦ r) ∙ (rightPresentation qAn r f).substitute qAn) :=
+  reflectToFamilySquare qAn r (rightUnit pAn f) (rightUnit qAn (f ◦ r)) _
+    (replace_sides₂ (postWhisker (productMap r (id₁ B)) ◁ rightSide qAn (f ◦ r))
+      (preWhisker (productMap r (id₁ A)) ◁ rightSide pAn f)
+      (square_equality_cell (rightSquare qAn r f)))
+end SCT.MappingAnima.UnitorSubstitution
+
+/-! ## The substitutions are iterated
+
+The substitution identifications of `id ∘ f` and `f ∘ id` are the substitution of the
+identity family followed by the binary substitution. -/
+namespace SCT.MappingAnima.UnitorSubstitution
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.MappingAnima SCT.MappingAnima.Composition SCT.MappingAnima.RelativeEvaluation
+open SCT.MappingAnima.EvaluationRestriction SCT.MappingAnima.CompositionFrames
+open SCT.MappingAnima.CompositionLaws SCT.MappingAnima.CompositionSubstitution
+open SCT.MappingAnima.PresentedSubstitution
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Over.ChangeOfBase SCT.Over.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q A B : CAT Γ}
+
+/-- The substitution of `id ∘ f` is the iterated substitution. -/
+def leftRecursive (qAn : isAn Q) (r : MAP Q P) (f : MAP P (Map A B)) :
+    (composeAction (CompositionSubstitution.identity qAn r B) (id₂ (f ◦ r)) ∙
+      CompositionSubstitution.composition qAn r (identityFamily B) f) =₂ (leftPresentation qAn r f).substitute qAn := by
+  let child := CompositionSubstitution.identity qAn r B
+  let change := CompositionSubstitution.composition qAn r (identityFamily B) f
+  let candidate := composeAction child (id₂ (f ◦ r)) ∙ change
+  let pasted := square_equality_trans (Presentation.compositeFamilySquare qAn r (identityFamily B) f)
+    (comp_square_congL (Transport.sourceComparison (familySquare r (identityFamily B))
+      (CompositionFrames.image child)) (familySquare r f))
+  have sourceFrame : pasted.source_identification =₂
+      (binary (identityFamily B) (f ◦ r) ∙ CompositionFrames.image candidate) := by
+    calc
+      _ =₂ ((CompositionFrames.image child ▷ value (f ◦ r)) ∙ binary (identityFamily B ◦ r) (f ◦ r)) ∙
+          CompositionFrames.image change := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (binary (identityFamily B) (f ◦ r) ∙ CompositionFrames.image (composeAction child (id₂ (f ◦ r)))) ∙
+          CompositionFrames.image change := by exact comp₂_cong (((outerAction child (f ◦ r)) ⁻¹)) (id₂ _)
+      _ =₂ binary (identityFamily B) (f ◦ r) ∙
+          (CompositionFrames.image (composeAction child (id₂ (f ◦ r))) ∙ CompositionFrames.image change) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ _ := by exact comp₂_cong (id₂ _) ((actionComposition _ _) ⁻¹)
+  have targetFrame : pasted.target_identification =₂ binary (identityFamily B) f :=
+    Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)
+  exact (leftPresentation qAn r f).recovers qAn candidate
+    (square_equality_cell (Transport.adjust pasted _ _ sourceFrame targetFrame))
+
+/-- The substitution of `f ∘ id` is the iterated substitution. -/
+def rightRecursive (qAn : isAn Q) (r : MAP Q P) (f : MAP P (Map A B)) :
+    (composeAction (id₂ (f ◦ r)) (CompositionSubstitution.identity qAn r A) ∙
+      CompositionSubstitution.composition qAn r f (identityFamily A)) =₂ (rightPresentation qAn r f).substitute qAn := by
+  let child := CompositionSubstitution.identity qAn r A
+  let change := CompositionSubstitution.composition qAn r f (identityFamily A)
+  let candidate := composeAction (id₂ (f ◦ r)) child ∙ change
+  let pasted := square_equality_trans (Presentation.compositeFamilySquare qAn r f (identityFamily A))
+    (comp_square_congR (familySquare r f) (Transport.sourceComparison (familySquare r (identityFamily A))
+      (CompositionFrames.image child)))
+  have sourceFrame : pasted.source_identification =₂
+      (binary (f ◦ r) (identityFamily A) ∙ CompositionFrames.image candidate) := by
+    calc
+      _ =₂ ((value (f ◦ r) ◁ CompositionFrames.image child) ∙ binary (f ◦ r) (identityFamily A ◦ r)) ∙
+          CompositionFrames.image change := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (binary (f ◦ r) (identityFamily A) ∙ CompositionFrames.image (composeAction (id₂ (f ◦ r)) child)) ∙
+          CompositionFrames.image change := by exact comp₂_cong ((innerAction (f ◦ r) child) ⁻¹) (id₂ _)
+      _ =₂ binary (f ◦ r) (identityFamily A) ∙
+          (CompositionFrames.image (composeAction (id₂ (f ◦ r)) child) ∙ CompositionFrames.image change) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ _ := by exact comp₂_cong (id₂ _) ((actionComposition _ _) ⁻¹)
+  have targetFrame : pasted.target_identification =₂ binary f (identityFamily A) :=
+    Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)
+  exact (rightPresentation qAn r f).recovers qAn candidate
+    (square_equality_cell (Transport.adjust pasted _ _ sourceFrame targetFrame))
+
+/-- Restricting the left unit law, with the iterated substitution. -/
+def leftNaturalRecursive (pAn : isAn P) (qAn : isAn Q) (r : MAP Q P) (f : MAP P (Map A B)) :
+    (leftUnit pAn f ▷ r) =₂ (leftUnit qAn (f ◦ r) ∙
+      (composeAction (CompositionSubstitution.identity qAn r B) (id₂ (f ◦ r)) ∙
+        CompositionSubstitution.composition qAn r (identityFamily B) f)) :=
+  comp₂_cong (id₂ _) ((leftRecursive qAn r f) ⁻¹) ∙ leftNatural pAn qAn r f
+
+/-- Restricting the right unit law, with the iterated substitution. -/
+def rightNaturalRecursive (pAn : isAn P) (qAn : isAn Q) (r : MAP Q P) (f : MAP P (Map A B)) :
+    (rightUnit pAn f ▷ r) =₂ (rightUnit qAn (f ◦ r) ∙
+      (composeAction (id₂ (f ◦ r)) (CompositionSubstitution.identity qAn r A) ∙
+        CompositionSubstitution.composition qAn r f (identityFamily A))) :=
+  comp₂_cong (id₂ _) ((rightRecursive qAn r f) ⁻¹) ∙ rightNatural pAn qAn r f
+end SCT.MappingAnima.UnitorSubstitution

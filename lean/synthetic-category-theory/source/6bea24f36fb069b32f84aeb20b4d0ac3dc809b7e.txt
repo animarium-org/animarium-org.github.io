@@ -1,0 +1,80 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.PullbackSquares.PullbackSquares
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.WhiskeringEquivalence
+import SCT.Tactics.IdentificationNormalization
+
+/-! # The legs of a reflected identification
+
+For a pullback square `s` and functors `h, k : T → S`, `UniversalCone.reflect`
+turns an identification `h^*(s) = k^*(s)` into `h = k`. Whiskering the result
+with either leg of `s` gives back the corresponding leg of the given
+identification. The comparison with the chosen pullback sends the reflected
+identification to the one recovered there, and each leg is transported along its
+projection comparison.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pullback.Squares.UniversalCone
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.FunctorCoherence SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Tactics.IdentificationNormalization
+
+variable {Γ : Context}
+
+/-- Transport the canonical projection image along the triangle `β : pr ∘ c = leg`. -/
+private def recoverProjection {S K D T : CAT Γ} (c : MAP S K) (pr : MAP K D) {leg : MAP S D}
+    (β : (pr ◦ c) =₁ leg) {h k : MAP T S} (γ : h =₁ k) (φ : (leg ◦ h) =₁ (leg ◦ k))
+    (whiskered : (pr ◁ (c ◁ γ)) =₂
+      (comp_assoc k c pr ∙ ((β ▷ k) ⁻¹ ∙ (φ ∙ ((β ▷ h) ∙ (comp_assoc h c pr) ⁻¹))))) :
+    (leg ◁ γ) =₂ φ := by
+  let image := comp_assoc k c pr ∙ ((β ▷ k) ⁻¹ ∙ (φ ∙ ((β ▷ h) ∙ (comp_assoc h c pr) ⁻¹)))
+  have associated := Single.postWhisker_comp γ c pr
+  have exchanged := interchange β γ
+  calc
+    (leg ◁ γ) =₂ ((leg ◁ γ) ∙ (β ▷ h)) ∙ (β ▷ h) ⁻¹ := (comp_inv_right _ _) ⁻¹
+    _ =₂ ((β ▷ k) ∙ ((pr ◦ c) ◁ γ)) ∙ (β ▷ h) ⁻¹ := comp₂_cong (exchanged ⁻¹) (id₂ _)
+    _ =₂ ((β ▷ k) ∙ ((comp_assoc k c pr) ⁻¹ ∙
+          (comp_assoc k c pr ∙ ((pr ◦ c) ◁ γ)))) ∙ (β ▷ h) ⁻¹ :=
+      comp₂_cong (comp₂_cong (id₂ _) ((inv_comp_left _ _) ⁻¹)) (id₂ _)
+    _ =₂ ((β ▷ k) ∙ ((comp_assoc k c pr) ⁻¹ ∙ (image ∙ comp_assoc h c pr))) ∙ (β ▷ h) ⁻¹ :=
+      comp₂_cong (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong whiskered (id₂ _) ∙ associated))) (id₂ _)
+    _ =₂ φ := by
+      dsimp only [image]
+      normalize_ident
+
+variable {C D E S T : CAT Γ} {f : MAP C E} {g : MAP D E} {s : Cone f g S}
+
+/-- The given identification, moved to the chosen pullback. -/
+private def canonicalComparison (h k : MAP T S) (Φ : ConeIdentification₁ (cone_restrict h s) (cone_restrict k s)) :=
+  let c := pullback_factor s
+  let β := pullback_factor_β s
+  cone_compose (cone_restrict_assoc k c (pullback_cone f g))
+    (cone_compose (cone_inverse (cone_identification_restrict_One k β))
+      (cone_compose Φ (cone_restrict_image h β)))
+
+/-- The comparison sends the reflected identification to the recovered one. -/
+private def comparisonImage (e : IsPullback s) (h k : MAP T S)
+    (Φ : ConeIdentification₁ (cone_restrict h s) (cone_restrict k s)) :
+    (pullback_factor s ◁ reflect (e := e) h k Φ) =₂
+      pullback_reflect (pullback_factor s ◦ h) (pullback_factor s ◦ k) (canonicalComparison h k Φ) :=
+  equiv_reflect_image e _
+
+/-- The left projection of the reflected identification is the given left leg. -/
+def reflectLeft (e : IsPullback s) (h k : MAP T S)
+    (Φ : ConeIdentification₁ (cone_restrict h s) (cone_restrict k s)) :
+    (s.left ◁ reflect (e := e) h k Φ) =₂ Φ.left := by
+  let Ψ := canonicalComparison h k Φ
+  have recovered := PullbackRecovery.left_image (Φ := cone_identification Ψ)
+  exact recoverProjection (pullback_factor s) pullback₁ (pullback_factor_β s).left
+    (reflect (e := e) h k Φ) Φ.left (recovered ∙ (postWhisker pullback₁ ◁ comparisonImage e h k Φ))
+
+/-- The right projection of the reflected identification is the given right leg. -/
+def reflectRight (e : IsPullback s) (h k : MAP T S)
+    (Φ : ConeIdentification₁ (cone_restrict h s) (cone_restrict k s)) :
+    (s.right ◁ reflect (e := e) h k Φ) =₂ Φ.right := by
+  let Ψ := canonicalComparison h k Φ
+  have recovered := PullbackRecovery.right_image (Φ := cone_identification Ψ)
+  exact recoverProjection (pullback_factor s) pullback₂ (pullback_factor_β s).right
+    (reflect (e := e) h k Φ) Φ.right (recovered ∙ (postWhisker pullback₂ ◁ comparisonImage e h k Φ))
+
+end SCT.Pullback.Squares.UniversalCone

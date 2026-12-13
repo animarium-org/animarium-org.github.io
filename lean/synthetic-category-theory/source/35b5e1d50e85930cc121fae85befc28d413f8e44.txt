@@ -1,0 +1,105 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedPasting
+
+/-! # Cones as squares
+
+A cone over `f, g` is also a square from its left leg to `g`, in the sense of
+the squares of Section 1.9. An identification `c ≅ h^*(d)` makes the square of
+`c` the composite of the square of `d` with a square from `c.left` to `d.left`.
+A second part compares the readings of a cone along a map of cospans for
+identified cells.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.SquareImages
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Over.Square
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Ident.FunctorCoherence
+open SCT.Ident.Coherence.Boundaries SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B Z P Q : CAT Γ} {f : MAP A Z} {g : MAP B Z}
+
+/-- The square of a cone, from its left leg to `g`. -/
+def square (c : Cone f g P) : Square c.left g :=
+  ⟨c.right, f, c.match ⁻¹⟩
+
+/-- Restricting the square along `j` gives the square of the restricted cone. -/
+def restrictedCell (c : Cone f g Q) (j : MAP P Q) :
+    Parameters.cell (square c) j =₂ (cone_restrict j c).match ⁻¹ := by
+  let a := comp_assoc j c.left f
+  let b := comp_assoc j c.right g
+  let m := c.match ▷ j
+  calc
+    _ =₂ a ∙ (m ⁻¹ ∙ b ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker_inverse c.match j) (id₂ _))
+    _ =₂ (a ∙ m ⁻¹) ∙ b ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (m ∙ a ⁻¹) ⁻¹ ∙ b ⁻¹ := by
+      exact comp₂_cong ((comp₂_cong (inverse_inverse a) (id₂ _) ∙ inverse_composite m (a ⁻¹)) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact (inverse_composite _ _) ⁻¹
+
+variable (c : Cone f g P) (d : Cone f g Q) (j : MAP P Q)
+  (image : c ≅ᶜ cone_restrict j d)
+
+/-- The square from `c.left` to `d.left` with top `j` and bottom the identity. -/
+def leftSquare : Square c.left d.left :=
+  ⟨j, id₁ A, (image.left ∙ comp_unitL c.left) ⁻¹⟩
+
+/-- The square of `c` is the square of `d` composed with `leftSquare`. -/
+def comparison : SquareEquality (comp_square (square d) (leftSquare c d j image)) (square c) := by
+  let l := image.left
+  let r := image.right
+  let u := comp_unitL c.left
+  let t := Parameters.cell (square d) j
+  have normalize : ((comp_unitR f ▷ c.left) ∙
+      (comp_square (square d) (leftSquare c d j image)).cell) =₂ ((f ◁ l) ⁻¹ ∙ t) := by
+    calc
+      _ =₂ ((f ◁ u) ∙ comp_assoc c.left (id₁ A) f) ∙
+          ((comp_assoc c.left (id₁ A) f) ⁻¹ ∙ ((f ◁ (l ∙ u) ⁻¹) ∙ t)) := by
+        exact comp₂_cong (Whiskered.triangle c.left f) (id₂ _)
+      _ =₂ (f ◁ u) ∙ ((f ◁ (l ∙ u) ⁻¹) ∙ t) := by
+        exact comp₂_cong (id₂ _) (comp_inv_left _ _) ∙ comp₂_assoc _ _ _
+      _ =₂ (f ◁ u) ∙ (((f ◁ u) ⁻¹ ∙ (f ◁ l) ⁻¹) ∙ t) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong
+          (comp₂_cong (postWhisker_inverse f u) (postWhisker_inverse f l) ∙
+            (postWhisker_comp₂ f _ _ ∙ (postWhisker f ◁ inverse_composite l u))) (id₂ _))
+      _ =₂ _ := by exact comp_inv_left _ _ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+  refine ⟨r ⁻¹, comp_unitR f, ?_⟩
+  calc
+    _ =₂ (f ◁ l) ⁻¹ ∙ t := by exact normalize
+    _ =₂ (f ◁ l) ⁻¹ ∙ (cone_restrict j d).match ⁻¹ := by
+      exact comp₂_cong (id₂ _) (restrictedCell d j)
+    _ =₂ ((cone_restrict j d).match ∙ (f ◁ l)) ⁻¹ := by exact (inverse_composite _ _) ⁻¹
+    _ =₂ ((g ◁ r) ∙ c.match) ⁻¹ := by exact inv₂ ◁ image.compatible
+    _ =₂ c.match ⁻¹ ∙ (g ◁ r) ⁻¹ := by exact inverse_composite _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((postWhisker_inverse g r) ⁻¹)
+
+end SCT.Cone.SquareImages
+
+/-! ## Reading cones along identified cells -/
+namespace SCT.Cone.Projected.Frames
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Coherence.Boundaries SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B Z A' B' Z' T : CAT Γ}
+  (F : MAP A Z) (G : MAP B Z) (H : MAP A' Z') (K : MAP B' Z')
+  (p : MAP A A') (q : MAP B B') (π : MAP Z Z')
+  {β β' : (π ◦ F) =₁ (H ◦ p)} {γ γ' : (π ◦ G) =₁ (K ◦ q)}
+
+/-- Reading a cone along identified cells gives identified cones. -/
+def comparison (left : β =₂ β') (right : γ =₂ γ') (c : Cone F G T) :
+    read F G H K p q π β γ c ≅ᶜ read F G H K p q π β' γ' c := by
+  have l : leftNormal F H p π β c.left =₂ leftNormal F H p π β' c.left :=
+    comp₂_cong (id₂ _) (comp₂_cong (preWhisker c.left ◁ left) (id₂ _))
+  have r : rightNormal G K q π γ c.right =₂ rightNormal G K q π γ' c.right :=
+    comp₂_cong (id₂ _) (comp₂_cong (preWhisker c.right ◁ right) (id₂ _))
+  exact cone_retarget_match_identification _ _
+    (comp₂_cong r (comp₂_cong (id₂ _) (inv₂ ◁ l)))
+
+/-- The projected operation for `β⁻¹, γ⁻¹` is reading along `β, γ`: square cells
+and readings have opposite orientations. -/
+def operationImage (β : (π ◦ F) =₁ (H ◦ p)) (γ : (π ◦ G) =₁ (K ◦ q)) (c : Cone F G T) :
+    (operation F G H K p q π (β ⁻¹) (γ ⁻¹)).act c ≅ᶜ read F G H K p q π β γ c :=
+  comparison F G H K p q π (inverse_inverse β) (inverse_inverse γ) c
+
+end SCT.Cone.Projected.Frames

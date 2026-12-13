@@ -1,0 +1,100 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativeMappingPullbacks.RelativeMappingPostEvaluation
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.RelativeMappingOperations.RelativeMappingOperations
+
+/-! # Two descriptions of postcomposition
+
+Postcomposition `Map_S(E, X) → Map_S(E, Y)` with `a` is defined by currying
+(`RelativeMapping.post`); it is also the map of fibers induced by `a_*`
+(`nativePost`). This file shows that the two agree.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping.Pullbacks
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.FunctorCategory.Evaluation SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S P : CAT Γ} (E : CategoryOverBase S)
+  {X Y : CategoryOverBase S} (a : FunctorOverBase X Y)
+  (s : Cone (mapPost (C := E.category) X.map) (MappingAnima.Points.name E.map) P)
+
+/-- Postcomposing the left leg of a cone for `Map_S(E, X)` with `a`. -/
+def postCone : Cone (mapPost Y.map) (MappingAnima.Points.name E.map) P :=
+  ⟨mapPost a.functor ◦ s.left, s.right,
+    s.match ∙ restrict_triangle (mapPost Y.map) (mapPost a.functor) (mappingFunctor E a).cell s.left⟩
+
+/-- The family of the postcomposed cone is `a` after the family of the cone. -/
+def postConeEvaluation : IdentificationOver (A := One)
+    (coneFamily E Y (postCone E a s)) (comp_over a (coneFamily E X s)) := by
+  let source := E.map ◁ sourceProjection (C := E.category) s.right
+  let named := (namedLeg E).frame s.right
+  let matching := evaluate_eq mapEval s.match
+  let oldFrame := mapPost_uncurry X.map s.left
+  let newFrame := mapPost_uncurry Y.map (mapPost a.functor ◦ s.left)
+  let comparison := Y.map ◁ mapPost_uncurry a.functor s.left
+  let triangle := restrict_triangle Y.map a.functor a.cell (uncurry s.left)
+  let nativeTriangle := restrict_triangle (mapPost Y.map) (mapPost a.functor)
+    (mappingFunctor E a).cell s.left
+  have triangleImage : evaluate_eq mapEval nativeTriangle =₂
+      (oldFrame ⁻¹ ∙ (triangle ∙ (comparison ∙ newFrame))) :=
+    comp₂_cong (id₂ _) (restrictedTriangleEvaluation E a s.left) ∙ (inv_comp_left _ _) ⁻¹
+  refine ⟨mapPost_uncurry a.functor s.left, compatible_to_over ?_⟩
+  refine (show (coneFamily E Y (postCone E a s)).cell =₂
+    ((comp_over a (coneFamily E X s)).cell ∙ comparison) from ?_) ⁻¹
+  calc
+    _ =₂ source ∙ (named ∙ ((matching ∙ evaluate_eq mapEval nativeTriangle) ∙ newFrame ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (comp₂_cong (evaluate_eq_composition mapEval _ _) (id₂ _)))
+    _ =₂ source ∙ (named ∙ ((matching ∙ (oldFrame ⁻¹ ∙ (triangle ∙ (comparison ∙ newFrame)))) ∙ newFrame ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (comp₂_cong (id₂ _) triangleImage) (id₂ _)))
+    _ =₂ source ∙ (named ∙ (matching ∙ (oldFrame ⁻¹ ∙ (triangle ∙ ((comparison ∙ newFrame) ∙ newFrame ⁻¹))))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _))
+    _ =₂ source ∙ (named ∙ (matching ∙ (oldFrame ⁻¹ ∙ (triangle ∙ comparison)))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp_inv_right _ _)))))
+    _ =₂ source ∙ (named ∙ ((matching ∙ oldFrame ⁻¹) ∙ (triangle ∙ comparison))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹))
+    _ =₂ source ∙ ((named ∙ (matching ∙ oldFrame ⁻¹)) ∙ (triangle ∙ comparison)) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (source ∙ (named ∙ (matching ∙ oldFrame ⁻¹))) ∙ (triangle ∙ comparison) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+/-- The map of fibers induced by `a_*` evaluates to composition with `a`. -/
+def nativePostEvaluation : IdentificationOver (A := One)
+    (RelativeMapping.evaluate E Y (nativePost E a))
+    (comp_over a (universalFamily E X)) := by
+  let sourceCone := (fiber E X).cone
+  let image := BaseChange.Cartesian.squareImage (fiber E X) (fiber E Y) (mappingFunctor E a)
+  let matchingImage := SCT.Cone.Transport.cone_retarget_match_identification
+    (SCT.Cone.Composite.cone (mapPost a.functor) (mapPost Y.map)
+      (BaseChange.Cartesian.rectangle (fiber E X) (mappingFunctor E a)))
+    (postCone E a sourceCone).match
+    (BaseChange.Cartesian.rectangleMatching (fiber E X) (mappingFunctor E a))
+  let first := coneFamilyCompare E Y image
+  let second := coneFamilyCompare E Y matchingImage
+  let third := postConeEvaluation E a sourceCone
+  let identityFrame := coneFamilyCompare E X (cone_restrict_id sourceCone)
+  exact comp_identification_over (identityFrame.symm.postcompose a)
+    (comp_identification_over third (comp_identification_over second first))
+
+/-- The two postcomposition maps evaluate to families identified over `S`. -/
+def nativePostComparison : IdentificationOver (A := One)
+    (RelativeMapping.evaluate E Y (nativePost E a)) (RelativeMapping.evaluate E Y (post a E)) :=
+  comp_identification_over (postBeta a E).symm (nativePostEvaluation E a)
+
+/-- The map of fibers induced by `a_*` is postcomposition with `a`. -/
+def nativePostAgreement : nativePost E a =₁ post a E :=
+  Families.reflect (anima E X) (nativePostComparison E a)
+
+/-- The identification acts on the pullback cone as the reflected cone identification. -/
+def nativePostAgreementImage :
+    ConeIdentificationEquality
+      (cone_action (SCT.Pullback.pullback_cone _ _) (nativePostAgreement E a))
+      (Families.reflectCone (anima E X) (nativePostComparison E a)) :=
+  Families.recovery (anima E X) (nativePostComparison E a)
+
+end SCT.Over.RelativeMapping.Pullbacks

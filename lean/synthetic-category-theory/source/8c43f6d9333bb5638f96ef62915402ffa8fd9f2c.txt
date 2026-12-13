@@ -1,0 +1,98 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS04_SliceCriterion.SliceTargetFamily
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS04_DirectedCriteria.DirectedMorphismPredicates
+
+/-! The literal family map in the slice square on the native source fiber.
+Its image in the ambient square includes the pasted matching, and its
+universality as a cone on the three Hom families detects the square.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.SliceFamilyAction
+open SCT SCT.Operations SCT.Fibration SCT.DirectedPullback SCT.Morphism SCT.Morphism.Family
+open SCT.Morphism.Family.Operations SCT.Morphism.HomAndSlices SCT.Over SCT.Over.BaseChange
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Terminal SCT.Terminal.Constructions
+open SCT.Equivalence SCT.Ident.Coherence SCT.Triangle SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P A B : CAT Γ} (F : MAP A B) {x y : MAP One A}
+  (alpha : MorphismFamily x y) (z : MAP P A) (segalA : IsEquiv (short_edges A)) (segalB : IsEquiv (short_edges B))
+local notation "j" => SliceComparison.comparison F segalA segalB alpha
+local notation "source" => canonical z (CategoryOverBase.category_over (Slice A x) (slice_projection x))
+local notation "target" => canonical z (SliceComparison.target F segalB alpha)
+local notation "native" => ArrowFibers.sliceFamilyFiber alpha z
+local notation "sourceFactor" => pullback_factor native
+local notation "family" => SliceComparison.familyMap F segalB alpha z segalA
+local notation "actual" => family ◦ sourceFactor
+local notation "ambient" => pullback_cone (SliceComparison.map F y)
+  (SliceComparison.Postcompose.map segalB (Postcomposition.map F alpha))
+
+/-- The arrow-Hom representative first passes through the *actual* external
+base change of the comparison over A. -/
+def cone := cone_restrict actual (SliceTargetFamily.square F alpha segalB z)
+
+/-- Map back to the full slice matching, at the input represented by the native Hom. -/
+def ambientImage : cone_restrict ((target).cone.left ◦ actual) ambient ≅ᶜ
+    cone_restrict (native).left (SliceComparison.square F segalA segalB alpha) := by
+  let lifted := Cartesian.squareImage source target j
+  have original : ((target).cone.left ◦ actual) =₁ ((j).functor ◦ (native).left) := by
+    calc
+      _ =₁ ((target).cone.left ◦ family) ◦ sourceFactor := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ ((j).functor ◦ (source).cone.left) ◦ sourceFactor := by exact lifted.left ▷ _
+      _ =₁ (j).functor ◦ ((source).cone.left ◦ sourceFactor) := by exact comp_assoc _ _ _
+      _ =₁ _ := by exact (j).functor ◁ (pullback_factor_β native).left
+  calc
+    _ ≅ᶜ cone_restrict ((j).functor ◦ (native).left) ambient := by exact cone_action_One _ original
+    _ ≅ᶜ cone_restrict (native).left (cone_restrict (j).functor ambient) := by exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ _ := by exact cone_identification_restrict_One _ (SliceComparison.image F segalA segalB alpha)
+
+/-- The literal parameter of the same cone is recovered by the base leg of
+the cartesian image. -/
+def parameterImage : ((target).cone.right ◦ actual) =₁ (native).right := by
+  calc
+    _ =₁ ((target).cone.right ◦ family) ◦ sourceFactor := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (source).cone.right ◦ sourceFactor := by exact (Cartesian.squareImage source target j).right ▷ _
+    _ =₁ _ := by exact (pullback_factor_β native).right
+
+variable (domain : IsPullback (ArrowFibers.sliceFamilyFiber alpha z))
+
+def universalOfFamilyMap (e : IsEquiv family) : IsPullback (cone F alpha z segalA segalB) :=
+  restrictIsPullback _ _ (SliceTargetFamily.universal F alpha segalB z)
+    (equiv_compose _ _ domain e)
+
+def familyMapOfUniversal (e : IsPullback (cone F alpha z segalA segalB)) : IsEquiv family := by
+  apply equiv_cancel_right _ _ domain
+  apply equiv_cancel_left _ _ (SliceTargetFamily.universal F alpha segalB z)
+  exact equiv_transport (pullback_factor_restrict actual _) e
+end SCT.Fibration.Pointwise.SliceFamilyAction
+
+namespace SCT.Theory
+open SCT SCT.Operations SCT.Fibration.Pointwise SCT.Morphism SCT.Morphism.Family SCT.Pullback.Squares SCT.Cone
+open scoped SCT SCT.Operations
+variable {Γ : Context} {A B : CAT Γ} (F : MAP A B) {x y : MAP One A} (alpha : MorphismFamily x y)
+
+namespace SegalTheory
+variable (theory : SegalTheory) {P : CAT Γ} (z : MAP P A)
+
+def sliceTargetFiber : IsPullback (SliceTargetFamily.square F alpha (theory.segal B) z) :=
+  SliceTargetFamily.universal F alpha (theory.segal B) z
+
+def sliceFamilyActionOfPullback (h : IsPullback (SliceComparison.square F (theory.segal A) (theory.segal B) alpha)) :
+    IsPullback (SliceFamilyAction.cone F alpha z (theory.segal A) (theory.segal B)) :=
+  SliceFamilyAction.universalOfFamilyMap F alpha z (theory.segal A) (theory.segal B)
+    (theory.sliceArrowFamilyFiber alpha z) (SliceComparison.familyMapOfPullback F (theory.segal B) alpha z (theory.segal A) h)
+end SegalTheory
+
+namespace FunctorialityTheory
+variable (theory : FunctorialityTheory)
+local notation "S" => theory.toUnivalentTheory.toSegalTheory
+
+def slicePullbackOfFamilyActions
+    (tests : (P : CAT Γ) → isAn P → (z : MAP P A) →
+      IsPullback (SliceFamilyAction.cone F alpha z ((S).segal A) ((S).segal B))) :
+    IsPullback (SliceComparison.square F ((S).segal A) ((S).segal B) alpha) :=
+  theory.slicePullbackOfFamilyMaps F alpha fun P hP z =>
+    SliceFamilyAction.familyMapOfUniversal F alpha z ((S).segal A) ((S).segal B)
+      ((S).sliceArrowFamilyFiber alpha z) (tests P hP z)
+end FunctorialityTheory
+end SCT.Theory

@@ -1,0 +1,103 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS01_DependentProducts.ProductChange
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS01_DependentProducts.ProductFunctoriality
+
+/-! The whole-family square for the specified universal comparison chi.
+Both constructor changes are retained. No chi-preservation square is an input.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Products
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+
+
+namespace Change
+variable {Γ Δ : Context} {A : AN Γ} {A' : AN Δ}
+variable {W : Core Γ Δ} {S : Core Γ (extend Γ A)}
+  {T : Core Δ (extend Δ A')} {V : Core (extend Γ A) (extend Δ A')}
+variable (L : WeakeningComparison W S T V) (P : Data S) (Q : Data T) (U : Universal T Q)
+variable {X : CAT Γ} {B : CAT (extend Γ A)} (h k : MAP X (P.product B))
+
+def codomainMap :=
+  Functoriality.map Q (localIdentification L P Q h k).comparison.functor ◦
+    q L P Q (P.uncurry h ＝ P.uncurry k)
+
+def codomainObject (H : Preserves L P Q) : W.Object (P.product (P.uncurry h ＝ P.uncurry k)) :=
+  ⟨Q.product (Q.uncurry (transported L P Q h) ＝ Q.uncurry (transported L P Q k)),
+    ⟨codomainMap L P Q h k, equiv_compose _ _ (H.canonical _)
+      (Functoriality.mapIsEquiv Q U _ (localIdentification L P Q h k).comparison.isEquiv)⟩⟩
+
+/-- The local uncurrying image after cancelling the same lambda inverse
+used to define localMap. The equality retains the whole weakened parameter. -/
+def comparisonRoute (I : L.Identification) (OV : FamilyOperations.Preservation V)
+    (OT : FamilyOperations.Preservation T) :
+    (localIdentification L P Q h k).comparison.functor ◦ localMap L (P.uncurryFamily h k) =₁
+      Q.uncurryFamily (transported L P Q h) (transported L P Q k) ◦
+        T.map (domainComparison L P Q h k) := by
+  let e := L.object (h ＝ k)
+  let d := T.map (domainComparison L P Q h k)
+  let φ := (T.paths (transported L P Q h) (transported L P Q k)).functor
+  let ε := postWhisker (f := T.map (transported L P Q h)) (g := T.map (transported L P Q k))
+    (Q.evaluation (V.obj B))
+  calc
+    _ =₁ ((localIdentification L P Q h k).comparison.functor ◦ V.map (P.uncurryFamily h k)) ◦
+        e.isEquiv.inverse := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ targetFamily L P Q h k ◦ e.isEquiv.inverse := by
+      exact localFamilyImage L P Q I OV OT h k ▷ e.isEquiv.inverse
+    _ =₁ (ε ◦ ((φ ◦ d) ◦ e.functor)) ◦ e.isEquiv.inverse := by exact id₂ _
+    _ =₁ ((ε ◦ (φ ◦ d)) ◦ e.functor) ◦ e.isEquiv.inverse := by
+      exact (comp_assoc _ _ _) ⁻¹ ▷ e.isEquiv.inverse
+    _ =₁ (ε ◦ (φ ◦ d)) ◦ (e.functor ◦ e.isEquiv.inverse) := by exact comp_assoc _ _ _
+    _ =₁ (ε ◦ (φ ◦ d)) ◦ id₁ _ := by exact (ε ◦ (φ ◦ d)) ◁ e.isEquiv.right_inverse_law ⁻¹
+    _ =₁ ε ◦ (φ ◦ d) := by exact comp_unitR _
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+def chiLeft := codomainMap L P Q h k ◦ W.map (P.comparison h k)
+def chiRight := Q.comparison (transported L P Q h) (transported L P Q k) ◦ domainComparison L P Q h k
+def chiCommon := Q.uncurryFamily (transported L P Q h) (transported L P Q k) ◦ T.map (domainComparison L P Q h k)
+
+def chiLeftImage (I : L.Identification) (OV : FamilyOperations.Preservation V)
+    (OT : FamilyOperations.Preservation T) : Q.uncurry (chiLeft L P Q h k) =₁ chiCommon L P Q h k := by
+  let e := (localIdentification L P Q h k).comparison.functor
+  let f := P.uncurryFamily h k
+  calc
+    _ =₁ Q.uncurry (Functoriality.map Q e ◦ transported L P Q (P.comparison h k)) := by
+      exact Reflection.action Q (comp_assoc _ _ _)
+    _ =₁ e ◦ Q.uncurry (transported L P Q (P.comparison h k)) := by
+      exact Functoriality.uncurryPost Q e _
+    _ =₁ e ◦ Q.uncurry (Q.curry (localMap L f)) := by exact e ◁ Reflection.action Q (delta L P Q U f)
+    _ =₁ e ◦ localMap L f := by exact e ◁ (Q.beta _) ⁻¹
+    _ =₁ _ := by exact comparisonRoute L P Q h k I OV OT
+
+def chiRightImage : Q.uncurry (chiRight L P Q h k) =₁ chiCommon L P Q h k := by
+  calc
+    _ =₁ Q.uncurry (Q.comparison (transported L P Q h) (transported L P Q k)) ◦
+        T.map (domainComparison L P Q h k) := by exact Functoriality.uncurryComposite Q _ _
+    _ =₁ _ := by exact (Q.beta _) ⁻¹ ▷ T.map (domainComparison L P Q h k)
+
+def chiRoute (I : L.Identification) (OV : FamilyOperations.Preservation V)
+    (OT : FamilyOperations.Preservation T) :=
+  (chiRightImage L P Q h k) ⁻¹ ∙ chiLeftImage L P Q U h k I OV OT
+
+/-- The actual specified chi square, derived by exact reflection of the
+constructed whole-family uncurrying route. -/
+def chiSquare (I : L.Identification) (OV : FamilyOperations.Preservation V)
+    (OT : FamilyOperations.Preservation T) : chiLeft L P Q h k =₁ chiRight L P Q h k :=
+  Reflection.point Q U (chiRoute L P Q U h k I OV OT)
+
+def chiSquareImage (I : L.Identification) (OV : FamilyOperations.Preservation V)
+    (OT : FamilyOperations.Preservation T) :
+    Reflection.action Q (chiSquare L P Q U h k I OV OT) =₂ chiRoute L P Q U h k I OV OT :=
+  Reflection.pointImage Q U _
+
+def chiCompared (H : Preserves L P Q) (I : L.Identification)
+    (OV : FamilyOperations.Preservation V) (OT : FamilyOperations.Preservation T) :
+    W.ComparedArrow (domainObject L P Q H h k) (codomainObject L P Q U h k H) (P.comparison h k) :=
+  ⟨Q.comparison (transported L P Q h) (transported L P Q k), chiSquare L P Q U h k I OV OT⟩
+
+end Change
+end SCT.Contexts.Products
+end

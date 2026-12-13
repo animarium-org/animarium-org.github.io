@@ -1,0 +1,152 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS07_PushoutsByFunctorCategories.FunctorMappingPostcomposition
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappedDiagonalCones
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS02_PostcompositionAndPrecomposition.PrecompositionCompositionImages.PrecompositionCompositionImages
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.PostcompositionFrames.PostcompositionRestriction
+
+/-! # Pre- and postcomposition interchange, restricted to a family
+
+For `k : I → J` and `p : X → Y` the functors `k^*` and `p_*` commute:
+`k^* ∘ p_* = p_* ∘ k^*` on `Fun(J, X)`. Restricting this identification along a
+family `h : P → Fun(J, X)` gives the identification `k^* ∘ p_* ∘ h = p_* ∘ k^* ∘ h` of
+`FunctorMappingPostcomposition.lean`. Consequently, postcomposing a cone over
+`k^*`, `k^*` with `p_*` is reading it along the commutative square formed by
+`k^*`, `p_*` and the interchange.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.FunctorCategory.PrePostRestriction
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.Product.Constructions SCT.Product.ProductFunctorCoherence SCT.Product.ProductRestriction
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.FunctorCoherence SCT.Ident.Triangle SCT.Ident.Triangle.Coherence
+open SCT.Pushout.FunctorMapping SCT.FunctorCategory.PrecompositionImages
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Tactics.IdentificationNormalization SCT.Cone.Calculation
+variable {Γ : Context} {I J X Y P : CAT Γ} (k : MAP I J) (p : MAP X Y) (h : MAP P (Fun J X))
+local notation "U" => funEval (C := J) (D := X)
+local notation "H" => productMap h (id₁ I)
+local notation "G" => productMap h (id₁ J)
+local notation "a" => product_restriction (P := P) k
+local notation "b" => product_restriction (P := Fun J X) k
+local notation "V" => funUncurry (funPost (C := J) p)
+local notation "K" => funPre (D := X) k
+local notation "N" => funPre (D := Y) k
+local notation "F" => funPost (C := I) p
+local notation "M" => funPost (C := J) p
+local notation "common" => (p ◁ Separation.frame U h k) ∙ comp_assoc H (U ◦ b) p
+local notation "upper₀" => comp_assoc b U p ∙ ((funPost_β p ▷ b) ∙ funPre_uncurry k M)
+local notation "lower₀" => (p ◁ funPre_β k) ∙ funPost_uncurry p K
+local notation "upper" => (comp_assoc a (funUncurry h) p ∙ (funPost_uncurry p h ▷ a)) ∙ funPre_uncurry k (M ◦ h)
+local notation "lower" => (p ◁ funPre_uncurry k h) ∙ funPost_uncurry p (K ◦ h)
+local notation "eval" => evaluate_eq (funEval (C := I) (D := Y))
+local notation "res[" m "]" => evaluate_restrict (funEval (C := I) (D := Y)) m h
+
+/-- The uncurried lower route, normalized: it starts with the common identification `common`. -/
+private def lowerFrame : lower ∙ eval (comp_assoc h K F) =₂ common ∙ ((lower₀ ▷ H) ∙ res[F ◦ K]) := by
+  let r := evaluate_restrict funEval K h
+  let c := comp_assoc H (funUncurry K) p
+  let n := (funPost_uncurry p K ▷ H) ∙ res[F ◦ K]
+  let start := p ◁ Separation.frame U h k
+  let v := funPre_β (D := X) k
+  have move := Single.whisker_assoc v H p
+  have pre := postWhisker p ◁ uncurryFrame k h
+  calc
+    _ =₂ ((p ◁ (Separation.frame U h k ∙ ((v ▷ H) ∙ r))) ∙ funPost_uncurry p (K ◦ h)) ∙
+        eval (comp_assoc h K F) := comp₂_cong (comp₂_cong pre (id₂ _)) (id₂ _)
+    _ =₂ start ∙ ((p ◁ (v ▷ H)) ∙ ((p ◁ r) ∙ (funPost_uncurry p (K ◦ h) ∙ eval (comp_assoc h K F)))) := by
+      normalize_ident_whiskering
+    _ =₂ start ∙ ((p ◁ (v ▷ H)) ∙ (c ∙ n)) :=
+      comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (PostcompositionRestriction.restrict p K h))
+    _ =₂ start ∙ (((p ◁ (v ▷ H)) ∙ c) ∙ n) := by normalize_ident_whiskering
+    _ =₂ start ∙ ((comp_assoc H (U ◦ b) p ∙ ((p ◁ v) ▷ H)) ∙ n) :=
+      comp₂_cong (id₂ _) (comp₂_cong (move ⁻¹) (id₂ _))
+    _ =₂ _ := by dsimp only [n, start, v]; normalize_ident_whiskering
+
+/-- The uncurried upper route, normalized in the same way. -/
+private def upperFrame : upper ∙ eval (comp_assoc h M N) =₂ common ∙ ((upper₀ ▷ H) ∙ res[N ◦ M]) := by
+  let z := Separation.frame U h k
+  let z' := Separation.frame V h k
+  let z'' := Separation.frame (p ◦ U) h k
+  let β := funPost_β (C := J) p
+  let r := evaluate_restrict funEval M h
+  let n := (funPre_uncurry k M ▷ H) ∙ res[N ◦ M]
+  let c := comp_assoc a (U ◦ G) p
+  let d := comp_assoc G U p
+  have pre := PrecompositionRestriction.restrict k M h
+  have change : z'' ∙ ((β ▷ b) ▷ H) =₂ ((β ▷ G) ▷ a) ∙ z' :=
+    unconst_sides₂ (post_square_cell_outer a G b H (productMap_separate h k) β)
+  have pasting := post_square_cell_comp a G b H (productMap_separate h k) U p
+  have coefficient : (c ∙ (d ▷ a)) ∙ z'' =₂ common ∙ (comp_assoc b U p ▷ H) := by
+    let flat := post_square_cell p a (U ◦ G) (U ◦ b) H z
+    calc
+      _ =₂ c ∙ ((d ▷ a) ∙ z'') := by normalize_ident_whiskering
+      _ =₂ c ∙ (flat ∙ (comp_assoc b U p ▷ H)) := comp₂_cong (id₂ _) (pasting ⁻¹)
+      _ =₂ _ := by dsimp only [c, flat, post_square_cell, post_triangle, z]; normalize_ident_whiskering
+  calc
+    _ =₂ ((c ∙ ((d ∙ ((β ▷ G) ∙ r)) ▷ a)) ∙ funPre_uncurry k (M ◦ h)) ∙ eval (comp_assoc h M N) := id₂ _
+    _ =₂ (c ∙ (d ▷ a)) ∙ (((β ▷ G) ▷ a) ∙ ((r ▷ a) ∙ (funPre_uncurry k (M ◦ h) ∙ eval (comp_assoc h M N)))) := by
+      normalize_ident_whiskering
+    _ =₂ (c ∙ (d ▷ a)) ∙ (((β ▷ G) ▷ a) ∙ (z' ∙ n)) :=
+      comp₂_cong (id₂ _) (comp₂_cong (id₂ _) pre)
+    _ =₂ (c ∙ (d ▷ a)) ∙ ((((β ▷ G) ▷ a) ∙ z') ∙ n) := by normalize_ident_whiskering
+    _ =₂ (c ∙ (d ▷ a)) ∙ ((z'' ∙ ((β ▷ b) ▷ H)) ∙ n) :=
+      comp₂_cong (id₂ _) (comp₂_cong (change ⁻¹) (id₂ _))
+    _ =₂ ((c ∙ (d ▷ a)) ∙ z'') ∙ (((β ▷ b) ▷ H) ∙ n) := by normalize_ident_whiskering
+    _ =₂ (common ∙ (comp_assoc b U p ▷ H)) ∙ (((β ▷ b) ▷ H) ∙ n) := comp₂_cong coefficient (id₂ _)
+    _ =₂ _ := by dsimp only [β, n]; normalize_ident_whiskering
+
+local notation "cell" => funPost_funPre k p
+local notation "localCell" => Postcomposition.restriction p k h
+local notation "changed" => (comp_assoc h K F) ∙ ((cell ▷ h) ∙ (comp_assoc h M N) ⁻¹)
+
+/-- The interchange restricted along `h`, between associators, is the identification
+`restriction` of `FunctorMappingPostcomposition.lean`. -/
+def comparison : changed =₂ localCell := by
+  let l := eval (comp_assoc h M N)
+  let r := eval (comp_assoc h K F)
+  let t := eval (cell ▷ h)
+  let el := res[N ◦ M]
+  let er := res[F ◦ K]
+  have natural : er ∙ t =₂ (eval cell ▷ H) ∙ el :=
+    unconst_sides₂ (evaluate_restrict_inputs funEval cell h)
+  have glob : eval cell =₂ lower₀ ⁻¹ ∙ upper₀ := reflect_β funEval (funUniversal I Y) _ _ _
+  have mid : (lower₀ ▷ H) ∙ ((eval cell) ▷ H) =₂ upper₀ ▷ H := by
+    calc
+      _ =₂ (lower₀ ∙ eval cell) ▷ H := (preWhisker_comp₂ _ _ _) ⁻¹
+      _ =₂ _ := preWhisker H ◁ (comp_inv_left _ _ ∙ comp₂_cong (id₂ _) glob)
+  have eqn : (lower ∙ r) ∙ t =₂ upper ∙ l := by
+    calc
+      _ =₂ (common ∙ ((lower₀ ▷ H) ∙ er)) ∙ t := comp₂_cong (lowerFrame k p h) (id₂ _)
+      _ =₂ common ∙ ((lower₀ ▷ H) ∙ (er ∙ t)) := by normalize_ident_whiskering
+      _ =₂ common ∙ ((lower₀ ▷ H) ∙ ((eval cell ▷ H) ∙ el)) := comp₂_cong (id₂ _) (comp₂_cong (id₂ _) natural)
+      _ =₂ common ∙ (((lower₀ ▷ H) ∙ (eval cell ▷ H)) ∙ el) := by normalize_ident_whiskering
+      _ =₂ common ∙ ((upper₀ ▷ H) ∙ el) := comp₂_cong (id₂ _) (comp₂_cong mid (id₂ _))
+      _ =₂ _ := (upperFrame k p h) ⁻¹
+  apply evaluation_reflect₂ funEval (funUniversal I Y)
+  calc
+    _ =₂ r ∙ (t ∙ l ⁻¹) :=
+      comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (evaluate_eq_inverse funEval _) ∙ evaluate_eq_composition funEval _ _) ∙
+        evaluate_eq_composition funEval _ _
+    _ =₂ lower ⁻¹ ∙ (((lower ∙ r) ∙ t) ∙ l ⁻¹) := by normalize_ident_whiskering
+    _ =₂ lower ⁻¹ ∙ ((upper ∙ l) ∙ l ⁻¹) := comp₂_cong (id₂ _) (comp₂_cong eqn (id₂ _))
+    _ =₂ lower ⁻¹ ∙ upper := by normalize_ident_whiskering
+    _ =₂ _ := (Postcomposition.restrictionImage p k h) ⁻¹
+
+/-- Postcomposing a cone over `k^*`, `k^*` with `p_*` is reading it along the square
+formed by `p_*`, `k^*` and the interchange. -/
+def diagonalCone (s : Cone K K P) :
+    MappingAnima.Pullbacks.Diagonal.read
+      (Cone.mk (funPost (C := J) p) K (funPost_funPre k p) : Cone N F (Fun J X)) s ≅ᶜ
+      Postcomposition.cone p s := by
+  let c : Cone N F (Fun J X) := ⟨M, K, cell⟩
+  apply Cone.Transport.cone_retarget_match_identification (MappingAnima.Pullbacks.Diagonal.read c s)
+  calc
+    _ =₂ ((Cone.cone_restrict s.right c).match ⁻¹ ∙ ((F ◁ s.match) ∙ (Cone.cone_restrict s.left c).match)) :=
+      MappingAnima.Pullbacks.Diagonal.readMatching c s
+    _ =₂ _ := (Postcomposition.matching p s) ⁻¹ ∙ comp₂_cong
+      (show (Cone.cone_restrict s.right c).match ⁻¹ =₂ _ from inv₂ ◁ comparison k p s.right)
+      (comp₂_cong (id₂ _) (comparison k p s.left))
+
+end SCT.FunctorCategory.PrePostRestriction

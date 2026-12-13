@@ -1,0 +1,183 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Squares
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Equivalences
+/-! # Categories and functors over a base
+
+A category over `S` is a category `C` with a functor `p : C → S`. A functor over
+`S` from `p` to `q : D → S` is a functor `f : C → D` with an identification
+`q ∘ f = p` (`def:Functor_Over_Gamma`). This file gives identities, composites and
+inverses of functors over `S`, functors over a map `k : S → T`, equivalences over
+`S` (`def:Equivalence_Over_Gamma`), and the dual notions under `S`.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E K P Q R T W X Y Z : CAT Γ}
+open SCT.Over.Square
+open SCT.Equivalence
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+/-- A category over `S`: a category with a structural functor to `S`. -/
+structure CategoryOverBase (S : CAT Γ) where
+  category_over ::
+  category : CAT Γ
+  map : MAP category S
+/-- A functor over `S`: a functor `f` with an identification `q ∘ f = p` of
+structural functors, its triangle. -/
+structure FunctorOverBase {S : CAT Γ} (X Y : CategoryOverBase S) where
+  functor_over ::
+  functor : MAP (CategoryOverBase.category X) (CategoryOverBase.category Y)
+  cell : (CategoryOverBase.map Y ◦ functor) =₁ CategoryOverBase.map X
+
+/-- The identity functor over `S`; its triangle is the right unit law. -/
+def id_over {S : CAT Γ} (X : CategoryOverBase S) :
+    FunctorOverBase X X :=
+  FunctorOverBase.functor_over (SCT.id₁ (CategoryOverBase.category X))
+  (comp_unitR (CategoryOverBase.map X))
+
+/-- The composite of functors over `S`; its triangle pastes the two triangles
+along the associator. -/
+def comp_over {S : CAT Γ} {X Y Z : CategoryOverBase S} (G : FunctorOverBase Y Z) (F : FunctorOverBase X Y) :
+    FunctorOverBase X Z :=
+  open FunctorOverBase in
+  FunctorOverBase.functor_over (functor G ◦ functor F)
+  (cell F ∙ ((cell G ▷ functor F) ∙
+    (comp_assoc (functor F) (functor G) (CategoryOverBase.map Z)) ⁻¹))
+
+/-- The inverse of a functor over `S` whose underlying functor is an equivalence:
+the inverse functor `g`, with the triangle `p ∘ g = q` obtained from the counit and
+the triangle of `f`. -/
+def inverse_over {S : CAT Γ} {X Y : CategoryOverBase S} (F : FunctorOverBase X Y) (e : IsEquiv (FunctorOverBase.functor F)) :
+    FunctorOverBase Y X :=
+  let q := CategoryOverBase.map Y
+  FunctorOverBase.functor_over (IsEquiv.inverse e)
+  (comp_unitR q ∙
+    ((q ◁ (IsEquiv.right_inverse_law e) ⁻¹) ∙
+      (comp_assoc (IsEquiv.inverse e) (FunctorOverBase.functor F) q ∙
+        ((FunctorOverBase.cell F) ⁻¹ ▷ IsEquiv.inverse e))))
+
+/-- A category over `S` viewed over `T` through `k : S → T`. -/
+def postcompose_base {S T : CAT Γ} (k : MAP S T) (X : CategoryOverBase S) :
+    CategoryOverBase T :=
+  CategoryOverBase.category_over (CategoryOverBase.category X)
+  (k ◦ CategoryOverBase.map X)
+
+/-- A functor over `k : S → T`: a functor whose triangle is `q ∘ f = k ∘ p`. -/
+def FunctorOverMap {S T : CAT Γ} (k : MAP S T) (X : CategoryOverBase S) (Y : CategoryOverBase T) :
+    Type :=
+  FunctorOverBase (postcompose_base k X) Y
+
+/-- A functor over `k` after a functor over `S` is a functor over `k`. -/
+def comp_over_map {S T : CAT Γ} (k : MAP S T) {X Y : CategoryOverBase S} {Z : CategoryOverBase T} (G : FunctorOverMap k Y Z) (F : FunctorOverBase X Y) :
+    FunctorOverMap k X Z :=
+  open FunctorOverBase in
+  FunctorOverBase.functor_over ((FunctorOverBase.functor (X := postcompose_base k Y) (Y := Z) G) ◦ (FunctorOverBase.functor (X := X) (Y := Y) F))
+  ((k ◁ (FunctorOverBase.cell (X := X) (Y := Y) F)) ∙
+    (comp_assoc ((FunctorOverBase.functor (X := X) (Y := Y) F)) (CategoryOverBase.map Y) k ∙
+      (((FunctorOverBase.cell (X := postcompose_base k Y) (Y := Z) G) ▷ (FunctorOverBase.functor (X := X) (Y := Y) F)) ∙
+        (comp_assoc ((FunctorOverBase.functor (X := X) (Y := Y) F)) ((FunctorOverBase.functor (X := postcompose_base k Y) (Y := Z) G)) (CategoryOverBase.map Z)) ⁻¹)))
+
+/-- The commutative square of a functor over a map. -/
+def over_map_square {S T : CAT Γ} {k : MAP S T} {X : CategoryOverBase S} {Y : CategoryOverBase T} (F : FunctorOverMap k X Y) :
+    Square (FunctorOverBase.functor F) k :=
+  Square.square
+  (CategoryOverBase.map X) (CategoryOverBase.map Y)
+  ((FunctorOverBase.cell F) ⁻¹)
+
+/-- If the structural functor of `Y` reflects identifications, any two functors
+over `S` from `X` to `Y` are identified. -/
+def functor_over_unique {S : CAT Γ} {X Y : CategoryOverBase S} (reflect : ReflectsIdentifications (CategoryOverBase.map Y) (CategoryOverBase.category X)) (F G : FunctorOverBase X Y) :
+    FunctorOverBase.functor F =₁ FunctorOverBase.functor G :=
+  open FunctorOverBase in
+  reflect _ _ ((cell G) ⁻¹ ∙ cell F)
+
+/-- If both structural functors reflect identifications, functors over `S` in
+opposite directions are mutually inverse. -/
+def mutual_over_isEquiv {S : CAT Γ} {X Y : CategoryOverBase S} (reflect_X : ReflectsIdentifications (CategoryOverBase.map X) (CategoryOverBase.category X)) (reflect_Y : ReflectsIdentifications (CategoryOverBase.map Y) (CategoryOverBase.category Y)) (F : FunctorOverBase X Y) (G : FunctorOverBase Y X) :
+    IsEquiv (FunctorOverBase.functor F) :=
+  { inverse := FunctorOverBase.functor G
+  , left_inverse_law := (functor_over_unique reflect_X (comp_over G F) (id_over X)) ⁻¹
+  , right_inverse_law := (functor_over_unique reflect_Y (comp_over F G) (id_over Y)) ⁻¹ }
+/-- An equivalence over `S`: a functor over `S` whose underlying functor is an
+equivalence. Its inverse over `S` and the inverse laws over `S` are in
+`RelativeInverseLaws`. -/
+structure EquivalenceOver {S : CAT Γ} (X Y : CategoryOverBase S) where
+  equivalence_over ::
+  functor_over_base : FunctorOverBase X Y
+  isEquiv : IsEquiv (FunctorOverBase.functor functor_over_base)
+
+/-- Composite of equivalences over `S`. -/
+def comp_equivalence_over {S : CAT Γ} {X Y Z : CategoryOverBase S} (G : EquivalenceOver Y Z) (F : EquivalenceOver X Y) :
+    EquivalenceOver X Z :=
+  open EquivalenceOver in
+  EquivalenceOver.equivalence_over
+  (comp_over (functor_over_base G) (functor_over_base F))
+  (equiv_compose (FunctorOverBase.functor (functor_over_base F))
+    (FunctorOverBase.functor (functor_over_base G)) (isEquiv F) (isEquiv G))
+
+/-- Inverse of an equivalence over `S`. -/
+def inverse_equivalence_over {S : CAT Γ} {X Y : CategoryOverBase S} (F : EquivalenceOver X Y) :
+    EquivalenceOver Y X :=
+  open EquivalenceOver in
+  EquivalenceOver.equivalence_over
+  (inverse_over (functor_over_base F) (isEquiv F)) (equiv_inverse (isEquiv F))
+
+/-- An equivalence over `k` after an equivalence over `S`. -/
+def comp_equivalence_over_map {S T : CAT Γ} (k : MAP S T) {X Y : CategoryOverBase S} {Z : CategoryOverBase T} (G : EquivalenceOver (postcompose_base k Y) Z) (F : EquivalenceOver X Y) :
+    EquivalenceOver (postcompose_base k X) Z :=
+  open EquivalenceOver in
+  EquivalenceOver.equivalence_over
+  (comp_over_map (X := X) (Y := Y) (Z := Z) k (EquivalenceOver.functor_over_base (X := postcompose_base k Y) (Y := Z) G) (functor_over_base F))
+  (equiv_compose (FunctorOverBase.functor (X := X) (Y := Y) (functor_over_base F))
+    (FunctorOverBase.functor (X := postcompose_base k Y) (Y := Z) (EquivalenceOver.functor_over_base (X := postcompose_base k Y) (Y := Z) G)) (isEquiv F) (isEquiv G))
+/-- A category under `S`: a category with a functor from `S`. -/
+structure CategoryUnderBase (S : CAT Γ) where
+  category_under ::
+  category : CAT Γ
+  map : MAP S category
+/-- A functor under `S`: a functor `f` with an identification `j = f ∘ i`. -/
+structure FunctorUnderBase {S : CAT Γ} (X Y : CategoryUnderBase S) where
+  functor_under ::
+  functor : MAP (CategoryUnderBase.category X) (CategoryUnderBase.category Y)
+  cell : CategoryUnderBase.map Y =₁ (functor ◦ CategoryUnderBase.map X)
+
+/-- The identity functor under `S`. -/
+def id_under {S : CAT Γ} (X : CategoryUnderBase S) :
+    FunctorUnderBase X X :=
+  FunctorUnderBase.functor_under (SCT.id₁ (CategoryUnderBase.category X))
+  ((comp_unitL (CategoryUnderBase.map X)) ⁻¹)
+
+/-- The composite of functors under `S`. -/
+def comp_under {S : CAT Γ} {X Y Z : CategoryUnderBase S} (G : FunctorUnderBase Y Z) (F : FunctorUnderBase X Y) :
+    FunctorUnderBase X Z :=
+  open FunctorUnderBase in
+  FunctorUnderBase.functor_under (functor G ◦ functor F)
+  ((comp_assoc (CategoryUnderBase.map X) (functor F) (functor G)) ⁻¹ ∙
+    ((functor G ◁ cell F) ∙ cell G))
+
+/-- Precomposition with `l` reflects identifications of functors into `D`. -/
+def PrecompositionReflects {C T : CAT Γ} (l : MAP C T) (D : CAT Γ) :
+    Type :=
+  (u v : MAP T D) → ((u ◦ l) =₁ (v ◦ l)) → (u =₁ v)
+
+/-- If precomposition with the structural functor of `X` reflects identifications,
+any two functors under `S` from `X` to `Y` are identified. -/
+def functor_under_unique {S : CAT Γ} {X Y : CategoryUnderBase S} (reflect : PrecompositionReflects (CategoryUnderBase.map X) (CategoryUnderBase.category Y)) (F G : FunctorUnderBase X Y) :
+    FunctorUnderBase.functor F =₁ FunctorUnderBase.functor G :=
+  open FunctorUnderBase in
+  reflect _ _ (cell G ∙ (cell F) ⁻¹)
+
+/-- Functors under `S` in opposite directions are mutually inverse when both
+structural functors are reflecting. -/
+def mutual_under_isEquiv {S : CAT Γ} {X Y : CategoryUnderBase S} (reflect_X : PrecompositionReflects (CategoryUnderBase.map X) (CategoryUnderBase.category X)) (reflect_Y : PrecompositionReflects (CategoryUnderBase.map Y) (CategoryUnderBase.category Y)) (F : FunctorUnderBase X Y) (G : FunctorUnderBase Y X) :
+    IsEquiv (FunctorUnderBase.functor F) :=
+  { inverse := FunctorUnderBase.functor G
+  , left_inverse_law := (functor_under_unique reflect_X (comp_under G F) (id_under X)) ⁻¹
+  , right_inverse_law := (functor_under_unique reflect_Y (comp_under F G) (id_under Y)) ⁻¹ }
+end SCT.Over

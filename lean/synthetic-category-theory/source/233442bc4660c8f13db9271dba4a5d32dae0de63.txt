@@ -1,0 +1,85 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.CompositeCones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.EquivalentLegs
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS02_CovariantTransport.TransportFunctorSquares
+
+/-! A functor over a fixed base acts on the literal presented fibers. The
+matching uses its restricted relative triangle, with no identity-base change.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FiberFunctorCones
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B S P Q R : CAT Γ}
+  (f : MAP A B) (p : MAP S B) (u : MAP S A) (cell : (f ◦ u) =₁ p)
+
+def square {x y : MAP Q S} (arrow : MorphismFamily x y) :
+    FamilySquare (Postcomposition.map f (Postcomposition.map u arrow)) (Postcomposition.map p arrow)
+      (restrict_triangle f u cell x) (restrict_triangle f u cell y) :=
+  FamilySquare.adjust
+    (FamilySquare.compose (FamilySquare.ofIdentification (FunctorTriangle.action u f cell arrow))
+      (FamilySquare.retarget _ _ _)) (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+
+variable (b : MAP P B)
+
+def cone (t : Cone p b Q) : Cone f b Q where
+  left := u ◦ t.left
+  right := t.right
+  «match» := t.match ∙ restrict_triangle f u cell t.left
+
+private def raw (t : Cone p b Q) : Cone f b Q :=
+  Composite.cone u f (cone_change_left (cell ⁻¹) t)
+
+private def matching (t : Cone p b Q) : (raw f p u cell b t).match =₂ (cone f p u cell b t).match := by
+  calc
+    _ =₂ (t.match ∙ ((cell ⁻¹) ▷ t.left) ⁻¹) ∙ (comp_assoc t.left u f) ⁻¹ := by
+      exact comp₂_cong (cone_change_left_matching _ _) (id₂ _)
+    _ =₂ (t.match ∙ (cell ▷ t.left)) ∙ (comp_assoc t.left u f) ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (id₂ _)
+        (inverse_inverse _ ∙ (inv₂ ◁ preWhisker_inverse cell t.left))) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+private def normalization (t : Cone p b Q) : raw f p u cell b t ≅ᶜ cone f p u cell b t :=
+  cone_retarget_match_identification _ _ (matching f p u cell b t)
+
+private def rawCompare {t w : Cone p b Q} (change : t ≅ᶜ w) :
+    raw f p u cell b t ≅ᶜ raw f p u cell b w :=
+  Composite.compare u f (cone_change_left_identification (cell ⁻¹) change)
+
+private def rawRestrict (t : Cone p b Q) (r : MAP R Q) :
+    cone_restrict r (raw f p u cell b t) ≅ᶜ raw f p u cell b (cone_restrict r t) :=
+  cone_compose (Composite.compare u f (cone_change_left_restrict (cell ⁻¹) r t))
+    (Composite.restrict u f (cone_change_left (cell ⁻¹) t) r)
+
+def operation : ConeOperation p b f b where
+  act := cone f p u cell b
+  compare := fun change => cone_compose (normalization f p u cell b _)
+    (cone_compose (rawCompare f p u cell b change) (cone_inverse (normalization f p u cell b _)))
+  restrict := fun t r => cone_compose (normalization f p u cell b _)
+    (cone_compose (rawRestrict f p u cell b t r)
+      (cone_identification_restrict_One r (cone_inverse (normalization f p u cell b t))))
+
+def map : MAP (Pullback p b) (Pullback f b) := (operation f p u cell b).realize
+
+def image : cone_restrict (map f p u cell b) (pullback_cone f b) ≅ᶜ
+    cone f p u cell b (pullback_cone p b) := pullback_factor_β _
+
+def computation (t : Cone p b Q) :
+    cone_restrict (map f p u cell b ◦ pullback_factor t) (pullback_cone f b) ≅ᶜ cone f p u cell b t :=
+  (operation f p u cell b).computation t
+
+def preservesPullback (equivalence : IsEquiv u) (t : Cone p b Q)
+    (universal : SCT.Pullback.Squares.IsPullback t) :
+    SCT.Pullback.Squares.IsPullback (cone f p u cell b t) :=
+  SCT.Cone.Universality.isPullback_cone_identification (normalization f p u cell b t)
+    (SCT.Pullback.EquivalentLegs.compositeIsPullback u f b equivalence
+      (cone_change_left (cell ⁻¹) t)
+      (SCT.Cone.Universality.isPullback_change_left (cell ⁻¹) t universal))
+
+def isEquiv (equivalence : IsEquiv u) : IsEquiv (map f p u cell b) :=
+  preservesPullback f p u cell b equivalence (pullback_cone p b)
+    (SCT.Pullback.Constructions.pullback_cone_isPullback p b)
+end SCT.Fibration.FiberFunctorCones

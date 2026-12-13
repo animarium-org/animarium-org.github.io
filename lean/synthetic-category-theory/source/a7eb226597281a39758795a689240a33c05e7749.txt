@@ -1,0 +1,77 @@
+import SCT.Tactics.IdentificationNormalization
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.PointwiseRightAdjoint
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS01_DirectedSections.PrescribedCounitInvertibility
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS05_CounitCriterion.PointwiseBeckChevalley
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS11_RelativeAdjunctions.RelativeAdjunctions
+
+/-! Recognition of a relative adjunction from an ordinary adjunction
+whose counit projects to an invertible family on the base.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.RelativeAdjunctions.ProjectedCounit
+open SCT SCT.Operations SCT.Over SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Adjunction SCT.Adjunction.HomComparison SCT.Isomorphism SCT.Triangle SCT.Triangle.Segal
+open SCT.UniversalArrows.PrescribedAdjointComponents SCT.MappingAnima.Core SCT.Ident.Coherence SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S} (L : FunctorOverBase X Y) {r : MAP Y.category X.category}
+  (A : Data L.functor r) (rezk : RezkCondition S)
+variable (inverseData : InverseData (Postcomposition.map Y.map A.counit))
+
+/-- The projection of the given counit determines the structure cell on r. -/
+def rightOver : FunctorOverBase Y X := by
+  let k := Recovery.identification rezk (Postcomposition.map Y.map A.counit) inverseData.lift
+  let t := restrict_triangle Y.map L.functor L.cell r
+  exact ⟨r, comp_unitR Y.map ∙ (k ∙ t ⁻¹)⟩
+
+/-- Both structure cells of the relative counit are the ones on the actual
+composite and identity. The unit, counit and triangles are those of A. -/
+def presentation : Relative.CounitPresentation L (rightOver L A rezk inverseData) := by
+  let projected := Postcomposition.map Y.map A.counit
+  let k := Recovery.identification rezk projected inverseData.lift
+  let t := restrict_triangle Y.map L.functor L.cell r
+  let recovery := FamilySquare.ofIdentification (Family.Calculation.reverse (Recovery.recovery rezk projected inverseData.lift))
+  let square := FamilySquare.compose (FamilySquare.ofComparison (IdentityTransport.change (comp_unitR Y.map)))
+    (FamilySquare.compose (IdentificationConversion.targetIdentitySquare k) recovery)
+  refine ⟨A, square.adjust ?_ ?_⟩
+  · change comp_unitR Y.map ∙ (k ∙ id₂ _) =₂ (comp_unitR Y.map ∙ (k ∙ t ⁻¹)) ∙ t
+    normalize_ident
+  · change comp_unitR Y.map ∙ (id₂ _ ∙ id₂ _) =₂ comp_unitR Y.map
+    normalize_ident
+
+
+variable {categories : Localization.InvertingCategories Γ}
+  (interval : Realization.Presentation categories (Walking.«[1]» (Γ := Γ)))
+  (segal : IsEquiv (short_edges Y.category)) {x : MAP (Core Y.category) X.category}
+  {eps : MorphismFamily (L.functor ◦ x) (coreInclusion Y.category)}
+
+/-- Invertibility on the base can be checked on the prescribed counit over
+the core. The specified realization identifies both endpoints of the component. -/
+def inverseOnBase (given : Counit.Realization A segal eps) (vertical : InverseData (Postcomposition.map Y.map eps)) :
+    InverseData (Postcomposition.map Y.map A.counit) := by
+  let y := coreInclusion Y.category
+  let point := FamilySquare.retarget (restrict_family A.counit y) (comp_assoc y r L.functor) (comp_unitL y)
+  let square := FamilySquare.compose ((Counit.realizationSquare A segal given).inverse.postcompose Y.map)
+    (FamilySquare.compose (point.postcompose Y.map) (FamilySquare.postRestriction Y.map A.counit y))
+  exact InverseData.ofCore interval rezk _ (InverseData.ofSquare square vertical)
+
+section Pointwise
+open SCT.UniversalArrows SCT.Theory
+variable (U : FunctorialityTheory)
+
+/-- Apply 6.2.3 to universal prescribed arrows whose base images are invertible.
+The right adjoint keeps the realized objects and counit, and now lies over S. -/
+def ofPrescribed (x : MAP (Core Y.category) X.category)
+    (eps : MorphismFamily (L.functor ◦ x) (coreInclusion Y.category))
+    (h : PointwiseRightAdjoint.PrescribedHomCriterion U L.functor x eps)
+    (vertical : InverseData (Postcomposition.map Y.map eps)) :
+    Σ R : FunctorOverBase Y X, Σ a : Relative.CounitPresentation L R,
+      Counit.Realization a.adjunction (U.toUnivalentTheory.segal Y.category) eps := by
+  obtain ⟨r', adj, realized⟩ := PointwiseRightAdjoint.rightAdjointOfPrescribedCounit U L.functor x eps h
+  let inv := inverseOnBase L adj (U.toUnivalentTheory.rezk S) interval _ realized vertical
+  exact ⟨rightOver L adj (U.toUnivalentTheory.rezk S) inv, presentation L adj (U.toUnivalentTheory.rezk S) inv, realized⟩
+end Pointwise
+
+end SCT.RelativeAdjunctions.ProjectedCounit

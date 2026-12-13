@@ -1,0 +1,117 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS01_LeftRightFibrations.CategoriesOfLifts.Lifts
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS05_EvaluationNaturality.DirectedEvaluationNaturality
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.FunctorialityEquivalences
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.FunctorialityArrowImages
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+
+/-! Maps between the actual lift categories along a commuting arrow square.
+The forward read retains the original evaluation law and input triangle.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.LiftChange
+open SCT SCT.Operations SCT.Fibration SCT.DirectedPullback SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback SCT.Pullback.Constructions SCT.Pullback.Squares
+open SCT.FunctorCategory.Functoriality SCT.Equivalence SCT.Ident.Coherence SCT.Morphism
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context}
+
+/-- Select forward cells directly, avoiding the inverse-cell convention of
+Projected.operation and any double-inverse change of matching. -/
+private def forwardOperation {U V W U' V' W' : CAT Γ}
+    (F : MAP U W) (G : MAP V W) (F' : MAP U' W') (G' : MAP V' W')
+    (p : MAP U U') (q : MAP V V') (k : MAP W W')
+    (beta : (k ◦ F) =₁ (F' ◦ p)) (gamma : (k ◦ G) =₁ (G' ◦ q)) :
+    ConeOperation F G F' G' where
+  act := Projected.read F G F' G' p q k beta gamma
+  compare := Projected.compare F G F' G' p q k beta gamma
+  restrict := fun s r => cone_inverse (Projected.restrict F G F' G' p q k beta gamma r s)
+
+namespace Covariant
+variable {A B A' B' P T : CAT Γ}
+  (f : MAP A B) (f' : MAP A' B') (a : MAP A A') (c : MAP B B')
+  (first : (c ◦ f) =₁ (f' ◦ a))
+  (t : MAP P (category f (id₁ B))) (t' : MAP P (category f' (id₁ B')))
+  (input : (Change.map f (id₁ B) f' (id₁ B') a c c first (DirectedEvaluation.Naturality.unitCell c) ◦ t) =₁ t')
+local notation "K" => Change.map f (id₁ B) f' (id₁ B') a c c first (DirectedEvaluation.Naturality.unitCell c)
+local notation "eta" => DirectedEvaluation.Naturality.sourceLaw f f' a c first
+local notation "gamma" => (comp_unitR t') ⁻¹ ∙ input
+
+def operation : ConeOperation (DirectedEvaluation.source f) t (DirectedEvaluation.source f') t' :=
+  forwardOperation _ _ _ _ (funPost a) (id₁ P) K eta gamma
+
+local notation "change" => operation f f' a c first t t' input
+
+def map : MAP (CovariantLifts f t) (CovariantLifts f' t') := (change).realize
+
+local notation "liftMap" => map f f' a c first t t' input
+
+def image : cone_restrict liftMap (pullback_cone (DirectedEvaluation.source f') t') ≅ᶜ
+    (change).act (pullback_cone (DirectedEvaluation.source f) t) := pullback_factor_β _
+
+def parameterImage : (pullback₂ ◦ liftMap) =₁ (pullback₂ (f := DirectedEvaluation.source f) (g := t)) :=
+  comp_unitL _ ∙ (image f f' a c first t t' input).right
+
+def arrowImage : (pullback₁ ◦ liftMap) =₁ (funPost a ◦ pullback₁ (f := DirectedEvaluation.source f) (g := t)) :=
+  (image f f' a c first t t' input).left
+
+def computation (s : Cone (DirectedEvaluation.source f) t T) :
+    cone_restrict (liftMap ◦ pullback_factor s) (pullback_cone (DirectedEvaluation.source f') t') ≅ᶜ
+      (change).act s := (change).computation s
+
+def isEquiv (ea : IsEquiv a) (ec : IsEquiv c) : IsEquiv liftMap :=
+  EquivalentCospans.preserves (DirectedEvaluation.source f) t (DirectedEvaluation.source f') t'
+    (funPost a) (id₁ P) K eta gamma (funPost_isEquiv a ea) (id_isEquiv P)
+    (Change.Equivalences.isEquiv f (id₁ B) f' (id₁ B') a c c first (DirectedEvaluation.Naturality.unitCell c) ea ec ec)
+    (pullback_cone _ _) (pullback_cone_isPullback _ _)
+
+example (s : Cone (DirectedEvaluation.source f) t T) : (change).act s =
+    Projected.read (DirectedEvaluation.source f) t (DirectedEvaluation.source f') t'
+      (funPost a) (id₁ P) K eta gamma s := rfl
+end Covariant
+
+namespace Contravariant
+variable {A B A' B' P T : CAT Γ}
+  (f : MAP A B) (f' : MAP A' B') (a : MAP A A') (c : MAP B B')
+  (first : (c ◦ f) =₁ (f' ◦ a))
+  (t : MAP P (category (id₁ B) f)) (t' : MAP P (category (id₁ B') f'))
+  (input : (Change.map (id₁ B) f (id₁ B') f' c a c (DirectedEvaluation.Naturality.unitCell c) first ◦ t) =₁ t')
+local notation "K" => Change.map (id₁ B) f (id₁ B') f' c a c (DirectedEvaluation.Naturality.unitCell c) first
+local notation "eta" => DirectedEvaluation.Naturality.targetLaw f f' a c first
+local notation "gamma" => (comp_unitR t') ⁻¹ ∙ input
+
+def operation : ConeOperation (DirectedEvaluation.target f) t (DirectedEvaluation.target f') t' :=
+  forwardOperation _ _ _ _ (funPost a) (id₁ P) K eta gamma
+
+local notation "change" => operation f f' a c first t t' input
+
+def map : MAP (ContravariantLifts f t) (ContravariantLifts f' t') := (change).realize
+
+local notation "liftMap" => map f f' a c first t t' input
+
+def image : cone_restrict liftMap (pullback_cone (DirectedEvaluation.target f') t') ≅ᶜ
+    (change).act (pullback_cone (DirectedEvaluation.target f) t) := pullback_factor_β _
+
+def parameterImage : (pullback₂ ◦ liftMap) =₁ (pullback₂ (f := DirectedEvaluation.target f) (g := t)) :=
+  comp_unitL _ ∙ (image f f' a c first t t' input).right
+
+def arrowImage : (pullback₁ ◦ liftMap) =₁ (funPost a ◦ pullback₁ (f := DirectedEvaluation.target f) (g := t)) :=
+  (image f f' a c first t t' input).left
+
+def computation (s : Cone (DirectedEvaluation.target f) t T) :
+    cone_restrict (liftMap ◦ pullback_factor s) (pullback_cone (DirectedEvaluation.target f') t') ≅ᶜ
+      (change).act s := (change).computation s
+
+def isEquiv (ea : IsEquiv a) (ec : IsEquiv c) : IsEquiv liftMap :=
+  EquivalentCospans.preserves (DirectedEvaluation.target f) t (DirectedEvaluation.target f') t'
+    (funPost a) (id₁ P) K eta gamma (funPost_isEquiv a ea) (id_isEquiv P)
+    (Change.Equivalences.isEquiv (id₁ B) f (id₁ B') f' c a c (DirectedEvaluation.Naturality.unitCell c) first ec ea ec)
+    (pullback_cone _ _) (pullback_cone_isPullback _ _)
+
+example (s : Cone (DirectedEvaluation.target f) t T) : (change).act s =
+    Projected.read (DirectedEvaluation.target f) t (DirectedEvaluation.target f') t'
+      (funPost a) (id₁ P) K eta gamma s := rfl
+end Contravariant
+
+end SCT.Fibration.LiftChange

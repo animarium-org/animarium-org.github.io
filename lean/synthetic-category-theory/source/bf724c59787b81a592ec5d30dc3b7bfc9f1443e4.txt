@@ -1,0 +1,271 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.PullbackSquares.PullbackSquares
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairedTriangles.PairedVertexFrames
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.OverBase
+
+/-! # Framed cones
+
+A framed cone is a cone over `target : A → C ← A : source` (a composable pair of
+arrows when `A` is an arrow category) together with identifications of its three
+vertices in `C`, `source ◦ left = x`, `target ◦ left = y` and
+`target ◦ right = z`, with prescribed `x, y, z`. Comparisons of framed cones are
+identifications of cones compatible with the three frames. A comparison between
+framed cones presented by functors into the chosen pullback gives an
+identification of those functors over the base `C × C × C`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Cone.Framed
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Coherence.Composition SCT.Ident.Specialization
+open SCT.Ident.Coherence.Boundaries SCT.Ident.Inverses
+open SCT.Product.UniversalProperty SCT.Product.UniversalProperty.Calculus
+open SCT.Product.PairedVertexFrames SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Product.Pairing SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context}
+
+/-- Assemble two frame squares over a product. -/
+def pair_compatible {P K C D : CAT Γ} (f : MAP K C) (g : MAP K D)
+    {h k : MAP P K} {x : MAP P C} {y : MAP P D} (δ : h =₁ k)
+    {a : (f ◦ h) =₁ x} {b : (g ◦ h) =₁ y}
+    {a' : (f ◦ k) =₁ x} {b' : (g ◦ k) =₁ y}
+    (first : (a' ∙ (f ◁ δ)) =₂ a) (second : (b' ∙ (g ◁ δ)) =₂ b) :
+    ((pair_eq a' b' ∙ pair_pre f g k) ∙ (pair f g ◁ δ)) =₂
+      (pair_eq a b ∙ pair_pre f g h) := by
+  calc
+    _ =₂ pair_eq (a' ∙ (f ◁ δ)) (b' ∙ (g ◁ δ)) ∙ pair_pre f g h := by
+      exact pair_action_image f g δ a' b'
+    _ =₂ _ := by exact comp₂_cong (pair_eq_cong first second) (id₂ _)
+
+/-- Recover a shared vertex equation from a full corner comparison and its
+two endpoint images. The target matching is independently specified. -/
+def matching_frame {P A B C : CAT Γ} {f : MAP A C} {g : MAP B C}
+    {s t : Cone f g P} {vertex : MAP P C} (given : ConeIdentification₁ s t)
+    {left : (f ◦ s.left) =₁ vertex} {right : (g ◦ s.right) =₁ vertex}
+    (nativeLeft : (f ◦ t.left) =₁ vertex) (nativeRight : (g ◦ t.right) =₁ vertex)
+    (matching : t.match =₂ (nativeRight ⁻¹ ∙ nativeLeft))
+    (leftImage : (nativeLeft ∙ (f ◁ given.left)) =₂ left)
+    (rightImage : (nativeRight ∙ (g ◁ given.right)) =₂ right) :
+    (right ∙ s.match) =₂ left := by
+  calc
+    _ =₂ (nativeRight ∙ (g ◁ given.right)) ∙ s.match := by
+      exact comp₂_cong (rightImage ⁻¹) (id₂ _)
+    _ =₂ nativeRight ∙ ((g ◁ given.right) ∙ s.match) := by exact comp₂_assoc _ _ _
+    _ =₂ nativeRight ∙ (t.match ∙ (f ◁ given.left)) := by
+      exact comp₂_cong (id₂ _) (given.compatible ⁻¹)
+    _ =₂ nativeRight ∙ ((nativeRight ⁻¹ ∙ nativeLeft) ∙ (f ◁ given.left)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong matching (id₂ _))
+    _ =₂ (nativeRight ∙ (nativeRight ⁻¹ ∙ nativeLeft)) ∙ (f ◁ given.left) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ nativeLeft ∙ (f ◁ given.left) := by
+      exact comp₂_cong (comp_inv_left _ _) (id₂ _)
+    _ =₂ left := by exact leftImage
+
+/-- Two prescribed edge images and native matching determine the full corner square. -/
+def cornerFromFrames {P A B D : CAT Γ} {f : MAP A D} {g : MAP B D}
+    {s : Cone f g P} {left : MAP P A} {right : MAP P B} {vertex : MAP P D}
+    (leftFrame : (f ◦ left) =₁ vertex) (rightFrame : (g ◦ right) =₁ vertex)
+    (leftEdge : s.left =₁ left) (rightEdge : s.right =₁ right)
+    {nativeLeft : (f ◦ s.left) =₁ vertex} {nativeRight : (g ◦ s.right) =₁ vertex}
+    (matching : (nativeRight ∙ s.match) =₂ nativeLeft)
+    (leftImage : (leftFrame ∙ (f ◁ leftEdge)) =₂ nativeLeft)
+    (rightImage : (rightFrame ∙ (g ◁ rightEdge)) =₂ nativeRight) :
+    SquareCell₂ (f ◁ leftEdge) (g ◁ rightEdge) s.match (rightFrame ⁻¹ ∙ leftFrame) := by
+  apply cancel_left rightFrame
+  calc
+    _ =₂ (rightFrame ∙ (rightFrame ⁻¹ ∙ leftFrame)) ∙ (f ◁ leftEdge) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ leftFrame ∙ (f ◁ leftEdge) := comp₂_cong (comp_inv_left _ _) (id₂ _)
+    _ =₂ nativeLeft := leftImage
+    _ =₂ nativeRight ∙ s.match := matching ⁻¹
+    _ =₂ (rightFrame ∙ (g ◁ rightEdge)) ∙ s.match := comp₂_cong (rightImage ⁻¹) (id₂ _)
+    _ =₂ _ := comp₂_assoc _ _ _
+
+namespace VertexFromCorner
+variable {P A B D : CAT Γ} {f : MAP A D} {g : MAP B D} {s t : Cone f g P}
+  (given : ConeIdentification₁ s t) {nativeVertex value : MAP P D}
+  (nativeLeft : f ◦ s.left =₁ nativeVertex) (nativeRight : g ◦ s.right =₁ nativeVertex)
+  (left : f ◦ t.left =₁ value) (right : g ◦ t.right =₁ value)
+
+/-- Transport the common vertex through a full corner comparison. -/
+def frame : nativeVertex =₁ value := (left ∙ (f ◁ given.left)) ∙ nativeLeft ⁻¹
+
+/-- The frame is compatible with the left legs. -/
+def leftImage : (frame given nativeLeft left ∙ nativeLeft) =₂ (left ∙ (f ◁ given.left)) :=
+  inv_comp_right _ _
+
+/-- The frame is compatible with the right legs, given the two matchings. -/
+def rightImage (nativeMatching : (nativeRight ∙ s.match) =₂ nativeLeft)
+    (targetMatching : t.match =₂ (right ⁻¹ ∙ left)) :
+    (frame given nativeLeft left ∙ nativeRight) =₂ (right ∙ (g ◁ given.right)) := by
+  apply cancel_right s.match
+  calc
+    _ =₂ frame given nativeLeft left ∙ (nativeRight ∙ s.match) := by exact comp₂_assoc _ _ _
+    _ =₂ frame given nativeLeft left ∙ nativeLeft := by exact comp₂_cong (id₂ _) nativeMatching
+    _ =₂ left ∙ (f ◁ given.left) := by exact leftImage given nativeLeft left
+    _ =₂ _ := by exact (matching_frame given left right targetMatching (id₂ _) (id₂ _)) ⁻¹
+end VertexFromCorner
+
+variable {A C P : CAT Γ} {source target : MAP A C} {x y z : MAP P C}
+
+/-- A cone over `target, source` with identifications of its three vertices
+`source ◦ left = x`, `target ◦ left = y` and `target ◦ right = z`. The fourth
+vertex `source ◦ right` is determined by the matching. -/
+structure FramedCone (source target : MAP A C) (x y z : MAP P C) where
+  cone : Cone target source P
+  first : (source ◦ cone.left) =₁ x
+  middle : (target ◦ cone.left) =₁ y
+  last : (target ◦ cone.right) =₁ z
+
+/-- An identification of the cones compatible with the three vertex frames. -/
+structure Comparison (s t : FramedCone source target x y z) where
+  cone : ConeIdentification₁ s.cone t.cone
+  first : (t.first ∙ (source ◁ cone.left)) =₂ s.first
+  middle : (t.middle ∙ (target ◁ cone.left)) =₂ s.middle
+  last : (t.last ∙ (target ◁ cone.right)) =₂ s.last
+
+namespace Comparison
+variable {s t u : FramedCone source target x y z}
+
+/-- Composition of comparisons. -/
+def compose (after : Comparison t u) (before : Comparison s t) : Comparison s u where
+  cone := cone_compose after.cone before.cone
+  first := compatible_comp source s.first t.first u.first _ _ after.first before.first
+  middle := compatible_comp target s.middle t.middle u.middle _ _ after.middle before.middle
+  last := compatible_comp target s.last t.last u.last _ _ after.last before.last
+
+/-- The inverse comparison. -/
+def inverse (given : Comparison s t) : Comparison t s where
+  cone := cone_inverse given.cone
+  first := compatible_inverse source s.first t.first _ given.first
+  middle := compatible_inverse target s.middle t.middle _ given.middle
+  last := compatible_inverse target s.last t.last _ given.last
+end Comparison
+
+/-- A presentation of a framed cone: a functor into the chosen pullback whose
+restriction of the universal cone is identified with the cone. -/
+structure Presentation (s : FramedCone source target x y z) where
+  map : MAP P (Pullback target source)
+  image : ConeIdentification₁ (cone_restrict map (pullback_cone target source)) s.cone
+
+namespace Presentation
+variable {s t : FramedCone source target x y z}
+
+/-- The framed cone restricted from the universal cone, with transported frames. -/
+def pulled (given : Presentation s) : FramedCone source target x y z where
+  cone := cone_restrict given.map (pullback_cone target source)
+  first := s.first ∙ (source ◁ given.image.left)
+  middle := s.middle ∙ (target ◁ given.image.left)
+  last := s.last ∙ (target ◁ given.image.right)
+
+/-- It is comparable to the original framed cone. -/
+def toOriginal (given : Presentation s) : Comparison given.pulled s where
+  cone := given.image
+  first := id₂ _
+  middle := id₂ _
+  last := id₂ _
+
+/-- A comparison of framed cones as one of the presented cones. -/
+def presentedComparison (left : Presentation s) (right : Presentation t)
+    (given : Comparison s t) : Comparison left.pulled right.pulled :=
+  right.toOriginal.inverse.compose (given.compose left.toOriginal)
+
+/-- A comparison gives an identification of the presenting functors. -/
+def comparison (left : Presentation s) (right : Presentation t) (given : Comparison s t) :
+    left.map =₁ right.map :=
+  PullbackRecovery.identification
+    (Φ := cone_identification (left.presentedComparison right given).cone)
+
+/-- Its action on the universal cone is the given comparison. -/
+def recovery (left : Presentation s) (right : Presentation t) (given : Comparison s t) :
+    ConeIdentificationEquality
+      (cone_action (pullback_cone target source) (left.comparison right given))
+      (cone_identification (left.presentedComparison right given).cone) :=
+  PullbackRecovery.recovery_law
+    (Φ := cone_identification (left.presentedComparison right given).cone)
+
+/-- The three frames of the presenting functor itself. -/
+def first (given : Presentation s) : ((source ◦ pullback₁) ◦ given.map) =₁ x :=
+  given.pulled.first ∙ comp_assoc given.map pullback₁ source
+
+def middle (given : Presentation s) : ((target ◦ pullback₁) ◦ given.map) =₁ y :=
+  given.pulled.middle ∙ comp_assoc given.map pullback₁ target
+
+def last (given : Presentation s) : ((target ◦ pullback₂) ◦ given.map) =₁ z :=
+  given.pulled.last ∙ comp_assoc given.map pullback₂ target
+
+/-- The presenting functor lies over `(x, y, z) : P → C × C × C`. -/
+def baseCell (given : Presentation s) :
+    (pair (pair (source ◦ pullback₁) (target ◦ pullback₁)) (target ◦ pullback₂) ◦ given.map)
+      =₁ pair (pair x y) z :=
+  pair_eq (pair_eq given.first given.middle ∙
+    pair_pre (source ◦ pullback₁) (target ◦ pullback₁) given.map) given.last ∙
+    pair_pre (pair (source ◦ pullback₁) (target ◦ pullback₁)) (target ◦ pullback₂) given.map
+
+/-- Lift a recovered projection image to its endpoint frame. -/
+def lift_frame {K D E : CAT Γ} (π : MAP K D) (endpoint : MAP D E)
+    {h k : MAP P K} {vertex : MAP P E} (δ : h =₁ k)
+    {leg : (π ◦ h) =₁ (π ◦ k)} (image : (π ◁ δ) =₂ leg)
+    {a : (endpoint ◦ (π ◦ h)) =₁ vertex} {b : (endpoint ◦ (π ◦ k)) =₁ vertex}
+    (square : (b ∙ (endpoint ◁ leg)) =₂ a) :
+    ((b ∙ comp_assoc k π endpoint) ∙ ((endpoint ◦ π) ◁ δ)) =₂
+      (a ∙ comp_assoc h π endpoint) := by
+  calc
+    _ =₂ b ∙ (comp_assoc k π endpoint ∙ ((endpoint ◦ π) ◁ δ)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ b ∙ ((endpoint ◁ (π ◁ δ)) ∙ comp_assoc h π endpoint) := by
+      exact comp₂_cong (id₂ _) (Single.postWhisker_comp δ π endpoint)
+    _ =₂ b ∙ ((endpoint ◁ leg) ∙ comp_assoc h π endpoint) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker endpoint ◁ image) (id₂ _))
+    _ =₂ (b ∙ (endpoint ◁ leg)) ∙ comp_assoc h π endpoint := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong square (id₂ _)
+
+/-- The identification of presenting functors respects the three frames. -/
+def first_image (left : Presentation s) (right : Presentation t) (given : Comparison s t) :
+    (right.first ∙ ((source ◦ pullback₁) ◁ left.comparison right given)) =₂ left.first :=
+  lift_frame pullback₁ source _ (left.recovery right given).left
+    (left.presentedComparison right given).first
+
+def middle_image (left : Presentation s) (right : Presentation t) (given : Comparison s t) :
+    (right.middle ∙ ((target ◦ pullback₁) ◁ left.comparison right given)) =₂ left.middle :=
+  lift_frame pullback₁ target _ (left.recovery right given).left
+    (left.presentedComparison right given).middle
+
+def last_image (left : Presentation s) (right : Presentation t) (given : Comparison s t) :
+    (right.last ∙ ((target ◦ pullback₂) ◁ left.comparison right given)) =₂ left.last :=
+  lift_frame pullback₂ target _ (left.recovery right given).right
+    (left.presentedComparison right given).last
+
+/-- It lies over the base `C × C × C`. -/
+def compatible (left : Presentation s) (right : Presentation t) (given : Comparison s t) :
+    (right.baseCell ∙
+      (pair (pair (source ◦ pullback₁) (target ◦ pullback₁)) (target ◦ pullback₂) ◁
+        left.comparison right given)) =₂ left.baseCell :=
+  pair_compatible _ _ _
+    (pair_compatible _ _ _ (left.first_image right given) (left.middle_image right given))
+    (left.last_image right given)
+
+/-- The presenting functor as a functor over `C × C × C`. -/
+def over (given : Presentation s) : FunctorOverBase
+    (CategoryOverBase.category_over P (pair (pair x y) z))
+    (CategoryOverBase.category_over (Pullback target source)
+      (pair (pair (source ◦ pullback₁) (target ◦ pullback₁)) (target ◦ pullback₂))) :=
+  FunctorOverBase.functor_over given.map given.baseCell
+
+/-- A comparison gives an identification over `C × C × C`. -/
+def comparison_over (left : Presentation s) (right : Presentation t) (given : Comparison s t) :
+    IdentificationOver (A := One) left.over right.over :=
+  IdentificationOver.identification_over (left.comparison right given)
+    (compatible_to_over (left.compatible right given))
+end Presentation
+
+/-- Every framed cone is presented by its factorization. -/
+def FramedCone.factor (s : FramedCone source target x y z) : Presentation s where
+  map := pullback_factor s.cone
+  image := pullback_factor_β s.cone
+
+end SCT.Cone.Framed
+

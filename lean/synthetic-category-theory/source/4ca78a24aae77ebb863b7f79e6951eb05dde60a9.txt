@@ -1,0 +1,92 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS01_DependentProducts.DependentProducts
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativePrecomposition.RelativeMappingPrecomposition
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.BaseChangeFamilyPresentations
+
+/-! Evaluation and its universal property are independent of the supplied
+pullback sources. The transfer computes on complete relative families.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DependentProduct.EvaluationSources
+open SCT SCT.Operations SCT.Over SCT.Ident.Coherence SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T : CAT Γ} {f : MAP S T} {C : CategoryOverBase S}
+  (sources : (X : CategoryOverBase T) → Over.BaseChange.Presentation f X)
+  (H : CategoryOverBase T) (ev : FunctorOverBase (sources H).over C)
+
+def mapping (X : CategoryOverBase T) :
+    MAP (RelativeMapping.object X H) (RelativeMapping.object (sources X).over C) :=
+  RelativeMapping.post ev (sources X).over ◦ Over.BaseChange.mapping (sources X) (sources H)
+
+def familyImage (X : CategoryOverBase T) {P : CAT Γ} (h : MAP P (RelativeMapping.object X H)) :
+    IdentificationOver (A := One) (RelativeMapping.evaluate (sources X).over C (mapping sources H ev X ◦ h))
+      (comp_over ev (Over.BaseChange.familyMap (sources X) (sources H) (RelativeMapping.evaluate X H h))) := by
+  calc
+    IdentificationOver (A := One) _
+        (RelativeMapping.evaluate (sources X).over C
+          (RelativeMapping.post ev (sources X).over ◦ (Over.BaseChange.mapping (sources X) (sources H) ◦ h))) := by
+      exact RelativeMapping.Families.action (comp_assoc _ _ _)
+    IdentificationOver (A := One) _
+        (comp_over ev (RelativeMapping.evaluate (sources X).over (sources H).over
+          (Over.BaseChange.mapping (sources X) (sources H) ◦ h))) := by
+      exact RelativeMapping.Restriction.post ev _
+    IdentificationOver (A := One) _ _ := by
+      exact (Over.BaseChange.mappingEvaluation (sources X) (sources H) h).postcompose ev
+
+def evaluation : Evaluation f C :=
+  ⟨H, comp_over ev (Over.BaseChange.comparison (Over.BaseChange.canonical f H) (sources H))⟩
+
+def canonicalFamily (X : CategoryOverBase T) {P : CAT Γ}
+    (a : FunctorOverBase (RelativeMapping.familySource P X) H) :
+    IdentificationOver (A := One) ((evaluation sources H ev).uncurryFamily X a)
+      (comp_over (comp_over ev (Over.BaseChange.familyMap (sources X) (sources H) a))
+        (RelativeMapping.sourceMap P (Over.BaseChange.comparison (Over.BaseChange.canonical f X) (sources X)))) := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over ev
+          (comp_over (Over.BaseChange.comparison (Over.BaseChange.canonical f H) (sources H))
+            (Over.BaseChange.familyMap (Over.BaseChange.canonical f X) (Over.BaseChange.canonical f H) a))) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _
+        (comp_over ev
+          (comp_over (Over.BaseChange.familyMap (sources X) (sources H) a)
+            (RelativeMapping.sourceMap P (Over.BaseChange.comparison (Over.BaseChange.canonical f X) (sources X))))) := by
+      exact (Over.BaseChange.familyComparisonNaturality (Over.BaseChange.canonical f X) (sources X)
+        (Over.BaseChange.canonical f H) (sources H) a).postcompose ev
+    IdentificationOver (A := One) _ _ := by exact (IdentificationOver.associator _ _ _).symm
+
+def mappingAgreement (X : CategoryOverBase T) :
+    (evaluation sources H ev).uncurryMap X =₁
+      (RelativeMapping.pre (Over.BaseChange.comparison (Over.BaseChange.canonical f X) (sources X)) C ◦
+        mapping sources H ev X) := by
+  let comparison := Over.BaseChange.comparison (Over.BaseChange.canonical f X) (sources X)
+  apply RelativeMapping.reflect (RelativeMapping.anima X H)
+  calc
+    IdentificationOver (A := One) _
+        (RelativeMapping.evaluate (Over.BaseChange.object f X) C
+          ((evaluation sources H ev).uncurryMap X ◦ id₁ _)) := by
+      exact RelativeMapping.Families.action ((comp_unitR _) ⁻¹)
+    IdentificationOver (A := One) _
+        ((evaluation sources H ev).uncurryFamily X (RelativeMapping.universalFamily X H)) := by
+      exact Evaluation.familyImage _ _ _
+    IdentificationOver (A := One) _
+        (comp_over (comp_over ev (Over.BaseChange.familyMap (sources X) (sources H)
+          (RelativeMapping.universalFamily X H))) (RelativeMapping.sourceMap (RelativeMapping.object X H) comparison)) := by
+      exact canonicalFamily sources H ev X _
+    IdentificationOver (A := One) _
+        (comp_over (RelativeMapping.evaluate (sources X).over C (mapping sources H ev X ◦ id₁ _))
+          (RelativeMapping.sourceMap (RelativeMapping.object X H) comparison)) := by
+      exact (familyImage sources H ev X _).symm.precompose _
+    IdentificationOver (A := One) _
+        (comp_over (RelativeMapping.evaluate (sources X).over C (mapping sources H ev X))
+          (RelativeMapping.sourceMap (RelativeMapping.object X H) comparison)) := by
+      exact (RelativeMapping.Families.action (comp_unitR _)).precompose _
+    IdentificationOver (A := One) _ _ := by exact (RelativeMapping.preFamilyImage comparison _).symm
+
+def presentation (universal : (X : CategoryOverBase T) → IsEquiv (mapping sources H ev X)) : Presentation f C where
+  toEvaluation := evaluation sources H ev
+  universal X := SCT.Equivalence.equiv_transport ((mappingAgreement sources H ev X) ⁻¹)
+    (SCT.Equivalence.equiv_compose _ _ (universal X)
+      (RelativeMapping.preIsEquiv _ (Over.BaseChange.comparisonEquivalence (Over.BaseChange.canonical f X) (sources X)).isEquiv C))
+end SCT.DependentProduct.EvaluationSources

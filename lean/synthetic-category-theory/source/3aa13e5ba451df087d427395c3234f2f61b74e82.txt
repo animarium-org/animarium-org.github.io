@@ -1,0 +1,73 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Retracts
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS01_Substitution.PostcompositionRestriction
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.WalkingMorphism
+
+/-! The retract and section steps of
+`1-detects-equivs-iff-unique-arrow-functoriality`.
+
+All constructions are in an arbitrary ambient context. The section criterion
+below is an intermediate principle, not the unique-arrow-lifting principle:
+constructing its sections from objectwise lifts remains a separate obligation.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.ArrowDetection
+open SCT SCT.Operations SCT.Equivalence SCT.Ident.Coherence
+open SCT.MappingAnima SCT.MappingAnima.Functoriality SCT.MappingAnima.Core
+open SCT.MappingAnima.InternalPostcomposition SCT.Morphism.Walking
+open SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I J C D : CAT Γ}
+
+/-- Restriction along a retraction of test categories retains its chosen law. -/
+def restrictionRetraction (i : MAP J I) (r : MAP I J)
+    (law : r ◦ i =₁ id₁ J) (C : CAT Γ) :
+    mapPre (D := C) i ◦ mapPre r =₁ id₁ (Map J C) := by
+  calc
+    _ =₁ mapPre (r ◦ i) := by exact mapPre_comp i r
+    _ =₁ mapPre (id₁ J) := by exact mapPre_eq law
+    _ =₁ _ := by exact mapPre_id J C
+
+/-- An equivalence test descends to a retract of its test category. -/
+def testRetract (i : MAP J I) (r : MAP I J)
+    (law : r ◦ i =₁ id₁ J) (p : MAP C D)
+    (e : IsEquiv (mapPost (C := I) p)) : IsEquiv (mapPost (C := J) p) :=
+  Retracts.isEquiv (mapPost p) (mapPost p)
+    (mapPre r) (mapPre i) (mapPre r) (mapPre i)
+    (restrictionRetraction i r law C) (restrictionRetraction i r law D)
+    ((prePost r p) ⁻¹) ((prePost i p) ⁻¹) e
+
+/-- The constant-arrow and source-evaluation retract supplies the core test. -/
+def coreIsEquiv (p : MAP C D) (e : IsEquiv (mapPost (C := «[1]») p)) :
+    IsEquiv (mapPost (C := One) p) :=
+  testRetract zero (terminate «[1]») (terminal_identification _ _) p e
+
+/-- The objectwise section is selected by the inverse of the actual core map. -/
+def objectSection (p : MAP C D) (e : IsEquiv (mapPost (C := «[1]») p)) :
+    Section (mapPost (C := One) p) := equiv_section (coreIsEquiv p e)
+
+/-- The arrow test of any section of an arrow-test equivalence is an equivalence. -/
+def sectionTest (p : MAP C D) (e : IsEquiv (mapPost (C := I) p)) (s : Section p) :
+    IsEquiv (mapPost (C := I) s.section) := by
+  have composite : mapPost (C := I) p ◦ mapPost s.section =₁ id₁ (Map I D) := by
+    calc
+      _ =₁ mapPost (p ◦ s.section) := by exact mapPost_comp _ _
+      _ =₁ mapPost (id₁ D) := by exact mapPost_eq (s.section_law ⁻¹)
+      _ =₁ _ := by exact mapPost_id I D
+  exact equiv_cancel_left _ _ e (equiv_transport (composite ⁻¹) (id_isEquiv _))
+
+/-- Producing sections for all test equivalences already suffices to detect
+equivalences: apply the section construction again to its own output. -/
+def detectsOfSections
+    (sections : {C D : CAT Γ} → (p : MAP C D) →
+      IsEquiv (mapPost (C := I) p) → Section p)
+    (p : MAP C D) (e : IsEquiv (mapPost (C := I) p)) : IsEquiv p := by
+  let s := sections p e
+  let t := sections s.section (sectionTest p e s)
+  have sectionEquiv : IsEquiv s.section :=
+    section_retraction_isEquiv t ⟨p, s.section_law⟩
+  exact equiv_cancel_right s.section p sectionEquiv
+    (equiv_transport s.section_law (id_isEquiv D))
+
+end SCT.FunctorialityUniversals.ArrowDetection

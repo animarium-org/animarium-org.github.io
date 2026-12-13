@@ -1,0 +1,183 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS09_PullbackCubes.PullbackCubeCoordinates
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.PullbackStripImages
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.RightFibers.ProjectedRightFibers
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS03_PastingCalculus.ConeIdentificationReflection
+
+/-! # Simultaneous fibers of a pullback cube
+
+The strip construction applied to a cube: over a point `v`, the fibers of the
+four vertical maps form a pullback square. The strip projection is identified
+with the cartesian base-change map, so the given fiber of `h` can be used in the
+strip.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pullback.CubeFibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over SCT.Over.BaseChange
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B E A' B' E' Q S P R V T U : CAT Γ}
+  {F : MAP A E} {G : MAP B E} {f : MAP A' E'} {g : MAP B' E'}
+  {p : MAP A A'} {q : MAP B B'} {π : MAP E E'} {h : MAP Q S}
+  {beta : (π ◦ F) =₁ (f ◦ p)} {gamma : (π ◦ G) =₁ (g ◦ q)}
+  (top : Cone F G Q) (bottom : Cone f g S)
+  (cube : Projected.read F G f g p q π beta gamma top ≅ᶜ cone_restrict h bottom)
+  (v : MAP P S) (bottomUniversal : IsPullback bottom)
+  (rightFiber : Cone q (bottom.right ◦ v) R) (rightUniversal : IsPullback rightFiber)
+  (targetFiber : Cone π (g ◦ (bottom.right ◦ v)) T) (targetUniversal : IsPullback targetFiber)
+
+/-- The fiber of the top cone over the right fiber. -/
+def topFiber : Cone F (G ◦ rightFiber.left)
+    (topPresentation top bottom v rightFiber rightUniversal).category :=
+  RightFibers.intermediateCone top q (bottom.right ◦ v) rightFiber
+
+def topFiberUniversal (topUniversal : IsPullback top) :
+    IsPullback (topFiber top bottom v rightFiber rightUniversal) :=
+  SwappedCone.isPullback (e := Pasting.pasteIsPullback rightFiber.left G
+    (cone_swap top) (SwappedCone.isPullback (e := topUniversal)) _
+    (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)))
+
+def rightTarget : Cone π (g ◦ (bottom.right ◦ v)) R :=
+  Projected.RightFibers.rightTarget G g q π gamma (bottom.right ◦ v) rightFiber
+
+/-- The strip projection of the cube. -/
+def stripProjection : MAP (topPresentation top bottom v rightFiber rightUniversal).category
+    (bottomPresentation bottom v).category :=
+  StripFibers.projection F p f π beta (base bottom v) (baseUniversal bottom v bottomUniversal)
+    targetFiber targetUniversal (rightTarget (G := G) (gamma := gamma) bottom v rightFiber)
+    (topFiber top bottom v rightFiber rightUniversal)
+
+/-- The strip projection and the canonical map have identified images. -/
+def projectionConeImage :
+    cone_restrict (stripProjection (p := p) (beta := beta) (gamma := gamma) top bottom v
+      bottomUniversal rightFiber rightUniversal targetFiber targetUniversal) (base bottom v) ≅ᶜ
+    cone_restrict (canonicalMap top bottom cube v rightFiber rightUniversal) (base bottom v) := by
+  calc
+    _ ≅ᶜ Projected.read F (G ◦ rightFiber.left) f (g ◦ (bottom.right ◦ v)) p rightFiber.right π
+        beta (rightTarget (G := G) (gamma := gamma) bottom v rightFiber).match
+        (topFiber top bottom v rightFiber rightUniversal) := by
+      exact StripFibers.projectionImage F p f π beta targetFiber (base bottom v)
+        (baseUniversal bottom v bottomUniversal) targetUniversal _ _
+    _ ≅ᶜ Projected.Fibers.fiber (Projected.read F G f g p q π beta gamma top) (bottom.right ◦ v)
+        (topPresentation top bottom v rightFiber rightUniversal).cone := by
+      exact Projected.RightFibers.comparison F G f g p q π beta gamma top
+        (bottom.right ◦ v) rightFiber (pullback_cone top.right rightFiber.left)
+    _ ≅ᶜ _ := by exact canonicalImage top bottom cube v rightFiber rightUniversal
+
+/-- The strip projection is the canonical map. -/
+def projectionComparison :
+    stripProjection (p := p) (beta := beta) (gamma := gamma) top bottom v
+      bottomUniversal rightFiber rightUniversal targetFiber targetUniversal =₁
+      canonicalMap top bottom cube v rightFiber rightUniversal :=
+  Framed.Universal.Recovery.identification
+    (projectionConeImage top bottom cube v bottomUniversal rightFiber rightUniversal targetFiber targetUniversal)
+    (baseUniversal bottom v bottomUniversal)
+
+/-- The recovered identification has the canonical image. -/
+def projectionRecovery : ConeIdentificationEquality
+    (cone_action (pullback_cone f (g ◦ (bottom.right ◦ v)))
+      (pullback_factor (base bottom v) ◁ projectionComparison top bottom cube v bottomUniversal
+        rightFiber rightUniversal targetFiber targetUniversal))
+    (cone_identification (Framed.Universal.Recovery.pullbackComparison
+      (projectionConeImage top bottom cube v bottomUniversal rightFiber rightUniversal targetFiber targetUniversal))) :=
+  Framed.Universal.Recovery.canonicalImage _ (baseUniversal bottom v bottomUniversal)
+
+variable (leftFiber : Cone p (bottom.left ◦ v) V) (leftUniversal : IsPullback leftFiber)
+
+/-- The left fiber, with its point leg rewritten through the base fiber. -/
+def leftAligned : Cone p ((base bottom v).left ◦ pointSection bottom v) V :=
+  cone_change_right ((pointLeft bottom v) ⁻¹) leftFiber
+
+def leftAlignedUniversal : IsPullback (leftAligned bottom v leftFiber) :=
+  RightArrowChange.isPullback (δ := (pointLeft bottom v) ⁻¹) (e := leftUniversal)
+
+def leftAlignedImage : cone_change_right (pointLeft bottom v) (leftAligned bottom v leftFiber) ≅ᶜ leftFiber :=
+  cone_change_right_inverseR (pointLeft bottom v) leftFiber
+
+def intermediateLeft : Cone
+    (StripFibers.intermediateBase F p f π beta (base bottom v) (baseUniversal bottom v bottomUniversal)
+      targetFiber).right (pointSection bottom v) V :=
+  StripFibers.intermediateFiber F p f π beta (base bottom v) (baseUniversal bottom v bottomUniversal)
+    targetFiber targetUniversal (pointSection bottom v) (leftAligned bottom v leftFiber)
+
+/-- The map from the left fiber to the target fiber. -/
+def leftMap : MAP V T :=
+  (pullback_cone F targetFiber.left).right ◦
+    (intermediateLeft (F := F) (beta := beta) bottom v bottomUniversal targetFiber targetUniversal leftFiber).left
+
+def intermediateLeftImage :
+    cone_restrict
+      (intermediateLeft (F := F) (beta := beta) bottom v bottomUniversal targetFiber targetUniversal leftFiber).left
+      (cone_swap (StripFibers.intermediateBase F p f π beta (base bottom v)
+        (baseUniversal bottom v bottomUniversal) targetFiber)) ≅ᶜ
+      Composite.cone (pointSection bottom v) (base bottom v).left (cone_swap (leftAligned bottom v leftFiber)) :=
+  StripFibers.intermediateFiberImage _ _ _ _ _ _ _ _ _ _ _
+
+/-- The map from the right fiber to the target fiber. -/
+def rightMap : MAP R T :=
+  StripFibers.rightMap π targetFiber targetUniversal
+    (rightTarget (G := G) (gamma := gamma) bottom v rightFiber)
+
+def rightImage :
+    cone_restrict (rightMap (G := G) (gamma := gamma) bottom v rightFiber targetFiber targetUniversal)
+      targetFiber ≅ᶜ rightTarget (G := G) (gamma := gamma) bottom v rightFiber :=
+  StripFibers.rightImage _ _ _ _
+
+variable (fiber : Cone h v U)
+
+/-- The fiber of `h`, moved along the strip projection. -/
+def alignedFiber : Cone
+    (stripProjection (p := p) (beta := beta) (gamma := gamma) top bottom v bottomUniversal
+      rightFiber rightUniversal targetFiber targetUniversal) (pointSection bottom v) U :=
+  cone_change_left ((projectionComparison top bottom cube v bottomUniversal
+    rightFiber rightUniversal targetFiber targetUniversal) ⁻¹)
+    (canonicalFiber top bottom cube v rightFiber rightUniversal fiber)
+
+def alignedFiberUniversal (fiberUniversal : IsPullback fiber) :
+    IsPullback (alignedFiber top bottom cube v bottomUniversal rightFiber rightUniversal
+      targetFiber targetUniversal fiber) :=
+  isPullback_change_left _ _ (canonicalFiberUniversal top bottom cube v rightFiber rightUniversal fiber fiberUniversal)
+
+def alignedFiberImage :
+    cone_change_left (projectionComparison top bottom cube v bottomUniversal
+      rightFiber rightUniversal targetFiber targetUniversal)
+      (alignedFiber top bottom cube v bottomUniversal rightFiber rightUniversal targetFiber targetUniversal fiber) ≅ᶜ
+      canonicalFiber top bottom cube v rightFiber rightUniversal fiber :=
+  cone_change_left_inverseR _ _
+
+/-- The square of fibers of the cube. -/
+def cone : Cone
+    (leftMap (F := F) (beta := beta) bottom v bottomUniversal targetFiber targetUniversal leftFiber)
+    (rightMap (G := G) (gamma := gamma) bottom v rightFiber targetFiber targetUniversal) U :=
+  StripFibers.cone F p f π beta (base bottom v) (baseUniversal bottom v bottomUniversal)
+    targetFiber targetUniversal (rightTarget (G := G) (gamma := gamma) bottom v rightFiber)
+    (topFiber top bottom v rightFiber rightUniversal) (pointSection bottom v)
+    (leftAligned bottom v leftFiber) (leftAlignedUniversal bottom v leftFiber leftUniversal)
+    (alignedFiber top bottom cube v bottomUniversal rightFiber rightUniversal targetFiber targetUniversal fiber)
+
+/-- The square of fibers is a pullback. -/
+def universal (topUniversal : IsPullback top) (fiberUniversal : IsPullback fiber) :
+    IsPullback (cone top bottom cube v bottomUniversal rightFiber rightUniversal targetFiber targetUniversal
+      leftFiber leftUniversal fiber) :=
+  StripFibers.universal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    (topFiberUniversal top bottom v rightFiber rightUniversal topUniversal)
+    (alignedFiberUniversal top bottom cube v bottomUniversal rightFiber rightUniversal
+      targetFiber targetUniversal fiber fiberUniversal)
+
+def leftImage :
+    cone_restrict (cone top bottom cube v bottomUniversal rightFiber rightUniversal targetFiber targetUniversal
+      leftFiber leftUniversal fiber).left
+      (intermediateLeft (F := F) (beta := beta) bottom v bottomUniversal targetFiber targetUniversal leftFiber) ≅ᶜ
+      Composite.cone
+        (StripFibers.topIntermediate F π targetFiber targetUniversal
+          (rightTarget (G := G) (gamma := gamma) bottom v rightFiber)
+          (topFiber top bottom v rightFiber rightUniversal)).right
+        (StripFibers.intermediateBase F p f π beta (base bottom v) (baseUniversal bottom v bottomUniversal)
+          targetFiber).right
+        (alignedFiber top bottom cube v bottomUniversal rightFiber rightUniversal targetFiber targetUniversal fiber) :=
+  StripFibers.fiberImage _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+end SCT.Pullback.CubeFibers

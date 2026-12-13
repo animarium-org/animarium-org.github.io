@@ -1,0 +1,118 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS07_PushoutsByFunctorCategories.FunctorMappingCone
+import SCT.Tactics.IdentificationNormalization
+
+/-! # Postcomposing cones of functor categories
+
+A functor `p : X → Y` acts on cones over `u^*`, `v^*` by postcomposition
+`p_* : Fun(−, X) → Fun(−, Y)`. The matching of the new cone is chosen by currying,
+so that its uncurrying is `p ∘` the uncurried cocone; an explicit formula expresses
+it through `p_*` applied to the old matching and the identifications
+`k^* ∘ p_* ∘ h = p_* ∘ k^* ∘ h`. Restricting `Fun(s, Y)` along `p_* ∘ h` agrees with
+postcomposing the restriction of `Fun(s, X)` along `h`.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pushout.FunctorMapping.Postcomposition
+open SCT SCT.Operations SCT.Cocone SCT.Cone SCT.Cone.Identifications
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.Product.Constructions SCT.Ident.EndpointTransport
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Inverses
+open scoped SCT.Tactics.IdentificationNormalization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B C X Y P T : CAT Γ} {u : MAP A B} {v : MAP A C}
+  (p : MAP X Y) (s : Cone (funPre (D := X) u) (funPre v) P)
+
+/-- Uncurrying `k^* ∘ (p_* ∘ h)` gives `p ∘ uncurry h`, restricted along `P × k`. -/
+private def frame {I J : CAT Γ} (k : MAP I J) (h : MAP P (Fun J X)) :=
+  (funPost_uncurry p h ▷ productMap (id₁ P) k) ∙ funPre_uncurry k (funPost p ◦ h)
+
+local notation "posted" => cocone_postcompose p (CurriedCocones.uncurry s)
+
+/-- The postcomposed cone, with legs `p_* ∘ left` and `p_* ∘ right`. -/
+def cone : Cone (funPre (D := Y) u) (funPre v) P where
+  left := funPost p ◦ s.left
+  right := funPost p ◦ s.right
+  «match» := Currying.reflect funEval (funUniversal A Y) _ _
+    ((frame p v s.right) ⁻¹ ∙ ((posted).match ∙ frame p u s.left))
+
+/-- Uncurrying the postcomposed cone gives `p` postcomposed with the uncurried cocone. -/
+def image : CoconeIdentification₁ (CurriedCocones.uncurry (cone p s)) posted where
+  left := funPost_uncurry p s.left
+  right := funPost_uncurry p s.right
+  compatible := encoded_restriction_square
+    (funPre_uncurry u _) (funPre_uncurry v _)
+    (funPost_uncurry p s.left ▷ _) (funPost_uncurry p s.right ▷ _)
+    (posted).match (evaluate_eq funEval (cone p s).match)
+    (reflect_β funEval (funUniversal A Y) _ _ _)
+
+section Restrictions
+variable {I J : CAT Γ} (k : MAP I J) (h : MAP P (Fun J X))
+local notation "r" => productMap (id₁ P) k
+local notation "left" => funPre (D := Y) k ◦ (funPost p ◦ h)
+local notation "right" => funPost p ◦ (funPre (D := X) k ◦ h)
+local notation "β" => (p ◁ funPre_uncurry k h) ∙ funPost_uncurry p (funPre k ◦ h)
+local notation "θ" => (comp_assoc r (funUncurry h) p ∙ (funPost_uncurry p h ▷ r)) ∙ funPre_uncurry k (funPost p ◦ h)
+
+/-- The uncurried form of the identification `restriction`. -/
+private def restrictedFrame := β ⁻¹ ∙ θ
+
+/-- The identification `k^* ∘ (p_* ∘ h) = p_* ∘ (k^* ∘ h)`, reflected from uncurried forms. -/
+def restriction : left =₁ right :=
+  Currying.reflect funEval (funUniversal I Y) _ _ (β ⁻¹ ∙ θ)
+
+/-- Its uncurried form. -/
+def restrictionImage : evaluate_eq funEval (restriction p k h) =₂ (β ⁻¹ ∙ θ) :=
+  reflect_β funEval (funUniversal I Y) _ _ _
+end Restrictions
+
+/-- The matching of the postcomposed cone is `p_*` applied to the old matching,
+between the two identifications `restriction`. -/
+def matching : (cone p s).match =₂
+    ((restriction p v s.right) ⁻¹ ∙ ((funPost p ◁ s.match) ∙ restriction p u s.left)) := by
+  apply evaluation_reflect₂ funEval (funUniversal A Y)
+  let original := evaluate_eq funEval s.match
+  let U := funPost_uncurry p (funPre u ◦ s.left)
+  let V := funPost_uncurry p (funPre v ◦ s.right)
+  let middle := evaluate_eq funEval (funPost p ◁ s.match)
+  have midSquare := unconst_sides₂ (funPost_uncurry_inputs p s.match)
+  have mid : middle =₂ V ⁻¹ ∙ ((p ◁ original) ∙ U) := by
+    calc
+      _ =₂ V ⁻¹ ∙ (V ∙ middle) := (inv_comp_left _ _) ⁻¹
+      _ =₂ _ := comp₂_cong (id₂ _) midSquare
+  let l := restriction p u s.left
+  let r := restriction p v s.right
+  have split : evaluate_eq funEval (r ⁻¹ ∙ ((funPost p ◁ s.match) ∙ l)) =₂
+      ((evaluate_eq funEval r) ⁻¹ ∙ (middle ∙ evaluate_eq funEval l)) :=
+    comp₂_cong (evaluate_eq_inverse funEval r) (evaluate_eq_composition funEval _ _) ∙
+      evaluate_eq_composition funEval _ _
+  calc
+    _ =₂ (frame p v s.right) ⁻¹ ∙ ((posted).match ∙ frame p u s.left) :=
+      reflect_β funEval (funUniversal A Y) _ _ _
+    _ =₂ _ := by
+      refine split ⁻¹ ∙ ?_
+      refine comp₂_cong (show (restrictedFrame p v s.right) ⁻¹ =₂ _ from inv₂ ◁ (restrictionImage p v s.right) ⁻¹)
+        (comp₂_cong (mid ⁻¹) ((restrictionImage p u s.left) ⁻¹)) ∙ ?_
+      dsimp only [restrictedFrame, frame, cocone_postcompose, CurriedCocones.uncurry, changeEndpoints, U, V, original]
+      normalize_ident_whiskering
+
+/-- Postcomposition carries identifications of cones to identifications. -/
+def compare {s t : Cone (funPre (D := X) u) (funPre v) P} (i : s ≅ᶜ t) :
+    cone p s ≅ᶜ cone p t :=
+  CurriedCocones.reflect (compare_compose (compare_inverse (image p t))
+    (compare_compose (post_compare p (CurriedCocones.compare i)) (image p s)))
+
+/-- Restricting `Fun(shape, Y)` along `p_* ∘ h` is postcomposing the restriction of
+`Fun(shape, X)` along `h`. -/
+def diagram (shape : Cocone u v T) (h : MAP P (Fun T X)) :
+    cone_restrict (funPost p ◦ h) (FunctorMapping.cone shape Y) ≅ᶜ
+      cone p (cone_restrict h (FunctorMapping.cone shape X)) := by
+  apply CurriedCocones.reflect
+  let native := SCT.Cocone.Product.value P shape
+  exact compare_compose (compare_inverse (image p _))
+    (compare_compose (compare_inverse (post_compare p (FunctorMapping.evaluation shape h)))
+      (compare_compose (post_associativity (funUncurry h) p native)
+        (compare_compose (post_action native (funPost_uncurry p h))
+          (FunctorMapping.evaluation shape (funPost p ◦ h)))))
+
+end SCT.Pushout.FunctorMapping.Postcomposition

@@ -1,0 +1,60 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.Operations
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreOfFun
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreEmbeddings.CoreIdentifications
+
+/-! Pass between arrow families and points of the mapping anima, with their
+source and target frames. Core reflection is used only on anima parameters.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.MappingArrows
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Morphism SCT.Morphism.Walking
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation SCT.FunctorCategory.CoreOfFun
+open SCT.Product.Constructions SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P C I : CAT Γ}
+
+/-- Restriction at a point, followed by core inclusion, is ordinary evaluation. -/
+def restrictionEvaluation (h : MAP P (Map I C)) (vertex : MAP One I) :
+    (coreInclusion C ◦ (mapPre vertex ◦ h)) =₁ (uncurry h ◦ insert vertex) := by
+  calc
+    _ =₁ uncurry (mapPre vertex ◦ h) ◦ product_unitR_inverse P := by exact (core_evaluation _) ⁻¹
+    _ =₁ (uncurry h ◦ productMap (id₁ P) vertex) ◦ product_unitR_inverse P := by exact mapPre_uncurry _ _ ▷ _
+    _ =₁ uncurry h ◦ (productMap (id₁ P) vertex ◦ product_unitR_inverse P) := by exact comp_assoc _ _ _
+    _ =₁ uncurry h ◦ pair (id₁ P ◦ id₁ P) (vertex ◦ terminate P) := by
+      exact uncurry h ◁ productMap_pair _ _ _ _
+    _ =₁ _ := by exact uncurry h ◁ pair_eq (comp_unitL _) (id₂ _)
+
+def family (h : MAP P (Map «[1]» C)) :
+    MorphismFamily (coreInclusion C ◦ (mapPre zero ◦ h)) (coreInclusion C ◦ (mapPre one ◦ h)) where
+  arrow := mappingInclusion «[1]» C ◦ h
+  source_frame := (restrictionEvaluation h zero) ⁻¹ ∙
+    AtPoint.represented_point _ _ (mappingInclusion_uncurry h)
+  target_frame := (restrictionEvaluation h one) ⁻¹ ∙
+    AtPoint.represented_point _ _ (mappingInclusion_uncurry h)
+
+variable (pAn : isAn P) {source target : MAP P (Core C)}
+variable (given : MorphismFamily (coreInclusion C ◦ source) (coreInclusion C ◦ target))
+
+def encode : MAP P (Map «[1]» C) := mapCurry pAn (funUncurry given.arrow)
+
+def evaluation : uncurry (encode pAn given) =₁ funUncurry given.arrow := mapCurry_β pAn _
+
+/-- The reflected comparison retains its image under the core inclusion. -/
+def endpoint (vertex : MAP One «[1]») (object : MAP P (Core C))
+    (frame : (AtPoint.evaluation (a := vertex) ◦ given.arrow) =₁ (coreInclusion C ◦ object)) :
+    SCT.Embedding.IdentificationLift (coreInclusion C)
+      (frame ∙ ((AtPoint.uncurry_image given.arrow) ⁻¹ ∙
+        ((evaluation pAn given ▷ insert vertex) ∙ restrictionEvaluation (encode pAn given) vertex))) :=
+  Core.liftIdentification pAn _
+
+def sourceImage : (mapPre zero ◦ encode pAn given) =₁ source :=
+  (endpoint pAn given zero source given.source_frame).identification
+
+def targetImage : (mapPre one ◦ encode pAn given) =₁ target :=
+  (endpoint pAn given one target given.target_frame).identification
+end SCT.Morphism.MappingArrows

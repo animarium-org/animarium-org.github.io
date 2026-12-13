@@ -1,0 +1,123 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS05_InvertibleHorns.InvertibleHornReflection
+
+/-! Present a triangle in the fixed-short-edge horn using its specified
+boundary comparisons. The long-edge matching retains the original endpoint
+frame, so it can be compared before invoking horn universality.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.InvertibleHorn
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Triangle SCT.Triangle.Segal SCT.Triangle.Unit SCT.PointEvaluation
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P C : CAT Γ} {x y z : MAP P C}
+
+def nativeInverses (arrow : MorphismFamily x y) (given : InverseData arrow) :
+    InverseData (LeftTriangleAction.arrow arrow.arrow) :=
+  (given.retarget (arrow.source_frame ⁻¹) (arrow.target_frame ⁻¹)).change
+    (frameComparison arrow.arrow (Single.comp₂_inverseL _) (Single.comp₂_inverseL _))
+
+private def cornerPrefix {A D : CAT Γ} (f : MAP A D) {a b : MAP P A} (beta : b =₁ a) :
+    ((comp_assoc (id₁ P) a f) ⁻¹ ∙ (f ◁ (beta ⁻¹ ∙ comp_unitR a)) ⁻¹) =₂
+      ((comp_unitR (f ◦ a)) ⁻¹ ∙ (f ◁ beta)) := by
+  calc
+    _ =₂ (comp_assoc (id₁ P) a f) ⁻¹ ∙ ((f ◁ comp_unitR a) ⁻¹ ∙ (f ◁ beta ⁻¹) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (inverse_composite _ _ ∙ (inv₂ ◁ postWhisker_comp₂ f _ _))
+    _ =₂ (comp_assoc (id₁ P) a f) ⁻¹ ∙ ((f ◁ comp_unitR a) ⁻¹ ∙ (f ◁ beta)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (inverse_inverse _ ∙ (inv₂ ◁ postWhisker_inverse f beta)))
+    _ =₂ ((comp_assoc (id₁ P) a f) ⁻¹ ∙ (f ◁ comp_unitR a) ⁻¹) ∙ (f ◁ beta) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((comp_unitR (f ◦ a)) ⁻¹ ∙ (f ◁ beta)) := by
+      exact comp₂_cong ((inv₂ ◁ (right_unitor_comp a f) ⁻¹) ∙ (inverse_composite _ _) ⁻¹) (id₂ _)
+
+namespace Left
+variable {first : MorphismFamily x y} {second : MorphismFamily y z} {result : MorphismFamily x z}
+  (given : TrianglePresentation first second result)
+
+def shortCone : Cone first.arrow (edge₂ (C := C)) P where
+  left := id₁ P
+  right := given.triangle.map
+  «match» := given.boundary.cone.left ⁻¹ ∙ comp_unitR first.arrow
+
+def presentedMatching : (cone first.arrow (shortCone given)).match =₂
+    (comp_unitR (ev₀ ◦ first.arrow)) ⁻¹ ∙ (first.source_frame ⁻¹ ∙ given.triangle.long.source_frame) := by
+  have firstImage : (ev₀ ◁ given.boundary.cone.left) =₂ first.source_frame ⁻¹ ∙ given.triangle.first :=
+    cancel_left first.source_frame ((comp_inv_left _ _) ⁻¹ ∙ given.boundary.first)
+  calc
+    _ =₂ ((comp_unitR (ev₀ ◦ first.arrow)) ⁻¹ ∙ (ev₀ ◁ given.boundary.cone.left)) ∙
+        (cone_restrict given.triangle.map (Corner.evaluate triangle_source)).match := by
+      exact comp₂_cong (cornerPrefix ev₀ given.boundary.cone.left) (id₂ _) ∙ matching _ _
+    _ =₂ ((comp_unitR (ev₀ ◦ first.arrow)) ⁻¹ ∙ (first.source_frame ⁻¹ ∙ given.triangle.first)) ∙
+        (cone_restrict given.triangle.map (Corner.evaluate triangle_source)).match := by
+      exact comp₂_cong (comp₂_cong (id₂ _) firstImage) (id₂ _)
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+
+def presentedCone (first : MorphismFamily x y) (result : MorphismFamily x z) :
+    Cone ev₀ (ev₀ ◦ first.arrow) P where
+  left := result.arrow
+  right := id₁ P
+  «match» := (comp_unitR (ev₀ ◦ first.arrow)) ⁻¹ ∙ (first.source_frame ⁻¹ ∙ result.source_frame)
+
+def presentedImage : cone first.arrow (shortCone given) ≅ᶜ presentedCone first result where
+  left := given.long.identification
+  right := id₂ _
+  compatible := by
+    apply (fun normalization =>
+      ((Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) ⁻¹) ∙ normalization)
+    calc
+      _ =₂ (comp_unitR (ev₀ ◦ first.arrow)) ⁻¹ ∙
+          (first.source_frame ⁻¹ ∙ (result.source_frame ∙ (ev₀ ◁ given.long.identification))) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+      _ =₂ (comp_unitR (ev₀ ◦ first.arrow)) ⁻¹ ∙ (first.source_frame ⁻¹ ∙ given.triangle.long.source_frame) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (FamilyComparison.source (given := given.long)))
+      _ =₂ _ := by exact (presentedMatching given) ⁻¹
+end Left
+
+namespace Right
+variable {first : MorphismFamily x y} {second : MorphismFamily y z} {result : MorphismFamily x z}
+  (given : TrianglePresentation first second result)
+
+def shortCone : Cone second.arrow (edge₀ (C := C)) P where
+  left := id₁ P
+  right := given.triangle.map
+  «match» := given.boundary.cone.right ⁻¹ ∙ comp_unitR second.arrow
+
+def presentedMatching : (cone second.arrow (shortCone given)).match =₂
+    (comp_unitR (ev₁ ◦ second.arrow)) ⁻¹ ∙ (second.target_frame ⁻¹ ∙ given.triangle.long.target_frame) := by
+  have lastImage : (ev₁ ◁ given.boundary.cone.right) =₂ second.target_frame ⁻¹ ∙ given.triangle.last :=
+    cancel_left second.target_frame ((comp_inv_left _ _) ⁻¹ ∙ given.boundary.last)
+  calc
+    _ =₂ ((comp_unitR (ev₁ ◦ second.arrow)) ⁻¹ ∙ (ev₁ ◁ given.boundary.cone.right)) ∙
+        (cone_restrict given.triangle.map (Corner.evaluate triangle_target)).match ⁻¹ := by
+      exact comp₂_cong (cornerPrefix ev₁ given.boundary.cone.right) (id₂ _) ∙ matching _ _
+    _ =₂ ((comp_unitR (ev₁ ◦ second.arrow)) ⁻¹ ∙ (second.target_frame ⁻¹ ∙ given.triangle.last)) ∙
+        (cone_restrict given.triangle.map (Corner.evaluate triangle_target)).match ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (id₂ _) lastImage) (id₂ _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+
+def presentedCone (second : MorphismFamily y z) (result : MorphismFamily x z) :
+    Cone ev₁ (ev₁ ◦ second.arrow) P where
+  left := result.arrow
+  right := id₁ P
+  «match» := (comp_unitR (ev₁ ◦ second.arrow)) ⁻¹ ∙ (second.target_frame ⁻¹ ∙ result.target_frame)
+
+def presentedImage : cone second.arrow (shortCone given) ≅ᶜ presentedCone second result where
+  left := given.long.identification
+  right := id₂ _
+  compatible := by
+    apply (fun normalization =>
+      ((Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) ⁻¹) ∙ normalization)
+    calc
+      _ =₂ (comp_unitR (ev₁ ◦ second.arrow)) ⁻¹ ∙
+          (second.target_frame ⁻¹ ∙ (result.target_frame ∙ (ev₁ ◁ given.long.identification))) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+      _ =₂ (comp_unitR (ev₁ ◦ second.arrow)) ⁻¹ ∙ (second.target_frame ⁻¹ ∙ given.triangle.long.target_frame) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (FamilyComparison.target (given := given.long)))
+      _ =₂ _ := by exact (presentedMatching given) ⁻¹
+end Right
+end SCT.Isomorphism.InvertibleHorn

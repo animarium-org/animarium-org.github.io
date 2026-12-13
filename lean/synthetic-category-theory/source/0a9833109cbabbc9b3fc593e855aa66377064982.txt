@@ -1,0 +1,65 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS01_DirectedPullbacks.DirectedPullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairedTriangles.PairedTriangles
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductPairingRestriction
+
+/-! Parameter restriction of a whole directed arrow cone, retaining the original
+pairing comparison and complete matching.
+
+Manuscript: Section 4.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DirectedPullback.ArrowConeRestriction
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family.Operations
+open SCT.DirectedPullback SCT.Cone SCT.Cone.Identifications
+open SCT.Product.Constructions SCT.Product.ProductPairing SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B C P Q : CAT Γ} (f : MAP A C) (g : MAP B C)
+  (x : MAP P A) (y : MAP P B) (alpha : MorphismFamily (f ◦ x) (g ◦ y)) (r : MAP Q P)
+
+def family : MorphismFamily (f ◦ (x ◦ r)) (g ◦ (y ◦ r)) :=
+  retarget_family (restrict_family alpha r) (comp_assoc r x f) (comp_assoc r y g)
+
+local notation "given" => arrowCone f g x y alpha
+local notation "result" => arrowCone f g (x ◦ r) (y ◦ r) (family f g x y alpha r)
+local notation "K" => productMap f g
+local notation "frame" => productMap_pair f g x y
+local notation "newFrame" => productMap_pair f g (x ◦ r) (y ◦ r)
+local notation "input" => pair_eq (MorphismFamily.source_frame alpha) (MorphismFamily.target_frame alpha) ∙ pair_pre ev₀ ev₁ (MorphismFamily.arrow alpha)
+local notation "output" => pair_eq (MorphismFamily.source_frame (family f g x y alpha r)) (MorphismFamily.target_frame (family f g x y alpha r)) ∙ pair_pre ev₀ ev₁ (MorphismFamily.arrow alpha ◦ r)
+local notation "pairAssoc" => pair_eq (comp_assoc r x f) (comp_assoc r y g) ∙ pair_pre (f ◦ x) (g ◦ y) r
+
+private def matching :
+    ((K ◁ pair_pre x y r) ∙ Cone.match (cone_restrict r given)) =₂ Cone.match result := by
+  let baseAssoc := comp_assoc r (pair x y) K
+  let arrowAssoc := comp_assoc r alpha.arrow (endpoints C)
+  have product : (newFrame ∙ ((K ◁ pair_pre x y r) ∙ baseAssoc)) =₂
+      (pairAssoc ∙ (frame ▷ r)) := identityRestriction f g x y r
+  have evaluation : (pairAssoc ∙ ((input ▷ r) ∙ arrowAssoc ⁻¹)) =₂ output :=
+    SCT.Product.PairedTriangles.composition ev₀ ev₁ alpha.arrow r alpha.source_frame alpha.target_frame
+      (comp_assoc r x f) (comp_assoc r y g)
+  apply cancel_left newFrame
+  calc
+    _ =₂ (newFrame ∙ ((K ◁ pair_pre x y r) ∙ baseAssoc)) ∙
+        ((Cone.match given ▷ r) ∙ arrowAssoc ⁻¹) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (pairAssoc ∙ (frame ▷ r)) ∙ ((Cone.match given ▷ r) ∙ arrowAssoc ⁻¹) := by exact comp₂_cong product (id₂ _)
+    _ =₂ pairAssoc ∙ (((frame ▷ r) ∙ (Cone.match given ▷ r)) ∙ arrowAssoc ⁻¹) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ pairAssoc ∙ (((frame ∙ Cone.match given) ▷ r) ∙ arrowAssoc ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+    _ =₂ pairAssoc ∙ ((input ▷ r) ∙ arrowAssoc ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker r ◁ comp_inv_left frame input) (id₂ _))
+    _ =₂ output := by exact evaluation
+    _ =₂ _ := by exact (comp_inv_left _ _) ⁻¹
+
+def comparison : cone_restrict r given ≅ᶜ result where
+  left := id₂ (alpha.arrow ◦ r)
+  right := pair_pre x y r
+  compatible := (matching f g x y alpha r) ⁻¹ ∙
+    (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+
+example : (comparison f g x y alpha r).left = id₂ (alpha.arrow ◦ r) := rfl
+example : (comparison f g x y alpha r).right = pair_pre x y r := rfl
+end SCT.DirectedPullback.ArrowConeRestriction

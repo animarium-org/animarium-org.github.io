@@ -1,0 +1,68 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.LocalCocartesianCriterion
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.RelativeSliceHomSquares
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.ChosenLiftHomReadout
+
+/-! Cocartesian arrows are stable under pullback of an arbitrary functor.
+Applied to the arrow's own interval pullback, this makes every genuine
+cocartesian arrow locally cocartesian, as needed for the composition
+criterion at line 1371.
+
+Manuscript: Section 4.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.LocalBaseChange
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Terminal SCT.Terminal.Constructions SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.CoreOfFun SCT.Cone SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.UniversalArrows.RelativeSliceHom
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B A' B' P Q : CAT Γ}
+section Pullback
+variable (p : MAP A B) (p' : MAP A' B') (a : MAP A A') (c : MAP B B')
+  (cell : (c ◦ p) =₁ (p' ◦ a)) (given : IsPullback (⟨p, a, cell⟩ : Cone c p' A))
+local notation "s" => DirectedEvaluation.BaseChange.sourceCone p p' a c cell
+local notation "us" => DirectedEvaluation.BaseChange.sourceIsPullback p p' a c cell given
+
+/-- At a specified parameter the literal new Hom action is a pullback of
+the old Hom action. The identity-input change is the functoriality of the
+identity family under a, including its endpoint frames. -/
+def atParameter (u : MAP P (Ar A)) (z : MAP P A)
+    (old : IsEquiv (CocartesianArrow.homMap p' (funPost a ◦ u) (a ◦ z))) :
+    IsEquiv (CocartesianArrow.homMap p u z) := by
+  have outer := Functoriality.inputIsEquiv (DirectedEvaluation.source p') (id₂ (funPost a ◦ u))
+    (ChosenLiftNativeHom.Readout.identityFamily a z).identification old
+  exact left_isEquiv_from_isPullback outer (NativeSquare.square s us u (identityArrow ◦ z))
+    (NativeSquare.universal s us u (identityArrow ◦ z))
+
+/-- An arrow family in the total pullback is cocartesian whenever its
+image is cocartesian, with every allowed external substitution retained. -/
+def over (alpha : MAP Q (Ar A)) (h : IsCocartesianArrowOver p' (funPost a ◦ alpha)) :
+    IsCocartesianArrowOver p alpha := by
+  intro T an r z
+  apply atParameter p p' a c cell given (alpha ◦ r) z
+  exact Functoriality.inputIsEquiv (DirectedEvaluation.source p')
+    ((comp_assoc r alpha (funPost a)) ⁻¹) (id₂ _) (h T an r (a ◦ z))
+
+def point (alpha : MAP One (Ar A)) (h : IsCocartesianArrow p' (funPost a ◦ alpha)) :
+    IsCocartesianArrow p alpha := by
+  intro T an z
+  apply atParameter p p' a c cell given (alpha ◦ terminate T) z
+  exact Functoriality.inputIsEquiv (DirectedEvaluation.source p')
+    ((comp_assoc (terminate T) alpha (funPost a)) ⁻¹) (id₂ _) (h T an (a ◦ z))
+end Pullback
+
+/-- Restrict to the canonical interval of alpha. The diagonal's total
+arrow is the original alpha through the specified pullback image. -/
+def localOfCocartesian (p : MAP A B) (alpha : MAP One (Ar A)) (h : IsCocartesianArrow p alpha) :
+    IsLocallyCocartesianArrow p alpha := by
+  let u := Points.decode alpha
+  apply point (LocalArrow.projection p u) p pullback₁ (p ◦ u)
+    ((pullback_match (f := p) (g := p ◦ u)) ⁻¹)
+    (SwappedCone.isPullback (e := pullback_cone_isPullback p (p ◦ u))) (funName (LocalArrow.diagonal p u))
+  let frame := Realization.Objectwise.nameDecode alpha ∙ LocalArrow.totalArrow p u
+  exact fun T an z => Functoriality.inputIsEquiv (DirectedEvaluation.source p)
+    (frame ▷ terminate T) (id₂ _) (h T an z)
+
+end SCT.Fibration.Cocartesian.LocalBaseChange

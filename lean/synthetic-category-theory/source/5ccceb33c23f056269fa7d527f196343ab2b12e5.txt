@@ -1,0 +1,77 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS01_DependentProducts.ContextualDependentProducts.DependentProducts
+
+/-! The used clauses of axiom:Contexts_Dependent_Sum. The universal comparison
+is the actual curry of weakening followed by restriction along the pair functor.
+Lifts and their family/point images are derived through Products.Lifting.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Sums
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} (W : Core Γ (SCT.extend Γ A))
+
+structure Data where
+  total : CAT (SCT.extend Γ A) → CAT Γ
+  pair : (B : CAT (SCT.extend Γ A)) → MAP B (W.obj (total B))
+  extend : {B : CAT (SCT.extend Γ A)} → {D : CAT Γ} → MAP B (W.obj D) → MAP (total B) D
+  beta : {B : CAT (SCT.extend Γ A)} → {D : CAT Γ} → (f : MAP B (W.obj D)) →
+    f =₁ W.map (extend f) ◦ pair B
+
+namespace Data
+variable {W} (S : Data W)
+
+def flatten {B : CAT (SCT.extend Γ A)} {D : CAT Γ} (h : MAP (S.total B) D) :=
+  W.map h ◦ S.pair B
+
+def flattenFamily {B : CAT (SCT.extend Γ A)} {D : CAT Γ} (h k : MAP (S.total B) D) :=
+  preWhisker (S.pair B) ◦ (W.paths h k).functor
+
+def comparison (P : Products.Data W) {B : CAT (SCT.extend Γ A)} {D : CAT Γ}
+    (h k : MAP (S.total B) D) := P.curry (S.flattenFamily h k)
+end Data
+
+structure Universal (P : Products.Data W) (S : Data W) where
+  identification : {B : CAT (SCT.extend Γ A)} → {D : CAT Γ} → (h k : MAP (S.total B) D) →
+    IsEquiv (S.comparison P h k)
+
+namespace Reflection
+variable {W} (P : Products.Data W) (S : Data W) (U : Universal W P S)
+variable {B : CAT (SCT.extend Γ A)} {D : CAT Γ} {h k : MAP (S.total B) D}
+
+def family {R : CAT Γ} (a : MAP (W.obj R) (S.flatten h ＝ S.flatten k)) : MAP R (h ＝ k) :=
+  Products.Lifting.lift P (S.flattenFamily h k) (U.identification h k) a
+
+def familyImage {R : CAT Γ} (a : MAP (W.obj R) (S.flatten h ＝ S.flatten k)) :
+    S.flattenFamily h k ◦ W.map (family P S U a) =₁ a :=
+  Products.Lifting.image P (S.flattenFamily h k) (U.identification h k) a
+
+def point (a : S.flatten h =₁ S.flatten k) : h =₁ k :=
+  Products.Lifting.point P (S.flattenFamily h k) (U.identification h k) a
+
+def action (a : h =₁ k) : S.flatten h =₁ S.flatten k :=
+  (S.flattenFamily h k ◦ W.map a) ◦ W.back
+
+def pointImage (a : S.flatten h =₁ S.flatten k) : action S (point P S U a) =₂ a :=
+  Products.Lifting.pointImage P (S.flattenFamily h k) (U.identification h k) a
+
+/-- A chosen extension comparison and its beta compatibility use one lift. -/
+def extendComparison (f : MAP B (W.obj D)) (L : MAP (S.total B) D)
+    (route : f =₁ S.flatten L) : L =₁ S.extend f :=
+  point P S U (S.beta f ∙ route ⁻¹)
+
+def extendBeta (f : MAP B (W.obj D)) (L : MAP (S.total B) D)
+    (route : f =₁ S.flatten L) :
+    action S (extendComparison P S U f L route) ∙ route =₂ S.beta f := by
+  calc
+    _ =₂ (S.beta f ∙ route ⁻¹) ∙ route := by
+      exact comp₂_cong (pointImage P S U _) (id₂ _)
+    _ =₂ S.beta f ∙ (route ⁻¹ ∙ route) := by exact comp₂_assoc _ _ _
+    _ =₂ S.beta f ∙ id₂ f := by exact comp₂_cong (id₂ _) (Single.comp₂_inverseL route)
+    _ =₂ S.beta f := by exact Single.comp₂_unitR _
+end Reflection
+end SCT.Contexts.Sums
+end

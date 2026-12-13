@@ -1,0 +1,58 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS03_SquareCorners.CornerCompatibility.SquareCornerCompatibility
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS03_GeometricSquares.FramedSquares
+
+/-! Convert native corner squares to endpoint equations and back.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Square.CornerEndpoints
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Coherence.Boundaries
+open SCT.PointEvaluation SCT.Triangle.Segal SCT.Cone
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P C : CAT Γ} (square : MAP P (Fun («[1]» ×ₛ «[1]») C))
+  (a b : MAP One «[1]») {h k : MAP P (Ar C)} {z : MAP P C}
+  (p : (evAt b ◦ h) =₁ z) (q : (evAt a ◦ k) =₁ z)
+  (left : Currying.Horizontal.side square a =₁ h)
+  (right : Currying.Vertical.side square b =₁ k)
+local notation "eta" => evAt b ◁ Currying.Horizontal.comparison square a
+local notation "point" => Postcomposition.point (evAt a) (Currying.nested square) b
+local notation "native" => CornerNativeImage.corner square a b
+local notation "horizontal" => left ∙ Currying.Horizontal.comparison square a
+local notation "vertical" => right ∙ Currying.Vertical.boundary square b
+local notation "leftImage" => evAt b ◁ left
+local notation "rightImage" => evAt a ◁ right
+local notation "boundaryImage" => evAt a ◁ Currying.Vertical.boundary square b
+
+def leftNormal : (p ∙ (evAt b ◁ horizontal)) =₂ ((p ∙ leftImage) ∙ eta) :=
+  (comp₂_assoc p leftImage eta) ⁻¹ ∙ comp₂_cong (id₂ p) (postWhisker_comp₂ (evAt b) left _)
+
+def rightNormal : ((q ∙ (rightImage ∙ native)) ∙ eta) =₂
+    (q ∙ ((evAt a ◁ vertical) ∙ point)) := by
+  calc
+    _ =₂ q ∙ ((rightImage ∙ native) ∙ eta) := comp₂_assoc _ _ _
+    _ =₂ q ∙ (rightImage ∙ (native ∙ eta)) := comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ q ∙ (rightImage ∙ (boundaryImage ∙ point)) := comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (CornerCompatibility.compatibility square a b))
+    _ =₂ q ∙ ((rightImage ∙ boundaryImage) ∙ point) := comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ _ := comp₂_cong (id₂ _) (comp₂_cong ((postWhisker_comp₂ (evAt a) right _) ⁻¹) (id₂ _))
+
+def forward (given : SquareCell₂ leftImage rightImage native (q ⁻¹ ∙ p)) :
+    (p ∙ (evAt b ◁ horizontal)) =₂ (q ∙ ((evAt a ◁ vertical) ∙ point)) := by
+  have frame : (p ∙ leftImage) =₂ (q ∙ (rightImage ∙ native)) :=
+    comp₂_cong (id₂ q) given ∙
+      (comp₂_assoc q (q ⁻¹ ∙ p) leftImage ∙ (comp₂_cong (comp_inv_left q p) (id₂ leftImage)) ⁻¹)
+  exact rightNormal square a b q right ∙ (comp₂_cong frame (id₂ eta) ∙ leftNormal square a b p left)
+
+def backward (given : (p ∙ (evAt b ◁ horizontal)) =₂ (q ∙ ((evAt a ◁ vertical) ∙ point))) :
+    SquareCell₂ leftImage rightImage native (q ⁻¹ ∙ p) := by
+  have frame : (p ∙ leftImage) =₂ (q ∙ (rightImage ∙ native)) :=
+    cancel_right eta ((rightNormal square a b q right) ⁻¹ ∙
+      (given ∙ (leftNormal square a b p left) ⁻¹))
+  apply cancel_left q
+  calc
+    _ =₂ (q ∙ (q ⁻¹ ∙ p)) ∙ leftImage := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ p ∙ leftImage := comp₂_cong (comp_inv_left _ _) (id₂ _)
+    _ =₂ _ := frame
+end SCT.Square.CornerEndpoints

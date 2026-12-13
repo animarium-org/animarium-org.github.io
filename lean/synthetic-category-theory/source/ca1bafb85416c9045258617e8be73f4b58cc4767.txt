@@ -1,0 +1,147 @@
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS05_AssembledSlices.SeparatedEndpointTargets
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.EndpointPresentations
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.Products
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductPairing.ProductPairing
+
+/-! Separate a native product-arrow endpoint cone and eliminate its identity
+coordinate. The relative pullback is transported along the actual second
+projection image of the functor-category product comparison.
+
+Manuscript: Section 4.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.ProductArrowTargets
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Product.Constructions SCT.Product.ProductPairing SCT.Product.UniversalProperty.Calculus
+open SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Over SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C Q R : CAT Γ} (a b : MAP One («[1]» (Γ := Γ)))
+local notation "e" => evAt (C := C) a
+local notation "d" => evAt (C := C) b
+local notation "E" => evAt (C := C ×ₛ C) a
+local notation "J" => Products.comparison «[1]» C C
+local notation "M" => productMap e e
+local notation "N" => pair d e
+
+def endpointImage : (M ◦ J) =₁ E := by
+  calc
+    _ =₁ pair (e ◦ funPost pr₁) (e ◦ funPost pr₂) := by exact productMap_pair _ _ _ _
+    _ =₁ pair (pr₁ ◦ E) (pr₂ ◦ E) := by
+      exact pair_eq (Family.Postcomposition.evaluation a pr₁) (Family.Postcomposition.evaluation a pr₂)
+    _ =₁ _ := by exact pair_η _
+
+local notation "beta" => (endpointImage (C := C) a) ⁻¹ ∙ comp_unitL E
+local notation "gamma" => (comp_unitR N) ⁻¹ ∙ comp_unitL N
+
+variable (c : Cone (evAt (C := C ×ₛ C) a) (pair (evAt (C := C) b) (evAt (C := C) a)) Q)
+  (r : Cone (funPost (C := «[1]») (pr₂ : MAP (C ×ₛ C) C) ◦ c.left) (identityArrow (C := C)) R)
+
+def paired : Cone M N Q :=
+  Projected.read E N M N J (id₁ (Ar C)) (id₁ _) beta gamma c
+
+def pairedUniversal (given : IsPullback c) : IsPullback (paired a b c) :=
+  EquivalentCospans.preserves E N M N J (id₁ (Ar C)) (id₁ _) beta gamma
+    (Products.comparisonIsEquiv «[1]» C C) (id_isEquiv _) (id_isEquiv _) c given
+
+def baseFrame : (funPost (C := «[1]») (pr₂ : MAP (C ×ₛ C) C) ◦ c.left) =₁
+    (pr₂ ◦ (paired a b c).left) := by
+  calc
+    _ =₁ (pr₂ ◦ J) ◦ c.left := by exact (pair_β₂ _ _) ⁻¹ ▷ c.left
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+def relative : Cone (pr₂ ◦ (paired a b c).left) (identityArrow (C := C)) R :=
+  cone_change_left (baseFrame a b c) r
+
+def cone : Cone e d R :=
+  CoordinateElimination.cone e e d e identityArrow (paired a b c) (relative a b c r)
+
+def image : CoordinateElimination.surviving e e d e identityArrow (paired a b c) (relative a b c r)
+    ≅ᶜ cone a b c r :=
+  CoordinateElimination.image e e d e identityArrow (paired a b c) (relative a b c r)
+
+def universal (ec : IsPullback c) (er : IsPullback r) : IsPullback (cone a b c r) :=
+  CoordinateElimination.universal e e d e identityArrow (paired a b c) (relative a b c r)
+    (pairedUniversal a b c ec) (isPullback_change_left _ _ er)
+    (equiv_transport ((evAt_constant a) ⁻¹) (id_isEquiv C))
+
+def baseImage : (e ◦ (cone a b c r).right) =₁ r.right := by
+  calc
+    _ =₁ (e ◦ identityArrow) ◦ r.right := by
+      exact (CoordinateElimination.baseImage e e d e identityArrow (paired a b c) (relative a b c r)) ⁻¹
+    _ =₁ id₁ C ◦ r.right := by exact evAt_constant a ▷ r.right
+    _ =₁ _ := by exact comp_unitL _
+
+def comparison : MAP R (Pullback e d) := pullback_factor (cone a b c r)
+
+def comparisonImage : cone_restrict (comparison a b c r) (pullback_cone e d) ≅ᶜ cone a b c r :=
+  pullback_factor_β _
+
+def over : FunctorOverBase ⟨R, r.right⟩ (SeparatedEndpointTargets.shortEdges (C := C) a b) where
+  functor := comparison a b c r
+  cell := by
+    calc
+      _ =₁ e ◦ ((pullback_cone e d).right ◦ comparison a b c r) := by exact comp_assoc _ _ _
+      _ =₁ e ◦ (cone a b c r).right := by exact e ◁ (comparisonImage a b c r).right
+      _ =₁ _ := by exact baseImage a b c r
+
+def equivalence (ec : IsPullback c) (er : IsPullback r) :
+    EquivalenceOver ⟨R, r.right⟩ (SeparatedEndpointTargets.shortEdges (C := C) a b) :=
+  ⟨over a b c r, universal a b c r ec er⟩
+
+namespace Target
+local notation "f" => DirectedPullback.endpoints C
+local notation "q" => (pr₂ : MAP (C ×ₛ C) C)
+local notation "c" => DirectedPullback.Endpoint.target f
+local notation "r" => pullback_cone (RelativeDirectedEvaluation.Target.arrowBase q f) (identityArrow (C := C))
+
+def comparison : EquivalenceOver (RelativeDirectedEvaluation.Target.directedPullback q f)
+    (SeparatedEndpointTargets.shortEdges (C := C) one zero) :=
+  equivalence one zero c r (DirectedPullback.Endpoint.targetIsPullback f) (pullback_cone_isPullback _ _)
+end Target
+
+namespace Source
+local notation "f" => DirectedPullback.endpoints C
+local notation "s" => (swap : MAP (C ×ₛ C) (C ×ₛ C))
+local notation "q" => (pr₁ : MAP (C ×ₛ C) C)
+local notation "original" => DirectedPullback.Endpoint.source f
+local notation "N'" => pair (ev₁ (C := C)) ev₀
+local notation "E₀" => ev₀ (C := C ×ₛ C)
+local notation "J'" => funPost (C := «[1]») s
+local notation "beta'" => (Family.Postcomposition.evaluation zero s) ⁻¹
+
+def swappedEndpoints : (s ◦ f) =₁ (N' ◦ id₁ (Ar C)) := by
+  calc
+    _ =₁ pair ev₁ ev₀ := by exact pair_eq (pair_β₂ _ _) (pair_β₁ _ _) ∙ pair_pre _ _ _
+    _ =₁ _ := by exact (comp_unitR _) ⁻¹
+
+def endpointCone : Cone E₀ N' (DirectedPullback.category f (id₁ (C ×ₛ C))) :=
+  Projected.read E₀ f E₀ N' J' (id₁ (Ar C)) s beta' (swappedEndpoints (C := C)) original
+
+def endpointUniversal : IsPullback (endpointCone (C := C)) :=
+  EquivalentCospans.preserves E₀ f E₀ N' J' (id₁ (Ar C)) s beta' (swappedEndpoints (C := C))
+    (funPost_isEquiv s (swap_isEquiv C C)) (id_isEquiv _) (swap_isEquiv C C)
+    original (DirectedPullback.Endpoint.sourceIsPullback f)
+
+def swappedBase : (funPost (C := «[1]») (pr₂ : MAP (C ×ₛ C) C) ◦ (endpointCone (C := C)).left) =₁
+    RelativeDirectedEvaluation.Source.arrowBase q f := by
+  let k := DirectedPullback.diagram f (id₁ (C ×ₛ C))
+  calc
+    _ =₁ (funPost pr₂ ◦ J') ◦ k := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ funPost (pr₂ ◦ s) ◦ k := by exact funPost_comp _ _ ▷ k
+    _ =₁ _ := by exact funPost_cong (pair_β₂ pr₂ pr₁) ▷ k
+
+def relativeCone : Cone (funPost (C := «[1]») (pr₂ : MAP (C ×ₛ C) C) ◦ (endpointCone (C := C)).left)
+    (identityArrow (C := C)) (RelativeDirectedEvaluation.Source.directedPullback q f).category :=
+  cone_change_left ((swappedBase (C := C)) ⁻¹)
+    (pullback_cone (RelativeDirectedEvaluation.Source.arrowBase q f) identityArrow)
+
+def comparison : EquivalenceOver (RelativeDirectedEvaluation.Source.directedPullback q f)
+    (SeparatedEndpointTargets.shortEdges (C := C) zero one) :=
+  equivalence zero one endpointCone relativeCone endpointUniversal
+    (isPullback_change_left _ _ (pullback_cone_isPullback _ _))
+end Source
+
+end SCT.Fibration.ProductArrowTargets
+

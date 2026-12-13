@@ -1,0 +1,84 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS03_BaseChange.AdjointSectionRestrictionEquations
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS04_InverseData.InverseDataCancellation.InverseDataComposition
+
+/-! Canonical right mates needed by the directed endpoint cospan.
+A separately supplied right comparison is used only to prove invertibility;
+the mate itself retains the original unit and counit families. Compatibility
+of this mate with those families is a further obligation.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.EndpointMates
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Adjunction SCT.Isomorphism SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+section Image
+variable {C D T : CAT Γ} {p : MAP C D} (given : RightAdjointSection p)
+  (rezk : RezkCondition D) (segal : IsEquiv (short_edges C))
+  (arrowSegal : IsEquiv (short_edges (Ar C))) (squares : SquareCondition C)
+  {h : MAP T C} (k : MAP T D) (image : h =₁ given.sectionFunctor ◦ k)
+
+/-- The unit at an object in the section's essential image is invertible,
+including its original parameter and endpoint frames. -/
+def unitOnImage : InverseData (restrict_family given.adjunction.unit h) := by
+  let s := given.sectionFunctor
+  let eta := given.adjunction.unit
+  have onSection : InverseData (restrict_family eta s) :=
+    InverseData.ofSquare (RightAdjointSection.unitOnSection rezk segal arrowSegal squares given)
+      ((InverseData.identification (id₂ s)).change (IdentificationConversion.identity s))
+  have onComposite : InverseData (restrict_family eta (s ◦ k)) :=
+    InverseData.ofSquare (FamilySquare.restrictTwice eta s k).inverse (onSection.restrict k)
+  exact InverseData.ofSquare (FamilySquare.parameter eta image) onComposite
+end Image
+
+section Mate
+variable {C₀ C₁ E₀ E₁ : CAT Γ} {L : MAP C₀ C₁} {P : MAP E₀ E₁}
+  (B : MAP C₀ E₀) (b : MAP C₁ E₁)
+  (source : RightAdjointSection L) (base : RightAdjointSection P)
+  (beta : (P ◦ B) =₁ (b ◦ L))
+local notation "R" => source.sectionFunctor
+local notation "Q" => base.sectionFunctor
+
+/-- Reassociate the target of the actual base unit through the left square. -/
+def unitTarget : ((Q ◦ P) ◦ (B ◦ R)) =₁ (Q ◦ (b ◦ (L ◦ R))) := by
+  calc
+    _ =₁ Q ◦ (P ◦ (B ◦ R)) := by exact comp_assoc _ _ _
+    _ =₁ Q ◦ ((P ◦ B) ◦ R) := by exact Q ◁ (comp_assoc _ _ _) ⁻¹
+    _ =₁ Q ◦ ((b ◦ L) ◦ R) := by exact Q ◁ (beta ▷ R)
+    _ =₁ _ := by exact Q ◁ comp_assoc _ _ _
+
+def first : MorphismFamily (B ◦ R) (Q ◦ (b ◦ (L ◦ R))) :=
+  retarget_family (restrict_family base.adjunction.unit (B ◦ R))
+    (comp_unitL _) (unitTarget B b source base beta)
+
+def last : MorphismFamily (Q ◦ (b ◦ (L ◦ R))) (Q ◦ b) :=
+  retarget_family (Postcomposition.map Q (Postcomposition.map b source.adjunction.counit))
+    (id₂ _) (Q ◁ comp_unitR b)
+
+variable (segal : IsEquiv (short_edges E₀))
+
+/-- The canonical mate is the unit, the given square, then the original
+counit. No choice of a right comparison enters this construction. -/
+def mate : MorphismFamily (B ◦ R) (Q ◦ b) :=
+  compose segal (first B b source base beta) (last b source base)
+
+variable (rezk : RezkCondition E₁)
+  (arrowSegal : IsEquiv (short_edges (Ar E₀))) (squares : SquareCondition E₀)
+  (image : (B ◦ source.sectionFunctor) =₁ (base.sectionFunctor ◦ b))
+
+/-- A right comparison places the unit in the section's essential image.
+It proves invertibility of the canonical mate without identifying their
+independently selected witnesses. -/
+def inverse : InverseData (mate B b source base beta segal) := by
+  have firstInverse : InverseData (first B b source base beta) :=
+    (unitOnImage base rezk segal arrowSegal squares b image).retarget
+      (comp_unitL _) (unitTarget B b source base beta)
+  have lastInverse : InverseData (last b source base) :=
+    ((source.counitInverse.postcompose b).postcompose Q).retarget (id₂ _) (Q ◁ comp_unitR b)
+  exact InverseData.compose segal arrowSegal squares firstInverse lastInverse
+end Mate
+end SCT.Fibration.EndpointMates

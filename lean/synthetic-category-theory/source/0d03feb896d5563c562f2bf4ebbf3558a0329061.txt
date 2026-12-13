@@ -1,0 +1,70 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.EvaluationBaseChange
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.LiftEndpointEvaluation
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.TransportInputFibers
+
+/-! Naturality of directed target evaluation for the actual base change
+of a relative functor along target evaluation of base arrows.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.RelativeAdjunctions.EvaluationBaseChange
+open SCT SCT.Operations SCT.Over SCT.Over.BaseChange SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Walking SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.DirectedPullback SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.FunctorCategory.Functoriality SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {S T P : CAT Γ} {v : MAP T S} {X Y : CategoryOverBase S} (F : FunctorOverBase X Y)
+
+def target (X : CategoryOverBase S) : Presentation (ev₁ : MAP (Ar S) S) X :=
+  ⟨DirectedPullback.category (id₁ S) X.map, cone_swap (Endpoint.target X.map),
+    SwappedCone.isPullback (e := Endpoint.targetIsPullback X.map)⟩
+
+variable {x y : MAP P X.category} (u : MorphismFamily x y)
+def targetFamilyCone : Cone X.map (ev₁ : MAP (Ar S) S) P :=
+  ⟨y, (Postcomposition.map X.map u).arrow, (Postcomposition.map X.map u).target_frame ⁻¹⟩
+
+private def targetFamilyImage : cone_restrict (DirectedEvaluation.target X.map ◦ u.arrow) (target X).cone ≅ᶜ targetFamilyCone u := by
+  let c : Cone ev₁ X.map P := ⟨(Postcomposition.map X.map u).arrow, y, (Postcomposition.map X.map u).target_frame⟩
+  let frame : cone_restrict u.arrow (SCT.Fibration.FiberTransport.LiftEndpoint.endpointSquare X.map one) ≅ᶜ c :=
+    ⟨id₂ _, u.target_frame, PointEvaluation.Postcomposition.frameNormalization X.map u.arrow one u.target_frame ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))⟩
+  have row : cone_restrict (DirectedEvaluation.target X.map) (Endpoint.target X.map) ≅ᶜ
+      SCT.Fibration.FiberTransport.LiftEndpoint.endpointSquare X.map one :=
+    cone_compose (Endpoint.targetArrowCone X.map _ _ _)
+      (cone_compose (Endpoint.targetCompare X.map (DirectedEvaluation.targetImage X.map)) (Endpoint.targetRestrict X.map _ _))
+  let native := cone_compose frame (cone_restrict_image u.arrow row)
+  exact cone_compose (cone_swap_identification native) (cone_swap_restrict _ _)
+
+private def targetPostedImage : targetFamilyCone (X := Y) (Postcomposition.map F.functor u) ≅ᶜ push F (targetFamilyCone u) := by
+  let square := FamilySquare.ofComparison (FunctorTriangle.action F.functor Y.map F.cell u)
+  refine ⟨id₂ _, square.arrow, ?_⟩
+  let a := (Postcomposition.map Y.map (Postcomposition.map F.functor u)).target_frame
+  let b := (Postcomposition.map X.map u).target_frame
+  let k := restrict_triangle Y.map F.functor F.cell y
+  let d := ev₁ ◁ square.arrow
+  change (b ⁻¹ ∙ k) ∙ (Y.map ◁ id₂ _) =₂ d ∙ a ⁻¹
+  have law : b ∙ d =₂ k ∙ a := square.targetSquare
+  apply SCT.Ident.Inverses.cancel_left b
+  apply SCT.Ident.Inverses.cancel_right a
+  calc
+    _ =₂ k ∙ a := by normalize_ident_whiskering
+    _ =₂ b ∙ d := law ⁻¹
+    _ =₂ _ := by normalize_ident
+
+def targetFamily :
+    (DirectedEvaluation.target Y.map ◦ (Postcomposition.map F.functor u).arrow) =₁
+      ((BaseChange.map (target X) (target Y) F).functor ◦ (DirectedEvaluation.target X.map ◦ u.arrow)) := by
+  apply fun given => Framed.Universal.Recovery.identification given (target Y).universal
+  exact cone_compose (cone_inverse (mappedImage F (target X) (target Y) _ (targetFamilyImage u)))
+    (cone_compose (targetPostedImage F u) (targetFamilyImage (Postcomposition.map F.functor u)))
+
+def targetLaw :
+    (DirectedEvaluation.target Y.map ◦ funPost (C := «[1]») F.functor) =₁
+      ((BaseChange.map (target X) (target Y) F).functor ◦ DirectedEvaluation.target X.map) := by
+  let u : MorphismFamily (ev₀ : MAP (Ar X.category) X.category) ev₁ :=
+    ⟨id₁ _, comp_unitR _, comp_unitR _⟩
+  exact ((BaseChange.map (target X) (target Y) F).functor ◁ comp_unitR _) ∙
+    (targetFamily F u ∙ (DirectedEvaluation.target Y.map ◁ (comp_unitR _) ⁻¹))
+end SCT.RelativeAdjunctions.EvaluationBaseChange

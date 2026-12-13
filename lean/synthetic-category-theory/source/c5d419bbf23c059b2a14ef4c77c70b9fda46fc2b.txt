@@ -1,0 +1,113 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS08_LocalArrows.LocalCocartesianIncomingFace
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionAssociativity.EndpointCompositionAssociativity
+
+/-! Work in the single total category over the base triangle of a chosen
+composable pair. A local tail and a local composite make their two actual
+precomposition maps equivalences over the final vertex. Associativity
+cancels the tail, giving the directed test of the first edge there.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.TriangleCancellation
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Equivalence SCT.Theory SCT.UniversalArrows.RelativeSliceHom
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+
+open SCT.Triangle SCT.Triangle.Walking SCT.Triangle.Segal SCT.FunctorCategory.CoreOfFun
+open SCT.Fibration.Pointwise
+variable {Γ : Context} {A B H P : CAT Γ} (S : SegalTheory)
+
+section Native
+variable (diagram : MAP P (Triangles H))
+local notation "cs" => cone_restrict diagram (triangle_cone H)
+
+def first : MorphismFamily (ev₀ ◦ (cs).left) (ev₁ ◦ (cs).left) := ⟨(cs).left, id₂ _, id₂ _⟩
+def second : MorphismFamily (ev₁ ◦ (cs).left) (ev₁ ◦ (cs).right) := ⟨(cs).right, (cs).match ⁻¹, id₂ _⟩
+
+def longImage : (compose (S.segal H) (first diagram) (second diagram)).arrow =₁ (edge₁ ◦ diagram) := by
+  let boundary := composable (first diagram) (second diagram)
+  have image : boundary.cone ≅ᶜ cs := by
+    apply cone_retarget_match_identification
+    change (((cs).match ⁻¹ ⁻¹) ∙ id₂ _) =₂ (cs).match
+    normalize_ident_whiskering
+  let c := completion (S.segal H) boundary
+  have compare : c.map =₁ diagram :=
+    Cone.Framed.Universal.Recovery.identification (cone_compose image (completionImage (S.segal H) boundary).cone)
+      (S.segal H)
+  exact (edge₁ ◁ compare) ∙ (compositePresentation (S.segal H) boundary).identification
+end Native
+
+variable (p : MAP A B) {x y w : MAP One A} (alpha : MorphismFamily x y) (beta : MorphismFamily y w)
+local notation "gamma" => compose (S.segal A) alpha beta
+local notation "ed" => TrianglePresentation.edges (compositionPresentation (S.segal A) alpha beta)
+local notation "lift" => Points.decode (TriangleEdgePresentation.diagram ed)
+local notation "Htot" => Pullback p (p ◦ lift)
+local notation "s" => pullback_cone p (p ◦ lift)
+local notation "pb" => pullback_cone_isPullback p (p ◦ lift)
+local notation "j" => FaceInsertion.point p lift
+local notation "ji" => pullback_factor_β (FaceInsertion.pointCone p lift)
+
+def projection := (s).right
+def liftedFirst := funName (j ◦ d₂)
+
+private def above (face : MAP «[1]» («[2]» (Γ := Γ))) (u : MAP One (Ar A))
+    (frame : (funPre face ◦ (ed).diagram) =₁ u) :
+    ((s).left ◦ (j ◦ face)) =₁ Points.decode u :=
+  (Points.decodeIdentification frame ∙ (Points.decodePre face (ed).diagram) ⁻¹) ∙
+    (((ji).left ▷ face) ∙ (comp_assoc face j (s).left) ⁻¹)
+
+private def below (face : MAP «[1]» («[2]» (Γ := Γ))) : ((s).right ◦ (j ◦ face)) =₁ face :=
+  comp_unitL face ∙ (((ji).right ▷ face) ∙ (comp_assoc face j (s).right) ⁻¹)
+
+local notation "T" => funName j ◦ terminate P
+local notation "q" => projection S p alpha beta
+local notation "f" => first T
+local notation "g" => second T
+local notation "fg" => compose (S.segal Htot) f g
+local notation "zFirst" => ev₀ ◦ (edge₂ ◦ T)
+local notation "zMiddle" => ev₁ ◦ (edge₂ ◦ T)
+local notation "zLast" => ev₁ ◦ (edge₀ ◦ T)
+variable (z : MAP P (Pullback p (p ◦ Points.decode (compositionPresentation (S.segal A) alpha beta).edges.diagram)))
+  (over : (projection S p alpha beta ◦ z) =₁ const vertex₂)
+
+def totalFirst : (funPost (s).left ◦ liftedFirst S p alpha beta) =₁ alpha.arrow :=
+  Realization.Objectwise.nameDecode alpha.arrow ∙
+    (Points.nameIdentification (above S p alpha beta d₂ _ (ed).firstEdge) ∙ funName_post _ _)
+
+def baseFirst : (funPost q ◦ liftedFirst S p alpha beta) =₁ funName d₂ :=
+  Points.nameIdentification (below S p alpha beta d₂) ∙ funName_post _ _
+
+private def faceAt (face : MAP «[1]» («[2]» (Γ := Γ))) :
+    (funPre face ◦ T) =₁ const (funName (j ◦ face)) :=
+  restrict_triangle (funPre face) (funName j) (Points.preName face j) (terminate P)
+
+def precompose (an : isAn P) (tail : IsLocallyCocartesianArrow p beta.arrow)
+    (composite : IsLocallyCocartesianArrow p (gamma).arrow) :
+    IsEquiv (Composition.Precompose.map (S.segal Htot) zFirst zMiddle z f) := by
+  have right := IncomingFace.precompose S s pb d₀ d₀_one beta.arrow (j ◦ d₀)
+    (above S p alpha beta d₀ _ (ed).secondEdge) (below S p alpha beta d₀) z over an tail g
+    (faceAt S p alpha beta d₀)
+  have whole := IncomingFace.precompose S s pb d₁ d₁_one (gamma).arrow (j ◦ d₁)
+    (above S p alpha beta d₁ _ (ed).longEdge) (below S p alpha beta d₁) z over an composite fg
+    (faceAt S p alpha beta d₁ ∙ longImage S T)
+  exact equiv_cancel_right _ _ right (equiv_transport
+    ((Composition.Precompose.composite (S.segal Htot) (S.segal _) (S.squares Htot) _ _ _ z f g) ⁻¹) whole)
+
+/-- The native directed Hom map at the first lifted edge and the prescribed
+target family above the terminal vertex. -/
+def directed (an : isAn P) (tail : IsLocallyCocartesianArrow p beta.arrow)
+    (composite : IsLocallyCocartesianArrow p (gamma).arrow) :
+    IsEquiv (CocartesianArrow.homMap q (const (P := P) (liftedFirst S p alpha beta)) z) := by
+  have bottom := equiv_cancel_left _ _ (TriangleTerminal.hom S (q ◦ zFirst) (q ◦ z) over)
+    (equiv_transport ((Composition.Precompose.baseImage (S.segal «[2]») (q ◦ zFirst) (q ◦ zMiddle) (q ◦ z)
+      (Postcomposition.map q f)) ⁻¹) (TriangleTerminal.hom S (q ◦ zMiddle) (q ◦ z) over))
+  have square := isPullback_from_left_isEquiv bottom (CosliceDirectedSquare.square q f z (S.atContext Γ))
+    (precompose S p alpha beta z over an tail composite)
+  exact Functoriality.inputIsEquiv (DirectedEvaluation.source q) ((faceAt S p alpha beta d₂) ⁻¹) (id₂ _)
+    (CosliceDirectedSquare.toDirected q f z (S.atContext Γ) square)
+
+end SCT.Fibration.Cocartesian.TriangleCancellation

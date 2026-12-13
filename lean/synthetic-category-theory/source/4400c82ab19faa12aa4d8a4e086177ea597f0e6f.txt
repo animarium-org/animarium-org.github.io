@@ -1,0 +1,148 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.TriangleCoherence
+
+/-! # Reading a cone through a map of cospans
+
+A map from the cospan `F : A → E ← B : G` to `f : A' → E' ← B' : g` consists of
+functors `p : A → A'`, `q : B → B'`, `π : E → E'` with identifications
+`β : π F = f p` and `γ : π G = g q`. It sends a cone over `(F, G)` to a cone over
+`(f, g)`: compose the legs with `p` and `q`, apply `π` to the matching and
+correct its endpoints by `β` and `γ`. This reading respects identifications of
+cones and restriction, and an identification of read matchings determines one
+of the original matchings after applying `π`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Projected
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Ident.Triangle
+open SCT.Ident.Triangle.Coherence SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B E A' B' E' S T : CAT Γ}
+
+/-- Correcting the endpoints of a restricted matching commutes with applying `π`. -/
+def coordinateRestriction {F : MAP A E} {G : MAP B E}
+    (π : MAP E E') (t : Cone F G T) (r : MAP S T)
+    {x y : MAP T E'} (l : (π ◦ (F ◦ t.left)) =₁ x)
+    (q : (π ◦ (G ◦ t.right)) =₁ y)
+    {x' : MAP S E'} (l' : (π ◦ (F ◦ (t.left ◦ r))) =₁ x')
+    (q' : (π ◦ (G ◦ (t.right ◦ r))) =₁ (y ◦ r))
+    (change : x' =₁ (x ◦ r))
+    (left : nestedRestriction π F t.left l r =₂ (change ∙ l'))
+    (right : nestedRestriction π G t.right q r =₂ q') :
+    (q' ∙ ((π ◁ (cone_restrict r t).match) ∙ l' ⁻¹)) =₂
+      ((changeEndpoints l q (π ◁ t.match) ▷ r) ∙ change) := by
+  let edge := changeEndpoints l q (π ◁ t.match)
+  let delta := edge ▷ r
+  let sourceAssoc := comp_assoc r t.left F
+  let targetAssoc := comp_assoc r t.right G
+  have restricted := Single.restrict_square π t.match edge l q r
+    (changeEndpoints_to_square l q (π ◁ t.match) edge (id₂ edge))
+  have extended :
+      (nestedRestriction π G t.right q r ∙
+        changeEndpoints (π ◁ sourceAssoc) (π ◁ targetAssoc) (π ◁ (t.match ▷ r))) =₂
+      (delta ∙ nestedRestriction π F t.left l r) := by
+    calc
+      _ =₂ restrict_triangle π (G ◦ t.right) q r ∙
+          ((π ◁ targetAssoc) ⁻¹ ∙
+            ((π ◁ targetAssoc) ∙ ((π ◁ (t.match ▷ r)) ∙ (π ◁ sourceAssoc) ⁻¹))) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ restrict_triangle π (G ◦ t.right) q r ∙
+          ((π ◁ (t.match ▷ r)) ∙ (π ◁ sourceAssoc) ⁻¹) := by
+        exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+      _ =₂ (restrict_triangle π (G ◦ t.right) q r ∙ (π ◁ (t.match ▷ r))) ∙
+          (π ◁ sourceAssoc) ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (delta ∙ restrict_triangle π (F ◦ t.left) l r) ∙ (π ◁ sourceAssoc) ⁻¹ := by
+        exact comp₂_cong restricted (id₂ _)
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+  apply square_to_changeEndpoints l' q' (π ◁ (cone_restrict r t).match) (delta ∙ change)
+  calc
+    _ =₂ nestedRestriction π G t.right q r ∙ (π ◁ (cone_restrict r t).match) := by
+      exact comp₂_cong (right ⁻¹) (id₂ _)
+    _ =₂ nestedRestriction π G t.right q r ∙
+        changeEndpoints (π ◁ sourceAssoc) (π ◁ targetAssoc) (π ◁ (t.match ▷ r)) := by
+      exact comp₂_cong (id₂ _) (postWhisker_changeEndpoints π sourceAssoc targetAssoc _)
+    _ =₂ delta ∙ nestedRestriction π F t.left l r := by exact extended
+    _ =₂ delta ∙ (change ∙ l') := by exact comp₂_cong (id₂ _) left
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+variable (F : MAP A E) (G : MAP B E) (f : MAP A' E') (g : MAP B' E')
+  (p : MAP A A') (q : MAP B B') (π : MAP E E')
+  (beta : (π ◦ F) =₁ (f ◦ p)) (gamma : (π ◦ G) =₁ (g ◦ q))
+
+/-- The identification `π (F u) = f (p u)` given by `β`, for `u : T → A`. -/
+def leftNormal (u : MAP T A) := comp_assoc u p f ∙ restrict_triangle π F beta u
+/-- The identification `π (G v) = g (q v)` given by `γ`, for `v : T → B`. -/
+def rightNormal (v : MAP T B) := comp_assoc v q g ∙ restrict_triangle π G gamma v
+local notation "leftNormal" => leftNormal F f p π beta
+local notation "rightNormal" => rightNormal G g q π gamma
+
+/-- The reading of a cone over `(F, G)` as a cone over `(f, g)`. -/
+def read (t : Cone F G T) : Cone f g T where
+  left := p ◦ t.left
+  right := q ◦ t.right
+  «match» := changeEndpoints (leftNormal t.left) (rightNormal t.right) (π ◁ t.match)
+
+/-- The left endpoint correction is natural in the leg. -/
+def leftNatural {u v : MAP T A} (change : u =₁ v) :
+    SquareCell₂ (π ◁ (F ◁ change)) (f ◁ (p ◁ change)) (leftNormal u) (leftNormal v) :=
+  paste_square₂ (Single.restrict_change_square π F (f ◦ p) beta change)
+    (Single.postWhisker_comp change p f)
+
+/-- The right endpoint correction is natural in the leg. -/
+def rightNatural {u v : MAP T B} (change : u =₁ v) :
+    SquareCell₂ (π ◁ (G ◁ change)) (g ◁ (q ◁ change)) (rightNormal u) (rightNormal v) :=
+  paste_square₂ (Single.restrict_change_square π G (g ◦ q) gamma change)
+    (Single.postWhisker_comp change q g)
+
+local notation "read" => read F G f g p q π beta gamma
+
+/-- Identified cones have identified readings. -/
+def compare {s t : Cone F G T} (given : s ≅ᶜ t) : read s ≅ᶜ read t where
+  left := p ◁ given.left
+  right := q ◁ given.right
+  compatible := transport_square _ _ _ _ _ _ _ _ _ _
+    (leftNatural F f p π beta given.left) (rightNatural G g q π gamma given.right)
+    (post_square₂ π given.compatible)
+
+/-- An identification of read cones determines the original square after applying `π`. -/
+def reflectSquare {s t : Cone F G T} (left : s.left =₁ t.left) (right : s.right =₁ t.right)
+    (square : SquareCell₂ (f ◁ (p ◁ left)) (g ◁ (q ◁ right)) (read s).match (read t).match) :
+    (π ◁ (t.match ∙ (F ◁ left))) =₂ (π ◁ ((G ◁ right) ∙ s.match)) :=
+  (postWhisker_comp₂ π _ _) ⁻¹ ∙
+    (reflect_transported_square (leftNormal s.left) (rightNormal s.right)
+      (leftNormal t.left) (rightNormal t.right) _ _ _ _ _ _
+      (leftNatural F f p π beta left) (rightNatural G g q π gamma right) square ∙
+      postWhisker_comp₂ π _ _)
+
+/-- Reading commutes with restriction along `r : S → T`. -/
+def restrict (r : MAP S T) (t : Cone F G T) :
+    read (cone_restrict r t) ≅ᶜ cone_restrict r (read t) := by
+  let leftLeg := (comp_assoc r t.left p) ⁻¹
+  let rightLeg := (comp_assoc r t.right q) ⁻¹
+  let leftAssoc := comp_assoc r (p ◦ t.left) f
+  let rightAssoc := comp_assoc r (q ◦ t.right) g
+  let delta := (read t).match ▷ r
+  let next := (read (cone_restrict r t)).match
+  let leftChange := leftAssoc ⁻¹ ∙ (f ◁ leftLeg)
+  let rightChange := rightAssoc ⁻¹ ∙ (g ◁ rightLeg)
+  have calculation := coordinateRestriction π t r (leftNormal t.left) (rightNormal t.right)
+    (leftNormal (t.left ◦ r)) (rightChange ∙ rightNormal (t.right ◦ r)) leftChange
+    (composite_normalization_pre π F p f beta t.left r)
+    (composite_normalization_pre π G q g gamma t.right r)
+  refine { left := leftLeg, right := rightLeg, compatible := ?_ }
+  calc
+    _ =₂ rightAssoc ∙ (delta ∙ (leftAssoc ⁻¹ ∙ (f ◁ leftLeg))) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ rightAssoc ∙ ((rightChange ∙ rightNormal (t.right ◦ r)) ∙
+        ((π ◁ (cone_restrict r t).match) ∙ (leftNormal (t.left ◦ r)) ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (calculation ⁻¹)
+    _ =₂ rightAssoc ∙ (rightChange ∙ next) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ rightAssoc ∙ (rightAssoc ⁻¹ ∙ ((g ◁ rightLeg) ∙ next)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := by exact comp_inv_left _ _
+end SCT.Cone.Projected

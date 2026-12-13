@@ -1,0 +1,105 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS01_Fibrations.CartesianCocartesianFibrations.Fibrations
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS03_BaseChange.AdjointSectionBaseEquations
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.ConvertedIdentificationSquares.IdentityProjection
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PostcompositionLaws.PostcompositionLaws
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS06_Associativity.Associativity.Associativity
+
+/-! Dually, the actual adjunction unit compares the universal arbitrary arrow
+with its chosen cartesian lift. Its complete base equation determines the
+incident target frame and vertical source comparison. The section functor,
+unit, lift arrow, and transport vertex are retained. No equality with a
+separately selected contextual target frame is asserted. The triangle is
+the upper face of the resulting square, using its lower identity triangle.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cartesian.UnitComparison
+open SCT SCT.Operations SCT.Cone SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Adjunction SCT.Isomorphism SCT.Triangle SCT.Triangle.Segal SCT.Square SCT.Square.Gluing
+open SCT.DirectedPullback SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {A B : CAT Γ} (f : MAP A B)
+  (rezk : RezkCondition (category (id₁ B) f))
+  (segal : IsEquiv (short_edges (category (id₁ B) f)))
+  (arrowSegal : IsEquiv (short_edges (Ar (category (id₁ B) f))))
+  (squares : SquareCondition (category (id₁ B) f))
+  (given : IsCartesianFibration f)
+local notation "p" => DirectedEvaluation.target f
+local notation "s" => given.sectionFunctor
+local notation "eta" => given.adjunction.unit
+local notation "baseFrame" => RightAdjointSection.unitBaseFrame rezk given
+
+def sourceEndpoint : (left (id₁ B) f ◦ p) =₁ (f ◦ ev₀) :=
+  pair_β₁ (f ◦ ev₀) ev₁ ∙
+    ((pr₁ ◁ (DirectedEvaluation.targetImage f).right) ∙ comp_assoc p (base (id₁ B) f) pr₁)
+
+def targetEndpoint : (right (id₁ B) f ◦ p) =₁ ev₁ :=
+  pair_β₂ (f ◦ ev₀) ev₁ ∙
+    ((pr₂ ◁ (DirectedEvaluation.targetImage f).right) ∙ comp_assoc p (base (id₁ B) f) pr₂)
+
+def baseSquare : FamilySquare (Postcomposition.map p eta) (identity_family p)
+    (comp_unitR p) baseFrame :=
+  RightAdjointSection.unitOverBase rezk segal arrowSegal squares given
+
+def targetFrame : (ev₁ ◦ (s ◦ p)) =₁ ev₁ :=
+  IdentityProjection.frame p (right (id₁ B) f) (targetEndpoint f) baseFrame
+
+def targetSquare : FamilySquare (Postcomposition.map ev₁ eta) (identity_family ev₁)
+    (comp_unitR ev₁) (targetFrame f rezk given) :=
+  (IdentityProjection.square p (right (id₁ B) f) (targetEndpoint f) eta
+    (baseSquare f rezk segal arrowSegal squares given)).adjust
+      (IdentityProjection.unitFrame p (right (id₁ B) f) (targetEndpoint f)) (id₂ _)
+
+def chosenLift : MorphismFamily (ev₀ ◦ (s ◦ p)) ev₁ where
+  arrow := s ◦ p
+  source_frame := id₂ _
+  target_frame := targetFrame f rezk given
+
+def arbitraryArrow : MorphismFamily (ev₀ (C := A)) ev₁ :=
+  Unit.UniversalEdges.universal_arrow
+
+def comparison : MorphismFamily ev₀ (ev₀ ◦ (s ◦ p)) :=
+  framedImage ev₀ eta (comp_unitR ev₀) (id₂ _)
+
+def square : FramedSquare (comparison f given) (chosenLift f rezk given)
+    (arbitraryArrow (A := A)) (identity_family ev₁) where
+  vertical := eta
+  topEdge := Calculation.refl _
+  bottomEdge := (targetSquare f rezk segal arrowSegal squares given).comparison
+
+def sourceBase : (f ◦ (ev₀ ◦ (s ◦ p))) =₁ (f ◦ ev₀) :=
+  IdentityProjection.frame p (left (id₁ B) f) (sourceEndpoint f) baseFrame ∙
+    (comp_assoc (s ◦ p) ev₀ f) ⁻¹
+
+def verticalBase : FamilySquare (Postcomposition.map f (comparison f given))
+    (identity_family (f ◦ ev₀)) (id₂ (f ◦ ev₀)) (sourceBase f rezk given) := by
+  let projected := (IdentityProjection.square p (left (id₁ B) f) (sourceEndpoint f) eta
+    (baseSquare f rezk segal arrowSegal squares given)).adjust
+      (IdentityProjection.unitFrame p (left (id₁ B) f) (sourceEndpoint f)) (id₂ _)
+  let nested := FamilySquare.compose projected (Postcomposition.composition ev₀ f eta)
+  let normalization := (FamilySquare.retarget (Postcomposition.map ev₀ eta)
+    (comp_unitR ev₀) (id₂ _)).postcompose f
+  refine (FamilySquare.compose nested normalization.inverse).adjust ?_ ?_
+  · exact Single.comp₂_inverseR _ ∙ comp₂_cong
+      (comp_inv_right _ _ ∙ comp₂_cong (right_unitor_comp ev₀ f) (id₂ _)) (id₂ _)
+  · exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _)
+      (inverse_identity _ ∙ (inv₂ ◁ postWhisker_id₂ _ _))
+
+theorem chosenArrow : (chosenLift f rezk given).arrow = (s ◦ p) := rfl
+
+theorem unitArrow : (square f rezk segal arrowSegal squares given).vertical.arrow = given.adjunction.unit.arrow := rfl
+
+theorem comparisonArrow : (comparison f given).arrow = (funPost ev₀ ◦ given.adjunction.unit.arrow) := rfl
+
+def triangle (segalA : IsEquiv (short_edges A)) :
+    TrianglePresentation (comparison f given) (chosenLift f rezk given) (arbitraryArrow (A := A)) := by
+  let geometric := SCT.Square.Recovery.geometric (square f rezk segal arrowSegal squares given)
+  let diagonal := familyTrans
+    (familyInverse (geometric.lowerPresentation.presentation.comparison segalA))
+    (Unit.FamilyPresentations.targetUnit (arbitraryArrow (A := A)) segalA)
+  exact geometric.upperPresentation.presentation.changeEdges
+    (Calculation.refl _) (Calculation.refl _) diagonal
+
+end SCT.Fibration.Cartesian.UnitComparison

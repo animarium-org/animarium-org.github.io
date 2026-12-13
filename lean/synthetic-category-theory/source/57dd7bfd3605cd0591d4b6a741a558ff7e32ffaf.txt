@@ -1,0 +1,122 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointFunctoriality.EndpointFunctorialityLaws
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PostcompositionLaws.PostcompositionLaws
+
+/-! Composition of native endpoint maps. The second map uses the inverse
+associators as endpoint adapters, so its target is the literal endpoint fiber
+of the composite functor. The full cone comparison and recovery image retain
+these choices for arbitrary categorical parameters. No Segal condition is used.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomAndSlices.EndpointFiber.Functoriality.Composite
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback SCT.Pullback.Squares SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+open scoped SCT.Cone.Calculation SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P A B C T : CAT Γ} (F : MAP A B) (G : MAP B C)
+
+private def identityFrame (z : MAP P A) (r : MAP T P) :
+    restrict_triangle F z (id₂ (F ◦ z)) r =₂ (comp_assoc r z F) ⁻¹ :=
+  Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)
+
+/-- The inverse pentagon is the endpoint normalization for nested application. -/
+private def frame (z : MAP P A) (r : MAP T P) :
+    (restrict_triangle (G ◦ F) z (id₂ _) r ∙ (comp_assoc (z ◦ r) F G) ⁻¹) =₂
+      (restrict_triangle G (F ◦ z) ((comp_assoc z F G) ⁻¹) r ∙
+        (G ◁ restrict_triangle F z (id₂ _) r)) := by
+  calc
+    _ =₂ (comp_assoc r z (G ◦ F)) ⁻¹ ∙ (comp_assoc (z ◦ r) F G) ⁻¹ := by
+      exact comp₂_cong (identityFrame (G ◦ F) z r) (id₂ _)
+    _ =₂ (comp_assoc (z ◦ r) F G ∙ comp_assoc r z (G ◦ F)) ⁻¹ := by
+      exact (inverse_composite _ _) ⁻¹
+    _ =₂ (((G ◁ comp_assoc r z F) ∙ comp_assoc r (F ◦ z) G) ∙
+        (comp_assoc z F G ▷ r)) ⁻¹ := by
+      exact inv₂ ◁ Whiskered.pentagon r z F G
+    _ =₂ (comp_assoc z F G ▷ r) ⁻¹ ∙
+        ((G ◁ comp_assoc r z F) ∙ comp_assoc r (F ◦ z) G) ⁻¹ := by
+      exact inverse_composite _ _
+    _ =₂ (comp_assoc z F G ▷ r) ⁻¹ ∙
+        ((comp_assoc r (F ◦ z) G) ⁻¹ ∙ (G ◁ comp_assoc r z F) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (inverse_composite _ _)
+    _ =₂ ((comp_assoc z F G ▷ r) ⁻¹ ∙ (comp_assoc r (F ◦ z) G) ⁻¹) ∙
+        (G ◁ comp_assoc r z F) ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (((comp_assoc z F G) ⁻¹ ▷ r) ∙ (comp_assoc r (F ◦ z) G) ⁻¹) ∙
+        (G ◁ (comp_assoc r z F) ⁻¹) := by
+      exact comp₂_cong (comp₂_cong ((preWhisker_inverse _ _) ⁻¹) (id₂ _))
+        ((postWhisker_inverse _ _) ⁻¹)
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (postWhisker G ◁ (identityFrame F z r) ⁻¹)
+
+variable (x y : MAP P A)
+
+private abbrev firstFamily (r : MAP T P) (alpha : MorphismFamily (x ◦ r) (y ◦ r)) :=
+  onFamily F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) r alpha
+private abbrev secondFamily (r : MAP T P) (alpha : MorphismFamily ((F ◦ x) ◦ r) ((F ◦ y) ◦ r)) :=
+  onFamily G (F ◦ x) (F ◦ y) ((G ◦ F) ◦ x) ((G ◦ F) ◦ y)
+    ((comp_assoc x F G) ⁻¹) ((comp_assoc y F G) ⁻¹) r alpha
+private abbrev compositeFamily (r : MAP T P) (alpha : MorphismFamily (x ◦ r) (y ◦ r)) :=
+  onFamily (G ◦ F) x y ((G ◦ F) ◦ x) ((G ◦ F) ◦ y) (id₂ _) (id₂ _) r alpha
+
+private def familyComparison (r : MAP T P) (alpha : MorphismFamily (x ◦ r) (y ◦ r)) :
+    secondFamily F G x y r (firstFamily F x y r alpha) ≅ₘ compositeFamily F G x y r alpha := by
+  let first := (FamilySquare.retarget (Postcomposition.map F alpha)
+    (restrict_triangle F x (id₂ _) r) (restrict_triangle F y (id₂ _) r)).postcompose G
+  let before := FamilySquare.compose
+    (FamilySquare.retarget (Postcomposition.map G (firstFamily F x y r alpha))
+      (restrict_triangle G (F ◦ x) ((comp_assoc x F G) ⁻¹) r)
+      (restrict_triangle G (F ◦ y) ((comp_assoc y F G) ⁻¹) r)) first
+  let after := FamilySquare.compose
+    (FamilySquare.retarget (Postcomposition.map (G ◦ F) alpha)
+      (restrict_triangle (G ◦ F) x (id₂ _) r) (restrict_triangle (G ◦ F) y (id₂ _) r))
+    (Postcomposition.composition F G alpha)
+  let route := (FamilySquare.compose after before.inverse).adjust
+    (Single.comp₂_inverseR _ ∙ comp₂_cong (frame F G x r) (id₂ _))
+    (Single.comp₂_inverseR _ ∙ comp₂_cong (frame F G y r) (id₂ _))
+  exact family_comparison _ _ route.arrow
+    (Single.comp₂_unitL _ ∙ route.sourceSquare) (Single.comp₂_unitL _ ∙ route.targetSquare)
+
+/-- The actual second endpoint map, with the prescribed inverse associators. -/
+def secondMap := map G (F ◦ x) (F ◦ y) ((G ◦ F) ◦ x) ((G ◦ F) ◦ y)
+  ((comp_assoc x F G) ⁻¹) ((comp_assoc y F G) ⁻¹)
+
+def coneComparison (s : Cone (endpointMap A) (pair x y) T) :
+    onCone G (F ◦ x) (F ◦ y) ((G ◦ F) ◦ x) ((G ◦ F) ◦ y)
+      ((comp_assoc x F G) ⁻¹) ((comp_assoc y F G) ⁻¹)
+      (onCone F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) s) ≅ᶜ
+    onCone (G ◦ F) x y ((G ◦ F) ◦ x) ((G ◦ F) ◦ y) (id₂ _) (id₂ _) s := by
+  apply boundaryComparison s.right
+  calc
+    _ ≅ₘ secondFamily F G x y s.right (firstFamily F x y s.right (familyOfCone s)) := by
+      exact retarget_family_comparison _ _
+        (Postcomposition.comparison G (boundaryImage _ _))
+    _ ≅ₘ _ := familyComparison F G x y s.right (familyOfCone s)
+
+def mapConeComparison :
+    cone_restrict (secondMap F G x y ◦ map F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _))
+      (universal (f := (G ◦ F) ◦ x) (g := (G ◦ F) ◦ y)) ≅ᶜ
+    cone_restrict (map (G ◦ F) x y ((G ◦ F) ◦ x) ((G ◦ F) ◦ y) (id₂ _) (id₂ _))
+      (universal (f := (G ◦ F) ◦ x) (g := (G ◦ F) ◦ y)) := by
+  calc
+    _ ≅ᶜ onCone G (F ◦ x) (F ◦ y) ((G ◦ F) ◦ x) ((G ◦ F) ◦ y)
+        ((comp_assoc x F G) ⁻¹) ((comp_assoc y F G) ⁻¹)
+        (onCone F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) (universal (f := x) (g := y))) :=
+      computation G (F ◦ x) (F ◦ y) ((G ◦ F) ◦ x) ((G ◦ F) ◦ y)
+        ((comp_assoc x F G) ⁻¹) ((comp_assoc y F G) ⁻¹) _
+    _ ≅ᶜ _ := cone_compose
+      (cone_inverse (image (G ◦ F) x y ((G ◦ F) ◦ x) ((G ◦ F) ◦ y) (id₂ _) (id₂ _)))
+      (coneComparison F G x y _)
+
+def mapComparison :
+    secondMap F G x y ◦ map F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) =₁
+      map (G ◦ F) x y ((G ◦ F) ◦ x) ((G ◦ F) ◦ y) (id₂ _) (id₂ _) :=
+  pullback_reflect _ _ (mapConeComparison F G x y)
+
+def mapRecovery : ConeIdentificationEquality
+    (cone_action (universal (f := (G ◦ F) ◦ x) (g := (G ◦ F) ◦ y)) (mapComparison F G x y))
+    (cone_identification (mapConeComparison F G x y)) :=
+  PullbackRecovery.recovery_law
+
+end SCT.Morphism.HomAndSlices.EndpointFiber.Functoriality.Composite

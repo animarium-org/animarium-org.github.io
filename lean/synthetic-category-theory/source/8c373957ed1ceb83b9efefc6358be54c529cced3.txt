@@ -1,0 +1,244 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.FunctorialitySquares
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairedTriangles.PairedTriangles
+
+/-! Full images of arrow cones under the original directed cospan change.
+The endpoint and product frames below are the specified existing ones.
+
+Manuscript: Section 4.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DirectedPullback.Change.ArrowImages
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.DirectedPullback SCT.Cone SCT.Cone.Identifications SCT.Cone.Projected
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductPairing
+open SCT.Product.Pairing SCT.Product.PairingRestriction SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C C' : CAT Γ} (c : MAP C C')
+
+/-- Pairing the actual endpoint evaluations cancels the original arrow square. -/
+private def arrowEvaluation :
+    ((pair_eq (Postcomposition.evaluation zero c) (Postcomposition.evaluation one c) ∙
+      pair_pre ev₀ ev₁ (funPost c)) ∙ Change.arrowSquare c) =₂
+      productMap_pair c c ev₀ ev₁ := by
+  let first := Postcomposition.evaluation zero c
+  let second := Postcomposition.evaluation one c
+  let restriction := pair_pre ev₀ ev₁ (funPost c)
+  let product := productMap_pair c c ev₀ ev₁
+  calc
+    _ =₂ pair_eq first second ∙ (pair_eq (first ⁻¹) (second ⁻¹) ∙ product) := by
+      exact comp₂_cong (id₂ _) (comp_inv_left _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ pair_eq (first ∙ first ⁻¹) (second ∙ second ⁻¹) ∙ product := by
+      exact comp₂_cong ((pair_eq_comp _ _ _ _) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ pair_eq (id₂ _) (id₂ _) ∙ product := by
+      exact comp₂_cong (pair_eq_cong (Single.comp₂_inverseR _) (Single.comp₂_inverseR _)) (id₂ _)
+    _ =₂ _ := by
+      exact Single.comp₂_unitL _ ∙ comp₂_cong (pair_eq_id_One _ _) (id₂ _)
+
+variable {P : CAT Γ} {x y : MAP P C} (alpha : MorphismFamily x y)
+local notation "u" => MorphismFamily.arrow alpha
+local notation "G" => funPost (C := «[1]») c
+local notation "H" => productMap c c
+local notation "E" => pair_eq (Postcomposition.evaluation zero c) (Postcomposition.evaluation one c) ∙ pair_pre ev₀ ev₁ G
+local notation "input" => pair_eq (MorphismFamily.source_frame alpha) (MorphismFamily.target_frame alpha) ∙ pair_pre ev₀ ev₁ u
+local notation "posted" => pair_eq (post_triangle c ev₀ u (MorphismFamily.source_frame alpha)) (post_triangle c ev₁ u (MorphismFamily.target_frame alpha)) ∙ pair_pre (c ◦ ev₀) (c ◦ ev₁) u
+local notation "output" => pair_eq (MorphismFamily.source_frame (Postcomposition.map c alpha)) (MorphismFamily.target_frame (Postcomposition.map c alpha)) ∙ pair_pre ev₀ ev₁ (G ◦ u)
+
+/-- The whole paired arrow boundary commutes with the original change frame. -/
+private def arrowBoundary :
+    (output ∙ Projected.leftNormal (endpoints C) (endpoints C') G H (Change.arrowSquare c) u) =₂
+      (productMap_pair c c x y ∙ (H ◁ input)) := by
+  let a := comp_assoc u G (endpoints C')
+  let b := comp_assoc u (endpoints C) H
+  have composition : (posted ∙ ((E ▷ u) ∙ a ⁻¹)) =₂ output :=
+    SCT.Product.PairedTriangles.composition ev₀ ev₁ G u
+      (Postcomposition.evaluation zero c) (Postcomposition.evaluation one c)
+      (post_triangle c ev₀ u alpha.source_frame) (post_triangle c ev₁ u alpha.target_frame)
+  have evaluation : (output ∙ a) =₂ (posted ∙ (E ▷ u)) := by
+    calc
+      _ =₂ (posted ∙ ((E ▷ u) ∙ a ⁻¹)) ∙ a := by exact comp₂_cong (composition ⁻¹) (id₂ _)
+      _ =₂ posted ∙ (((E ▷ u) ∙ a ⁻¹) ∙ a) := by exact comp₂_assoc _ _ _
+      _ =₂ _ := by exact comp₂_cong (id₂ _) (inv_comp_right _ _)
+  calc
+    _ =₂ (output ∙ a) ∙ ((Change.arrowSquare c ▷ u) ∙ b ⁻¹) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (posted ∙ (E ▷ u)) ∙ ((Change.arrowSquare c ▷ u) ∙ b ⁻¹) := by exact comp₂_cong evaluation (id₂ _)
+    _ =₂ posted ∙ (((E ▷ u) ∙ (Change.arrowSquare c ▷ u)) ∙ b ⁻¹) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ posted ∙ (((E ∙ Change.arrowSquare c) ▷ u) ∙ b ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+    _ =₂ posted ∙ ((productMap_pair c c ev₀ ev₁ ▷ u) ∙ b ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker u ◁ arrowEvaluation c) (id₂ _))
+    _ =₂ (posted ∙ (productMap_pair c c ev₀ ev₁ ▷ u)) ∙ b ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (productMap_pair c c x y ∙ ((H ◁ input) ∙ b)) ∙ b ⁻¹ := by
+      exact comp₂_cong ((framedRestriction c c ev₀ ev₁ u alpha.source_frame alpha.target_frame) ⁻¹) (id₂ _)
+    _ =₂ productMap_pair c c x y ∙ (((H ◁ input) ∙ b) ∙ b ⁻¹) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp_inv_right _ _)
+
+section Base
+variable {A B A' B' : CAT Γ}
+  (f : MAP A C) (g : MAP B C) (f' : MAP A' C') (g' : MAP B' C')
+  (a : MAP A A') (b : MAP B B')
+  (first : (c ◦ f) =₁ (f' ◦ a)) (second : (c ◦ g) =₁ (g' ◦ b))
+  (x : MAP P A) (y : MAP P B)
+local notation "t" => pair x y
+local notation "K" => productMap f' g'
+local notation "T" => productMap_pair a b x y
+local notation "newPair" => productMap_pair f' g' (a ◦ x) (b ◦ y)
+local notation "oldPair" => productMap_pair f g x y
+local notation "postPair" => productMap_pair c c (f ◦ x) (g ◦ y)
+local notation "oldAssoc" => pair_eq (comp_assoc x f c) (comp_assoc y g c)
+local notation "newAssoc" => pair_eq (comp_assoc x a f') (comp_assoc y b g')
+local notation "coordinate" => pair_eq (first ▷ x) (second ▷ y)
+local notation "oldComp" => productMap_comp f c g c
+local notation "newComp" => productMap_comp a f' b g'
+local notation "change" => Change.baseSquare f g f' g' a b c first second
+
+def sourceAdapter : (c ◦ (f ◦ x)) =₁ (f' ◦ (a ◦ x)) :=
+  comp_assoc x a f' ∙ restrict_triangle c f first x
+
+def targetAdapter : (c ◦ (g ◦ y)) =₁ (g' ◦ (b ◦ y)) :=
+  comp_assoc y b g' ∙ restrict_triangle c g second y
+
+/-- Restricting the actual base square preserves its original product frames. -/
+private def baseBoundary :
+    ((newPair ∙ (K ◁ T)) ∙ Projected.leftNormal (productMap f g) K (productMap a b) H change t) =₂
+      ((pair_eq (sourceAdapter c f f' a first x) (targetAdapter c g g' b second y) ∙ postPair) ∙ (H ◁ oldPair)) := by
+  let oldA := comp_assoc t (productMap f g) H
+  let newA := comp_assoc t (productMap a b) K
+  let midOld := productMap_pair (c ◦ f) (c ◦ g) x y
+  let midNew := productMap_pair (f' ◦ a) (g' ◦ b) x y
+  have oldEvaluation : (postPair ∙ ((H ◁ oldPair) ∙ oldA)) =₂
+      (oldAssoc ∙ (midOld ∙ (oldComp ▷ t))) :=
+    SCT.Product.ProductPairingComposition.AtPair.composition
+  have newEvaluation : (newPair ∙ ((K ◁ T) ∙ newA)) =₂
+      (newAssoc ∙ (midNew ∙ (newComp ▷ t))) :=
+    SCT.Product.ProductPairingComposition.AtPair.composition
+  have restricted : ((newComp ▷ t) ∙ (change ▷ t)) =₂
+      ((productMap_cong first second ▷ t) ∙ (oldComp ▷ t)) := by
+    calc
+      _ =₂ ((newComp ∙ change) ▷ t) := by exact (preWhisker_comp₂ _ _ _) ⁻¹
+      _ =₂ ((productMap_cong first second ∙ oldComp) ▷ t) := by
+        exact preWhisker t ◁ comp_inv_left newComp (productMap_cong first second ∙ oldComp)
+      _ =₂ _ := by exact preWhisker_comp₂ _ _ _
+  have adapters : (pair_eq (sourceAdapter c f f' a first x) (targetAdapter c g g' b second y) ∙ oldAssoc) =₂
+      (newAssoc ∙ coordinate) := by
+    calc
+      _ =₂ pair_eq (sourceAdapter c f f' a first x ∙ comp_assoc x f c)
+          (targetAdapter c g g' b second y ∙ comp_assoc y g c) := by exact (pair_eq_comp _ _ _ _) ⁻¹
+      _ =₂ pair_eq (comp_assoc x a f' ∙ (first ▷ x)) (comp_assoc y b g' ∙ (second ▷ y)) := by
+        exact pair_eq_cong
+          (comp₂_cong (id₂ _) (inv_comp_right _ _) ∙ comp₂_assoc _ _ _)
+          (comp₂_cong (id₂ _) (inv_comp_right _ _) ∙ comp₂_assoc _ _ _)
+      _ =₂ _ := by exact pair_eq_comp _ _ _ _
+  apply cancel_right oldA
+  calc
+    _ =₂ (newPair ∙ (K ◁ T)) ∙ ((newA ∙ ((change ▷ t) ∙ oldA ⁻¹)) ∙ oldA) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (newPair ∙ (K ◁ T)) ∙ (newA ∙ (((change ▷ t) ∙ oldA ⁻¹) ∙ oldA)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (newPair ∙ (K ◁ T)) ∙ (newA ∙ (change ▷ t)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (inv_comp_right _ _))
+    _ =₂ ((newPair ∙ (K ◁ T)) ∙ newA) ∙ (change ▷ t) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (newPair ∙ ((K ◁ T) ∙ newA)) ∙ (change ▷ t) := by
+      exact comp₂_cong (comp₂_assoc _ _ _) (id₂ _)
+    _ =₂ (newAssoc ∙ (midNew ∙ (newComp ▷ t))) ∙ (change ▷ t) := by exact comp₂_cong newEvaluation (id₂ _)
+    _ =₂ newAssoc ∙ (midNew ∙ ((newComp ▷ t) ∙ (change ▷ t))) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ newAssoc ∙ (midNew ∙ ((productMap_cong first second ▷ t) ∙ (oldComp ▷ t))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) restricted)
+    _ =₂ newAssoc ∙ ((coordinate ∙ midOld) ∙ (oldComp ▷ t)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (productMap_pair_outer_One first second x y) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (newAssoc ∙ coordinate) ∙ (midOld ∙ (oldComp ▷ t)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (pair_eq (sourceAdapter c f f' a first x) (targetAdapter c g g' b second y) ∙ oldAssoc) ∙ (midOld ∙ (oldComp ▷ t)) := by
+      exact comp₂_cong (adapters ⁻¹) (id₂ _)
+    _ =₂ pair_eq (sourceAdapter c f f' a first x) (targetAdapter c g g' b second y) ∙
+        (postPair ∙ ((H ◁ oldPair) ∙ oldA)) := by
+      exact comp₂_cong (id₂ _) (oldEvaluation ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹ ∙ (comp₂_assoc _ _ _) ⁻¹
+variable (alpha : MorphismFamily (f ◦ x) (g ◦ y))
+
+def family : MorphismFamily (f' ◦ (a ◦ x)) (g' ◦ (b ◦ y)) :=
+  SCT.Morphism.Family.Operations.retarget_family (Postcomposition.map c alpha)
+    (sourceAdapter c f f' a first x) (targetAdapter c g g' b second y)
+
+local notation "given" => arrowCone f g x y alpha
+local notation "changed" => ConeOperation.act (Change.operation f g f' g' a b c first second) given
+local notation "result" => arrowCone f' g' (a ◦ x) (b ◦ y) (family c f g f' g' a b first second x y alpha)
+local notation "U" => pair_eq (sourceAdapter c f f' a first x) (targetAdapter c g g' b second y)
+local notation "inputBoundary" => pair_eq (MorphismFamily.source_frame alpha) (MorphismFamily.target_frame alpha) ∙ pair_pre ev₀ ev₁ (MorphismFamily.arrow alpha)
+local notation "postedBoundary" => pair_eq (MorphismFamily.source_frame (Postcomposition.map c alpha)) (MorphismFamily.target_frame (Postcomposition.map c alpha)) ∙ pair_pre ev₀ ev₁ (funPost c ◦ MorphismFamily.arrow alpha)
+local notation "L" => Projected.leftNormal (endpoints C) (endpoints C') (funPost c) H (Change.arrowSquare c) (MorphismFamily.arrow alpha)
+local notation "R" => Projected.leftNormal (productMap f g) K (productMap a b) H change t
+
+private def matching : ((K ◁ T) ∙ Cone.match changed) =₂ Cone.match result := by
+  have postedInput : (oldPair ∙ Cone.match given) =₂ inputBoundary := comp_inv_left _ _
+  have targetEncoding : (newPair ∙ Cone.match result) =₂ (U ∙ postedBoundary) := by
+    calc
+      _ =₂ pair_eq ((sourceAdapter c f f' a first x) ∙ (Postcomposition.map c alpha).source_frame)
+          ((targetAdapter c g g' b second y) ∙ (Postcomposition.map c alpha).target_frame) ∙
+          pair_pre ev₀ ev₁ (funPost c ◦ alpha.arrow) := by exact comp_inv_left _ _
+      _ =₂ (U ∙ pair_eq (Postcomposition.map c alpha).source_frame (Postcomposition.map c alpha).target_frame) ∙
+          pair_pre ev₀ ev₁ (funPost c ◦ alpha.arrow) := by exact comp₂_cong (pair_eq_comp _ _ _ _) (id₂ _)
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+  have readSquare : (R ∙ (H ◁ Cone.match given)) =₂ (Cone.match changed ∙ L) :=
+    SCT.Ident.EndpointTransport.changeEndpoints_to_square L R (H ◁ Cone.match given) (Cone.match changed) (id₂ _)
+  apply cancel_left newPair
+  apply cancel_right L
+  calc
+    _ =₂ newPair ∙ ((K ◁ T) ∙ (Cone.match changed ∙ L)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ newPair ∙ ((K ◁ T) ∙ (R ∙ (H ◁ Cone.match given))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (readSquare ⁻¹))
+    _ =₂ ((newPair ∙ (K ◁ T)) ∙ R) ∙ (H ◁ Cone.match given) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((U ∙ postPair) ∙ (H ◁ oldPair)) ∙ (H ◁ Cone.match given) := by
+      exact comp₂_cong (baseBoundary c f g f' g' a b first second x y) (id₂ _)
+    _ =₂ (U ∙ postPair) ∙ ((H ◁ oldPair) ∙ (H ◁ Cone.match given)) := by exact comp₂_assoc _ _ _
+    _ =₂ (U ∙ postPair) ∙ (H ◁ (oldPair ∙ Cone.match given)) := by
+      exact comp₂_cong (id₂ _) ((postWhisker_comp₂ _ _ _) ⁻¹)
+    _ =₂ (U ∙ postPair) ∙ (H ◁ inputBoundary) := by
+      exact comp₂_cong (id₂ _) (postWhisker H ◁ postedInput)
+    _ =₂ U ∙ (postedBoundary ∙ L) := by
+      exact comp₂_cong (id₂ _) ((arrowBoundary c alpha) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ (U ∙ postedBoundary) ∙ L := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong (targetEncoding ⁻¹) (id₂ _)
+
+/-- Full arrow-cone image, with literal identity on its arrow and the original
+product evaluation on its base. -/
+def comparison : changed ≅ᶜ result where
+  left := id₂ (funPost c ◦ alpha.arrow)
+  right := T
+  compatible :=
+    (matching c f g f' g' a b first second x y alpha) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+
+def computation :
+    cone_restrict (Change.map f g f' g' a b c first second ◦ lift f g given) (cone f' g') ≅ᶜ result :=
+  cone_compose (comparison c f g f' g' a b first second x y alpha)
+    (Change.computation f g f' g' a b c first second given)
+
+def liftComparison :
+    cone_restrict (Change.map f g f' g' a b c first second ◦ lift f g given) (cone f' g') ≅ᶜ
+      cone_restrict (lift f' g' result) (cone f' g') :=
+  cone_compose (cone_inverse (liftImage f' g' result))
+    (computation c f g f' g' a b first second x y alpha)
+
+def liftLaw : (Change.map f g f' g' a b c first second ◦ lift f g given) =₁ lift f' g' result :=
+  DirectedPullback.compare f' g'
+    (cone_identification (liftComparison c f g f' g' a b first second x y alpha))
+
+def liftLawImage : ConeIdentificationEquality
+    (cone_action (cone f' g') (liftLaw c f g f' g' a b first second x y alpha))
+    (cone_identification (liftComparison c f g f' g' a b first second x y alpha)) :=
+  DirectedPullback.compareImage f' g'
+    (cone_identification (liftComparison c f g f' g' a b first second x y alpha))
+
+example : (comparison c f g f' g' a b first second x y alpha).left = id₂ (funPost c ◦ alpha.arrow) := rfl
+example : (comparison c f g f' g' a b first second x y alpha).right = productMap_pair a b x y := rfl
+example : (family c f g f' g' a b first second x y alpha).arrow = (funPost c ◦ alpha.arrow) := rfl
+end Base
+
+end SCT.DirectedPullback.Change.ArrowImages

@@ -1,0 +1,114 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS02_Preservation.Preservation
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS01_ContextChange.Comparisons
+
+/-! Whole-parameter naturality of the shared compared composite. These are
+derived square-pasting laws, not new preservation parameters.
+
+Manuscript: Section 5.1. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.FamilySquares
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Whiskering SCT.Ident.EndpointTransport
+open SCT.Terminal.Constructions
+open SCT.Equivalence SCT.Equivalence.Whiskering
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {R B C D : CAT Γ}
+
+def Square {f g f' g' : MAP C D} (p : f =₁ f') (q : g =₁ g')
+    (a : MAP R (f ＝ g)) (b : MAP R (f' ＝ g')) := SquareCell₂ a b (const p) (const q)
+
+def paste {f g f' g' f'' g'' : MAP C D} {p : f =₁ f'} {q : g =₁ g'}
+    {p' : f' =₁ f''} {q' : g' =₁ g''} {a : MAP R (f ＝ g)} {b : MAP R (f' ＝ g')}
+    {c : MAP R (f'' ＝ g'')} (s : Square p q a b) (t : Square p' q' b c) :
+    Square (p' ∙ p) (q' ∙ q) a c :=
+  replace_sides₂ (const_comp _ _) (const_comp _ _) (paste_square₂ s t)
+
+def inverse {f g f' g' : MAP C D} {p : f =₁ f'} {q : g =₁ g'}
+    {a : MAP R (f ＝ g)} {b : MAP R (f' ＝ g')} (s : Square p q a b) :
+    Square (p ⁻¹) (q ⁻¹) b a :=
+  replace_sides₂ ((const_inv p) ⁻¹) ((const_inv q) ⁻¹) (inverse_square₂ s)
+
+def post {E : CAT Γ} (u : MAP D E) {f g f' g' : MAP C D} {p : f =₁ f'} {q : g =₁ g'}
+    {a : MAP R (f ＝ g)} {b : MAP R (f' ＝ g')} (s : Square p q a b) :
+    Square (u ◁ p) (u ◁ q) (u ◁ a) (u ◁ b) :=
+  replace_sides₂ (post_constant _ _) (post_constant _ _) (post_square₂ u s)
+
+def pre (u : MAP B C) {f g f' g' : MAP C D} {p : f =₁ f'} {q : g =₁ g'}
+    {a : MAP R (f ＝ g)} {b : MAP R (f' ＝ g')} (s : Square p q a b) :
+    Square (p ▷ u) (q ▷ u) (a ▷ u) (b ▷ u) :=
+  replace_sides₂ (pre_constant _ _) (pre_constant _ _) (pre_square₂ u s)
+
+def reparameterize {R' : CAT Γ} (u : MAP R' R) {f g f' g' : MAP C D}
+    {p : f =₁ f'} {q : g =₁ g'} {a : MAP R (f ＝ g)} {b : MAP R (f' ＝ g')}
+    (s : Square p q a b) : Square p q (a ◦ u) (b ◦ u) := by
+  unfold Square SquareCell₂ at *
+  calc
+    _ =₁ (const q ◦ u) ∙ (a ◦ u) := by exact comp₂_cong ((const_pre q u) ⁻¹) (id₂ _)
+    _ =₁ (const q ∙ a) ◦ u := by exact (comp₂_pre _ _ _ ) ⁻¹
+    _ =₁ (b ∙ const p) ◦ u := by exact s ▷ u
+    _ =₁ (b ◦ u) ∙ (const p ◦ u) := by exact comp₂_pre _ _ _
+    _ =₁ _ := by exact comp₂_cong (id₂ _) (const_pre p u)
+
+variable {Δ : Context} {W : Core Γ Δ}
+
+def postImage (O : FamilyOperations.Preservation W) {X C D : CAT Γ}
+    (u : MAP C D) {f g : MAP X C} {R : CAT Γ} (a : MAP R (f ＝ g)) :
+    Square (W.comp u f) (W.comp u g) (W.family (u ◁ a)) (W.map u ◁ W.family a) := by
+  apply changeEndpoints_to_square (const (W.comp u f)) (const (W.comp u g))
+  exact (O.postFamily u a) ∙ ((comp_assoc _ _ _) ⁻¹ ∙ (changeEndpoints₂_evaluate _ _ _) ⁻¹)
+
+/-- Naturality for composition with a fixed compared outer arrow. The
+boundaries are literally those selected by ComparedArrow.compose. -/
+def compose (O : FamilyOperations.Preservation W) {B C D : CAT Γ}
+    {F : W.Object B} {G : W.Object C} {H : W.Object D}
+    {f f' : MAP B C} {g : MAP C D}
+    (b : W.ComparedArrow G H g) (a : W.ComparedArrow F G f) (a' : W.ComparedArrow F G f')
+    {R : CAT Γ} (α : MAP R (f ＝ f')) (β : MAP (W.obj R) (a.target ＝ a'.target))
+    (s : Square a.comparison a'.comparison (G.comparison.functor ◁ W.family α)
+      (β ▷ F.comparison.functor)) :
+    Square (b.compose a).comparison (b.compose a').comparison
+      (H.comparison.functor ◁ W.family (g ◁ α)) ((b.target ◁ β) ▷ F.comparison.functor) := by
+  let t₁ := post H.comparison.functor (postImage O g α)
+  let t₂ := inverse (postWhisker_comp (W.family α) (W.map g) H.comparison.functor)
+  let t₃ := interchange_fixedOuter b.comparison (W.family α)
+  let t₄ := postWhisker_comp (W.family α) G.comparison.functor b.target
+  let t₅ := post b.target s
+  let t₆ := inverse (whisker_assoc β F.comparison.functor b.target)
+  exact paste (paste (paste (paste (paste t₁ t₂) t₃) t₄) t₅) t₆
+
+def retarget {C D : CAT Γ} {F : W.Object C} {G : W.Object D} {f g : MAP C D}
+    (a : W.ComparedArrow F G f) (b : W.ComparedArrow F G g)
+    {u v : MAP F.target G.target} (p : a.target =₁ u) (q : b.target =₁ v)
+    {R : CAT Δ} {α : MAP R (W.map f ＝ W.map g)} {β : MAP R (a.target ＝ b.target)}
+    {γ : MAP R (u ＝ v)}
+    (s : Square a.comparison b.comparison (G.comparison.functor ◁ α) (β ▷ F.comparison.functor))
+    (t : Square p q β γ) :
+    Square (a.retarget u p).comparison (b.retarget v q).comparison
+      (G.comparison.functor ◁ α) (γ ▷ F.comparison.functor) :=
+  paste s (pre F.comparison.functor t)
+
+/-- Image of the general compared identification object. The selected
+prewhiskering inverse is cancelled using its actual right inverse witness. -/
+def identificationImage {C D : CAT Γ} {F : W.Object C} {G : W.Object D} {f g : MAP C D}
+    (a : W.ComparedArrow F G f) (b : W.ComparedArrow F G g)
+    {R : CAT Δ} (r : MAP R (W.obj (f ＝ g))) (β : MAP R (a.target ＝ b.target))
+    (s : Square a.comparison b.comparison
+      (G.comparison.functor ◁ ((W.paths f g).functor ◦ r)) (β ▷ F.comparison.functor)) :
+    (W.identObject a b).comparison.functor ◦ r =₁ β := by
+  let e := preWhisker_isEquiv F.comparison.functor F.comparison.isEquiv a.target b.target
+  let n := changeEndpoints₂ a.comparison b.comparison
+  let t := postWhisker G.comparison.functor ◦ (W.paths f g).functor
+  apply equiv_reflect e
+  calc
+    _ =₁ (preWhisker F.comparison.functor ◦ e.inverse) ◦ ((n ◦ t) ◦ r) := by
+      exact (comp_assoc _ _ _) ⁻¹ ∙ (preWhisker F.comparison.functor ◁ comp_assoc _ _ _)
+    _ =₁ id₁ _ ◦ ((n ◦ t) ◦ r) := by exact e.right_inverse_law ⁻¹ ▷ _
+    _ =₁ (n ◦ t) ◦ r := by exact comp_unitL _
+    _ =₁ n ◦ (G.comparison.functor ◁ ((W.paths f g).functor ◦ r)) := by
+      exact (n ◁ comp_assoc _ _ _) ∙ comp_assoc _ _ _
+    _ =₁ _ := by exact square_to_changeEndpoints₂ _ _ _ _ s
+
+end SCT.Contexts.FamilySquares
+end

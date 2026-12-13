@@ -1,0 +1,73 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS06_RepresentedDiagrams.RepresentedDiagrams.Representations
+
+/-! A represented diagram can be evaluated before or after parameter change.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.PointEvaluation.Representations
+open SCT SCT.Operations SCT.Morphism SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.Product.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.Square
+open SCT.PointEvaluation.Parameters
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I P Q C : CAT Γ}
+
+def parameterSquare (a : MAP One I) (diagram : MAP (P ×ₛ I) C) (parameters : MAP Q P) :
+    ((diagram ◦ insert a) ◦ parameters) =₁ ((diagram ◦ productMap parameters (id₁ I)) ◦ insert a) :=
+  post_square_cell diagram (insert a) (productMap parameters (id₁ I)) (insert a) parameters
+    (ParameterInsertion.value (a := a) parameters)
+
+variable (a : MAP One I) (family : MAP P (Fun I C)) (diagram : MAP (P ×ₛ I) C)
+  (beta : funUncurry family =₁ diagram) (parameters : MAP Q P)
+local notation "insertion" => insert (P := Q) a
+local notation "originalInsertion" => insert (P := P) a
+local notation "productChange" => productMap parameters (id₁ I)
+local notation "uncurried" => funUncurry family
+local notation "evaluationChange" => evaluate_restrict (funEval (C := I) (D := C)) family parameters
+local notation "oldPoint" => AtPoint.uncurry_image (a := a) family
+local notation "newPoint" => AtPoint.uncurry_image (a := a) (family ◦ parameters)
+local notation "oldRestricted" => oldPoint ▷ parameters
+local notation "betaRestricted" => (beta ▷ originalInsertion) ▷ parameters
+local notation "betaProduct" => (beta ▷ productChange) ▷ insertion
+local notation "evaluationAtPoint" => evaluationChange ▷ insertion
+local notation "inverseEvaluation" => evaluationChange ⁻¹ ▷ insertion
+local notation "rawRoute" => parameterSquare a uncurried parameters
+local notation "diagramRoute" => parameterSquare a diagram parameters
+local notation "inputAssociator" => comp_assoc parameters family (evAt a)
+local notation "firstAssociator" => comp_assoc insertion productChange uncurried
+local notation "secondAssociator" => comp_assoc parameters originalInsertion uncurried
+local notation "pointChange" => uncurried ◁ ParameterInsertion.value (a := a) parameters
+local notation "representation" => restrict family diagram beta parameters
+
+private def nativeRoute : (newPoint ∙ inputAssociator) =₂ (inverseEvaluation ∙ (rawRoute ∙ oldRestricted)) :=
+  comp₂_cong (id₂ inverseEvaluation)
+    ((comp₂_assoc (firstAssociator ⁻¹) (pointChange ∙ secondAssociator) oldRestricted) ⁻¹ ∙
+      comp₂_cong (id₂ (firstAssociator ⁻¹)) ((comp₂_assoc pointChange secondAssociator oldRestricted) ⁻¹)) ∙
+    UncurryParameter.composition (a := a) (h := family) (k := parameters)
+
+def restrictPoint :
+    (AtPoint.represented_point (a := a) (family ◦ parameters)
+      (diagram ◦ productChange) representation ∙ inputAssociator) =₂
+    (diagramRoute ∙ (AtPoint.represented_point (a := a) family diagram beta ▷ parameters)) := by
+  have cancelEvaluation : (evaluationAtPoint ∙ (inverseEvaluation ∙ (rawRoute ∙ oldRestricted))) =₂
+      (rawRoute ∙ oldRestricted) :=
+    comp_inv_left evaluationAtPoint (rawRoute ∙ oldRestricted) ∙
+      comp₂_cong (id₂ evaluationAtPoint)
+        (comp₂_cong (preWhisker_inverse evaluationChange insertion) (id₂ _))
+  have diagramSquare : (betaProduct ∙ rawRoute) =₂ (diagramRoute ∙ betaRestricted) :=
+    (unconst_sides₂ (post_square_cell_outer insertion productChange originalInsertion parameters
+      (ParameterInsertion.value (a := a) parameters) beta)) ⁻¹
+  calc
+    _ =₂ (representation ▷ insertion) ∙ (newPoint ∙ inputAssociator) := comp₂_assoc _ _ _
+    _ =₂ (representation ▷ insertion) ∙ (inverseEvaluation ∙ (rawRoute ∙ oldRestricted)) :=
+      comp₂_cong (id₂ _) (nativeRoute a family parameters)
+    _ =₂ (betaProduct ∙ evaluationAtPoint) ∙ (inverseEvaluation ∙ (rawRoute ∙ oldRestricted)) :=
+      comp₂_cong (preWhisker_comp₂ (beta ▷ productChange) evaluationChange insertion) (id₂ _)
+    _ =₂ betaProduct ∙ (evaluationAtPoint ∙ (inverseEvaluation ∙ (rawRoute ∙ oldRestricted))) := comp₂_assoc _ _ _
+    _ =₂ betaProduct ∙ (rawRoute ∙ oldRestricted) := comp₂_cong (id₂ _) cancelEvaluation
+    _ =₂ (betaProduct ∙ rawRoute) ∙ oldRestricted := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (diagramRoute ∙ betaRestricted) ∙ oldRestricted := comp₂_cong diagramSquare (id₂ _)
+    _ =₂ diagramRoute ∙ (betaRestricted ∙ oldRestricted) := comp₂_assoc _ _ _
+    _ =₂ _ := comp₂_cong (id₂ _) ((preWhisker_comp₂ (beta ▷ originalInsertion) oldPoint parameters) ⁻¹)
+end SCT.PointEvaluation.Representations

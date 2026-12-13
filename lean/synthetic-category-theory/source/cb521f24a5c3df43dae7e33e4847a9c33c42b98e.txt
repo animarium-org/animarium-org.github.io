@@ -1,0 +1,64 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.FramedHomAction
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalHomSections
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.ComparisonSquarePasting
+
+/-! The native Hom square of a pullback after changing the parameter
+and both endpoints. Its upper leg remains the literal native Hom action.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.IntervalTest.MixedHomSquare
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Morphism.Family SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Fibration.Pointwise SCT.UniversalArrows.RelativeSliceHom SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Morphism.Family.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {P Q A B C D : CAT Γ} {f : MAP A D} {g : MAP B D}
+  (s : Cone f g C) (h : IsPullback s) (x y : MAP P B) (r : MAP Q P)
+  (u v : MAP Q C) (sx : (s.right ◦ u) =₁ (x ◦ r)) (sy : (s.right ◦ v) =₁ (y ◦ r))
+local notation "rx" => restrict_triangle g x (id₂ (g ◦ x)) r
+local notation "ry" => restrict_triangle g y (id₂ (g ◦ y)) r
+local notation "dx" => rx ∙ (g ◁ sx)
+local notation "dy" => ry ∙ (g ◁ sy)
+local notation "incoming" => NativeSquare.leftMap s u v
+local notation "oldAction" => CompositionFunctoriality.map g x y
+local notation "restricted" => Functoriality.map g (x ◦ r) (y ◦ r) ((g ◦ x) ◦ r) ((g ◦ y) ◦ r) rx ry
+local notation "ordinary" => NativeSquare.rightMap s u v
+local notation "changeSource" => Changes.map sx sy
+local notation "changeTarget" => Changes.map dx dy
+local notation "out" => EndpointReindexing.map (g ◦ x) (g ◦ y) r
+
+def middle : Cone changeTarget restricted (category (f := s.right ◦ u) (g := s.right ◦ v)) :=
+  ⟨ordinary, changeSource,
+    (Functoriality.InputChange.mapComparison g sx sy ((g ◦ x) ◦ r) ((g ◦ y) ◦ r) dx dy rx ry (id₂ _) (id₂ _)) ⁻¹ ∙
+      FramedHomAction.output g (s.right ◦ u) (s.right ◦ v) dx dy⟩
+
+def middleUniversal : IsPullback (middle s x y r u v sx sy) :=
+  PastingEquivalences.rightEdges _ (Changes.isEquiv dx dy) (Changes.isEquiv sx sy)
+
+local notation "endSquare" => cone_swap (EndpointReindexingCartesian.actionSquare g x y (g ◦ x) (g ◦ y) (id₂ _) (id₂ _) r)
+local notation "middleSquare" => middle s x y r u v sx sy
+local notation "startSquare" => NativeSquare.square s h u v
+
+def square : Cone (out ◦ (changeTarget ◦ incoming)) oldAction (category (f := u) (g := v)) :=
+  ComparisonSquarePasting.paste endSquare (ComparisonSquarePasting.paste middleSquare startSquare)
+
+def universal : IsPullback (square s h x y r u v sx sy) :=
+  ComparisonSquarePasting.pasteUniversal _ _ (SwappedCone.isPullback (e :=
+    EndpointReindexingCartesian.actionUniversal g x y (g ◦ x) (g ◦ y) (id₂ _) (id₂ _) r))
+    (ComparisonSquarePasting.pasteUniversal _ _ (middleUniversal s x y r u v sx sy) (NativeSquare.universal s h u v))
+
+/-- Equivalence of the upper left leg descends when the lower change
+covers the universal family by an actual section. -/
+def ofSection {I J V W : CAT Γ} {a : MAP I W} {b : MAP J W} (t : Cone a b V) (univ : IsPullback t)
+    (upper : IsEquiv t.left) (j : MAP W I) (sectionLaw : (a ◦ j) =₁ id₁ W) : IsEquiv b := by
+  let inner := pullback_cone j t.left
+  let rect := ComparisonSquarePasting.paste t inner
+  have ur := ComparisonSquarePasting.pasteUniversal t inner univ (pullback_cone_isPullback j t.left)
+  have ea := equiv_transport (sectionLaw ⁻¹) (id_isEquiv _)
+  have el := left_isEquiv_from_isPullback upper inner (pullback_cone_isPullback _ _)
+  have er := left_isEquiv_from_isPullback ea (cone_swap rect) (SwappedCone.isPullback (e := ur))
+  exact equiv_cancel_right _ b er (equiv_transport rect.match (equiv_compose _ _ el ea))
+end SCT.Fibration.IntervalTest.MixedHomSquare
+end

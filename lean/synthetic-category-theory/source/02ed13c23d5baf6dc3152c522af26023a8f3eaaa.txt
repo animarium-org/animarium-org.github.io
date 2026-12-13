@@ -1,0 +1,124 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS03_EvaluationTransport.EvaluationTransport
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS02_DependentSums.DependentSums
+
+/-! Extension with an arbitrary absolute parameter, using the manuscript's
+functor-category preservation fragment. This proves existence and reflection;
+no comparison of independently chosen higher witnesses is asserted.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Sums.ParameterExtension
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Equivalence
+open SCT.Equivalence.Whiskering SCT.Product.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Product.ProductFunctor
+open SCT.FunctorCategory SCT.FunctorCategory.Evaluation SCT.FunctorCategory.Currying
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+section Transpose
+variable {Δ : Context} {X T C D E : CAT Δ}
+
+def swapProduct (f : MAP T C) (g : MAP D E) :
+    swap ◦ productMap f g =₁ productMap g f ◦ swap := by
+  calc
+    _ =₁ pair (g ◦ pr₂) (f ◦ pr₁) := by
+      exact pair_eq (pair_β₂ _ _) (pair_β₁ _ _) ∙ pair_pre _ _ _
+    _ =₁ pair ((g ◦ pr₁) ◦ swap) ((f ◦ pr₂) ◦ swap) := by
+      exact pair_eq ((g ◁ pair_β₁ _ _ ∙ comp_assoc _ _ _) ⁻¹)
+        ((f ◁ pair_β₂ _ _ ∙ comp_assoc _ _ _) ⁻¹)
+    _ =₁ _ := by exact (pair_pre _ _ _) ⁻¹
+
+def untranspose (h : MAP T (Fun X D)) : MAP (X ×ₛ T) D := evaluate funEval h ◦ swap
+
+def transpose (f : MAP (X ×ₛ T) D) : MAP T (Fun X D) :=
+  curry funEval (funUniversal X D) (f ◦ swap)
+
+def transposeBeta (f : MAP (X ×ₛ T) D) : untranspose (transpose f) =₁ f := by
+  calc
+    _ =₁ (f ◦ swap) ◦ swap := by exact curry_β funEval (funUniversal X D) _ ▷ _
+    _ =₁ f ◦ (swap ◦ swap) := by exact comp_assoc _ _ _
+    _ =₁ f ◦ id₁ _ := by exact f ◁ swap_swap X T
+    _ =₁ _ := by exact comp_unitR _
+
+def untransposeCong {h k : MAP T (Fun X D)} (d : h =₁ k) : untranspose h =₁ untranspose k :=
+  evaluate_cong funEval d ▷ swap
+
+def untransposeReflect (h k : MAP T (Fun X D)) (d : untranspose h =₁ untranspose k) : h =₁ k :=
+  reflect funEval (funUniversal X D) h k
+    ((preWhisker_isEquiv swap (swap_isEquiv X T) (evaluate funEval h) (evaluate funEval k)).inverse ◦ d)
+
+def untransposeRestrict (h : MAP T (Fun X D)) (r : MAP C T) :
+    untranspose (h ◦ r) =₁ untranspose h ◦ productMap (id₁ X) r := by
+  calc
+    _ =₁ (evaluate funEval h ◦ productMap r (id₁ X)) ◦ swap := by
+      exact evaluate_restrict funEval h r ▷ swap
+    _ =₁ evaluate funEval h ◦ (productMap r (id₁ X) ◦ swap) := by exact comp_assoc _ _ _
+    _ =₁ evaluate funEval h ◦ (swap ◦ productMap (id₁ X) r) := by
+      exact evaluate funEval h ◁ (swapProduct (id₁ X) r) ⁻¹
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+end Transpose
+
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (SCT.extend Γ A)}
+  (K : PreservesProducts W) (H : PreservesFunctorCategories K)
+  (P : Products.Data W) (S : Sums.Data W) (U : Sums.Universal W P S)
+  {X D : CAT Γ} {B : CAT (SCT.extend Γ A)}
+
+def restriction (f : MAP (X ×ₛ S.total B) D) : MAP (W.obj X ×ₛ B) (W.obj D) :=
+  K.evaluation f ◦ productMap (id₁ (W.obj X)) (S.pair B)
+
+def restrictionCong {f g : MAP (X ×ₛ S.total B) D} (d : f =₁ g) :
+    restriction K S f =₁ restriction K S g :=
+  (W.point d ▷ K.inverse X (S.total B)) ▷ productMap (id₁ (W.obj X)) (S.pair B)
+
+def transportedUntranspose {T : CAT Γ} (h : MAP T (Fun X D)) :
+    untranspose (FunctorComparison.comparison K X D ◦ W.map h) =₁ K.evaluation (untranspose h) := by
+  calc
+    _ =₁ K.evaluation (evaluate funEval h) ◦ swap := by exact FunctorComparison.restrict K h ▷ swap
+    _ =₁ _ := by exact K.evaluationSwap _
+
+def restrictionUntranspose (h : MAP (S.total B) (Fun X D)) :
+    restriction K S (untranspose h) =₁
+      untranspose (FunctorComparison.comparison K X D ◦ S.flatten h) := by
+  calc
+    _ =₁ untranspose (FunctorComparison.comparison K X D ◦ W.map h) ◦
+        productMap (id₁ (W.obj X)) (S.pair B) := by exact (transportedUntranspose K h) ⁻¹ ▷ _
+    _ =₁ untranspose ((FunctorComparison.comparison K X D ◦ W.map h) ◦ S.pair B) := by
+      exact (untransposeRestrict _ _) ⁻¹
+    _ =₁ _ := by exact untransposeCong (comp_assoc _ _ _)
+
+def extension (f : MAP (W.obj X ×ₛ B) (W.obj D)) : MAP (X ×ₛ S.total B) D :=
+  untranspose (S.extend ((H.isEquiv X D).inverse ◦ transpose f))
+
+def beta (f : MAP (W.obj X ×ₛ B) (W.obj D)) : restriction K S (extension K H S f) =₁ f := by
+  calc
+    _ =₁ untranspose (FunctorComparison.comparison K X D ◦
+        S.flatten (S.extend ((H.isEquiv X D).inverse ◦ transpose f))) := by
+      exact restrictionUntranspose K S _
+    _ =₁ untranspose (FunctorComparison.comparison K X D ◦ ((H.isEquiv X D).inverse ◦ transpose f)) := by
+      exact untransposeCong (FunctorComparison.comparison K X D ◁ (S.beta _) ⁻¹)
+    _ =₁ untranspose ((FunctorComparison.comparison K X D ◦ (H.isEquiv X D).inverse) ◦ transpose f) := by
+      exact untransposeCong ((comp_assoc _ _ _) ⁻¹)
+    _ =₁ untranspose (id₁ _ ◦ transpose f) := by
+      exact untransposeCong ((H.isEquiv X D).right_inverse_law ⁻¹ ▷ _)
+    _ =₁ untranspose (transpose f) := by exact untransposeCong (comp_unitL _)
+    _ =₁ _ := by exact transposeBeta f
+
+def reflection (f g : MAP (X ×ₛ S.total B) D)
+    (d : restriction K S f =₁ restriction K S g) : f =₁ g := by
+  have localComparison : untranspose (FunctorComparison.comparison K X D ◦ S.flatten (transpose f)) =₁
+      untranspose (FunctorComparison.comparison K X D ◦ S.flatten (transpose g)) := by
+    calc
+      _ =₁ restriction K S (untranspose (transpose f)) := by exact (restrictionUntranspose K S _) ⁻¹
+      _ =₁ restriction K S f := by exact restrictionCong K S (transposeBeta f)
+      _ =₁ restriction K S g := by exact d
+      _ =₁ restriction K S (untranspose (transpose g)) := by exact (restrictionCong K S (transposeBeta g)) ⁻¹
+      _ =₁ _ := by exact restrictionUntranspose K S _
+  have flattened : S.flatten (transpose f) =₁ S.flatten (transpose g) :=
+    equiv_reflect (H.isEquiv X D) _ _ (untransposeReflect _ _ localComparison)
+  have global : transpose f =₁ transpose g := Sums.Reflection.point P S U flattened
+  exact transposeBeta g ∙ (untransposeCong global ∙ (transposeBeta f) ⁻¹)
+
+end SCT.Contexts.Sums.ParameterExtension
+end
+

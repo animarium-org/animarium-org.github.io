@@ -1,0 +1,123 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS10_IntervalTest.FamilyCocartesianDescent
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.LiftRecognition
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.RecognitionLiftInContext
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.LocalArrowWeakening
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS01_GenericPoint.GenericFactorization
+
+/-! Read the chosen point lift in an anima extension as an arrow family
+over the entire indexing anima, including the original directed input.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.Recognition.FamilyLiftDescent
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Morphism.Family SCT.Morphism.HomAndSlices
+open SCT.Contexts SCT.Over SCT.Over.Factorization SCT.DirectedPullback SCT.Cone
+open SCT.Cone.Identifications SCT.Cone.Transport SCT.Ident.Coherence
+open SCT.Fibration.IntervalTest SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} (T : ContextTheory) (K : AN Γ) {A B : CAT Γ} (p : MAP A B)
+    (x : MAP K.category A) (y : MAP K.category B) (v : MorphismFamily (p ◦ x) (id₁ B ◦ y))
+local notation "ext" => T.extension K
+local notation "W" => ContextExtension.weakening ext
+local notation "M" => Contexts.Core.map W
+local notation "S" => ContextExtension.sums ext
+local notation "e" => ContextExtension.terminalSum ext
+local notation "i" => Contexts.Recovery.generic S e
+local notation "J" => DirectedPullback.cone p (id₁ B)
+local notation "E" => DirectedEvaluation.source p
+local notation "c" => arrowCone p (id₁ B) x y v
+local notation "d" => DirectedPullback.lift p (id₁ B) c
+local notation "z" => M d ◦ i
+local notation "aw" => ArrowTransport.map (ext).finite.products (ext).interval.interval A
+local notation "input" => LiftInContext.inputCone T K p z
+local notation "base" => LiftInContext.baseArrow T K p z
+
+section Prescribed
+variable {predicate : MAP One (Ar ((T.extension K).weakening.obj A)) → Type}
+    (given : LiftInContext.PrescribedLifts ((T.extension K).weakening.map p) predicate)
+local notation "ell" => LiftInContext.lift T K p z given
+local notation "β" => LiftInContext.liftImage T K p z given
+local notation "native" => given (Cone.right input) (ev₁ ◦ Cone.left input) base
+
+private def localFactor : Factorization (M E) z := FunctorOverBase.functor_over ell (β).right
+
+local notation "descended" => GenericFactorization.readback (ext).products S (ext).sumUniversal e E d
+  (localFactor T K p x y v given)
+
+/-- The family is read back from this particular point lift. -/
+def family : MAP K.category (Ar A) := factor descended
+
+def projects : (E ◦ family T K p x y v given) =₁ d := triangle descended
+
+/-- The given legs and the given matching of v are recovered together. -/
+def inputImage :
+    cone_restrict (family T K p x y v given) (DirectedEvaluation.sourceCone p) ≅ᶜ c := by
+  calc
+    _ ≅ᶜ cone_restrict (family T K p x y v given) (cone_restrict E J) := by
+      exact cone_identification_restrict_One _ (cone_inverse (DirectedEvaluation.sourceImage p))
+    _ ≅ᶜ cone_restrict (E ◦ family T K p x y v given) J := by exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict d J := by exact cone_action_One J (projects T K p x y v given)
+    _ ≅ᶜ _ := by exact DirectedPullback.liftImage p (id₁ B) c
+
+/-- Evaluation at the generic parameter returns the chosen point in the
+weakened arrow category. -/
+def genericImage : (M (family T K p x y v given) ◦ i) =₁ ell := by
+  let f := (S).extend ell
+  have cancel : (family T K p x y v given ◦ (e).functor) =₁ f := by
+    calc
+      _ =₁ f ◦ ((e).isEquiv.inverse ◦ (e).functor) := by exact comp_assoc _ _ _
+      _ =₁ f ◦ id₁ _ := by exact f ◁ (e).isEquiv.left_inverse_law ⁻¹
+      _ =₁ _ := by exact comp_unitR f
+  calc
+    _ =₁ (S).flatten (family T K p x y v given ◦ (e).functor) := by exact ((S).flattenPost _ _) ⁻¹
+    _ =₁ (S).flatten f := by exact Sums.Restriction.action S cancel
+    _ =₁ _ := by exact ((S).beta ell) ⁻¹
+
+/-- Both coordinates of the generic evaluator return together with the
+matching on the actual chosen native lift. -/
+def genericEvaluationImage :
+    cone_restrict (M (family T K p x y v given) ◦ i) (Cocartesian.WeakenedDirectedHom.evaluation T K p) ≅ᶜ
+      LiftInContext.evaluationCone T K p z given :=
+  cone_compose β (cone_action_One _ (genericImage T K p x y v given))
+
+/-- The arrow under the native interval chart is the one selected by given. -/
+def nativeImage : (aw ◦ (M (family T K p x y v given) ◦ i)) =₁ (native).1 :=
+  (genericEvaluationImage T K p x y v given).left
+end Prescribed
+
+/-- All directed Hom tests on the recovered native point are supplied by
+the chosen lift, also after a further anima substitution. -/
+def nativeCocartesian (given : PointLifts.Lifts (M p)) :
+    IsCocartesianArrow (M p) (aw ◦ (M (family T K p x y v given) ◦ i)) := by
+  intro P an a
+  exact EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source (M p))
+    (nativeImage T K p x y v given ▷ terminate P) (id₂ _)
+    ((given (Cone.right input) (ev₁ ◦ Cone.left input) base).2.1 P an a)
+
+/-- The readback of a prescribed local lift is local at the generic point. -/
+def nativeLocal (given : LocallyCocartesianLifts (M p)) :
+    IsLocallyCocartesianArrow (M p) (aw ◦ (M (family T K p x y v given) ◦ i)) :=
+  Cocartesian.LocalArrowWeakening.changePoint (M p) ((nativeImage T K p x y v given) ⁻¹)
+    (given (Cone.right input) (ev₁ ◦ Cone.left input) base).2.1
+
+end SCT.Fibration.Recognition.FamilyLiftDescent
+
+namespace SCT.Fibration.LiftRecognition.Cocartesian
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Fibration.Recognition SCT.Fibration.IntervalTest
+open scoped SCT SCT.Operations
+variable {Γ : Context} {A B : CAT Γ} (T : ContextTheory) (p : MAP A B)
+
+/-- Genuine point lifts in each selected extension assemble into the external
+anima-family lifts of 1307, with their original directed input cones. -/
+def externalLifts (points : (K : AN Γ) → PointLifts.Lifts ((T.extension K).weakening.map p)) :
+    CocartesianLifts p := by
+  intro P an x y v
+  let K : AN Γ := ⟨P, an⟩
+  let u := FamilyLiftDescent.family T K p x y v (points K)
+  exact ⟨u, FamilyCocartesianDescent.ofGeneric T K p u
+    (FamilyLiftDescent.nativeCocartesian T K p x y v (points K)),
+    FamilyLiftDescent.inputImage T K p x y v (points K)⟩
+end SCT.Fibration.LiftRecognition.Cocartesian
+end

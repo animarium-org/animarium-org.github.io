@@ -1,0 +1,97 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS05_Closure.Composition
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS05_AssembledSlices.ProductArrowEndpointImages
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS02_EndpointSquares.NativeEndpointProjection
+
+/-! Separating an arbitrary paired-endpoint square preserves the actual endpoint
+composition cell. This is the cone bridge used by relative target evaluation.
+
+Manuscript: Section 4.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.PairedEndpointEvaluation
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Pullback SCT.Product.Constructions SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus SCT.Morphism SCT.Morphism.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C : CAT Γ} (a b : MAP One («[1]» (Γ := Γ)))
+local notation "e" => evAt (C := C) a
+local notation "d" => evAt (C := C) b
+local notation "F" => pair d e
+local notation "s" => Composition.pointSquare a F
+local notation "u" => funPost F
+local notation "v" => (evAt (C := Ar C) a)
+local notation "J" => Products.comparison «[1]» C C
+local notation "M" => productMap e e
+local notation "eta" => ProductArrowTargets.endpointImage (C := C) a
+local notation "A" => Composite.cone J M (cone_change_left (eta ⁻¹) s)
+local notation "N" => NativeEndpointProjection.cone a F pr₁ d (pair_β₁ d e)
+local notation "point" => SCT.PointEvaluation.Postcomposition.point (pr₁ : MAP (C ×ₛ C) C) u a
+local notation "L" => project_pair₁ (funPost pr₁) (funPost pr₂) u
+local notation "Q" => project_pair₁ d e v
+local notation "P" => project_product₁ e e (J ◦ u)
+
+private def changedMatching : Cone.match A =₂
+    (Cone.match s ∙ ((eta ▷ u) ∙ (comp_assoc u J M) ⁻¹)) := by
+  have inverse : ((eta ⁻¹ ▷ u) ⁻¹) =₂ (eta ▷ u) :=
+    inverse_inverse _ ∙ (inv₂ ◁ preWhisker_inverse eta u)
+  calc
+    _ =₂ (Cone.match s ∙ (eta ⁻¹ ▷ u) ⁻¹) ∙ (comp_assoc u J M) ⁻¹ := by
+      exact comp₂_cong (cone_change_left_matching _ _) (id₂ _)
+    _ =₂ (Cone.match s ∙ (eta ▷ u)) ∙ (comp_assoc u J M) ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (id₂ _) inverse) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+private def nativeMatching : Cone.match N =₂ (Q ∙ ((pr₁ ◁ Cone.match s) ∙ point)) := by
+  let delta := pair_β₁ d e
+  let law := NativeEndpointProjection.law a F pr₁ d delta
+  have target : law.target_identification =₂ delta := Single.comp₂_unitR delta
+  calc
+    _ =₂ (delta ▷ v) ∙ (SCT.Over.Square.Square.cell (NativeEndpointProjection.composite a F pr₁)) := by
+      exact comp₂_cong (preWhisker v ◁ target) (id₂ _)
+    _ =₂ Q ∙ ((pr₁ ◁ Cone.match s) ∙ point) := by exact (comp₂_assoc _ _ _) ⁻¹
+
+/-- The matching of the separated composite square retains the native point cell. -/
+def coordinateMatching :
+    (ProductProjection.Images.pairedFirst e d e e A).match =₂
+      ((Q ∙ ((pr₁ ◁ Cone.match s) ∙ point)) ∙ (e ◁ L)) := by
+  let T := pr₁ ◁ ((eta ▷ u) ∙ (comp_assoc u J M) ⁻¹)
+  let H := e ◁ L
+  have projected : (pr₁ ◁ Cone.match A) =₂ ((pr₁ ◁ Cone.match s) ∙ T) :=
+    postWhisker_comp₂ pr₁ _ _ ∙ (postWhisker pr₁ ◁ changedMatching a b)
+  have frame : T =₂ (point ∙ (H ∙ P)) := ProductArrowTargets.EndpointImages.firstNativeFrame a u
+  calc
+    _ =₂ Q ∙ ((pr₁ ◁ Cone.match A) ∙ P ⁻¹) := by
+      exact ProductProjection.Images.pairedFirstMatching e d e e A
+    _ =₂ Q ∙ (((pr₁ ◁ Cone.match s) ∙ (point ∙ (H ∙ P))) ∙ P ⁻¹) := by
+      exact comp₂_cong (id₂ Q) (comp₂_cong (comp₂_cong (id₂ _) frame ∙ projected) (id₂ _))
+    _ =₂ Q ∙ ((pr₁ ◁ Cone.match s) ∙ ((point ∙ (H ∙ P)) ∙ P ⁻¹)) := by
+      exact comp₂_cong (id₂ Q) (comp₂_assoc _ _ _)
+    _ =₂ Q ∙ ((pr₁ ◁ Cone.match s) ∙ (point ∙ H)) := by
+      exact comp₂_cong (id₂ Q) (comp₂_cong (id₂ _)
+        (comp_inv_right _ P ∙ comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)))
+    _ =₂ _ := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ Q) ((comp₂_assoc _ _ _) ⁻¹)
+
+/-- Full comparison to the existing composite endpoint-square presentation. -/
+def compositeImage : ProductProjection.Images.pairedFirst e d e e A ≅ᶜ N where
+  left := L
+  right := id₂ v
+  compatible := by
+    have matching : (Cone.match N ∙ (e ◁ L)) =₂
+        (ProductProjection.Images.pairedFirst e d e e A).match :=
+      (coordinateMatching a b) ⁻¹ ∙ comp₂_cong (nativeMatching a b) (id₂ _)
+    exact (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ d v) (id₂ _)) ⁻¹ ∙ matching
+
+/-- The separated native endpoint square is the native square of the first endpoint. -/
+def image :
+    ProductProjection.Images.pairedFirst e d e e (ProductArrowTargets.paired a b s) ≅ᶜ
+      Composition.pointSquare a d := by
+  calc
+    _ ≅ᶜ ProductProjection.Images.pairedFirst e d e e A := by
+      exact ProductProjection.Images.pairedFirstCompare _ _ _ _ (ProductArrowTargets.Images.pairedImage a b s)
+    _ ≅ᶜ N := by exact compositeImage a b
+    _ ≅ᶜ _ := by exact NativeEndpointProjection.image a F pr₁ d (pair_β₁ d e)
+
+end SCT.Fibration.PairedEndpointEvaluation

@@ -1,0 +1,187 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.SquareCalculus
+
+/-! Transport endpoint changes through restriction and postcomposition.
+The displayed composite endpoint frames are retained for consumer normalization.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.FamilySquare
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q C D : CAT Γ}
+
+/-- Restrict a reframed functor image and then reframe the restricted input. -/
+def postRetargetRestriction (F : MAP C D) {f g : MAP P C} (alpha : MorphismFamily f g)
+    {f' g' : MAP P D} (left : (F ◦ f) =₁ f') (right : (F ◦ g) =₁ g')
+    (x : MAP Q P) {a b : MAP Q C} (source : (f ◦ x) =₁ a) (target : (g ◦ x) =₁ b) :
+    FamilySquare (restrict_family (retarget_family (Postcomposition.map F alpha) left right) x)
+      (Postcomposition.map F (retarget_family (restrict_family alpha x) source target))
+      ((F ◁ source) ∙ (comp_assoc x f F ∙ (left ⁻¹ ▷ x)))
+      ((F ◁ target) ∙ (comp_assoc x g F ∙ (right ⁻¹ ▷ x))) :=
+  compose (postcompose F (retarget (restrict_family alpha x) source target))
+    (compose (postRestriction F alpha x) ((retarget (Postcomposition.map F alpha) left right).inverse.restrict x))
+
+/-- Flatten two parameter restrictions while retaining both endpoint changes. -/
+def retargetRestrictionTwice {f g : MAP P C} (alpha : MorphismFamily f g)
+    (u : MAP D P) {f' g' : MAP D C} (left : (f ◦ u) =₁ f') (right : (g ◦ u) =₁ g')
+    (x : MAP Q D) {a b : MAP Q C} (source : (f ◦ (u ◦ x)) =₁ a) (target : (g ◦ (u ◦ x)) =₁ b) :
+    FamilySquare (restrict_family (retarget_family (restrict_family alpha u) left right) x)
+      (retarget_family (restrict_family alpha (u ◦ x)) source target)
+      (source ∙ (comp_assoc x u f ∙ (left ⁻¹ ▷ x)))
+      (target ∙ (comp_assoc x u g ∙ (right ⁻¹ ▷ x))) :=
+  compose (retarget (restrict_family alpha (u ◦ x)) source target)
+    (compose (restrictTwice alpha u x) ((retarget (restrict_family alpha u) left right).inverse.restrict x))
+
+/-- Change both displayed endpoint frames of a family square using the two
+specified commuting endpoint squares. -/
+def reframe {f g f' g' a b a' b' : MAP P C}
+    {alpha : MorphismFamily f g} {beta : MorphismFamily f' g'}
+    {source : f =₁ f'} {target : g =₁ g'}
+    (given : FamilySquare alpha beta source target)
+    (left : f =₁ a) (right : g =₁ b) (left' : f' =₁ a') (right' : g' =₁ b')
+    (newSource : a =₁ a') (newTarget : b =₁ b')
+    (sourceImage : (left' ∙ source) =₂ (newSource ∙ left))
+    (targetImage : (right' ∙ target) =₂ (newTarget ∙ right)) :
+    FamilySquare (retarget_family alpha left right) (retarget_family beta left' right')
+      newSource newTarget where
+  arrow := given.arrow
+  sourceSquare := by
+    calc
+      _ =₂ left' ∙ (beta.source_frame ∙ (ev₀ ◁ given.arrow)) := by exact comp₂_assoc _ _ _
+      _ =₂ left' ∙ (source ∙ alpha.source_frame) := by exact comp₂_cong (id₂ _) given.sourceSquare
+      _ =₂ (newSource ∙ left) ∙ alpha.source_frame := by
+        exact comp₂_cong sourceImage (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+  targetSquare := by
+    calc
+      _ =₂ right' ∙ (beta.target_frame ∙ (ev₁ ◁ given.arrow)) := by exact comp₂_assoc _ _ _
+      _ =₂ right' ∙ (target ∙ alpha.target_frame) := by exact comp₂_cong (id₂ _) given.targetSquare
+      _ =₂ (newTarget ∙ right) ∙ alpha.target_frame := by
+        exact comp₂_cong targetImage (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+end SCT.Morphism.Family.FamilySquare
+
+namespace SCT.Morphism.Family.WhiskeringFrames
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+def postUnitFrame {P C D : CAT Γ} (x : MAP P C) (F : MAP C D) :
+    ((F ◁ comp_unitL x) ∙ (comp_assoc x (id₁ C) F ∙ ((comp_unitR F) ⁻¹ ▷ x))) =₂
+      id₂ (F ◦ x) := by
+  calc
+    _ =₂ ((F ◁ comp_unitL x) ∙ comp_assoc x (id₁ C) F) ∙ ((comp_unitR F ▷ x) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (preWhisker_inverse _ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (comp_unitR F ▷ x) ∙ ((comp_unitR F ▷ x) ⁻¹) := by
+      exact comp₂_cong ((Whiskered.triangle x F) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact Single.comp₂_inverseR _
+
+def restrictionUnitFrame {P C D : CAT Γ} (x : MAP P C) (F : MAP C D) :
+    (comp_unitL (F ◦ x) ∙ (comp_assoc x F (id₁ D) ∙ ((comp_unitL F) ⁻¹ ▷ x))) =₂
+      id₂ (F ◦ x) := by
+  calc
+    _ =₂ (comp_unitL (F ◦ x) ∙ comp_assoc x F (id₁ D)) ∙ ((comp_unitL F ▷ x) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (preWhisker_inverse _ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (comp_unitL F ▷ x) ∙ ((comp_unitL F ▷ x) ⁻¹) := by
+      exact comp₂_cong (left_unitor_comp x F) (id₂ _)
+    _ =₂ _ := by exact Single.comp₂_inverseR _
+
+def postIdentityFrame {P C D E : CAT Γ} (x : MAP P C) (g : MAP C D)
+    (F : MAP D E) {z : MAP P D} (h : (g ◦ x) =₁ z) :
+    ((F ◁ h) ∙ (comp_assoc x g F ∙ ((id₂ (F ◦ g)) ⁻¹ ▷ x))) =₂
+      ((F ◁ h) ∙ comp_assoc x g F) := by
+  calc
+    _ =₂ (F ◁ h) ∙ (comp_assoc x g F ∙ id₂ ((F ◦ g) ◦ x)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (preWhisker_id₂ _ _ ∙ (preWhisker x ◁ inverse_identity _)))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (Single.comp₂_unitR _)
+
+def pentagonFrame {P B C D E : CAT Γ} (x : MAP P B) (u : MAP B C)
+    (v : MAP C D) (w : MAP D E) :
+    (comp_assoc (u ◦ x) v w ∙
+      (comp_assoc x u (w ◦ v) ∙ ((comp_assoc u v w) ⁻¹ ▷ x))) =₂
+      ((w ◁ comp_assoc x u v) ∙ comp_assoc x (v ◦ u) w) := by
+  calc
+    _ =₂ (comp_assoc (u ◦ x) v w ∙ comp_assoc x u (w ◦ v)) ∙
+        ((comp_assoc u v w ▷ x) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (preWhisker_inverse _ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((w ◁ comp_assoc x u v) ∙
+        (comp_assoc x (v ◦ u) w ∙ (comp_assoc u v w ▷ x))) ∙
+        ((comp_assoc u v w ▷ x) ⁻¹) := by
+      exact comp₂_cong (Whiskered.pentagon_regrouped x u v w) (id₂ _)
+    _ =₂ _ := by
+      exact comp_inv_right _ _ ∙ comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+
+
+open SCT.Morphism SCT.Morphism.Family.Operations
+open scoped SCT.Morphism.Family.Calculation
+
+/-- Undo an endpoint change using its inverse, retaining the original arrow. -/
+def retargetThenInverse {P C : CAT Γ} {x y x' y' : MAP P C}
+    (alpha : MorphismFamily x y) (source : x =₁ x') (target : y =₁ y') :
+    retarget_family (retarget_family alpha source target) (source ⁻¹) (target ⁻¹) ≅ₘ alpha :=
+  family_comparison _ _ (id₂ _)
+    ((inv_comp_left source alpha.source_frame) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))
+    ((inv_comp_left target alpha.target_frame) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))
+
+/-- Undo an inverse endpoint change with the original frame. -/
+def inverseThenRetarget {P C : CAT Γ} {x y x' y' : MAP P C}
+    (alpha : MorphismFamily x y) (source : x' =₁ x) (target : y' =₁ y) :
+    retarget_family (retarget_family alpha (source ⁻¹) (target ⁻¹)) source target ≅ₘ alpha :=
+  family_comparison _ _ (id₂ _)
+    ((comp_inv_left source alpha.source_frame) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))
+    ((comp_inv_left target alpha.target_frame) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))
+
+section EndpointCoordinates
+open SCT.Ident.Square
+variable {P Q B C : CAT Γ}
+def unitCoordinate (q : MAP B C) (b : MAP P B) : ((id₁ C ◦ q) ◦ b) =₁ (q ◦ b) :=
+  comp_unitL (q ◦ b) ∙ comp_assoc b q (id₁ C)
+
+def unitCoordinateChange (q : MAP B C) {b b' : MAP P B} (delta : b =₁ b') :
+    (unitCoordinate q b' ∙ ((id₁ C ◦ q) ◁ delta)) =₂ ((q ◁ delta) ∙ unitCoordinate q b) :=
+  paste_square₂ (Single.postWhisker_comp delta q (id₁ C)) (Single.postWhisker_id (q ◁ delta))
+
+def unitCoordinateRestriction (q : MAP B C) (b : MAP P B) (k : MAP Q P) :
+    (unitCoordinate q (b ◦ k) ∙
+      (comp_assoc k b (id₁ C ◦ q) ∙ ((unitCoordinate q b) ⁻¹ ▷ k))) =₂ comp_assoc k b q := by
+  have image : (unitCoordinate q (b ◦ k) ∙ comp_assoc k b (id₁ C ◦ q)) =₂
+      (comp_assoc k b q ∙ (unitCoordinate q b ▷ k)) := by
+    calc
+      _ =₂ (comp_unitL q ▷ (b ◦ k)) ∙ comp_assoc k b (id₁ C ◦ q) := by
+        exact comp₂_cong (left_unitor_comp (b ◦ k) q) (id₂ _)
+      _ =₂ comp_assoc k b q ∙ ((comp_unitL q ▷ b) ▷ k) := by
+        exact (Single.preWhisker_comp (comp_unitL q) b k) ⁻¹
+      _ =₂ _ := by exact comp₂_cong (id₂ _) (preWhisker k ◁ (left_unitor_comp b q) ⁻¹)
+  calc
+    _ =₂ (unitCoordinate q (b ◦ k) ∙ comp_assoc k b (id₁ C ◦ q)) ∙
+        ((unitCoordinate q b ▷ k) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (preWhisker_inverse _ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (comp_assoc k b q ∙ (unitCoordinate q b ▷ k)) ∙ ((unitCoordinate q b ▷ k) ⁻¹) := by
+      exact comp₂_cong image (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+/-- Remove the two normalization frames from a restricted endpoint comparison. -/
+def unframeRestriction {E : CAT Γ} {u v : MAP P E} {u' v' : MAP Q E}
+    (k : MAP Q P) (before : u =₁ v) (after : u' =₁ v')
+    (raw : (u ◦ k) =₁ u') (normalized : (v ◦ k) =₁ v')
+    (image : (after ∙ (raw ∙ (before ⁻¹ ▷ k))) =₂ normalized) :
+    (after ⁻¹ ∙ (normalized ∙ (before ▷ k))) =₂ raw := by
+  have clean : (after ∙ (raw ∙ ((before ▷ k) ⁻¹))) =₂ normalized :=
+    image ∙ comp₂_cong (id₂ after) (comp₂_cong (id₂ raw) ((preWhisker_inverse before k) ⁻¹))
+  calc
+    _ =₂ after ⁻¹ ∙ ((after ∙ (raw ∙ ((before ▷ k) ⁻¹))) ∙ (before ▷ k)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (clean ⁻¹) (id₂ _))
+    _ =₂ after ⁻¹ ∙ (after ∙ ((raw ∙ ((before ▷ k) ⁻¹)) ∙ (before ▷ k))) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (raw ∙ ((before ▷ k) ⁻¹)) ∙ (before ▷ k) := by exact inv_comp_left _ _
+    _ =₂ _ := by exact inv_comp_right _ _
+
+end EndpointCoordinates
+end SCT.Morphism.Family.WhiskeringFrames

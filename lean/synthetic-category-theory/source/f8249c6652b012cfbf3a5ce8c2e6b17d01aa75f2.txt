@@ -1,0 +1,146 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionLaws
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.FunctorsPreserveComposites.CompositionPostcomposition
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointFunctoriality.EndpointFunctorialityLaws
+
+/-! The actual functor-induced endpoint maps commute with precomposition and
+postcomposition. Matching is recovered from comparisons of entire endpoint
+cones, using functoriality of the fixed Segal composition.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomAndSlices.EndpointFiber.CompositionFunctoriality
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Triangle SCT.Triangle.Segal SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P A B T : CAT Γ} (F : MAP A B)
+  (segalA : IsEquiv (short_edges A)) (segalB : IsEquiv (short_edges B))
+  (x y z : MAP P A)
+
+/-- The native functor-induced map, with identity endpoint adapters. -/
+def map : MAP (category (f := x) (g := y)) (category (f := F ◦ x) (g := F ◦ y)) :=
+  Functoriality.map F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _)
+
+private def mapped (r : MAP T P) (alpha : MorphismFamily (x ◦ r) (y ◦ r)) :=
+  Functoriality.onFamily F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) r alpha
+
+private def mappedComparison (r : MAP T P)
+    {alpha beta : MorphismFamily (x ◦ r) (y ◦ r)} (given : alpha ≅ₘ beta) :
+    mapped F x y r alpha ≅ₘ mapped F x y r beta :=
+  retarget_family_comparison _ _ (Postcomposition.comparison F given)
+
+private def mappedComposition (r : MAP T P)
+    (first : MorphismFamily (x ◦ r) (y ◦ r)) (second : MorphismFamily (y ◦ r) (z ◦ r)) :
+    mapped F x z r (compose segalA first second) ≅ₘ
+      compose segalB (mapped F x y r first) (mapped F y z r second) := by
+  calc
+    _ ≅ₘ retarget_family (compose segalB (Postcomposition.map F first) (Postcomposition.map F second))
+        (restrict_triangle F x (id₂ _) r) (restrict_triangle F z (id₂ _) r) :=
+      retarget_family_comparison _ _ (familyInverse (preserveComposition F segalA segalB first second))
+    _ ≅ₘ _ := retargetComposition segalB _ _ _ _ _
+
+private def identityFrame (r : MAP T P) :
+    (comp_assoc r x F) ⁻¹ =₂ restrict_triangle F x (id₂ (F ◦ x)) r :=
+  comp₂_cong ((preWhisker_id₂ (F ◦ x) r) ⁻¹) (id₂ _) ∙ (Single.comp₂_unitL _) ⁻¹
+
+private def mappedRestriction (alpha : MorphismFamily x y) (r : MAP T P) :
+    mapped F x y r (restrict_family alpha r) ≅ₘ restrict_family (Postcomposition.map F alpha) r :=
+  (((FamilySquare.postRestriction F alpha r).inverse).adjust
+    (identityFrame F x r) (identityFrame F y r)).comparison
+
+namespace Precompose
+variable (alpha : MorphismFamily x y)
+
+def coneComparison (s : Cone (endpointMap A) (pair y z) T) :
+    Functoriality.onCone F x z (F ◦ x) (F ◦ z) (id₂ _) (id₂ _)
+      (Composition.Precompose.onCone segalA x y z alpha s) ≅ᶜ
+    Composition.Precompose.onCone segalB (F ◦ x) (F ◦ y) (F ◦ z) (Postcomposition.map F alpha)
+      (Functoriality.onCone F y z (F ◦ y) (F ◦ z) (id₂ _) (id₂ _) s) :=
+  boundaryComparison s.right (by
+    calc
+      _ ≅ₘ mapped F x z s.right
+          (compose segalA (restrict_family alpha s.right) (familyOfCone s)) :=
+        mappedComparison F x z s.right (boundaryImage _ _)
+      _ ≅ₘ compose segalB (mapped F x y s.right (restrict_family alpha s.right))
+          (mapped F y z s.right (familyOfCone s)) := mappedComposition F segalA segalB x y z s.right _ _
+      _ ≅ₘ _ := composeComparison segalB (mappedRestriction F x y alpha s.right)
+        (familyInverse (boundaryImage _ _)))
+
+def matchingConeComparison :
+    cone_restrict (map F x z ◦ Composition.Precompose.map segalA x y z alpha)
+      (universal (f := F ◦ x) (g := F ◦ z)) ≅ᶜ
+    cone_restrict (Composition.Precompose.map segalB (F ◦ x) (F ◦ y) (F ◦ z)
+      (Postcomposition.map F alpha) ◦ map F y z) (universal (f := F ◦ x) (g := F ◦ z)) := by
+  calc
+    _ ≅ᶜ Functoriality.onCone F x z (F ◦ x) (F ◦ z) (id₂ _) (id₂ _)
+        (Composition.Precompose.onCone segalA x y z alpha (universal (f := y) (g := z))) :=
+      Functoriality.computation F x z (F ◦ x) (F ◦ z) (id₂ _) (id₂ _) _
+    _ ≅ᶜ Composition.Precompose.onCone segalB (F ◦ x) (F ◦ y) (F ◦ z) (Postcomposition.map F alpha)
+        (Functoriality.onCone F y z (F ◦ y) (F ◦ z) (id₂ _) (id₂ _) (universal (f := y) (g := z))) :=
+      coneComparison F segalA segalB x y z alpha _
+    _ ≅ᶜ _ := cone_inverse (Composition.Precompose.computation segalB
+      (F ◦ x) (F ◦ y) (F ◦ z) (Postcomposition.map F alpha) _)
+
+/-- The matching cell compares the two literal composites of endpoint maps. -/
+def matching :
+    (map F x z ◦ Composition.Precompose.map segalA x y z alpha) =₁
+      (Composition.Precompose.map segalB (F ◦ x) (F ◦ y) (F ◦ z) (Postcomposition.map F alpha) ◦
+        map F y z) :=
+  pullback_reflect _ _ (matchingConeComparison F segalA segalB x y z alpha)
+
+/-- The complete recovery image includes the equation on endpoint matching. -/
+def matchingImage : ConeIdentificationEquality
+    (cone_action (universal (f := F ◦ x) (g := F ◦ z)) (matching F segalA segalB x y z alpha))
+    (cone_identification (matchingConeComparison F segalA segalB x y z alpha)) :=
+  PullbackRecovery.recovery_law
+
+end Precompose
+
+namespace Postcompose
+variable (alpha : MorphismFamily y z)
+
+def coneComparison (s : Cone (endpointMap A) (pair x y) T) :
+    Functoriality.onCone F x z (F ◦ x) (F ◦ z) (id₂ _) (id₂ _)
+      (Composition.Postcompose.onCone segalA x y z alpha s) ≅ᶜ
+    Composition.Postcompose.onCone segalB (F ◦ x) (F ◦ y) (F ◦ z) (Postcomposition.map F alpha)
+      (Functoriality.onCone F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) s) :=
+  boundaryComparison s.right (by
+    calc
+      _ ≅ₘ mapped F x z s.right
+          (compose segalA (familyOfCone s) (restrict_family alpha s.right)) :=
+        mappedComparison F x z s.right (boundaryImage _ _)
+      _ ≅ₘ compose segalB (mapped F x y s.right (familyOfCone s))
+          (mapped F y z s.right (restrict_family alpha s.right)) := mappedComposition F segalA segalB x y z s.right _ _
+      _ ≅ₘ _ := composeComparison segalB (familyInverse (boundaryImage _ _))
+        (mappedRestriction F y z alpha s.right))
+
+def matchingConeComparison :
+    cone_restrict (map F x z ◦ Composition.Postcompose.map segalA x y z alpha)
+      (universal (f := F ◦ x) (g := F ◦ z)) ≅ᶜ
+    cone_restrict (Composition.Postcompose.map segalB (F ◦ x) (F ◦ y) (F ◦ z)
+      (Postcomposition.map F alpha) ◦ map F x y) (universal (f := F ◦ x) (g := F ◦ z)) := by
+  calc
+    _ ≅ᶜ Functoriality.onCone F x z (F ◦ x) (F ◦ z) (id₂ _) (id₂ _)
+        (Composition.Postcompose.onCone segalA x y z alpha (universal (f := x) (g := y))) :=
+      Functoriality.computation F x z (F ◦ x) (F ◦ z) (id₂ _) (id₂ _) _
+    _ ≅ᶜ Composition.Postcompose.onCone segalB (F ◦ x) (F ◦ y) (F ◦ z) (Postcomposition.map F alpha)
+        (Functoriality.onCone F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) (universal (f := x) (g := y))) :=
+      coneComparison F segalA segalB x y z alpha _
+    _ ≅ᶜ _ := cone_inverse (Composition.Postcompose.computation segalB
+      (F ◦ x) (F ◦ y) (F ◦ z) (Postcomposition.map F alpha) _)
+
+def matching :
+    (map F x z ◦ Composition.Postcompose.map segalA x y z alpha) =₁
+      (Composition.Postcompose.map segalB (F ◦ x) (F ◦ y) (F ◦ z) (Postcomposition.map F alpha) ◦
+        map F x y) :=
+  pullback_reflect _ _ (matchingConeComparison F segalA segalB x y z alpha)
+
+def matchingImage : ConeIdentificationEquality
+    (cone_action (universal (f := F ◦ x) (g := F ◦ z)) (matching F segalA segalB x y z alpha))
+    (cone_identification (matchingConeComparison F segalA segalB x y z alpha)) :=
+  PullbackRecovery.recovery_law
+
+end Postcompose
+end SCT.Morphism.HomAndSlices.EndpointFiber.CompositionFunctoriality

@@ -1,0 +1,248 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChange.BaseChange
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.RelativeMappingOperations.RelativeMappingRestriction
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.OverBaseChangeOfBase.ChangeOfBase
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeCalculus
+
+/-! # Base change of functors: identities, composites and restriction
+
+A functor into a base change is identified with the lift of its projection, and
+lifting commutes with precomposition. Consequently base change of functors
+preserves identifications, identities and composites, commutes with restriction
+of parameters and with postcomposition, and the induced map of relative mapping
+animae evaluates to base change of families.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.BaseChange
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback SCT.Pullback.Squares SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Coherence.Boundaries SCT.Ident.Inverses
+open SCT.Terminal SCT.Terminal.Constructions SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T : CAT Γ} {f : MAP S T} {X : CategoryOverBase T}
+  (B : Presentation f X)
+
+/-- A functor `h` into the base change whose cone is identified with that of `a`,
+compatibly with the base triangle, is identified over `S` with the lift of `a`. -/
+def liftUnique {Y : CategoryOverBase S} (a : FunctorOverMap f Y X) (h : FunctorOverBase Y B.over)
+    (image : ConeIdentification₁ (cone_restrict h.functor B.cone) (liftingCone a))
+    (baseImage : image.right =₂ h.cell) : IdentificationOver (A := One) h (lift B a) := by
+  let comparison := cone_compose (cone_inverse (liftImage B a)) image
+  let recovered := Cone.Framed.Universal.Recovery.identification comparison B.universal
+  have right := Cone.Framed.Universal.Recovery.rightImage comparison B.universal
+  refine ⟨recovered, compatible_to_over ?_⟩
+  exact baseImage ∙ (comp_inv_left (lift B a).cell image.right ∙
+    comp₂_cong (id₂ (lift B a).cell) right)
+
+/-- Restricting the cone of `a` along `r` gives the cone of `a ∘ r`. -/
+def restrictLiftingCone {Y Z : CategoryOverBase S} (a : FunctorOverMap f Y X) (r : FunctorOverBase Z Y) :
+    ConeIdentification₁ (cone_restrict r.functor (liftingCone a)) (liftingCone (comp_over_map f a r)) where
+  left := id₂ _
+  right := r.cell
+  compatible := by
+    calc
+      _ =₂ (comp_over_map f a r).cell := by
+        exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+      _ =₂ _ := by exact id₂ _
+
+/-- The cone of `lift a ∘ r` is the cone of `a ∘ r`. -/
+def liftRestrictImage {Y Z : CategoryOverBase S} (a : FunctorOverMap f Y X) (r : FunctorOverBase Z Y) :
+    ConeIdentification₁ (cone_restrict (comp_over (lift B a) r).functor B.cone)
+      (liftingCone (comp_over_map f a r)) :=
+  cone_compose (restrictLiftingCone a r)
+    (cone_restrict_image r.functor (liftImage B a))
+
+/-- Lifting commutes with precomposition: `lift a ∘ r = lift (a ∘ r)` over `S`. -/
+def liftRestrict {Y Z : CategoryOverBase S} (a : FunctorOverMap f Y X) (r : FunctorOverBase Z Y) :
+    IdentificationOver (A := One) (comp_over (lift B a) r) (lift B (comp_over_map f a r)) :=
+  liftUnique B _ _ (liftRestrictImage B a r) (id₂ _)
+
+/-- Projecting a relative lift recovers the supplied map with its base triangle. -/
+def projectionLift {Y : CategoryOverBase S} (a : FunctorOverMap f Y X) :
+    IdentificationOver (A := One) (comp_over_map f B.projection (lift B a)) a :=
+  ⟨(liftImage B a).left, compatible_to_over (liftImage B a).compatible⟩
+
+/-- The projection and lifting operations recover every relative map, with
+its original structural triangle. -/
+def liftProjection {Y : CategoryOverBase S} (a : FunctorOverBase Y B.over) :
+    IdentificationOver (A := One) (lift B (comp_over_map f B.projection a)) a := by
+  let identity := (liftUnique B B.projection (id_over B.over)
+    (cone_restrict_id B.cone) (id₂ _)).symm
+  calc
+    IdentificationOver (A := One) _ (comp_over (lift B B.projection) a) :=
+      (liftRestrict B B.projection a).symm
+    IdentificationOver (A := One) _ (comp_over (id_over B.over) a) := identity.precompose a
+    IdentificationOver (A := One) _ _ := IdentificationOver.leftUnit a
+
+/-- Base change preserves identifications over the base. -/
+def mapComparison {Y : CategoryOverBase T} (D : Presentation f Y) {a b : FunctorOverBase X Y}
+    (comparison : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (map B D a) (map B D b) :=
+  liftComparison D (comparison.precompose B.projection)
+
+/-- Base change preserves identities. -/
+def mapIdentity : IdentificationOver (A := One) (map B B (id_over X)) (id_over B.over) :=
+  comp_identification_over (liftUnique B B.projection (id_over B.over)
+    (cone_restrict_id B.cone) (id₂ _)).symm
+    (liftComparison B (IdentificationOver.leftUnit B.projection))
+
+/-- Base change preserves composites. -/
+def mapComposition {Y Z : CategoryOverBase T} (D : Presentation f Y) (E : Presentation f Z)
+    (a : FunctorOverBase X Y) (b : FunctorOverBase Y Z) :
+    IdentificationOver (A := One) (comp_over (map D E b) (map B D a)) (map B E (comp_over b a)) := by
+  let evaluation : IdentificationOver (A := One)
+      (comp_over_map f (comp_over b D.projection) (map B D a))
+      (comp_over (comp_over b a) B.projection) :=
+    comp_identification_over (IdentificationOver.associator b a B.projection).symm
+      (comp_identification_over ((projectionLift D (comp_over a B.projection)).postcompose b)
+        (ChangeOfBase.associativity f b D.projection (map B D a)))
+  exact comp_identification_over (liftComparison E evaluation)
+    (liftRestrict E (comp_over b D.projection) (map B D a))
+
+/-- Substitution of a parameter can be made before or after changing the base. -/
+def familyMapRestrict {P Q : CAT Γ} {Y : CategoryOverBase T} (D : Presentation f Y)
+    (family : FunctorOverBase (RelativeMapping.familySource P X) Y) (r : MAP Q P) :
+    IdentificationOver (A := One)
+      (comp_over (familyMap B D family) (RelativeMapping.Restriction.sourceMap r B.over))
+      (familyMap B D (comp_over family (RelativeMapping.Restriction.sourceMap r X))) := by
+  let square := ParameterExtension.substitution B.projection r
+  let reassociate := ChangeOfBase.associativity f family (familyProjection B P)
+    (RelativeMapping.Restriction.sourceMap r B.over)
+  let substitute : IdentificationOver (A := One)
+      (comp_over family (comp_over_map f (familyProjection B P) (RelativeMapping.Restriction.sourceMap r B.over)))
+      (comp_over family (comp_over (RelativeMapping.Restriction.sourceMap r X) (familyProjection B Q))) :=
+    ⟨family.functor ◁ square.identification, identification_over_post family square.over⟩
+  let assemble : IdentificationOver (A := One)
+      (comp_over family (comp_over (RelativeMapping.Restriction.sourceMap r X) (familyProjection B Q)))
+      (comp_over (comp_over family (RelativeMapping.Restriction.sourceMap r X)) (familyProjection B Q)) :=
+    inverse_identification_over ⟨comp_assoc _ _ _, identification_over_assoc _ _ _⟩
+  exact comp_identification_over
+    (liftComparison D (comp_identification_over assemble (comp_identification_over substitute reassociate)))
+    (liftRestrict D (comp_over family (familyProjection B P)) (RelativeMapping.Restriction.sourceMap r B.over))
+
+/-- Base change of families preserves identifications over the base. -/
+def familyMapComparison {P : CAT Γ} {Y : CategoryOverBase T} (D : Presentation f Y)
+    {a b : FunctorOverBase (RelativeMapping.familySource P X) Y}
+    (comparison : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (familyMap B D a) (familyMap B D b) :=
+  liftComparison D ⟨comparison.identification ▷ (familyProjection B P).functor,
+    identification_over_pre (familyProjection B P) comparison.over⟩
+
+/-- The represented base-change map evaluates to base change of each family. -/
+def mappingEvaluation {P : CAT Γ} {Y : CategoryOverBase T} (D : Presentation f Y)
+    (h : MAP P (RelativeMapping.object X Y)) :
+    IdentificationOver (A := One)
+      (RelativeMapping.evaluate B.over D.over (mapping B D ◦ h))
+      (familyMap B D (RelativeMapping.evaluate X Y h)) :=
+  RelativeMapping.Restriction.representedEvaluation
+    (action := familyMap B D)
+    (onIdentification := familyMapComparison B D)
+    (substitution := familyMapRestrict B D)
+    (represented := mapping B D)
+    (image := mappingBeta B D)
+    (h := h)
+
+/-- The one-point family of a base-changed map is obtained by changing its base. -/
+def familyMapPoint {Y : CategoryOverBase T} (D : Presentation f Y) (a : FunctorOverBase X Y) :
+    IdentificationOver (A := One)
+      (familyMap B D (comp_over a (RelativeMapping.unitProjection X)))
+      (comp_over (map B D a) (RelativeMapping.unitProjection B.over)) := by
+  let removeParameter : IdentificationOver (A := One)
+      (comp_over (comp_over a (RelativeMapping.unitProjection X)) (familyProjection B One))
+      (comp_over_map f (comp_over a B.projection) (RelativeMapping.unitProjection B.over)) := by
+    exact comp_identification_over
+      (ChangeOfBase.associativity f a B.projection (RelativeMapping.unitProjection B.over)).symm
+      (comp_identification_over ((ParameterExtension.projection B.projection).postcompose a)
+        (IdentificationOver.associator a (RelativeMapping.unitProjection X) (familyProjection B One)))
+  calc
+    IdentificationOver (A := One) _ (lift D (comp_over_map f (comp_over a B.projection) (RelativeMapping.unitProjection B.over))) :=
+      liftComparison D removeParameter
+    IdentificationOver (A := One) _ _ := (liftRestrict D (comp_over a B.projection) (RelativeMapping.unitProjection B.over)).symm
+
+/-- The map of relative mapping animae sends the name of `a` to the base change of `a`. -/
+def mappingName {Y : CategoryOverBase T} (D : Presentation f Y) (a : FunctorOverBase X Y) :
+    IdentificationOver (A := One)
+      (RelativeMapping.decode (mapping B D ◦ RelativeMapping.name a)) (map B D a) := by
+  let family : IdentificationOver (A := One)
+      (RelativeMapping.evaluate B.over D.over (mapping B D ◦ RelativeMapping.name a))
+      (comp_over (map B D a) (RelativeMapping.unitProjection B.over)) := by
+    calc
+      IdentificationOver (A := One) _ (familyMap B D (RelativeMapping.evaluate X Y (RelativeMapping.name a))) :=
+        mappingEvaluation B D (RelativeMapping.name a)
+      IdentificationOver (A := One) _ (familyMap B D (comp_over a (RelativeMapping.unitProjection X))) :=
+        familyMapComparison B D (RelativeMapping.beta SCT.one_isAn _)
+      IdentificationOver (A := One) _ _ := familyMapPoint B D a
+  calc
+    IdentificationOver (A := One) _ (comp_over (comp_over (map B D a) (RelativeMapping.unitProjection B.over))
+        (RelativeMapping.unitInverse B.over)) := family.precompose (RelativeMapping.unitInverse B.over)
+    IdentificationOver (A := One) _ (comp_over (map B D a) (comp_over (RelativeMapping.unitProjection B.over)
+        (RelativeMapping.unitInverse B.over))) :=
+      IdentificationOver.associator (map B D a) (RelativeMapping.unitProjection B.over) (RelativeMapping.unitInverse B.over)
+    IdentificationOver (A := One) _ (comp_over (map B D a) (id_over B.over)) :=
+      (InverseLaws.RelativeInverse.right_law (F := RelativeMapping.unitProjection B.over)
+        (e := SCT.Product.Constructions.product_unitL_isEquiv B.category)).postcompose (map B D a)
+    IdentificationOver (A := One) _ _ := IdentificationOver.rightUnit (map B D a)
+
+end SCT.Over.BaseChange
+
+/-! ## Detecting a lift by its projection -/
+
+namespace SCT.Over.BaseChange
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Cone SCT.Cone.Identifications SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T : CAT Γ} {f : MAP S T} {X : CategoryOverBase T}
+  (B : Presentation f X) {Y : CategoryOverBase S}
+
+/-- A functor into the base change whose projection is identified with `a` is
+identified with the lift of `a`. -/
+def liftFromProjection (a : FunctorOverMap f Y X) (h : FunctorOverBase Y B.over)
+    (projection : IdentificationOver (A := One) (comp_over_map f B.projection h) a) :
+    IdentificationOver (A := One) h (lift B a) :=
+  liftUnique B a h
+    (cone_compose (liftingComparison projection) (restrictLiftingCone B.projection h))
+    (Single.comp₂_unitL _)
+end SCT.Over.BaseChange
+
+/-! ## Base change and postcomposition -/
+
+namespace SCT.Over.BaseChange
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T : CAT Γ} {f : MAP S T}
+  {X Y Z : CategoryOverBase T}
+
+/-- Base change of `a` after a lift is the lift of the composite. -/
+def mapLift (D : Presentation f Y) (F : Presentation f Z)
+    (a : FunctorOverBase Y Z) {U : CategoryOverBase S} (b : FunctorOverMap f U Y) :
+    IdentificationOver (A := One) (comp_over (map D F a) (lift D b)) (lift F (comp_over a b)) := by
+  let projection := comp_identification_over ((projectionLift D b).postcompose a)
+    (ChangeOfBase.associativity f a D.projection (lift D b))
+  exact comp_identification_over (liftComparison F projection) (liftRestrict F (comp_over a D.projection) (lift D b))
+
+/-- Base change of families commutes with postcomposition. -/
+def familyMapPost (B : Presentation f X) (D : Presentation f Y) (F : Presentation f Z)
+    {P : CAT Γ} (a : FunctorOverBase Y Z)
+    (family : FunctorOverBase (RelativeMapping.familySource P X) Y) :
+    IdentificationOver (A := One) (comp_over (map D F a) (familyMap B D family))
+      (familyMap B F (comp_over a family)) :=
+  comp_identification_over
+    (liftComparison F (IdentificationOver.associator a family (familyProjection B P)).symm)
+    (mapLift D F a (comp_over family (familyProjection B P)))
+
+/-- The map of relative mapping animae commutes with postcomposition. -/
+def mappingPost (B : Presentation f X) (D : Presentation f Y) (F : Presentation f Z)
+    (a : FunctorOverBase Y Z) :
+    (mapping B F ◦ RelativeMapping.post a X) =₁
+      (RelativeMapping.post (map D F a) B.over ◦ mapping B D) := by
+  apply RelativeMapping.reflect (RelativeMapping.anima X Y)
+  let first := mappingEvaluation B F (RelativeMapping.post a X)
+  let second := familyMapComparison B F (RelativeMapping.postBeta a X)
+  let third := (familyMapPost B D F a (RelativeMapping.universalFamily X Y)).symm
+  let fourth := (mappingBeta B D).symm.postcompose (map D F a)
+  let last := (RelativeMapping.Restriction.post (map D F a) (mapping B D)).symm
+  exact comp_identification_over last (comp_identification_over fourth
+    (comp_identification_over third (comp_identification_over second first)))
+
+end SCT.Over.BaseChange

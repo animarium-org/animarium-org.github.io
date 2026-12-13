@@ -1,0 +1,90 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.EndpointReindexingFunctor
+import SCT.Tactics.IdentificationNormalization
+
+/-! Parameter components of the endpoint reindexing images under
+changes of the parameter. These formulas keep the actual projections of the
+insertion construction and its change-of-parameter matching.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.EndpointReindexingParameter
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Triangle SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Triangle SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {P Q C T U : CAT Γ} (x y : MAP P C) (r : MAP Q P)
+local notation "R" => EndpointReindexing.map x y r
+local notation "p" => base (f := x) (g := y)
+local notation "q" => base (f := x ◦ r) (g := y ◦ r)
+local notation "pi" => EndpointReindexing.projection x y r
+
+def ambient : (ReindexingConeImage.ambientImage x y r).right =₂ pi := by
+  let d := (EndpointReindexing.ambientImage x y r).left
+  change (d ∙ (id₂ _ ∙ ((id₂ _) ⁻¹ ▷ R))) =₂ (d ⁻¹) ⁻¹
+  normalize_ident_whiskering
+
+def restriction (s : Cone (endpointMap C) (pair (x ◦ r) (y ◦ r)) T) (k : MAP U T) :
+    (ReindexingPrecomposition.onRestriction x y r s k).right =₂ comp_assoc k s.right r := by
+  change ((r ◁ id₂ _) ∙ ((r ◁ (id₂ _ ∙ (id₂ _ ∙ id₂ _))) ∙ (comp_assoc k s.right r ∙ id₂ _))) =₂ _
+  normalize_ident_whiskering
+
+def imageAt (k : MAP T (category (f := x ◦ r) (g := y ◦ r))) :
+    (ReindexingPrecomposition.imageAt x y r k).right =₂ (cone_restrict k (EndpointReindexing.square x y r)).match := by
+  let first := (comp_assoc k R p) ⁻¹
+  let last := comp_assoc k q r
+  let a := (ReindexingConeImage.ambientImage x y r).right
+  let b := (ReindexingPrecomposition.onRestriction x y r (universal (f := x ◦ r) (g := y ◦ r)) k).right
+  change (b ∙ ((a ▷ k) ∙ first)) =₂ last ∙ ((pi ▷ k) ∙ first)
+  exact comp₂_cong (restriction x y r _ k) (comp₂_cong (preWhisker k ◁ ambient x y r) (id₂ _))
+
+section Action
+variable {B : CAT Γ} (F : MAP C B) (x' y' : MAP P B) (source : (F ◦ x) =₁ x') (target : (F ◦ y) =₁ y')
+local notation "Rx" => EndpointReindexing.map x y r
+local notation "Ry" => EndpointReindexing.map x' y' r
+local notation "sx" => restrict_triangle F x source r
+local notation "sy" => restrict_triangle F y target r
+local notation "after" => Functoriality.map F x y x' y' source target
+local notation "before" => Functoriality.map F (x ◦ r) (y ◦ r) (x' ◦ r) (y' ◦ r) sx sy
+local notation "oldBase" => Functoriality.baseImage F x y x' y' source target
+local notation "newBase" => Functoriality.baseImage F (x ◦ r) (y ◦ r) (x' ◦ r) (y' ◦ r) sx sy
+local notation "outerBase" => base (f := x') (g := y')
+local notation "op" => Functoriality.operation F x y x' y' source target
+
+private def actionImage (k : MAP T (category (f := x) (g := y))) :
+    ((op).imageAt k).right =₂ restrict_triangle outerBase after oldBase k := by
+  change ((id₂ _ ∙ (id₂ _ ∙ (id₂ _) ⁻¹)) ∙ ((oldBase ▷ k) ∙ (comp_assoc k after outerBase) ⁻¹)) =₂
+    ((oldBase ▷ k) ∙ (comp_assoc k after outerBase) ⁻¹)
+  normalize_ident
+
+private def actionCone (s : Cone (endpointMap C) (pair (x ◦ r) (y ◦ r)) T) :
+    (EndpointReindexingFunctor.coneComparison F x y x' y' source target r s).right =₂ id₂ _ := by
+  let b := r ◦ s.right
+  change ((id₂ b ∙ (r ◁ (id₂ s.right) ⁻¹)) ⁻¹ ∙ (id₂ b ∙ (id₂ b ∙ id₂ b))) =₂ id₂ b
+  normalize_ident_whiskering
+
+/-- The parameter component of the functor naturality cell is evaluated in
+the same two endpoint presentations as the precomposition component. -/
+def actionMatching :
+    (outerBase ◁ EndpointReindexingFunctor.matching F x y x' y' source target r) =₂
+      ((EndpointReindexing.projection x y r ∙ restrict_triangle outerBase after oldBase Rx) ⁻¹ ∙
+        ((r ◁ newBase) ∙ (cone_restrict before (EndpointReindexing.square x' y' r)).match)) := by
+  let a := (ReindexingConeImage.ambientImage x y r).right
+  let b := ((op).imageAt Rx).right
+  let c := (EndpointReindexingFunctor.coneComparison F x y x' y' source target r
+    (universal (f := x ◦ r) (g := y ◦ r))).right
+  let d := (ReindexingPrecomposition.imageAt x' y' r before).right
+  calc
+    _ =₂ (EndpointReindexingFunctor.matchingConeImage F x y x' y' source target r).right := by
+      exact (EndpointReindexingFunctor.matchingImage F x y x' y' source target r).right
+    _ =₂ _ := by
+      change ((a ∙ b) ⁻¹ ∙ (c ∙ ((r ◁ newBase) ∙ d))) =₂ _
+      apply comp₂_cong (inv₂ ◁ comp₂_cong (ambient x y r) (actionImage x y F x' y' source target Rx))
+      exact comp₂_cong (id₂ _) (imageAt x' y' r before) ∙
+        (Single.comp₂_unitL _ ∙ comp₂_cong (actionCone x y r F x' y' source target _) (id₂ _))
+end Action
+
+end SCT.Fibration.Pointwise.EndpointReindexingParameter

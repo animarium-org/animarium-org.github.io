@@ -1,0 +1,150 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS03_PastingCalculus.ConeIdentificationReflection
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairedTriangles.PairingEvaluation
+
+/-! # Composing identifications between cone identifications
+
+Identifications `Φ = Ψ` between families of cone identifications compose and
+invert, together with their equations on the compatibility squares. Converting
+a family over the point to a single identification and back is identified with
+the identity.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.ConeIdentificationEquality
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Product.Pairing
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D E T X : CAT Γ}
+
+/-- Composing two identifications side by side respects composition, inverses,
+identifications and identities. -/
+private def congruenceComposition {A B : CAT Γ} {f g h : MAP A B}
+    {b₀ b₁ b₂ : MAP X (Ident g h)} {a₀ a₁ a₂ : MAP X (Ident f g)}
+    (v : b₁ =₁ b₂) (u : b₀ =₁ b₁) (z : a₁ =₁ a₂) (w : a₀ =₁ a₁) :
+    comp₂_cong (v ∙ u) (z ∙ w) =₂ (comp₂_cong v z ∙ comp₂_cong u w) :=
+  postWhisker_comp₂ comp₂ _ _ ∙ (postWhisker comp₂ ◁ pair_eq_comp v u z w)
+
+private def congruenceInverse {A B : CAT Γ} {f g h : MAP A B}
+    {b b' : MAP X (Ident g h)} {a a' : MAP X (Ident f g)}
+    (u : b =₁ b') (v : a =₁ a') :
+    comp₂_cong (u ⁻¹) (v ⁻¹) =₂ (comp₂_cong u v) ⁻¹ :=
+  postWhisker_inverse comp₂ _ ∙ (postWhisker comp₂ ◁ pair_eq_inverse u v)
+
+private def congruenceChange {A B : CAT Γ} {f g h : MAP A B}
+    {b b' : MAP X (Ident g h)} {a a' : MAP X (Ident f g)}
+    {u u' : b =₁ b'} {v v' : a =₁ a'} (p : u =₂ u') (q : v =₂ v') :
+    comp₂_cong u v =₂ comp₂_cong u' v' := postWhisker comp₂ ◁ pair_eq_cong p q
+
+private def congruenceIdentity {A B : CAT Γ} {f g h : MAP A B}
+    (b : MAP X (Ident g h)) (a : MAP X (Ident f g)) :
+    comp₂_cong (id₂ b) (id₂ a) =₂ id₂ (b ∙ a) :=
+  postWhisker_id₂ comp₂ _ ∙ (postWhisker comp₂ ◁ pair_eq_id_One b a)
+
+private def congruenceInverseLeft {A B : CAT Γ} {f g h : MAP A B}
+    (b : MAP X (Ident g h)) {a a' : MAP X (Ident f g)} (v : a =₁ a') :
+    comp₂_cong (id₂ b) (v ⁻¹) =₂ (comp₂_cong (id₂ b) v) ⁻¹ :=
+  congruenceInverse _ _ ∙ congruenceChange ((inverse_identity _) ⁻¹) (id₂ _)
+
+private def congruenceInverseRight {A B : CAT Γ} {f g h : MAP A B}
+    {b b' : MAP X (Ident g h)} (a : MAP X (Ident f g)) (u : b =₁ b') :
+    comp₂_cong (u ⁻¹) (id₂ a) =₂ (comp₂_cong u (id₂ a)) ⁻¹ :=
+  congruenceInverse _ _ ∙ congruenceChange (id₂ _) ((inverse_identity _) ⁻¹)
+
+/-- Making the sides of a square constant undoes making them non-constant. -/
+private def sidesRoundTrip {A B : CAT Γ} {x y x' y' : MAP A B}
+    {top : x =₁ y} {bottom : x' =₁ y'} {left : x =₁ x'} {right : y =₁ y'}
+    (square : SquareCell₂ top bottom (const left) (const right)) :
+    const_sides₂ (unconst_sides₂ square) =₂ square := by
+  let u := const_over_terminal left
+  let v := const_over_terminal right
+  let L := comp₂_cong (id₂ bottom) u
+  let R := comp₂_cong v (id₂ top)
+  calc
+    _ =₂ L ⁻¹ ∙ ((L ∙ (square ∙ R ⁻¹)) ∙ R) :=
+      comp₂_cong (congruenceInverseLeft bottom u)
+        (comp₂_cong
+          (comp₂_cong (id₂ L) (comp₂_cong (id₂ square) (congruenceInverseRight top v)))
+          (congruenceChange (inverse_inverse v) (id₂ _)))
+    _ =₂ L ⁻¹ ∙ (L ∙ ((square ∙ R ⁻¹) ∙ R)) :=
+      comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (square ∙ R ⁻¹) ∙ R := inv_comp_left _ _
+    _ =₂ _ := inv_comp_right _ _
+
+variable {f : MAP C E} {g : MAP D E} {s t : Cone f g T}
+  {Φ Ψ Ω : ConeIdentification X s t}
+
+/-- The boundaries of a composite equality are the composites of the boundaries. -/
+private def leftComposition (second : ConeIdentificationEquality Ψ Ω)
+    (first : ConeIdentificationEquality Φ Ψ) :
+    comp₂_cong (id₂ (const t.match)) (postWhisker f ◁ (second.left ∙ first.left)) =₂
+      (second.left_boundary ∙ first.left_boundary) := by
+  calc
+    _ =₂ comp₂_cong (id₂ (const t.match) ∙ id₂ (const t.match))
+        ((postWhisker f ◁ second.left) ∙ (postWhisker f ◁ first.left)) :=
+      congruenceChange ((Single.comp₂_unitL _) ⁻¹) (postWhisker_comp₂ _ _ _)
+    _ =₂ _ := congruenceComposition _ _ _ _
+
+private def rightComposition (second : ConeIdentificationEquality Ψ Ω)
+    (first : ConeIdentificationEquality Φ Ψ) :
+    comp₂_cong (postWhisker g ◁ (second.right ∙ first.right)) (id₂ (const s.match)) =₂
+      (second.right_boundary ∙ first.right_boundary) := by
+  calc
+    _ =₂ comp₂_cong ((postWhisker g ◁ second.right) ∙ (postWhisker g ◁ first.right))
+        (id₂ (const s.match) ∙ id₂ (const s.match)) :=
+      congruenceChange (postWhisker_comp₂ _ _ _) ((Single.comp₂_unitL _) ⁻¹)
+    _ =₂ _ := congruenceComposition _ _ _ _
+
+/-- Composition of identifications between cone identifications. -/
+def compose (second : ConeIdentificationEquality Ψ Ω)
+    (first : ConeIdentificationEquality Φ Ψ) : ConeIdentificationEquality Φ Ω where
+  left := second.left ∙ first.left
+  right := second.right ∙ first.right
+  compatible := replace_edges₂ ((leftComposition second first) ⁻¹)
+    ((rightComposition second first) ⁻¹) (adjoin_square₂ first.compatible second.compatible)
+
+/-- The boundaries of an inverse equality are the inverses of the boundaries. -/
+private def leftInverse (given : ConeIdentificationEquality Φ Ψ) :
+    comp₂_cong (id₂ (const t.match)) (postWhisker f ◁ given.left ⁻¹) =₂
+      given.left_boundary ⁻¹ := by
+  calc
+    _ =₂ comp₂_cong ((id₂ (const t.match)) ⁻¹) ((postWhisker f ◁ given.left) ⁻¹) :=
+      congruenceChange ((inverse_identity _) ⁻¹) (postWhisker_inverse _ _)
+    _ =₂ _ := congruenceInverse _ _
+
+private def rightInverse (given : ConeIdentificationEquality Φ Ψ) :
+    comp₂_cong (postWhisker g ◁ given.right ⁻¹) (id₂ (const s.match)) =₂
+      given.right_boundary ⁻¹ := by
+  calc
+    _ =₂ comp₂_cong ((postWhisker g ◁ given.right) ⁻¹) ((id₂ (const s.match)) ⁻¹) :=
+      congruenceChange (postWhisker_inverse _ _) ((inverse_identity _) ⁻¹)
+    _ =₂ _ := congruenceInverse _ _
+
+/-- The inverse of an identification between cone identifications. -/
+def inverse (given : ConeIdentificationEquality Φ Ψ) : ConeIdentificationEquality Ψ Φ where
+  left := given.left ⁻¹
+  right := given.right ⁻¹
+  compatible := replace_edges₂ ((leftInverse given) ⁻¹) ((rightInverse given) ⁻¹)
+    (transpose_square₂ (inverse_square₂ (transpose_square₂ given.compatible)))
+
+/-- A family of cone identifications over the point is identified with the family
+obtained by converting it to a single identification and back. -/
+def oneRoundTrip (given : ConeIdentification One s t) :
+    ConeIdentificationEquality given (cone_identification (cone_identification_One given)) where
+  left := id₂ given.left
+  right := id₂ given.right
+  compatible := by
+    have leftId : comp₂_cong (id₂ (const t.match)) (postWhisker f ◁ id₂ given.left) =₂
+        id₂ (const t.match ∙ (f ◁ given.left)) :=
+      congruenceIdentity _ _ ∙ congruenceChange (id₂ _) (postWhisker_id₂ _ _)
+    have rightId : comp₂_cong (postWhisker g ◁ id₂ given.right) (id₂ (const s.match)) =₂
+        id₂ ((g ◁ given.right) ∙ const s.match) :=
+      congruenceIdentity _ _ ∙ congruenceChange (postWhisker_id₂ _ _) (id₂ _)
+    exact comp₂_cong (rightId ⁻¹) (id₂ _) ∙
+      ((Single.comp₂_unitL given.compatible) ⁻¹ ∙
+        (sidesRoundTrip given.compatible ∙
+          (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) leftId)))
+
+end SCT.Cone.ConeIdentificationEquality

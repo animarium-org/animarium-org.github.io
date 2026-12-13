@@ -1,0 +1,136 @@
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS02_HomMaps.HomConeFrames
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+
+/-! Full cone operations for the chosen unit-counit Hom maps. Their comparison
+and restriction laws preserve the original product-valued base leg.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.HomComparison
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Triangle SCT.Triangle.Segal SCT.Cone SCT.Cone.Identifications
+open SCT.Product.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.FunctorCoherence SCT.Ident.Square ConeFrames SCT.Morphism.Family.WhiskeringFrames
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D P Q : CAT Γ} {l : MAP C D} {r : MAP D C} (adj : Data l r)
+
+namespace Forward
+variable (segal : IsEquiv (short_edges C))
+variable (s : Cone (DirectedPullback.endpoints D) (productMap l (id₁ D)) P)
+local notation "b" => s.right
+local notation "out" => toRight adj segal (leftInput s)
+local notation "sourceFrame" => unitCoordinate pr₁ b
+local notation "targetFrame" => comp_assoc b pr₂ r
+
+def coneOutput := retarget_family out (sourceFrame ⁻¹) (targetFrame ⁻¹)
+def act : Cone (DirectedPullback.endpoints C) (productMap (id₁ C) r) P :=
+  EndpointFiber.boundary_cone b (coneOutput adj segal s)
+
+def compare {s t : Cone (DirectedPullback.endpoints D) (productMap l (id₁ D)) P}
+    (given : s ≅ᶜ t) : act adj segal s ≅ᶜ act adj segal t :=
+  EndpointFiber.boundarySquare given.right
+    ((toRightSquare adj segal (leftInputComparison given)).reframe _ _ _ _ _ _
+      (inverse_square₂ (unitCoordinateChange pr₁ given.right))
+      (inverse_square₂ (Single.postWhisker_comp given.right pr₂ r)))
+
+variable (k : MAP Q P)
+private def normalizedInput : FamilySquare
+    (retarget_family (restrict_family (leftInput s) k) (comp_assoc k (pr₁ ◦ b) l) (id₂ _))
+    (leftInput (cone_restrict k s)) (l ◁ comp_assoc k b pr₁) (comp_assoc k b pr₂) :=
+  (FamilySquare.compose (leftInputRestriction s k)
+    (FamilySquare.retarget (restrict_family (leftInput s) k) (comp_assoc k (pr₁ ◦ b) l) (id₂ _)).inverse).adjust
+      (comp_inv_right _ _)
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (inverse_identity _))
+
+private def normalizedOutput : FamilySquare (restrict_family out k)
+    (toRight adj segal (leftInput (cone_restrict k s)))
+    (comp_assoc k b pr₁) ((r ◁ comp_assoc k b pr₂) ∙ comp_assoc k (pr₂ ◦ b) r) :=
+  (FamilySquare.compose (toRightSquare adj segal (normalizedInput s k))
+    (toRightRestriction adj segal (leftInput s) k)).adjust (Single.comp₂_unitR _) (id₂ _)
+
+private def outputSquare : FamilySquare (restrict_family (coneOutput adj segal s) k)
+    (coneOutput adj segal (cone_restrict k s))
+    (comp_assoc k b (id₁ C ◦ pr₁)) (comp_assoc k b (r ◦ pr₂)) := by
+  let undo := ((FamilySquare.retarget out (sourceFrame ⁻¹) (targetFrame ⁻¹)).inverse.restrict k).adjust
+    (preWhisker k ◁ inverse_inverse sourceFrame) (preWhisker k ◁ inverse_inverse targetFrame)
+  let finish := FamilySquare.retarget (toRight adj segal (leftInput (cone_restrict k s)))
+    ((unitCoordinate pr₁ (b ◦ k)) ⁻¹) ((comp_assoc (b ◦ k) pr₂ r) ⁻¹)
+  exact (FamilySquare.compose finish (FamilySquare.compose (normalizedOutput adj segal s k) undo)).adjust
+    (unframeRestriction k sourceFrame _ _ _ (unitCoordinateRestriction pr₁ b k))
+    (unframeRestriction k targetFrame _ _ _ (WhiskeringFrames.pentagonFrame k b pr₂ r))
+
+def restriction : cone_restrict k (act adj segal s) ≅ᶜ act adj segal (cone_restrict k s) := by
+  calc
+    _ ≅ᶜ EndpointFiber.boundary_cone (b ◦ k)
+        (retarget_family (restrict_family (coneOutput adj segal s) k)
+          (comp_assoc k b (id₁ C ◦ pr₁)) (comp_assoc k b (r ◦ pr₂))) := by
+      exact EndpointFiber.boundaryRestriction _ _ _
+    _ ≅ᶜ _ := by exact EndpointFiber.boundaryComparison _ (outputSquare adj segal s k).comparison
+
+def operation : ConeOperation (DirectedPullback.endpoints D) (productMap l (id₁ D))
+    (DirectedPullback.endpoints C) (productMap (id₁ C) r) where
+  act := act adj segal
+  compare := compare adj segal
+  restrict := restriction adj segal
+end Forward
+
+namespace Backward
+variable (segal : IsEquiv (short_edges D))
+variable (s : Cone (DirectedPullback.endpoints C) (productMap (id₁ C) r) P)
+local notation "b" => s.right
+local notation "out" => toLeft adj segal (rightInput s)
+local notation "sourceFrame" => comp_assoc b pr₁ l
+local notation "targetFrame" => unitCoordinate pr₂ b
+
+def coneOutput := retarget_family out (sourceFrame ⁻¹) (targetFrame ⁻¹)
+def act : Cone (DirectedPullback.endpoints D) (productMap l (id₁ D)) P :=
+  EndpointFiber.boundary_cone b (coneOutput adj segal s)
+
+def compare {s t : Cone (DirectedPullback.endpoints C) (productMap (id₁ C) r) P}
+    (given : s ≅ᶜ t) : act adj segal s ≅ᶜ act adj segal t :=
+  EndpointFiber.boundarySquare given.right
+    ((toLeftSquare adj segal (rightInputComparison given)).reframe _ _ _ _ _ _
+      (inverse_square₂ (Single.postWhisker_comp given.right pr₁ l))
+      (inverse_square₂ (unitCoordinateChange pr₂ given.right)))
+
+variable (k : MAP Q P)
+private def normalizedInput : FamilySquare
+    (retarget_family (restrict_family (rightInput s) k) (id₂ _) (comp_assoc k (pr₂ ◦ b) r))
+    (rightInput (cone_restrict k s)) (comp_assoc k b pr₁) (r ◁ comp_assoc k b pr₂) :=
+  (FamilySquare.compose (rightInputRestriction s k)
+    (FamilySquare.retarget (restrict_family (rightInput s) k) (id₂ _) (comp_assoc k (pr₂ ◦ b) r)).inverse).adjust
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (inverse_identity _)) (comp_inv_right _ _)
+
+private def normalizedOutput : FamilySquare (restrict_family out k)
+    (toLeft adj segal (rightInput (cone_restrict k s)))
+    ((l ◁ comp_assoc k b pr₁) ∙ comp_assoc k (pr₁ ◦ b) l) (comp_assoc k b pr₂) :=
+  (FamilySquare.compose (toLeftSquare adj segal (normalizedInput s k))
+    (toLeftRestriction adj segal (rightInput s) k)).adjust (id₂ _) (Single.comp₂_unitR _)
+
+private def outputSquare : FamilySquare (restrict_family (coneOutput adj segal s) k)
+    (coneOutput adj segal (cone_restrict k s))
+    (comp_assoc k b (l ◦ pr₁)) (comp_assoc k b (id₁ D ◦ pr₂)) := by
+  let undo := ((FamilySquare.retarget out (sourceFrame ⁻¹) (targetFrame ⁻¹)).inverse.restrict k).adjust
+    (preWhisker k ◁ inverse_inverse sourceFrame) (preWhisker k ◁ inverse_inverse targetFrame)
+  let finish := FamilySquare.retarget (toLeft adj segal (rightInput (cone_restrict k s)))
+    ((comp_assoc (b ◦ k) pr₁ l) ⁻¹) ((unitCoordinate pr₂ (b ◦ k)) ⁻¹)
+  exact (FamilySquare.compose finish (FamilySquare.compose (normalizedOutput adj segal s k) undo)).adjust
+    (unframeRestriction k sourceFrame _ _ _ (WhiskeringFrames.pentagonFrame k b pr₁ l))
+    (unframeRestriction k targetFrame _ _ _ (unitCoordinateRestriction pr₂ b k))
+
+def restriction : cone_restrict k (act adj segal s) ≅ᶜ act adj segal (cone_restrict k s) := by
+  calc
+    _ ≅ᶜ EndpointFiber.boundary_cone (b ◦ k)
+        (retarget_family (restrict_family (coneOutput adj segal s) k)
+          (comp_assoc k b (l ◦ pr₁)) (comp_assoc k b (id₁ D ◦ pr₂))) := by
+      exact EndpointFiber.boundaryRestriction _ _ _
+    _ ≅ᶜ _ := by exact EndpointFiber.boundaryComparison _ (outputSquare adj segal s k).comparison
+
+def operation : ConeOperation (DirectedPullback.endpoints C) (productMap (id₁ C) r)
+    (DirectedPullback.endpoints D) (productMap l (id₁ D)) where
+  act := act adj segal
+  compare := compare adj segal
+  restrict := restriction adj segal
+end Backward
+end SCT.Adjunction.HomComparison

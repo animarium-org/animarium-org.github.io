@@ -1,0 +1,88 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS07_PushoutsByFunctorCategories.FunctorMappingCone
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.CurriedCocones.CurriedCocones
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.EvaluatedMappingCocones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.PullbackConstructions.PullbackConstructions
+
+/-! # Pushouts are detected by functor categories
+
+If every cone `Fun(s, D)` is a pullback, then `s` is a pushout square. This is the
+other direction of the manuscript's proposition. A cone over `u^*`, `v^*` of mapping
+animae with an anima vertex `P` uncurries to a cocone under `P × u`, `P × v`; it is
+curried into a cone of functor categories, factored there, and the factorization is
+moved back to mapping animae.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pushout.FunctorMapping.Detection
+open SCT SCT.Operations SCT.Cocone SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.Product.Constructions SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B C T D P : CAT Γ} {u : MAP A B} {v : MAP A C}
+  (s : Cocone u v T) (universal : IsPullback (FunctorMapping.cone s D))
+
+/-- The factorization `P → Fun(T, D)` of the cone of functor categories obtained from `test`. -/
+def functorFactor (test : Cone (mapPre (D := D) u) (mapPre v) P) :=
+  UniversalCone.factor (s := FunctorMapping.cone s D) (e := universal)
+    (SCT.FunctorCategory.CurriedCocones.Curry.value (SCT.MappingAnima.CurriedCocones.uncurry test))
+
+/-- The factorization `P → Map(T, D)` of a cone of mapping animae. -/
+def factor (pAn : isAn P) (test : Cone (mapPre (D := D) u) (mapPre v) P) :=
+  mapCurry pAn (funUncurry (functorFactor s universal test))
+
+/-- The factorization restricts the mapping cone to the given cone. -/
+def image (pAn : isAn P) (test : Cone (mapPre (D := D) u) (mapPre v) P) :
+    cone_restrict (factor s universal pAn test) (mappingCone s D) ≅ᶜ test := by
+  apply SCT.MappingAnima.CurriedCocones.reflect pAn
+  let evaluated := EvaluatedMappingCocones.evaluation s (factor s universal pAn test)
+  let beta := post_action (SCT.Cocone.Product.value P s)
+    (mapCurry_β pAn (funUncurry (functorFactor s universal test)))
+  let native := compare_inverse (FunctorMapping.evaluation s (functorFactor s universal test))
+  let solved := SCT.FunctorCategory.CurriedCocones.compare
+    (UniversalCone.β (s := FunctorMapping.cone s D) (e := universal)
+      (SCT.FunctorCategory.CurriedCocones.Curry.value (SCT.MappingAnima.CurriedCocones.uncurry test)))
+  let recovered := SCT.FunctorCategory.CurriedCocones.Curry.image
+    (SCT.MappingAnima.CurriedCocones.uncurry test)
+  exact compare_compose recovered (compare_compose solved
+    (compare_compose native (compare_compose beta evaluated)))
+
+/-- Two families whose restrictions of the mapping cone are identified are identified. -/
+def reflect (pAn : isAn P) (h k : MAP P (Map T D))
+    (given : cone_restrict h (mappingCone s D) ≅ᶜ cone_restrict k (mappingCone s D)) : h =₁ k := by
+  let first := funCurry (SCT.MappingAnima.uncurry h)
+  let second := funCurry (SCT.MappingAnima.uncurry k)
+  have evaluated : CoconeIdentification₁
+      (cocone_postcompose (funUncurry first) (SCT.Cocone.Product.value P s))
+      (cocone_postcompose (funUncurry second) (SCT.Cocone.Product.value P s)) :=
+    compare_compose (compare_inverse (post_action (SCT.Cocone.Product.value P s) (funCurry_β _)))
+      (compare_compose (EvaluatedMappingCocones.evaluation s k)
+        (compare_compose (SCT.MappingAnima.CurriedCocones.compare given)
+          (compare_compose (compare_inverse (EvaluatedMappingCocones.evaluation s h))
+            (post_action (SCT.Cocone.Product.value P s) (funCurry_β _)))))
+  have native : cone_restrict first (FunctorMapping.cone s D) ≅ᶜ
+      cone_restrict second (FunctorMapping.cone s D) :=
+    SCT.FunctorCategory.CurriedCocones.reflect
+      (compare_compose (compare_inverse (FunctorMapping.evaluation s second))
+        (compare_compose evaluated (FunctorMapping.evaluation s first)))
+  apply SCT.MappingAnima.Evaluation.reflect pAn
+  exact funCurry_β _ ∙ (evaluate_eq funEval
+    (UniversalCone.reflect (s := FunctorMapping.cone s D) (e := universal) first second native) ∙
+      (funCurry_β _) ⁻¹)
+
+/-- If `Fun(s, D)` is a pullback, then so is the mapping cone `Map(s, D)`. -/
+def detects : IsPullback (mappingCone s D) := by
+  have testAn := pullback_isAn (mapPre (D := D) u) (mapPre v)
+    (map_isAn B D) (map_isAn C D) (map_isAn A D)
+  exact isPullback_from_factor_and_reflection (mappingCone s D)
+    (factor s universal testAn (pullback_cone _ _))
+    (image s universal testAn _)
+    (reflect s universal (map_isAn T D))
+
+/-- If every `Fun(s, D)` is a pullback, then `s` is a pushout square. -/
+def isPushout (given : (D : CAT Γ) → IsPullback (FunctorMapping.cone s D)) : IsPushout s :=
+  fun D => detects s (given D)
+
+end SCT.Pushout.FunctorMapping.Detection

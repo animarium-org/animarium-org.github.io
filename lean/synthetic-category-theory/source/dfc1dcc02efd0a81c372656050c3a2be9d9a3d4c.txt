@@ -1,0 +1,120 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.FamilyCalculations.ParameterChanges
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.IdentificationSquares
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.PostcomposedEvaluation.Postcomposition
+
+/-! Composition and parameter restriction of framed family squares. The two
+endpoint equations remain part of each constructed square.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.FamilySquare
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Triangle SCT.Ident.Inverses
+open SCT.Ident.Coherence.Boundaries
+open SCT.Over.Identifications.OverBase SCT.Morphism.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q C : CAT Γ}
+  {x y x' y' x'' y'' : MAP P C}
+  {first : MorphismFamily x y} {second : MorphismFamily x' y'} {third : MorphismFamily x'' y''}
+  {source : x =₁ x'} {target : y =₁ y'} {source' : x' =₁ x''} {target' : y' =₁ y''}
+
+def compose (after : FamilySquare second third source' target')
+    (before : FamilySquare first second source target) :
+    FamilySquare first third (source' ∙ source) (target' ∙ target) where
+  arrow := after.arrow ∙ before.arrow
+  sourceSquare := replace_edges₂ ((postWhisker_comp₂ ev₀ _ _) ⁻¹) (id₂ _)
+    (adjoin_square₂ before.sourceSquare after.sourceSquare)
+  targetSquare := replace_edges₂ ((postWhisker_comp₂ ev₁ _ _) ⁻¹) (id₂ _)
+    (adjoin_square₂ before.targetSquare after.targetSquare)
+
+def restrict (given : FamilySquare first second source target) (parameters : MAP Q P) :
+    FamilySquare (restrict_family first parameters) (restrict_family second parameters)
+      (source ▷ parameters) (target ▷ parameters) where
+  arrow := given.arrow ▷ parameters
+  sourceSquare := Single.restrict_square ev₀ given.arrow source _ _ parameters given.sourceSquare
+  targetSquare := Single.restrict_square ev₁ given.arrow target _ _ parameters given.targetSquare
+
+def inverse (given : FamilySquare first second source target) :
+    FamilySquare second first (source ⁻¹) (target ⁻¹) where
+  arrow := given.arrow ⁻¹
+  sourceSquare := replace_edges₂ ((postWhisker_inverse ev₀ _) ⁻¹) (id₂ _)
+    (transpose_square₂ (inverse_square₂ (transpose_square₂ given.sourceSquare)))
+  targetSquare := replace_edges₂ ((postWhisker_inverse ev₁ _) ⁻¹) (id₂ _)
+    (transpose_square₂ (inverse_square₂ (transpose_square₂ given.targetSquare)))
+
+private def postFrame {D : CAT Γ} (F : MAP C D) (a : MAP One «[1]»)
+    {h k : MAP P (Ar C)} {u v : MAP P C} (change : h =₁ k) (vertex : u =₁ v)
+    (before : (evAt a ◦ h) =₁ u) (after : (evAt a ◦ k) =₁ v)
+    (square : SquareCell₂ (evAt a ◁ change) vertex before after) :
+    SquareCell₂ (evAt a ◁ (funPost F ◁ change)) (F ◁ vertex)
+      (Postcomposition.frame F a h before) (Postcomposition.frame F a k after) :=
+  replace_sides₂ ((SCT.PointEvaluation.Postcomposition.frameNormalization F h a before) ⁻¹)
+    ((SCT.PointEvaluation.Postcomposition.frameNormalization F k a after) ⁻¹)
+    (paste_square₂ (SCT.PointEvaluation.Postcomposition.inputSquare F a change) (post_square₂ F square))
+
+def postcompose {D : CAT Γ} (F : MAP C D) (given : FamilySquare first second source target) :
+    FamilySquare (Postcomposition.map F first) (Postcomposition.map F second)
+      (F ◁ source) (F ◁ target) where
+  arrow := funPost F ◁ given.arrow
+  sourceSquare := postFrame F zero given.arrow source _ _ given.sourceSquare
+  targetSquare := postFrame F one given.arrow target _ _ given.targetSquare
+
+private def postRestrictionFrame {D : CAT Γ} (F : MAP C D) (a : MAP One «[1]»)
+    (h : MAP P (Ar C)) {u : MAP P C} (given : (evAt a ◦ h) =₁ u) (r : MAP Q P) :
+    SquareCell₂ (evAt a ◁ comp_assoc r h (funPost F)) (comp_assoc r u F)
+      (restrict_triangle (evAt a) (funPost F ◦ h) (Postcomposition.frame F a h given) r)
+      (Postcomposition.frame F a (h ◦ r) (restrict_triangle (evAt a) h given r)) := by
+  have unit : post_triangle F u r (id₂ _) =₂ comp_assoc r u F :=
+    Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ F _) (id₂ _)
+  have inner : compose_triangle (F ◦ evAt a) h (post_triangle F (evAt a) h given) r
+      (comp_assoc r u F) =₂ post_triangle F (evAt a) (h ◦ r) (restrict_triangle (evAt a) h given r) := by
+    calc
+      _ =₂ compose_triangle (F ◦ evAt a) h (post_triangle F (evAt a) h given) r
+          (post_triangle F u r (id₂ _)) := by exact comp₂_cong (unit ⁻¹) (id₂ _)
+      _ =₂ post_triangle F (evAt a) (h ◦ r) (id₂ _ ∙ restrict_triangle (evAt a) h given r) := by
+        exact postcompose_compose F (evAt a) h r given (id₂ _)
+      _ =₂ _ := by exact comp₂_cong (postWhisker F ◁ Single.comp₂_unitL _) (id₂ _)
+  have associativity := compatible_assoc (evAt a) (funPost F) h r
+    (Postcomposition.evaluation a F) (post_triangle F (evAt a) h given) (comp_assoc r u F)
+  exact associativity ∙ comp₂_cong (comp₂_cong (inner ⁻¹) (id₂ _)) (id₂ _)
+
+def postRestriction {D : CAT Γ} (F : MAP C D) (family : MorphismFamily x y) (r : MAP Q P) :
+    FamilySquare (restrict_family (Postcomposition.map F family) r)
+      (Postcomposition.map F (restrict_family family r)) (comp_assoc r x F) (comp_assoc r y F) where
+  arrow := comp_assoc r family.arrow (funPost F)
+  sourceSquare := postRestrictionFrame F zero family.arrow family.source_frame r
+  targetSquare := postRestrictionFrame F one family.arrow family.target_frame r
+
+def ofIdentification {other : MorphismFamily x y} (given : MorphismFamilyIdentification One first other) :
+    FamilySquare first other (id₂ x) (id₂ y) where
+  arrow := given.identification
+  sourceSquare := (Single.comp₂_unitL _) ⁻¹ ∙ FamilyComparison.source (given := given)
+  targetSquare := (Single.comp₂_unitL _) ⁻¹ ∙ FamilyComparison.target (given := given)
+
+def retarget (family : MorphismFamily x y) (left : x =₁ x') (right : y =₁ y') :
+    FamilySquare family (retarget_family family left right) left right where
+  arrow := id₂ family.arrow
+  sourceSquare := Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ ev₀ _)
+  targetSquare := Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ ev₁ _)
+
+def adjust (given : FamilySquare first second source target)
+    {sourceNew : x =₁ x'} {targetNew : y =₁ y'}
+    (left : source =₂ sourceNew) (right : target =₂ targetNew) :
+    FamilySquare first second sourceNew targetNew where
+  arrow := given.arrow
+  sourceSquare := replace_edges₂ (id₂ _) left given.sourceSquare
+  targetSquare := replace_edges₂ (id₂ _) right given.targetSquare
+
+/-- Restricting a constant arrow family retains both constant endpoint frames. -/
+def constantRestriction {x y : MAP One C}
+    (family : MorphismFamily x y) (parameters : MAP Q P) :
+    FamilySquare
+      (restrict_family (restrict_family family (terminate P)) parameters)
+      (restrict_family family (terminate Q))
+      (const_pre x parameters) (const_pre y parameters) :=
+  compose (parameter family (terminal_identification _ _))
+    (restrictTwice family (terminate P) parameters)
+end SCT.Morphism.Family.FamilySquare

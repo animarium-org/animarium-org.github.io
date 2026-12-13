@@ -1,0 +1,133 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS01_CommutativeTriangles.UnitFamilies
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS01_CommutativeTriangles.UnitTriangles
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.Corners
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS01_CommutativeTriangles.Triangles
+
+/-!
+The short-edge comparisons fit together at the common native vertex.
+The target cones use the original identity-family and universal-arrow frames.
+This verifies native cone matching, without using the chosen pullback or Segal.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle.Unit.Corners
+open SCT SCT.Operations SCT.Cone SCT.Morphism SCT.Morphism.Walking
+open SCT.Triangle.Walking SCT.PointEvaluation SCT.Ident.Triangle
+open SCT.Ident.Coherence (id₂ comp_unitL comp_unitR)
+open SCT.Ident.Coherence.Composition SCT.Ident.Specialization
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+
+variable {Γ : Context} {C : CAT Γ}
+
+/-- The native composable pair consisting of the source identity and universal arrow. -/
+def sourcePair : Cone (ev₁ (C := C)) ev₀ (Ar C) where
+  left := (identity_family ev₀).arrow
+  right := id₁ (Ar C)
+  «match» := (comp_unitR ev₀) ⁻¹ ∙ (identity_family ev₀).target_frame
+
+/-- The native composable pair consisting of the universal arrow and target identity. -/
+def targetPair : Cone (ev₁ (C := C)) ev₀ (Ar C) where
+  left := id₁ (Ar C)
+  right := (identity_family ev₁).arrow
+  «match» := (identity_family ev₁).source_frame ⁻¹ ∙ comp_unitR ev₁
+
+namespace Endpoint
+variable {s : MAP («[2]» (Γ := Γ)) «[1]»} {d : MAP («[1]» (Γ := Γ)) «[2]»}
+
+/-- An identity-shaped edge, presented at any point of the interval. -/
+def identity (simplicialIdentity : (s ◦ d) =₁ id₁ «[1]») (point : MAP One («[1]» (Γ := Γ))) :
+    Corner.Endpoint d s point point (id₁ (Ar C)) where
+  nativeFrame := comp_unitR (evAt point)
+  comparison := (Families.IdentityEdge.comparison simplicialIdentity).identification
+  vertexFrame := comp_unitL point ∙ restrict_triangle s d simplicialIdentity point
+  image := by
+    calc
+      _ =₂ ((ShapeNormalization.identity point C).changeShape simplicialIdentity).successiveRoute := by
+        exact Families.IdentityEdge.nativeEndpoint simplicialIdentity point
+      _ =₂ _ := by
+        exact comp₂_cong (Corner.vertex_image d s point simplicialIdentity (comp_unitL point)) (id₂ _)
+
+/-- The source endpoint of a constant-shaped edge, with its native identity frame. -/
+def constantSource {vertex : MAP One («[1]» (Γ := Γ))}
+    (simplicialIdentity : (s ◦ d) =₁ SCT.Terminal.Constructions.const vertex) :
+    Corner.Endpoint d s zero vertex (identity_family (evAt (C := C) vertex)).arrow where
+  nativeFrame := (identity_family (evAt vertex)).source_frame
+  comparison := (Families.ConstantEdge.comparison simplicialIdentity).identification
+  vertexFrame := const_evaluate vertex zero ∙ restrict_triangle s d simplicialIdentity zero
+  image := by
+    calc
+      _ =₂ ((ShapeNormalization.constant zero vertex C).changeShape simplicialIdentity).successiveRoute := by
+        exact Families.ConstantEdge.nativeSource simplicialIdentity
+      _ =₂ _ := by
+        exact comp₂_cong (Corner.vertex_image d s zero simplicialIdentity (const_evaluate vertex zero)) (id₂ _)
+
+/-- The target endpoint of the same constant-shaped edge. -/
+def constantTarget {vertex : MAP One («[1]» (Γ := Γ))}
+    (simplicialIdentity : (s ◦ d) =₁ SCT.Terminal.Constructions.const vertex) :
+    Corner.Endpoint d s one vertex (identity_family (evAt (C := C) vertex)).arrow where
+  nativeFrame := (identity_family (evAt vertex)).target_frame
+  comparison := (Families.ConstantEdge.comparison simplicialIdentity).identification
+  vertexFrame := const_evaluate vertex one ∙ restrict_triangle s d simplicialIdentity one
+  image := by
+    calc
+      _ =₂ ((ShapeNormalization.constant one vertex C).changeShape simplicialIdentity).successiveRoute := by
+        exact Families.ConstantEdge.nativeTarget simplicialIdentity
+      _ =₂ _ := by
+        exact comp₂_cong (Corner.vertex_image d s one simplicialIdentity (const_evaluate vertex one)) (id₂ _)
+end Endpoint
+
+/-- Both source-degeneracy comparisons respect the existing triangle-cone match. -/
+def source : ConeIdentification₁ (cone_restrict (funPre s₀) (triangle_cone C)) sourcePair :=
+  Corner.Endpoint.compare triangle_edges s₀ sourcePair
+    (Endpoint.constantTarget s₀_d₂) (Endpoint.identity s₀_d₀ zero) (id₂ _)
+    (Corner.reverse_vertex face_middle s₀ _ _ MiddleVertex.source_compatible)
+
+/-- Both target-degeneracy comparisons respect that same specified native match. -/
+def target : ConeIdentification₁ (cone_restrict (funPre s₁) (triangle_cone C)) targetPair :=
+  Corner.Endpoint.compare triangle_edges s₁ targetPair
+    (Endpoint.identity s₁_d₂ one) (Endpoint.constantSource s₁_d₀) (id₂ _)
+    (Corner.reverse_vertex face_middle s₁ _ _ MiddleVertex.target_compatible)
+
+/-! The four outer corners use the same endpoint presentations. Their native
+matching is evaluated from the specified bottom/top face, not transported from
+our target pair. These are corner comparisons, not a pullback presentation. -/
+
+/-- The source corner of the source-degenerate triangle. -/
+def sourceAtSource : ConeIdentification₁
+    (cone_restrict (funPre s₀) (Corner.evaluate (C := C) triangle_source))
+    { left := id₁ (Ar C), right := (identity_family ev₀).arrow
+      «match» := (identity_family ev₀).source_frame ⁻¹ ∙ comp_unitR ev₀ } :=
+  Corner.Endpoint.compare triangle_source s₀ _
+    (Endpoint.identity s₀_d₁ zero) (Endpoint.constantSource s₀_d₂) (id₂ _)
+    BottomVertex.source_compatible
+
+/-- The source corner of the target-degenerate triangle. -/
+def targetAtSource : ConeIdentification₁
+    (cone_restrict (funPre s₁) (Corner.evaluate (C := C) triangle_source))
+    { left := id₁ (Ar C), right := id₁ (Ar C)
+      «match» := (comp_unitR ev₀) ⁻¹ ∙ comp_unitR ev₀ } :=
+  Corner.Endpoint.compare triangle_source s₁ _
+    (Endpoint.identity s₁_d₁ zero) (Endpoint.identity s₁_d₂ zero) (id₂ _)
+    BottomVertex.target_compatible
+
+/-- The target corner of the source-degenerate triangle. -/
+def sourceAtTarget : ConeIdentification₁
+    (cone_restrict (funPre s₀) (Corner.evaluate (C := C) triangle_target))
+    { left := id₁ (Ar C), right := id₁ (Ar C)
+      «match» := (comp_unitR ev₁) ⁻¹ ∙ comp_unitR ev₁ } :=
+  Corner.Endpoint.compare triangle_target s₀ _
+    (Endpoint.identity s₀_d₀ one) (Endpoint.identity s₀_d₁ one) (id₂ _)
+    TopVertex.source_compatible
+
+/-- The target corner of the target-degenerate triangle. -/
+def targetAtTarget : ConeIdentification₁
+    (cone_restrict (funPre s₁) (Corner.evaluate (C := C) triangle_target))
+    { left := (identity_family ev₁).arrow, right := id₁ (Ar C)
+      «match» := (comp_unitR ev₁) ⁻¹ ∙ (identity_family ev₁).target_frame } :=
+  Corner.Endpoint.compare triangle_target s₁ _
+    (Endpoint.constantTarget s₁_d₀) (Endpoint.identity s₁_d₁ one) (id₂ _)
+    TopVertex.target_compatible
+
+end SCT.Triangle.Unit.Corners

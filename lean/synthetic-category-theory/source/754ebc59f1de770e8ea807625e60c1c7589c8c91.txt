@@ -1,0 +1,205 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS05_EvaluationNaturality.DirectedEvaluationBaseChange
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS03_BaseChange.AdjointSectionBaseChangeClosure
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS01_Fibrations.CartesianCocartesianFibrations.Fibrations
+
+/-! Conditional cartesian/cocartesian base change, manuscript prop:Cartesian_Fibrations_Closed_Under_Base_Change. The actual evaluation pullback and chosen lift images are retained.
+The structural hypotheses are exactly those of adjoint-section base change.
+They are retained explicitly, not derived for the constructed categories here.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.BaseChange.Cocartesian
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Cone.Universality SCT.Pullback.Squares SCT.DirectedPullback
+open SCT.DirectedEvaluation.Naturality SCT.Adjunction SCT.Fibration SCT.Morphism
+open SCT.Over SCT.Isomorphism SCT.Triangle SCT.Square.Gluing SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Cone.Calculation SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B A' B' P : CAT Γ}
+  (f : MAP A B) (f' : MAP A' B') (a : MAP A A') (c : MAP B B')
+  (first : (c ◦ f) =₁ (f' ◦ a))
+  (original : IsPullback (⟨f, a, first⟩ : Cone c f' A))
+local notation "change" => Change.map f (id₁ B) f' (id₁ B') a c c first (unitCell c)
+
+/-- The right projection is the literal new directed evaluation. -/
+def evaluationPullback : SCT.Over.BaseChange.Presentation change ⟨Ar A', DirectedEvaluation.source f'⟩ where
+  category := Ar A
+  cone := cone_swap (DirectedEvaluation.BaseChange.sourceCone f f' a c first)
+  universal := SwappedCone.isPullback
+    (e := DirectedEvaluation.BaseChange.sourceIsPullback f f' a c first original)
+
+local notation "presented" => evaluationPullback f f' a c first original
+variable (rezkOldBase : RezkCondition (category f' (id₁ B'))) (given : IsCocartesianFibration f')
+local notation "sectionCone" => SCT.Over.BaseChange.Section.cone (SCT.Adjunction.LeftAdjointSection.underlyingSection rezkOldBase given)
+
+/-- Actual parameterized chosen lift of the new evaluation, before any
+extra structural inputs needed to prove that this section is adjoint. -/
+def lift (input : MAP P (category f (id₁ B))) : MAP P (Ar A) := by
+  exact SCT.Adjunction.LeftAdjointSection.baseChangeMap rezkOldBase
+    (evaluationPullback f f' a c first original) given ◦ input
+
+/-- One complete cone comparison relates the image of the actual new lift
+under funPost a to the old chosen lift, and its new evaluation to the input.
+Both projection cells and their common matching come from the same image:
+the section's universal cone image restricted along `input`. -/
+def liftImage (input : MAP P (category f (id₁ B))) :
+    cone_restrict (lift f f' a c first original rezkOldBase given input) (presented).cone ≅ᶜ
+      cone_restrict input sectionCone :=
+  UniversalCone.restrictionImage (presented).universal sectionCone input
+
+local notation "chosen" => lift f f' a c first original rezkOldBase given
+
+/-- Recover the actual directed input from the right component of the same
+full base-change lift image, retaining the original evaluation-cone image.
+No agreement with a separately recovered contextual lift image is asserted. -/
+def inputImage (input : MAP P (category f (id₁ B))) :
+    cone_restrict (chosen input) (DirectedEvaluation.sourceCone f) ≅ᶜ
+      cone_restrict input (cone f (id₁ B)) := by
+  calc
+    _ ≅ᶜ cone_restrict (chosen input)
+        (cone_restrict (DirectedEvaluation.source f) (cone f (id₁ B))) := by
+      exact cone_inverse (cone_identification_restrict_One _ (DirectedEvaluation.sourceImage f))
+    _ ≅ᶜ cone_restrict (DirectedEvaluation.source f ◦ chosen input) (cone f (id₁ B)) := by
+      exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ _ := by
+      exact cone_action_One _
+        (comp_unitL input ∙ (liftImage f f' a c first original rezkOldBase given input).right)
+
+variable (x : MAP P A) (y : MAP P B) (alpha : MorphismFamily (f ◦ x) (id₁ B ◦ y))
+local notation "actualInput" => SCT.DirectedPullback.lift f (id₁ B) (arrowCone f (id₁ B) x y alpha)
+
+/-- Consumer at an actual framed input arrow, over an arbitrary parameter. -/
+def arrowLift : MAP P (Ar A) := chosen actualInput
+
+/-- The literal framed arrow input, including its full matching, is recovered
+from the chosen lift that occurs in the conditional adjoint section. -/
+def arrowLiftImage :
+    cone_restrict (arrowLift f f' a c first original rezkOldBase given x y alpha)
+      (DirectedEvaluation.sourceCone f) ≅ᶜ arrowCone f (id₁ B) x y alpha := by
+  calc
+    _ ≅ᶜ cone_restrict actualInput (cone f (id₁ B)) := by
+      exact inputImage f f' a c first original rezkOldBase given actualInput
+    _ ≅ᶜ _ := by exact SCT.DirectedPullback.liftImage f (id₁ B) (arrowCone f (id₁ B) x y alpha)
+
+variable (segalOldBase : IsEquiv (short_edges (category f' (id₁ B'))))
+  (arrowSegalOldBase : IsEquiv (short_edges (Ar (category f' (id₁ B')))))
+  (squaresOldBase : SquareCondition (category f' (id₁ B')))
+  (rezkOldTotal : RezkCondition (Ar A')) (rezkNewBase : RezkCondition (category f (id₁ B)))
+  (segalOldTotal : IsEquiv (short_edges (Ar A')))
+  (arrowSegalOldTotal : IsEquiv (short_edges (Ar (Ar A'))))
+  (squaresOldTotal : SquareCondition (Ar A'))
+  (embeddingNewBase : SCT.Embedding.IsEmbedding (identityArrow (C := (category f (id₁ B)))))
+
+/-- Conditional specialization of existing full adjoint-section closure.
+The constructed category's structural inputs are explicit in this telescope. -/
+def fibration : IsCocartesianFibration f :=
+  SCT.Adjunction.LeftAdjointSection.baseChange rezkOldBase segalOldBase arrowSegalOldBase squaresOldBase
+    (evaluationPullback f f' a c first original) given rezkOldTotal rezkNewBase segalOldTotal arrowSegalOldTotal
+    squaresOldTotal embeddingNewBase
+
+
+
+
+
+
+
+
+end SCT.Fibration.BaseChange.Cocartesian
+
+namespace SCT.Fibration.BaseChange.Cartesian
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Cone.Universality SCT.Pullback.Squares SCT.DirectedPullback
+open SCT.DirectedEvaluation.Naturality SCT.Adjunction SCT.Fibration SCT.Morphism
+open SCT.Over SCT.Isomorphism SCT.Triangle SCT.Square.Gluing SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Cone.Calculation SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B A' B' P : CAT Γ}
+  (f : MAP A B) (f' : MAP A' B') (a : MAP A A') (c : MAP B B')
+  (first : (c ◦ f) =₁ (f' ◦ a))
+  (original : IsPullback (⟨f, a, first⟩ : Cone c f' A))
+local notation "change" => Change.map (id₁ B) f (id₁ B') f' c a c (unitCell c) first
+
+/-- The right projection is the literal new directed evaluation. -/
+def evaluationPullback : SCT.Over.BaseChange.Presentation change ⟨Ar A', DirectedEvaluation.target f'⟩ where
+  category := Ar A
+  cone := cone_swap (DirectedEvaluation.BaseChange.targetCone f f' a c first)
+  universal := SwappedCone.isPullback
+    (e := DirectedEvaluation.BaseChange.targetIsPullback f f' a c first original)
+
+local notation "presented" => evaluationPullback f f' a c first original
+variable (rezkOldBase : RezkCondition (category (id₁ B') f')) (given : IsCartesianFibration f')
+local notation "sectionCone" => SCT.Over.BaseChange.Section.cone (SCT.Adjunction.RightAdjointSection.underlyingSection rezkOldBase given)
+
+/-- Actual parameterized chosen lift of the new evaluation, before any
+extra structural inputs needed to prove that this section is adjoint. -/
+def lift (input : MAP P (category (id₁ B) f)) : MAP P (Ar A) := by
+  exact SCT.Adjunction.RightAdjointSection.baseChangeMap rezkOldBase
+    (evaluationPullback f f' a c first original) given ◦ input
+
+/-- One complete cone comparison relates the image of the actual new lift
+under funPost a to the old chosen lift, and its new evaluation to the input.
+Both projection cells and their common matching come from the same image:
+the section's universal cone image restricted along `input`. -/
+def liftImage (input : MAP P (category (id₁ B) f)) :
+    cone_restrict (lift f f' a c first original rezkOldBase given input) (presented).cone ≅ᶜ
+      cone_restrict input sectionCone :=
+  UniversalCone.restrictionImage (presented).universal sectionCone input
+
+local notation "chosen" => lift f f' a c first original rezkOldBase given
+
+/-- Recover the actual directed input from the right component of the same
+full base-change lift image, retaining the original evaluation-cone image.
+No agreement with a separately recovered contextual lift image is asserted. -/
+def inputImage (input : MAP P (category (id₁ B) f)) :
+    cone_restrict (chosen input) (DirectedEvaluation.targetCone f) ≅ᶜ
+      cone_restrict input (cone (id₁ B) f) := by
+  calc
+    _ ≅ᶜ cone_restrict (chosen input)
+        (cone_restrict (DirectedEvaluation.target f) (cone (id₁ B) f)) := by
+      exact cone_inverse (cone_identification_restrict_One _ (DirectedEvaluation.targetImage f))
+    _ ≅ᶜ cone_restrict (DirectedEvaluation.target f ◦ chosen input) (cone (id₁ B) f) := by
+      exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ _ := by
+      exact cone_action_One _
+        (comp_unitL input ∙ (liftImage f f' a c first original rezkOldBase given input).right)
+
+variable (x : MAP P B) (y : MAP P A) (alpha : MorphismFamily (id₁ B ◦ x) (f ◦ y))
+local notation "actualInput" => SCT.DirectedPullback.lift (id₁ B) f (arrowCone (id₁ B) f x y alpha)
+
+/-- Consumer at an actual framed input arrow, over an arbitrary parameter. -/
+def arrowLift : MAP P (Ar A) := chosen actualInput
+
+/-- The literal framed arrow input, including its full matching, is recovered
+from the chosen lift that occurs in the conditional adjoint section. -/
+def arrowLiftImage :
+    cone_restrict (arrowLift f f' a c first original rezkOldBase given x y alpha)
+      (DirectedEvaluation.targetCone f) ≅ᶜ arrowCone (id₁ B) f x y alpha := by
+  calc
+    _ ≅ᶜ cone_restrict actualInput (cone (id₁ B) f) := by
+      exact inputImage f f' a c first original rezkOldBase given actualInput
+    _ ≅ᶜ _ := by exact SCT.DirectedPullback.liftImage (id₁ B) f (arrowCone (id₁ B) f x y alpha)
+
+variable (segalOldBase : IsEquiv (short_edges (category (id₁ B') f')))
+  (arrowSegalOldBase : IsEquiv (short_edges (Ar (category (id₁ B') f'))))
+  (squaresOldBase : SquareCondition (category (id₁ B') f'))
+  (rezkOldTotal : RezkCondition (Ar A')) (rezkNewBase : RezkCondition (category (id₁ B) f))
+  (segalOldTotal : IsEquiv (short_edges (Ar A')))
+  (arrowSegalOldTotal : IsEquiv (short_edges (Ar (Ar A'))))
+  (squaresOldTotal : SquareCondition (Ar A'))
+  (embeddingNewBase : SCT.Embedding.IsEmbedding (identityArrow (C := (category (id₁ B) f))))
+
+/-- Conditional specialization of existing full adjoint-section closure.
+The constructed category's structural inputs are explicit in this telescope. -/
+def fibration : IsCartesianFibration f :=
+  SCT.Adjunction.RightAdjointSection.baseChange rezkOldBase segalOldBase arrowSegalOldBase squaresOldBase
+    (evaluationPullback f f' a c first original) given rezkOldTotal rezkNewBase segalOldTotal arrowSegalOldTotal
+    squaresOldTotal embeddingNewBase
+
+
+
+
+
+
+
+
+end SCT.Fibration.BaseChange.Cartesian
+

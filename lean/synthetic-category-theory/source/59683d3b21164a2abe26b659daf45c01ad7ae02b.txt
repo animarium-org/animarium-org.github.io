@@ -1,0 +1,61 @@
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.ArrowPresentations
+
+/-! Once the presentation's arrow map is an equivalence, its universal property
+is the subcategory condition. Change the right corner of the defining pullback;
+compare complete cones over the embedding to retain the chosen matching.
+
+Manuscript: Section 3.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Subcategory.ArrowPresentation
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Over SCT.Over.Factorization
+open SCT.MappingAnima SCT.MappingAnima.Functoriality SCT.MappingAnima.InternalPostcomposition
+open SCT.Ident.Coherence SCT.Embedding
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I C : CAT Γ} {collection : ArrowCollection I C}
+variable (presentation : ArrowPresentation collection)
+
+namespace ChangedCorner
+variable (D : CAT Γ)
+
+def change : mapPost (C := Map I D) (mapPost (C := I) presentation.inclusion) =₁
+    (mapPost collection.inclusion ◦ mapPost (factor presentation.arrows)) :=
+  (mapPost_comp (factor presentation.arrows) collection.inclusion) ⁻¹ ∙
+    mapPost_eq ((triangle presentation.arrows) ⁻¹)
+
+def native := Subcategory.square I D presentation.inclusion
+
+def changed := cone_change_right (change presentation D) (native presentation D)
+
+def flattened := cone_swap (Composite.cone (mapPost (factor presentation.arrows))
+  (mapPost collection.inclusion) (cone_swap (changed presentation D)))
+
+/-- The common first leg determines a full comparison over the embedding.
+The second frame records the difference between the two chosen matchings. -/
+def comparison : ConeIdentification₁
+    (square presentation.inclusion collection.inclusion presentation.arrows D) (flattened presentation D) :=
+  compareCones (mapPreserves (Map I D) collection.inclusion collection.embedding) _ _ (id₂ _)
+
+def universal (arrows : IsEquiv (factor presentation.arrows)) : IsPullback (native presentation D) := by
+  have flattenedUniversal : IsPullback (flattened presentation D) :=
+    isPullback_cone_identification (comparison presentation D) (presentation.universal D)
+  have compositeUniversal := swapReflectsPullback _ flattenedUniversal
+  have changedSwapped := EquivalentLegs.compositeReflectsPullback
+    (mapPost (factor presentation.arrows)) (mapPost collection.inclusion) (post I D C)
+    (mapPost_isEquiv _ arrows) _ compositeUniversal
+  exact changeRightReflectsPullback (change presentation D) (native presentation D)
+    (swapReflectsPullback _ changedSwapped)
+end ChangedCorner
+
+/-- The constructed `j : B → C` is a subcategory, provided its arrows `Map(I, B) → M` are
+identified with the collection `M` (proved for the walking arrow in `walkingSubcategory`).
+Its arrow map is the equivalence `Map(I, B) ≃ M` followed by the embedding `M ↪ Map(I, C)`;
+and replacing `M` by `Map(I, B)` in the constructor's universal square keeps it a pullback. -/
+def asSubcategory (arrows : IsEquiv (factor presentation.arrows)) : Condition I presentation.inclusion where
+  arrows :=
+    let arrowsThenInclusion :=
+      Embedding.precomposeEquivalence (factor presentation.arrows) collection.inclusion arrows collection.embedding
+    Embedding.congr (triangle presentation.arrows) arrowsThenInclusion
+  factorization D := ChangedCorner.universal presentation D arrows
+end SCT.Subcategory.ArrowPresentation

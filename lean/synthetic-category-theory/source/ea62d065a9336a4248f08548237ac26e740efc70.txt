@@ -1,0 +1,144 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointFunctoriality.EndpointFunctorialityLaws
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.EvaluatedConesAtAPoint.PairedCones
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS05_ProductsOfSquares.PairedProjectedCones
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.RightFibers.ProjectedRightFibers
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductPairingRestriction
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairedTriangles.PairedTriangles
+
+/-! The paired evaluation square acts on the whole native endpoint cone.
+The complete matching is compared with the existing functor-induced cone,
+retaining the literal arrow and parameter legs.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomAndSlices.EndpointFiber.PostCone
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Product.Constructions SCT.Product.Pairing SCT.Product.PairingRestriction
+open SCT.Product.ProductPairing SCT.Product.UniversalProperty.Calculus
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Morphism.Walking
+variable {Γ : Context} {A B P T : CAT Γ}
+  (F : MAP A B) (x y : MAP P A) (c : Cone (endpointMap A) (pair x y) T)
+local notation "G" => funPost (C := «[1]») F
+local notation "H" => productMap F F
+local notation "alpha" => familyOfCone c
+local notation "u" => c.left
+local notation "r" => c.right
+local notation "gamma" => SCT.PointEvaluation.PairedCones.frame zero one F
+local notation "pointFrame" => productMap_pair F F x y
+local notation "inputPair" => pair_pre x y r
+local notation "endFrame" => productMap_pair F F (x ◦ r) (y ◦ r)
+local notation "coordinateFrame" => productMap_pair F F (ev₀ (C := A)) (ev₁ (C := A))
+local notation "evaluated" => SCT.Product.PairedTriangles.paired (ev₀ (C := B)) (ev₁ (C := B)) G
+  (Postcomposition.evaluation zero F) (Postcomposition.evaluation one F)
+local notation "posted" => SCT.Product.PairedTriangles.paired (F ◦ ev₀) (F ◦ ev₁) u
+  (post_triangle F ev₀ u (MorphismFamily.source_frame alpha)) (post_triangle F ev₁ u (MorphismFamily.target_frame alpha))
+local notation "back" => restrict_triangle (endpointMap B) G evaluated u
+local notation "front" => (pair_pre (F ◦ x) (F ◦ y) r) ⁻¹ ∙
+  pair_eq ((comp_assoc r x F) ⁻¹) ((comp_assoc r y F) ⁻¹)
+local notation "middle" => endFrame ∙ (H ◁ inputPair)
+
+def cone : Cone (endpointMap B) (pair (F ◦ x) (F ◦ y)) T :=
+  cone_change_right pointFrame
+    (Projected.RightFibers.rightTarget G H (endpointMap A) (endpointMap B) gamma (pair x y) c)
+
+private def inputEncoding :
+    (inputPair ∙ c.match) =₂
+      (pair_eq (MorphismFamily.source_frame alpha) (MorphismFamily.target_frame alpha) ∙ pair_pre ev₀ ev₁ u) := by
+  have decoded : c.match =₂ (boundary_cone r alpha).match :=
+    (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) ∙
+      ((reencode c).compatible ∙
+        (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)) ⁻¹)
+  exact comp_inv_left _ _ ∙ comp₂_cong (id₂ inputPair) decoded
+
+private def postedEncoding :
+    (middle ∙ post_triangle H (endpointMap A) u c.match) =₂
+      (posted ∙ (coordinateFrame ▷ u)) := by
+  calc
+    _ =₂ endFrame ∙ ((H ◁ inputPair) ∙ ((H ◁ c.match) ∙ comp_assoc u (endpointMap A) H)) :=
+      comp₂_assoc _ _ _
+    _ =₂ endFrame ∙ (((H ◁ inputPair) ∙ (H ◁ c.match)) ∙ comp_assoc u (endpointMap A) H) :=
+      comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ endFrame ∙ ((H ◁ (inputPair ∙ c.match)) ∙ comp_assoc u (endpointMap A) H) :=
+      comp₂_cong (id₂ _) (comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+    _ =₂ endFrame ∙ post_triangle H (endpointMap A) u
+        (pair_eq (MorphismFamily.source_frame alpha) (MorphismFamily.target_frame alpha) ∙ pair_pre ev₀ ev₁ u) :=
+      comp₂_cong (id₂ _) (comp₂_cong (postWhisker H ◁ inputEncoding x y c) (id₂ _))
+    _ =₂ _ := framedRestriction F F ev₀ ev₁ u (MorphismFamily.source_frame alpha) (MorphismFamily.target_frame alpha)
+
+private def backEncoding :
+    ((coordinateFrame ▷ u) ∙ restrict_triangle (endpointMap B) G gamma u) =₂ back := by
+  have paired : (coordinateFrame ∙ gamma) =₂ evaluated :=
+    comp_inv_left _ _ ∙ comp₂_cong (id₂ coordinateFrame)
+      (Projected.Paired.formulaComparison G F F ev₀ ev₁ ev₀ ev₁
+        (Postcomposition.evaluation zero F) (Postcomposition.evaluation one F))
+  calc
+    _ =₂ ((coordinateFrame ▷ u) ∙ (gamma ▷ u)) ∙ (comp_assoc u G (endpointMap B)) ⁻¹ :=
+      (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((coordinateFrame ∙ gamma) ▷ u) ∙ (comp_assoc u G (endpointMap B)) ⁻¹ :=
+      comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := comp₂_cong (preWhisker u ◁ paired) (id₂ _)
+
+private def identityFrame (z : MAP P A) :
+    restrict_triangle F z (id₂ (F ◦ z)) r =₂ (comp_assoc r z F) ⁻¹ :=
+  Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)
+
+private def nativeEncoding :
+    (Functoriality.onCone F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) c).match =₂
+      (front ∙ (posted ∙ back)) := by
+  let result := Postcomposition.map F alpha
+  have component := SCT.Product.PairedTriangles.composition ev₀ ev₁ G u
+    (Postcomposition.evaluation zero F) (Postcomposition.evaluation one F)
+    (post_triangle F ev₀ u (MorphismFamily.source_frame alpha)) (post_triangle F ev₁ u (MorphismFamily.target_frame alpha))
+  calc
+    _ =₂ (pair_pre (F ◦ x) (F ◦ y) r) ⁻¹ ∙
+        (pair_eq ((comp_assoc r x F) ⁻¹ ∙ result.source_frame)
+          ((comp_assoc r y F) ⁻¹ ∙ result.target_frame) ∙ pair_pre ev₀ ev₁ (G ◦ u)) :=
+      comp₂_cong (id₂ _) (comp₂_cong
+        (pair_eq_cong (comp₂_cong (identityFrame F x y c x) (id₂ _))
+          (comp₂_cong (identityFrame F x y c y) (id₂ _))) (id₂ _))
+    _ =₂ (pair_pre (F ◦ x) (F ◦ y) r) ⁻¹ ∙
+        ((pair_eq ((comp_assoc r x F) ⁻¹) ((comp_assoc r y F) ⁻¹) ∙
+          pair_eq result.source_frame result.target_frame) ∙ pair_pre ev₀ ev₁ (G ◦ u)) :=
+      comp₂_cong (id₂ _) (comp₂_cong (pair_eq_comp _ _ _ _) (id₂ _))
+    _ =₂ front ∙ (pair_eq result.source_frame result.target_frame ∙ pair_pre ev₀ ev₁ (G ◦ u)) :=
+      (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := comp₂_cong (id₂ front) (component ⁻¹)
+
+def matching : (cone F x y c).match =₂
+    (Functoriality.onCone F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) c).match := by
+  let tail := restrict_triangle (endpointMap B) G gamma u
+  have first : restrict_triangle H (pair x y) pointFrame r =₂ (front ∙ middle) :=
+    (comp₂_assoc _ _ _) ⁻¹ ∙ restrictionFrame F F x y r
+  calc
+    _ =₂ restrict_triangle H (pair x y) pointFrame r ∙
+        ((H ◁ c.match) ∙ (comp_assoc u (endpointMap A) H ∙ tail)) :=
+      (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ restrict_triangle H (pair x y) pointFrame r ∙
+        (post_triangle H (endpointMap A) u c.match ∙ tail) :=
+      comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (front ∙ middle) ∙ (post_triangle H (endpointMap A) u c.match ∙ tail) :=
+      comp₂_cong first (id₂ _)
+    _ =₂ front ∙ ((middle ∙ post_triangle H (endpointMap A) u c.match) ∙ tail) :=
+      comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ front ∙ ((posted ∙ (coordinateFrame ▷ u)) ∙ tail) :=
+      comp₂_cong (id₂ _) (comp₂_cong (postedEncoding F x y c) (id₂ _))
+    _ =₂ front ∙ (posted ∙ ((coordinateFrame ▷ u) ∙ tail)) :=
+      comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ front ∙ (posted ∙ back) :=
+      comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (backEncoding F x y c))
+    _ =₂ _ := (nativeEncoding F x y c) ⁻¹
+
+def comparison : cone F x y c ≅ᶜ
+    Functoriality.onCone F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) c :=
+  cone_retarget_match_identification (cone F x y c) _ (matching F x y c)
+
+def comparisonLeft : (comparison F x y c).left = id₂ (G ◦ u) := rfl
+
+def comparisonRight : (comparison F x y c).right = id₂ r := rfl
+
+end SCT.Morphism.HomAndSlices.EndpointFiber.PostCone

@@ -1,0 +1,111 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionFunctoriality
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.ChosenLiftHomReadout
+
+/-! Framed projections of the actual directed evaluation on an arbitrary
+arrow family. The framed action on Hom flattens the composite functors
+using the full comparison of endpoint cones.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.CosliceEvaluationFrames
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction.Evaluation
+open SCT.Fibration SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Equivalence SCT.Triangle SCT.Isomorphism SCT.DirectedPullback SCT.FunctorCategory
+open SCT.FunctorCategory.Functoriality SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P A B : CAT Γ}
+
+/-- The whole two-coordinate image of E over arrows of A. -/
+def evaluationImage (F : MAP A B) : cone_restrict (DirectedEvaluation.source F) (Endpoint.source F) ≅ᶜ
+    Cone.mk (funPost F) ev₀ (Postcomposition.evaluation zero F) := by
+  calc
+    _ ≅ᶜ Endpoint.sourceOf F (cone_restrict _ (DirectedPullback.cone F (id₁ B))) := Endpoint.sourceRestrict F _ _
+    _ ≅ᶜ Endpoint.sourceOf F (DirectedEvaluation.sourceCone F) := Endpoint.sourceCompare F (DirectedEvaluation.sourceImage F)
+    _ ≅ᶜ _ := Endpoint.sourceArrowCone F _ _ _
+
+section Composite
+variable {C D : CAT Γ} (E : MAP A B) (G : MAP B C) (H : MAP A C) (h : (G ◦ E) =₁ H)
+  (u : MAP P A) {x : MAP P C} (s : (H ◦ u) =₁ x)
+
+def frame : (G ◦ (E ◦ u)) =₁ x :=
+  (s ∙ (h ▷ u)) ∙ (post_triangle G E u (id₂ _)) ⁻¹
+
+def frameLaw : ((frame E G H h u s ∙ id₂ _) ∙ post_triangle G E u (id₂ _)) =₂ (s ∙ (h ▷ u)) := by
+  calc
+    _ =₂ frame E G H h u s ∙ post_triangle G E u (id₂ _) := by
+      exact comp₂_cong (Single.comp₂_unitR _) (id₂ _)
+    _ =₂ _ := by exact inv_comp_right _ _
+
+/-- This second presentation of the same frame reads a full cone comparison
+obtained by restricting and composing. -/
+def frameOfRestriction :
+    (s ∙ ((h ▷ u) ∙ (comp_assoc u E G) ⁻¹)) =₂ frame E G H h u s := by
+  have post : post_triangle G E u (id₂ _) =₂ comp_assoc u E G :=
+    Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)
+  exact comp₂_cong (id₂ _) (inv₂ ◁ post ⁻¹) ∙ (comp₂_assoc _ _ _) ⁻¹
+
+variable (v : MAP P A) {y : MAP P C} (t : (H ◦ v) =₁ y)
+local notation "su" => frame E G H h u s
+local notation "sv" => frame E G H h v t
+local notation "e" => CompositionFunctoriality.map E u v
+local notation "secondAction" => CompositionFunctoriality.map G (E ◦ u) (E ◦ v)
+local notation "g'" => Functoriality.map G (E ◦ u) (E ◦ v) x y (su ∙ id₂ _) (sv ∙ id₂ _)
+local notation "raw" => EndpointFiber.universal (f := u) (g := v)
+local notation "result" => EndpointFiber.universal (f := x) (g := y)
+
+/-- The Hom map of the composite, with the displayed functor identification h. -/
+def mapImage : cone_restrict ((Changes.map su sv ◦ secondAction) ◦ e) result ≅ᶜ
+    cone_restrict (Functoriality.map H u v x y s t) result := by
+  let change := Functoriality.OutputChange.mapComparison G (E ◦ u) (E ◦ v) (id₂ _) (id₂ _) su sv
+  calc
+    _ ≅ᶜ cone_restrict (g' ◦ e) result := by exact cone_action_One _ (change ▷ e)
+    _ ≅ᶜ Functoriality.onCone G (E ◦ u) (E ◦ v) x y (su ∙ id₂ _) (sv ∙ id₂ _)
+          (Functoriality.onCone E u v (E ◦ u) (E ◦ v) (id₂ _) (id₂ _) raw) := by
+      exact Functoriality.computation G _ _ _ _ _ _ _
+    _ ≅ᶜ Functoriality.onCone (G ◦ E) u v x y
+        ((su ∙ id₂ _) ∙ post_triangle G E u (id₂ _))
+        ((sv ∙ id₂ _) ∙ post_triangle G E v (id₂ _)) raw := by
+      exact ChosenLiftNativeHom.framedComposition E G _ _ _ _ _ _ (id₂ _) (id₂ _) _ _ _
+    _ ≅ᶜ Functoriality.onCone H u v x y s t raw := by
+      exact ChosenLiftNativeHom.framedFunctorChange h u v x y _ _ s t
+        (frameLaw E G H h u s) (frameLaw E G H h v t) raw
+    _ ≅ᶜ _ := by exact cone_inverse (Functoriality.image H u v x y s t)
+
+def mapComparison : ((Changes.map su sv ◦ secondAction) ◦ e) =₁ Functoriality.map H u v x y s t :=
+  pullback_reflect _ _ (mapImage E G H h u s v t)
+end Composite
+
+variable (F : MAP A B) {x y : MAP P A} (alpha : MorphismFamily x y)
+local notation "E" => DirectedEvaluation.source F
+local notation "S" => Endpoint.source F
+local notation "j" => evaluationImage F
+local notation "objectFrame" => frame E (Cone.right S) ev₀ (ConeIdentification₁.right j)
+  alpha.arrow alpha.source_frame
+local notation "arrowFrame" h => frame E (Cone.left S) (funPost F) (ConeIdentification₁.left j) alpha.arrow h
+
+/-- Normalize both legs of a directed-input image in frames compatible with
+composition of the acting functors. The arrow h may be the identity or the
+specified comparison between F(id) and id. -/
+def inputImage {b : MAP P (Ar B)} (h : (funPost F ◦ alpha.arrow) =₁ b)
+    (source : (ev₀ ◦ b) =₁ (F ◦ x))
+    (law : (source ∙ (ev₀ ◁ h)) =₂ (Postcomposition.map F alpha).source_frame) :
+    cone_restrict (E ◦ alpha.arrow) S ≅ᶜ Cone.mk b x source := by
+  let read : cone_restrict alpha.arrow (Cone.mk (funPost F) ev₀ (Postcomposition.evaluation zero F)) ≅ᶜ
+      Cone.mk b x source :=
+    ⟨h, alpha.source_frame, SCT.PointEvaluation.Postcomposition.frameNormalization F alpha.arrow zero alpha.source_frame ∙ law⟩
+  let total := cone_compose read (cone_restrict_image alpha.arrow j)
+  exact SCT.Cone.Pasting.adjust total (arrowFrame h) objectFrame
+    (frameOfRestriction E _ _ _ _ h) (frameOfRestriction E _ _ _ _ alpha.source_frame)
+
+def arrowInput : cone_restrict (E ◦ alpha.arrow) S ≅ᶜ
+    Cone.mk (Postcomposition.map F alpha).arrow x (Postcomposition.map F alpha).source_frame :=
+  inputImage F alpha (id₂ _) _ (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+
+variable (z : MAP P A)
+def identityInput : cone_restrict (E ◦ (identityArrow ◦ z)) S ≅ᶜ
+    DirectedEvaluation.IdentityInputs.Source.cone F z :=
+  inputImage F (ConstantFamily.native z) (ChosenLiftNativeHom.Readout.identityFamily F z).identification _
+    (FamilyComparison.source (given := ChosenLiftNativeHom.Readout.identityFamily F z))
+end SCT.Fibration.Pointwise.CosliceEvaluationFrames

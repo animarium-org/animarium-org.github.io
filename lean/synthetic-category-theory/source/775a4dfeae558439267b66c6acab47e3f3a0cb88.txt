@@ -1,0 +1,78 @@
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.EndpointEvaluation.EndpointSquare
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.HomAndSlices
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.ProjectedFiberOperations
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+
+/-! The arbitrary-parameter core endpoint fiber presents the actual native
+endpoint fiber. This uses the generic cone-fibering operation and pullback
+pasting directly; no terminal-point naming choice or new anima hypothesis is
+introduced. The full cone image of the equivalence is retained.
+
+Manuscript: Section 6.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.CoreEndpointPresentation
+open SCT SCT.Operations SCT.Equivalence SCT.Ident.Coherence
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Product.Constructions SCT.Product.ProductPairing SCT.Product.UniversalProperty.Calculus
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Constructions SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C P : CAT Γ} (x y : MAP P (Core C))
+local notation "objects" => pair x y
+local notation "cores" => productMap (coreInclusion C) (coreInclusion C)
+local notation "outer" => Realization.Endpoints.square C
+local notation "fiber" => pullback_cone (Cone.right outer) objects
+
+/-- Paste any specified core-boundary cone into the native endpoint square. -/
+def onCone {T : CAT Γ} (s : Cone (outer).right objects T) :
+    Cone (endpointMap C) (pair (coreInclusion C ◦ x) (coreInclusion C ◦ y)) T :=
+  cone_change_right (productMap_pair (coreInclusion C) (coreInclusion C) x y)
+    (Projected.Fibers.fiber outer objects s)
+
+/-- The presentation acts on complete cones and is stable under restriction. -/
+def operation : ConeOperation (outer).right objects (endpointMap C)
+    (pair (coreInclusion C ◦ x) (coreInclusion C ◦ y)) where
+  act := onCone x y
+  compare given := cone_change_right_identification _ (Projected.Fibers.compare outer objects given)
+  restrict s r := by
+    calc
+      _ ≅ᶜ cone_change_right (productMap_pair (coreInclusion C) (coreInclusion C) x y)
+          (cone_restrict r (Projected.Fibers.fiber outer objects s)) := by
+        exact cone_change_right_restrict _ _ _
+      _ ≅ᶜ _ := by exact cone_change_right_identification _ (Projected.Fibers.restrict outer objects s r)
+
+/-- Paste the literal boundary fiber into the native endpoint square. -/
+def cone : Cone (endpointMap C) (pair (coreInclusion C ◦ x) (coreInclusion C ◦ y))
+    (Pullback (outer).right objects) := onCone x y fiber
+
+/-- The comparison lands in the actual native endpoint-fiber object. -/
+def comparison : MAP (Pullback (outer).right objects)
+    (EndpointFiber.category (f := coreInclusion C ◦ x) (g := coreInclusion C ◦ y)) :=
+  pullback_factor (cone x y)
+
+/-- Both literal legs and the entire native matching are from this one factor. -/
+def image : cone_restrict (comparison x y)
+    (EndpointFiber.universal (f := coreInclusion C ◦ x) (g := coreInclusion C ◦ y)) ≅ᶜ
+      cone x y := pullback_factor_β (cone x y)
+
+/-- Arbitrary presented families retain the full native matching under the comparison. -/
+def computation {T : CAT Γ} (s : Cone (outer).right objects T) :
+    cone_restrict (comparison x y ◦ pullback_factor s)
+      (EndpointFiber.universal (f := coreInclusion C ◦ x) (g := coreInclusion C ◦ y)) ≅ᶜ
+        onCone x y s := (operation x y).computation s
+
+
+/-- The presented cone is universal by pasting the existing endpoint square. -/
+def universal (endpoints : IsPullback (Realization.Endpoints.square C)) : IsPullback (cone x y) :=
+  RightArrowChange.isPullback (δ := productMap_pair (coreInclusion C) (coreInclusion C) x y)
+    (e := SwappedCone.isPullback (e := SCT.Pullback.Pasting.pasteIsPullback
+      objects cores (cone_swap outer) (SwappedCone.isPullback (e := endpoints))
+      (cone_swap fiber) (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))))
+
+/-- Equivalence with the actual native endpoint fiber over an arbitrary parameter. -/
+def isEquiv (endpoints : IsPullback (Realization.Endpoints.square C)) : IsEquiv (comparison x y) := universal x y endpoints
+
+end SCT.FunctorialityUniversals.CoreEndpointPresentation
+

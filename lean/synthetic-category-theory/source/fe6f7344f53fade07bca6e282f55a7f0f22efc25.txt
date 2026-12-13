@@ -1,0 +1,69 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS06_TransportCounit.CoreArrowTargetEvaluation
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.CocartesianLiftRecognition
+
+/-! Read a family of lifts over the core of base arrows at an arbitrary
+directed source input. The pullback presentation supplies the original
+source, base arrow and matching required by the external recognition theorem.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.FiberTransport.CoreArrowSourceLifts
+open SCT SCT.Operations SCT.Fibration SCT.DirectedPullback SCT.Morphism SCT.Morphism.Walking
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open SCT.Equivalence SCT.Over.Factorization SCT.MappingAnima.Core SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Ident.Coherence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {E B P : CAT Γ} (p : MAP E B)
+local notation "u" => coreInclusion (Ar B)
+local notation "s" => ev₀ ◦ u
+local notation "t" => ev₁ ◦ u
+local notation "v" => CoreArrowTargetEvaluation.arrow (B := B)
+local notation "D" => InputFibers.Source.presentation p s t v
+local notation "V" => LiftFiber.Source.presentation p s t v
+local notation "X" => category p (id₁ B)
+local notation "π" => diagram p (id₁ B)
+local notation "ev" => DirectedEvaluation.source p
+variable (sec : Section (LiftFiber.Source.evaluation p (ev₀ ◦ coreInclusion (Ar B))
+  (ev₁ ◦ coreInclusion (Ar B)) (CoreArrowTargetEvaluation.arrow (B := B))))
+
+def family : MAP (Pullback p s) (Ar E) := (V).cone.left ◦ sec.section
+
+private def projects : (ev ◦ family p sec) =₁ (D).cone.left := by
+  calc
+    _ =₁ (ev ◦ (V).cone.left) ◦ sec.section := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ ((D).cone.left ◦ (V).cone.right) ◦ sec.section := by exact (V).cone.match ▷ _
+    _ =₁ (D).cone.left ◦ ((V).cone.right ◦ sec.section) := by exact comp_assoc _ _ _
+    _ =₁ _ := by exact comp_unitR _ ∙ ((D).cone.left ◁ sec.section_law ⁻¹)
+
+variable (an : isAn P) (d : MAP P (category p (id₁ B)))
+local notation "h" => factor_through_core an (π ◦ d)
+local notation "input" => (⟨d, factor h, (triangle h) ⁻¹⟩ : Cone π u P)
+local notation "k" => UniversalCone.factor (e := (D).universal) input
+
+def lift : MAP P (Ar E) := family p sec ◦ k
+
+def liftImage : (ev ◦ lift p sec an d) =₁ d := by
+  calc
+    _ =₁ (ev ◦ family p sec) ◦ k := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (D).cone.left ◦ k := by exact projects p sec ▷ _
+    _ =₁ _ := by exact (UniversalCone.β (e := (D).universal) input).left
+
+def externalLifts (universal : IsCocartesianArrowOver p (family p sec)) : LiftRecognition.CocartesianLifts p := by
+  intro P an x y v'
+  let c := arrowCone p (id₁ B) x y v'
+  let d := DirectedPullback.lift p (id₁ B) c
+  refine ⟨lift p sec an d, ?_, ?_⟩
+  · intro Q a r z
+    exact Functoriality.inputIsEquiv ev (comp_assoc _ _ _) (id₂ _) (universal Q a (_ ◦ r) z)
+  · calc
+      _ ≅ᶜ cone_restrict (ev ◦ lift p sec an d) (cone p (id₁ B)) := by
+        exact cone_inverse (cone_restrict_image _ (DirectedEvaluation.sourceImage p))
+      _ ≅ᶜ cone_restrict d (cone p (id₁ B)) := by exact cone_action_One _ (liftImage p sec an d)
+      _ ≅ᶜ _ := by exact DirectedPullback.liftImage p (id₁ B) c
+
+def cocartesian (U : FunctorialityTheory) (L : LocalizationTheory)
+    (universal : IsCocartesianArrowOver p (family p sec)) : IsCocartesianFibration p :=
+  LiftRecognition.Cocartesian.ofLifts p (externalLifts p sec universal) U (L.intervalRealization Γ)
+end SCT.Fibration.FiberTransport.CoreArrowSourceLifts

@@ -1,0 +1,67 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS06_FunctorCategories.FunctorExchangeEndpoints.FunctorExchangeEndpoints
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS04_TransportNaturality.FiberFunctorCones
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.EvaluatedConesAtAPoint.Cones
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS06_FunctorCategories.FunctorExchangeEndpoints.FunctorExchangeMatching
+
+/-! The endpoint-exchange problem is compared after evaluation to a single
+restricted native endpoint cone. Its matching, not just its legs, is fixed.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FunctorExchangeCones
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Morphism
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.ArgumentExchange
+open SCT.FunctorCategory.Currying SCT.Ident.Coherence SCT.Fibration.FunctorExchangeEndpoints
+open SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {I E A B P : CAT Γ} (a : MAP One I) (f : MAP A B)
+
+def native : Cone (evAt (C := B) a) f (Fun I A) where
+  left := funPost f
+  right := evAt a
+  «match» := Family.Postcomposition.evaluation a f
+
+variable (h : MAP P (Fun I (Fun E A)))
+
+/-- Transport only the left cospan object. This derived presentation avoids
+the identity-leg normalizations of the earlier boundary diagnostic. -/
+def readNative : Cone (funPost (C := E) (evAt (C := B) a)) (funPost f) P :=
+  FiberFunctorCones.cone (funPost (C := E) (evAt (C := B) a)) (evAt (C := Fun E B) a)
+    (exchange I E B) (endpoint a E B) (funPost (C := E) f)
+    (cone_restrict h (native a (funPost (C := E) f)))
+
+def mappedRestricted : Cone (funPost (C := E) (evAt (C := B) a)) (funPost f) P :=
+  cone_restrict (exchange I E A ◦ h) (Pullbacks.mappedCone E (native a f))
+
+def common : Cone (evAt (C := B) a) f (P ×ₛ E) :=
+  cone_restrict (ArgumentExchange.diagram h) (native a f)
+
+def mappedImage : CurriedCones.uncurry (mappedRestricted a f h) ≅ᶜ common a f h := by
+  calc
+    _ ≅ᶜ cone_restrict (funUncurry (exchange I E A ◦ h)) (native a f) := by
+      exact Pullbacks.evaluation (native a f) _
+    _ ≅ᶜ _ := by exact cone_action_One (native a f) (exchangeImage h)
+
+/-- The native matching after both evaluations and the coordinate comparison.
+Identifying this with the evaluated global cospan transport still requires
+the parameter image of the global endpoint triangle. -/
+def diagramCone : Cone (evAt (C := B) a) f (P ×ₛ E) where
+  left := diagram (funPost (funPost f) ◦ h)
+  right := funUncurry (evAt a ◦ h)
+  «match» := PointEvaluation.IteratedPostcomposition.pointPost a f h ∙
+    FunctorExchangeMatching.endpointFrame a (funPost (funPost f) ◦ h)
+
+def diagramImage : diagramCone a f h ≅ᶜ common a f h where
+  left := FunctorExchangeMatching.diagramPost f h
+  right := (FunctorExchangeMatching.endpointFrame a h) ⁻¹
+  compatible := by
+    let e := FunctorExchangeMatching.endpointFrame a h
+    let m := (common a f h).match
+    let l := evAt a ◁ FunctorExchangeMatching.diagramPost f h
+    calc
+      _ =₂ (f ◁ e) ⁻¹ ∙ ((f ◁ e) ∙ (m ∙ l)) := (inv_comp_left _ _) ⁻¹
+      _ =₂ (f ◁ e) ⁻¹ ∙ (diagramCone a f h).match :=
+        comp₂_cong (id₂ _) ((FunctorExchangeMatching.matching a f h) ⁻¹)
+      _ =₂ _ := comp₂_cong ((postWhisker_inverse _ _) ⁻¹) (id₂ _)
+end SCT.Fibration.FunctorExchangeCones

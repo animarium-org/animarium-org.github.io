@@ -1,0 +1,71 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS04_SliceCriterion.SliceEndpointDetection
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.HomInputEquivalence
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.SliceHomCriterion
+
+/-! Detect cartesianness by the single native Hom square at the generic
+source of A. The global and external directed Hom maps are related by actual
+cartesian base change, with their two endpoint triangles computed.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.GenericCartesianHom
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction.Evaluation
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Triangle SCT.Ident.Inverses SCT.Equivalence
+open SCT.Over SCT.Over.BaseChange SCT.Theory SCT.DirectedPullback SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B P : CAT Γ} (F : MAP A B) {x y : MAP One A} (alpha : MorphismFamily x y)
+local notation "E" => DirectedEvaluation.target F
+local notation "s" => identityArrow ◦ id₁ A
+local notation "t" => const (P := A) alpha.arrow
+local notation "u" => E ◦ s
+local notation "v" => const (P := A) (E ◦ alpha.arrow)
+local notation "a" => id₂ u
+local notation "b" => (comp_assoc (terminate A) alpha.arrow E) ⁻¹
+local notation "M" => Functoriality.map E s t u v a b
+local notation "generic" => CartesianArrow.homMap F t (id₁ A)
+
+def genericOfCartesian (T : FunctorialityTheory) (h : IsCartesianArrow F alpha.arrow) : IsEquiv generic := by
+  have global : IsEquiv M := by
+    apply SliceEndpointDetection.detect E s alpha.arrow u (E ◦ alpha.arrow) a b T
+    intro Q an z
+    apply HomInputEquivalence.ofAfter E _ _ (((identityArrow : MAP A (Ar A)) ◁ comp_unitL z) ∙
+      comp_assoc z (id₁ A) identityArrow) (const_pre alpha.arrow z)
+    exact h Q an z
+  exact equiv_cancel_left _ (Changes.map a b) (Changes.isEquiv a b)
+    (equiv_transport ((FramedHomAction.output E s t a b) ⁻¹) global)
+
+def cartesianOfGeneric (h : IsEquiv generic) : IsCartesianArrow F alpha.arrow := by
+  have global : IsEquiv M := equiv_transport (FramedHomAction.output E s t a b)
+    (equiv_compose _ _ h (Changes.isEquiv a b))
+  intro Q an z
+  have localEquivalence := left_isEquiv_from_isPullback global
+    (cone_swap (EndpointReindexingCartesian.actionSquare E s t u v a b z))
+    (SwappedCone.isPullback (e := EndpointReindexingCartesian.actionUniversal E s t u v a b z))
+  exact HomInputEquivalence.ofBefore E _ _
+    (((identityArrow : MAP A (Ar A)) ◁ comp_unitL z) ∙ comp_assoc z (id₁ A) identityArrow)
+    (const_pre alpha.arrow z)
+    localEquivalence
+
+variable (S : SegalTheory)
+local notation "restricted" => restrict_family alpha (terminate A)
+local notation "middle" => SliceHomCriterion.square S F restricted (id₁ A)
+
+def cartesianOfSquare (h : IsPullback middle) : IsCartesianArrow F alpha.arrow :=
+  cartesianOfGeneric F alpha (SliceDirectedHom.equivalenceOfUniversal F restricted (id₁ A) (S.segal B)
+    (S.cartesianDirectedHomPullback F restricted (id₁ A)) (SliceHomCriterion.actionOfUniversal S F restricted (id₁ A) h))
+
+variable (T : FunctorialityTheory)
+local notation "ST" => T.toUnivalentTheory.toSegalTheory
+
+def squareOfCartesian (h : IsCartesianArrow F alpha.arrow) :
+    IsPullback (SliceHomCriterion.square ST F restricted (id₁ A)) :=
+  SliceHomCriterion.universalOfAction ST F restricted (id₁ A)
+    (SliceDirectedHom.universalOfEquivalence F restricted (id₁ A) ((ST).segal B)
+      ((ST).cartesianDirectedHomPullback F restricted (id₁ A)) (genericOfCartesian F alpha T h))
+
+end SCT.Fibration.Pointwise.GenericCartesianHom
+end

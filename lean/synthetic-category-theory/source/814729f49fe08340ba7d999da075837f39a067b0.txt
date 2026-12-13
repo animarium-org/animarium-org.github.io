@@ -1,0 +1,253 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS05_Unitality.IdentificationComposition.IdentificationInvertibility
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.ConvertedIdentificationSquares.IdentificationSquares
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS01_AdjunctionData.IdentificationData.IdentificationData
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS02_IdentificationsInGroupoids.GroupoidIdentificationReflection.IdentificationReflection
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.FamilyCalculations.ParameterChanges
+
+/-! Normalize the restriction of a counit by changing its source frame.
+The Base construction proves that the correction has identity image under the
+projection, so both adjunction triangles use this same corrected counit.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.SectionCounitCorrection
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Adjunction SCT.Isomorphism SCT.Triangle SCT.Triangle.Segal
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.FunctorCoherence SCT.Ident.Triangle SCT.Equivalence.Triangles
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D : CAT Γ} {s : MAP D C} {p : MAP C D}
+  (eta : id₁ D =₁ p ◦ s)
+
+/-- Naturality of the section insertion with respect to an automorphism of s. -/
+def insertionNaturality (change : s =₁ s) :
+    (change ▷ (p ◦ s)) ∙ leftUnit eta =₂ leftUnit eta ∙ change := by
+  unfold leftUnit
+  calc
+    _ =₂ ((change ▷ (p ◦ s)) ∙ (s ◁ eta)) ∙ (comp_unitR s) ⁻¹ := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((s ◁ eta) ∙ (change ▷ id₁ D)) ∙ (comp_unitR s) ⁻¹ := by
+      exact comp₂_cong (interchange change eta) (id₂ _)
+    _ =₂ (s ◁ eta) ∙ ((change ▷ id₁ D) ∙ (comp_unitR s) ⁻¹) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (s ◁ eta) ∙ ((comp_unitR s) ⁻¹ ∙ change) := by
+      exact comp₂_cong (id₂ _) ((inverse_square₂ (Single.preWhisker_id change)) ⁻¹)
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+variable (delta : s ◦ (p ◦ s) =₁ s)
+
+def correction : s =₁ s := delta ∙ leftUnit eta
+
+/-- The source correction makes the restricted counit the inverse unit. -/
+def correctedIdentification :
+    delta ∙ (correction eta delta ▷ (p ◦ s)) ⁻¹ =₂ (leftUnit eta) ⁻¹ := by
+  apply cancel_right (leftUnit eta)
+  calc
+    _ =₂ delta ∙ ((correction eta delta ▷ (p ◦ s)) ⁻¹ ∙ leftUnit eta) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ delta ∙ (leftUnit eta ∙ (correction eta delta) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (inverse_square₂ (insertionNaturality eta (correction eta delta)))
+    _ =₂ correction eta delta ∙ (correction eta delta) ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ id₂ s := by exact Single.comp₂_inverseR _
+    _ =₂ _ := by exact (Single.comp₂_inverseL _) ⁻¹
+
+variable (epsilon : MorphismFamily (s ◦ p) (id₁ C))
+
+def counit : MorphismFamily (s ◦ p) (id₁ C) :=
+  retarget_family epsilon (correction eta delta ▷ p) (id₂ (id₁ C))
+
+/-- Restriction of the changed source frame is conjugation by the actual
+associator, rather than a strict substitution calculation. -/
+def leftSquare : FamilySquare (leftSecond s p epsilon)
+    (leftSecond s p (counit eta delta epsilon))
+    (correction eta delta ▷ (p ◦ s)) (id₂ s) := by
+  let before := FamilySquare.retarget (restrict_family epsilon s)
+    (comp_assoc s p s) (comp_unitL s)
+  let change := (FamilySquare.retarget epsilon (correction eta delta ▷ p) (id₂ (id₁ C))).restrict s
+  let after := FamilySquare.retarget (restrict_family (counit eta delta epsilon) s)
+    (comp_assoc s p s) (comp_unitL s)
+  let result := FamilySquare.compose after (FamilySquare.compose change before.inverse)
+  refine result.adjust ?_ ?_
+  · change comp_assoc s p s ∙ (((correction eta delta ▷ p) ▷ s) ∙ (comp_assoc s p s) ⁻¹) =₂ _
+    calc
+      _ =₂ (comp_assoc s p s ∙ ((correction eta delta ▷ p) ▷ s)) ∙ (comp_assoc s p s) ⁻¹ := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((correction eta delta ▷ (p ◦ s)) ∙ comp_assoc s p s) ∙ (comp_assoc s p s) ⁻¹ := by
+        exact comp₂_cong (Single.preWhisker_comp (correction eta delta) p s) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  · change comp_unitL s ∙ ((id₂ (id₁ C) ▷ s) ∙ (comp_unitL s) ⁻¹) =₂ id₂ s
+    exact Single.comp₂_inverseR _ ∙ comp₂_cong (id₂ _)
+      (Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _))
+
+variable (identified : MorphismFamilyIdentification One (leftSecond s p epsilon) (identification_family delta))
+
+def normalizedSquare : FamilySquare (leftSecond s p (counit eta delta epsilon))
+    (identity_family s) ((leftUnit eta) ⁻¹) (id₂ s) := by
+  let original := FamilySquare.compose (IdentificationConversion.targetIdentitySquare delta)
+    (FamilySquare.ofIdentification identified)
+  let result := FamilySquare.compose original (leftSquare eta delta epsilon).inverse
+  refine result.adjust ?_ ?_
+  · change (delta ∙ id₂ _) ∙ (correction eta delta ▷ (p ◦ s)) ⁻¹ =₂ _
+    exact correctedIdentification eta delta ∙ comp₂_cong (Single.comp₂_unitR delta) (id₂ _)
+  · change (id₂ s ∙ id₂ s) ∙ (id₂ s) ⁻¹ =₂ id₂ s
+    exact Single.comp₂_inverseR _ ∙ comp₂_cong (Single.comp₂_unitL _) (id₂ _)
+
+def normalizedSecond : MorphismFamilyIdentification One
+    (leftSecond s p (counit eta delta epsilon)) (identification_family ((leftUnit eta) ⁻¹)) :=
+  familyTrans
+    (frameComparison _ ((Single.comp₂_unitL _) ⁻¹) ((Single.comp₂_unitL _) ⁻¹))
+    (IdentificationConversion.fromIdentitySquare (normalizedSquare eta delta epsilon identified))
+
+/-- The corrected counit satisfies the left triangle for the original unit.
+Its right triangle, equivalently its appropriate over-base square, is not
+asserted by this construction. -/
+def leftTriangle : TrianglePresentation (leftFirst s p (identification_family eta))
+    (leftSecond s p (counit eta delta epsilon)) (identity_family s) :=
+  (IdentificationConversion.invertible (leftUnit eta)).sourceTriangle.changeEdges
+    (familyInverse (IdentificationData.leftUnitImage eta))
+    (familyInverse (normalizedSecond eta delta epsilon identified))
+    (SCT.Morphism.Family.Calculation.refl _)
+
+end SCT.Adjunction.SectionCounitCorrection
+
+namespace SCT.Adjunction.SectionCounitCorrection.Base
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Adjunction SCT.Isomorphism SCT.Triangle SCT.Triangle.Segal
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.FunctorCoherence SCT.Ident.Triangle SCT.Equivalence.Triangles
+open SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D : CAT Γ} {s : MAP D C} {p : MAP C D}
+
+def reassociation : p ◦ (s ◦ (p ◦ s)) =₁ (p ◦ (s ◦ p)) ◦ s :=
+  (comp_assoc s (s ◦ p) p) ⁻¹ ∙ (p ◁ comp_assoc s p s) ⁻¹
+
+def reassociationImage : reassociation (s := s) (p := p) ∙ comp_assoc (p ◦ s) s p =₂
+    insertionFrame (l := s) (r := p) := by
+  apply cancel_left (comp_assoc s (s ◦ p) p)
+  apply cancel_left (p ◁ comp_assoc s p s)
+  calc
+    _ =₂ (p ◁ comp_assoc s p s) ∙ ((p ◁ comp_assoc s p s) ⁻¹ ∙ comp_assoc (p ◦ s) s p) := by
+      exact comp₂_cong (id₂ _) (comp_inv_left _ _ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _))
+    _ =₂ comp_assoc (p ◦ s) s p := by exact comp_inv_left _ _
+    _ =₂ (comp_assoc (p ◦ s) s p ∙ comp_assoc s p (p ◦ s)) ∙ (comp_assoc s p (p ◦ s)) ⁻¹ := by
+      exact (comp_inv_right _ _) ⁻¹
+    _ =₂ ((p ◁ comp_assoc s p s) ∙ (comp_assoc s (s ◦ p) p ∙ (comp_assoc p s p ▷ s))) ∙
+        (comp_assoc s p (p ◦ s)) ⁻¹ := by
+      exact comp₂_cong (Whiskered.pentagon_regrouped s p s p) (id₂ _)
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+
+variable (eta : id₁ D =₁ p ◦ s)
+
+def insertionImage : (rightUnit eta ▷ s) =₂ reassociation ∙ (p ◁ leftUnit eta) := by
+  calc
+    _ =₂ insertionFrame ∙ ((eta ▷ (p ◦ s)) ∙ (comp_unitL (p ◦ s)) ⁻¹) := by exact rightInsertion eta
+    _ =₂ insertionFrame ∙ (((p ◦ s) ◁ eta) ∙ (comp_unitR (p ◦ s)) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (unitSelfInterchange eta)
+    _ =₂ (reassociation ∙ comp_assoc (p ◦ s) s p) ∙
+        (((p ◦ s) ◁ eta) ∙ (comp_unitR (p ◦ s)) ⁻¹) := by
+      exact comp₂_cong (reassociationImage ⁻¹) (id₂ _)
+    _ =₂ reassociation ∙ (comp_assoc (p ◦ s) s p ∙
+        (((p ◦ s) ◁ eta) ∙ (comp_unitR (p ◦ s)) ⁻¹)) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((leftInsertion eta) ⁻¹)
+
+def inverseInsertion : ((rightUnit eta) ⁻¹ ▷ s) ∙ reassociation =₂ (p ◁ leftUnit eta) ⁻¹ := by
+  calc
+    _ =₂ (rightUnit eta ▷ s) ⁻¹ ∙ reassociation := by exact comp₂_cong (preWhisker_inverse _ _) (id₂ _)
+    _ =₂ (reassociation ∙ (p ◁ leftUnit eta)) ⁻¹ ∙ reassociation := by
+      exact comp₂_cong (inv₂ ◁ insertionImage eta) (id₂ _)
+    _ =₂ ((p ◁ leftUnit eta) ⁻¹ ∙ reassociation ⁻¹) ∙ reassociation := by
+      exact comp₂_cong (inverse_composite _ _) (id₂ _)
+    _ =₂ _ := by exact inv_comp_right _ _
+
+variable (epsilon : MorphismFamily (s ◦ p) (id₁ C))
+
+def contractionSquare : FamilySquare (Postcomposition.map p (leftSecond s p epsilon))
+    (restrict_family (rightSecond s p epsilon) s) reassociation (id₂ (p ◦ s)) := by
+  let first := (FamilySquare.retarget (restrict_family epsilon s) (comp_assoc s p s) (comp_unitL s)).postcompose p
+  let middle := FamilySquare.postRestriction p epsilon s
+  let last := (FamilySquare.retarget (Postcomposition.map p epsilon) (id₂ _) (comp_unitR p)).restrict s
+  let result := FamilySquare.compose last (FamilySquare.compose middle.inverse first.inverse)
+  refine result.adjust ?_ ?_
+  · change (id₂ (p ◦ (s ◦ p)) ▷ s) ∙ ((comp_assoc s (s ◦ p) p) ⁻¹ ∙ (p ◁ comp_assoc s p s) ⁻¹) =₂ reassociation
+    unfold reassociation
+    exact Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)
+  · change (comp_unitR p ▷ s) ∙ ((comp_assoc s (id₁ C) p) ⁻¹ ∙ (p ◁ comp_unitL s) ⁻¹) =₂ id₂ (p ◦ s)
+    calc
+      _ =₂ ((p ◁ comp_unitL s) ∙ comp_assoc s (id₁ C) p) ∙
+          ((comp_assoc s (id₁ C) p) ⁻¹ ∙ (p ◁ comp_unitL s) ⁻¹) := by
+        exact comp₂_cong (Whiskered.triangle s p) (id₂ _)
+      _ =₂ (p ◁ comp_unitL s) ∙ (p ◁ comp_unitL s) ⁻¹ := by
+        exact comp₂_cong (id₂ _) (comp_inv_left _ _) ∙ comp₂_assoc _ _ _
+      _ =₂ _ := by exact Single.comp₂_inverseR _
+
+variable (normal : MorphismFamilyIdentification One (rightSecond s p epsilon)
+  (identification_family ((rightUnit eta) ⁻¹)))
+
+def projectedNormalization : MorphismFamilyIdentification One
+    (Postcomposition.map p (leftSecond s p epsilon)) (identification_family ((p ◁ leftUnit eta) ⁻¹)) := by
+  let restricted := familyTrans (restrict_family_comparison s normal)
+    (IdentificationConversion.restriction ((rightUnit eta) ⁻¹) s)
+  let compared := FamilySquare.compose (FamilySquare.ofIdentification restricted) (contractionSquare epsilon)
+  let result := FamilySquare.compose (IdentificationConversion.targetIdentitySquare ((rightUnit eta) ⁻¹ ▷ s)) compared
+  have source : (((rightUnit eta) ⁻¹ ▷ s) ∙ (id₂ _ ∙ reassociation)) =₂ (p ◁ leftUnit eta) ⁻¹ :=
+    inverseInsertion eta ∙ comp₂_cong (id₂ _) (Single.comp₂_unitL _)
+  have target : (id₂ (p ◦ s)) ∙ ((id₂ (p ◦ s)) ∙ (id₂ (p ◦ s))) =₂ id₂ (p ◦ s) :=
+    Single.comp₂_unitL _ ∙ Single.comp₂_unitL _
+  exact familyTrans
+    (frameComparison _ ((Single.comp₂_unitL _) ⁻¹) ((Single.comp₂_unitL _) ⁻¹))
+    (IdentificationConversion.fromIdentitySquare (result.adjust source target))
+
+variable (delta : s ◦ (p ◦ s) =₁ s)
+  (identified : MorphismFamilyIdentification One (leftSecond s p epsilon) (identification_family delta))
+  (embedding : SCT.Embedding.IsEmbedding (identityArrow (C := D)))
+
+def projectedIdentification : p ◁ delta =₂ (p ◁ leftUnit eta) ⁻¹ :=
+  SCT.Isomorphism.IdentificationReflection.reflect embedding
+    (familyTrans (familyInverse (familyTrans (Postcomposition.comparison p identified)
+      (IdentificationConversion.postcomposition p delta))) (projectedNormalization eta epsilon normal))
+
+def correctionImage : p ◁ SectionCounitCorrection.correction eta delta =₂ id₂ (p ◦ s) := by
+  calc
+    _ =₂ (p ◁ delta) ∙ (p ◁ leftUnit eta) := by exact postWhisker_comp₂ p _ _
+    _ =₂ (p ◁ leftUnit eta) ⁻¹ ∙ (p ◁ leftUnit eta) := by
+      exact comp₂_cong (projectedIdentification eta epsilon normal delta identified embedding) (id₂ _)
+    _ =₂ _ := by exact Single.comp₂_inverseL _
+
+def restrictedCorrectionImage : p ◁ (SectionCounitCorrection.correction eta delta ▷ p) =₂ id₂ (p ◦ (s ◦ p)) := by
+  apply cancel_right (comp_assoc p s p)
+  calc
+    _ =₂ comp_assoc p s p ∙ ((p ◁ SectionCounitCorrection.correction eta delta) ▷ p) := by
+      exact (Single.whisker_assoc (SectionCounitCorrection.correction eta delta) p p) ⁻¹
+    _ =₂ comp_assoc p s p ∙ ((id₂ (p ◦ s)) ▷ p) := by
+      exact comp₂_cong (id₂ _) (preWhisker p ◁ correctionImage eta epsilon normal delta identified embedding)
+    _ =₂ comp_assoc p s p := by
+      exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (preWhisker_id₂ _ _)
+    _ =₂ _ := by exact (Single.comp₂_unitL _) ⁻¹
+
+def rightComparison : MorphismFamilyIdentification One (rightSecond s p epsilon)
+    (rightSecond s p (SectionCounitCorrection.counit eta delta epsilon)) := by
+  let square := (FamilySquare.retarget epsilon (SectionCounitCorrection.correction eta delta ▷ p) (id₂ (id₁ C))).postcompose p
+  let changed := square.adjust (restrictedCorrectionImage eta epsilon normal delta identified embedding)
+    (postWhisker_id₂ p (id₁ C))
+  let comparison := familyTrans
+    (frameComparison _ ((Single.comp₂_unitL _) ⁻¹) ((Single.comp₂_unitL _) ⁻¹)) changed.comparison
+  exact retarget_family_comparison (id₂ _) (comp_unitR p) comparison
+
+def rightTriangle : TrianglePresentation (rightFirst s p (identification_family eta))
+    (rightSecond s p (SectionCounitCorrection.counit eta delta epsilon)) (identity_family p) :=
+  (IdentificationConversion.invertible (rightUnit eta)).sourceTriangle.changeEdges
+    (familyInverse (IdentificationData.rightUnitImage eta))
+    (familyTrans (familyInverse normal) (rightComparison eta epsilon normal delta identified embedding))
+    (SCT.Morphism.Family.Calculation.refl _)
+
+/-- Both triangles use one corrected counit and the original unit. -/
+def adjunction : Data s p where
+  unit := identification_family eta
+  counit := SectionCounitCorrection.counit eta delta epsilon
+  leftTriangle := SectionCounitCorrection.leftTriangle eta delta epsilon identified
+  rightTriangle := rightTriangle eta epsilon normal delta identified embedding
+
+end SCT.Adjunction.SectionCounitCorrection.Base

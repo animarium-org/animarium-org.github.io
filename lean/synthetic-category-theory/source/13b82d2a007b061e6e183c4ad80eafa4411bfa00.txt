@@ -1,0 +1,951 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Terminal
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Whiskering
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.IdentificationSquares
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.ProductConstructions
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctor
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Squares
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Inverses
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.FunctorCoherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Triangles
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.UniversalProperty
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctorCoherence
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.Pairing
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairingRestriction
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.EndpointTransport
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.TriangleCoherence
+/-! # Products with a fixed first factor
+
+For a fixed category `P`, the functors `id × f : P × A → P × B` form a functor
+of `A`: the file proves its composition law, associativity, its action on
+commutative squares and their pasting, and naturality. It also proves the
+interchange `(id × f)(h × id) = (h × id)(id × f)` with a change of parameter
+`h : P → Q`, together with its compatibility with composition in `f` and in `h`.
+
+Manuscript: Section 1.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Product.ProductRestriction
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+open SCT.Ident.Specialization
+open SCT.Ident.Whiskering
+open SCT.Ident.Square
+open SCT.Product.Constructions
+open SCT.Product.ProductFunctor
+open SCT.Over.Square
+open SCT.Ident.Inverses
+open SCT.Ident.FunctorCoherence
+open SCT.Ident.Triangle
+open SCT.Product.UniversalProperty
+open SCT.Product.ProductFunctorCoherence
+open SCT.Product.Pairing
+open SCT.Product.PairingRestriction
+open SCT.Ident.EndpointTransport
+open SCT.Ident.Triangle.Coherence
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+variable {Γ : Context}
+
+/-- The functor `id × f : P × A → P × B`, for a fixed first factor `P`. -/
+def product_restriction {P A B : CAT Γ} (f : MAP A B) :
+    MAP (P ×ₛ A) (P ×ₛ B) :=
+  productMap (SCT.id₁ P) f
+
+/-- `(id × g)(id × f) = id × (g f)`. -/
+def restriction_compositor {P A B C : CAT Γ} (f : MAP A B) (g : MAP B C) :
+    (product_restriction (P := P) g ◦ product_restriction f) =₁ product_restriction (g ◦ f) :=
+  productMap_cong (comp_unitL (SCT.id₁ P)) (id₂ (g ◦ f)) ∙
+  productMap_comp (SCT.id₁ P) (SCT.id₁ P) f g
+
+/-- A commutative square of functors gives the square of their products with `id_P`. -/
+def product_square {P A B C D : CAT Γ} {l : MAP A C} {r : MAP B D} (s : Square l r) :
+    Square (A := P ×ₛ A) (B := P ×ₛ C) (A' := P ×ₛ B) (B' := P ×ₛ D) (product_restriction (P := P) l) (product_restriction (P := P) r) :=
+  { source_map := product_restriction (Square.source_map s)
+  , target_map := product_restriction (Square.target_map s)
+  , cell := (restriction_compositor l (Square.target_map s)) ⁻¹ ∙
+      (productMap_cong (id₂ (SCT.id₁ P)) (Square.cell s) ∙
+        restriction_compositor (Square.source_map s) r) }
+namespace ProductRestrictionCalculation
+variable {Γ : Context}
+namespace FixedFirst
+variable {P : CAT Γ}
+
+private def J {A B : CAT Γ} (f : MAP A B) :
+    MAP (P ×ₛ A) (P ×ₛ B) :=
+  product_restriction (P := P) f
+
+private def chosen_compositor {A B C : CAT Γ} (f : MAP A B) (g : MAP B C) :
+    ((J (P := P)) g ◦ (J (P := P)) f) =₁ (J (P := P)) (g ◦ f) :=
+  restriction_compositor (P := P) f g
+
+private def q {A : CAT Γ} :
+    MAP (P ×ₛ A) P :=
+  SCT.id₁ P ◦ pr₁
+
+private def b₁ {A B : CAT Γ} (f : MAP A B) :
+    (pr₁ ◦ (J (P := P)) f) =₁ (q (P := P)) :=
+  pair_β₁ (SCT.id₁ P ◦ pr₁) (f ◦ pr₂)
+
+private def b₂ {A B : CAT Γ} (f : MAP A B) :
+    (pr₂ ◦ (J (P := P)) f) =₁ (f ◦ pr₂) :=
+  pair_β₂ (SCT.id₁ P ◦ pr₁) (f ◦ pr₂)
+
+private def N {A B : CAT Γ} (f : MAP A B) :
+    ((q (P := P)) ◦ (J (P := P)) f) =₁ (q (P := P)) :=
+  (b₁ (P := P)) f ∙ (comp_unitL pr₁ ▷ (J (P := P)) f)
+
+private def D {A B C : CAT Γ} (f : MAP A B) (g : MAP B C) :
+    ((g ◦ pr₂) ◦ (J (P := P)) f) =₁ ((g ◦ f) ◦ pr₂) :=
+  post_square_cell g pr₂ f pr₂ ((J (P := P)) f) ((b₂ (P := P)) f)
+namespace Images
+variable {A B C : CAT Γ} {f : MAP A B} {g : MAP B C}
+private def first := (post_square_cell (SCT.id₁ P) pr₁ (SCT.id₁ P) pr₁ ((J (P := P)) f) ((b₁ (P := P)) f))
+private def second := ((D (P := P)) f g )
+
+private def first_image  :
+    SquareCell₂ (pr₁ ◁ (chosen_compositor (P := P)) f g) ((N (P := P)) f) (restrict_triangle pr₁ ((J (P := P)) g) ((b₁ (P := P)) g) ((J (P := P)) f)) ((b₁ (P := P)) (g ◦ f)) :=
+  replace_edges₂ (id₂ _)
+  (post_square_cell_id pr₁ (SCT.id₁ P) pr₁ ((J (P := P)) f) ((b₁ (P := P)) f))
+  (lies_over_comp pr₁
+    (pair_evaluation_over₁_One (SCT.id₁ P ◦ pr₁) (g ◦ pr₂) ((J (P := P)) f) (first (P := P) (f := f)) (second (P := P) (f := f) (g := g)))
+    (unconst_sides₂
+      (productMap_cong_triangle₁ (comp_unitL (SCT.id₁ P)) (id₂ (g ◦ f)))))
+
+private def second_image  :
+    SquareCell₂ (pr₂ ◁ (chosen_compositor (P := P)) f g) ((D (P := P)) f g) (restrict_triangle pr₂ ((J (P := P)) g) ((b₂ (P := P)) g) ((J (P := P)) f)) ((b₂ (P := P)) (g ◦ f)) :=
+  replace_edges₂ (id₂ _)
+  (Single.comp₂_unitL (second (P := P) (f := f) (g := g)) ∙
+    comp₂_cong (preWhisker_id₂ (g ◦ f) pr₂) (id₂ (second (P := P) (f := f) (g := g))))
+  (lies_over_comp pr₂
+    (pair_evaluation_over₂_One (SCT.id₁ P ◦ pr₁) (g ◦ pr₂) ((J (P := P)) f) (first (P := P) (f := f)) (second (P := P) (f := f) (g := g)))
+    (unconst_sides₂
+      (productMap_cong_triangle₂ (comp_unitL (SCT.id₁ P)) (id₂ (g ◦ f)))))
+end Images
+namespace Associativity
+variable {A B C E : CAT Γ} {f : MAP A B} {g : MAP B C} {h : MAP C E}
+private def Jf := ((J (P := P)) f)
+private def Jg := ((J (P := P)) g)
+private def Jh := ((J (P := P)) h)
+private def Jgf := ((J (P := P)) (g ◦ f))
+private def κfg := ((chosen_compositor (P := P)) f g )
+
+private def L  :
+    (((Jh (P := P) (h := h)) ◦ (Jg (P := P) (g := g))) ◦ (Jf (P := P) (f := f))) =₁ (J (P := P)) (h ◦ (g ◦ f)) :=
+  (chosen_compositor (P := P)) (g ◦ f) h ∙ (((Jh (P := P) (h := h)) ◁ (κfg (P := P) (f := f) (g := g))) ∙ comp_assoc (Jf (P := P) (f := f)) (Jg (P := P) (g := g)) (Jh (P := P) (h := h)))
+
+private def R  :
+    (((Jh (P := P) (h := h)) ◦ (Jg (P := P) (g := g))) ◦ (Jf (P := P) (f := f))) =₁ (J (P := P)) (h ◦ (g ◦ f)) :=
+  productMap_cong (id₂ (SCT.id₁ P)) (comp_assoc f g h) ∙
+  ((chosen_compositor (P := P)) f (h ◦ g) ∙ ((chosen_compositor (P := P)) g h ▷ (Jf (P := P) (f := f))))
+
+private def fixed_coordinate  :
+    ((N (P := P)) (g ◦ f) ∙ (((q (P := P)) ◁ (κfg (P := P) (f := f) (g := g))) ∙ comp_assoc (Jf (P := P) (f := f)) (Jg (P := P) (g := g)) (q (P := P)))) =₂ ((id₂ (SCT.id₁ P) ▷ pr₁) ∙ ((N (P := P)) f ∙ ((N (P := P)) g ▷ (Jf (P := P) (f := f))))) :=
+  let v := comp_unitL pr₁
+  let bst := (b₁ (P := P)) (g ◦ f)
+  let b := (b₁ (P := P)) g
+  let Aq := comp_assoc (Jf (P := P) (f := f)) (Jg (P := P) (g := g)) (q (P := P))
+  let Aπ := comp_assoc (Jf (P := P) (f := f)) (Jg (P := P) (g := g)) pr₁
+  let vv := (v ▷ (Jg (P := P) (g := g))) ▷ (Jf (P := P) (f := f))
+  let sourceFrame := v ▷ ((Jg (P := P) (g := g)) ◦ (Jf (P := P) (f := f)))
+  let leftStart :=
+        (comp₂_assoc bst (pr₁ ◁ (κfg (P := P) (f := f) (g := g))) (sourceFrame ∙ Aq)) ⁻¹ ∙
+        (comp₂_cong (id₂ bst)
+          (comp₂_assoc (pr₁ ◁ (κfg (P := P) (f := f) (g := g))) sourceFrame Aq ∙
+            (comp₂_cong (interchange v (κfg (P := P) (f := f) (g := g))) (id₂ Aq) ∙
+              (comp₂_assoc (v ▷ (Jgf (P := P) (f := f) (g := g))) ((q (P := P)) ◁ (κfg (P := P) (f := f) (g := g))) Aq) ⁻¹)) ∙
+          comp₂_assoc bst (v ▷ (Jgf (P := P) (f := f) (g := g))) (((q (P := P)) ◁ (κfg (P := P) (f := f) (g := g))) ∙ Aq))
+  let middle := comp₂_cong ((Images.first_image (P := P) (f := f) (g := g)))
+        ((Single.preWhisker_comp v (Jg (P := P) (g := g)) (Jf (P := P) (f := f))) ⁻¹)
+  let cancellation := comp₂_cong (id₂ ((N (P := P)) f))
+        (comp₂_cong (id₂ (b ▷ (Jf (P := P) (f := f)))) (inv_comp_left Aπ vv) ∙
+          comp₂_assoc (b ▷ (Jf (P := P) (f := f))) (Aπ ⁻¹) (Aπ ∙ vv)) ∙
+        comp₂_assoc ((N (P := P)) f) ((b ▷ (Jf (P := P) (f := f))) ∙ Aπ ⁻¹) (Aπ ∙ vv)
+  let finish := comp₂_cong (id₂ ((N (P := P)) f))
+        ((preWhisker_comp₂ b (v ▷ (Jg (P := P) (g := g))) (Jf (P := P) (f := f))) ⁻¹)
+  let insertIdentity :=
+        (Single.comp₂_unitL ((N (P := P)) f ∙ ((N (P := P)) g ▷ (Jf (P := P) (f := f)))) ∙
+          comp₂_cong (preWhisker_id₂ (SCT.id₁ P) pr₁) (id₂ ((N (P := P)) f ∙ ((N (P := P)) g ▷ (Jf (P := P) (f := f)))))) ⁻¹
+  insertIdentity ∙ (finish ∙ (cancellation ∙ (middle ∙ leftStart)))
+
+private def varying_coordinate  :
+    ((D (P := P)) (g ◦ f) h ∙ (((h ◦ pr₂) ◁ (κfg (P := P) (f := f) (g := g))) ∙ comp_assoc (Jf (P := P) (f := f)) (Jg (P := P) (g := g)) (h ◦ pr₂))) =₂ ((comp_assoc f g h ▷ pr₂) ∙ ((D (P := P)) f (h ◦ g) ∙ ((D (P := P)) g h ▷ (Jf (P := P) (f := f))))) :=
+  let outside := (comp_assoc pr₂ (g ◦ f) h) ⁻¹
+  let leftImage := h ◁ (b₂ (P := P)) (g ◦ f)
+  let inputA := comp_assoc (Jgf (P := P) (f := f) (g := g)) pr₂ h
+  let change := (h ◦ pr₂) ◁ (κfg (P := P) (f := f) (g := g))
+  let sourceA := comp_assoc (Jf (P := P) (f := f)) (Jg (P := P) (g := g)) (h ◦ pr₂)
+  let normalizeShort := comp₂_cong (id₂ outside)
+        (post_triangle_change h pr₂ (Jg (P := P) (g := g)) (Jf (P := P) (f := f)) (Jgf (P := P) (f := f) (g := g)) (κfg (P := P) (f := f) (g := g))
+          ((b₂ (P := P)) g) ((b₂ (P := P)) (g ◦ f)) ((D (P := P)) f g) ((Images.second_image (P := P) (f := f) (g := g)))) ∙
+        comp₂_assoc outside (leftImage ∙ inputA) (change ∙ sourceA)
+  let η := comp_assoc f g h ▷ pr₂
+  let sourceCorner := comp_assoc pr₂ g h
+  let imageBefore := (h ◁ (b₂ (P := P)) g) ∙ comp_assoc (Jg (P := P) (g := g)) pr₂ h
+  let nextCoordinate := post_square_cell h pr₂ (g ◦ f) (g ◦ pr₂) (Jf (P := P) (f := f)) ((D (P := P)) f g)
+  let outerSquare := (post_square_cell_comp pr₂ f pr₂ (Jf (P := P) (f := f)) ((b₂ (P := P)) f) g h) ⁻¹
+  let simplifyCorner := (preWhisker (Jf (P := P) (f := f)) ◁ comp_inv_left sourceCorner imageBefore) ∙
+        (preWhisker_comp₂ sourceCorner ((D (P := P)) g h) (Jf (P := P) (f := f))) ⁻¹
+  let normalizeLong := comp₂_cong (id₂ outside)
+        (comp₂_assoc (h ◁ (D (P := P)) f g) (comp_assoc (Jf (P := P) (f := f)) (g ◦ pr₂) h) (imageBefore ▷ (Jf (P := P) (f := f)))) ∙
+        (comp₂_assoc outside
+          ((h ◁ (D (P := P)) f g) ∙ comp_assoc (Jf (P := P) (f := f)) (g ◦ pr₂) h) (imageBefore ▷ (Jf (P := P) (f := f))) ∙
+        (comp₂_cong (id₂ nextCoordinate) simplifyCorner ∙
+        (comp₂_assoc nextCoordinate (sourceCorner ▷ (Jf (P := P) (f := f))) ((D (P := P)) g h ▷ (Jf (P := P) (f := f))) ∙
+        (comp₂_cong outerSquare (id₂ ((D (P := P)) g h ▷ (Jf (P := P) (f := f)))) ∙
+          (comp₂_assoc η ((D (P := P)) f (h ◦ g)) ((D (P := P)) g h ▷ (Jf (P := P) (f := f)))) ⁻¹))))
+  normalizeLong ⁻¹ ∙ normalizeShort
+private def short₁ := (lies_over_comp pr₁ (lies_over_comp pr₁ (restrict_triangle_assoc pr₁ (Jh (P := P) (h := h)) ((b₁ (P := P)) h) (Jg (P := P) (g := g)) (Jf (P := P) (f := f))) (Single.restrict_change_square pr₁ (Jh (P := P) (h := h)) (q (P := P)) ((b₁ (P := P)) h) (κfg (P := P) (f := f) (g := g)))) ((Images.first_image (P := P) (f := (g ◦ f)) (g := h))) )
+private def short₂ := (lies_over_comp pr₂ (lies_over_comp pr₂ (restrict_triangle_assoc pr₂ (Jh (P := P) (h := h)) ((b₂ (P := P)) h) (Jg (P := P) (g := g)) (Jf (P := P) (f := f))) (Single.restrict_change_square pr₂ (Jh (P := P) (h := h)) (h ◦ pr₂) ((b₂ (P := P)) h) (κfg (P := P) (f := f) (g := g)))) ((Images.second_image (P := P) (f := (g ◦ f)) (g := h))) )
+private def long₁ := (lies_over_comp pr₁ (lies_over_comp pr₁ (Single.restrict_square pr₁ ((chosen_compositor (P := P)) g h) ((N (P := P)) g) (restrict_triangle pr₁ (Jh (P := P) (h := h)) ((b₁ (P := P)) h) (Jg (P := P) (g := g))) ((b₁ (P := P)) (h ◦ g)) (Jf (P := P) (f := f)) ((Images.first_image (P := P) (f := g) (g := h)))) ((Images.first_image (P := P) (f := f) (g := (h ◦ g))))) (unconst_sides₂ (productMap_cong_triangle₁ (id₂ (SCT.id₁ P)) (comp_assoc f g h))) )
+private def long₂ := (lies_over_comp pr₂ (lies_over_comp pr₂ (Single.restrict_square pr₂ ((chosen_compositor (P := P)) g h) ((D (P := P)) g h) (restrict_triangle pr₂ (Jh (P := P) (h := h)) ((b₂ (P := P)) h) (Jg (P := P) (g := g))) ((b₂ (P := P)) (h ◦ g)) (Jf (P := P) (f := f)) ((Images.second_image (P := P) (f := g) (g := h)))) ((Images.second_image (P := P) (f := f) (g := (h ◦ g))))) (unconst_sides₂ (productMap_cong_triangle₂ (id₂ (SCT.id₁ P)) (comp_assoc f g h))) )
+
+private def compatibility  :
+    (L (P := P) (f := f) (g := g) (h := h)) =₂ (R (P := P) (f := f) (g := g) (h := h)) :=
+  pair₂_unique (short₁ (P := P) (f := f) (g := g) (h := h)) (short₂ (P := P) (f := f) (g := g) (h := h))
+  (replace_edges₂ (id₂ _) ((fixed_coordinate (P := P) (f := f) (g := g)) ⁻¹) (long₁ (P := P) (f := f) (g := g) (h := h)))
+  (replace_edges₂ (id₂ _) ((varying_coordinate (P := P) (f := f) (g := g) (h := h)) ⁻¹) (long₂ (P := P) (f := f) (g := g) (h := h)))
+end Associativity
+end FixedFirst
+end ProductRestrictionCalculation
+variable {Γ : Context}
+
+/-- The composition law of `id × −` is associative. -/
+def restriction_associativity {P A B C D : CAT Γ} (f : MAP A B) (g : MAP B C) (h : MAP C D) :
+    (restriction_compositor (P := P) (g ◦ f) h ∙ ((product_restriction h ◁ restriction_compositor f g) ∙ comp_assoc (product_restriction f) (product_restriction g) (product_restriction h))) =₂ (productMap_cong (id₂ (SCT.id₁ P)) (comp_assoc f g h) ∙ (restriction_compositor f (h ◦ g) ∙ (restriction_compositor g h ▷ product_restriction f))) :=
+  ProductRestrictionCalculation.FixedFirst.Associativity.compatibility (P := P) (f := f) (g := g) (h := h)
+variable {Γ : Context}
+namespace ParameterSeparation
+variable {P Q A B : CAT Γ} {h : MAP P Q} {f : MAP A B}
+
+/-- The parameter change `h × id : P × A → Q × A`. -/
+def RA  :
+    MAP (P ×ₛ A) (Q ×ₛ A) :=
+  productMap h (SCT.id₁ A)
+
+/-- The parameter change `h × id : P × B → Q × B`. -/
+def RB  :
+    MAP (P ×ₛ B) (Q ×ₛ B) :=
+  productMap h (SCT.id₁ B)
+
+/-- The functor `id × f : P × A → P × B`. -/
+def JP  :
+    MAP (P ×ₛ A) (P ×ₛ B) :=
+  product_restriction f
+
+/-- The functor `id × f : Q × A → Q × B`. -/
+def JQ  :
+    MAP (Q ×ₛ A) (Q ×ₛ B) :=
+  product_restriction f
+
+/-- The interchange `(id × f)(h × id) = (h × id)(id × f)`. -/
+def separate  :
+    ((JQ (Q := Q) (A := A) (B := B) (f := f)) ◦ (RA (P := P) (Q := Q) (A := A) (h := h))) =₁ ((RB (P := P) (Q := Q) (B := B) (h := h)) ◦ (JP (P := P) (A := A) (B := B) (f := f))) :=
+  productMap_separate h f
+private def front₁ := (post_square_cell (SCT.id₁ Q) pr₁ h pr₁ (RA (P := P) (Q := Q) (A := A) (h := h)) (pair_β₁ (h ◦ pr₁) (SCT.id₁ A ◦ pr₂)))
+private def front₂ := (post_square_cell f pr₂ (SCT.id₁ A) pr₂ (RA (P := P) (Q := Q) (A := A) (h := h)) (pair_β₂ (h ◦ pr₁) (SCT.id₁ A ◦ pr₂)))
+private def back₁ := (post_square_cell h pr₁ (SCT.id₁ P) pr₁ (JP (P := P) (A := A) (B := B) (f := f)) (pair_β₁ (SCT.id₁ P ◦ pr₁) (f ◦ pr₂)))
+private def back₂ := (post_square_cell (SCT.id₁ B) pr₂ f pr₂ (JP (P := P) (A := A) (B := B) (f := f)) (pair_β₂ (SCT.id₁ P ◦ pr₁) (f ◦ pr₂)))
+private def front_normal := (productMap_cong (comp_unitL h) (comp_unitR f))
+private def back_normal := (productMap_cong (comp_unitR h) (comp_unitL f))
+private def front_comp := (productMap_comp h (SCT.id₁ Q) (SCT.id₁ A) f)
+private def back_comp := (productMap_comp (SCT.id₁ P) h f (SCT.id₁ B) )
+
+/-- `(id × f)(h × id) = h × f`, by the composition law and unitors. -/
+def front  :
+    ((JQ (Q := Q) (A := A) (B := B) (f := f)) ◦ (RA (P := P) (Q := Q) (A := A) (h := h))) =₁ productMap h f :=
+  (front_normal (h := h) (f := f)) ∙ (front_comp (Q := Q) (A := A) (h := h) (f := f))
+
+/-- `(h × id)(id × f) = h × f`, by the composition law and unitors. -/
+def back  :
+    ((RB (P := P) (Q := Q) (B := B) (h := h)) ◦ (JP (P := P) (A := A) (B := B) (f := f))) =₁ productMap h f :=
+  (back_normal (h := h) (f := f)) ∙ (back_comp (P := P) (B := B) (h := h) (f := f))
+
+/-- The first projection of `(id × f)(h × id)`. -/
+def first_before  :
+    (pr₁ ◦ ((JQ (Q := Q) (A := A) (B := B) (f := f)) ◦ (RA (P := P) (Q := Q) (A := A) (h := h)))) =₁ ((SCT.id₁ Q ◦ pr₁) ◦ (RA (P := P) (Q := Q) (A := A) (h := h))) :=
+  restrict_triangle pr₁ (JQ (Q := Q) (A := A) (B := B) (f := f)) (pair_β₁ (SCT.id₁ Q ◦ pr₁) (f ◦ pr₂)) (RA (P := P) (Q := Q) (A := A) (h := h))
+
+/-- The first projection of `(h × id)(id × f)`. -/
+def first_after  :
+    (pr₁ ◦ ((RB (P := P) (Q := Q) (B := B) (h := h)) ◦ (JP (P := P) (A := A) (B := B) (f := f)))) =₁ ((h ◦ pr₁) ◦ (JP (P := P) (A := A) (B := B) (f := f))) :=
+  restrict_triangle pr₁ (RB (P := P) (Q := Q) (B := B) (h := h)) (pair_β₁ (h ◦ pr₁) (SCT.id₁ B ◦ pr₂)) (JP (P := P) (A := A) (B := B) (f := f))
+
+/-- The second projection of `(id × f)(h × id)`. -/
+def second_before  :
+    (pr₂ ◦ ((JQ (Q := Q) (A := A) (B := B) (f := f)) ◦ (RA (P := P) (Q := Q) (A := A) (h := h)))) =₁ ((f ◦ pr₂) ◦ (RA (P := P) (Q := Q) (A := A) (h := h))) :=
+  restrict_triangle pr₂ (JQ (Q := Q) (A := A) (B := B) (f := f)) (pair_β₂ (SCT.id₁ Q ◦ pr₁) (f ◦ pr₂)) (RA (P := P) (Q := Q) (A := A) (h := h))
+
+/-- The second projection of `(h × id)(id × f)`. -/
+def second_after  :
+    (pr₂ ◦ ((RB (P := P) (Q := Q) (B := B) (h := h)) ◦ (JP (P := P) (A := A) (B := B) (f := f)))) =₁ ((SCT.id₁ B ◦ pr₂) ◦ (JP (P := P) (A := A) (B := B) (f := f))) :=
+  restrict_triangle pr₂ (RB (P := P) (Q := Q) (B := B) (h := h)) (pair_β₂ (h ◦ pr₁) (SCT.id₁ B ◦ pr₂)) (JP (P := P) (A := A) (B := B) (f := f))
+
+/-- The first coordinate of `front`: `(id pr₁)(h × id) = h pr₁`. -/
+def first_front  :
+    ((SCT.id₁ Q ◦ pr₁) ◦ (RA (P := P) (Q := Q) (A := A) (h := h))) =₁ (h ◦ pr₁) :=
+  (comp_unitL h ▷ pr₁) ∙ (front₁ (P := P) (Q := Q) (A := A) (h := h))
+
+/-- The first coordinate of `back`: `(h pr₁)(id × f) = h pr₁`. -/
+def first_back  :
+    ((h ◦ pr₁) ◦ (JP (P := P) (A := A) (B := B) (f := f))) =₁ (h ◦ pr₁) :=
+  (comp_unitR h ▷ pr₁) ∙ (back₁ (P := P) (A := A) (B := B) (h := h) (f := f))
+
+/-- The second coordinate of `front`: `(f pr₂)(h × id) = f pr₂`. -/
+def second_front  :
+    ((f ◦ pr₂) ◦ (RA (P := P) (Q := Q) (A := A) (h := h))) =₁ (f ◦ pr₂) :=
+  (comp_unitR f ▷ pr₂) ∙ (front₂ (P := P) (Q := Q) (A := A) (h := h) (f := f))
+
+/-- The second coordinate of `back`: `(id pr₂)(id × f) = f pr₂`. -/
+def second_back  :
+    ((SCT.id₁ B ◦ pr₂) ◦ (JP (P := P) (A := A) (B := B) (f := f))) =₁ (f ◦ pr₂) :=
+  (comp_unitL f ▷ pr₂) ∙ (back₂ (P := P) (A := A) (B := B) (f := f))
+
+private def front_image₁  :
+    SquareCell₂ (pr₁ ◁ (front (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f))) (first_front (P := P) (Q := Q) (A := A) (h := h)) (first_before (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) (pair_β₁ (h ◦ pr₁) (f ◦ pr₂)) :=
+  lies_over_comp pr₁
+  (pair_evaluation_over₁_One (SCT.id₁ Q ◦ pr₁) (f ◦ pr₂) (RA (P := P) (Q := Q) (A := A) (h := h)) (front₁ (P := P) (Q := Q) (A := A) (h := h)) (front₂ (P := P) (Q := Q) (A := A) (h := h) (f := f)))
+  (unconst_sides₂ (productMap_cong_triangle₁ (comp_unitL h) (comp_unitR f)))
+
+private def front_image₂  :
+    SquareCell₂ (pr₂ ◁ (front (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f))) (second_front (P := P) (Q := Q) (A := A) (h := h) (f := f)) (second_before (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) (pair_β₂ (h ◦ pr₁) (f ◦ pr₂)) :=
+  lies_over_comp pr₂
+  (pair_evaluation_over₂_One (SCT.id₁ Q ◦ pr₁) (f ◦ pr₂) (RA (P := P) (Q := Q) (A := A) (h := h)) (front₁ (P := P) (Q := Q) (A := A) (h := h)) (front₂ (P := P) (Q := Q) (A := A) (h := h) (f := f)))
+  (unconst_sides₂ (productMap_cong_triangle₂ (comp_unitL h) (comp_unitR f)))
+
+private def back_image₁  :
+    SquareCell₂ (pr₁ ◁ (back (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f))) (first_back (P := P) (A := A) (B := B) (h := h) (f := f)) (first_after (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) (pair_β₁ (h ◦ pr₁) (f ◦ pr₂)) :=
+  lies_over_comp pr₁
+  (pair_evaluation_over₁_One (h ◦ pr₁) (SCT.id₁ B ◦ pr₂) (JP (P := P) (A := A) (B := B) (f := f)) (back₁ (P := P) (A := A) (B := B) (h := h) (f := f)) (back₂ (P := P) (A := A) (B := B) (f := f)))
+  (unconst_sides₂ (productMap_cong_triangle₁ (comp_unitR h) (comp_unitL f)))
+
+private def back_image₂  :
+    SquareCell₂ (pr₂ ◁ (back (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f))) (second_back (P := P) (A := A) (B := B) (f := f)) (second_after (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) (pair_β₂ (h ◦ pr₁) (f ◦ pr₂)) :=
+  lies_over_comp pr₂
+  (pair_evaluation_over₂_One (h ◦ pr₁) (SCT.id₁ B ◦ pr₂) (JP (P := P) (A := A) (B := B) (f := f)) (back₁ (P := P) (A := A) (B := B) (h := h) (f := f)) (back₂ (P := P) (A := A) (B := B) (f := f)))
+  (unconst_sides₂ (productMap_cong_triangle₂ (comp_unitR h) (comp_unitL f)))
+
+/-- The interchange is `front` followed by the inverse of `back`. -/
+def separate_normal  :
+    (separate (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) =₂ ((back (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) ⁻¹ ∙ (front (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f))) :=
+  comp₂_cong ((inverse_composite (back_normal (h := h) (f := f)) (back_comp (P := P) (B := B) (h := h) (f := f))) ⁻¹) (id₂ (front (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f))) ∙
+  (comp₂_assoc ((back_comp (P := P) (B := B) (h := h) (f := f)) ⁻¹) ((back_normal (h := h) (f := f)) ⁻¹) (front (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f))) ⁻¹
+
+private def projected_normal {T : CAT Γ} (π : MAP (Q ×ₛ B) T) :
+    (π ◁ (separate (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f))) =₂ ((π ◁ (back (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f))) ⁻¹ ∙ (π ◁ (front (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)))) :=
+  comp₂_cong (postWhisker_inverse π (back (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f))) (id₂ (π ◁ (front (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)))) ∙
+  (postWhisker_comp₂ π ((back (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) ⁻¹) (front (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) ∙ (postWhisker π ◁ (separate_normal (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f))))
+
+/-- The first projection of the interchange is the composite of its first coordinates. -/
+def first_image  :
+    SquareCell₂ (pr₁ ◁ (separate (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f))) ((first_back (P := P) (A := A) (B := B) (h := h) (f := f)) ⁻¹ ∙ (first_front (P := P) (Q := Q) (A := A) (h := h))) (first_before (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) (first_after (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) :=
+  replace_edges₂ (((projected_normal (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) pr₁) ⁻¹) (id₂ ((first_back (P := P) (A := A) (B := B) (h := h) (f := f)) ⁻¹ ∙ (first_front (P := P) (Q := Q) (A := A) (h := h))))
+  (inv_comp_square₂ (front_image₁ (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) (back_image₁ (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)))
+
+/-- The second projection of the interchange is the composite of its second coordinates. -/
+def second_image  :
+    SquareCell₂ (pr₂ ◁ (separate (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f))) ((second_back (P := P) (A := A) (B := B) (f := f)) ⁻¹ ∙ (second_front (P := P) (Q := Q) (A := A) (h := h) (f := f))) (second_before (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) (second_after (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) :=
+  replace_edges₂ (((projected_normal (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) pr₂) ⁻¹) (id₂ ((second_back (P := P) (A := A) (B := B) (f := f)) ⁻¹ ∙ (second_front (P := P) (Q := Q) (A := A) (h := h) (f := f))))
+  (inv_comp_square₂ (front_image₂ (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)) (back_image₂ (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f)))
+end ParameterSeparation
+namespace ProductSquarePastingCalculation
+variable {Γ : Context}
+namespace ProductSquarePasting
+variable {P : CAT Γ}
+private def I := (SCT.id₁ P)
+private def i := (id₂ (I (P := P)))
+private def lambdaI := (comp_unitL (I (P := P)))
+
+private def J {A B : CAT Γ} :
+    MAP A B → MAP (P ×ₛ A) (P ×ₛ B) :=
+  product_restriction (P := P)
+
+private def K {A B C : CAT Γ} (f : MAP A B) (g : MAP B C) :
+    ((J (P := P)) g ◦ (J (P := P)) f) =₁ (J (P := P)) (g ◦ f) :=
+  restriction_compositor (P := P) f g
+
+private def R {A B : CAT Γ} {f g : MAP A B} (α : f =₁ g) :
+    (J (P := P)) f =₁ (J (P := P)) g :=
+  productMap_cong (i (P := P)) α
+
+private def R₂ {A B : CAT Γ} {f g : MAP A B} {α β : f =₁ g} (p : α =₂ β) :
+    (R (P := P)) α =₂ (R (P := P)) β :=
+  productMap_cong₂ (id₂ (i (P := P))) p
+
+private def R_comp {A B : CAT Γ} {f g h : MAP A B} (β : g =₁ h) (α : f =₁ g) :
+    (R (P := P)) (β ∙ α) =₂ ((R (P := P)) β ∙ (R (P := P)) α) :=
+  productMap_cong_comp (i (P := P)) (i (P := P)) β α ∙
+  productMap_cong₂ ((Single.comp₂_unitL (i (P := P))) ⁻¹) (id₂ (β ∙ α))
+
+private def R_id {A B : CAT Γ} (f : MAP A B) :
+    (R (P := P)) (id₂ f) =₂ id₂ ((J (P := P)) f) :=
+  productMap_cong_id_One (I (P := P)) f
+
+private def R_inverse {A B : CAT Γ} {f g : MAP A B} (α : f =₁ g) :
+    (R (P := P)) (α ⁻¹) =₂ (((R (P := P)) α) ⁻¹) :=
+  cancel_right ((R (P := P)) α)
+  ((Single.comp₂_inverseL ((R (P := P)) α)) ⁻¹ ∙
+    ((R_id (P := P)) f ∙ ((R₂ (P := P)) (Single.comp₂_inverseL α) ∙ ((R_comp (P := P)) (α ⁻¹) α) ⁻¹)))
+
+private def normalization_square {A B : CAT Γ} {f g : MAP A B} (α : f =₁ g) (u : ((I (P := P)) ◦ (I (P := P))) =₁ ((I (P := P)) ◦ (I (P := P)))) (p : u =₂ id₂ ((I (P := P)) ◦ (I (P := P)))) :
+    SquareCell₂ (productMap_cong u α) ((R (P := P)) α) (productMap_cong (lambdaI (P := P)) (id₂ f)) (productMap_cong (lambdaI (P := P)) (id₂ g)) :=
+  productMap_cong_square
+  (replace_edges₂ (p ⁻¹) (id₂ (i (P := P)))
+    (transpose_square₂ (unconst_sides₂ (identity_square₂ (lambdaI (P := P))))))
+  (unconst_sides₂ (identity_square₂ α))
+
+private def outer_natural {A B C : CAT Γ} (f : MAP A B) {g h : MAP B C} (α : g =₁ h) :
+    SquareCell₂ ((R (P := P)) α ▷ (J (P := P)) f) ((R (P := P)) (α ▷ f)) ((K (P := P)) f g) ((K (P := P)) f h) :=
+  paste_square₂
+  (productMap_comp_natural_outer_One (I (P := P)) f (i (P := P)) α)
+  ((normalization_square (P := P)) (α ▷ f) ((i (P := P)) ▷ (I (P := P))) (preWhisker_id₂ (I (P := P)) (I (P := P))))
+
+private def inner_natural {A B C : CAT Γ} {f g : MAP A B} (α : f =₁ g) (h : MAP B C) :
+    SquareCell₂ ((J (P := P)) h ◁ (R (P := P)) α) ((R (P := P)) (h ◁ α)) ((K (P := P)) f h) ((K (P := P)) g h) :=
+  paste_square₂
+  (productMap_comp_natural_inner_One (i (P := P)) α (I (P := P)) h)
+  ((normalization_square (P := P)) (h ◁ α) ((I (P := P)) ◁ (i (P := P))) (postWhisker_id₂ (I (P := P)) (I (P := P))))
+
+private def triangle {A B C D : CAT Γ} {f : MAP A B} {f' : MAP C D} (s : Square f f') :
+    SquareCell₂ (Square.cell (product_square (P := P) s)) ((R (P := P)) (Square.cell s)) ((K (P := P)) (Square.source_map s) f') ((K (P := P)) f (Square.target_map s)) :=
+  comp_inv_left ((K (P := P)) f (Square.target_map s))
+  ((R (P := P)) (Square.cell s) ∙ (K (P := P)) (Square.source_map s) f')
+
+private def associativity {A B C D : CAT Γ} (f : MAP A B) (g : MAP B C) (h : MAP C D) :
+    SquareCell₂ (comp_assoc ((J (P := P)) f) ((J (P := P)) g) ((J (P := P)) h)) ((R (P := P)) (comp_assoc f g h)) ((K (P := P)) f (h ◦ g) ∙ ((K (P := P)) g h ▷ (J (P := P)) f)) ((K (P := P)) (g ◦ f) h ∙ ((J (P := P)) h ◁ (K (P := P)) f g)) :=
+  restriction_associativity (P := P) f g h ∙
+  comp₂_assoc ((K (P := P)) (g ◦ f) h) ((J (P := P)) h ◁ (K (P := P)) f g) (comp_assoc ((J (P := P)) f) ((J (P := P)) g) ((J (P := P)) h))
+
+private def inverse_assoc {A B C D : CAT Γ} (f : MAP A B) (g : MAP B C) (h : MAP C D) :
+    SquareCell₂ ((comp_assoc ((J (P := P)) f) ((J (P := P)) g) ((J (P := P)) h)) ⁻¹) ((R (P := P)) ((comp_assoc f g h) ⁻¹)) ((K (P := P)) (g ◦ f) h ∙ ((J (P := P)) h ◁ (K (P := P)) f g)) ((K (P := P)) f (h ◦ g) ∙ ((K (P := P)) g h ▷ (J (P := P)) f)) :=
+  replace_edges₂ (id₂ _) (((R_inverse (P := P)) (comp_assoc f g h)) ⁻¹)
+  (transpose_square₂ (inverse_square₂ (transpose_square₂ ((associativity (P := P)) f g h))))
+namespace Pasting
+variable {A₁ A₂ A₃ B₁ B₂ B₃ : CAT Γ} {f₁ : MAP A₁ B₁} {f₂ : MAP A₂ B₂} {f₃ : MAP A₃ B₃} {L : Square f₁ f₂} {Q : Square f₂ f₃}
+private def g₁ := (Square.source_map L)
+private def g₂ := (Square.source_map Q)
+private def h₁ := (Square.target_map L)
+private def h₂ := (Square.target_map Q)
+private def α := (Square.cell L)
+private def β := (Square.cell Q)
+private def outer := (comp_square Q L)
+private def Ω := (Square.cell (outer (L := L) (Q := Q)))
+private def α' := (Square.cell (product_square (P := P) L))
+private def β' := (Square.cell (product_square (P := P) Q))
+private def pasted := (Square.cell (comp_square (product_square (P := P) Q) (product_square (P := P) L)))
+private def mapped := (Square.cell (product_square (P := P) (outer (L := L) (Q := Q))))
+private def d₀ := ((comp_assoc ((J (P := P)) (g₁ (L := L))) ((J (P := P)) (g₂ (Q := Q))) ((J (P := P)) f₃)) ⁻¹)
+private def d₁ := ((β' (P := P) (Q := Q)) ▷ (J (P := P)) (g₁ (L := L)))
+private def d₂ := (comp_assoc ((J (P := P)) (g₁ (L := L))) ((J (P := P)) f₂) ((J (P := P)) (h₂ (Q := Q))))
+private def d₃ := ((J (P := P)) (h₂ (Q := Q)) ◁ (α' (P := P) (L := L)))
+private def d₄ := ((comp_assoc ((J (P := P)) f₁) ((J (P := P)) (h₁ (L := L))) ((J (P := P)) (h₂ (Q := Q)))) ⁻¹)
+private def a₀ := ((comp_assoc (g₁ (L := L)) (g₂ (Q := Q)) f₃) ⁻¹)
+private def a₁ := ((β (Q := Q)) ▷ (g₁ (L := L)))
+private def a₂ := (comp_assoc (g₁ (L := L)) f₂ (h₂ (Q := Q)))
+private def a₃ := ((h₂ (Q := Q)) ◁ (α (L := L)))
+private def a₄ := ((comp_assoc f₁ (h₁ (L := L)) (h₂ (Q := Q))) ⁻¹)
+private def ρ₀ := ((K (P := P)) ((g₂ (Q := Q)) ◦ (g₁ (L := L))) f₃ ∙ ((J (P := P)) f₃ ◁ (K (P := P)) (g₁ (L := L)) (g₂ (Q := Q))))
+private def ρ₁ := ((K (P := P)) (g₁ (L := L)) (f₃ ◦ (g₂ (Q := Q))) ∙ ((K (P := P)) (g₂ (Q := Q)) f₃ ▷ (J (P := P)) (g₁ (L := L))))
+private def ρ₂ := ((K (P := P)) (g₁ (L := L)) ((h₂ (Q := Q)) ◦ f₂) ∙ ((K (P := P)) f₂ (h₂ (Q := Q)) ▷ (J (P := P)) (g₁ (L := L))))
+private def ρ₃ := ((K (P := P)) (f₂ ◦ (g₁ (L := L))) (h₂ (Q := Q)) ∙ ((J (P := P)) (h₂ (Q := Q)) ◁ (K (P := P)) (g₁ (L := L)) f₂))
+private def ρ₄ := ((K (P := P)) ((h₁ (L := L)) ◦ f₁) (h₂ (Q := Q)) ∙ ((J (P := P)) (h₂ (Q := Q)) ◁ (K (P := P)) f₁ (h₁ (L := L))))
+private def ρ₅ := ((K (P := P)) f₁ ((h₂ (Q := Q)) ◦ (h₁ (L := L))) ∙ ((K (P := P)) (h₁ (L := L)) (h₂ (Q := Q)) ▷ (J (P := P)) f₁) )
+
+private def step₀  :
+    SquareCell₂ (d₀ (P := P) (f₃ := f₃) (L := L) (Q := Q)) ((R (P := P)) (a₀ (f₃ := f₃) (L := L) (Q := Q))) (ρ₀ (P := P) (f₃ := f₃) (L := L) (Q := Q)) (ρ₁ (P := P) (f₃ := f₃) (L := L) (Q := Q)) :=
+  (inverse_assoc (P := P)) (g₁ (L := L)) (g₂ (Q := Q)) f₃
+
+private def step₁  :
+    SquareCell₂ (d₁ (P := P) (L := L) (Q := Q)) ((R (P := P)) (a₁ (L := L) (Q := Q))) (ρ₁ (P := P) (f₃ := f₃) (L := L) (Q := Q)) (ρ₂ (P := P) (f₂ := f₂) (L := L) (Q := Q)) :=
+  paste_square₂ (pre_square₂ ((J (P := P)) (g₁ (L := L))) ((triangle (P := P)) Q)) ((outer_natural (P := P)) (g₁ (L := L)) (β (Q := Q)))
+
+private def step₂  :
+    SquareCell₂ (d₂ (P := P) (f₂ := f₂) (L := L) (Q := Q)) ((R (P := P)) (a₂ (f₂ := f₂) (L := L) (Q := Q))) (ρ₂ (P := P) (f₂ := f₂) (L := L) (Q := Q)) (ρ₃ (P := P) (f₂ := f₂) (L := L) (Q := Q)) :=
+  (associativity (P := P)) (g₁ (L := L)) f₂ (h₂ (Q := Q))
+
+private def step₃  :
+    SquareCell₂ (d₃ (P := P) (L := L) (Q := Q)) ((R (P := P)) (a₃ (L := L) (Q := Q))) (ρ₃ (P := P) (f₂ := f₂) (L := L) (Q := Q)) (ρ₄ (P := P) (f₁ := f₁) (L := L) (Q := Q)) :=
+  paste_square₂ (post_square₂ ((J (P := P)) (h₂ (Q := Q))) ((triangle (P := P)) L)) ((inner_natural (P := P)) (α (L := L)) (h₂ (Q := Q)))
+
+private def step₄  :
+    SquareCell₂ (d₄ (P := P) (f₁ := f₁) (L := L) (Q := Q)) ((R (P := P)) (a₄ (f₁ := f₁) (L := L) (Q := Q))) (ρ₄ (P := P) (f₁ := f₁) (L := L) (Q := Q)) (ρ₅ (P := P) (f₁ := f₁) (L := L) (Q := Q)) :=
+  (inverse_assoc (P := P)) f₁ (h₁ (L := L)) (h₂ (Q := Q))
+
+private def expand  :
+    (R (P := P)) (Ω (L := L) (Q := Q)) =₂ ((R (P := P)) (a₄ (f₁ := f₁) (L := L) (Q := Q)) ∙ ((R (P := P)) (a₃ (L := L) (Q := Q)) ∙ ((R (P := P)) (a₂ (f₂ := f₂) (L := L) (Q := Q)) ∙ ((R (P := P)) (a₁ (L := L) (Q := Q)) ∙ (R (P := P)) (a₀ (f₃ := f₃) (L := L) (Q := Q)))))) :=
+  comp₂_cong (id₂ ((R (P := P)) (a₄ (f₁ := f₁) (L := L) (Q := Q))))
+  (comp₂_cong (id₂ ((R (P := P)) (a₃ (L := L) (Q := Q))))
+    (comp₂_cong (id₂ ((R (P := P)) (a₂ (f₂ := f₂) (L := L) (Q := Q)))) ((R_comp (P := P)) (a₁ (L := L) (Q := Q)) (a₀ (f₃ := f₃) (L := L) (Q := Q))) ∙ (R_comp (P := P)) (a₂ (f₂ := f₂) (L := L) (Q := Q)) ((a₁ (L := L) (Q := Q)) ∙ (a₀ (f₃ := f₃) (L := L) (Q := Q)))) ∙
+    (R_comp (P := P)) (a₃ (L := L) (Q := Q)) ((a₂ (f₂ := f₂) (L := L) (Q := Q)) ∙ ((a₁ (L := L) (Q := Q)) ∙ (a₀ (f₃ := f₃) (L := L) (Q := Q))))) ∙ (R_comp (P := P)) (a₄ (f₁ := f₁) (L := L) (Q := Q)) ((a₃ (L := L) (Q := Q)) ∙ ((a₂ (f₂ := f₂) (L := L) (Q := Q)) ∙ ((a₁ (L := L) (Q := Q)) ∙ (a₀ (f₃ := f₃) (L := L) (Q := Q)))))
+
+private def whole  :
+    SquareCell₂ (pasted (P := P) (L := L) (Q := Q)) ((R (P := P)) (Ω (L := L) (Q := Q))) (ρ₀ (P := P) (f₃ := f₃) (L := L) (Q := Q)) (ρ₅ (P := P) (f₁ := f₁) (L := L) (Q := Q)) :=
+  replace_edges₂ (id₂ (pasted (P := P) (L := L) (Q := Q))) ((expand (P := P) (f₁ := f₁) (f₂ := f₂) (f₃ := f₃) (L := L) (Q := Q)) ⁻¹)
+  (adjoin_square₂ (adjoin_square₂ (adjoin_square₂ (adjoin_square₂ (step₀ (P := P) (f₃ := f₃) (L := L) (Q := Q)) (step₁ (P := P) (f₂ := f₂) (f₃ := f₃) (L := L) (Q := Q))) (step₂ (P := P) (f₂ := f₂) (L := L) (Q := Q))) (step₃ (P := P) (f₁ := f₁) (f₂ := f₂) (L := L) (Q := Q))) (step₄ (P := P) (f₁ := f₁) (L := L) (Q := Q)))
+
+private def matching  :
+    SquareCell₂ ((J (P := P)) f₃ ◁ (K (P := P)) (g₁ (L := L)) (g₂ (Q := Q))) ((K (P := P)) (h₁ (L := L)) (h₂ (Q := Q)) ▷ (J (P := P)) f₁) (pasted (P := P) (L := L) (Q := Q)) (mapped (P := P) (L := L) (Q := Q)) :=
+  cancel_left ((K (P := P)) f₁ ((h₂ (Q := Q)) ◦ (h₁ (L := L))))
+  (comp₂_assoc ((K (P := P)) f₁ ((h₂ (Q := Q)) ◦ (h₁ (L := L)))) ((K (P := P)) (h₁ (L := L)) (h₂ (Q := Q)) ▷ (J (P := P)) f₁) (pasted (P := P) (L := L) (Q := Q)) ∙
+    (((whole (P := P) (f₁ := f₁) (f₂ := f₂) (f₃ := f₃) (L := L) (Q := Q)) ⁻¹) ∙
+      (comp₂_assoc ((R (P := P)) (Ω (L := L) (Q := Q))) ((K (P := P)) ((g₂ (Q := Q)) ◦ (g₁ (L := L))) f₃) ((J (P := P)) f₃ ◁ (K (P := P)) (g₁ (L := L)) (g₂ (Q := Q))) ∙
+        (comp₂_cong ((triangle (P := P)) (outer (L := L) (Q := Q))) (id₂ ((J (P := P)) f₃ ◁ (K (P := P)) (g₁ (L := L)) (g₂ (Q := Q)))) ∙
+          (comp₂_assoc ((K (P := P)) f₁ ((h₂ (Q := Q)) ◦ (h₁ (L := L)))) (mapped (P := P) (L := L) (Q := Q)) ((J (P := P)) f₃ ◁ (K (P := P)) (g₁ (L := L)) (g₂ (Q := Q)))) ⁻¹))))
+end Pasting
+end ProductSquarePasting
+end ProductSquarePastingCalculation
+variable {Γ : Context}
+
+/-- Taking products with `id_P` is compatible with pasting of commutative squares. -/
+def product_square_pasting {P A₁ A₂ A₃ B₁ B₂ B₃ : CAT Γ} {f₁ : MAP A₁ B₁} {f₂ : MAP A₂ B₂} {f₃ : MAP A₃ B₃} (Q : Square f₂ f₃) (L : Square f₁ f₂) :
+    SquareCell₂ (product_restriction (P := P) f₃ ◁ restriction_compositor (Square.source_map L) (Square.source_map Q)) (restriction_compositor (Square.target_map L) (Square.target_map Q) ▷ product_restriction (P := P) f₁) (Square.cell (comp_square (product_square (P := P) Q) (product_square (P := P) L))) (Square.cell (product_square (P := P) (comp_square Q L))) :=
+  ProductSquarePastingCalculation.ProductSquarePasting.Pasting.matching (P := P) (L := L) (Q := Q)
+variable {Γ : Context}
+namespace MixedProductAssociativity
+variable {P Q A B C : CAT Γ} {h : MAP P Q} {f : MAP A B} {g : MAP B C}
+
+/-- `(id × g)(id × f)(h × id)` identified with a single product, composing on the left first. -/
+def first_left  :
+    ((product_restriction (P := Q) g ◦ product_restriction f) ◦ productMap h (SCT.id₁ A)) =₁ productMap (SCT.id₁ Q ◦ (SCT.id₁ Q ◦ h)) (g ◦ (f ◦ SCT.id₁ A)) :=
+  productMap_comp ((SCT.id₁ Q) ◦ (h)) (SCT.id₁ Q) ((f) ◦ (SCT.id₁ A)) (g) ∙
+  (((productMap (SCT.id₁ Q) (g)) ◁ productMap_comp (h) (SCT.id₁ Q) (SCT.id₁ A) (f)) ∙ comp_assoc (productMap (h) (SCT.id₁ A)) (productMap (SCT.id₁ Q) (f)) (productMap (SCT.id₁ Q) (g)))
+
+/-- The same identification, composing on the right first. -/
+def first_right  :
+    ((product_restriction (P := Q) g ◦ product_restriction f) ◦ productMap h (SCT.id₁ A)) =₁ productMap (SCT.id₁ Q ◦ (SCT.id₁ Q ◦ h)) (g ◦ (f ◦ SCT.id₁ A)) :=
+  productMap_cong (comp_assoc (h) (SCT.id₁ Q) (SCT.id₁ Q)) (comp_assoc (SCT.id₁ A) (f) (g)) ∙
+  (productMap_comp (h) ((SCT.id₁ Q) ◦ (SCT.id₁ Q)) (SCT.id₁ A) ((g) ◦ (f)) ∙
+    (productMap_comp (SCT.id₁ Q) (SCT.id₁ Q) (f) (g) ▷ productMap (h) (SCT.id₁ A)))
+
+/-- Both agree, by associativity of the composition law. -/
+def first  :
+    (first_left (P := P) (Q := Q) (A := A) (h := h) (f := f) (g := g)) =₂ (first_right (P := P) (Q := Q) (A := A) (h := h) (f := f) (g := g)) :=
+  productMap_comp_associativity (h) (SCT.id₁ Q) (SCT.id₁ Q) (SCT.id₁ A) (f) (g)
+
+/-- `(id × g)(h × id)(id × f)` identified with a single product, composing on the left first. -/
+def middle_left  :
+    ((product_restriction (P := Q) g ◦ productMap h (SCT.id₁ B)) ◦ product_restriction f) =₁ productMap (SCT.id₁ Q ◦ (h ◦ SCT.id₁ P)) (g ◦ (SCT.id₁ B ◦ f)) :=
+  productMap_comp ((h) ◦ (SCT.id₁ P)) (SCT.id₁ Q) ((SCT.id₁ B) ◦ (f)) (g) ∙
+  (((productMap (SCT.id₁ Q) (g)) ◁ productMap_comp (SCT.id₁ P) (h) (f) (SCT.id₁ B)) ∙ comp_assoc (productMap (SCT.id₁ P) (f)) (productMap (h) (SCT.id₁ B)) (productMap (SCT.id₁ Q) (g)))
+
+/-- The same identification, composing on the right first. -/
+def middle_right  :
+    ((product_restriction (P := Q) g ◦ productMap h (SCT.id₁ B)) ◦ product_restriction f) =₁ productMap (SCT.id₁ Q ◦ (h ◦ SCT.id₁ P)) (g ◦ (SCT.id₁ B ◦ f)) :=
+  productMap_cong (comp_assoc (SCT.id₁ P) (h) (SCT.id₁ Q)) (comp_assoc (f) (SCT.id₁ B) (g)) ∙
+  (productMap_comp (SCT.id₁ P) ((SCT.id₁ Q) ◦ (h)) (f) ((g) ◦ (SCT.id₁ B)) ∙
+    (productMap_comp (h) (SCT.id₁ Q) (SCT.id₁ B) (g) ▷ productMap (SCT.id₁ P) (f)))
+
+/-- Both agree, by associativity of the composition law. -/
+def middle  :
+    (middle_left (P := P) (Q := Q) (B := B) (h := h) (f := f) (g := g)) =₂ (middle_right (P := P) (Q := Q) (B := B) (h := h) (f := f) (g := g)) :=
+  productMap_comp_associativity (SCT.id₁ P) (h) (SCT.id₁ Q) (f) (SCT.id₁ B) (g)
+
+/-- `(h × id)(id × g)(id × f)` identified with a single product, composing on the left first. -/
+def last_left  :
+    ((productMap h (SCT.id₁ C) ◦ product_restriction g) ◦ product_restriction (P := P) f) =₁ productMap (h ◦ (SCT.id₁ P ◦ SCT.id₁ P)) (SCT.id₁ C ◦ (g ◦ f)) :=
+  productMap_comp ((SCT.id₁ P) ◦ (SCT.id₁ P)) (h) ((g) ◦ (f)) (SCT.id₁ C) ∙
+  (((productMap (h) (SCT.id₁ C)) ◁ productMap_comp (SCT.id₁ P) (SCT.id₁ P) (f) (g)) ∙ comp_assoc (productMap (SCT.id₁ P) (f)) (productMap (SCT.id₁ P) (g)) (productMap (h) (SCT.id₁ C)))
+
+/-- The same identification, composing on the right first. -/
+def last_right  :
+    ((productMap h (SCT.id₁ C) ◦ product_restriction g) ◦ product_restriction (P := P) f) =₁ productMap (h ◦ (SCT.id₁ P ◦ SCT.id₁ P)) (SCT.id₁ C ◦ (g ◦ f)) :=
+  productMap_cong (comp_assoc (SCT.id₁ P) (SCT.id₁ P) (h)) (comp_assoc (f) (g) (SCT.id₁ C)) ∙
+  (productMap_comp (SCT.id₁ P) ((h) ◦ (SCT.id₁ P)) (f) ((SCT.id₁ C) ◦ (g)) ∙
+    (productMap_comp (SCT.id₁ P) (h) (g) (SCT.id₁ C) ▷ productMap (SCT.id₁ P) (f)))
+
+/-- Both agree, by associativity of the composition law. -/
+def last  :
+    (last_left (P := P) (C := C) (h := h) (f := f) (g := g)) =₂ (last_right (P := P) (C := C) (h := h) (f := f) (g := g)) :=
+  productMap_comp_associativity (SCT.id₁ P) (SCT.id₁ P) (h) (f) (g) (SCT.id₁ C)
+end MixedProductAssociativity
+namespace SeparationCompositionCalculation
+variable {Γ : Context}
+namespace NormalizeProductAssociativity
+variable {X₀ X₁ X₂ X₃ A₀ A₁ A₂ A₃ : CAT Γ} {f : MAP X₀ X₁} {g : MAP X₁ X₂} {h : MAP X₂ X₃} {u : MAP A₀ A₁} {v : MAP A₁ A₂} {w : MAP A₂ A₃} {gf : MAP X₀ X₂} {vu : MAP A₀ A₂} {hg : MAP X₁ X₃} {wv : MAP A₁ A₃} {t : MAP X₀ X₃} {z : MAP A₀ A₃} {p : (g ◦ f) =₁ gf} {q : (v ◦ u) =₁ vu} {r : (h ◦ g) =₁ hg} {s : (w ◦ v) =₁ wv} {a : (h ◦ gf) =₁ t} {b : (w ◦ vu) =₁ z} {c : (hg ◦ f) =₁ t} {d : (wv ◦ u) =₁ z}
+private def F := (productMap f u)
+private def G := (productMap g v)
+private def H := (productMap h w)
+private def μfg := (productMap_comp f g u v)
+private def μgh := (productMap_comp g h v w)
+private def μf_hg := (productMap_comp f (h ◦ g) u (w ◦ v))
+private def μgf_h := (productMap_comp (g ◦ f) h (v ◦ u) w)
+private def μf_hg' := (productMap_comp f hg u wv)
+private def μgf'_h := (productMap_comp gf h vu w)
+private def Np := (productMap_cong p q)
+private def Nr := (productMap_cong r s)
+private def Na := (productMap_cong a b)
+private def Nc := (productMap_cong c d)
+private def Hp := (productMap_cong (h ◁ p) (w ◁ q))
+private def rF := (productMap_cong (r ▷ f) (s ▷ u))
+private def inner := ((Np (p := p) (q := q)) ∙ (μfg (f := f) (g := g) (u := u) (v := v)))
+private def outer := ((Nr (r := r) (s := s)) ∙ (μgh (g := g) (h := h) (v := v) (w := w)))
+private def before := ((Na (a := a) (b := b)) ∙ (μgf'_h (h := h) (w := w) (gf := gf) (vu := vu)))
+private def after := ((Nc (c := c) (d := d)) ∙ (μf_hg' (f := f) (u := u) (hg := hg) (wv := wv)))
+private def aF := (comp_assoc (F (f := f) (u := u)) (G (g := g) (v := v)) (H (h := h) (w := w)))
+private def rawBefore := ((μgf_h (f := f) (g := g) (h := h) (u := u) (v := v) (w := w)) ∙ ((H (h := h) (w := w)) ◁ (μfg (f := f) (g := g) (u := u) (v := v))))
+private def rawAfter := ((μf_hg (f := f) (g := g) (h := h) (u := u) (v := v) (w := w)) ∙ ((μgh (g := g) (h := h) (v := v) (w := w)) ▷ (F (f := f) (u := u))))
+private def leftCoord := (productMap_cong (a ∙ (h ◁ p)) (b ∙ (w ◁ q)))
+private def rightCoord := (productMap_cong (c ∙ (r ▷ f)) (d ∙ (s ▷ u)) )
+
+private def fold_left  :
+    ((leftCoord (h := h) (w := w) (p := p) (q := q) (a := a) (b := b)) ∙ (rawBefore (f := f) (g := g) (h := h) (u := u) (v := v) (w := w))) =₂ ((before (h := h) (w := w) (gf := gf) (vu := vu) (a := a) (b := b)) ∙ ((H (h := h) (w := w)) ◁ (inner (f := f) (g := g) (u := u) (v := v) (p := p) (q := q)))) :=
+  (comp₂_assoc (Na (a := a) (b := b)) (μgf'_h (h := h) (w := w) (gf := gf) (vu := vu)) ((H (h := h) (w := w)) ◁ (inner (f := f) (g := g) (u := u) (v := v) (p := p) (q := q)))) ⁻¹ ∙
+  (comp₂_cong (id₂ (Na (a := a) (b := b)))
+    (comp₂_cong (id₂ (μgf'_h (h := h) (w := w) (gf := gf) (vu := vu))) ((postWhisker_comp₂ (H (h := h) (w := w)) (Np (p := p) (q := q)) (μfg (f := f) (g := g) (u := u) (v := v))) ⁻¹) ∙
+      (comp₂_assoc (μgf'_h (h := h) (w := w) (gf := gf) (vu := vu)) ((H (h := h) (w := w)) ◁ (Np (p := p) (q := q))) ((H (h := h) (w := w)) ◁ (μfg (f := f) (g := g) (u := u) (v := v))) ∙
+        comp₂_cong ((productMap_comp_natural_inner_One p q h w) ⁻¹) (id₂ ((H (h := h) (w := w)) ◁ (μfg (f := f) (g := g) (u := u) (v := v)))))) ∙
+    (reassociateFour (Na (a := a) (b := b)) (Hp (h := h) (w := w) (p := p) (q := q)) (μgf_h (f := f) (g := g) (h := h) (u := u) (v := v) (w := w)) ((H (h := h) (w := w)) ◁ (μfg (f := f) (g := g) (u := u) (v := v))) ∙
+      comp₂_cong (productMap_cong_comp a (h ◁ p) b (w ◁ q)) (id₂ (rawBefore (f := f) (g := g) (h := h) (u := u) (v := v) (w := w)))))
+
+private def fold_right  :
+    ((rightCoord (f := f) (u := u) (r := r) (s := s) (c := c) (d := d)) ∙ (rawAfter (f := f) (g := g) (h := h) (u := u) (v := v) (w := w))) =₂ ((after (f := f) (u := u) (hg := hg) (wv := wv) (c := c) (d := d)) ∙ ((outer (g := g) (h := h) (v := v) (w := w) (r := r) (s := s)) ▷ (F (f := f) (u := u)))) :=
+  (comp₂_assoc (Nc (c := c) (d := d)) (μf_hg' (f := f) (u := u) (hg := hg) (wv := wv)) ((outer (g := g) (h := h) (v := v) (w := w) (r := r) (s := s)) ▷ (F (f := f) (u := u)))) ⁻¹ ∙
+  (comp₂_cong (id₂ (Nc (c := c) (d := d)))
+    (comp₂_cong (id₂ (μf_hg' (f := f) (u := u) (hg := hg) (wv := wv))) ((preWhisker_comp₂ (Nr (r := r) (s := s)) (μgh (g := g) (h := h) (v := v) (w := w)) (F (f := f) (u := u))) ⁻¹) ∙
+      (comp₂_assoc (μf_hg' (f := f) (u := u) (hg := hg) (wv := wv)) ((Nr (r := r) (s := s)) ▷ (F (f := f) (u := u))) ((μgh (g := g) (h := h) (v := v) (w := w)) ▷ (F (f := f) (u := u))) ∙
+        comp₂_cong ((productMap_comp_natural_outer_One f u r s) ⁻¹) (id₂ ((μgh (g := g) (h := h) (v := v) (w := w)) ▷ (F (f := f) (u := u)))))) ∙
+    (reassociateFour (Nc (c := c) (d := d)) (rF (f := f) (u := u) (r := r) (s := s)) (μf_hg (f := f) (g := g) (h := h) (u := u) (v := v) (w := w)) ((μgh (g := g) (h := h) (v := v) (w := w)) ▷ (F (f := f) (u := u))) ∙
+      comp₂_cong (productMap_cong_comp c (r ▷ f) d (s ▷ u)) (id₂ (rawAfter (f := f) (g := g) (h := h) (u := u) (v := v) (w := w)))))
+
+private def compatibility (raw : ((μgf_h (f := f) (g := g) (h := h) (u := u) (v := v) (w := w)) ∙ (((H (h := h) (w := w)) ◁ (μfg (f := f) (g := g) (u := u) (v := v))) ∙ (aF (f := f) (g := g) (h := h) (u := u) (v := v) (w := w)))) =₂ (productMap_cong (comp_assoc f g h) (comp_assoc u v w) ∙ (rawAfter (f := f) (g := g) (h := h) (u := u) (v := v) (w := w)))) (first : (a ∙ ((h ◁ p) ∙ comp_assoc f g h)) =₂ (c ∙ (r ▷ f))) (second : (b ∙ ((w ◁ q) ∙ comp_assoc u v w)) =₂ (d ∙ (s ▷ u))) :
+    ((before (h := h) (w := w) (gf := gf) (vu := vu) (a := a) (b := b)) ∙ (((H (h := h) (w := w)) ◁ (inner (f := f) (g := g) (u := u) (v := v) (p := p) (q := q))) ∙ (aF (f := f) (g := g) (h := h) (u := u) (v := v) (w := w)))) =₂ ((after (f := f) (u := u) (hg := hg) (wv := wv) (c := c) (d := d)) ∙ ((outer (g := g) (h := h) (v := v) (w := w) (r := r) (s := s)) ▷ (F (f := f) (u := u)))) :=
+  let firstSquare := (Single.comp₂_unitL (c ∙ (r ▷ f))) ⁻¹ ∙
+        (first ∙ comp₂_assoc a (h ◁ p) (comp_assoc f g h))
+  let secondSquare := (Single.comp₂_unitL (d ∙ (s ▷ u))) ⁻¹ ∙
+        (second ∙ comp₂_assoc b (w ◁ q) (comp_assoc u v w))
+  let coordinateSquare := replace_edges₂ (id₂ _)
+        (productMap_cong_id_One t z) (productMap_cong_square firstSquare secondSquare)
+  let rawSquare := raw ∙ comp₂_assoc (μgf_h (f := f) (g := g) (h := h) (u := u) (v := v) (w := w)) ((H (h := h) (w := w)) ◁ (μfg (f := f) (g := g) (u := u) (v := v))) (aF (f := f) (g := g) (h := h) (u := u) (v := v) (w := w))
+  let wholeSquare := replace_sides₂ (fold_right (f := f) (g := g) (h := h) (u := u) (v := v) (w := w) (hg := hg) (wv := wv) (r := r) (s := s) (c := c) (d := d)) (fold_left (f := f) (g := g) (h := h) (u := u) (v := v) (w := w) (gf := gf) (vu := vu) (p := p) (q := q) (a := a) (b := b)) (paste_square₂ rawSquare coordinateSquare)
+  Single.comp₂_unitL ((after (f := f) (u := u) (hg := hg) (wv := wv) (c := c) (d := d)) ∙ ((outer (g := g) (h := h) (v := v) (w := w) (r := r) (s := s)) ▷ (F (f := f) (u := u)))) ∙
+    (wholeSquare ∙ (comp₂_assoc (before (h := h) (w := w) (gf := gf) (vu := vu) (a := a) (b := b)) ((H (h := h) (w := w)) ◁ (inner (f := f) (g := g) (u := u) (v := v) (p := p) (q := q))) (aF (f := f) (g := g) (h := h) (u := u) (v := v) (w := w))) ⁻¹)
+end NormalizeProductAssociativity
+namespace MixedRectangle
+variable {P Q A B C : CAT Γ} {h : MAP P Q} {f : MAP A B} {g : MAP B C}
+private def RA := (productMap h (SCT.id₁ A))
+private def RB := (productMap h (SCT.id₁ B))
+private def RC := (productMap h (SCT.id₁ C))
+private def JPf := (product_restriction (P := P) f)
+private def JPg := (product_restriction (P := P) g)
+private def JQf := (product_restriction (P := Q) f)
+private def JQg := (product_restriction (P := Q) g)
+private def κP := (restriction_compositor (P := P) f g)
+private def κQ := (restriction_compositor (P := Q) f g)
+private def M := (productMap_cong (comp_unitL h) (id₂ (g ◦ f)) ∙ productMap_comp h (SCT.id₁ Q) f g)
+private def N := (productMap_cong (comp_unitR h) (id₂ (g ◦ f)) ∙ productMap_comp (SCT.id₁ P) h f g)
+private def T := (comp_assoc (RA (A := A) (h := h)) (JQf (Q := Q) (f := f)) (JQg (Q := Q) (g := g)))
+private def U := (comp_assoc (JPf (P := P) (f := f)) (RB (B := B) (h := h)) (JQg (Q := Q) (g := g)))
+private def V := (comp_assoc (JPf (P := P) (f := f)) (JPg (P := P) (g := g)) (RC (C := C) (h := h)) )
+
+private def first₁  :
+    (comp_unitL h ∙ ((SCT.id₁ Q ◁ comp_unitL h) ∙ comp_assoc h (SCT.id₁ Q) (SCT.id₁ Q))) =₂ (comp_unitL h ∙ (comp_unitL (SCT.id₁ Q) ▷ h)) :=
+  comp₂_cong (id₂ (comp_unitL h))
+  ((preWhisker h ◁ identity_unitors Q) ∙ (Whiskered.triangle h (SCT.id₁ Q)) ⁻¹)
+
+private def first₂  :
+    (id₂ (g ◦ f) ∙ ((g ◁ comp_unitR f) ∙ comp_assoc (SCT.id₁ A) f g)) =₂ (comp_unitR (g ◦ f) ∙ (id₂ (g ◦ f) ▷ SCT.id₁ A)) :=
+  comp₂_cong (id₂ (comp_unitR (g ◦ f))) ((preWhisker_id₂ (g ◦ f) (SCT.id₁ A)) ⁻¹) ∙
+  ((Single.comp₂_unitR (comp_unitR (g ◦ f))) ⁻¹ ∙
+    ((right_unitor_comp f g) ⁻¹ ∙
+      Single.comp₂_unitL ((g ◁ comp_unitR f) ∙ comp_assoc (SCT.id₁ A) f g)))
+
+private def middle₁  :
+    (comp_unitL h ∙ ((SCT.id₁ Q ◁ comp_unitR h) ∙ comp_assoc (SCT.id₁ P) h (SCT.id₁ Q))) =₂ (comp_unitR h ∙ (comp_unitL h ▷ SCT.id₁ P)) :=
+  comp₂_cong (id₂ (comp_unitR h)) (left_unitor_comp (SCT.id₁ P) h) ∙
+  (comp₂_assoc (comp_unitR h) (comp_unitL (h ◦ SCT.id₁ P)) (comp_assoc (SCT.id₁ P) h (SCT.id₁ Q)) ∙
+    (comp₂_cong (Single.postWhisker_id (comp_unitR h)) (id₂ (comp_assoc (SCT.id₁ P) h (SCT.id₁ Q))) ∙
+      (comp₂_assoc (comp_unitL h) (SCT.id₁ Q ◁ comp_unitR h) (comp_assoc (SCT.id₁ P) h (SCT.id₁ Q))) ⁻¹))
+
+private def middle₂  :
+    (id₂ (g ◦ f) ∙ ((g ◁ comp_unitL f) ∙ comp_assoc f (SCT.id₁ B) g)) =₂ (id₂ (g ◦ f) ∙ (comp_unitR g ▷ f)) :=
+  comp₂_cong (id₂ (id₂ (g ◦ f))) ((Whiskered.triangle f g) ⁻¹)
+
+private def last₁  :
+    (comp_unitR h ∙ ((h ◁ comp_unitL (SCT.id₁ P)) ∙ comp_assoc (SCT.id₁ P) (SCT.id₁ P) h)) =₂ (comp_unitR h ∙ (comp_unitR h ▷ SCT.id₁ P)) :=
+  comp₂_cong (id₂ (comp_unitR h)) ((Whiskered.triangle (SCT.id₁ P) h) ⁻¹)
+
+private def last₂  :
+    (comp_unitL (g ◦ f) ∙ ((SCT.id₁ C ◁ id₂ (g ◦ f)) ∙ comp_assoc f g (SCT.id₁ C))) =₂ (id₂ (g ◦ f) ∙ (comp_unitL g ▷ f)) :=
+  (Single.comp₂_unitL (comp_unitL g ▷ f)) ⁻¹ ∙
+  (left_unitor_comp f g ∙
+    comp₂_cong (id₂ (comp_unitL (g ◦ f)))
+      (Single.comp₂_unitL (comp_assoc f g (SCT.id₁ C)) ∙
+        comp₂_cong (postWhisker_id₂ (SCT.id₁ C) (g ◦ f)) (id₂ (comp_assoc f g (SCT.id₁ C)))))
+
+private def first_normal  :
+    ((ParameterSeparation.front (h := h) (f := (g ◦ f))) ∙ ((κQ (Q := Q) (f := f) (g := g)) ▷ (RA (A := A) (h := h)))) =₂ ((M (Q := Q) (h := h) (f := f) (g := g)) ∙ (((JQg (Q := Q) (g := g)) ◁ (ParameterSeparation.front (h := h) (f := f))) ∙ (T (P := P) (Q := Q) (A := A) (h := h) (f := f) (g := g)))) :=
+  ((SeparationCompositionCalculation.NormalizeProductAssociativity.compatibility (f := h) (g := (SCT.id₁ Q)) (h := (SCT.id₁ Q)) (u := (SCT.id₁ A)) (v := f) (w := g) (p := (comp_unitL h)) (q := (comp_unitR f)) (r := (comp_unitL (SCT.id₁ Q))) (s := (id₂ (g ◦ f))) (a := (comp_unitL h)) (b := (id₂ (g ◦ f))) (c := (comp_unitL h)) (d := (comp_unitR (g ◦ f)))) (MixedProductAssociativity.first (h := h) (f := f) (g := g)) (first₁ (Q := Q) (h := h)) (first₂ (A := A) (f := f) (g := g))) ⁻¹
+
+private def middle_normal  :
+    ((M (Q := Q) (h := h) (f := f) (g := g)) ∙ (((JQg (Q := Q) (g := g)) ◁ (ParameterSeparation.back (h := h) (f := f))) ∙ (U (P := P) (Q := Q) (B := B) (h := h) (f := f) (g := g)))) =₂ ((N (P := P) (h := h) (f := f) (g := g)) ∙ ((ParameterSeparation.front (h := h) (f := g)) ▷ (JPf (P := P) (f := f)))) :=
+  (SeparationCompositionCalculation.NormalizeProductAssociativity.compatibility (f := (SCT.id₁ P)) (g := h) (h := (SCT.id₁ Q)) (u := f) (v := (SCT.id₁ B)) (w := g) (p := (comp_unitR h)) (q := (comp_unitL f)) (r := (comp_unitL h)) (s := (comp_unitR g)) (a := (comp_unitL h)) (b := (id₂ (g ◦ f))) (c := (comp_unitR h)) (d := (id₂ (g ◦ f)))) (MixedProductAssociativity.middle (h := h) (f := f) (g := g)) (middle₁ (P := P) (Q := Q) (h := h)) (middle₂ (B := B) (f := f) (g := g))
+
+private def last_normal  :
+    ((ParameterSeparation.back (h := h) (f := (g ◦ f))) ∙ (((RC (C := C) (h := h)) ◁ (κP (P := P) (f := f) (g := g))) ∙ (V (P := P) (C := C) (h := h) (f := f) (g := g)))) =₂ ((N (P := P) (h := h) (f := f) (g := g)) ∙ ((ParameterSeparation.back (h := h) (f := g)) ▷ (JPf (P := P) (f := f)))) :=
+  (SeparationCompositionCalculation.NormalizeProductAssociativity.compatibility (f := (SCT.id₁ P)) (g := (SCT.id₁ P)) (h := h) (u := f) (v := g) (w := (SCT.id₁ C)) (p := (comp_unitL (SCT.id₁ P))) (q := (id₂ (g ◦ f))) (r := (comp_unitR h)) (s := (comp_unitL g)) (a := (comp_unitR h)) (b := (comp_unitL (g ◦ f))) (c := (comp_unitR h)) (d := (id₂ (g ◦ f)))) (MixedProductAssociativity.last (h := h) (f := f) (g := g)) (last₁ (P := P) (h := h)) (last₂ (C := C) (f := f) (g := g))
+
+private def separation_triangle {X Y : CAT Γ} (k : MAP X Y) :
+    (ParameterSeparation.back (h := h) (f := k) ∙ productMap_separate h k) =₂ ParameterSeparation.front (h := h) (f := k) :=
+  let front := ParameterSeparation.front (h := h) (f := k)
+  let back := ParameterSeparation.back (h := h) (f := k)
+  let bn := productMap_cong (comp_unitR h) (comp_unitL k)
+  let bc := productMap_comp (SCT.id₁ P) h k (SCT.id₁ Y)
+  let normal := comp₂_cong ((inverse_composite bn bc) ⁻¹) (id₂ front) ∙
+        (comp₂_assoc (bc ⁻¹) (bn ⁻¹) front) ⁻¹
+  comp_inv_left back front ∙ comp₂_cong (id₂ back) normal
+
+private def left  :
+    (((JQg (Q := Q) (g := g)) ◦ (JQf (Q := Q) (f := f))) ◦ (RA (A := A) (h := h))) =₁ ((RC (C := C) (h := h)) ◦ product_restriction (P := P) (g ◦ f)) :=
+  productMap_separate h (g ◦ f) ∙ ((κQ (Q := Q) (f := f) (g := g)) ▷ (RA (A := A) (h := h)))
+private def tail := ((productMap_separate h g ▷ (JPf (P := P) (f := f))) ∙ ((U (P := P) (Q := Q) (B := B) (h := h) (f := f) (g := g)) ⁻¹ ∙ (((JQg (Q := Q) (g := g)) ◁ productMap_separate h f) ∙ (T (P := P) (Q := Q) (A := A) (h := h) (f := f) (g := g)))))
+
+private def right  :
+    (((JQg (Q := Q) (g := g)) ◦ (JQf (Q := Q) (f := f))) ◦ (RA (A := A) (h := h))) =₁ ((RC (C := C) (h := h)) ◦ product_restriction (P := P) (g ◦ f)) :=
+  ((RC (C := C) (h := h)) ◁ (κP (P := P) (f := f) (g := g))) ∙ ((V (P := P) (C := C) (h := h) (f := f) (g := g)) ∙ (tail (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f) (g := g)))
+private def common := ((M (Q := Q) (h := h) (f := f) (g := g)) ∙ (((JQg (Q := Q) (g := g)) ◁ (ParameterSeparation.front (h := h) (f := f))) ∙ (T (P := P) (Q := Q) (A := A) (h := h) (f := f) (g := g))) )
+
+private def normalize_left  :
+    ((ParameterSeparation.back (h := h) (f := (g ◦ f))) ∙ (left (P := P) (Q := Q) (A := A) (C := C) (h := h) (f := f) (g := g))) =₂ (common (P := P) (Q := Q) (A := A) (h := h) (f := f) (g := g)) :=
+  (first_normal (P := P) (Q := Q) (A := A) (h := h) (f := f) (g := g)) ∙
+  (comp₂_cong ((separation_triangle (P := P) (h := h)) (g ◦ f)) (id₂ ((κQ (Q := Q) (f := f) (g := g)) ▷ (RA (A := A) (h := h)))) ∙
+    (comp₂_assoc (ParameterSeparation.back (h := h) (f := (g ◦ f))) (productMap_separate h (g ◦ f)) ((κQ (Q := Q) (f := f) (g := g)) ▷ (RA (A := A) (h := h)))) ⁻¹)
+
+private def normalize_right  :
+    ((ParameterSeparation.back (h := h) (f := (g ◦ f))) ∙ (right (P := P) (Q := Q) (A := A) (B := B) (C := C) (h := h) (f := f) (g := g))) =₂ (common (P := P) (Q := Q) (A := A) (h := h) (f := f) (g := g)) :=
+  let Sf := productMap_separate h f
+  let Sg := productMap_separate h g
+  let rem := (U (P := P) (Q := Q) (B := B) (h := h) (f := f) (g := g)) ⁻¹ ∙ (((JQg (Q := Q) (g := g)) ◁ Sf) ∙ (T (P := P) (Q := Q) (A := A) (h := h) (f := f) (g := g)))
+  let bg := (ParameterSeparation.back (h := h) (f := g)) ▷ (JPf (P := P) (f := f))
+  let sg := Sg ▷ (JPf (P := P) (f := f))
+  let split := (comp₂_assoc (ParameterSeparation.back (h := h) (f := (g ◦ f))) (((RC (C := C) (h := h)) ◁ (κP (P := P) (f := f) (g := g))) ∙ (V (P := P) (C := C) (h := h) (f := f) (g := g))) (tail (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f) (g := g))) ⁻¹ ∙
+        comp₂_cong (id₂ (ParameterSeparation.back (h := h) (f := (g ◦ f)))) ((comp₂_assoc ((RC (C := C) (h := h)) ◁ (κP (P := P) (f := f) (g := g))) (V (P := P) (C := C) (h := h) (f := f) (g := g)) (tail (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f) (g := g))) ⁻¹)
+  let combine := comp₂_cong (id₂ (N (P := P) (h := h) (f := f) (g := g)))
+        (comp₂_cong ((preWhisker (JPf (P := P) (f := f)) ◁ (separation_triangle (P := P) (h := h)) g) ∙
+            (preWhisker_comp₂ (ParameterSeparation.back (h := h) (f := g)) Sg (JPf (P := P) (f := f))) ⁻¹) (id₂ rem) ∙
+          (comp₂_assoc bg sg rem) ⁻¹) ∙
+        comp₂_assoc (N (P := P) (h := h) (f := f) (g := g)) bg (sg ∙ rem)
+  let transfer := comp₂_cong ((middle_normal (P := P) (Q := Q) (B := B) (h := h) (f := f) (g := g)) ⁻¹) (id₂ rem) ∙
+        (comp₂_assoc (N (P := P) (h := h) (f := f) (g := g)) ((ParameterSeparation.front (h := h) (f := g)) ▷ (JPf (P := P) (f := f))) rem) ⁻¹
+  let reduce := comp₂_cong (id₂ (M (Q := Q) (h := h) (f := f) (g := g)))
+        (comp₂_cong (comp_inv_right ((JQg (Q := Q) (g := g)) ◁ (ParameterSeparation.back (h := h) (f := f))) (U (P := P) (Q := Q) (B := B) (h := h) (f := f) (g := g))) (id₂ (((JQg (Q := Q) (g := g)) ◁ Sf) ∙ (T (P := P) (Q := Q) (A := A) (h := h) (f := f) (g := g))))) ∙
+          reassociateFour (M (Q := Q) (h := h) (f := f) (g := g)) (((JQg (Q := Q) (g := g)) ◁ (ParameterSeparation.back (h := h) (f := f))) ∙ (U (P := P) (Q := Q) (B := B) (h := h) (f := f) (g := g))) ((U (P := P) (Q := Q) (B := B) (h := h) (f := f) (g := g)) ⁻¹) (((JQg (Q := Q) (g := g)) ◁ Sf) ∙ (T (P := P) (Q := Q) (A := A) (h := h) (f := f) (g := g)))
+  let finish := comp₂_cong (id₂ (M (Q := Q) (h := h) (f := f) (g := g)))
+        (comp₂_cong ((postWhisker (JQg (Q := Q) (g := g)) ◁ (separation_triangle (P := P) (h := h)) f) ∙
+            (postWhisker_comp₂ (JQg (Q := Q) (g := g)) (ParameterSeparation.back (h := h) (f := f)) Sf) ⁻¹) (id₂ (T (P := P) (Q := Q) (A := A) (h := h) (f := f) (g := g))) ∙
+          (comp₂_assoc ((JQg (Q := Q) (g := g)) ◁ (ParameterSeparation.back (h := h) (f := f))) ((JQg (Q := Q) (g := g)) ◁ Sf) (T (P := P) (Q := Q) (A := A) (h := h) (f := f) (g := g))) ⁻¹)
+  finish ∙ (reduce ∙ (transfer ∙ (combine ∙
+    (comp₂_cong (last_normal (P := P) (C := C) (h := h) (f := f) (g := g)) (id₂ (tail (P := P) (Q := Q) (A := A) (B := B) (h := h) (f := f) (g := g))) ∙ split))))
+
+private def compatibility  :
+    (left (P := P) (Q := Q) (A := A) (C := C) (h := h) (f := f) (g := g)) =₂ (right (P := P) (Q := Q) (A := A) (B := B) (C := C) (h := h) (f := f) (g := g)) :=
+  cancel_left (ParameterSeparation.back (h := h) (f := (g ◦ f))) ((normalize_right (P := P) (Q := Q) (A := A) (B := B) (C := C) (h := h) (f := f) (g := g)) ⁻¹ ∙ (normalize_left (P := P) (Q := Q) (A := A) (C := C) (h := h) (f := f) (g := g)))
+end MixedRectangle
+end SeparationCompositionCalculation
+variable {Γ : Context}
+
+/-- The interchange for `g f` is the interchange for `f` followed by the one for `g`,
+up to the composition law of `id × −`. -/
+def parameter_separation_composition {P Q A B C : CAT Γ} (h : MAP P Q) (f : MAP A B) (g : MAP B C) :
+    (productMap_separate h (g ◦ f) ∙ (restriction_compositor (P := Q) f g ▷ productMap h (SCT.id₁ A))) =₂ ((productMap h (SCT.id₁ C) ◁ restriction_compositor (P := P) f g) ∙ (comp_assoc (product_restriction (P := P) f) (product_restriction g) (productMap h (SCT.id₁ C)) ∙ ((productMap_separate h g ▷ product_restriction (P := P) f) ∙ ((comp_assoc (product_restriction (P := P) f) (productMap h (SCT.id₁ B)) (product_restriction (P := Q) g)) ⁻¹ ∙ ((product_restriction (P := Q) g ◁ productMap_separate h f) ∙ comp_assoc (productMap h (SCT.id₁ A)) (product_restriction (P := Q) f) (product_restriction g)))))) :=
+  SeparationCompositionCalculation.MixedRectangle.compatibility (h := h) (f := f) (g := g)
+variable {Γ : Context}
+
+private def identity_frame_square {A B : CAT Γ} {x y : MAP A B} (δ : x =₁ y) (ε : x =₁ x) (p : ε =₂ id₂ x) :
+    SquareCell₂ ε (id₂ y) δ δ :=
+  replace_edges₂ (p ⁻¹) (id₂ (id₂ _))
+  (transpose_square₂ (unconst_sides₂ (identity_square₂ δ)))
+namespace SeparationSecondInput
+variable {P Q A B : CAT Γ} {h : MAP P Q} {f g : MAP A B} {α : f =₁ g}
+private def source_action := (productMap_cong (id₂ (SCT.id₁ Q)) α ▷ (ParameterSeparation.RA (h := h)))
+private def target_action := ((ParameterSeparation.RB (h := h)) ◁ productMap_cong (id₂ (SCT.id₁ P)) α)
+private def middle := (productMap_cong (id₂ h) α)
+
+private def front_square  :
+    SquareCell₂ (source_action (Q := Q) (α := α)) (middle (h := h) (α := α)) (ParameterSeparation.front (h := h) (f := f)) (ParameterSeparation.front (h := h) (f := g)) :=
+  paste_square₂
+  (productMap_comp_natural_outer_One h (SCT.id₁ A) (id₂ (SCT.id₁ Q)) α)
+  (productMap_cong_square
+    (identity_frame_square (comp_unitL h) (id₂ (SCT.id₁ Q) ▷ h) (preWhisker_id₂ (SCT.id₁ Q) h))
+    (unconst_sides₂ (preWhisker_id α)))
+
+private def back_square  :
+    SquareCell₂ (target_action (P := P) (α := α)) (middle (h := h) (α := α)) (ParameterSeparation.back (h := h) (f := f)) (ParameterSeparation.back (h := h) (f := g)) :=
+  paste_square₂
+  (productMap_comp_natural_inner_One (id₂ (SCT.id₁ P)) α h (SCT.id₁ B))
+  (productMap_cong_square
+    (identity_frame_square (comp_unitR h) (h ◁ id₂ (SCT.id₁ P)) (postWhisker_id₂ h (SCT.id₁ P)))
+    (unconst_sides₂ (postWhisker_id α)))
+
+/-- The interchange is natural in `f`. -/
+def compatibility  :
+    SquareCell₂ (productMap_cong (id₂ (SCT.id₁ Q)) α ▷ (ParameterSeparation.RA (h := h))) ((ParameterSeparation.RB (h := h)) ◁ productMap_cong (id₂ (SCT.id₁ P)) α) (ParameterSeparation.separate (h := h) (f := f)) (ParameterSeparation.separate (h := h) (f := g)) :=
+  replace_sides₂ ((ParameterSeparation.separate_normal (h := h) (f := f)) ⁻¹) ((ParameterSeparation.separate_normal (h := h) (f := g)) ⁻¹)
+  (paste_square₂ (front_square (Q := Q) (A := A) (h := h) (α := α)) (inverse_square₂ (back_square (P := P) (B := B) (h := h) (α := α))))
+end SeparationSecondInput
+variable {Γ : Context}
+namespace ParameterRectangle
+variable {P Q R A B : CAT Γ} {h : MAP P Q} {k : MAP Q R} {f : MAP A B}
+private def RA := (product_restriction (P := P) f)
+private def RB := (product_restriction (P := Q) f)
+private def RC := (product_restriction (P := R) f)
+private def JPf := (productMap h (SCT.id₁ A))
+private def JPg := (productMap k (SCT.id₁ A))
+private def JQf := (productMap h (SCT.id₁ B))
+private def JQg := (productMap k (SCT.id₁ B))
+private def κP := (productMap_first_comp (C := A) k h)
+private def κQ := (productMap_first_comp (C := B) k h)
+namespace InverseSeparation
+variable {X Y : CAT Γ} {i : MAP X Y}
+private def front := (ParameterSeparation.back (h := i) (f := f))
+private def back := (ParameterSeparation.front (h := i) (f := f))
+end InverseSeparation
+
+private def crossing {X Y : CAT Γ} (i : MAP X Y) :
+    (productMap i (SCT.id₁ B) ◦ product_restriction (P := X) f) =₁ (product_restriction (P := Y) f ◦ productMap i (SCT.id₁ A)) :=
+  (productMap_separate i f) ⁻¹
+private def M := (productMap_cong (id₂ (k ◦ h)) (comp_unitL f) ∙ productMap_comp h k f (SCT.id₁ B))
+private def N := (productMap_cong (id₂ (k ◦ h)) (comp_unitR f) ∙ productMap_comp h k (SCT.id₁ A) f)
+private def T := (comp_assoc (RA (P := P) (f := f)) (JQf (B := B) (h := h)) (JQg (B := B) (k := k)))
+private def U := (comp_assoc (JPf (A := A) (h := h)) (RB (Q := Q) (f := f)) (JQg (B := B) (k := k)))
+private def V := (comp_assoc (JPf (A := A) (h := h)) (JPg (A := A) (k := k)) (RC (R := R) (f := f)) )
+
+private def first₁  :
+    (comp_unitL f ∙ ((SCT.id₁ B ◁ comp_unitL f) ∙ comp_assoc f (SCT.id₁ B) (SCT.id₁ B))) =₂ (comp_unitL f ∙ (comp_unitL (SCT.id₁ B) ▷ f)) :=
+  comp₂_cong (id₂ (comp_unitL f))
+  ((preWhisker f ◁ identity_unitors B) ∙ (Whiskered.triangle f (SCT.id₁ B)) ⁻¹)
+
+private def first₂  :
+    (id₂ (k ◦ h) ∙ ((k ◁ comp_unitR h) ∙ comp_assoc (SCT.id₁ P) h k)) =₂ (comp_unitR (k ◦ h) ∙ (id₂ (k ◦ h) ▷ SCT.id₁ P)) :=
+  comp₂_cong (id₂ (comp_unitR (k ◦ h))) ((preWhisker_id₂ (k ◦ h) (SCT.id₁ P)) ⁻¹) ∙
+  ((Single.comp₂_unitR (comp_unitR (k ◦ h))) ⁻¹ ∙
+    ((right_unitor_comp h k) ⁻¹ ∙
+      Single.comp₂_unitL ((k ◁ comp_unitR h) ∙ comp_assoc (SCT.id₁ P) h k)))
+
+private def middle₁  :
+    (comp_unitL f ∙ ((SCT.id₁ B ◁ comp_unitR f) ∙ comp_assoc (SCT.id₁ A) f (SCT.id₁ B))) =₂ (comp_unitR f ∙ (comp_unitL f ▷ SCT.id₁ A)) :=
+  comp₂_cong (id₂ (comp_unitR f)) (left_unitor_comp (SCT.id₁ A) f) ∙
+  (comp₂_assoc (comp_unitR f) (comp_unitL (f ◦ SCT.id₁ A)) (comp_assoc (SCT.id₁ A) f (SCT.id₁ B)) ∙
+    (comp₂_cong (Single.postWhisker_id (comp_unitR f)) (id₂ (comp_assoc (SCT.id₁ A) f (SCT.id₁ B))) ∙
+      (comp₂_assoc (comp_unitL f) (SCT.id₁ B ◁ comp_unitR f) (comp_assoc (SCT.id₁ A) f (SCT.id₁ B))) ⁻¹))
+
+private def middle₂  :
+    (id₂ (k ◦ h) ∙ ((k ◁ comp_unitL h) ∙ comp_assoc h (SCT.id₁ Q) k)) =₂ (id₂ (k ◦ h) ∙ (comp_unitR k ▷ h)) :=
+  comp₂_cong (id₂ (id₂ (k ◦ h))) ((Whiskered.triangle h k) ⁻¹)
+
+private def last₁  :
+    (comp_unitR f ∙ ((f ◁ comp_unitL (SCT.id₁ A)) ∙ comp_assoc (SCT.id₁ A) (SCT.id₁ A) f)) =₂ (comp_unitR f ∙ (comp_unitR f ▷ SCT.id₁ A)) :=
+  comp₂_cong (id₂ (comp_unitR f)) ((Whiskered.triangle (SCT.id₁ A) f) ⁻¹)
+
+private def last₂  :
+    (comp_unitL (k ◦ h) ∙ ((SCT.id₁ R ◁ id₂ (k ◦ h)) ∙ comp_assoc h k (SCT.id₁ R))) =₂ (id₂ (k ◦ h) ∙ (comp_unitL k ▷ h)) :=
+  (Single.comp₂_unitL (comp_unitL k ▷ h)) ⁻¹ ∙
+  (left_unitor_comp h k ∙
+    comp₂_cong (id₂ (comp_unitL (k ◦ h)))
+      (Single.comp₂_unitL (comp_assoc h k (SCT.id₁ R)) ∙
+        comp₂_cong (postWhisker_id₂ (SCT.id₁ R) (k ◦ h)) (id₂ (comp_assoc h k (SCT.id₁ R)))))
+
+private def first_normal  :
+    ((ParameterRectangle.InverseSeparation.front (i := (k ◦ h)) (f := f)) ∙ ((κQ (B := B) (h := h) (k := k)) ▷ (RA (P := P) (f := f)))) =₂ ((M (B := B) (h := h) (k := k) (f := f)) ∙ (((JQg (B := B) (k := k)) ◁ (ParameterRectangle.InverseSeparation.front (i := h) (f := f))) ∙ (T (P := P) (B := B) (h := h) (k := k) (f := f)))) :=
+  ((SeparationCompositionCalculation.NormalizeProductAssociativity.compatibility (f := (SCT.id₁ P)) (g := h) (h := k) (u := f) (v := (SCT.id₁ B)) (w := (SCT.id₁ B)) (p := (comp_unitR h)) (q := (comp_unitL f)) (r := (id₂ (k ◦ h))) (s := (comp_unitL (SCT.id₁ B))) (a := (id₂ (k ◦ h))) (b := (comp_unitL f)) (c := (comp_unitR (k ◦ h))) (d := (comp_unitL f))) (productMap_comp_associativity (SCT.id₁ P) h k f (SCT.id₁ B) (SCT.id₁ B)) (first₂ (P := P) (h := h) (k := k)) (first₁ (B := B) (f := f))) ⁻¹
+
+private def middle_normal  :
+    ((M (B := B) (h := h) (k := k) (f := f)) ∙ (((JQg (B := B) (k := k)) ◁ (ParameterRectangle.InverseSeparation.back (i := h) (f := f))) ∙ (U (P := P) (Q := Q) (A := A) (B := B) (h := h) (k := k) (f := f)))) =₂ ((N (A := A) (h := h) (k := k) (f := f)) ∙ ((ParameterRectangle.InverseSeparation.front (i := k) (f := f)) ▷ (JPf (A := A) (h := h)))) :=
+  (SeparationCompositionCalculation.NormalizeProductAssociativity.compatibility (f := h) (g := (SCT.id₁ Q)) (h := k) (u := (SCT.id₁ A)) (v := f) (w := (SCT.id₁ B)) (p := (comp_unitL h)) (q := (comp_unitR f)) (r := (comp_unitR k)) (s := (comp_unitL f)) (a := (id₂ (k ◦ h))) (b := (comp_unitL f)) (c := (id₂ (k ◦ h))) (d := (comp_unitR f))) (productMap_comp_associativity h (SCT.id₁ Q) k (SCT.id₁ A) f (SCT.id₁ B)) (middle₂ (Q := Q) (h := h) (k := k)) (middle₁ (A := A) (B := B) (f := f))
+
+private def last_normal  :
+    ((ParameterRectangle.InverseSeparation.back (i := (k ◦ h)) (f := f)) ∙ (((RC (R := R) (f := f)) ◁ (κP (A := A) (h := h) (k := k))) ∙ (V (P := P) (R := R) (A := A) (h := h) (k := k) (f := f)))) =₂ ((N (A := A) (h := h) (k := k) (f := f)) ∙ ((ParameterRectangle.InverseSeparation.back (i := k) (f := f)) ▷ (JPf (A := A) (h := h)))) :=
+  (SeparationCompositionCalculation.NormalizeProductAssociativity.compatibility (f := h) (g := k) (h := (SCT.id₁ R)) (u := (SCT.id₁ A)) (v := (SCT.id₁ A)) (w := f) (p := (id₂ (k ◦ h))) (q := (comp_unitL (SCT.id₁ A))) (r := (comp_unitL k)) (s := (comp_unitR f)) (a := (comp_unitL (k ◦ h))) (b := (comp_unitR f)) (c := (id₂ (k ◦ h))) (d := (comp_unitR f))) (productMap_comp_associativity h k (SCT.id₁ R) (SCT.id₁ A) (SCT.id₁ A) f) (last₂ (R := R) (h := h) (k := k)) (last₁ (A := A) (f := f))
+
+private def separation_triangle {X Y : CAT Γ} (i : MAP X Y) :
+    (InverseSeparation.back (i := i) (f := f) ∙ (crossing (A := A) (B := B) (f := f)) i) =₂ InverseSeparation.front (i := i) (f := f) :=
+  let front := ParameterSeparation.front (h := i) (f := f)
+  let back := ParameterSeparation.back (h := i) (f := f)
+  let S := productMap_separate i f
+  let triangle := comp_inv_left back front ∙
+        comp₂_cong (id₂ back) (ParameterSeparation.separate_normal (h := i) (f := f))
+  comp_inv_right back S ∙ comp₂_cong (triangle ⁻¹) (id₂ (S ⁻¹))
+
+private def left  :
+    (((JQg (B := B) (k := k)) ◦ (JQf (B := B) (h := h))) ◦ (RA (P := P) (f := f))) =₁ ((RC (R := R) (f := f)) ◦ productMap (k ◦ h) (SCT.id₁ A)) :=
+  (crossing (A := A) (B := B) (f := f)) (k ◦ h) ∙ ((κQ (B := B) (h := h) (k := k)) ▷ (RA (P := P) (f := f)))
+private def tail := (((crossing (A := A) (B := B) (f := f)) k ▷ (JPf (A := A) (h := h))) ∙ ((U (P := P) (Q := Q) (A := A) (B := B) (h := h) (k := k) (f := f)) ⁻¹ ∙ (((JQg (B := B) (k := k)) ◁ (crossing (A := A) (B := B) (f := f)) h) ∙ (T (P := P) (B := B) (h := h) (k := k) (f := f)))))
+
+private def right  :
+    (((JQg (B := B) (k := k)) ◦ (JQf (B := B) (h := h))) ◦ (RA (P := P) (f := f))) =₁ ((RC (R := R) (f := f)) ◦ productMap (k ◦ h) (SCT.id₁ A)) :=
+  ((RC (R := R) (f := f)) ◁ (κP (A := A) (h := h) (k := k))) ∙ ((V (P := P) (R := R) (A := A) (h := h) (k := k) (f := f)) ∙ (tail (P := P) (Q := Q) (A := A) (B := B) (h := h) (k := k) (f := f)))
+private def common := ((M (B := B) (h := h) (k := k) (f := f)) ∙ (((JQg (B := B) (k := k)) ◁ (ParameterRectangle.InverseSeparation.front (i := h) (f := f))) ∙ (T (P := P) (B := B) (h := h) (k := k) (f := f))) )
+
+private def normalize_left  :
+    ((ParameterRectangle.InverseSeparation.back (i := (k ◦ h)) (f := f)) ∙ (left (P := P) (R := R) (A := A) (B := B) (h := h) (k := k) (f := f))) =₂ (common (P := P) (B := B) (h := h) (k := k) (f := f)) :=
+  (first_normal (P := P) (B := B) (h := h) (k := k) (f := f)) ∙
+  (comp₂_cong ((separation_triangle (A := A) (B := B) (f := f)) (k ◦ h)) (id₂ ((κQ (B := B) (h := h) (k := k)) ▷ (RA (P := P) (f := f)))) ∙
+    (comp₂_assoc (ParameterRectangle.InverseSeparation.back (i := (k ◦ h)) (f := f)) ((crossing (A := A) (B := B) (f := f)) (k ◦ h)) ((κQ (B := B) (h := h) (k := k)) ▷ (RA (P := P) (f := f)))) ⁻¹)
+
+private def normalize_right  :
+    ((ParameterRectangle.InverseSeparation.back (i := (k ◦ h)) (f := f)) ∙ (right (P := P) (Q := Q) (R := R) (A := A) (B := B) (h := h) (k := k) (f := f))) =₂ (common (P := P) (B := B) (h := h) (k := k) (f := f)) :=
+  let Sf := (crossing (A := A) (B := B) (f := f)) h
+  let Sg := (crossing (A := A) (B := B) (f := f)) k
+  let rem := (U (P := P) (Q := Q) (A := A) (B := B) (h := h) (k := k) (f := f)) ⁻¹ ∙ (((JQg (B := B) (k := k)) ◁ Sf) ∙ (T (P := P) (B := B) (h := h) (k := k) (f := f)))
+  let bg := (ParameterRectangle.InverseSeparation.back (i := k) (f := f)) ▷ (JPf (A := A) (h := h))
+  let sg := Sg ▷ (JPf (A := A) (h := h))
+  let split := (comp₂_assoc (ParameterRectangle.InverseSeparation.back (i := (k ◦ h)) (f := f)) (((RC (R := R) (f := f)) ◁ (κP (A := A) (h := h) (k := k))) ∙ (V (P := P) (R := R) (A := A) (h := h) (k := k) (f := f))) (tail (P := P) (Q := Q) (A := A) (B := B) (h := h) (k := k) (f := f))) ⁻¹ ∙
+        comp₂_cong (id₂ (ParameterRectangle.InverseSeparation.back (i := (k ◦ h)) (f := f))) ((comp₂_assoc ((RC (R := R) (f := f)) ◁ (κP (A := A) (h := h) (k := k))) (V (P := P) (R := R) (A := A) (h := h) (k := k) (f := f)) (tail (P := P) (Q := Q) (A := A) (B := B) (h := h) (k := k) (f := f))) ⁻¹)
+  let combine := comp₂_cong (id₂ (N (A := A) (h := h) (k := k) (f := f)))
+        (comp₂_cong ((preWhisker (JPf (A := A) (h := h)) ◁ (separation_triangle (A := A) (B := B) (f := f)) k) ∙
+            (preWhisker_comp₂ (ParameterRectangle.InverseSeparation.back (i := k) (f := f)) Sg (JPf (A := A) (h := h))) ⁻¹) (id₂ rem) ∙
+          (comp₂_assoc bg sg rem) ⁻¹) ∙
+        comp₂_assoc (N (A := A) (h := h) (k := k) (f := f)) bg (sg ∙ rem)
+  let transfer := comp₂_cong ((middle_normal (P := P) (Q := Q) (A := A) (B := B) (h := h) (k := k) (f := f)) ⁻¹) (id₂ rem) ∙
+        (comp₂_assoc (N (A := A) (h := h) (k := k) (f := f)) ((ParameterRectangle.InverseSeparation.front (i := k) (f := f)) ▷ (JPf (A := A) (h := h))) rem) ⁻¹
+  let reduce := comp₂_cong (id₂ (M (B := B) (h := h) (k := k) (f := f)))
+        (comp₂_cong (comp_inv_right ((JQg (B := B) (k := k)) ◁ (ParameterRectangle.InverseSeparation.back (i := h) (f := f))) (U (P := P) (Q := Q) (A := A) (B := B) (h := h) (k := k) (f := f))) (id₂ (((JQg (B := B) (k := k)) ◁ Sf) ∙ (T (P := P) (B := B) (h := h) (k := k) (f := f))))) ∙
+          reassociateFour (M (B := B) (h := h) (k := k) (f := f)) (((JQg (B := B) (k := k)) ◁ (ParameterRectangle.InverseSeparation.back (i := h) (f := f))) ∙ (U (P := P) (Q := Q) (A := A) (B := B) (h := h) (k := k) (f := f))) ((U (P := P) (Q := Q) (A := A) (B := B) (h := h) (k := k) (f := f)) ⁻¹) (((JQg (B := B) (k := k)) ◁ Sf) ∙ (T (P := P) (B := B) (h := h) (k := k) (f := f)))
+  let finish := comp₂_cong (id₂ (M (B := B) (h := h) (k := k) (f := f)))
+        (comp₂_cong ((postWhisker (JQg (B := B) (k := k)) ◁ (separation_triangle (A := A) (B := B) (f := f)) h) ∙
+            (postWhisker_comp₂ (JQg (B := B) (k := k)) (ParameterRectangle.InverseSeparation.back (i := h) (f := f)) Sf) ⁻¹) (id₂ (T (P := P) (B := B) (h := h) (k := k) (f := f))) ∙
+          (comp₂_assoc ((JQg (B := B) (k := k)) ◁ (ParameterRectangle.InverseSeparation.back (i := h) (f := f))) ((JQg (B := B) (k := k)) ◁ Sf) (T (P := P) (B := B) (h := h) (k := k) (f := f))) ⁻¹)
+  finish ∙ (reduce ∙ (transfer ∙ (combine ∙
+    (comp₂_cong (last_normal (P := P) (R := R) (A := A) (h := h) (k := k) (f := f)) (id₂ (tail (P := P) (Q := Q) (A := A) (B := B) (h := h) (k := k) (f := f))) ∙ split))))
+
+private def compatibility  :
+    (left (P := P) (R := R) (A := A) (B := B) (h := h) (k := k) (f := f)) =₂ (right (P := P) (Q := Q) (R := R) (A := A) (B := B) (h := h) (k := k) (f := f)) :=
+  cancel_left (ParameterRectangle.InverseSeparation.back (i := (k ◦ h)) (f := f)) ((normalize_right (P := P) (Q := Q) (R := R) (A := A) (B := B) (h := h) (k := k) (f := f)) ⁻¹ ∙ (normalize_left (P := P) (R := R) (A := A) (B := B) (h := h) (k := k) (f := f)))
+end ParameterRectangle
+namespace ParameterSeparationComposition
+variable {P Q R A B : CAT Γ} {h : MAP P Q} {k : MAP Q R} {f : MAP A B}
+
+/-- The interchanges for `h` and `k`, composed: `(k × id)(h × id)(id × f) = (id × f)(k × id)(h × id)`. -/
+def inverse_chain  :
+    ((productMap k (SCT.id₁ B) ◦ productMap h (SCT.id₁ B)) ◦ product_restriction (P := P) f) =₁ (product_restriction (P := R) f ◦ (productMap k (SCT.id₁ A) ◦ productMap h (SCT.id₁ A))) :=
+  (ParameterRectangle.V (h := h) (k := k) (f := f)) ∙ (ParameterRectangle.tail (h := h) (k := k) (f := f))
+
+/-- The interchange for `k h` agrees with the interchanges for `h` and `k`, after
+the composition law of `− × id`. -/
+def compatibility  :
+    SquareCell₂ (product_restriction (P := R) f ◁ productMap_first_comp (C := A) k h) (productMap_first_comp (C := B) k h ▷ product_restriction (P := P) f) ((inverse_chain (P := P) (R := R) (A := A) (B := B) (h := h) (k := k) (f := f)) ⁻¹) (productMap_separate (k ◦ h) f) :=
+  replace_sides₂ (id₂ ((inverse_chain (P := P) (R := R) (A := A) (B := B) (h := h) (k := k) (f := f)) ⁻¹))
+  (inverse_inverse (productMap_separate (k ◦ h) f))
+  (inverse_square₂ (ParameterRectangle.compatibility (h := h) (k := k) (f := f)))
+end ParameterSeparationComposition
+variable {Γ : Context}
+
+/-- `id × −` preserves composition of identifications. -/
+def restriction_action_composition {P A B : CAT Γ} {f g h : MAP A B} (β : g =₁ h) (α : f =₁ g) :
+    productMap_cong (id₂ (SCT.id₁ P)) (β ∙ α) =₂ (productMap_cong (id₂ (SCT.id₁ P)) β ∙ productMap_cong (id₂ (SCT.id₁ P)) α) :=
+  ProductSquarePastingCalculation.ProductSquarePasting.R_comp (P := P) β α
+
+/-- The composition law of `id × −` is natural in the outer functor. -/
+def restriction_compositor_outer_natural {P A B C : CAT Γ} (f : MAP A B) {g h : MAP B C} (α : g =₁ h) :
+    SquareCell₂ (productMap_cong (id₂ (SCT.id₁ P)) α ▷ product_restriction f) (productMap_cong (id₂ (SCT.id₁ P)) (α ▷ f)) (restriction_compositor f g) (restriction_compositor f h) :=
+  ProductSquarePastingCalculation.ProductSquarePasting.outer_natural (P := P) f α
+
+/-- The composition law of `id × −` is natural in the inner functor. -/
+def restriction_compositor_inner_natural {P A B C : CAT Γ} {f g : MAP A B} (α : f =₁ g) (h : MAP B C) :
+    SquareCell₂ (product_restriction h ◁ productMap_cong (id₂ (SCT.id₁ P)) α) (productMap_cong (id₂ (SCT.id₁ P)) (h ◁ α)) (restriction_compositor f h) (restriction_compositor g h) :=
+  ProductSquarePastingCalculation.ProductSquarePasting.inner_natural (P := P) α h
+end SCT.Product.ProductRestriction

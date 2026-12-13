@@ -1,0 +1,62 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS04_TerminalObjects.TerminalAdjunction
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.WhiskeringFrames
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.RelativeSliceTerminal
+
+/-! Direct weakening of a prescribed arrow, with the source and target frames
+obtained by applying weakening to the corresponding frames of the arrow.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.UniversalArrows.PrescribedWeakening
+open SCT SCT.Operations SCT.Contexts SCT.Contexts.Substitution SCT.Theory
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence.Boundaries SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ Δ : Context} {W : Core Γ Δ} (O : FamilyOperations.Finite W)
+    (J : PreservesWalkingInterval W)
+local notation "M" => Core.map W
+local notation "A" => ArrowTransport.map O.products J.interval
+local notation "weak" => TerminalAdjunction.family O.products J
+
+section
+variable {C P : CAT Γ} {x y x' y' : MAP P C}
+    {u : MorphismFamily x y} {v : MorphismFamily x' y'}
+    {l : x =₁ x'} {r : y =₁ y'} (sq : FamilySquare u v l r)
+
+private def vertex {a b : MAP P (Ar C)} {x y : MAP P C} (t : MAP One («[1]» (Γ := Γ)))
+    (t' : MAP One («[1]» (Γ := Δ))) (change : a =₁ b) (edge : x =₁ y)
+    (atA : (evAt t ◦ a) =₁ x) (atB : (evAt t ◦ b) =₁ y)
+    (given : SquareCell₂ (evAt t ◁ change) edge atA atB)
+    (e : (evAt t' ◦ A C) =₁ M (evAt t)) :
+    SquareCell₂ (evAt t' ◁ (A C ◁ W.point change)) (W.point edge)
+      (W.point atA ∙ ((W.comp _ _) ⁻¹ ∙ (e ▷ M a) ∙ (comp_assoc _ _ _) ⁻¹))
+      (W.point atB ∙ ((W.comp _ _) ⁻¹ ∙ (e ▷ M b) ∙ (comp_assoc _ _ _) ⁻¹)) := by
+  have outer := inverse_square₂ (Single.postWhisker_comp (W.point change) (A C) (evAt t'))
+  have middle := interchange e (W.point change)
+  have inner := inverse_square₂ (O.scalarInstances.post (evAt t) change)
+  exact paste_square₂ (paste_square₂ (paste_square₂ outer middle) inner) (O.scalarInstances.square given)
+
+/-- A full family square gives a full square after independent weakening. -/
+def square : FamilySquare (weak u) (weak v) (W.point l) (W.point r) where
+  arrow := A C ◁ W.point sq.arrow
+  sourceSquare := vertex O J zero zero sq.arrow l _ _ sq.sourceSquare
+    (TerminalSubstitution.endpoint O.products J zero zero J.zeroImage)
+  targetSquare := vertex O J one one sq.arrow r _ _ sq.targetSquare
+    (TerminalSubstitution.endpoint O.products J one one J.oneImage)
+end
+
+variable {I : AN Γ} (K : ContextExtension I) {C D P : CAT Γ} (f : MAP C D)
+    (g : MAP P C) (d : MAP P D) (epsilon : MorphismFamily (f ◦ g) d)
+    (i : MAP One (K.weakening.obj P))
+local notation "wk" => ContextExtension.weakening K
+local notation "m" => Core.map wk
+
+/-- Evaluate the independently weakened prescribed family at a parameter i.
+The domain is framed at the literal composite with the weakened f. -/
+def atPoint : MorphismFamily (m f ◦ (m g ◦ i)) (m d ◦ i) :=
+  retarget_family (restrict_family (TerminalAdjunction.family K.finite.products K.interval epsilon) i)
+    (comp_assoc i (m g) (m f) ∙ ((wk).comp f g ▷ i)) (id₂ _)
+
+end SCT.UniversalArrows.PrescribedWeakening
+end

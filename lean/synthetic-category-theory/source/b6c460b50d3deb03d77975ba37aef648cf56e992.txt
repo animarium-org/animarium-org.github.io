@@ -1,0 +1,140 @@
+import SCT.VolumeI.Chapter05_Contexts.S04_SectionsAndTotals.SS01_ContextualSections.Theory
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS06_Frobenius.Theory
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeCartesian.BaseChangeMapSquare
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS07_RelativePaths.RelativeSumExtension
+
+/-! Taking the total category commutes with pulling back a weakened map along
+an arbitrary contextual map. The two pullback pastings use the same middle
+square, once in each direction.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Theory.ContextTheory.TotalPullback
+open SCT.Over SCT.Over.Identifications.OverBase SCT SCT.Operations SCT.Contexts SCT.Cone SCT.Cone.Identifications
+open SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Equivalence SCT.Ident.Coherence SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+variable {Γ : Context} {K : AN Γ} (ext : ContextExtension K)
+    {B : CAT (extend Γ K)} {C D : CAT Γ}
+variable (b : MAP B (ext.weakening.obj C)) (p : MAP D C)
+
+abbrev absolute := Pullback (ext.sums.extend b) p
+abbrev first : MAP (absolute ext b p) (ext.sums.total B) := pullback₁
+abbrev overIndex : MAP (absolute ext b p) K.category :=
+  (Recovery.projection ext.sums ext.terminalSum B) ◦ first ext b p
+abbrev localPullback : BaseChange.Presentation (ext.weakening.map p) ⟨B, b⟩ :=
+  BaseChange.canonical _ _
+
+/-- Weakening the absolute pullback retains its two projections. -/
+def absolutePresentation : BaseChange.Presentation (ext.weakening.map p)
+    ⟨ext.weakening.obj (ext.sums.total B), ext.weakening.map (ext.sums.extend b)⟩ where
+  category := ext.weakening.obj (absolute ext b p)
+  cone := Internal.ConeTransport.cone ext.weakening (pullback_cone (ext.sums.extend b) p)
+  universal := Sums.WeakeningPullback.universal ext.products ext.productUniversal ext.sums
+    ext.sumUniversal ext.finite _ _
+
+/-- Apply base change to the pairing map B → W(Σ B) over W C. -/
+def pairOver : FunctorOverBase ⟨B, b⟩
+    ⟨ext.weakening.obj (ext.sums.total B), ext.weakening.map (ext.sums.extend b)⟩ :=
+  ⟨ext.sums.pair B, (ext.sums.beta b) ⁻¹⟩
+
+def pullbackPair : FunctorOverBase (localPullback ext b p).over (absolutePresentation ext b p).over :=
+  BaseChange.map (localPullback ext b p) (absolutePresentation ext b p) (pairOver ext b)
+
+/-- The square on the pairing map is itself a pullback. -/
+def pairCone : Cone (ext.weakening.map (first ext b p)) (ext.sums.pair B)
+    (Pullback b (ext.weakening.map p)) :=
+  ⟨(pullbackPair ext b p).functor, pullback₁,
+    (BaseChange.liftImage (absolutePresentation ext b p)
+      (comp_over (pairOver ext b) (localPullback ext b p).projection)).left⟩
+
+def pairUniversal : IsPullback (pairCone ext b p) :=
+  BaseChange.MapSquare.reverseUniversal (localPullback ext b p) (absolutePresentation ext b p) _
+
+/-- Paste the square on the pairing map with the recovery square of B.
+The outside square presents the generic fiber of the absolute pullback. -/
+def recoveryCone : Cone (ext.weakening.map (overIndex ext b p))
+    (Recovery.generic ext.sums ext.terminalSum) (Pullback b (ext.weakening.map p)) :=
+  cone_change_left ((ext.weakening.comp (Recovery.projection ext.sums ext.terminalSum B) (first ext b p)) ⁻¹)
+    (SCT.Cone.Pasting.flatten (ext.weakening.map (first ext b p))
+      (ext.weakening.map (Recovery.projection ext.sums ext.terminalSum B))
+      (Recovery.recoveryCone ext.sums ext.terminalSum B) (pairCone ext b p))
+
+def recoveryUniversal : IsPullback (recoveryCone ext b p) :=
+  isPullback_change_left _ _ (SCT.Pullback.Pasting.pasteIsPullback _ _ _
+    (ext.recovery.localEquivalence B) _ (pairUniversal ext b p))
+
+/-- The native contextual pullback, identified with the generic fiber of
+the pullback of its extended structural map. -/
+def toFiber : MAP (Pullback b (ext.weakening.map p))
+    (Recovery.fiber ext.sums ext.terminalSum (overIndex ext b p)) :=
+  pullback_factor (recoveryCone ext b p)
+
+def toFiberIsEquiv : IsEquiv (toFiber ext b p) := recoveryUniversal ext b p
+
+/-- After taking totals the generic fiber recovers the absolute pullback. -/
+def comparison : MAP (ext.sums.total (Pullback b (ext.weakening.map p))) (absolute ext b p) :=
+  Recovery.total ext.sums ext.terminalSum (overIndex ext b p) ◦ ext.sums.map (toFiber ext b p)
+
+def comparisonIsEquiv : IsEquiv (comparison ext b p) :=
+  equiv_compose _ _ (Sums.Action.mapIsEquiv ext.products ext.sums ext.sumUniversal _
+    (toFiberIsEquiv ext b p)) (ext.recovery.totalEquivalence (overIndex ext b p))
+
+/-- Restricting the total comparison gives the base change of the actual
+pairing map, including the selected triangle used to define that map. -/
+def comparisonImage : ext.sums.flatten (comparison ext b p) =₁ (pullbackPair ext b p).functor := by
+  let fiberMap := toFiber ext b p
+  let recovery := Recovery.total ext.sums ext.terminalSum (overIndex ext b p)
+  let inclusion := Recovery.inclusion ext.sums ext.terminalSum (overIndex ext b p)
+  calc
+    _ =₁ ext.sums.flatten recovery ◦ fiberMap := by exact ext.sums.flattenPre _ _
+    _ =₁ inclusion ◦ fiberMap := by
+      exact (Recovery.totalBeta ext.sums ext.terminalSum (overIndex ext b p)) ⁻¹ ▷ fiberMap
+    _ =₁ _ := by exact (pullback_factor_β (recoveryCone ext b p)).left
+
+/-- The first projection of the absolute pullback comparison is the total
+of the native first projection. -/
+def firstImage : first ext b p ◦ comparison ext b p =₁
+    ext.sums.map (pullback₁ : MAP (Pullback b (ext.weakening.map p)) B) := by
+  let q := first ext b p
+  apply Sums.Reflection.point ext.products ext.sums ext.sumUniversal
+  calc
+    _ =₁ ext.weakening.map q ◦ ext.sums.flatten (comparison ext b p) := by exact ext.sums.flattenPost _ _
+    _ =₁ ext.weakening.map q ◦ (pullbackPair ext b p).functor := by
+      exact ext.weakening.map q ◁ comparisonImage ext b p
+    _ =₁ ext.sums.pair B ◦ pullback₁ := by exact (pairCone ext b p).match
+    _ =₁ _ := by exact ext.sums.mapBeta _
+
+abbrev totalOverSecond : CategoryOverBase D :=
+  ⟨ext.sums.total (localPullback ext b p).category,
+   ext.sums.extend (localPullback ext b p).over.map⟩
+
+abbrev absoluteOverSecond : CategoryOverBase D := ⟨absolute ext b p, pullback₂⟩
+
+/-- Select the over-D triangle by extending the full triangle of the
+base-changed pairing map. Its restriction then has the same triangle. -/
+def comparisonOver : FunctorOverBase (totalOverSecond ext b p) (absoluteOverSecond ext b p) :=
+  Sums.RelativeExtension.functor ext.products ext.sums ext.sumUniversal
+    (totalOverSecond ext b p).map (localPullback ext b p).over.map
+    ((ext.sums.beta _) ⁻¹) (absoluteOverSecond ext b p).map
+    (pullbackPair ext b p) (comparison ext b p) ((comparisonImage ext b p) ⁻¹)
+
+def secondImage : (pullback₂ : MAP (absolute ext b p) D) ◦ comparison ext b p =₁
+    ext.sums.extend (pullback₂ : MAP (Pullback b (ext.weakening.map p)) (ext.weakening.obj D)) :=
+  (comparisonOver ext b p).cell
+
+/-- The β-law for the comparison over D retains the triangle as well as
+the underlying functor. -/
+def relativeImage : IdentificationOver (A := One) (pullbackPair ext b p)
+    (Sums.RelativeExtension.restrict ext.sums (totalOverSecond ext b p).map
+      (localPullback ext b p).over.map ((ext.sums.beta _) ⁻¹)
+      (absoluteOverSecond ext b p).map (comparisonOver ext b p)) :=
+  Sums.RelativeExtension.image ext.products ext.sums ext.sumUniversal
+    (totalOverSecond ext b p).map (localPullback ext b p).over.map
+    ((ext.sums.beta _) ⁻¹) (absoluteOverSecond ext b p).map
+    (pullbackPair ext b p) (comparison ext b p) ((comparisonImage ext b p) ⁻¹)
+
+end SCT.Theory.ContextTheory.TotalPullback
+end

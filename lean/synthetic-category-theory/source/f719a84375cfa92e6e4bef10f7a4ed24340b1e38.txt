@@ -1,0 +1,285 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeIdentificationObjects.RelativeIdentificationObjects
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+
+/-! # Operations on identification objects over a base
+
+Two operations on the pullbacks of `RelativeIdentificationObjects`, both built as
+maps of the defining cospans. Given identifications `a = a'` and `b = b'` over `S`,
+conjugation is an equivalence from identifications `a = b` over `S` to
+identifications `a' = b'` over `S`. Precomposition with `r : U' → U` over `S` sends
+identifications `a = b` over `S` to identifications `a ∘ r = b ∘ r`, and is an
+equivalence when `r` is.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeIdentification.EndpointTransport
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.EndpointTransport SCT.Equivalence SCT.Equivalence.Whiskering
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Over.Identifications.OverBase SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {S A : CAT Γ} {U V : CategoryOverBase S}
+  {a b a' b' : FunctorOverBase U V}
+  (source : IdentificationOver (A := One) a a')
+  (target : IdentificationOver (A := One) b b')
+
+/-- Conjugation `α ↦ σ⁻¹ ∙ α ∙ τ` of identifications by `σ : a = a'` and `τ : b = b'`. -/
+def leftMap : MAP (Ident a.functor b.functor) (Ident a'.functor b'.functor) :=
+  changeEndpoints₂ source.identification target.identification
+
+/-- Conjugation of the boundary by `q ◁ σ`. -/
+def middleMap : MAP (Ident (V.map ◦ a.functor) U.map) (Ident (V.map ◦ a'.functor) U.map) :=
+  precomp₂ ((V.map ◁ source.identification) ⁻¹)
+
+/-- Conjugation commutes with the boundary map, evaluated at a family `α`. -/
+def boundaryImage (α : MAP A (Ident a.functor b.functor)) :
+    (boundary a' b' ◦ (leftMap source target ◦ α)) =₁
+      (middleMap source ◦ (boundary a b ◦ α)) := by
+  let leftFrame := V.map ◁ const (P := A) source.identification
+  let rightFrame := V.map ◁ const (P := A) target.identification
+  have targetTriangle : (const (P := A) b'.cell ∙ rightFrame) =₁ const b.cell := by
+    calc
+      _ =₁ const (b'.cell ∙ (V.map ◁ target.identification)) := by
+        exact const_comp _ _ ∙ comp₂_cong (id₂ _) (post_constant _ _)
+      _ =₁ _ := by exact const_cong (over_to_compatible target.over)
+  have inverseFrame : leftFrame ⁻¹ =₁ const (P := A) ((V.map ◁ source.identification) ⁻¹) :=
+    (const_inv _) ⁻¹ ∙ (inv₂ ◁ post_constant V.map source.identification)
+  calc
+    _ =₁ const b'.cell ∙ (V.map ◁ (leftMap source target ◦ α)) := by
+      exact boundaryEvaluation a' b' _
+    _ =₁ const b'.cell ∙ (V.map ◁ changeEndpoints (const source.identification)
+        (const target.identification) α) := by
+      exact comp₂_cong (id₂ _) (postWhisker V.map ◁ changeEndpoints₂_evaluate _ _ α)
+    _ =₁ const b'.cell ∙ (rightFrame ∙ ((V.map ◁ α) ∙ leftFrame ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (postWhisker_changeEndpoints _ _ _ _)
+    _ =₁ (const b'.cell ∙ rightFrame) ∙ ((V.map ◁ α) ∙ leftFrame ⁻¹) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₁ const b.cell ∙ ((V.map ◁ α) ∙ leftFrame ⁻¹) := by
+      exact comp₂_cong targetTriangle (id₂ _)
+    _ =₁ (const b.cell ∙ (V.map ◁ α)) ∙ leftFrame ⁻¹ := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₁ (boundary a b ◦ α) ∙ const ((V.map ◁ source.identification) ⁻¹) := by
+      exact comp₂_cong ((boundaryEvaluation a b α) ⁻¹) inverseFrame
+    _ =₁ _ := by exact (precomp₂_evaluate _ _) ⁻¹
+
+/-- The left square of the map of cospans. -/
+def leftSquare : (middleMap source ◦ boundary a b) =₁
+    (boundary a' b' ◦ leftMap source target) := by
+  let identity := id₁ (Ident a.functor b.functor)
+  calc
+    _ =₁ middleMap source ◦ (boundary a b ◦ identity) := by
+      exact middleMap source ◁ (comp_unitR _) ⁻¹
+    _ =₁ boundary a' b' ◦ (leftMap source target ◦ identity) := by
+      exact (boundaryImage source target identity) ⁻¹
+    _ =₁ _ := by exact boundary a' b' ◁ comp_unitR _
+
+/-- The right square: conjugating the triangle of `a` by `q ◁ σ` gives the triangle
+of `a'`, since `σ` is over `S`. -/
+def rightSquare : (middleMap source ◦ a.cell) =₁ (a'.cell ◦ id₁ One) := by
+  calc
+    _ =₁ a.cell ∙ const ((V.map ◁ source.identification) ⁻¹) := by
+      exact precomp₂_evaluate _ _
+    _ =₁ a.cell ∙ (V.map ◁ source.identification) ⁻¹ := by
+      exact comp₂_cong (id₂ _) (const_over_terminal _)
+    _ =₁ (a'.cell ∙ (V.map ◁ source.identification)) ∙ (V.map ◁ source.identification) ⁻¹ := by
+      exact comp₂_cong ((over_to_compatible source.over) ⁻¹) (id₂ _)
+    _ =₁ a'.cell := by exact comp_inv_right _ _
+    _ =₁ _ := by exact (comp_unitR _) ⁻¹
+
+/-- A cone into the cospan for `a = b` gives one into the cospan for `a' = b'`. -/
+def read {P : CAT Γ} (s : Cone (boundary a b) a.cell P) : Cone (boundary a' b') a'.cell P :=
+  Projected.read (boundary a b) a.cell (boundary a' b') a'.cell
+    (leftMap source target) (id₁ One) (middleMap source)
+    (leftSquare source target) (rightSquare source) s
+
+/-- The induced map of identification animae over `S`. -/
+def comparison : MAP (object a b) (object a' b') :=
+  pullback_factor (read source target (pullback_cone _ _))
+
+/-- Conjugation is an equivalence: all three components of the map of cospans are. -/
+def isEquiv : IsEquiv (comparison source target) :=
+  EquivalentCospans.preserves (boundary a b) a.cell (boundary a' b') a'.cell
+    (leftMap source target) (id₁ One) (middleMap source)
+    (leftSquare source target) (rightSquare source)
+    (changeEndpoints₂_isEquiv _ _) (id_isEquiv One) (precomp₂_isEquiv _)
+    (pullback_cone _ _) (SCT.Pullback.Constructions.pullback_cone_isPullback _ _)
+
+/-- The transported cones of identified cones are identified. -/
+def compare {P : CAT Γ} {s t : Cone (boundary a b) a.cell P} (image : s ≅ᶜ t) :
+    read source target s ≅ᶜ read source target t :=
+  Projected.compare (boundary a b) a.cell (boundary a' b') a'.cell
+    (leftMap source target) (id₁ One) (middleMap source)
+    (leftSquare source target) (rightSquare source) image
+
+/-- Transport commutes with restriction of cones. -/
+def restrict {P Q : CAT Γ} (r : MAP Q P) (s : Cone (boundary a b) a.cell P) :
+    read source target (cone_restrict r s) ≅ᶜ cone_restrict r (read source target s) :=
+  Projected.restrict (boundary a b) a.cell (boundary a' b') a'.cell
+    (leftMap source target) (id₁ One) (middleMap source)
+    (leftSquare source target) (rightSquare source) r s
+
+/-- Transport as a cone operation. -/
+def operation : ConeOperation (boundary a b) a.cell (boundary a' b') a'.cell where
+  act := read source target
+  compare := compare source target
+  restrict s r := cone_inverse (restrict source target r s)
+
+/-- The comparison map computes transport on classified cones. -/
+def computation (s : Cone (boundary a b) a.cell A) :
+    cone_restrict (comparison source target ◦ pullback_factor s) (pullback_cone _ _)
+      ≅ᶜ read source target s :=
+  (operation source target).computation s
+
+/-- Conjugation of a family of identifications over `S`. -/
+def transport (given : IdentificationOver (A := A) a b) :
+    IdentificationOver (A := A) a' b' :=
+  decode a' b' (read source target (encode a b given))
+
+/-- The comparison map classifies the conjugated family. -/
+def transportImage (given : IdentificationOver (A := A) a b) :
+    IdentificationOverEquality
+      (family a' b' (comparison source target ◦ represent a b given))
+      (transport source target given) :=
+  decodeComparison a' b' (computation source target (encode a b given))
+
+/-- Conjugation respects equality of identifications over `S`. -/
+def transportComparison {first second : IdentificationOver (A := A) a b}
+    (image : IdentificationOverEquality first second) :
+    IdentificationOverEquality (transport source target first) (transport source target second) :=
+  decodeComparison a' b' (compare source target (encodeComparison a b image))
+
+end SCT.Over.RelativeIdentification.EndpointTransport
+
+namespace SCT.Over.RelativeIdentification.Precomposition
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.EndpointTransport SCT.Ident.Whiskering SCT.Equivalence SCT.Equivalence.Whiskering
+open SCT.Terminal SCT.Terminal.Constructions SCT.Pullback SCT.Pullback.Squares
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {S A : CAT Γ} {U U' V : CategoryOverBase S}
+  (r : FunctorOverBase U' U) (a b : FunctorOverBase U V)
+
+/-- Restriction of a triangle `q ∘ a = p` along `r` to the triangle `q ∘ (a ∘ r) = p ∘ r`,
+composed with the triangle of `r`. -/
+def middleMap : MAP (Ident (V.map ◦ a.functor) U.map)
+    (Ident (V.map ◦ (a.functor ◦ r.functor)) U'.map) :=
+  changeEndpoints₂ (comp_assoc r.functor a.functor V.map) r.cell ◦ preWhisker r.functor
+
+/-- `middleMap` evaluated at a family. -/
+def middleImage (β : MAP A (Ident (V.map ◦ a.functor) U.map)) :
+    (middleMap r a ◦ β) =₁
+      (const r.cell ∙ ((β ▷ r.functor) ∙ const ((comp_assoc r.functor a.functor V.map) ⁻¹))) := by
+  calc
+    _ =₁ changeEndpoints₂ (comp_assoc r.functor a.functor V.map) r.cell ◦ (β ▷ r.functor) := by
+      exact comp_assoc _ _ _
+    _ =₁ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((const_inv _) ⁻¹)) ∙
+        changeEndpoints₂_evaluate _ _ _
+
+/-- The constant family at the triangle of `b ∘ r`, expanded. -/
+def restrictedCell : const (P := A) (comp_over b r).cell =₁
+    (const r.cell ∙ (const (b.cell ▷ r.functor) ∙ const ((comp_assoc r.functor b.functor V.map) ⁻¹))) :=
+  comp₂_cong (id₂ _) ((const_comp _ _) ⁻¹) ∙ (const_comp _ _) ⁻¹
+
+/-- Precomposition commutes with the boundary map, evaluated at a family `α`. -/
+def boundaryImage (α : MAP A (Ident a.functor b.functor)) :
+    (middleMap r a ◦ (boundary a b ◦ α)) =₁
+      (boundary (comp_over a r) (comp_over b r) ◦ (α ▷ r.functor)) := by
+  let sourceFrame := const (P := A) (comp_assoc r.functor a.functor V.map)
+  let targetFrame := const (P := A) (comp_assoc r.functor b.functor V.map)
+  let restricted := (V.map ◁ α) ▷ r.functor
+  let post := V.map ◁ (α ▷ r.functor)
+  have mixed : (restricted ∙ sourceFrame ⁻¹) =₁ (targetFrame ⁻¹ ∙ post) := by
+    calc
+      _ =₁ targetFrame ⁻¹ ∙ (targetFrame ∙ (restricted ∙ sourceFrame ⁻¹)) := by
+        exact (inv_comp_left _ _) ⁻¹
+      _ =₁ targetFrame ⁻¹ ∙ ((targetFrame ∙ restricted) ∙ sourceFrame ⁻¹) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₁ targetFrame ⁻¹ ∙ ((post ∙ sourceFrame) ∙ sourceFrame ⁻¹) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (whisker_assoc α r.functor V.map) (id₂ _))
+      _ =₁ _ := by exact comp₂_cong (id₂ _) (comp_inv_right _ _)
+  have restriction : ((boundary a b ◦ α) ▷ r.functor) =₁
+      (const (b.cell ▷ r.functor) ∙ restricted) := by
+    calc
+      _ =₁ (const b.cell ∙ (V.map ◁ α)) ▷ r.functor := by
+        exact preWhisker r.functor ◁ boundaryEvaluation a b α
+      _ =₁ _ := by
+        exact comp₂_cong (pre_constant _ _) (id₂ _) ∙ preWhisker_comp₂ _ _ _
+  calc
+    _ =₁ const r.cell ∙ (((boundary a b ◦ α) ▷ r.functor) ∙ const ((comp_assoc r.functor a.functor V.map) ⁻¹)) := by
+      exact middleImage r a _
+    _ =₁ const r.cell ∙ ((const (b.cell ▷ r.functor) ∙ restricted) ∙ sourceFrame ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong restriction (const_inv _))
+    _ =₁ const r.cell ∙ (const (b.cell ▷ r.functor) ∙ (restricted ∙ sourceFrame ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₁ const r.cell ∙ (const (b.cell ▷ r.functor) ∙ (targetFrame ⁻¹ ∙ post)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) mixed)
+    _ =₁ (const r.cell ∙ (const (b.cell ▷ r.functor) ∙ targetFrame ⁻¹)) ∙ post := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₁ const (comp_over b r).cell ∙ post := by
+      exact comp₂_cong
+        ((restrictedCell r b) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((const_inv _) ⁻¹))) (id₂ _)
+    _ =₁ _ := by exact (boundaryEvaluation _ _ _) ⁻¹
+
+/-- The left square of the map of cospans. -/
+def leftSquare : (middleMap r a ◦ boundary a b) =₁
+    (boundary (comp_over a r) (comp_over b r) ◦ preWhisker r.functor) := by
+  calc
+    _ =₁ middleMap r a ◦ (boundary a b ◦ id₁ _) := by
+      exact middleMap r a ◁ (comp_unitR _) ⁻¹
+    _ =₁ boundary (comp_over a r) (comp_over b r) ◦ (preWhisker r.functor ◦ id₁ _) := by
+      exact boundaryImage r a b (id₁ _)
+    _ =₁ _ := by exact boundary _ _ ◁ comp_unitR _
+
+/-- The right square: the restricted triangle of `a` is the triangle of `a ∘ r`. -/
+def rightSquare : (middleMap r a ◦ a.cell) =₁ ((comp_over a r).cell ◦ id₁ One) := by
+  calc
+    _ =₁ const r.cell ∙ ((a.cell ▷ r.functor) ∙ const ((comp_assoc r.functor a.functor V.map) ⁻¹)) := by
+      exact middleImage r a a.cell
+    _ =₁ r.cell ∙ ((a.cell ▷ r.functor) ∙ (comp_assoc r.functor a.functor V.map) ⁻¹) := by
+      exact comp₂_cong (const_over_terminal _) (comp₂_cong (id₂ _) (const_over_terminal _))
+    _ =₁ _ := by exact (comp_unitR _) ⁻¹
+
+/-- Precomposition with `r` as a cone operation. -/
+def operation : ConeOperation (boundary a b) a.cell
+    (boundary (comp_over a r) (comp_over b r)) (comp_over a r).cell where
+  act := Projected.read _ _ _ _ (preWhisker r.functor) (id₁ One) (middleMap r a)
+    (leftSquare r a b) (rightSquare r a)
+  compare := Projected.compare _ _ _ _ (preWhisker r.functor) (id₁ One) (middleMap r a)
+    (leftSquare r a b) (rightSquare r a)
+  restrict s t := cone_inverse (Projected.restrict _ _ _ _ (preWhisker r.functor)
+    (id₁ One) (middleMap r a) (leftSquare r a b) (rightSquare r a) t s)
+
+/-- The induced map of identification animae over `S`. -/
+def comparison : MAP (object a b) (object (comp_over a r) (comp_over b r)) :=
+  (operation r a b).realize
+
+/-- If `r` is an equivalence, so is precomposition with `r`. -/
+def isEquiv (e : IsEquiv r.functor) : IsEquiv (comparison r a b) :=
+  EquivalentCospans.preserves _ _ _ _ (preWhisker r.functor) (id₁ One) (middleMap r a)
+    (leftSquare r a b) (rightSquare r a)
+    (preWhisker_isEquiv _ e _ _) (id_isEquiv One)
+    (equiv_compose _ _ (preWhisker_isEquiv _ e _ _) (changeEndpoints₂_isEquiv _ _))
+    (pullback_cone _ _) (SCT.Pullback.Constructions.pullback_cone_isPullback _ _)
+
+/-- Precomposition of a family of identifications over `S` with `r`. -/
+def restrict (given : IdentificationOver (A := A) a b) :
+    IdentificationOver (A := A) (comp_over a r) (comp_over b r) :=
+  decode _ _ ((operation r a b).act (encode a b given))
+
+/-- The comparison map classifies the precomposed family. -/
+def restrictionImage (given : IdentificationOver (A := A) a b) :
+    IdentificationOverEquality
+      (family _ _ (comparison r a b ◦ represent a b given)) (restrict r a b given) :=
+  decodeComparison _ _ ((operation r a b).computation (encode a b given))
+
+/-- Precomposition respects equality of identifications over `S`. -/
+def restrictionComparison {first second : IdentificationOver (A := A) a b}
+    (image : IdentificationOverEquality first second) :
+    IdentificationOverEquality (restrict r a b first) (restrict r a b second) :=
+  decodeComparison _ _ ((operation r a b).compare (encodeComparison a b image))
+
+end SCT.Over.RelativeIdentification.Precomposition

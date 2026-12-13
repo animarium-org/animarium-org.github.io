@@ -1,0 +1,130 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.HomAndSlices
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.ConstantDiagrams
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeTransport.ConeUniversality
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.FunctorPullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreOfFun
+
+/-! The absolute slice of a diagram is the pullback of its object slice in
+the functor category along constant diagrams. Pasting gives the manuscript's
+full endpoint presentation. Neither construction uses join associativity.
+
+Manuscript: Section 3.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DiagramSlice
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Terminal SCT.Terminal.Constructions SCT.Cone SCT.Cone.Transport
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open SCT.Pullback.Constructions SCT.FunctorCategory.CoreOfFun
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.Product.UniversalProperty.Calculus SCT.Ident.Coherence
+open SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {Y C : CAT Γ} (diagram : MAP Y C)
+
+local notation "point" => funName diagram
+local notation "constants" => constantArrow Y C
+local notation "objectBoundary" => pair (id₁ (Fun Y C)) (const point)
+local notation "objectCone" => EndpointFiber.universal (f := id₁ (Fun Y C)) (g := const point)
+
+def category : CAT Γ := Pullback constants (slice_projection point)
+
+/-- This full base-change cone also makes the actual slice projection
+available to results about fibrations. -/
+def baseChangeCone : Cone constants (slice_projection point) (category diagram) :=
+  pullback_cone _ _
+
+def projection : MAP (category diagram) C := (baseChangeCone diagram).left
+
+def boundary : MAP C (Fun Y C ×ₛ Fun Y C) := pair constants (const point)
+
+private def boundaryImage : (objectBoundary ◦ constants) =₁ boundary diagram :=
+  pair_eq (comp_unitL constants) (const_pre point constants) ∙ pair_pre _ _ constants
+
+private def pasted :=
+  cone_swap (SCT.Cone.Pasting.flatten constants objectBoundary (cone_swap objectCone)
+    (baseChangeCone diagram))
+
+/-- The complete defining endpoint cone, with its transported matching. -/
+def endpointCone : Cone (endpointMap (Fun Y C)) (boundary diagram) (category diagram) :=
+  cone_change_right (boundaryImage diagram) (pasted diagram)
+
+def endpointUniversal : IsPullback (endpointCone diagram) :=
+  RightArrowChange.isPullback (δ := boundaryImage diagram)
+    (e := SwappedCone.isPullback
+      (e := SCT.Pullback.Pasting.pasteIsPullback constants objectBoundary (cone_swap objectCone)
+        (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))
+        (baseChangeCone diagram) (pullback_cone_isPullback _ _)))
+
+/-- Applying Fun(X,-) retains the entire endpoint matching. -/
+def mappingCone (X : CAT Γ) := Pullbacks.mappedCone X (endpointCone diagram)
+
+def mappingUniversal (X : CAT Γ) : IsPullback (mappingCone diagram X) :=
+  Pullbacks.preserves X (endpointCone diagram) (endpointUniversal diagram)
+
+def mappingEvaluation {X P : CAT Γ} (family : MAP P (Fun X (category diagram))) :
+    CurriedCones.uncurry (cone_restrict family (mappingCone diagram X)) ≅ᶜ
+      cone_restrict (funUncurry family) (endpointCone diagram) :=
+  Pullbacks.evaluation (endpointCone diagram) family
+
+end SCT.DiagramSlice
+
+
+namespace SCT.DiagramCoslice
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Terminal SCT.Terminal.Constructions SCT.Cone SCT.Cone.Transport
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open SCT.Pullback.Constructions SCT.FunctorCategory.CoreOfFun
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.Product.UniversalProperty.Calculus SCT.Ident.Coherence
+open SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {Y C : CAT Γ} (diagram : MAP Y C)
+
+local notation "point" => funName diagram
+local notation "constants" => constantArrow Y C
+local notation "objectBoundary" => pair (const point) (id₁ (Fun Y C))
+local notation "objectCone" => EndpointFiber.universal (f := const point) (g := id₁ (Fun Y C))
+
+def category : CAT Γ := Pullback constants (coslice_projection point)
+
+/-- This full base-change cone also makes the actual coslice projection
+available to results about fibrations. -/
+def baseChangeCone : Cone constants (coslice_projection point) (category diagram) :=
+  pullback_cone _ _
+
+def projection : MAP (category diagram) C := (baseChangeCone diagram).left
+
+def boundary : MAP C (Fun Y C ×ₛ Fun Y C) := pair (const point) constants
+
+private def boundaryImage : (objectBoundary ◦ constants) =₁ boundary diagram :=
+  pair_eq (const_pre point constants) (comp_unitL constants) ∙ pair_pre _ _ constants
+
+private def pasted :=
+  cone_swap (SCT.Cone.Pasting.flatten constants objectBoundary (cone_swap objectCone)
+    (baseChangeCone diagram))
+
+/-- The complete defining endpoint cone, with its transported matching. -/
+def endpointCone : Cone (endpointMap (Fun Y C)) (boundary diagram) (category diagram) :=
+  cone_change_right (boundaryImage diagram) (pasted diagram)
+
+def endpointUniversal : IsPullback (endpointCone diagram) :=
+  RightArrowChange.isPullback (δ := boundaryImage diagram)
+    (e := SwappedCone.isPullback
+      (e := SCT.Pullback.Pasting.pasteIsPullback constants objectBoundary (cone_swap objectCone)
+        (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))
+        (baseChangeCone diagram) (pullback_cone_isPullback _ _)))
+
+/-- Applying Fun(X,-) retains the entire endpoint matching. -/
+def mappingCone (X : CAT Γ) := Pullbacks.mappedCone X (endpointCone diagram)
+
+def mappingUniversal (X : CAT Γ) : IsPullback (mappingCone diagram X) :=
+  Pullbacks.preserves X (endpointCone diagram) (endpointUniversal diagram)
+
+def mappingEvaluation {X P : CAT Γ} (family : MAP P (Fun X (category diagram))) :
+    CurriedCones.uncurry (cone_restrict family (mappingCone diagram X)) ≅ᶜ
+      cone_restrict (funUncurry family) (endpointCone diagram) :=
+  Pullbacks.evaluation (endpointCone diagram) family
+
+end SCT.DiagramCoslice

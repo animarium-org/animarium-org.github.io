@@ -1,0 +1,72 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS06_ExponentialsAndExchange.ExchangedCocones.ParameterExchangeCocones
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS06_ExponentialsAndExchange.ParameterizedExtension.LeftParameterizedExtension
+
+/-! # Evaluating a cocone with the parameter on the left
+
+For `e : F × P → D` and a cocone `s` with vertex `F`, the evaluated cocone with the
+parameter moved to the left is `(e ∘ swap) ∘ (P × s)`. As a consequence, the
+boundary of a functor `h : P × T → D` in the sense of
+`LeftParameterizedExtension.lean` is the cocone `h ∘ (P × s)`.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cocone.ParameterExchange.Evaluation
+open SCT SCT.Operations SCT.Product.Constructions
+open SCT.FunctorCategory.Evaluation SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P F D A B C : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+/-- The identification `evaluate e f ∘ swap = (e ∘ swap) ∘ (P × f)`. -/
+def frame (e : MAP (F ×ₛ P) D) {X : CAT Γ} (f : MAP X F) : (evaluate e f ◦ swap) =₁
+    ((e ◦ swap) ◦ productMap (id₁ P) f) :=
+  (comp_assoc (productMap (id₁ P) f) swap e) ⁻¹ ∙
+    ((e ◁ square P f) ∙ comp_assoc swap (productMap f (id₁ P)) e)
+
+/-- The evaluated cocone, with the parameter moved left, is `(e ∘ swap) ∘ (P × s)`. -/
+def comparison (e : MAP (F ×ₛ P) D) (s : Cocone u v F) :
+    CoconeIdentification₁ (toLeft (Exponential.evaluate e s))
+      (cocone_postcompose (e ◦ swap) (SCT.Cocone.Product.value P s)) := by
+  let evaluated := ParameterExchange.compare (Exponential.Product.evaluation e s)
+  let restricted := Restriction.post (productMap (id₁ P) u) (productMap (id₁ P) v)
+    (productMap u (id₁ P)) (productMap v (id₁ P))
+    swap swap swap (square P u) (square P v) e (Exponential.Product.value P s)
+  let exchanged := post_compare e (ParameterExchange.Product.comparison (P := P) s)
+  let associated := compare_inverse (post_associativity swap e (SCT.Cocone.Product.value P s))
+  exact compare_compose associated (compare_compose exchanged (compare_compose restricted evaluated))
+
+end SCT.Cocone.ParameterExchange.Evaluation
+
+namespace SCT.Pushout.LeftParameterizedExtension
+open SCT SCT.Operations SCT.Cocone SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.Product.Constructions SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P T D A B C : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+/-- Uncurrying `curry (h ∘ swap)` and swapping back gives `h`. -/
+def swappedCurry_β (h : MAP (P ×ₛ T) D) :
+    ((funEval ◦ swap) ◦ productMap (id₁ P) (funCurry (h ◦ swap))) =₁ h := by
+  calc
+    _ =₁ (funUncurry (funCurry (h ◦ swap)) ◦ swap) := by
+      exact (ParameterExchange.Evaluation.frame funEval _) ⁻¹
+    _ =₁ (h ◦ swap) ◦ swap := by exact funCurry_β (h ◦ swap) ▷ _
+    _ =₁ h ◦ (swap ◦ swap) := by exact comp_assoc _ _ _
+    _ =₁ h ◦ id₁ _ := by exact h ◁ swap_swap P T
+    _ =₁ h := by exact comp_unitR h
+
+/-- From an identification of the boundary of `h` with `(ev ∘ swap) ∘ (P × (curry (h ∘ swap) ∘ s))`,
+identify the boundary with `h ∘ (P × s)`. -/
+def boundaryFromExchange (s : Cocone u v T) (h : MAP (P ×ₛ T) D)
+    (exchange : CoconeIdentification₁ (boundary s h)
+      (cocone_postcompose (funEval ◦ swap)
+        (SCT.Cocone.Product.value P (cocone_postcompose (funCurry (h ◦ swap)) s)))) :
+    CoconeIdentification₁ (boundary s h)
+      (cocone_postcompose h (SCT.Cocone.Product.value P s)) := by
+  let productImage := post_compare (funEval ◦ swap)
+    (SCT.Cocone.Product.Postcomposition.comparison (funCurry (h ◦ swap)) s)
+  let associated := compare_inverse (post_associativity
+    (productMap (id₁ P) (funCurry (h ◦ swap))) (funEval ◦ swap) (SCT.Cocone.Product.value P s))
+  exact compare_compose (post_action (SCT.Cocone.Product.value P s) (swappedCurry_β h))
+    (compare_compose associated (compare_compose productImage exchange))
+
+end SCT.Pushout.LeftParameterizedExtension

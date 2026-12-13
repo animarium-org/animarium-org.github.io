@@ -1,0 +1,101 @@
+import SCT.VolumeI.Chapter05_Contexts.S04_SectionsAndTotals.SS01_ContextualSections.ContextualSections
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS05_TotalFunctors.TotalMappingInverse
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS05_TotalFunctors.RecoveryFamilyEvaluation
+
+/-! Recover contextual objects from sections using the existing mapping
+correspondence. Both round trips concern the same Sections.fromTerm and the
+specified terminal-sum equivalence. The section round trip retains its full
+relative triangle; no terminal-object/adjoint-section claim is made.
+Source: cor:Term_In_Context_Gamma and ex:Fiber_As_Category_In_Context.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Recovery.Sections
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Equivalence
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Over.InverseLaws SCT.MappingAnima
+open SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (PU : Products.Universal W P)
+  (S : Sums.Data W) (U : Sums.Universal W P S)
+  (K : FamilyOperations.Finite W) (H : PreservesFunctorCategories K.products)
+  (PA : Products.PreservesAnimae P)
+  (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+  (B : CAT (extend Γ A)) (RB : IsPullback (recoveryCone S e B))
+local notation "base" => CategoryOverBase.category_over A.category (id₁ A.category)
+local notation "terminal" => EquivalenceOver.functor_over_base (terminalTotal P S U e)
+local notation "inverse" => terminalInverse P S U e
+local notation "M" => MappingCorrespondence.comparison P PU S U K H PA e One B RB
+local notation "eqM" => MappingCorrespondence.isEquiv P PU S U K H PA e One B RB
+
+/-- Enter the existing total mapping correspondence through the actual e. -/
+def totalizedSection (s : FunctorOverBase base (totalOver S e B)) :
+    FunctorOverBase (totalOver S e One) (totalOver S e B) :=
+  comp_over s terminal
+
+/-- The existing geometric inverse formula, specialized to the terminal source. -/
+def toTerm (s : FunctorOverBase base (totalOver S e B)) : MAP One B :=
+  MappingCorrespondence.fiberConjugate S e One B RB (totalizedSection P S U e B s)
+
+/-- This formula represents the inverse chosen by the mapping correspondence
+itself, rather than an independently selected reconstruction. -/
+def toTermInverseImage (s : FunctorOverBase base (totalOver S e B)) :
+    (eqM).inverse ◦ RelativeMapping.name (totalizedSection P S U e B s) =₁
+      MappingCorrespondence.sectionOf P One B (toTerm P S U e B RB s) :=
+  MappingCorrespondence.inversePointImage P PU S U K H PA e One B RB _
+
+/-- Recover the supplied section, including its originally specified base cell. -/
+def fromToTerm (s : FunctorOverBase base (totalOver S e B)) :
+    IdentificationOver (A := One) (fromTerm P S U e (toTerm P S U e B RB s)) s := by
+  calc
+    IdentificationOver (A := One) _ (comp_over (comp_over s terminal) inverse) := by
+      exact (MappingCorrespondence.totalConjugateImage P PU S U K H PA e One B RB
+        (totalizedSection P S U e B s)).precompose inverse
+    IdentificationOver (A := One) _ (comp_over s (comp_over terminal inverse)) := by
+      exact IdentificationOver.associator s terminal inverse
+    IdentificationOver (A := One) _ (comp_over s (id_over base)) := by
+      exact (terminalInverseRightLaw P S U e).postcompose s
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.rightUnit s
+
+/-- The other cancellation uses the same relative inverse's derived left law. -/
+def totalizedFromTerm (t : MAP One B) :
+    IdentificationOver (A := One)
+      (totalizedSection P S U e B (fromTerm P S U e t)) (totalFunctor P S U e t) := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (totalFunctor P S U e t) (comp_over inverse terminal)) := by
+      exact IdentificationOver.associator (totalFunctor P S U e t) inverse terminal
+    IdentificationOver (A := One) _ (comp_over (totalFunctor P S U e t) (id_over (totalOver S e One))) := by
+      exact (RelativeInverse.left_law (F := terminal) (e := e.isEquiv)).postcompose _
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.rightUnit _
+
+/-- Reflect the full total comparison through the existing mapping equivalence,
+then evaluate its named sections at their actual contextual endpoints. -/
+def toFromTerm (t : MAP One B) : toTerm P S U e B RB (fromTerm P S U e t) =₁ t := by
+  let g := toTerm P S U e B RB (fromTerm P S U e t)
+  have total : IdentificationOver (A := One) (totalFunctor P S U e g) (totalFunctor P S U e t) := by
+    calc
+      IdentificationOver (A := One) _ (totalizedSection P S U e B (fromTerm P S U e t)) := by
+        exact MappingCorrespondence.totalConjugateImage P PU S U K H PA e One B RB _
+      IdentificationOver (A := One) _ _ := by exact totalizedFromTerm P S U e B t
+  have named : MappingCorrespondence.sectionOf P One B g =₁ MappingCorrespondence.sectionOf P One B t := by
+    apply equiv_reflect eqM
+    calc
+      _ =₁ RelativeMapping.name (totalFunctor P S U e g) := by
+        exact MappingCorrespondence.pointImage P PU S U K H PA e One B RB g
+      _ =₁ RelativeMapping.name (totalFunctor P S U e t) := by
+        exact RelativeMapping.nameComparison total
+      _ =₁ _ := by exact (MappingCorrespondence.pointImage P PU S U K H PA e One B RB t) ⁻¹
+  let terminalBase := CategoryOverBase.category_over (One : CAT (extend Γ A)) (terminate One)
+  let terminalBack := (TerminalFamily.inverse W terminalBase).functor
+  calc
+    _ =₁ MappingAnima.uncurry (P.uncurry (MappingCorrespondence.sectionOf P One B g)) ◦ terminalBack := by
+      exact (MappingCorrespondence.EvaluatedFamilies.decodedFrame P One B g) ⁻¹
+    _ =₁ MappingAnima.uncurry (P.uncurry (MappingCorrespondence.sectionOf P One B t)) ◦ terminalBack := by
+      exact MappingAnima.Currying.uncurry_eq (Products.Reflection.action P named) ▷ terminalBack
+    _ =₁ _ := by exact MappingCorrespondence.EvaluatedFamilies.decodedFrame P One B t
+
+end SCT.Contexts.Recovery.Sections
+end

@@ -1,0 +1,82 @@
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS01_BeckChevalley.BeckChevalley
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS04_DirectedCriteria.DirectedMorphismPredicates
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkRecovery
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS02_IdentificationsInGroupoids.GroupoidIdentificationReflection.IdentificationRecoveryImages
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.ConvertedIdentificationSquares.IdentificationSquares
+
+/-! A cocartesian functor sends chosen cocartesian lifts to cocartesian arrows.
+The invertible Beck-Chevalley transformation at an input identifies the image
+of the chosen `p`-lift with the chosen `q`-lift of the changed input (Rezk on
+`Ar D`). The directed Hom test is invariant under this identification.
+
+Manuscript: Section 4.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.CocartesianFunctor
+open SCT SCT.Operations SCT.DirectedPullback SCT.DirectedEvaluation SCT.DirectedEvaluation.Naturality
+open SCT.Adjunction SCT.Morphism SCT.Morphism.Family SCT.Morphism.HomAndSlices
+open SCT.Isomorphism SCT.Ident.Coherence SCT.FunctorCategory.Functoriality
+open SCT.Ident.Inverses SCT.Ident.Specialization SCT.Morphism.Family.Operations
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C D S Q : CAT Γ} (p : MAP C S) (q : MAP D S) (a : MAP C D)
+
+/-- The directed Hom test is invariant under identifications of arrows. -/
+def arrowOverTransport {W : CAT Γ} {u v : MAP W (Ar D)} (change : u =₁ v)
+    (h : IsCocartesianArrowOver q v) : IsCocartesianArrowOver q u :=
+  fun T an t z => EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source q)
+    (change ▷ t) (id₂ _) (h T an t z)
+
+variable (h : (id₁ S ◦ p) =₁ (q ◦ a))
+  (rezkP : RezkCondition (category p (id₁ S)))
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+  (rezkArD : RezkCondition (Ar D))
+  (given : IsCocartesian p q a h rezkP first second)
+local notation "Xp" => category p (id₁ S)
+local notation "V" => Change.map p (id₁ S) q (id₁ S) a (id₁ S) (id₁ S) h (unitCell (id₁ S))
+local notation "F" => funPost (C := SCT.Morphism.Walking.«[1]») a
+
+/-- The image of a chosen lift is the chosen lift of the changed input. -/
+def chosenLiftImage (input : MAP Q Xp) :
+    Cocartesian.Context.lift q second (V ◦ input) =₁ (F ◦ Cocartesian.Context.lift p first input) :=
+  Recovery.identification rezkArD (atInput p q a h rezkP first second input)
+    (InverseData.lift (atInputInverse p q a h rezkP first second given input))
+
+variable (segalArD : IsEquiv (SCT.Triangle.short_edges (Ar D)))
+  (arrowSegalArD : IsEquiv (SCT.Triangle.short_edges (Ar (Ar D))))
+  (squaresArD : SCT.Square.Gluing.SquareCondition (Ar D))
+  (segalQ : IsEquiv (SCT.Triangle.short_edges (category q (id₁ S))))
+  (arrowSegalQ : IsEquiv (SCT.Triangle.short_edges (Ar (category q (id₁ S)))))
+  (squaresQ : SCT.Square.Gluing.SquareCondition (category q (id₁ S)))
+
+/-- `lem:Cocartesian_Functor_Means_It_Preserves_Cocartesian_Morphisms`, on
+chosen lifts: the image of a chosen `p`-lift is `q`-cocartesian. -/
+def chosenLiftPreserved (input : MAP Q Xp) :
+    IsCocartesianArrowOver q (F ◦ Cocartesian.Context.lift p first input) :=
+  arrowOverTransport q ((chosenLiftImage p q a h rezkP first second rezkArD given input) ⁻¹)
+    (chosenLiftCocartesianOver q segalArD arrowSegalArD squaresArD second (V ◦ input)
+      segalQ arrowSegalQ squaresQ)
+
+variable (rezkQ : RezkCondition (category q (id₁ S)))
+  (embeddingQ : SCT.Embedding.IsEmbedding (identityArrow (C := category q (id₁ S))))
+local notation "Eq" => DirectedEvaluation.source q
+local notation "sq" => second.sectionFunctor
+
+/-- Source evaluation sends the identification of chosen lifts to the
+canonical frame: the `q`-section contraction followed by the evaluation law. -/
+def chosenLiftImageProjection (input : MAP Q Xp) :
+    (Eq ◁ chosenLiftImage p q a h rezkP first second rezkArD given input) =₂
+      ((evaluationAt p q a h rezkP first input) ⁻¹ ∙
+        SCT.Adjunction.SectionContractions.contraction Eq sq (second.unitIdentification rezkQ) (V ◦ input)) := by
+  let τ := evaluationAt p q a h rezkP first input
+  let σ := SCT.Adjunction.SectionContractions.contraction Eq sq (second.unitIdentification rezkQ) (V ◦ input)
+  let sq0 := projectedAt p q a h rezkP first second rezkQ segalQ arrowSegalQ squaresQ input
+  let tr := FamilySquare.ofComparison (IdentityTransport.change (τ ⁻¹))
+  let t := (IdentificationConversion.targetIdentitySquare (τ ⁻¹ ∙ σ)).inverse
+  let route := FamilySquare.compose t (FamilySquare.compose tr sq0)
+  let routed := route.adjust (Single.comp₂_inverseL (τ ⁻¹ ∙ σ))
+    (Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (Single.comp₂_inverseL τ))
+  exact IdentificationRecoveryImages.recoveredImage Eq rezkArD embeddingQ _ _ _
+    (family_comparison _ _ routed.arrow (Single.comp₂_unitL _ ∙ routed.sourceSquare)
+      (Single.comp₂_unitL _ ∙ routed.targetSquare))
+
+end SCT.Fibration.CocartesianFunctor

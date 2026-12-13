@@ -1,0 +1,187 @@
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS01_BeckChevalley.BeckChevalleyComponents
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseFamilies
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.EndpointEvaluation.EndpointSquare
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.Products
+
+/-! The objectwise reflection step in the pointwise cocartesian-functor
+criterion. Core restriction concerns the original framed family. The further
+reduction from the arrow-valued BC family to its target evaluation is separate.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+
+namespace SCT.Isomorphism.InverseData
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.MappingAnima.Core SCT.Over SCT.Over.Factorization SCT.Realization
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P D : CAT Γ}
+  {categories : Localization.InvertingCategories Γ}
+  (interval : Realization.Presentation categories (SCT.Morphism.Walking.«[1]» (Γ := Γ)))
+  (rezk : RezkCondition D) {x y : MAP P D} (family : MorphismFamily x y)
+
+/-- Extend the Iso factor of the restricted family along the actual core.
+Both inverse triangles are recovered for the original endpoint frames. -/
+def ofCore (given : InverseData (restrict_family family (coreInclusion P))) :
+    InverseData family := by
+  let components : Objectwise.IsoComponents family.arrow :=
+    ObjectwiseFamilies.coreObjects given.lift
+  exact ofLift (SCT.Subcategory.Factorizations.factorization components
+    (Realization.isoFull interval D rezk))
+
+end SCT.Isomorphism.InverseData
+
+namespace SCT.Realization.Endpoints
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Isomorphism SCT.Over SCT.Over.Factorization SCT.FunctorCategory
+open SCT.FunctorCategory.Functoriality SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P C D : CAT Γ}
+
+/-- The two constant projection factors determine a constant product arrow. -/
+def constantFromProjections (family : MAP P (Ar (C ×ₛ D)))
+    (first : Factorization identityArrow (funPost pr₁ ◦ family))
+    (second : Factorization identityArrow (funPost pr₂ ◦ family)) :
+    Factorization identityArrow family := by
+  refine FunctorOverBase.functor_over (pair (factor first) (factor second)) ?_
+  apply Products.reflect
+  · calc
+      _ =₁ (funPost pr₁ ◦ identityArrow) ◦ pair (factor first) (factor second) := by
+        exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (identityArrow ◦ pr₁) ◦ pair (factor first) (factor second) := by
+        exact SCT.Groupoid.Constants.naturality pr₁ ▷ _
+      _ =₁ identityArrow ◦ (pr₁ ◦ pair (factor first) (factor second)) := by
+        exact comp_assoc _ _ _
+      _ =₁ identityArrow ◦ factor first := by exact identityArrow ◁ pair_β₁ _ _
+      _ =₁ _ := by exact triangle first
+  · calc
+      _ =₁ (funPost pr₂ ◦ identityArrow) ◦ pair (factor first) (factor second) := by
+        exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (identityArrow ◦ pr₂) ◦ pair (factor first) (factor second) := by
+        exact SCT.Groupoid.Constants.naturality pr₂ ▷ _
+      _ =₁ identityArrow ◦ (pr₂ ◦ pair (factor first) (factor second)) := by
+        exact comp_assoc _ _ _
+      _ =₁ identityArrow ◦ factor second := by exact identityArrow ◁ pair_β₂ _ _
+      _ =₁ _ := by exact triangle second
+
+variable {categories : Localization.InvertingCategories Γ}
+  (interval : Realization.Presentation categories (SCT.Morphism.Walking.«[1]» (Γ := Γ)))
+  (coproducts : SCT.Coproduct.Universality Γ) (rezk : RezkCondition D)
+  {x y : MAP P (Ar D)} (family : MorphismFamily x y)
+
+/-- Both endpoint evaluations detect inverse data for the original family of arrows. -/
+def inverseFromEvaluations
+    (source : InverseData (Postcomposition.map ev₀ family))
+    (target : InverseData (Postcomposition.map ev₁ family)) : InverseData family := by
+  let paired := funPost (pair (ev₀ (C := D)) ev₁) ◦ family.arrow
+  have firstImage : (funPost pr₁ ◦ paired) =₁ (funPost ev₀ ◦ family.arrow) := by
+    calc
+      _ =₁ (funPost pr₁ ◦ funPost (pair (ev₀ (C := D)) ev₁)) ◦ family.arrow := by
+        exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ funPost (pr₁ ◦ pair (ev₀ (C := D)) ev₁) ◦ family.arrow := by
+        exact funPost_comp _ _ ▷ _
+      _ =₁ _ := by exact funPost_eq (pair_β₁ _ _) ▷ _
+  have secondImage : (funPost pr₂ ◦ paired) =₁ (funPost ev₁ ◦ family.arrow) := by
+    calc
+      _ =₁ (funPost pr₂ ◦ funPost (pair (ev₀ (C := D)) ev₁)) ◦ family.arrow := by
+        exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ funPost (pr₂ ◦ pair (ev₀ (C := D)) ev₁) ◦ family.arrow := by
+        exact funPost_comp _ _ ▷ _
+      _ =₁ _ := by exact funPost_eq (pair_β₂ _ _) ▷ _
+  let first := factorization_retarget (firstImage ⁻¹)
+    (comp_over (Realization.isoComparison D rezk) source.lift)
+  let second := factorization_retarget (secondImage ⁻¹)
+    (comp_over (Realization.isoComparison D rezk) target.lift)
+  let constant := reflectConstants interval coproducts family.arrow
+    (constantFromProjections paired first second)
+  exact InverseData.ofLift (comp_over
+    (FunctorOverBase.functor_over (identityIso (Ar D)) (identityIsoArrow (Ar D))) constant)
+
+end SCT.Realization.Endpoints
+
+namespace SCT.Fibration.CocartesianFunctor.Pointwise
+open SCT SCT.Operations SCT.DirectedPullback SCT.Morphism
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Isomorphism
+open SCT.MappingAnima.Core
+open scoped SCT SCT.Operations
+variable {Γ : Context} {C D S P : CAT Γ}
+  {categories : Localization.InvertingCategories Γ}
+  (interval : Realization.Presentation categories (SCT.Morphism.Walking.«[1]» (Γ := Γ)))
+  (p : MAP C S) (q : MAP D S) (a : MAP C D)
+  (h : (id₁ S ◦ p) =₁ (q ◦ a))
+  (rezkP : RezkCondition (category p (id₁ S)))
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+
+local notation "bc" => transformation p q a h rezkP first second
+
+/-- The BC condition restricts with its two original inverse triangles. -/
+def onCore (given : IsCocartesian p q a h rezkP first second) :
+    InverseData (restrict_family bc (coreInclusion (category p (id₁ S)))) :=
+  given.restrict (coreInclusion (category p (id₁ S)))
+
+/-- The original BC condition is detected on its whole object anima. -/
+def ofCore (rezkArD : RezkCondition (Ar D))
+    (given : InverseData
+      (restrict_family bc (coreInclusion (category p (id₁ S))))) :
+    IsCocartesian p q a h rezkP first second :=
+  InverseData.ofCore interval rezkArD bc given
+
+variable (input : MAP P (category p (id₁ S)))
+local notation "target" => Components.target p q a h rezkP first second input
+
+/-- Detection applies separately to the actual target component, before any
+change to the named fiber-transport presentation. -/
+def targetOfCore (rezkD : RezkCondition D)
+    (given : InverseData (restrict_family target (coreInclusion P))) :
+    InverseData target :=
+  InverseData.ofCore interval rezkD target given
+
+/-- A preserving functor supplies the same pointwise target test. -/
+def targetOnCore (given : IsCocartesian p q a h rezkP first second) :
+    InverseData (restrict_family target (coreInclusion P)) :=
+  (Components.targetInverse p q a h rezkP first second input given).restrict
+    (coreInclusion P)
+
+end SCT.Fibration.CocartesianFunctor.Pointwise
+
+namespace SCT.Fibration.CocartesianFunctor.Pointwise
+open SCT SCT.Operations SCT.DirectedPullback SCT.Morphism SCT.Morphism.Family
+open SCT.Morphism.Family.Operations SCT.Isomorphism SCT.MappingAnima.Core
+open SCT.Triangle SCT.Square.Gluing
+open scoped SCT SCT.Operations
+variable {Γ : Context} {C D S : CAT Γ}
+  {categories : Localization.InvertingCategories Γ}
+  (interval : Realization.Presentation categories (SCT.Morphism.Walking.«[1]» (Γ := Γ)))
+  (coproducts : SCT.Coproduct.Universality Γ)
+  (p : MAP C S) (q : MAP D S) (a : MAP C D)
+  (h : (id₁ S ◦ p) =₁ (q ◦ a))
+  (rezkP : RezkCondition (category p (id₁ S)))
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+  (rezkQ : RezkCondition (category q (id₁ S)))
+  (segalQ : IsEquiv (short_edges (category q (id₁ S))))
+  (arrowSegalQ : IsEquiv (short_edges (Ar (category q (id₁ S)))))
+  (squaresQ : SquareCondition (category q (id₁ S)))
+  (rezkD : RezkCondition D) (rezkArD : RezkCondition (Ar D))
+
+local notation "objects" => coreInclusion (category p (id₁ S))
+
+/-- Only the target of BC at the universal directed input needs to be invertible;
+the source component is the specified identity square. -/
+def ofTargetAtCore
+    (given : InverseData (Components.target p q a h rezkP first second objects)) :
+    IsCocartesian p q a h rezkP first second := by
+  let inverse := Realization.Endpoints.inverseFromEvaluations interval coproducts rezkD
+    (atInput p q a h rezkP first second objects)
+    (Components.sourceInverse p q a h rezkP first second objects
+      rezkQ segalQ arrowSegalQ squaresQ) given
+  exact ofCore interval p q a h rezkP first second rezkArD
+    (InverseData.ofSquare (restrictionSquare p q a h rezkP first second objects) inverse)
+
+/-- The converse has the same input and the same target family. -/
+def targetAtCore (given : IsCocartesian p q a h rezkP first second) :
+    InverseData (Components.target p q a h rezkP first second objects) :=
+  Components.targetInverse p q a h rezkP first second objects given
+
+end SCT.Fibration.CocartesianFunctor.Pointwise

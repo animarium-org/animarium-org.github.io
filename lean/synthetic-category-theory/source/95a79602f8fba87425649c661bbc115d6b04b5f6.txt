@@ -1,0 +1,55 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeCartesian.BaseChangeCartesianComparison
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PastingOuterComparison
+import SCT.Tactics.IdentificationNormalization
+
+/-! # Base change inside a pasted rectangle
+
+A cone mapping into an outer pullback square induces a functor between the
+corresponding categories over the left leg. Its base change has the same pasted
+rectangle as the cone itself.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Over.BaseChange.EndpointPasting
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback
+open SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Triangle SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {V A B X Z P : CAT Γ} {e : MAP V B} {f : MAP A B}
+  (outer : Cone e f X) (raw : Cone e f Z) (z : MAP Z X) (row : cone_restrict z outer ≅ᶜ raw)
+  (v : MAP P V) (D : Presentation v (CategoryOverBase.category_over X outer.left))
+local notation "K" => canonical v (CategoryOverBase.category_over Z raw.left)
+
+/-- The functor between the categories over the left legs induced by the cone map. -/
+def over : FunctorOverBase (CategoryOverBase.category_over Z raw.left) (CategoryOverBase.category_over X outer.left) :=
+  ⟨z,row.left⟩
+
+local notation "u" => over outer raw z row
+local notation "k" => (Cartesian.map K D u).functor
+local notation "s" => liftingCone (comp_over u (K).projection)
+local notation "low" => Pasting.Outer.lifted v outer raw z row (cone_swap (K).cone)
+
+private def swappedLiftingCone : cone_swap s ≅ᶜ low := by
+  apply cone_retarget_match_identification
+  calc
+    _ =₂ comp_assoc (K).cone.left z outer.left ∙ ((row.left ⁻¹ ▷ (K).cone.left) ∙ (K).cone.match ⁻¹) := by
+      change ((K).cone.match ∙ restrict_triangle outer.left z row.left (K).cone.left) ⁻¹ =₂ _
+      dsimp only [restrict_triangle]
+      normalize_ident_whiskering
+    _ =₂ _ := (Pasting.Outer.liftedMatching v outer raw z row (cone_swap (K).cone)) ⁻¹
+
+variable {rect : Cone (e ◦ v) f D.category}
+  (bottom : Pasting.flatten v e outer (cone_swap D.cone) ≅ᶜ rect)
+
+/-- The base-changed functor has the same pasted rectangle as the cone. -/
+def rectangleImage : cone_restrict k rect ≅ᶜ Pasting.flatten v e raw (cone_swap (K).cone) := by
+  calc
+    _ ≅ᶜ cone_restrict k (Pasting.flatten v e outer (cone_swap D.cone)) := cone_identification_restrict_One _ (cone_inverse bottom)
+    _ ≅ᶜ Pasting.flatten v e outer (cone_restrict k (cone_swap D.cone)) := Pasting.restrict _ _ _ _ _
+    _ ≅ᶜ Pasting.flatten v e outer (cone_swap (cone_restrict k D.cone)) := Pasting.compare _ _ _ (cone_swap_restrict _ _)
+    _ ≅ᶜ Pasting.flatten v e outer (cone_swap s) := Pasting.compare _ _ _ (cone_swap_identification (Cartesian.liftingImage K D u))
+    _ ≅ᶜ Pasting.flatten v e outer low := Pasting.compare _ _ _ (swappedLiftingCone outer raw z row v)
+    _ ≅ᶜ _ := Pasting.Outer.comparison v outer raw z row (cone_swap (K).cone)
+
+end SCT.Over.BaseChange.EndpointPasting

@@ -1,0 +1,72 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.ConePasting
+
+/-! # Changing the outer square of a pasting
+
+Suppose `right` is a cone identified with the restriction of `outer` along
+`k : R → T`. A cone `inner` pasted onto `right` can be lifted to a cone pasted
+onto `outer`, by composing its right leg with `k`, and the two pasted cones are
+identified.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Pasting.Outer
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A E Z P T R V : CAT Γ}
+  (F : MAP A E) {π : MAP E Z} {point : MAP P Z}
+  (outer : Cone π point T) (right : Cone π point R) (k : MAP R T)
+  (image : cone_restrict k outer ≅ᶜ right) (inner : Cone F right.left V)
+
+/-- `inner`, moved to a cone over `F, left outer`. -/
+def lifted : Cone F outer.left V :=
+  cone_swap (Composite.cone k outer.left
+    (cone_swap (cone_change_right (image.left ⁻¹) inner)))
+
+/-- Its matching. -/
+def liftedMatching : (lifted F outer right k image inner).match =₂
+    (comp_assoc inner.right k outer.left ∙ ((image.left ⁻¹ ▷ inner.right) ∙ inner.match)) := by
+  calc
+    _ =₂ ((comp_assoc inner.right k outer.left) ⁻¹) ⁻¹ ∙
+        ((cone_change_right (image.left ⁻¹) inner).match ⁻¹) ⁻¹ := by
+      exact inverse_composite _ _
+    _ =₂ _ := by exact comp₂_cong (inverse_inverse _) (inverse_inverse _)
+
+/-- The two pasted cones, viewed over `π, point`, are identified. -/
+private def raw :
+    Composite.cone F π (Pasting.flatten F π outer (lifted F outer right k image inner)) ≅ᶜ
+      Composite.cone F π (Pasting.flatten F π right inner) := by
+  calc
+    _ ≅ᶜ cone_restrict (k ◦ inner.right) outer := by exact Pasting.composite F π outer _
+    _ ≅ᶜ cone_restrict inner.right (cone_restrict k outer) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict inner.right right := by exact cone_identification_restrict_One _ image
+    _ ≅ᶜ _ := by exact cone_inverse (Pasting.composite F π right inner)
+
+/-- Its left leg identification is trivial. -/
+private def rawLeft : (raw F outer right k image inner).left =₂ (F ◁ id₂ inner.left) := by
+  let a := comp_assoc inner.right k outer.left
+  let d := image.left ▷ inner.right
+  let m := inner.match
+  have lifted : (lifted F outer right k image inner).match =₂ (a ∙ (d ⁻¹ ∙ m)) :=
+    comp₂_cong (id₂ _) (comp₂_cong (preWhisker_inverse _ _) (id₂ _)) ∙
+      liftedMatching F outer right k image inner
+  calc
+    _ =₂ m ⁻¹ ∙ (d ∙ (a ⁻¹ ∙ (a ∙ (d ⁻¹ ∙ m)))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) lifted))
+    _ =₂ m ⁻¹ ∙ (d ∙ (d ⁻¹ ∙ m)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (inv_comp_left _ _))
+    _ =₂ m ⁻¹ ∙ m := by exact comp₂_cong (id₂ _) (comp_inv_left _ _)
+    _ =₂ id₂ _ := by exact Single.comp₂_inverseL _
+    _ =₂ _ := by exact (postWhisker_id₂ _ _) ⁻¹
+
+/-- The two pasted cones are identified. -/
+def comparison :
+    Pasting.flatten F π outer (lifted F outer right k image inner) ≅ᶜ
+      Pasting.flatten F π right inner :=
+  Composite.compatible F π _ _ (id₂ inner.left) (raw F outer right k image inner).right
+    (Pasting.adjust (raw F outer right k image inner) _ _
+      (rawLeft F outer right k image inner) (id₂ _)).compatible
+
+end SCT.Cone.Pasting.Outer

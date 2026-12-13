@@ -1,0 +1,87 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS07_PushoutsByFunctorCategories.FunctorMappingCone
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS06_ExponentialsAndExchange.ParameterizedExtension.LeftParameterizedExtension
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.ConePasting
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS06_ExponentialsAndExchange.ExchangedCocones.ExchangedCocones
+
+/-! # Functor categories take pushouts to pullbacks
+
+If `s` is a pushout square, then for every category `D` the cone `Fun(s, D)` is a
+pullback. This is one direction of the manuscript's proposition comparing pushouts
+with squares of functor categories. A cone over `u^*`, `v^*` with vertex `P`
+uncurries to a cocone under `P × u`, `P × v`; its extension `P × T → D` along `s`
+curries to the factorization `P → Fun(T, D)`. The assembly is first carried out for
+any identification of boundaries with `h ∘ (P × s)`, which is then supplied.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pushout.FunctorMapping.Assembly
+open SCT SCT.Operations SCT.Cocone SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback SCT.Pullback.Squares SCT.FunctorCategory
+open SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Cone.Calculation
+variable {Γ : Context} {A B C T D P : CAT Γ} {u : MAP A B} {v : MAP A C}
+  (s : Cocone u v T) (universal : IsPushout s)
+  (boundaryImage : {Q : CAT Γ} → (h : MAP (Q ×ₛ T) D) →
+    CoconeIdentification₁ (LeftParameterizedExtension.boundary s h)
+      (cocone_postcompose h (SCT.Cocone.Product.value Q s)))
+
+/-- The factorization of a cone through `Fun(s, D)`: curry the extension of its uncurried cocone. -/
+def factor (test : Cone (funPre (D := D) u) (funPre v) P) : MAP P (Fun T D) :=
+  funCurry (LeftParameterizedExtension.factor s universal (CurriedCocones.uncurry test))
+
+/-- The factorization restricts `Fun(s, D)` to the given cone. -/
+def image (test : Cone (funPre (D := D) u) (funPre v) P) :
+    cone_restrict (factor s universal test) (FunctorMapping.cone s D) ≅ᶜ test := by
+  apply CurriedCocones.reflect
+  let beta := post_action (SCT.Cocone.Product.value P s) (funCurry_β
+    (LeftParameterizedExtension.factor s universal (CurriedCocones.uncurry test)))
+  exact compare_compose (LeftParameterizedExtension.image s universal _)
+    (compare_compose (compare_inverse (boundaryImage _))
+      (compare_compose beta (FunctorMapping.evaluation s _)))
+
+/-- Two families whose restrictions of `Fun(s, D)` are identified are identified. -/
+def reflect (h k : MAP P (Fun T D))
+    (given : cone_restrict h (FunctorMapping.cone s D) ≅ᶜ
+      cone_restrict k (FunctorMapping.cone s D)) : h =₁ k := by
+  apply Currying.reflect funEval (funUniversal T D)
+  apply LeftParameterizedExtension.reflect s universal
+  exact compare_compose (compare_inverse (boundaryImage _))
+    (compare_compose (FunctorMapping.evaluation s k)
+      (compare_compose (CurriedCocones.compare given)
+        (compare_compose (compare_inverse (FunctorMapping.evaluation s h)) (boundaryImage _))))
+
+/-- Given the boundary identifications, `Fun(s, D)` is a pullback. -/
+def universalCone : IsPullback (FunctorMapping.cone s D) :=
+  pullback_recognize (FunctorMapping.cone s D) (factor s universal)
+    (image s universal boundaryImage) (reflect s universal boundaryImage)
+
+end SCT.Pushout.FunctorMapping.Assembly
+
+namespace SCT.Pushout.LeftParameterizedExtension
+open SCT SCT.Operations SCT.Cocone SCT.FunctorCategory
+open SCT.FunctorCategory.Currying
+open scoped SCT SCT.Operations
+variable {Γ : Context} {P T D A B C : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+/-- The boundary of `h : P × T → D` is `h ∘ (P × s)`. -/
+def boundaryImage (s : Cocone u v T) (h : MAP (P ×ₛ T) D) :
+    CoconeIdentification₁ (boundary s h)
+      (cocone_postcompose h (SCT.Cocone.Product.value P s)) :=
+  boundaryFromExchange s h (ParameterExchange.Evaluation.comparison funEval
+    (cocone_postcompose (funCurry (h ◦ SCT.Product.Constructions.swap)) s))
+
+end SCT.Pushout.LeftParameterizedExtension
+
+namespace SCT.Pushout.FunctorMapping
+open SCT SCT.Operations SCT.Cocone SCT.Cone SCT.Pullback
+open SCT.Pullback.Squares
+open scoped SCT SCT.Operations
+variable {Γ : Context} {T D A B C : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+/-- For a pushout square `s`, every cone `Fun(s, D)` is a pullback. -/
+def isPullback (s : Cocone u v T) (universal : IsPushout s) (D : CAT Γ) :
+    IsPullback (cone s D) :=
+  Assembly.universalCone s universal (LeftParameterizedExtension.boundaryImage s)
+
+end SCT.Pushout.FunctorMapping

@@ -1,0 +1,70 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS04_PairingAndParameters.DiagramPairingRestriction
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS04_PairingAndParameters.ParameterProducts.ParameterProducts
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductRestriction.ProductRestriction
+
+/-! Adjoining a fixed parameter commutes with argument restriction. The full
+diagram square is normalized to the actual product restriction compositor.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.ParameterProducts
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Product.ProductFunctor SCT.Product.ProductRestriction SCT.Product.Pairing
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Triangle SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {A C D : CAT Γ} (P : CAT Γ) (h : MAP A C)
+local notation "R" => productMap (id₁ P) h
+
+private def fixedRestriction : ((id₁ P ◦ pr₁) ◦ R) =₁ (id₁ P ◦ pr₁) :=
+  (comp_unitL (id₁ P) ▷ pr₁) ∙
+    post_square_cell (id₁ P) pr₁ (id₁ P) pr₁ R (pair_β₁ (id₁ P ◦ pr₁) (h ◦ pr₂))
+
+private def variableRestriction (F : MAP C D) : ((F ◦ pr₂) ◦ R) =₁ ((F ◦ h) ◦ pr₂) :=
+  post_square_cell F pr₂ h pr₂ R (pair_β₂ (id₁ P ◦ pr₁) (h ◦ pr₂))
+
+private def restrictedFixed :
+    DiagramFamilySquare (restrictDiagram (constantDiagram (id₁ P ◦ pr₁)) R)
+      (constantDiagram (id₁ P ◦ pr₁)) (fixedRestriction P h) (fixedRestriction P h) :=
+  (DiagramFamilySquare.compose (DiagramFamilySquare.constantChange (fixedRestriction P h))
+    (DiagramFamilySquare.constantRestriction (id₁ P ◦ pr₁) R)).adjust
+      (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+
+private def restrictedVariable {F G : MAP C D} (given : DiagramFamily F G) :
+    DiagramFamilySquare (restrictDiagram (restrictDiagram given (pr₂ (C := P))) R)
+      (restrictDiagram (restrictDiagram given h) (pr₂ (C := P)))
+      (variableRestriction P h F) (variableRestriction P h G) :=
+  DiagramFamilySquare.compose ((DiagramFamilySquare.restrictTwice given h pr₂).inverse)
+    (DiagramFamilySquare.compose (DiagramFamilySquare.parameter given (pair_β₂ _ _))
+      (DiagramFamilySquare.restrictTwice given pr₂ R))
+
+private def restrictionVertex (F : MAP C D) :
+    (productMap (id₁ P) F ◦ R) =₁ productMap (id₁ P) (F ◦ h) :=
+  pair_eq (fixedRestriction P h) (variableRestriction P h F) ∙
+    pair_pre (id₁ P ◦ pr₁) (F ◦ pr₂) R
+
+private def restrictionVertexImage (F : MAP C D) :
+    restriction_compositor h F =₂ restrictionVertex P h F := by
+  let x := post_square_cell (id₁ P) pr₁ (id₁ P) pr₁ R (pair_β₁ (id₁ P ◦ pr₁) (h ◦ pr₂))
+  let y := variableRestriction P h F
+  let p := pair_pre (id₁ P ◦ pr₁) (F ◦ pr₂) R
+  calc
+    _ =₂ (pair_eq (comp_unitL (id₁ P) ▷ pr₁) (id₂ (F ◦ h) ▷ pr₂) ∙ pair_eq x y) ∙ p := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ pair_eq ((comp_unitL (id₁ P) ▷ pr₁) ∙ x) ((id₂ (F ◦ h) ▷ pr₂) ∙ y) ∙ p := by
+      exact comp₂_cong ((pair_eq_comp _ _ _ _) ⁻¹) (id₂ p)
+    _ =₂ _ := by
+      exact comp₂_cong (pair_eq_cong (id₂ _)
+        (Single.comp₂_unitL y ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ y))) (id₂ p)
+
+def restrictArgument {F G : MAP C D} (given : DiagramFamily F G) :
+    DiagramFamilySquare (restrictDiagram (family P given) R)
+      (family P (restrictDiagram given h))
+      (restriction_compositor h F) (restriction_compositor h G) :=
+  (DiagramFamilySquare.compose
+    (DiagramFamilySquare.pair (restrictedFixed P h) (restrictedVariable P h given))
+    (DiagramPairing.restriction (constantDiagram (id₁ P ◦ pr₁)) (restrictDiagram given pr₂) R)).adjust
+      ((restrictionVertexImage P h F) ⁻¹) ((restrictionVertexImage P h G) ⁻¹)
+
+end SCT.Morphism.Family.ParameterProducts

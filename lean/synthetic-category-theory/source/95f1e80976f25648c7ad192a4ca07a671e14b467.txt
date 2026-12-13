@@ -1,0 +1,159 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS04_CompositionLaws.RelativeEvaluation
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.Functoriality
+
+/-! # Internal postcomposition
+
+Currying internal composition gives `post : Map(A, B) → Map(Map(I, A), Map(I, B))`.
+It commutes with postcomposition, and at a functor `f` it is the postcomposition `f_*`.
+Several evaluation formulas for families are proved on the way.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.InternalPostcomposition
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Product.UniversalProperty
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.Composition SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I A B C P : CAT Γ}
+
+/-- Applying `f_* ∘ u` is `f` after applying `u`. -/
+def applyPost (f : MAP B C) (u : MAP P (Map A B)) (x : MAP P A) :
+    apply (mapPost f ◦ u) x =₁ (f ◦ apply u x) := by
+  calc
+    _ =₁ uncurry (mapPost f) ◦ pair u x := by exact (uncurryAt (mapPost f) u x) ⁻¹
+    _ =₁ (f ◦ mapEval) ◦ pair u x := by exact mapPost_β f ▷ pair u x
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+/-- The uncurried form of `g ∘ h` is applying `g` after applying `h`. -/
+def compositeEvaluation (g : MAP P (Map B C)) (h : MAP P (Map A B)) :
+    uncurry (compose g h) =₁ apply (g ◦ pr₁) (apply (h ◦ pr₁) pr₂) := by
+  calc
+    _ =₁ apply (compose g h ◦ pr₁) pr₂ := by exact RelativeEvaluation.uncurryApplication _
+    _ =₁ apply (compose (g ◦ pr₁) (h ◦ pr₁)) pr₂ := by
+      exact applyAction (composeRestriction g h pr₁) (id₂ _)
+    _ =₁ _ := by exact applyComposite _ _ _
+
+/-- Postcomposition commutes with internal composition: `(f_* ∘ g) ∘ h = f_* ∘ (g ∘ h)`. -/
+def composePost (pAn : isAn P) (f : MAP B C) (g : MAP P (Map A B)) (h : MAP P (Map I A)) :
+    compose (mapPost f ◦ g) h =₁ (mapPost f ◦ compose g h) := by
+  apply uncurry_reflect pAn
+  calc
+    _ =₁ apply ((mapPost f ◦ g) ◦ pr₁) (apply (h ◦ pr₁) pr₂) := by exact compositeEvaluation _ _
+    _ =₁ apply (mapPost f ◦ (g ◦ pr₁)) (apply (h ◦ pr₁) pr₂) := by
+      exact applyAction (comp_assoc _ _ _) (id₂ _)
+    _ =₁ f ◦ apply (g ◦ pr₁) (apply (h ◦ pr₁) pr₂) := by exact applyPost _ _ _
+    _ =₁ f ◦ uncurry (compose g h) := by exact f ◁ (compositeEvaluation g h) ⁻¹
+    _ =₁ _ := by exact (mapPost_uncurry f _) ⁻¹
+
+/-- Internal postcomposition `Map(A, B) → Map(Map(I, A), Map(I, B))`, the curried form
+of composition. -/
+def post (I A B : CAT Γ) : MAP (Map A B) (Map (Map I A) (Map I B)) :=
+  mapCurry (map_isAn A B) composition
+
+/-- The uncurried form of internal postcomposition is composition. -/
+def evaluation (I A B : CAT Γ) : uncurry (post I A B) =₁ composition :=
+  mapCurry_β (map_isAn A B) composition
+
+/-- The uncurried form of `post ∘ h` is composition with `h`. -/
+def familyEvaluation (h : MAP P (Map A B)) :
+    uncurry (post I A B ◦ h) =₁ compose (h ◦ pr₁) pr₂ := by
+  calc
+    _ =₁ uncurry (post I A B) ◦ productMap h (id₁ (Map I A)) := by exact uncurry_restrict _ _
+    _ =₁ composition ◦ productMap h (id₁ (Map I A)) := by exact evaluation I A B ▷ _
+    _ =₁ _ := by exact composeAction (id₂ _) (comp_unitL pr₂)
+
+/-- Composing the two projections is composition. -/
+def compositionProjections : compose (pr₁ (C := Map A B) (D := Map I A)) pr₂ =₁ composition :=
+  comp_unitR composition ∙ (composition ◁ pair_projections)
+
+/-- Internal postcomposition commutes with postcomposition. No anima assumption on `I`
+is needed. -/
+def natural (I A : CAT Γ) (f : MAP B C) :
+    (post I A C ◦ mapPost f) =₁ (mapPost (mapPost (C := I) f) ◦ post I A B) := by
+  apply uncurry_reflect (map_isAn A B)
+  calc
+    _ =₁ compose (mapPost f ◦ pr₁) pr₂ := by exact familyEvaluation (mapPost f)
+    _ =₁ mapPost f ◦ compose pr₁ pr₂ := by
+      exact composePost (product_isAn (map_isAn A B) (map_isAn I A)) f pr₁ pr₂
+    _ =₁ mapPost f ◦ composition := by exact mapPost f ◁ compositionProjections
+    _ =₁ mapPost f ◦ uncurry (post I A B) := by exact mapPost f ◁ (evaluation I A B) ⁻¹
+    _ =₁ _ := by exact (mapPost_uncurry (mapPost f) _) ⁻¹
+/-- Applying the name of a functor `f` is composing with `f`. -/
+def applyNamed (f : MAP A B) (parameter : MAP P One) (x : MAP P A) :
+    apply (Points.name f ◦ parameter) x =₁ (f ◦ x) := by
+  calc
+    _ =₁ uncurry (Points.name f) ◦ pair parameter x := by exact (uncurryAt _ _ _) ⁻¹
+    _ =₁ (f ◦ pr₂) ◦ pair parameter x := by exact mapCurry_β one_isAn (f ◦ pr₂) ▷ _
+    _ =₁ f ◦ (pr₂ ◦ pair parameter x) := by exact comp_assoc _ _ _
+    _ =₁ _ := by exact f ◁ pair_β₂ parameter x
+
+/-- Internal composition with the name of `f` on the left is postcomposition `f_*`. -/
+def composeNamed (pAn : isAn P) (f : MAP A B) (parameter : MAP P One) (g : MAP P (Map I A)) :
+    compose (Points.name f ◦ parameter) g =₁ (mapPost f ◦ g) := by
+  apply uncurry_reflect pAn
+  calc
+    _ =₁ apply ((Points.name f ◦ parameter) ◦ pr₁) (apply (g ◦ pr₁) pr₂) := by exact compositeEvaluation _ _
+    _ =₁ apply (Points.name f ◦ (parameter ◦ pr₁)) (apply (g ◦ pr₁) pr₂) := by
+      exact applyAction (comp_assoc _ _ _) (id₂ _)
+    _ =₁ f ◦ apply (g ◦ pr₁) pr₂ := by exact applyNamed _ _ _
+    _ =₁ f ◦ uncurry g := by exact f ◁ (RelativeEvaluation.uncurryApplication g) ⁻¹
+    _ =₁ _ := by exact (mapPost_uncurry f g) ⁻¹
+
+/-- Internal postcomposition at a functor `f` is the name of `f_*`. -/
+def atFunctor (I : CAT Γ) (f : MAP A B) :
+    (post I A B ◦ Points.name f) =₁ Points.name (mapPost (C := I) f) := by
+  apply uncurry_reflect one_isAn
+  calc
+    _ =₁ compose (Points.name f ◦ pr₁) pr₂ := by exact familyEvaluation (Points.name f)
+    _ =₁ mapPost f ◦ pr₂ := by exact composeNamed (product_isAn one_isAn (map_isAn I A)) f pr₁ pr₂
+    _ =₁ _ := by exact (mapCurry_β one_isAn (mapPost f ◦ pr₂)) ⁻¹
+end SCT.MappingAnima.InternalPostcomposition
+
+/-! ## Internal composition with a named functor on the right
+
+Composing a family with the name of a functor `f` on the right is precomposition `f^*`. -/
+namespace SCT.MappingAnima.InternalPrecomposition
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.MappingAnima
+open SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality SCT.MappingAnima.Composition
+open SCT.MappingAnima.InternalPostcomposition SCT.Product.Constructions SCT.Product.ProductFunctor
+open SCT.Product.ProductPairing SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I A B P : CAT Γ}
+
+/-- Internal composition with the name of `f` on the right is precomposition `f^*`. -/
+def composeNamed (pAn : isAn P) (family : MAP P (Map A B)) (f : MAP I A) (parameter : MAP P One) :
+    compose family (Points.name f ◦ parameter) =₁ (mapPre f ◦ family) := by
+  apply uncurry_reflect pAn
+  calc
+    _ =₁ apply (family ◦ pr₁) (apply ((Points.name f ◦ parameter) ◦ pr₁) pr₂) := by
+      exact compositeEvaluation _ _
+    _ =₁ apply (family ◦ pr₁) (apply (Points.name f ◦ (parameter ◦ pr₁)) pr₂) := by
+      exact applyAction (id₂ _) (applyAction (comp_assoc _ _ _) (id₂ _))
+    _ =₁ apply (family ◦ pr₁) (f ◦ pr₂) := by exact applyAction (id₂ _) (applyNamed f _ pr₂)
+    _ =₁ apply (family ◦ (id₁ P ◦ pr₁)) (f ◦ pr₂) := by
+      exact applyAction ((family ◁ comp_unitL _) ⁻¹) (id₂ _)
+    _ =₁ uncurry family ◦ productMap (id₁ P) f := by exact (uncurryAt family _ _) ⁻¹
+    _ =₁ _ := by exact (mapPre_uncurry f family) ⁻¹
+
+/-- Evaluating `post ∘ family` at the name of `f` is `f^* ∘ family`. -/
+def atArgument (pAn : isAn P) (family : MAP P (Map A B)) (f : MAP I A) :
+    (uncurry (post I A B ◦ family) ◦ productMap (id₁ P) (Points.name f)) =₁
+      ((mapPre f ◦ family) ◦ pr₁) := by
+  calc
+    _ =₁ (uncurry (post I A B) ◦ productMap family (id₁ (Map I A))) ◦
+        productMap (id₁ P) (Points.name f) := by exact uncurry_restrict _ _ ▷ _
+    _ =₁ (composition ◦ productMap family (id₁ (Map I A))) ◦
+        productMap (id₁ P) (Points.name f) := by exact (evaluation I A B ▷ _) ▷ _
+    _ =₁ composition ◦ (productMap family (id₁ (Map I A)) ◦ productMap (id₁ P) (Points.name f)) := by
+      exact comp_assoc _ _ _
+    _ =₁ composition ◦ productMap (family ◦ id₁ P) (id₁ (Map I A) ◦ Points.name f) := by
+      exact composition ◁ productMap_comp _ _ _ _
+    _ =₁ composition ◦ productMap family (Points.name f) := by
+      exact composition ◁ productMap_cong (comp_unitR _) (comp_unitL _)
+    _ =₁ mapPre f ◦ (family ◦ pr₁) := by
+      exact composeNamed (product_isAn pAn one_isAn) (family ◦ pr₁) f pr₂
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+end SCT.MappingAnima.InternalPrecomposition

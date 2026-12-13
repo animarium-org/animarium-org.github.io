@@ -1,0 +1,238 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS01_CommutativeTriangles.UnitTriangles
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.FramedCones.UniversalFramedCones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeTransport.ConeTransport
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.Corners
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS01_CommutativeTriangles.Triangles
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.Operations
+
+/-! Framed triangles, restriction, and passage to the long edge.
+The native corner equations retain both endpoint frames.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Triangle.Segal
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Framed
+open SCT.Cone.Framed.Universal SCT.Cone.Transport SCT.Pullback
+open SCT.Triangle.Unit
+open SCT.Morphism SCT.Morphism.Family.Operations SCT.PointEvaluation SCT.Triangle.Walking
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.Ident.Triangle.Coherence SCT.Ident.FunctorCoherence
+open SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Product.UniversalProperty SCT.Product.UniversalProperty.Calculus SCT.Product.Pairing
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C P : CAT Γ} {x y z : MAP P C}
+
+/-- Compose endpoint-preserving family identifications. -/
+def familyTrans {first second third : MorphismFamily x y}
+    (before : MorphismFamilyIdentification One first second)
+    (after : MorphismFamilyIdentification One second third) :
+    MorphismFamilyIdentification One first third :=
+  family_comparison _ _ (after.identification ∙ before.identification)
+    (compatible_comp ev₀ _ _ _ _ _ (FamilyComparison.source (given := after))
+      (FamilyComparison.source (given := before)))
+    (compatible_comp ev₁ _ _ _ _ _ (FamilyComparison.target (given := after))
+      (FamilyComparison.target (given := before)))
+
+/-- Identical arrows with explicitly compared frames. -/
+def frameComparison (arrow : MAP P (Ar C))
+    {a a' : (ev₀ ◦ arrow) =₁ x} {b b' : (ev₁ ◦ arrow) =₁ y}
+    (source : a =₂ a') (target : b =₂ b') :
+    MorphismFamilyIdentification One
+      { arrow := arrow, source_frame := a, target_frame := b }
+      { arrow := arrow, source_frame := a', target_frame := b' } :=
+  family_comparison _ _ (id₂ arrow)
+    (source ⁻¹ ∙ (Single.comp₂_unitR a' ∙ comp₂_cong (id₂ _) (postWhisker_id₂ ev₀ arrow)))
+    (target ⁻¹ ∙ (Single.comp₂_unitR b' ∙ comp₂_cong (id₂ _) (postWhisker_id₂ ev₁ arrow)))
+
+
+
+structure FramedTriangle (x y z : MAP P C) where
+  map : MAP P (Triangles C)
+  first : (ev₀ ◦ (edge₂ ◦ map)) =₁ x
+  middle : (ev₁ ◦ (edge₂ ◦ map)) =₁ y
+  last : (ev₁ ◦ (edge₀ ◦ map)) =₁ z
+
+namespace FramedTriangle
+def boundary (given : FramedTriangle x y z) : FramedCone ev₀ ev₁ x y z where
+  cone := cone_restrict given.map (triangle_cone C)
+  first := given.first
+  middle := given.middle
+  last := given.last
+
+/-- The two native outer corners specify the long-edge endpoints. -/
+def long (given : FramedTriangle x y z) : MorphismFamily x z where
+  arrow := edge₁ ◦ given.map
+  source_frame := given.first ∙
+    (cone_restrict given.map (Corner.evaluate triangle_source)).match
+  target_frame := given.last ∙
+    (cone_restrict given.map (Corner.evaluate triangle_target)).match ⁻¹
+
+structure Comparison (left right : FramedTriangle x y z) where
+  identification : left.map =₁ right.map
+  first : (right.first ∙ (ev₀ ◁ (edge₂ ◁ identification))) =₂ left.first
+  middle : (right.middle ∙ (ev₁ ◁ (edge₂ ◁ identification))) =₂ left.middle
+  last : (right.last ∙ (ev₁ ◁ (edge₀ ◁ identification))) =₂ left.last
+
+/-- Transport a vertex frame through a native corner square. -/
+def cornerFrame {A B D : CAT Γ} {f : MAP A D} {g : MAP B D}
+    {s t : Cone f g P} (given : ConeIdentification₁ s t) {vertex : MAP P D}
+    {before : (g ◦ s.right) =₁ vertex} {after : (g ◦ t.right) =₁ vertex}
+    (frame : (after ∙ (g ◁ given.right)) =₂ before) :
+    ((after ∙ t.match) ∙ (f ◁ given.left)) =₂ (before ∙ s.match) := by
+  calc
+    _ =₂ after ∙ (t.match ∙ (f ◁ given.left)) := by exact comp₂_assoc _ _ _
+    _ =₂ after ∙ ((g ◁ given.right) ∙ s.match) := by
+      exact comp₂_cong (id₂ _) given.compatible
+    _ =₂ (after ∙ (g ◁ given.right)) ∙ s.match := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong frame (id₂ _)
+
+def Comparison.long {left right : FramedTriangle x y z} (given : Comparison left right) :
+    MorphismFamilyIdentification One left.long right.long :=
+  family_comparison _ _ (edge₁ ◁ given.identification)
+    (cornerFrame (cone_action_One (Corner.evaluate triangle_source) given.identification) given.first)
+    (cornerFrame (cone_swap_identification
+      (cone_action_One (Corner.evaluate triangle_target) given.identification)) given.last)
+
+/-- A specified cone comparison lifts through Segal with all three frame squares. -/
+def reflect (segal : IsEquiv (short_edges C)) {left right : FramedTriangle x y z}
+    (given : SCT.Cone.Framed.Comparison left.boundary right.boundary) : Comparison left right where
+  identification := Recovery.identification given.cone segal
+  first := given.first ∙ comp₂_cong (id₂ _) (postWhisker ev₀ ◁ Recovery.leftImage given.cone segal)
+  middle := given.middle ∙ comp₂_cong (id₂ _) (postWhisker ev₁ ◁ Recovery.leftImage given.cone segal)
+  last := given.last ∙ comp₂_cong (id₂ _) (postWhisker ev₁ ◁ Recovery.rightImage given.cone segal)
+
+/-- Restriction keeps the same triangle and transports its three vertex frames. -/
+def restrict {Q : CAT Γ} (given : FramedTriangle x y z) (r : MAP Q P) :
+    FramedTriangle (x ◦ r) (y ◦ r) (z ◦ r) where
+  map := given.map ◦ r
+  first := nestedRestriction ev₀ edge₂ given.map given.first r
+  middle := nestedRestriction ev₁ edge₂ given.map given.middle r
+  last := nestedRestriction ev₁ edge₀ given.map given.last r
+
+/-- Restricting a matched endpoint agrees with matching the restricted endpoint. -/
+def restrictCorner {A B D Q : CAT Γ} {f : MAP A D} {g : MAP B D}
+    (s : Cone f g P) {vertex : MAP P D} (frame : (g ◦ s.right) =₁ vertex) (r : MAP Q P) :
+    (restrict_triangle g s.right frame r ∙ (cone_restrict r s).match) =₂
+      restrict_triangle f s.left (frame ∙ s.match) r := by
+  calc
+    _ =₂ (frame ▷ r) ∙ ((comp_assoc r s.right g) ⁻¹ ∙
+        (comp_assoc r s.right g ∙ ((s.match ▷ r) ∙ (comp_assoc r s.left f) ⁻¹))) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (frame ▷ r) ∙ ((s.match ▷ r) ∙ (comp_assoc r s.left f) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+    _ =₂ ((frame ▷ r) ∙ (s.match ▷ r)) ∙ (comp_assoc r s.left f) ⁻¹ := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong ((preWhisker_comp₂ frame s.match r) ⁻¹) (id₂ _)
+
+def restrictCornerInverse {A B D Q : CAT Γ} {f : MAP A D} {g : MAP B D}
+    (s : Cone f g P) {vertex : MAP P D} (frame : (f ◦ s.left) =₁ vertex) (r : MAP Q P) :
+    (restrict_triangle f s.left frame r ∙ (cone_restrict r s).match ⁻¹) =₂
+      restrict_triangle g s.right (frame ∙ s.match ⁻¹) r := by
+  apply cancel_right (cone_restrict r s).match
+  calc
+    _ =₂ restrict_triangle f s.left frame r := by exact inv_comp_right _ _
+    _ =₂ restrict_triangle f s.left ((frame ∙ s.match ⁻¹) ∙ s.match) r := by
+      exact comp₂_cong (preWhisker r ◁ (inv_comp_right frame s.match) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact (restrictCorner s (frame ∙ s.match ⁻¹) r) ⁻¹
+
+/-- Long edges commute with restriction, including both endpoint frames. -/
+def longRestriction {Q : CAT Γ} (given : FramedTriangle x y z) (r : MAP Q P) :
+    MorphismFamilyIdentification One (restrict_family given.long r) (given.restrict r).long :=
+  family_comparison _ _ (comp_assoc r given.map edge₁)
+    (by
+      calc
+        _ =₂ restrict_triangle ev₀ (edge₂ ◦ given.map) given.first r ∙
+            (cone_restrict r (cone_restrict given.map (Corner.evaluate triangle_source))).match := by
+          exact cornerFrame (cone_restrict_assoc r given.map (Corner.evaluate triangle_source))
+            (inv_comp_right _ _)
+        _ =₂ _ := by exact restrictCorner (cone_restrict given.map (Corner.evaluate triangle_source)) given.first r)
+    (by
+      calc
+        _ =₂ restrict_triangle ev₁ (edge₀ ◦ given.map) given.last r ∙
+            (cone_restrict r (cone_restrict given.map (Corner.evaluate triangle_target))).match ⁻¹ := by
+          exact cornerFrame (cone_swap_identification
+            (cone_restrict_assoc r given.map (Corner.evaluate triangle_target))) (inv_comp_right _ _)
+        _ =₂ _ := by
+          exact restrictCornerInverse (cone_restrict given.map (Corner.evaluate triangle_target)) given.last r)
+
+def retarget {x' y' z' : MAP P C} (given : FramedTriangle x y z)
+    (first : x =₁ x') (middle : y =₁ y') (last : z =₁ z') : FramedTriangle x' y' z' where
+  map := given.map
+  first := first ∙ given.first
+  middle := middle ∙ given.middle
+  last := last ∙ given.last
+
+def longRetarget {x' y' z' : MAP P C} (given : FramedTriangle x y z)
+    (first : x =₁ x') (middle : y =₁ y') (last : z =₁ z') :
+    MorphismFamilyIdentification One (retarget_family given.long first last)
+      (given.retarget first middle last).long :=
+  frameComparison _ ((comp₂_assoc _ _ _) ⁻¹) ((comp₂_assoc _ _ _) ⁻¹)
+
+/-- A triangle's three frames package its map over the triple-vertex base. -/
+def over (given : FramedTriangle x y z) : FunctorOverBase
+    (CategoryOverBase.category_over P (pair (pair x y) z))
+    (CategoryOverBase.category_over (Triangles C)
+      (pair (pair (ev₀ ◦ edge₂) (ev₁ ◦ edge₂)) (ev₁ ◦ edge₀))) :=
+  FunctorOverBase.functor_over given.map
+    (pair_eq
+      (pair_eq (given.first ∙ comp_assoc given.map edge₂ ev₀)
+          (given.middle ∙ comp_assoc given.map edge₂ ev₁) ∙
+        pair_pre (ev₀ ◦ edge₂) (ev₁ ◦ edge₂) given.map)
+      (given.last ∙ comp_assoc given.map edge₀ ev₁) ∙
+      pair_pre (pair (ev₀ ◦ edge₂) (ev₁ ◦ edge₂)) (ev₁ ◦ edge₀) given.map)
+
+def Comparison.over {left right : FramedTriangle x y z} (given : Comparison left right) :
+    IdentificationOver (A := One) left.over right.over :=
+  IdentificationOver.identification_over given.identification (compatible_to_over
+    (pair_compatible _ _ _
+      (pair_compatible _ _ _
+        (SCT.Cone.Framed.Presentation.lift_frame edge₂ ev₀ given.identification (id₂ _) given.first)
+        (SCT.Cone.Framed.Presentation.lift_frame edge₂ ev₁ given.identification (id₂ _) given.middle))
+      (SCT.Cone.Framed.Presentation.lift_frame edge₀ ev₁ given.identification (id₂ _) given.last)))
+
+end FramedTriangle
+
+/-- Interchange moves a restricted endpoint comparison past its associator. -/
+def restrictedEndpoint {D E K Q : CAT Γ} (endpoint : MAP D E) {H J : MAP K D}
+    (beta : H =₁ J) (r : MAP Q K) :
+    (comp_assoc r J endpoint ∙ restrict_triangle endpoint H (endpoint ◁ beta) r) =₂
+      (endpoint ◁ (beta ▷ r)) := by
+  calc
+    _ =₂ (comp_assoc r J endpoint ∙ ((endpoint ◁ beta) ▷ r)) ∙
+        (comp_assoc r H endpoint) ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((endpoint ◁ (beta ▷ r)) ∙ comp_assoc r H endpoint) ∙
+        (comp_assoc r H endpoint) ⁻¹ := by
+      exact comp₂_cong (Single.whisker_assoc beta r endpoint) (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+/-- The generic completion frames agree with its native beta comparison. -/
+def completionFrame {D E K Q : CAT Γ} (endpoint : MAP D E) {H J : MAP K D}
+    (beta : H =₁ J) (r : MAP Q K) {L M : MAP Q D} {vertex : MAP Q E}
+    (input : (J ◦ r) =₁ L) (frame : (endpoint ◦ L) =₁ vertex) (association : (H ◦ r) =₁ M) :
+    (((frame ∙ (endpoint ◁ input)) ∙ comp_assoc r J endpoint) ∙
+      (restrict_triangle endpoint H (endpoint ◁ beta) r ∙ (endpoint ◁ association) ⁻¹)) =₂
+      (frame ∙ (endpoint ◁ (input ∙ ((beta ▷ r) ∙ association ⁻¹)))) := by
+  calc
+    _ =₂ (frame ∙ (endpoint ◁ input)) ∙
+        (comp_assoc r J endpoint ∙
+          (restrict_triangle endpoint H (endpoint ◁ beta) r ∙ (endpoint ◁ association) ⁻¹)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (frame ∙ (endpoint ◁ input)) ∙
+        ((comp_assoc r J endpoint ∙ restrict_triangle endpoint H (endpoint ◁ beta) r) ∙
+          (endpoint ◁ association) ⁻¹) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (frame ∙ (endpoint ◁ input)) ∙
+        ((endpoint ◁ (beta ▷ r)) ∙ (endpoint ◁ association) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (restrictedEndpoint endpoint beta r) (id₂ _))
+    _ =₂ frame ∙ ((endpoint ◁ input) ∙
+        ((endpoint ◁ (beta ▷ r)) ∙ (endpoint ◁ association) ⁻¹)) := by exact comp₂_assoc _ _ _
+    _ =₂ frame ∙ ((endpoint ◁ input) ∙ (endpoint ◁ ((beta ▷ r) ∙ association ⁻¹))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        ((postWhisker_comp₂ endpoint _ _) ⁻¹ ∙
+          comp₂_cong (id₂ _) ((postWhisker_inverse endpoint association) ⁻¹)))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((postWhisker_comp₂ endpoint _ _) ⁻¹)
+
+
+end SCT.Triangle.Segal

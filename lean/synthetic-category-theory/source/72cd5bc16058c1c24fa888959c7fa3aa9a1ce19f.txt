@@ -1,0 +1,220 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS03_BaseChange.AdjointSectionRestrictionEquations
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS08_RelativePushoutsAndGluing.PushoutRetractions.Retractions
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.PushoutComparison.Comparison
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS08_RelativePushoutsAndGluing.PushoutRetractions.RetractionCoconeComparison
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS09_FamiliesAndLimits.PushoutFamilies.PushoutCoconeTransport
+
+/-! The full seam of the opposite transformation along an adjoint section.
+The two endpoint matchings are retained before transport to the pushed-out
+retraction. No compatibility over the new base is assumed.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.PushoutFamilies
+open SCT SCT.Operations SCT.Cocone SCT.Pushout SCT.Morphism
+open SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.FunctorCoherence
+open SCT.Isomorphism SCT.Equivalence.Triangles SCT.Triangle SCT.Square.Gluing
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D E T : CAT Γ}
+
+private def identityBridge (j : MAP C T) (s : MAP D C) (t : MAP E T) (v : MAP D E)
+    (matching : j ◦ s =₁ t ◦ v) :
+    FamilySquare (Postcomposition.map j (identity_family s))
+      (restrict_family (identity_family t) v) matching matching := by
+  let compared := FamilySquare.compose
+    (FamilySquare.ofIdentification (IdentityTransport.restriction t v)).inverse
+    (FamilySquare.compose (FamilySquare.ofComparison (IdentityTransport.change matching))
+      (FamilySquare.ofIdentification (IdentificationConversion.postIdentity j s)))
+  have frame : (id₂ (t ◦ v)) ⁻¹ ∙ (matching ∙ id₂ (j ◦ s)) =₂ matching := by
+    calc
+      _ =₂ id₂ (t ◦ v) ∙ (matching ∙ id₂ (j ◦ s)) := by
+        exact comp₂_cong (inverse_identity _) (id₂ _)
+      _ =₂ matching ∙ id₂ (j ◦ s) := by exact Single.comp₂_unitL _
+      _ =₂ matching := by exact Single.comp₂_unitR _
+  exact compared.adjust frame frame
+
+/-- A full restriction-to-identity square supplies the seam, with both
+postcomposition associators displayed. -/
+def seam {x y : MAP C C} (alpha : MorphismFamily x y)
+    (s : MAP D C) (j : MAP C T) (t : MAP E T) (v : MAP D E)
+    (matching : j ◦ s =₁ t ◦ v)
+    {a : x ◦ s =₁ s} {b : y ◦ s =₁ s}
+    (given : FamilySquare (restrict_family alpha s) (identity_family s) a b) :
+    FamilySquare (restrict_family (Postcomposition.map j alpha) s)
+      (restrict_family (identity_family t) v)
+      (matching ∙ ((j ◁ a) ∙ comp_assoc s x j))
+      (matching ∙ ((j ◁ b) ∙ comp_assoc s y j)) :=
+  FamilySquare.compose (identityBridge j s t v matching)
+    (FamilySquare.compose (FamilySquare.postcompose j given)
+      (FamilySquare.postRestriction j alpha s))
+
+def identityEndpoint {s : MAP D C} {v : MAP D E} (square : Cocone s v T) : Cocone s v T :=
+  ⟨square.left ◦ id₁ C, square.right,
+    square.match ∙ ((square.left ◁ comp_unitL s) ∙ comp_assoc s (id₁ C) square.left)⟩
+
+/-- The identity endpoint of the seam is the original square, including its
+matching, with the original-leg right unitor made explicit. -/
+def identityEndpointImage {s : MAP D C} {v : MAP D E} (square : Cocone s v T) :
+    CoconeIdentification₁ (identityEndpoint square) square where
+  left := comp_unitR square.left
+  right := id₂ square.right
+  compatible := by
+    calc
+      _ =₂ (identityEndpoint square).match := by
+        exact comp₂_cong (id₂ _) (Whiskered.triangle s square.left)
+      _ =₂ id₂ (square.right ◦ v) ∙ (identityEndpoint square).match := by
+        exact (Single.comp₂_unitL _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong ((preWhisker_id₂ _ _) ⁻¹) (id₂ _)
+
+def identityEndpointGlobalImage {s : MAP D C} {v : MAP D E} (square : Cocone s v T) :
+    CoconeIdentification₁ (identityEndpoint square) (cocone_postcompose (id₁ T) square) :=
+  compare_compose (compare_inverse (Comparison.identityImage square)) (identityEndpointImage square)
+
+/-- The endpoint cocone is compared through the same whole image that chose
+the pushed-out retraction. -/
+def retractionEndpointGlobalImage (s : MAP D C) (f : MAP C D) (v : MAP D E)
+    (epsilon : f ◦ s =₁ id₁ D) (square : Cocone s v T) (universal : IsPushout square) :
+    CoconeIdentification₁ (Retraction.CoconeComparison.retractedCocone s f v epsilon square)
+      (cocone_postcompose (square.right ◦ Retraction.map s f v epsilon square universal) square) :=
+  compare_compose (compare_inverse (post_associativity
+    (Retraction.map s f v epsilon square universal) square.right square))
+    (compare_compose (post_compare square.right
+      (compare_inverse (Retraction.image s f v epsilon square universal)))
+      (Retraction.CoconeComparison.comparison s f v epsilon square))
+
+variable {f : MAP C D} (rezk : RezkCondition D)
+  (segal : IsEquiv (short_edges C)) (arrowSegal : IsEquiv (short_edges (Ar C)))
+  (squares : SquareCondition C) (v : MAP D E)
+
+namespace Right
+variable (given : RightAdjointSection f)
+local notation "s" => given.sectionFunctor
+variable (square : Cocone given.sectionFunctor v T)
+
+/-- The original unit and the new-base identity have a full common seam. -/
+def unitSeam :
+    FamilySquare (restrict_family (Postcomposition.map square.left given.adjunction.unit) s)
+      (restrict_family (identity_family square.right) v)
+      (square.match ∙ ((square.left ◁ comp_unitL s) ∙ comp_assoc s (id₁ C) square.left))
+      (square.match ∙ ((square.left ◁
+        (rightCounit (RightAdjointSection.counitIdentification rezk given) ∙ comp_assoc s f s)) ∙
+          comp_assoc s (s ◦ f) square.left)) :=
+  seam given.adjunction.unit s square.left square.right v square.match
+    (RightAdjointSection.unitOnSection rezk segal arrowSegal squares given)
+
+local notation "epsilon" => RightAdjointSection.counitIdentification rezk given
+local notation "endpoint" => Retraction.CoconeComparison.retractedCocone s f v epsilon square
+
+def unitEndpointSeam :
+    FamilySquare (restrict_family (Postcomposition.map square.left given.adjunction.unit) s)
+      (restrict_family (identity_family square.right) v)
+      (identityEndpoint square).match (endpoint).match :=
+  (SCT.Adjunction.PushoutFamilies.Right.unitSeam rezk segal arrowSegal squares v given square).adjust (id₂ _)
+    (comp₂_cong (id₂ _) (comp₂_cong
+      (postWhisker square.left ◁ comp₂_assoc _ _ _) (id₂ _)))
+
+variable (universal : IsPushout square)
+
+/-- The actual glued unit has endpoints identity and section after the
+chosen pushed-out retraction. Compatibility over the new base is separate. -/
+def unit : MorphismFamily (id₁ T)
+    (square.right ◦ Retraction.map s f v epsilon square universal) :=
+  Pushout.CoconeTransport.family square (identityEndpoint square) endpoint
+    (Postcomposition.map square.left given.adjunction.unit) (identity_family square.right)
+    (unitEndpointSeam rezk segal arrowSegal squares v given square)
+    (identityEndpointGlobalImage square)
+    (retractionEndpointGlobalImage s f v epsilon square universal) universal
+
+def unitOnOriginal : MorphismFamilyIdentification One
+    (restrict_family (unit rezk segal arrowSegal squares v given square universal) square.left)
+    (retarget_family (Postcomposition.map square.left given.adjunction.unit)
+      (identityEndpointGlobalImage square).left
+      (retractionEndpointGlobalImage s f v epsilon square universal).left) :=
+  Pushout.CoconeTransport.leftImage square (identityEndpoint square) endpoint
+    (Postcomposition.map square.left given.adjunction.unit) (identity_family square.right)
+    (unitEndpointSeam rezk segal arrowSegal squares v given square)
+    (identityEndpointGlobalImage square)
+    (retractionEndpointGlobalImage s f v epsilon square universal) universal
+
+def unitOnBase : MorphismFamilyIdentification One
+    (restrict_family (unit rezk segal arrowSegal squares v given square universal) square.right)
+    (retarget_family (identity_family square.right)
+      (identityEndpointGlobalImage square).right
+      (retractionEndpointGlobalImage s f v epsilon square universal).right) :=
+  Pushout.CoconeTransport.rightImage square (identityEndpoint square) endpoint
+    (Postcomposition.map square.left given.adjunction.unit) (identity_family square.right)
+    (unitEndpointSeam rezk segal arrowSegal squares v given square)
+    (identityEndpointGlobalImage square)
+    (retractionEndpointGlobalImage s f v epsilon square universal) universal
+
+end Right
+
+namespace Left
+variable (given : LeftAdjointSection f)
+local notation "s" => given.sectionFunctor
+variable (square : Cocone given.sectionFunctor v T)
+
+/-- The original counit and the new-base identity have a full common seam. -/
+def counitSeam :
+    FamilySquare (restrict_family (Postcomposition.map square.left given.adjunction.counit) s)
+      (restrict_family (identity_family square.right) v)
+      (square.match ∙ ((square.left ◁
+        ((leftUnit (LeftAdjointSection.unitIdentification rezk given)) ⁻¹ ∙ comp_assoc s f s)) ∙
+          comp_assoc s (s ◦ f) square.left))
+      (square.match ∙ ((square.left ◁ comp_unitL s) ∙ comp_assoc s (id₁ C) square.left)) :=
+  seam given.adjunction.counit s square.left square.right v square.match
+    (LeftAdjointSection.counitOnSection rezk segal arrowSegal squares given)
+
+local notation "eta" => LeftAdjointSection.unitIdentification rezk given
+local notation "endpoint" => Retraction.CoconeComparison.retractedCocone s f v (eta ⁻¹) square
+
+private def inverseUnit : (leftUnit eta) ⁻¹ =₂ rightCounit (eta ⁻¹) := by
+  calc
+    _ =₂ ((comp_unitR s) ⁻¹) ⁻¹ ∙ (s ◁ eta) ⁻¹ := by exact inverse_composite _ _
+    _ =₂ _ := by exact comp₂_cong (inverse_inverse _) ((postWhisker_inverse _ _) ⁻¹)
+
+def counitEndpointSeam :
+    FamilySquare (restrict_family (Postcomposition.map square.left given.adjunction.counit) s)
+      (restrict_family (identity_family square.right) v)
+      (endpoint).match (identityEndpoint square).match :=
+  (SCT.Adjunction.PushoutFamilies.Left.counitSeam rezk segal arrowSegal squares v given square).adjust
+    (comp₂_cong (id₂ _) (comp₂_cong (postWhisker square.left ◁
+      (comp₂_assoc _ _ _ ∙ comp₂_cong (inverseUnit rezk given) (id₂ _))) (id₂ _))) (id₂ _)
+
+variable (universal : IsPushout square)
+
+def counit : MorphismFamily
+    (square.right ◦ Retraction.map s f v (eta ⁻¹) square universal) (id₁ T) :=
+  Pushout.CoconeTransport.family square endpoint (identityEndpoint square)
+    (Postcomposition.map square.left given.adjunction.counit) (identity_family square.right)
+    (counitEndpointSeam rezk segal arrowSegal squares v given square)
+    (retractionEndpointGlobalImage s f v (eta ⁻¹) square universal)
+    (identityEndpointGlobalImage square) universal
+
+def counitOnOriginal : MorphismFamilyIdentification One
+    (restrict_family (counit rezk segal arrowSegal squares v given square universal) square.left)
+    (retarget_family (Postcomposition.map square.left given.adjunction.counit)
+      (retractionEndpointGlobalImage s f v (eta ⁻¹) square universal).left
+      (identityEndpointGlobalImage square).left) :=
+  Pushout.CoconeTransport.leftImage square endpoint (identityEndpoint square)
+    (Postcomposition.map square.left given.adjunction.counit) (identity_family square.right)
+    (counitEndpointSeam rezk segal arrowSegal squares v given square)
+    (retractionEndpointGlobalImage s f v (eta ⁻¹) square universal)
+    (identityEndpointGlobalImage square) universal
+
+def counitOnBase : MorphismFamilyIdentification One
+    (restrict_family (counit rezk segal arrowSegal squares v given square universal) square.right)
+    (retarget_family (identity_family square.right)
+      (retractionEndpointGlobalImage s f v (eta ⁻¹) square universal).right
+      (identityEndpointGlobalImage square).right) :=
+  Pushout.CoconeTransport.rightImage square endpoint (identityEndpoint square)
+    (Postcomposition.map square.left given.adjunction.counit) (identity_family square.right)
+    (counitEndpointSeam rezk segal arrowSegal squares v given square)
+    (retractionEndpointGlobalImage s f v (eta ⁻¹) square universal)
+    (identityEndpointGlobalImage square) universal
+
+end Left
+end SCT.Adjunction.PushoutFamilies

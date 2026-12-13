@@ -1,0 +1,80 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS08_LocalArrows.LocalCocartesianSlicedCancellation
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.EndpointReindexingCartesian
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.HomInputEquivalence
+
+/-! An absolute datum in a parameterized native Hom determines its own
+parameter. Pulling back the actual action at that parameter allows the
+slice proof to apply to any categorical family of target objects.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.ParameterizedCancellation
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Equivalence SCT.Theory SCT.UniversalArrows.RelativeSliceHom
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+
+open SCT.Triangle SCT.Triangle.Segal SCT.Fibration.Pointwise
+variable {Γ : Context} {A B C H T P : CAT Γ}
+
+section Fiber
+variable {F : MAP A C} {G : MAP B C} (s : Cone F G H) (us : IsPullback s)
+  (u : MAP T B) (v : MAP T C) (frame : (G ◦ u) =₁ v)
+local notation "c" => cone_change_right frame (Projected.Fibers.fiber s u (pullback_cone (Cone.right s) u))
+
+private def universalFiber : IsPullback c :=
+  RightArrowChange.isPullback (δ := frame) (e := SwappedCone.isPullback (e := Pullback.Pasting.pasteIsPullback u G
+    (cone_swap s) (SwappedCone.isPullback (e := us)) (cone_swap (pullback_cone s.right u))
+    (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))))
+
+def descend (inner : IsEquiv (pullback₂ (f := s.right) (g := u))) :
+    IsEquiv (pullback₂ (f := F) (g := v)) :=
+  ProjectionEquivalences.second c (universalFiber s us u v frame) inner
+
+def ascend (outer : IsEquiv (pullback₂ (f := F) (g := v))) :
+    IsEquiv (pullback₂ (f := s.right) (g := u)) :=
+  equiv_transport (pullback_factor_β c).right (equiv_compose _ _ (universalFiber s us u v frame) outer)
+end Fiber
+
+variable (U : UnivalentTheory) (p : MAP A B) (alpha : MAP One (Ar A)) (z : MAP P A)
+local notation "E" => DirectedEvaluation.source p
+local notation "x" => const (P := P) alpha
+local notation "y" => identityArrow ◦ z
+local notation "a" => E ◦ x
+local notation "b" => E ◦ y
+variable (datum : MAP One (category (f := DirectedEvaluation.source p ◦ const (P := P) alpha)
+  (g := DirectedEvaluation.source p ◦ (identityArrow ◦ z))))
+local notation "index" => base (f := a) (g := b) ◦ datum
+local notation "square" => EndpointReindexingCartesian.actionSquare E x y a b (id₂ _) (id₂ _) index
+local notation "pb" => EndpointReindexingCartesian.actionUniversal E x y a b (id₂ _) (id₂ _) index
+local notation "dst" => EndpointReindexing.square a b index
+local notation "ud" => EndpointReindexing.isPullback a b index
+private def datumCone : Cone (base (f := a) (g := b)) index One := ⟨datum, id₁ _, (comp_unitR index) ⁻¹⟩
+local notation "v" => UniversalCone.factor (s := dst) (e := ud) (datumCone p alpha z datum)
+local notation "image" => UniversalCone.β (s := dst) (e := ud) (datumCone p alpha z datum)
+local notation "qx" => const_pre alpha index
+local notation "qy" => comp_assoc index z identityArrow
+local notation "sx" => restrict_triangle E x (id₂ _) index
+local notation "sy" => restrict_triangle E y (id₂ _) index
+local notation "left" => Changes.map qx qy
+local notation "right" => Changes.map ((E ◁ qx) ∙ sx ⁻¹) ((E ◁ qy) ∙ sy ⁻¹)
+
+variable (lifts : LocallyCocartesianLifts p)
+  (closed : {x' y' z' : MAP One A} → (f : MorphismFamily x' y') → (g : MorphismFamily y' z') →
+    IsLocallyCocartesianArrow p f.arrow → IsLocallyCocartesianArrow p g.arrow →
+    IsLocallyCocartesianArrow p (compose (U.segal A) f g).arrow)
+def fiber (localArrow : IsLocallyCocartesianArrow p alpha) :
+    IsEquiv (pullback₂ (f := CocartesianArrow.homMap p x z) (g := datum)) := by
+  apply descend square pb v datum (image).left
+  let after := CocartesianArrow.homMap p (const (P := One) alpha) (z ◦ index)
+  let compared : Cone right after (category (f := x ◦ index) (g := y ◦ index)) :=
+    ⟨(square).right, left, HomInputEquivalence.comparison E sx sy qx qy⟩
+  let reflected := cone_swap compared
+  apply ascend reflected (SwappedCone.isPullback (e := PastingEquivalences.rightEdges compared
+    (Changes.isEquiv _ _) (Changes.isEquiv _ _))) v (right ◦ v) (id₂ _)
+  exact SlicedCancellation.fiber U p (z ◦ index) alpha _ lifts closed localArrow
+
+end SCT.Fibration.Cocartesian.ParameterizedCancellation

@@ -1,0 +1,119 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Equivalences
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.Factorizations
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.WhiskeringEquivalence
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.MappingAnimae
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.Points
+/-! # Specializing functors between mapping animae
+
+A functor `H : Map(A, B) → Map(C, D)` sends a functor `f : A → B` to the functor
+`decode (H ∘ name f) : C → D`. This specialization respects identities, composition and
+identifications. When `H` is an equivalence, specialization reflects identifications and
+every functor `C → D` is the specialization of some functor `A → B`.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.MappingSpecialization
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E K P Q R T W X Y Z : CAT Γ}
+open SCT.Equivalence
+open SCT.Over.Factorization
+open SCT.Equivalence.Whiskering
+open SCT.MappingAnima
+open SCT.MappingAnima.Points
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+variable {Γ : Context}
+
+/-- The specialization `decode (H ∘ name f) : C → D` of `f : A → B` along `H`. -/
+def specialize_map {A B C D : CAT Γ} (H : MAP (Map A B) (Map C D)) (f : MAP A B) :
+    MAP C D :=
+  decode (H ◦ name f)
+
+/-- Specialization along the identity gives back `f`. -/
+def specialize_map_id {A B : CAT Γ} (f : MAP A B) :
+    specialize_map (SCT.id₁ (Map A B)) f =₁ f :=
+  decode_name f ∙ decode_eq (comp_unitL (name f))
+
+/-- Specialization along `K ∘ H` is specialization along `H`, then along `K`. -/
+def specialize_map_comp {A B C D E F : CAT Γ} (H : MAP (Map A B) (Map C D)) (K : MAP (Map C D) (Map E F)) (f : MAP A B) :
+    specialize_map (K ◦ H) f =₁ specialize_map K (specialize_map H f) :=
+  decode_eq
+  ((K ◁ name_decode (H ◦ name f)) ⁻¹ ∙ comp_assoc (name f) H K)
+
+/-- Specialization on identifications of functors. -/
+def specialize_eq_functor {A B C D : CAT Γ} (H : MAP (Map A B) (Map C D)) (f g : MAP A B) :
+    MAP (Ident f g) (Ident (specialize_map H f) (specialize_map H g)) :=
+  decode_eq_functor (H ◦ name f) (H ◦ name g) ◦
+  (postWhisker H ◦ name_eq_functor f g)
+
+/-- Specialization on identifications of the functor `H`. -/
+def specialize_change_eq_functor {A B C D : CAT Γ} (H K : MAP (Map A B) (Map C D)) (f : MAP A B) :
+    MAP (Ident H K) (Ident (specialize_map H f) (specialize_map K f)) :=
+  decode_eq_functor (H ◦ name f) (K ◦ name f) ◦ preWhisker (name f)
+
+/-- When `H` is an equivalence, specialization is an equivalence on identifications. -/
+def specialize_eq_isEquiv {A B C D : CAT Γ} (H : MAP (Map A B) (Map C D)) (e : IsEquiv H) (f g : MAP A B) :
+    IsEquiv (specialize_eq_functor H f g) :=
+  equiv_compose (postWhisker H ◦ name_eq_functor f g)
+  (decode_eq_functor (H ◦ name f) (H ◦ name g))
+  (equiv_compose (name_eq_functor f g) (postWhisker H)
+    (name_eq_isEquiv f g) (postWhisker_isEquiv H e (name f) (name g)))
+  (decode_eq_isEquiv (H ◦ name f) (H ◦ name g))
+variable {X : CAT Γ}
+
+section
+local infix:10 " ＝ " => Equalities.EqA X
+def specialize_eq {A B C D : CAT Γ} (H : MAP (Map A B) (Map C D)) {f g : MAP A B} (α : f ＝ g) :
+    specialize_map H f ＝ specialize_map H g :=
+  specialize_eq_functor H f g ◦ α
+
+def specialize_eq_cong {A B C D : CAT Γ} (H : MAP (Map A B) (Map C D)) {f g : MAP A B} {α β : f ＝ g} (p : α =₁ β) :
+    specialize_eq H α =₁ specialize_eq H β :=
+  specialize_eq_functor H f g ◁ p
+
+def specialize_change_eq {A B C D : CAT Γ} {H K : MAP (Map A B) (Map C D)} (τ : H ＝ K) (f : MAP A B) :
+    specialize_map H f ＝ specialize_map K f :=
+  specialize_change_eq_functor H K f ◦ τ
+
+def specialization_reflection {A B C D : CAT Γ} (H : MAP (Map A B) (Map C D)) (e : IsEquiv H) (f g : MAP A B) (α : specialize_map H f ＝ specialize_map H g) :
+    SCT.Over.Factorization.Factorization (specialize_eq_functor H f g) α :=
+  SCT.Over.Factorization.factor_through_equiv (specialize_eq_isEquiv H e f g) α
+
+/-- When `H` is an equivalence, identified specializations come from identified
+functors. -/
+def specialize_reflect {A B C D : CAT Γ} (H : MAP (Map A B) (Map C D)) (e : IsEquiv H) (f g : MAP A B) (α : specialize_map H f ＝ specialize_map H g) :
+    f ＝ g :=
+  SCT.Over.Factorization.factor (specialization_reflection H e f g α)
+
+def specialize_reflect_β {A B C D : CAT Γ} (H : MAP (Map A B) (Map C D)) (e : IsEquiv H) (f g : MAP A B) (α : specialize_map H f ＝ specialize_map H g) :
+    specialize_eq H (specialize_reflect H e f g α) =₁ α :=
+  SCT.Over.Factorization.triangle (specialization_reflection H e f g α)
+
+def specialize_reflect₂ {A B C D : CAT Γ} (H : MAP (Map A B) (Map C D)) (e : IsEquiv H) {f g : MAP A B} (α β : f ＝ g) :
+    (specialize_eq H α =₁ specialize_eq H β) → (α =₁ β) :=
+  equiv_reflect (specialize_eq_isEquiv H e f g) α β
+
+def factor_through_specialize_eq {A B C D : CAT Γ} (H : MAP (Map A B) (Map C D)) (e : IsEquiv H) {f g : MAP A B} (α β : f ＝ g) (p : specialize_eq H α =₁ specialize_eq H β) :
+    SCT.Over.Factorization.Factorization (postWhisker (specialize_eq_functor H f g)) p :=
+  factor_through_postWhisker (specialize_eq_functor H f g) (specialize_eq_isEquiv H e f g) p
+/-- A functor `A → B` whose specialization along `H` is `g`. -/
+structure SpecializationFactorization {A B C D : CAT Γ} (H : MAP (Map A B) (Map C D)) (g : MAP C D) where
+  factor : MAP A B
+  triangle : specialize_map H factor =₁ g
+
+/-- When `H` is an equivalence, every functor `C → D` is a specialization. -/
+def factor_through_specialize_map {A B C D : CAT Γ} (H : MAP (Map A B) (Map C D)) (e : IsEquiv H) (g : MAP C D) :
+    SpecializationFactorization H g :=
+  let named := SCT.Over.Factorization.factor_through_equiv e (name g)
+  { factor := decode (SCT.Over.Factorization.factor named)
+  , triangle := decode_name g ∙ decode_eq
+      (SCT.Over.Factorization.triangle named ∙ (H ◁ name_decode (SCT.Over.Factorization.factor named))) }
+
+end
+end SCT.MappingAnima.MappingSpecialization

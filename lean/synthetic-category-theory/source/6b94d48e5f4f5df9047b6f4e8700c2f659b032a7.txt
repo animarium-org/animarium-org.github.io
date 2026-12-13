@@ -1,0 +1,74 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS11_RelativeAdjunctions.RelativeGlobalMate
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.EndpointChanges.EndpointChanges
+
+/-! Normalize the source total of the global Hom comparison. The equivalence
+is over the endpoint product. Its entire image under the native old-base
+projection is retained; agreement with the separately chosen directed cospan
+projection is a further obligation, not a field silently supplied here.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.Relative.Mates.Global.SourceAdapter
+open SCT SCT.Operations SCT.Over SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Triangle
+open SCT.Adjunction.HomComparison
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S}
+  (R : FunctorOverBase Y X)
+
+local notation "sourceUnit" => comp_unitL (pr₁ : MAP (X.category ×ₛ Y.category) X.category)
+local notation "targetIdentity" => id₂ (R.functor ◦ (pr₂ : MAP (X.category ×ₛ Y.category) Y.category))
+local notation "rawCone" => DirectedPullback.cone (id₁ X.category) R.functor
+local notation "normalizedCone" => EndpointFiber.universal (f := pr₁) (g := R.functor ◦ pr₂)
+local notation "changedCone" => cone_change_right (pair_eq sourceUnit targetIdentity) rawCone
+
+/-- The source unitor changes the literal directed Hom total to the native
+normalized total, over the actual unchanged endpoint product. -/
+def equivalence : EquivalenceOver
+    ⟨DirectedPullback.category (id₁ X.category) R.functor,
+      DirectedPullback.base (id₁ X.category) R.functor⟩
+    ⟨(Global.source R).category, EndpointFiber.base (f := pr₁) (g := R.functor ◦ pr₂)⟩ :=
+  EndpointFiber.Changes.equivalenceOver sourceUnit targetIdentity
+
+local notation "adapter" => EquivalenceOver.functor_over_base (equivalence R)
+
+/-- This includes the complete matching, not just the two projection maps. -/
+def image : cone_restrict (adapter).functor normalizedCone ≅ᶜ changedCone :=
+  EndpointFiber.Changes.image sourceUnit targetIdentity
+
+private def secondEndpoint : FunctorOverBase
+    (⟨X.category ×ₛ Y.category, Y.map ◦ pr₂⟩ : CategoryOverBase S) Y :=
+  ⟨pr₂, id₂ _⟩
+
+/-- The full old-base cone of the normalized projection after this adapter.
+Its right leg still carries the exact endpoint-product comparison. -/
+def baseImage :
+    cone_restrict ((Global.source R).map ◦ (adapter).functor)
+      (DirectedPullback.cone X.map Y.map) ≅ᶜ
+    EndpointFiber.Functoriality.onCone X.map pr₁ (R.functor ◦ pr₂)
+      (X.map ◦ pr₁) (Y.map ◦ pr₂) (id₂ _)
+      (FunctorOverBase.cell (comp_over R (secondEndpoint (X := X) (Y := Y)))) changedCone :=
+  EndpointFiber.Functoriality.computation X.map pr₁ (R.functor ◦ pr₂)
+    (X.map ◦ pr₁) (Y.map ◦ pr₂) (id₂ _)
+    (FunctorOverBase.cell (comp_over R (secondEndpoint (X := X) (Y := Y)))) changedCone
+
+variable (L : FunctorOverBase X Y) (given : CounitPresentation L R)
+  (segalY : IsEquiv (short_edges Y.category))
+
+/-- Actual consumer: the native counit mate applied to the literal source
+total has this complete unit-normalized counit-formula cone. -/
+def counitImage :
+    cone_restrict
+      (NativeEndpoints.Backward.map pr₁ pr₂ given.adjunction segalY ◦ (adapter).functor)
+      (EndpointFiber.universal (f := L.functor ◦ pr₁) (g := pr₂)) ≅ᶜ
+    EndpointFiber.boundary_cone (DirectedPullback.base (id₁ X.category) R.functor)
+      (NativeEndpoints.Backward.output pr₁ pr₂ given.adjunction segalY changedCone) := by
+  calc
+    _ ≅ᶜ (NativeEndpoints.Backward.operation pr₁ pr₂ given.adjunction segalY).act changedCone :=
+      (NativeEndpoints.Backward.operation pr₁ pr₂ given.adjunction segalY).computation changedCone
+    _ ≅ᶜ _ := NativeEndpoints.Backward.coneFormula pr₁ pr₂ given.adjunction segalY changedCone
+
+end SCT.Adjunction.Relative.Mates.Global.SourceAdapter

@@ -1,0 +1,94 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS04_SliceCriterion.SliceNativePasting
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.SliceHomCriterion
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.EquivalentLegs
+
+/-! The directed-target Hom at the generic source represents the actual
+geometric comparison target. Restriction along z presents its external
+fiber by the literal native directed Hom at z, with its parameter triangle.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.SliceDirectedTarget
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Over SCT.Over.BaseChange
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Triangle SCT.Theory
+open SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P A B : CAT Γ} (F : MAP A B)
+local notation "E" => DirectedEvaluation.target F
+section Parameter
+variable {x y : MAP P A} (alpha : MorphismFamily x y) (z : MAP P A) (segalB : IsEquiv (short_edges B))
+local notation "u" => E ◦ (identityArrow ◦ z)
+local notation "v" => E ◦ alpha.arrow
+local notation "q" => SliceDirectedHom.square F alpha z segalB
+local notation "objProjection" => Cone.right (DirectedPullback.Endpoint.target F)
+local notation "xi" => ConeIdentification₁.right (SliceDirectedHom.identityInputImage F z)
+local notation "yi" => ConeIdentification₁.right (SliceDirectedHom.inputImage F alpha)
+
+def directedParameter : (base (f := z) (g := y) ◦ (q).right) =₁ base (f := u) (g := v) := by
+  let change := Changes.map xi yi
+  let act := CompositionFunctoriality.map objProjection u v
+  calc
+    _ =₁ base (f := z) (g := y) ◦ (change ◦ act) := by exact _ ◁ comp_unitL _
+    _ =₁ (base (f := z) (g := y) ◦ change) ◦ act := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ base (f := objProjection ◦ u) (g := objProjection ◦ v) ◦ act := by exact (Changes.image xi yi).right ▷ act
+    _ =₁ _ := by exact Functoriality.baseImage objProjection u v _ _ (id₂ _) (id₂ _)
+end Parameter
+
+variable {x y : MAP One A} (alpha : MorphismFamily x y) (segalB : IsEquiv (short_edges B))
+local notation "aA" => restrict_family alpha (terminate A)
+local notation "uA" => E ◦ (identityArrow ◦ id₁ A)
+local notation "vA" => E ◦ (MorphismFamily.arrow aA)
+local notation "T" => SliceComparison.target F segalB alpha
+local notation "C" => SliceNativePasting.targetCone F alpha segalB (cone_swap (SliceDirectedHom.square F aA (id₁ A) segalB))
+local notation "param" => base (f := uA) (g := vA)
+
+def totalMap : MAP (category (f := uA) (g := vA)) (T).category := pullback_factor C
+
+def totalUniversal (S : SegalTheory) : IsEquiv (totalMap F alpha (S.segal B)) :=
+  SliceNativePasting.targetUniversal F alpha (S.segal B) _
+    (SwappedCone.isPullback (e := S.cartesianDirectedHomPullback F aA (id₁ A)))
+
+def totalImage : cone_restrict (totalMap F alpha segalB) (pullback_cone _ _) ≅ᶜ C := pullback_factor_β C
+
+def totalParameter : ((T).map ◦ totalMap F alpha segalB) =₁ param := by
+  calc
+    _ =₁ slice_projection y ◦ (pullback₁ ◦ totalMap F alpha segalB) := by exact comp_assoc _ _ _
+    _ =₁ slice_projection y ◦ (C).left := by exact _ ◁ (totalImage F alpha segalB).left
+    _ =₁ _ := by exact directedParameter F aA (id₁ A) segalB
+
+variable (z : MAP P A)
+local notation "aP" => restrict_family alpha (terminate P)
+local notation "uP" => E ◦ (identityArrow ◦ z)
+local notation "vP" => E ◦ (MorphismFamily.arrow aP)
+
+def input : (uA ◦ z) =₁ uP :=
+  (E ◁ ((identityArrow ◁ comp_unitL z) ∙ comp_assoc z (id₁ A) identityArrow)) ∙
+    comp_assoc z (identityArrow ◦ id₁ A) E
+
+def output : (vA ◦ z) =₁ vP :=
+  (E ◁ const_pre alpha.arrow z) ∙ comp_assoc z (MorphismFamily.arrow aA) E
+
+local notation "change" => Changes.map ((input F z) ⁻¹) ((output F alpha z) ⁻¹)
+local notation "reindexed" => cone_restrict change (EndpointReindexing.square uA vA z)
+local notation "overTarget" => cone_change_left ((totalParameter F alpha segalB) ⁻¹) reindexed
+
+def familyCone : Cone (T).map z (category (f := uP) (g := vP)) :=
+  Composite.cone (totalMap F alpha segalB) (T).map overTarget
+
+def familyUniversal (S : SegalTheory) : IsPullback (familyCone F alpha (S.segal B) z) := by
+  apply EquivalentLegs.compositeIsPullback _ _ _ (totalUniversal F alpha S)
+  apply isPullback_change_left
+  exact restrictIsPullback _ _ (EndpointReindexing.isPullback _ _ _) (Changes.isEquiv _ _)
+
+def familyMap := pullback_factor (familyCone F alpha segalB z)
+
+def familyIsEquiv (S : SegalTheory) : IsEquiv (familyMap F alpha (S.segal B) z) := familyUniversal F alpha z S
+
+def familyImage : cone_restrict (familyMap F alpha segalB z) (canonical z T).cone ≅ᶜ familyCone F alpha segalB z :=
+  pullback_factor_β _
+end SCT.Fibration.Pointwise.SliceDirectedTarget
+end

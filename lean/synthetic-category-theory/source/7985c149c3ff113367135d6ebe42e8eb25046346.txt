@@ -1,0 +1,68 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.EvaluatedCones
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.EvaluationRepresentation
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.EvaluationSubstitution.EvaluationTransport
+
+/-! # Evaluation and restriction
+
+Evaluating a cone restricted along `r : Q → P` is identified with restricting the
+evaluated cone along `r × id`, given squares that relate the leg identifications
+at `P` and at `Q`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Evaluation.Restriction
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Product.Constructions
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {I P Q A B Z C D E : CAT Γ}
+  {eA : MAP (A ×ₛ I) C} {eB : MAP (B ×ₛ I) D} {eZ : MAP (Z ×ₛ I) E}
+  {F : MAP A Z} {G : MAP B Z} {f : MAP C E} {g : MAP D E}
+
+/-- The leg identification at `Q`, for the restricted leg. -/
+def sourceFrame (leg : Leg eA eZ F f Q) (r : MAP Q P) (u : MAP P A) :=
+  leg.frame (u ◦ r) ∙ evaluate_eq eZ (comp_assoc r u F)
+
+/-- The leg identification at `P`, restricted along `r × id`. -/
+def targetFrame (leg : Leg eA eZ F f P) (r : MAP Q P) (u : MAP P A) :=
+  comp_assoc (productMap r (id₁ I)) (evaluate eA u) f ∙
+    (leg.frame u ▷ productMap r (id₁ I))
+
+variable (leftLeg : Leg eA eZ F f P) (rightLeg : Leg eB eZ G g P)
+  (leftRestricted : Leg eA eZ F f Q) (rightRestricted : Leg eB eZ G g Q)
+  (r : MAP Q P) (s : Cone F G P)
+local notation "R" => productMap r (id₁ I)
+local notation "source" => cone leftRestricted rightRestricted (cone_restrict r s)
+local notation "target" => cone_restrict R (cone leftLeg rightLeg s)
+local notation "sf" => sourceFrame leftRestricted r s.left
+local notation "sg" => sourceFrame rightRestricted r s.right
+local notation "tf" => targetFrame leftLeg r s.left
+local notation "tg" => targetFrame rightLeg r s.right
+
+/-- The matching of the evaluated restricted cone. -/
+def sourceMatching : (source).match =₂ changeEndpoints sf sg (evaluate_eq eZ (s.match ▷ r)) :=
+  changeEndpoints_iterated _ _ _ _ _ ∙
+    comp₂_cong (id₂ _) (comp₂_cong (evaluate_eq_endpoints eZ _ _ _) (id₂ _))
+
+/-- The matching of the restricted evaluated cone. -/
+def targetMatching : (target).match =₂ changeEndpoints tf tg (evaluate_eq eZ s.match ▷ R) :=
+  changeEndpoints_iterated _ _ _ _ _ ∙
+    comp₂_cong (id₂ _) (comp₂_cong (restrictEndpoints R _ _ _) (id₂ _))
+
+/-- Evaluating a restricted cone is restricting the evaluated cone. -/
+def comparison
+    (leftSquare : SquareCell₂ (evaluate_restrict eZ (F ◦ s.left) r)
+      (f ◁ evaluate_restrict eA s.left r) sf tf)
+    (rightSquare : SquareCell₂ (evaluate_restrict eZ (G ◦ s.right) r)
+      (g ◁ evaluate_restrict eB s.right r) sg tg) : source ≅ᶜ target where
+  left := evaluate_restrict eA s.left r
+  right := evaluate_restrict eB s.right r
+  compatible := by
+    apply replace_sides₂ ((sourceMatching leftRestricted rightRestricted r s) ⁻¹)
+      ((targetMatching leftLeg rightLeg r s) ⁻¹)
+    exact transport_square _ _ _ _ _ _ _ _ _ _ leftSquare rightSquare
+      (transpose_square₂ (unconst_sides₂ (evaluate_restrict_inputs eZ s.match r)))
+
+end SCT.Cone.Evaluation.Restriction

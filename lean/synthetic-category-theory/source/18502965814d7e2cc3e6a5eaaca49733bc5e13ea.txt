@@ -1,0 +1,136 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS01_DependentProducts.EvaluationPaths
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS01_DependentProducts.Functoriality
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS03_PullbacksOverBase.RelativePullbacks
+
+/-! The actual comparison from the dependent product of a pullback to the
+pullback of dependent products. Its matching is lifted with a specified native
+evaluation image at the original endpoints. This module constructs the
+comparison; proving it is an equivalence still requires compatibility with
+cone comparisons and substitution in the relative test category.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DependentProduct.Pullbacks
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T : CAT Γ} {f : MAP S T}
+
+/-- Evaluate a dependent-product map after an arbitrary relative test map. -/
+def evaluationAfter {X Y : CategoryOverBase S} (P : Presentation f X) (Q : Presentation f Y)
+    (a : FunctorOverBase X Y) {E : CategoryOverBase T} (r : FunctorOverBase E P.product) :
+    IdentificationOver (A := One) (uncurry Q.toEvaluation (comp_over (map P Q a) r))
+      (comp_over a (uncurry P.toEvaluation r)) := by
+  let pulled := Over.BaseChange.map (Over.BaseChange.canonical f E)
+    (Over.BaseChange.canonical f P.product) r
+  calc
+    IdentificationOver (A := One) _ (comp_over (uncurry Q.toEvaluation (map P Q a)) pulled) :=
+      uncurryPrecompose Q.toEvaluation _ r
+    IdentificationOver (A := One) _ (comp_over (comp_over a P.evaluation) pulled) :=
+      (mapEvaluation P Q a).precompose pulled
+    IdentificationOver (A := One) _ _ := IdentificationOver.associator a P.evaluation pulled
+
+variable
+  {X Y Z V : CategoryOverBase S} {a : FunctorOverBase X Z} {b : FunctorOverBase Y Z}
+  (s : RelativePullback.Cone a b V)
+  (PV : Presentation f V) (PX : Presentation f X) (PY : Presentation f Y) (PZ : Presentation f Z)
+local notation "left" => map PV PX s.left
+local notation "right" => map PV PY s.right
+local notation "upper" => map PX PZ a
+local notation "lower" => map PY PZ b
+
+/-- Uncurrying the two composites exposes exactly the original cone matching. -/
+def evaluatedMatching : IdentificationOver (A := One)
+    (uncurry PZ.toEvaluation (comp_over upper left))
+    (uncurry PZ.toEvaluation (comp_over lower right)) := by
+  calc
+    IdentificationOver (A := One) _ (uncurry PZ.toEvaluation (map PV PZ (comp_over a s.left))) :=
+      uncurryComparison PZ.toEvaluation (mapComposition PV PX PZ s.left a)
+    IdentificationOver (A := One) _ (comp_over (comp_over a s.left) PV.evaluation) :=
+      mapEvaluation PV PZ (comp_over a s.left)
+    IdentificationOver (A := One) _ (comp_over (comp_over b s.right) PV.evaluation) :=
+      s.matching.precompose PV.evaluation
+    IdentificationOver (A := One) _ (uncurry PZ.toEvaluation (map PV PZ (comp_over b s.right))) :=
+      (mapEvaluation PV PZ (comp_over b s.right)).symm
+    IdentificationOver (A := One) _ _ :=
+      (uncurryComparison PZ.toEvaluation (mapComposition PV PY PZ s.right b)).symm
+
+def cone : RelativePullback.Cone upper lower PV.product :=
+  ⟨left, right, PointMatching.comparison PZ (comp_over upper left) (comp_over lower right)
+    (evaluatedMatching s PV PX PY PZ)⟩
+
+/-- The actual cone matching has its prescribed uncurrying image at the
+original endpoints. Its full triangle over the base is part of the result. -/
+def matchingImage : IdentificationOverEquality
+    (PointMatching.action PZ (comp_over upper left) (comp_over lower right)
+      (cone s PV PX PY PZ).matching)
+    (evaluatedMatching s PV PX PY PZ) :=
+  PointMatching.comparisonImage PZ _ _ (evaluatedMatching s PV PX PY PZ)
+
+def comparison : FunctorOverBase PV.product (RelativePullback.object upper lower) :=
+  RelativePullback.lift (RelativePullback.canonical upper lower)
+    (RelativePullback.canonicalUniversal upper lower) (cone s PV PX PY PZ)
+
+def comparisonLeft : IdentificationOver (A := One)
+    (comp_over (RelativePullback.canonical upper lower).left (comparison s PV PX PY PZ)) left :=
+  RelativePullback.liftLeft _ (RelativePullback.canonicalUniversal upper lower) (cone s PV PX PY PZ)
+
+def comparisonRight : IdentificationOver (A := One)
+    (comp_over (RelativePullback.canonical upper lower).right (comparison s PV PX PY PZ)) right :=
+  RelativePullback.liftRight _ (RelativePullback.canonicalUniversal upper lower) (cone s PV PX PY PZ)
+
+/-- Evaluate the pullback cone of dependent products. Its matching comes from
+the coordinated uncurrying action on that cone's matching, with evaluation frames
+on both sides. -/
+def evaluatedTarget : RelativePullback.Cone a b
+    (Over.BaseChange.object f (RelativePullback.object upper lower)) := by
+  let target := RelativePullback.canonical upper lower
+  refine ⟨uncurry PX.toEvaluation target.left, uncurry PY.toEvaluation target.right, ?_⟩
+  exact comp_identification_over (evaluationAfter PY PZ b target.right)
+    (comp_identification_over (PointMatching.action PZ _ _ target.matching)
+      (evaluationAfter PX PZ a target.left).symm)
+
+variable (universal : SCT.Pullback.Squares.IsPullback s.underlying)
+
+/-- Lift the evaluated target cone into the original pullback, then curry. -/
+def inverse : FunctorOverBase (RelativePullback.object upper lower) PV.product :=
+  curry PV (RelativePullback.lift s universal (evaluatedTarget (a := a) (b := b) PX PY PZ))
+
+def inverseEvaluation : IdentificationOver (A := One)
+    (uncurry PV.toEvaluation (inverse s PV PX PY PZ universal))
+    (RelativePullback.lift s universal (evaluatedTarget (a := a) (b := b) PX PY PZ)) :=
+  beta PV _
+
+/-- The inverse candidate evaluates to a lift of the whole target cone,
+including its matching. The beta comparison is applied to the cone as a whole. -/
+def inverseConeImage : SCT.Cone.ConeIdentification₁
+    (SCT.Cone.cone_restrict (uncurry PV.toEvaluation (inverse s PV PX PY PZ universal)).functor s.underlying)
+    (evaluatedTarget (a := a) (b := b) PX PY PZ).underlying :=
+  SCT.Cone.Identifications.cone_compose
+    (RelativePullback.liftImage s universal (evaluatedTarget (a := a) (b := b) PX PY PZ))
+    (SCT.Cone.Identifications.cone_action_One s.underlying
+      (inverseEvaluation s PV PX PY PZ universal).identification)
+
+def inverseLeftEvaluation : IdentificationOver (A := One)
+    (comp_over s.left (uncurry PV.toEvaluation (inverse s PV PX PY PZ universal)))
+    (uncurry PX.toEvaluation (RelativePullback.canonical upper lower).left) :=
+  comp_identification_over (RelativePullback.liftLeft s universal (evaluatedTarget (a := a) (b := b) PX PY PZ))
+    ((inverseEvaluation s PV PX PY PZ universal).postcompose s.left)
+
+def inverseRightEvaluation : IdentificationOver (A := One)
+    (comp_over s.right (uncurry PV.toEvaluation (inverse s PV PX PY PZ universal)))
+    (uncurry PY.toEvaluation (RelativePullback.canonical upper lower).right) :=
+  comp_identification_over (RelativePullback.liftRight s universal (evaluatedTarget (a := a) (b := b) PX PY PZ))
+    ((inverseEvaluation s PV PX PY PZ universal).postcompose s.right)
+
+def inverseLeft : IdentificationOver (A := One)
+    (comp_over left (inverse s PV PX PY PZ universal)) (RelativePullback.canonical upper lower).left :=
+  unique PX (comp_identification_over (inverseLeftEvaluation s PV PX PY PZ universal)
+    (evaluationAfter PV PX s.left (inverse s PV PX PY PZ universal)))
+
+def inverseRight : IdentificationOver (A := One)
+    (comp_over right (inverse s PV PX PY PZ universal)) (RelativePullback.canonical upper lower).right :=
+  unique PY (comp_identification_over (inverseRightEvaluation s PV PX PY PZ universal)
+    (evaluationAfter PV PY s.right (inverse s PV PX PY PZ universal)))
+
+end SCT.DependentProduct.Pullbacks

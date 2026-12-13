@@ -1,0 +1,127 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS02_CovariantTransport.Transport
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS01_LeftRightFibrations.EndpointCriterion
+
+/-! The existing paired-cone transport lift presents the canonical endpoint
+lifting problem. All changes of presentation retain their matching square.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.TransportEndpointImages
+open SCT SCT.Operations SCT.Morphism SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.DirectedPullback SCT.Product.Constructions SCT.Pullback
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B P Q : CAT Γ} (f : MAP A B)
+
+private def sourceCompare
+    {s t : Cone (endpoints B) (productMap f (id₁ B)) P} (change : ConeIdentification₁ s t) :
+    ConeIdentification₁ (Endpoint.sourceOf f s) (Endpoint.sourceOf f t) :=
+  cone_change_left_identification (pair_β₁ ev₀ ev₁)
+    (SCT.Cone.Pasting.compare (endpoints B) pr₁
+      (cone_swap (ProductProjection.first (D := B) f)) change)
+
+private def targetCompare
+    {s t : Cone (endpoints B) (productMap (id₁ B) f) P} (change : ConeIdentification₁ s t) :
+    ConeIdentification₁ (Endpoint.targetOf f s) (Endpoint.targetOf f t) :=
+  cone_change_left_identification (pair_β₂ ev₀ ev₁)
+    (SCT.Cone.Pasting.compare (endpoints B) pr₂
+      (cone_swap (ProductProjection.second (D := B) f)) change)
+
+private def sourceRestrict
+    (s : Cone (endpoints B) (productMap f (id₁ B)) P) (r : MAP Q P) :
+    ConeIdentification₁ (cone_restrict r (Endpoint.sourceOf f s))
+      (Endpoint.sourceOf f (cone_restrict r s)) := by
+  calc
+    _ ≅ᶜ cone_change_left (pair_β₁ ev₀ ev₁)
+        (cone_restrict r (SCT.Cone.Pasting.flatten (endpoints B) pr₁
+          (cone_swap (ProductProjection.first (D := B) f)) s)) := by
+      exact cone_change_left_restrict _ _ _
+    _ ≅ᶜ _ := by
+      exact cone_change_left_identification _ (SCT.Cone.Pasting.restrict _ _ _ _ _)
+
+private def targetRestrict
+    (s : Cone (endpoints B) (productMap (id₁ B) f) P) (r : MAP Q P) :
+    ConeIdentification₁ (cone_restrict r (Endpoint.targetOf f s))
+      (Endpoint.targetOf f (cone_restrict r s)) := by
+  calc
+    _ ≅ᶜ cone_change_left (pair_β₂ ev₀ ev₁)
+        (cone_restrict r (SCT.Cone.Pasting.flatten (endpoints B) pr₂
+          (cone_swap (ProductProjection.second (D := B) f)) s)) := by
+      exact cone_change_left_restrict _ _ _
+    _ ≅ᶜ _ := by
+      exact cone_change_left_identification _ (SCT.Cone.Pasting.restrict _ _ _ _ _)
+
+def source (given : IsLeftFibration f) (x : MAP P A) (y : MAP P B)
+    (arrow : MorphismFamily (f ◦ x) (id₁ B ◦ y)) :
+    ConeIdentification₁
+      (cone_restrict (Covariant.lift f given x y arrow) (EndpointCriterion.sourceSquare f))
+      (Cone.mk arrow.arrow x arrow.source_frame) := by
+  let lift := Covariant.lift f given x y arrow
+  calc
+    _ ≅ᶜ cone_restrict lift (Endpoint.sourceOf f (DirectedEvaluation.sourceCone f)) := by
+      exact cone_identification_restrict_One _ (cone_inverse (EndpointCriterion.sourceComparison f))
+    _ ≅ᶜ Endpoint.sourceOf f (cone_restrict lift (DirectedEvaluation.sourceCone f)) := by
+      exact sourceRestrict f _ _
+    _ ≅ᶜ Endpoint.sourceOf f (arrowCone f (id₁ B) x y arrow) := by
+      exact sourceCompare f (Covariant.image f given x y arrow)
+    _ ≅ᶜ _ := by exact Endpoint.sourceArrowCone f x y arrow
+
+def target (given : IsRightFibration f) (x : MAP P B) (y : MAP P A)
+    (arrow : MorphismFamily (id₁ B ◦ x) (f ◦ y)) :
+    ConeIdentification₁
+      (cone_restrict (Contravariant.lift f given x y arrow) (EndpointCriterion.targetSquare f))
+      (Cone.mk arrow.arrow y arrow.target_frame) := by
+  let lift := Contravariant.lift f given x y arrow
+  calc
+    _ ≅ᶜ cone_restrict lift (Endpoint.targetOf f (DirectedEvaluation.targetCone f)) := by
+      exact cone_identification_restrict_One _ (cone_inverse (EndpointCriterion.targetComparison f))
+    _ ≅ᶜ Endpoint.targetOf f (cone_restrict lift (DirectedEvaluation.targetCone f)) := by
+      exact targetRestrict f _ _
+    _ ≅ᶜ Endpoint.targetOf f (arrowCone (id₁ B) f x y arrow) := by
+      exact targetCompare f (Contravariant.image f given x y arrow)
+    _ ≅ᶜ _ := by exact Endpoint.targetArrowCone f x y arrow
+
+private def sourceRestrictLeft
+    (s : Cone (endpoints B) (productMap f (id₁ B)) P) (r : MAP Q P) :
+    (sourceRestrict f s r).left =₂ id₂ (s.left ◦ r) := by
+  change (id₂ _ ∙ (id₂ _ ∙ (id₂ _ ∙ id₂ _))) =₂ id₂ _
+  exact Single.comp₂_unitL _ ∙ (Single.comp₂_unitL _ ∙ Single.comp₂_unitL _)
+
+private def targetRestrictLeft
+    (s : Cone (endpoints B) (productMap (id₁ B) f) P) (r : MAP Q P) :
+    (targetRestrict f s r).left =₂ id₂ (s.left ◦ r) := by
+  change (id₂ _ ∙ (id₂ _ ∙ (id₂ _ ∙ id₂ _))) =₂ id₂ _
+  exact Single.comp₂_unitL _ ∙ (Single.comp₂_unitL _ ∙ Single.comp₂_unitL _)
+
+def sourceLeft (given : IsLeftFibration f) (x : MAP P A) (y : MAP P B)
+    (arrow : MorphismFamily (f ◦ x) (id₁ B ◦ y)) :
+    (source f given x y arrow).left =₂ (Covariant.image f given x y arrow).left := by
+  let l := Covariant.lift f given x y arrow
+  let beta := (Covariant.image f given x y arrow).left
+  change (id₂ _ ∙ (beta ∙ ((sourceRestrict f _ l).left ∙ ((id₂ _) ⁻¹ ▷ l)))) =₂ beta
+  calc
+    _ =₂ id₂ _ ∙ (beta ∙ (id₂ _ ∙ id₂ _)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ beta)
+        (comp₂_cong (sourceRestrictLeft f _ l)
+          (preWhisker_id₂ _ l ∙ (preWhisker l ◁ inverse_identity _))))
+    _ =₂ beta ∙ (id₂ _ ∙ id₂ _) := by exact Single.comp₂_unitL _
+    _ =₂ beta ∙ id₂ _ := by exact comp₂_cong (id₂ beta) (Single.comp₂_unitL _)
+    _ =₂ beta := by exact Single.comp₂_unitR _
+
+def targetLeft (given : IsRightFibration f) (x : MAP P B) (y : MAP P A)
+    (arrow : MorphismFamily (id₁ B ◦ x) (f ◦ y)) :
+    (target f given x y arrow).left =₂ (Contravariant.image f given x y arrow).left := by
+  let l := Contravariant.lift f given x y arrow
+  let beta := (Contravariant.image f given x y arrow).left
+  change (id₂ _ ∙ (beta ∙ ((targetRestrict f _ l).left ∙ ((id₂ _) ⁻¹ ▷ l)))) =₂ beta
+  calc
+    _ =₂ id₂ _ ∙ (beta ∙ (id₂ _ ∙ id₂ _)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ beta)
+        (comp₂_cong (targetRestrictLeft f _ l)
+          (preWhisker_id₂ _ l ∙ (preWhisker l ◁ inverse_identity _))))
+    _ =₂ beta ∙ (id₂ _ ∙ id₂ _) := by exact Single.comp₂_unitL _
+    _ =₂ beta ∙ id₂ _ := by exact comp₂_cong (id₂ beta) (Single.comp₂_unitL _)
+    _ =₂ beta := by exact Single.comp₂_unitR _
+
+end SCT.Fibration.TransportEndpointImages

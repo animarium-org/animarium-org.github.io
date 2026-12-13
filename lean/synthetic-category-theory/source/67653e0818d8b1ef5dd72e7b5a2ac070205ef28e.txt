@@ -1,0 +1,115 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.RelativeFunctors
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Equivalences
+
+/-! # Factorizations and extensions
+
+A factorization of `d : X → D` through `f : C → D` is a functor `X → C` over
+`D`; an extension of `d : C → D` along `l : C → T` is a functor `T → D` under
+`C`. The file gives the basic operations on both, factorizations through an
+equivalence, and the criterion that a functor which lifts every functor and
+reflects identifications is an equivalence.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.Factorization
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E K P Q R T W X Y Z : CAT Γ}
+open SCT.Over
+open SCT.Equivalence
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+
+/-- A factorization of `d : X → D` through `f : C → D`: a functor `X → C` over `D`. -/
+def Factorization (f : MAP C D) (d : MAP X D) :
+    Type :=
+  FunctorOverBase (CategoryOverBase.category_over X d) (CategoryOverBase.category_over C f)
+
+/-- The functor `X → C` of a factorization. -/
+def factor {f : MAP C D} {d : MAP X D} (l : Factorization f d) :
+    MAP X C :=
+  FunctorOverBase.functor l
+
+/-- The triangle `f ∘ factor = d` of a factorization. -/
+def triangle {f : MAP C D} {d : MAP X D} (l : Factorization f d) :
+    (f ◦ factor l) =₁ d :=
+  FunctorOverBase.cell l
+
+/-- A factorization of `d` is one of any `d'` identified with `d`. -/
+def factorization_retarget {f : MAP C D} {d d' : MAP X D} (α : d =₁ d') (l : Factorization f d) :
+    Factorization f d' :=
+  FunctorOverBase.functor_over (factor l) (α ∙ triangle l)
+
+/-- A factorization of `d` restricts to one of `d ∘ p`. -/
+def factorization_restrict {Y : CAT Γ} {f : MAP C D} {d : MAP X D} (l : Factorization f d) (p : MAP Y X) :
+    Factorization f (d ◦ p) :=
+  FunctorOverBase.functor_over (factor l ◦ p)
+  ((triangle l ▷ p) ∙ (comp_assoc p (factor l) f) ⁻¹)
+
+/-- A square `k ∘ m = m' ∘ k'` is a factorization of `k ∘ m` through `m'`. -/
+def square_factorization {C C' D E : CAT Γ} {k : MAP D E} {m : MAP C D} {m' : MAP C' E} {k' : MAP C C'} (σ : (k ◦ m) =₁ (m' ◦ k')) :
+    Factorization m' (k ◦ m) :=
+  FunctorOverBase.functor_over k' (σ ⁻¹)
+
+/-- A factorization through `m` gives one through `m'` along a square `k ∘ m = m' ∘ k'`. -/
+def factorization_along_square {C' : CAT Γ} {k : MAP D E} {m : MAP C D} {m' : MAP C' E} {k' : MAP C C'} {d : MAP X D} (σ : (k ◦ m) =₁ (m' ◦ k')) (F : Factorization m d) :
+    Factorization m' (k ◦ d) :=
+  comp_over_map k (Y := CategoryOverBase.category_over C m) (square_factorization σ) F
+
+/-- Every functor factors through an equivalence. -/
+def factor_through_equiv {f : MAP C D} (e : IsEquiv f) (d : MAP X D) :
+    Factorization f d :=
+  FunctorOverBase.functor_over (IsEquiv.inverse e ◦ d)
+  (comp_unitL d ∙
+    (((IsEquiv.right_inverse_law e) ⁻¹ ▷ d) ∙ (comp_assoc d (IsEquiv.inverse e) f) ⁻¹))
+
+/-- If `f ∘ u = g ∘ v` with `u` an equivalence, then `f` factors through `g`. -/
+def factorization_from_equivalent_source {A B Z : CAT Γ} (f : MAP A Z) (g : MAP B Z) (u : MAP X A) (v : MAP X B) (eu : IsEquiv u) (β : (f ◦ u) =₁ (g ◦ v)) :
+    Factorization g f :=
+  FunctorOverBase.functor_over (v ◦ IsEquiv.inverse eu)
+  (comp_unitR f ∙
+    ((f ◁ (IsEquiv.right_inverse_law eu) ⁻¹) ∙
+      (comp_assoc (IsEquiv.inverse eu) u f ∙
+        ((β ⁻¹ ▷ IsEquiv.inverse eu) ∙ (comp_assoc (IsEquiv.inverse eu) v g) ⁻¹))))
+
+/-- `prop:equivalences_as_naive_bijections`: a functor `f : C → D` that lifts every
+functor into `D` and reflects identifications is an equivalence. Lifting `id_D` gives
+`g` with `f ∘ g = id_D`. Then `f ∘ (g ∘ f) = f = f ∘ id_C`, and reflecting this
+identification gives `g ∘ f = id_C`. -/
+def factor_and_reflection_isEquiv {C D : CAT Γ} (f : MAP C D) (reflect : ((T : CAT Γ) → ReflectsIdentifications f T)) (factors : ({T : CAT Γ} → (d : MAP T D) → Factorization f d)) :
+    IsEquiv f :=
+  let liftOfIdentity : Factorization f (SCT.id₁ D) := factors (SCT.id₁ D)
+  let g : MAP D C := factor liftOfIdentity
+  let fAfterG : (f ◦ g) =₁ SCT.id₁ D := triangle liftOfIdentity
+  let sameAfterF : (f ◦ (g ◦ f)) =₁ (f ◦ SCT.id₁ C) := (comp_unitR f) ⁻¹ ∙
+    (comp_unitL f ∙ ((fAfterG ▷ f) ∙ (comp_assoc f g f) ⁻¹))
+  let gAfterF := reflect C (g ◦ f) (SCT.id₁ C) sameAfterF
+  { inverse := g
+  , left_inverse_law := gAfterF ⁻¹
+  , right_inverse_law := fAfterG ⁻¹ }
+
+/-- An extension of `d : C → D` along `l : C → T`: a functor `T → D` under `C`. -/
+def Extension {C D T : CAT Γ} (l : MAP C T) (d : MAP C D) :
+    Type :=
+  FunctorUnderBase (CategoryUnderBase.category_under T l) (CategoryUnderBase.category_under D d)
+
+/-- The functor `T → D` of an extension. -/
+def extension {C D T : CAT Γ} {l : MAP C T} {d : MAP C D} (E : Extension l d) :
+    MAP T D :=
+  FunctorUnderBase.functor E
+
+/-- The triangle `extension ∘ l = d` of an extension. -/
+def extension_triangle {C D T : CAT Γ} {l : MAP C T} {d : MAP C D} (E : Extension l d) :
+    (extension E ◦ l) =₁ d :=
+  (FunctorUnderBase.cell E) ⁻¹
+
+/-- An extension of `d` is one of any `d'` identified with `d`. -/
+def extension_retarget {C D T : CAT Γ} {l : MAP C T} {d d' : MAP C D} (α : d =₁ d') (E : Extension l d) :
+    Extension l d' :=
+  FunctorUnderBase.functor_under (extension E) (FunctorUnderBase.cell E ∙ α ⁻¹)
+end SCT.Over.Factorization

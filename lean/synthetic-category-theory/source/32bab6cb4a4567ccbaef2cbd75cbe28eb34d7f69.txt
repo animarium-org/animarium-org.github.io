@@ -1,0 +1,71 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS10_IntervalTest.IntervalPartInputs
+
+/-! For a locally cocartesian projection over K × [1], construct genuine
+lifts of arbitrary prescribed point inputs. Coproduct descent is applied
+first to the source height, then to the target height.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.IntervalTest.Unframed
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.FunctorCategory SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.DirectedPullback SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} (U : UnivalentTheory) (sum : Coproduct.Universality Γ) (K : AN Γ)
+variable {A : CAT Γ} (p : MAP A (K.category ×ₛ «[1]»)) (h : LocallyCocartesianLifts p)
+variable (x : MAP One A) (t : MAP One (K.category ×ₛ «[1]»)) (w : MorphismFamily (p ◦ x) (id₁ _ ◦ t))
+local notation "src" => pr₂ ◦ (p ◦ x)
+local notation "dst" => pr₂ ◦ (id₁ _ ◦ t)
+local notation "requested" => arrowCone p (id₁ _) x t w
+local notation "input" => DirectedPullback.lift p (id₁ _) requested
+local notation "E" => DirectedEvaluation.source p
+
+private def firstFrame {V W : CAT Γ} {z : MAP One «[1]»} (c : MAP One «[1]»)
+    (j : MAP V One) (k : MAP W V) (s : (z ◦ j) =₁ const c) : (z ◦ (j ◦ k)) =₁ const c :=
+  const_pre c k ∙ ((s ▷ k) ∙ (comp_assoc _ _ _) ⁻¹)
+
+private def reassociate {V W : CAT Γ} (j : MAP V One) (k : MAP W V)
+    (given : EndpointParts.Lift p (input ◦ (j ◦ k))) : EndpointParts.Lift p ((input ◦ j) ◦ k) :=
+  ⟨given.arrow, given.genuine, (comp_assoc _ _ _) ⁻¹ ∙ given.evaluation⟩
+
+def family : EndpointParts.Lift p input := by
+  let loc := h x t w
+  apply EndpointParts.cases U sum p ((U.recognition Γ).toAnima Groupoid.terminal) src input
+  · intro V an j left
+    apply EndpointParts.cases U sum p an (dst ◦ j) (input ◦ j)
+    · intro W _ k right
+      exact reassociate K p x t w j k (PartInputs.zeroZero U K p x t w (j ◦ k)
+        (firstFrame zero j k left) (right ∙ (comp_assoc _ _ _) ⁻¹))
+    · intro W aW k right
+      exact reassociate K p x t w j k (PartInputs.zeroOne U K p x t w (j ◦ k) loc.1 loc.2.1 loc.2.2 aW
+        (firstFrame zero j k left) (right ∙ (comp_assoc _ _ _) ⁻¹))
+  · intro V an j left
+    apply EndpointParts.cases U sum p an (dst ◦ j) (input ◦ j)
+    · intro W _ k right
+      exact reassociate K p x t w j k (PartInputs.oneZero U K p x t w (j ◦ k)
+        (firstFrame one j k left) (right ∙ (comp_assoc _ _ _) ⁻¹))
+    · intro W _ k right
+      exact reassociate K p x t w j k (PartInputs.oneOne U K p x t w (j ◦ k)
+        (firstFrame one j k left) (right ∙ (comp_assoc _ _ _) ⁻¹))
+
+def lift : Sigma fun a : MAP One (Ar A) => IsCocartesianArrow p a ×
+    ConeIdentification₁ (cone_restrict a (DirectedEvaluation.sourceCone p)) requested := by
+  let s := family U sum K p h x t w
+  refine ⟨s.arrow, (fun P an z => s.genuine P an (terminate P) z), ?_⟩
+  calc
+    _ ≅ᶜ cone_restrict s.arrow (cone_restrict E (cone p (id₁ _))) := by exact cone_identification_restrict_One _ (cone_inverse (DirectedEvaluation.sourceImage p))
+    _ ≅ᶜ cone_restrict (E ◦ s.arrow) (cone p (id₁ _)) := by exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict input (cone p (id₁ _)) := by exact cone_action_One _ s.evaluation
+    _ ≅ᶜ _ := DirectedPullback.liftImage p (id₁ _) requested
+
+variable (T : ContextTheory) {X S : CAT Γ} (q : MAP X S) (given : T.IsLocallyCocartesianFibration q)
+variable (g : MAP (K.category ×ₛ «[1]») S) (a : MAP One (Pullback q g)) (b : MAP One (K.category ×ₛ «[1]»))
+variable (v : MorphismFamily ((pullback₂ (f := q) (g := g)) ◦ a) (id₁ _ ◦ b))
+local notation "proj" => (pullback₂ (f := q) (g := g))
+
+def cylinder : Sigma fun chosen : MAP One (Ar (Pullback q g)) => IsCocartesianArrow proj chosen ×
+    ConeIdentification₁ (cone_restrict chosen (DirectedEvaluation.sourceCone proj)) (arrowCone proj (id₁ _) a b v) :=
+  lift T.toUnivalentTheory sum K proj (LocalLiftBaseChange.cylinder T q given K g).here a b v
+end SCT.Fibration.IntervalTest.Unframed
+end

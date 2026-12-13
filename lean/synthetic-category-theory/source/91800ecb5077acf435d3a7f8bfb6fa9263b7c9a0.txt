@@ -1,0 +1,77 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.LocalCocartesianCriterion
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+
+/-! Straighten an interval section inside the actual pullback along its
+projected arrow. The new base path comes from the given section's whole
+pullback cone.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.IntervalTest.Section
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Equivalence
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.HomAndSlices
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C S D : CAT Γ} {p : MAP C S} {g : MAP «[1]» S} (c : Cone p g D)
+variable (v : MAP «[1]» D) (u : MAP «[1]» C) (left : (c.left ◦ v) =₁ u) (right : (c.right ◦ v) =₁ id₁ _)
+local notation "aligned" => cone_change_legs (cone_restrict v c) u (id₁ _) left right
+
+/-- The section with its straightened endpoints determines its base arrow. -/
+def base : g =₁ p ◦ u := (comp_unitR g ∙ (aligned).match) ⁻¹
+local notation "delta" => base c v u left right
+local notation "lifted" => cone_change_right delta c
+
+private def normalized : cone_change_right delta aligned ≅ᶜ LocalArrow.diagonalCone p u := by
+  apply cone_retarget_match_identification
+  apply cancel_left (comp_unitR (p ◦ u))
+  calc
+    _ =₂ (comp_unitR (p ◦ u) ∙ (delta ▷ id₁ _)) ∙ (aligned).match := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (delta ∙ comp_unitR g) ∙ (aligned).match := by exact comp₂_cong (Single.preWhisker_id delta) (id₂ _)
+    _ =₂ delta ∙ (comp_unitR g ∙ (aligned).match) := by exact comp₂_assoc _ _ _
+    _ =₂ (comp_unitR (p ◦ u) ∙ (comp_unitR (p ◦ u)) ⁻¹) := by
+      exact (Single.comp₂_inverseR (comp_unitR (p ◦ u))) ⁻¹ ∙ Single.comp₂_inverseL (comp_unitR g ∙ (aligned).match)
+
+def sectionImage : cone_restrict v lifted ≅ᶜ LocalArrow.diagonalCone p u := by
+  calc
+    _ ≅ᶜ cone_change_right delta (cone_restrict v c) := by exact cone_change_right_restrict _ _ _
+    _ ≅ᶜ cone_change_right delta aligned := by
+      exact cone_change_right_identification _ (cone_change_legs_β _ _ _ _ _)
+    _ ≅ᶜ _ := by exact normalized c v u left right
+
+def map : MAP D (LocalArrow.category p u) := pullback_factor lifted
+
+def mapIsEquiv (h : IsPullback c) : IsEquiv (map c v u left right) := RightArrowChange.isPullback (δ := delta) (e := h)
+
+def mapImage : (map c v u left right ◦ v) =₁ LocalArrow.diagonal p u := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ cone_restrict v (cone_restrict (map c v u left right) (pullback_cone _ _)) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict v lifted := by exact cone_identification_restrict_One _ (pullback_factor_β _)
+    _ ≅ᶜ LocalArrow.diagonalCone p u := by exact sectionImage c v u left right
+    _ ≅ᶜ _ := by exact cone_inverse (LocalArrow.image p u)
+
+local notation "m" => map c v u left right
+local notation "q" => LocalArrow.projection p u
+def square : Cone (id₁ _) q D :=
+  ⟨c.right, m, (pullback_factor_β lifted).right ⁻¹ ∙ comp_unitL _⟩
+
+def universal (h : IsPullback c) : IsPullback (square c v u left right) :=
+  PastingEquivalences.rightEdges _ (id_isEquiv _) (mapIsEquiv c v u left right h)
+
+/-- The cocartesian interval section becomes the diagonal under the
+equivalence just constructed. The fibration used for projection is the
+one on this actual interval pullback. -/
+def diagonalCocartesian (T : Theory.UnivalentTheory) (h : IsPullback c) (given : IsCocartesianFibration q)
+    (cocart : IsCocartesianArrow c.right (funName v)) : IsCocartesianArrow q (funName (LocalArrow.diagonal p u)) := by
+  let image := T.cocartesianArrowBaseChangeProjection c.right q m (id₁ _) (square c v u left right).match
+    (universal c v u left right h) given (funName v) cocart
+  let frame := Points.nameIdentification (mapImage c v u left right) ∙ funName_post m v
+  exact fun P an z => EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source q)
+    (frame ⁻¹ ▷ terminate P) (id₂ _) (image P an z)
+end SCT.Fibration.IntervalTest.Section
+end

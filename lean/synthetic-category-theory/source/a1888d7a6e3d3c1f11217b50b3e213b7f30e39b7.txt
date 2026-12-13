@@ -1,0 +1,96 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS04_ConservativeFibrations.CoherentConservativity
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS01_Groupoids.GroupoidPullbacks.Pullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.FramedCones.UniversalFramedCones
+
+/-! Pullback preserves coherent conservativity. Over a groupoid the
+pullback is a groupoid. ConstantCone performs descent of the original matching; the base
+identity-arrow embedding is explicit. No source-core presentation is needed.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.Conservativity
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Groupoid
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.Functoriality SCT.Product.Constructions
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Over SCT.Over.Factorization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B Y Z T : CAT Γ} {f : MAP A B} {g : MAP Y B}
+
+private def leftConstant (reflects : ReflectsConstants f)
+    (s : Cone f g (T ×ₛ «[1]»)) (right : ConstantPresentation s.right) :
+    ConstantPresentation s.left := by
+  let alpha := funCurry s.left
+  have image : Factorization identityArrow (funPost f ◦ alpha) := by
+    refine FunctorOverBase.functor_over (g ◦ right.vertex) ?_
+    apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal «[1]» B)
+    calc
+      _ =₁ (g ◦ right.vertex) ◦ pr₁ := by exact Constants.restriction _
+      _ =₁ g ◦ (right.vertex ◦ pr₁) := by exact comp_assoc _ _ _
+      _ =₁ g ◦ s.right := by exact g ◁ right.image ⁻¹
+      _ =₁ f ◦ s.left := by exact s.match ⁻¹
+      _ =₁ f ◦ funUncurry alpha := by exact f ◁ (funCurry_β _) ⁻¹
+      _ =₁ _ := by exact (funPost_uncurry _ _) ⁻¹
+  let lifted := reflects alpha image
+  refine ⟨factor lifted, ?_⟩
+  calc
+    _ =₁ funUncurry alpha := by exact (funCurry_β _) ⁻¹
+    _ =₁ funUncurry (identityArrow ◦ factor lifted) := by
+      exact (evaluate_cong funEval (triangle lifted)) ⁻¹
+    _ =₁ _ := by exact Constants.restriction _
+
+/-- A constant right projection makes the original diagram constant, with its actual image. -/
+def constantOfRight (s : Cone f g Z) (universal : IsPullback s)
+    (reflects : ReflectsConstants f)
+    (baseEmbedding : Embedding.IsEmbedding (identityArrow (C := B)))
+    (H : MAP (T ×ₛ «[1]») Z) (right : ConstantPresentation (s.right ◦ H)) :
+    ConstantPresentation H := by
+  let test := cone_restrict H s
+  let left := leftConstant reflects test right
+  let descended := ConstantCone.descended test left right baseEmbedding
+  let vertex := UniversalCone.factor (e := universal) descended
+  have image : ConeIdentification₁ (cone_restrict H s) (cone_restrict (vertex ◦ pr₁) s) := by
+    calc
+      _ ≅ᶜ cone_restrict pr₁ descended := by exact ConstantCone.comparison _ _ _ _
+      _ ≅ᶜ cone_restrict pr₁ (cone_restrict vertex s) := by
+        exact cone_inverse (cone_identification_restrict_One pr₁ (UniversalCone.β (e := universal) descended))
+      _ ≅ᶜ _ := by exact cone_restrict_assoc _ _ _
+  exact ⟨vertex, SCT.Cone.Framed.Universal.Recovery.identification image universal⟩
+
+/-- The actual right projection of the supplied pullback reflects whole constant-arrow families. -/
+def pullbackReflection (s : Cone f g Z) (universal : IsPullback s)
+    (reflects : ReflectsConstants f)
+    (baseEmbedding : Embedding.IsEmbedding (identityArrow (C := B))) :
+    ReflectsConstants s.right := by
+  intro P family given
+  let H := funUncurry family
+  have right : ConstantPresentation (s.right ◦ H) := by
+    refine ⟨factor given, ?_⟩
+    calc
+      _ =₁ funUncurry (funPost s.right ◦ family) := by exact (funPost_uncurry _ _) ⁻¹
+      _ =₁ funUncurry (identityArrow ◦ factor given) := by
+        exact (evaluate_cong funEval (triangle given)) ⁻¹
+      _ =₁ _ := by exact Constants.restriction _
+  let constant := constantOfRight s universal reflects baseEmbedding H right
+  refine FunctorOverBase.functor_over constant.vertex ?_
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal «[1]» Z)
+  calc
+    _ =₁ constant.vertex ◦ pr₁ := by exact Constants.restriction _
+    _ =₁ _ := by exact constant.image ⁻¹
+
+/-- Descent of the universal arrow uses the supplied pullback cone and its full matching. -/
+def pullbackGroupoid (s : Cone f g Z) (universal : IsPullback s)
+    (reflects : ReflectsConstants f) (rightGroupoid : IsGroupoid Y)
+    (baseEmbedding : Embedding.IsEmbedding (identityArrow (C := B))) : IsGroupoid Z := by
+  let H := funUncurry (id₁ (Ar Z))
+  let constant := constantOfRight s universal reflects baseEmbedding H
+    (presentConstant rightGroupoid (cone_restrict H s).right)
+  apply Groupoid.ofIdentitySection
+  refine ⟨constant.vertex, ?_⟩
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal «[1]» Z)
+  calc
+    _ =₁ constant.vertex ◦ pr₁ := by exact constant.image
+    _ =₁ _ := by exact (Constants.restriction constant.vertex) ⁻¹
+
+end SCT.FunctorialityUniversals.Conservativity

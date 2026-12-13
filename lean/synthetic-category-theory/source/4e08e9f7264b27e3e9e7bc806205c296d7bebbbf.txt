@@ -1,0 +1,86 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS05_CounitCriterion.CounitCriterion
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS05_CounitCriterion.PointwiseBeckChevalley
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS06_DetectingIsomorphisms.HomInverseDetectionFamilies
+import SCT.Theory.Constructions
+
+/-! `lem:Cocartesian_Morphism_Iff_Counit_Isomorphism` for families of arrows.
+
+For a cocartesian fibration `f : A → B` and a family `a : Q → Ar A`, the family
+`a` is cocartesian after every anima substitution (`IsCocartesianArrowOver`) if and
+only if the counit comparison of `f` restricted along `a` is invertible.
+
+Over an anima parameter `P`, the Hom equivalences of the directed test at every
+`z : P → A` give the two precomposition equivalences of the target-evaluated
+counit, and family Hom detection inverts it (`inverseOverParameter`). A general
+parameter `Q` is reduced to its core, which is an anima (`InverseData.ofCore`).
+The converse restricts the inverse along each anima substitution.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.CounitCriterion
+open SCT SCT.Terminal SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.MappingAnima.Core
+open SCT.Triangle SCT.Square.Gluing SCT.Isomorphism SCT.Adjunction SCT.Equivalence
+open SCT.FunctorCategory SCT.DirectedPullback SCT.Ident.Coherence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {A B Q : CAT Γ} (f : MAP A B) (given : IsCocartesianFibration f)
+local notation "comparison" => CounitComparison.comparison f given
+
+/-- Over any parameter, Hom equivalences at every test object invert the counit. -/
+def inverseOverParameter (str : CategoryStructure Γ)
+    (rezk : RezkCondition (DirectedPullback.category f (id₁ B))) {P : CAT Γ} (a : MAP P (Ar A))
+    (h : (z : MAP P A) → IsEquiv (CocartesianArrow.homMap f a z)) :
+    InverseData (restrict_family comparison a) := by
+  let projected := Postcomposition.map ev₁ (HomComparison.counitAt given.adjunction a)
+  let lifted := given.sectionFunctor ◦ (DirectedEvaluation.source f ◦ a)
+  let inverse := HomDetection.Families.inverseData (str.segal A) (ev₁ ◦ lifted) (ev₁ ◦ a)
+    (retarget_family projected (id₂ _) (id₂ _))
+    (normalizedPre f given a str rezk _ (h _)) (str.segal (Ar A)) (str.squares A)
+    (normalizedPre f given a str rezk _ (h _))
+  exact InverseData.ofSquare (comparisonSquare f given a)
+    (InverseData.ofSquare (FamilySquare.retarget projected (id₂ _) (id₂ _)) inverse)
+
+/-- A family that is cocartesian after anima substitutions has invertible counit. -/
+def inverseOfCocartesianOver (str : CategoryStructure Γ)
+    (rezk : RezkCondition (DirectedPullback.category f (id₁ B)))
+    {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories (SCT.Morphism.Walking.«[1]» (Γ := Γ)))
+    (rezkA : RezkCondition A) (a : MAP Q (Ar A)) (h : IsCocartesianArrowOver f a) :
+    InverseData (restrict_family comparison a) := by
+  let core := inverseOverParameter f given str rezk (a ◦ coreInclusion Q)
+    (h (Core Q) (core_isAn Q) (coreInclusion Q))
+  exact InverseData.ofCore interval rezkA _
+    (InverseData.ofSquare (FamilySquare.restrictTwice comparison a (coreInclusion Q)) core)
+
+/-- A family whose counit is invertible is cocartesian after anima substitutions. -/
+def cocartesianOverOfInverse (str : CategoryStructure Γ)
+    (rezk : RezkCondition (DirectedPullback.category f (id₁ B))) (a : MAP Q (Ar A))
+    (h : InverseData (restrict_family comparison a)) : IsCocartesianArrowOver f a :=
+  fun _ _ r z => by
+    have restricted : InverseData (restrict_family comparison (a ◦ r)) :=
+      InverseData.ofSquare (FamilySquare.restrictTwice comparison a r).inverse (h.restrict r)
+    exact directedOfInverse f given (a ◦ r) str rezk z
+      (InverseData.ofSquare (comparisonSquare f given (a ◦ r)).inverse restricted)
+
+end SCT.Fibration.Cocartesian.CounitCriterion
+
+namespace SCT.Theory.LocalizationTheory
+open SCT SCT.Morphism SCT.Morphism.Family.Operations SCT.Fibration SCT.DirectedPullback SCT.Isomorphism
+open scoped SCT SCT.Operations
+variable (theory : LocalizationTheory) {Γ : Context} {A B Q : CAT Γ} (f : MAP A B)
+  (given : IsCocartesianFibration f) (alpha : MAP Q (Ar A))
+local notation "component" => restrict_family (Cocartesian.CounitComparison.comparison f given) alpha
+local notation "U" => theory.toConstructionTheory.toUnivalentTheory
+
+/-- Family version of `inverseCounitOfCocartesian`. -/
+def inverseCounitOfCocartesianOver (h : IsCocartesianArrowOver f alpha) : InverseData component :=
+  Cocartesian.CounitCriterion.inverseOfCocartesianOver f given ((U).toSegalTheory.atContext Γ)
+    ((U).rezk _) (theory.intervalRealization Γ) ((U).rezk A) alpha h
+
+/-- Family version of `cocartesianOfInverseCounit`. -/
+def cocartesianOverOfInverseCounit (h : InverseData component) : IsCocartesianArrowOver f alpha :=
+  Cocartesian.CounitCriterion.cocartesianOverOfInverse f given ((U).toSegalTheory.atContext Γ)
+    ((U).rezk _) alpha h
+end SCT.Theory.LocalizationTheory

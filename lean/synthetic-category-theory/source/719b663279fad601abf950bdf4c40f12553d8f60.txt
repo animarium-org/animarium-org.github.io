@@ -1,0 +1,81 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS06_ExponentialsAndExchange.CoconeParameterExchange
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS06_ExponentialsAndExchange.ParameterizedExtension.ParameterizedExtension
+
+/-! # Extending cocones with a parameter on the left
+
+The same extension property as in `ParameterizedExtension.lean`, for cocones under
+`P × u`, `P × v`, which is the form used with functor categories. A cocone is moved
+to the parameter on the right with the swap, extended there, and the extension is
+precomposed with the swap `P × T → T × P`.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pushout.LeftParameterizedExtension
+open SCT SCT.Operations SCT.Cocone SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.Product.Constructions SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C T P D : CAT Γ} {u : MAP A B} {v : MAP A C}
+  (square : Cocone u v T) (universal : IsPushout square)
+
+/-- The boundary of `h : P × T → D`: the boundary of `h ∘ swap`, with the parameter
+moved to the left. -/
+def boundary (h : MAP (P ×ₛ T) D) :
+    Cocone (productMap (id₁ P) u) (productMap (id₁ P) v) D :=
+  ParameterExchange.toLeft (ParameterizedExtension.boundary square (h ◦ swap))
+
+/-- Identified functors `T × P → D` have identified boundaries. -/
+private def rightBoundaryComparison {h k : MAP (T ×ₛ P) D} (change : h =₁ k) :
+    CoconeIdentification₁ (ParameterizedExtension.boundary square h) (ParameterizedExtension.boundary square k) :=
+  Exponential.compare funEval (post_action square (curry_eq funEval (funUniversal P D) change))
+
+variable (test : Cocone (productMap (id₁ P) u) (productMap (id₁ P) v) D)
+
+/-- The extension `P × T → D` of the cocone `test`. -/
+def factor : MAP (P ×ₛ T) D :=
+  ParameterizedExtension.factor square universal (ParameterExchange.toRight test) ◦ swap
+
+/-- Precomposed with the swap, the extension is the extension with the parameter on the right. -/
+private def factorExchange : (factor square universal test ◦ swap) =₁
+    ParameterizedExtension.factor square universal (ParameterExchange.toRight test) := by
+  calc
+    _ =₁ ParameterizedExtension.factor square universal (ParameterExchange.toRight test) ◦ (swap ◦ swap) := by
+      exact comp_assoc _ _ _
+    _ =₁ ParameterizedExtension.factor square universal (ParameterExchange.toRight test) ◦ id₁ _ := by
+      exact _ ◁ swap_swap T P
+    _ =₁ _ := by exact comp_unitR _
+
+/-- The boundary of the extension is `test`. -/
+def image : CoconeIdentification₁ (boundary square (factor square universal test)) test :=
+  compare_compose (ParameterExchange.image test)
+    (compare_compose (ParameterExchange.compare (ParameterizedExtension.image square universal _))
+      (ParameterExchange.compare (rightBoundaryComparison square (factorExchange square universal test))))
+
+/-- Moving a leg identification from `T × P` to `P × T` through the swap. -/
+private def legImage {X : CAT Γ} (leg : MAP X T) (value : MAP (T ×ₛ P) D) (target : MAP (P ×ₛ X) D)
+    (given : (value ◦ productMap leg (id₁ P)) =₁ (target ◦ swap)) :
+    ((value ◦ swap) ◦ productMap (id₁ P) leg) =₁ target := by
+  calc
+    _ =₁ value ◦ (swap ◦ productMap (id₁ P) leg) := by exact comp_assoc _ _ _
+    _ =₁ value ◦ (productMap leg (id₁ P) ◦ swap) := by exact _ ◁ (ParameterExchange.square P leg) ⁻¹
+    _ =₁ (value ◦ productMap leg (id₁ P)) ◦ swap := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (target ◦ swap) ◦ swap := by exact given ▷ _
+    _ =₁ target ◦ (swap ◦ swap) := by exact comp_assoc _ _ _
+    _ =₁ target ◦ id₁ _ := by exact _ ◁ swap_swap P X
+    _ =₁ target := by exact comp_unitR _
+
+/-- The extension restricted along `P × left` is the left leg of `test`. -/
+def leftImage : (factor square universal test ◦ productMap (id₁ P) square.left) =₁ test.left :=
+  legImage square.left _ _ (ParameterizedExtension.leftImage square universal (ParameterExchange.toRight test))
+
+/-- The extension restricted along `P × right` is the right leg of `test`. -/
+def rightImage : (factor square universal test ◦ productMap (id₁ P) square.right) =₁ test.right :=
+  legImage square.right _ _ (ParameterizedExtension.rightImage square universal (ParameterExchange.toRight test))
+
+/-- Two functors `P × T → D` with identified boundaries are identified. -/
+def reflect (h k : MAP (P ×ₛ T) D)
+    (given : CoconeIdentification₁ (boundary square h) (boundary square k)) : h =₁ k :=
+  SCT.Over.Factorization.factor (SCT.Equivalence.Whiskering.factor_through_preWhisker swap (swap_isEquiv T P)
+    (ParameterizedExtension.reflect square universal _ _ (ParameterExchange.reflect given)))
+
+end SCT.Pushout.LeftParameterizedExtension

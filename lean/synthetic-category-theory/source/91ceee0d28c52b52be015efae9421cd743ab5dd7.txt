@@ -1,0 +1,117 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS01_Groupoids.GroupoidConstantDiagrams.ConstantMatching
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentityFamilies.IdentityPresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentityFamilies.IdentityTransport
+
+/-! Identifications between native identity families descend to their vertices,
+with the exact arrow image and both original endpoint frames retained.
+
+Manuscript: Section 2.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Groupoid.IdentityFamilyDescent
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.Morphism.Family SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.Product.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.EndpointTransport SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P T : CAT Γ} {a b : MAP P T}
+  (embedding : SCT.Embedding.IsEmbedding (identityArrow (C := T)))
+  (comparison : (identity_family a).arrow =₁ (identity_family b).arrow)
+
+/-- Evaluate the comparison and expose its constant-diagram boundaries. -/
+def matching : (a ◦ pr₁ (D := «[1]»)) =₁ (b ◦ pr₁) :=
+  changeEndpoints (funCurry_β (a ◦ pr₁)) (funCurry_β (b ◦ pr₁))
+    (evaluate_eq funEval comparison)
+
+def identification : a =₁ b :=
+  Constants.Descent.identification embedding (matching comparison)
+
+/-- Descent recovers the supplied arrow comparison, rather than choosing an
+unrelated comparison of the same two identity families. -/
+def image : comparison =₂ IdentityTransport.changeArrow (identification embedding comparison) := by
+  apply evaluation_reflect₂ funEval (funUniversal «[1]» T)
+  apply changeEndpoints_reflect (funCurry_β (a ◦ pr₁)) (funCurry_β (b ◦ pr₁))
+  calc
+    _ =₂ identification embedding comparison ▷ pr₁ := by
+      exact (Constants.Descent.image embedding (matching comparison)) ⁻¹
+    _ =₂ _ := by
+      exact (square_to_changeEndpoints _ _ _ _
+        (unconst_sides₂ (curry_eq_evaluation funEval (funUniversal «[1]» T)
+          (identification embedding comparison ▷ pr₁)))) ⁻¹
+
+/-- Both native endpoint frames see the same descended vertex identification. -/
+def endpoint (point : MAP (One : CAT Γ) «[1]») :
+    (IdentityTransport.frame b point ∙ (evAt point ◁ comparison)) =₂
+      (identification embedding comparison ∙ IdentityTransport.frame a point) := by
+  calc
+    _ =₂ IdentityTransport.frame b point ∙
+        (evAt point ◁ IdentityTransport.changeArrow (identification embedding comparison)) := by
+      exact comp₂_cong (id₂ _) (postWhisker (evAt point) ◁ image embedding comparison)
+    _ =₂ _ := by exact IdentityTransport.changeFrame (identification embedding comparison) point
+
+end SCT.Groupoid.IdentityFamilyDescent
+
+namespace SCT.Groupoid.IdentityPresentation
+open SCT.Morphism.Family.IdentityPresentation
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.Morphism.Family SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P T : CAT Γ} {a b x y : MAP P T}
+  (family : MorphismFamily x y)
+
+private def route {A B : CAT Γ} (evaluation : MAP A B)
+    {u v w : MAP P A} {p q r : MAP P B}
+    (first : u =₁ w) (second : v =₁ w)
+    (firstFrame : (evaluation ◦ u) =₁ p) (secondFrame : (evaluation ◦ v) =₁ q)
+    (frame : (evaluation ◦ w) =₁ r) (change : p =₁ q)
+    (image : (secondFrame ∙ (evaluation ◁ (second ⁻¹ ∙ first))) =₂ (change ∙ firstFrame)) :
+    (((frame ∙ (evaluation ◁ second)) ∙ secondFrame ⁻¹) ∙ change) =₂
+      ((frame ∙ (evaluation ◁ first)) ∙ firstFrame ⁻¹) := by
+  apply cancel_right firstFrame
+  calc
+    _ =₂ ((frame ∙ (evaluation ◁ second)) ∙ secondFrame ⁻¹) ∙ (change ∙ firstFrame) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ ((frame ∙ (evaluation ◁ second)) ∙ secondFrame ⁻¹) ∙
+        (secondFrame ∙ (evaluation ◁ (second ⁻¹ ∙ first))) := by
+      exact comp₂_cong (id₂ _) (image ⁻¹)
+    _ =₂ (frame ∙ (evaluation ◁ second)) ∙ (evaluation ◁ (second ⁻¹ ∙ first)) := by
+      exact comp₂_cong (id₂ _) (inv_comp_left _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ frame ∙ ((evaluation ◁ second) ∙ (evaluation ◁ (second ⁻¹ ∙ first))) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ frame ∙ (evaluation ◁ (second ∙ (second ⁻¹ ∙ first))) := by
+      exact comp₂_cong (id₂ _) ((postWhisker_comp₂ _ _ _) ⁻¹)
+    _ =₂ frame ∙ (evaluation ◁ first) := by
+      exact comp₂_cong (id₂ _) (postWhisker evaluation ◁ comp_inv_left second first)
+    _ =₂ _ := by exact (inv_comp_right _ _) ⁻¹
+
+variable (embedding : SCT.Embedding.IsEmbedding (identityArrow (C := T)))
+  (first : (identity_family a).arrow =₁ family.arrow)
+  (second : (identity_family b).arrow =₁ family.arrow)
+
+local notation "change" => IdentityFamilyDescent.identification embedding (second ⁻¹ ∙ first)
+
+/-- The two presentations differ at both endpoints by the same vertex change. -/
+def sourceAgreement : (source family second ∙ change) =₂ source family first :=
+  route ev₀ first second (identity_family a).source_frame (identity_family b).source_frame
+    family.source_frame change (IdentityFamilyDescent.endpoint embedding (second ⁻¹ ∙ first) zero)
+
+def targetAgreement : (target family second ∙ change) =₂ target family first :=
+  route ev₁ first second (identity_family a).target_frame (identity_family b).target_frame
+    family.target_frame change (IdentityFamilyDescent.endpoint embedding (second ⁻¹ ∙ first) one)
+
+/-- The transport between the arrow's endpoints is independent of its chosen
+identity presentation. The proof uses the identity-arrow embedding, not proof
+irrelevance or equality of the presentation witnesses themselves. -/
+def independence : transport family first =₂ transport family second := by
+  apply cancel_right (source family first)
+  calc
+    _ =₂ target family first := by exact inv_comp_right _ _
+    _ =₂ target family second ∙ change := by exact (targetAgreement family embedding first second) ⁻¹
+    _ =₂ (transport family second ∙ source family second) ∙ change := by
+      exact comp₂_cong ((inv_comp_right _ _) ⁻¹) (id₂ _)
+    _ =₂ transport family second ∙ (source family second ∙ change) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (sourceAgreement family embedding first second)
+
+end SCT.Groupoid.IdentityPresentation

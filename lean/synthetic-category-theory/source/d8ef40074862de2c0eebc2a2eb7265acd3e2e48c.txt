@@ -1,0 +1,82 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.RelativeMappingOperations.RelativeMappingRestriction
+
+/-! # Evaluating a functor through a named point
+
+Suppose an evaluation functor `F × C → S` takes the value `b ∘ pr₂` at a point
+of `F`. Then its evaluation along any constant family at that point is identified
+with `b ∘ pr₂`. These identifications are natural in the family and compatible
+with restriction of parameters.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping.NamedEvaluation
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open SCT.Product.Constructions SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Points
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.PostcompositionRestriction
+open SCT.Over.RelativeMapping.Restriction
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C S P Q F : CAT Γ} (b : MAP C S)
+  (evaluation : MAP (F ×ₛ C) S) (point : MAP One F)
+  (beta : FunctorCategory.Evaluation.evaluate evaluation point =₁ (b ◦ (pr₂ : MAP (One ×ₛ C) C)))
+
+/-- Evaluating along the constant family `point ∘ z` gives `b ∘ pr₂`. -/
+def frame (z : MAP P One) : FunctorCategory.Evaluation.evaluate evaluation (point ◦ z) =₁ (b ◦ (pr₂ : MAP (P ×ₛ C) C)) :=
+  (b ◁ sourceProjection z) ∙ (representedLeg pr₂ evaluation b point beta).frame z
+
+/-- The identification `frame` is natural in the constant family. -/
+def naturality {z w : MAP P One} (change : z =₁ w) :
+    (frame b evaluation point beta w ∙ evaluate_eq evaluation (point ◁ change)) =₂
+      frame b evaluation point beta z := by
+  let leg := representedLeg (P := P) pr₂ evaluation b point beta
+  calc
+    _ =₂ (b ◁ sourceProjection w) ∙ (leg.frame w ∙ evaluate_eq evaluation (point ◁ change)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (b ◁ sourceProjection w) ∙ ((b ◁ evaluate_eq pr₂ change) ∙ leg.frame z) := by
+      exact comp₂_cong (id₂ _) (leg.naturality change)
+    _ =₂ ((b ◁ sourceProjection w) ∙ (b ◁ evaluate_eq pr₂ change)) ∙ leg.frame z := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by
+      exact comp₂_cong ((postWhisker b ◁ sourceProjectionNatural change) ∙
+        (postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+
+/-- The identification `frame` is compatible with restriction along `r : Q → P`. -/
+def restriction (z : MAP P One) (r : MAP Q P) :
+    (frame b evaluation point beta (z ◦ r) ∙ evaluate_eq evaluation (comp_assoc r z (point))) =₂
+    (((b ◁ sourceProjection r) ∙ comp_assoc (productMap r (id₁ C)) pr₂ b) ∙
+      ((frame b evaluation point beta z ▷ productMap r (id₁ C)) ∙ evaluate_restrict evaluation (point ◦ z) r)) := by
+  let R := productMap r (id₁ C)
+  let u := evaluate_restrict (pr₂ : MAP (One ×ₛ C) C) z r
+  let v := evaluate_restrict evaluation (point ◦ z) r
+  let n := (representedLeg pr₂ evaluation b point beta).frame z
+  let nr := (representedLeg pr₂ evaluation b point beta).frame (z ◦ r)
+  let s := sourceProjection (C := C) z
+  let t := sourceProjection (C := C) r
+  let a := evaluate_eq evaluation (comp_assoc r z (point))
+  have coordinate : ((t ∙ (s ▷ R)) ∙ u) =₂ sourceProjection (C := C) (z ◦ r) :=
+    sourceProjectionRestrict z r ∙ comp₂_assoc _ _ _
+  have named : ((b ◁ u) ∙ (nr ∙ a)) =₂
+      (comp_assoc R (FunctorCategory.Evaluation.evaluate pr₂ z) b ∙ ((n ▷ R) ∙ v)) :=
+    restrictEvaluation pr₂ evaluation b (point) beta z r
+  refine (?_) ⁻¹
+  calc
+    _ =₂ (b ◁ t) ∙ (comp_assoc R pr₂ b ∙
+        ((((b ◁ s) ▷ R) ∙ (n ▷ R)) ∙ v)) :=
+      comp₂_assoc _ _ _ ∙
+        comp₂_cong (id₂ _) (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _))
+    _ =₂ (b ◁ t) ∙ ((comp_assoc R pr₂ b ∙ ((b ◁ s) ▷ R)) ∙ ((n ▷ R) ∙ v)) :=
+      comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _))
+    _ =₂ (b ◁ t) ∙ (((b ◁ (s ▷ R)) ∙ comp_assoc R (FunctorCategory.Evaluation.evaluate pr₂ z) b) ∙ ((n ▷ R) ∙ v)) :=
+      comp₂_cong (id₂ _) (comp₂_cong (Single.whisker_assoc s R b) (id₂ _))
+    _ =₂ ((b ◁ t) ∙ (b ◁ (s ▷ R))) ∙
+        (comp_assoc R (FunctorCategory.Evaluation.evaluate pr₂ z) b ∙ ((n ▷ R) ∙ v)) :=
+      (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (b ◁ (t ∙ (s ▷ R))) ∙ ((b ◁ u) ∙ (nr ∙ a)) :=
+      comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (named ⁻¹)
+    _ =₂ ((b ◁ (t ∙ (s ▷ R))) ∙ (b ◁ u)) ∙ (nr ∙ a) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (b ◁ sourceProjection (C := C) (z ◦ r)) ∙ (nr ∙ a) :=
+      comp₂_cong ((postWhisker b ◁ coordinate) ∙ (postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := (comp₂_assoc _ _ _) ⁻¹
+end SCT.Over.RelativeMapping.NamedEvaluation
+

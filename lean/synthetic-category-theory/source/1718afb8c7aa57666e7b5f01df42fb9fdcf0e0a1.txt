@@ -1,0 +1,93 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS02_Preservation.ComparisonSquares
+
+/-! Data-only recipes for contextual compared arrows. The selected unary
+comparison is available independently of the optional family-square inputs.
+The family interpreter follows the same recipe and generates its input type.
+
+Manuscript: Section 5.1. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.ComparisonRecipes
+open SCT SCT.Operations SCT.Contexts SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ Δ : Context} {W : Core Γ Δ} {ι : Type}
+
+/-- A construction indexed by its actual compared arrows. Certification below
+follows this same tree and supplies no new choice of endpoints. -/
+inductive Recipe : {C D : CAT Γ} → (F : W.Object C) → (G : W.Object D) →
+    (f : ι → MAP C D) → ((i : ι) → W.ComparedArrow F G (f i)) → Type where
+  | atom {C D : CAT Γ} {F : W.Object C} {G : W.Object D} {f : ι → MAP C D}
+      (a : (i : ι) → W.ComparedArrow F G (f i)) : Recipe F G f a
+  | post {B C D : CAT Γ} {F : W.Object B} {G : W.Object C} {H : W.Object D}
+      {f : ι → MAP B C} {a : (i : ι) → W.ComparedArrow F G (f i)} {g : MAP C D}
+      (b : W.ComparedArrow G H g) (r : Recipe F G f a) :
+      Recipe F H (fun i => g ◦ f i) (fun i => b.compose (a i))
+  | retarget {C D : CAT Γ} {F : W.Object C} {G : W.Object D} {f : ι → MAP C D}
+      {a : (i : ι) → W.ComparedArrow F G (f i)} (r : Recipe F G f a)
+      (u : ι → MAP F.target G.target) (p : (i : ι) → (a i).target =₁ u i) :
+      Recipe F G f (fun i => (a i).retarget (u i) (p i))
+
+namespace Recipe
+
+/-- Unary data access does not consume a family certificate or another index. -/
+def selected {C D : CAT Γ} {F : W.Object C} {G : W.Object D} {f : ι → MAP C D}
+    {a : (i : ι) → W.ComparedArrow F G (f i)} (_r : Recipe F G f a) (i : ι) :
+    W.ComparedArrow F G (f i) := a i
+
+end Recipe
+
+/-- The generated family problem keeps its semantic inputs separate from data.
+Its source and target families are computed from those inputs by the recipe. -/
+structure FamilyProblem {C D : CAT Γ} {F : W.Object C} {G : W.Object D}
+    {f g : MAP C D} (a : W.ComparedArrow F G f) (b : W.ComparedArrow F G g) (R : CAT Γ) where
+  Input : Type
+  source : Input → MAP R (f ＝ g)
+  target : (x : Input) → MAP (W.obj R) (a.target ＝ b.target)
+  square : (x : Input) → FamilySquares.Square a.comparison b.comparison
+    (G.comparison.functor ◁ W.family (source x)) (target x ▷ F.comparison.functor)
+
+structure AtomicInput {C D R : CAT Γ} {F : W.Object C} {G : W.Object D}
+    {f g : MAP C D} (a : W.ComparedArrow F G f) (b : W.ComparedArrow F G g) where
+  source : MAP R (f ＝ g)
+  target : MAP (W.obj R) (a.target ＝ b.target)
+  image : FamilySquares.Square a.comparison b.comparison
+    (G.comparison.functor ◁ W.family source) (target ▷ F.comparison.functor)
+
+structure RetargetInput {C D : CAT Γ} {F : W.Object C} {G : W.Object D}
+    {f g : MAP C D} {a : W.ComparedArrow F G f} {b : W.ComparedArrow F G g}
+    {R : CAT Γ} (problem : FamilyProblem a b R) {u v : MAP F.target G.target}
+    (p : a.target =₁ u) (q : b.target =₁ v) where
+  prior : problem.Input
+  target : MAP (W.obj R) (u ＝ v)
+  image : FamilySquares.Square p q (problem.target prior) target
+
+namespace Recipe
+
+def familyProblem {C D : CAT Γ} {F : W.Object C} {G : W.Object D} {f : ι → MAP C D}
+    {a : (i : ι) → W.ComparedArrow F G (f i)} (r : Recipe F G f a)
+    (i j : ι) (R : CAT Γ) : FamilyProblem (a i) (a j) R :=
+  match r with
+  | .atom a => {
+      Input := AtomicInput (R := R) (a i) (a j)
+      source := fun x => x.source
+      target := fun x => x.target
+      square := fun x => x.image }
+  | .post b r =>
+      let child := r.familyProblem i j R
+      { Input := FamilyOperations.Preservation W × child.Input
+        source := fun x => _ ◁ child.source x.2
+        target := fun x => b.target ◁ child.target x.2
+        square := fun x => FamilySquares.compose x.1 b _ _
+          (child.source x.2) (child.target x.2) (child.square x.2) }
+  | .retarget r u p =>
+      let child := r.familyProblem i j R
+      { Input := RetargetInput child (p i) (p j)
+        source := fun x => child.source x.prior
+        target := fun x => x.target
+        square := fun x => FamilySquares.retarget _ _ (p i) (p j)
+          (child.square x.prior) x.image }
+
+end Recipe
+end SCT.Contexts.ComparisonRecipes
+end

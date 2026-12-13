@@ -1,0 +1,86 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS03_BaseChange.AdjointSectionBaseChangeDiagrams
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.SectionBaseChangeEndpoints
+
+/-! The lifted opposite transformation has the actual section composite and
+identity as endpoints. These are obtained from full endpoint cone comparisons;
+the adjunction triangle presentations remain a further obligation.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family
+open SCT.Isomorphism SCT.Triangle SCT.Square.Gluing SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D T : CAT Γ} {f : MAP C D} {v : MAP T D}
+  (rezk : RezkCondition D) (segal : IsEquiv (short_edges D))
+  (arrowSegal : IsEquiv (short_edges (Ar D))) (squares : SquareCondition D)
+  (B : SCT.Over.BaseChange.Presentation v ⟨C, f⟩)
+
+namespace LeftAdjointSection
+variable (given : LeftAdjointSection f)
+local notation "diagram" => counitConeDiagram rezk segal arrowSegal squares B given
+
+def counitSourceCone : ConeIdentification₁ (diagram).source
+    (cone_restrict (baseChangeMap rezk B given ◦ B.cone.right) B.cone) :=
+  SCT.Over.BaseChange.Section.sourceComparison (underlyingSection rezk given) B
+
+def counitTargetCone : ConeIdentification₁ (diagram).target
+    (cone_restrict (id₁ B.category) B.cone) :=
+  SCT.Over.BaseChange.Section.identityComparison B
+
+def baseChangeCounitDiagram : DiagramFamily (baseChangeMap rezk B given ◦ B.cone.right) (id₁ B.category) :=
+  (diagram).liftBetween B.universal _ _
+    (counitSourceCone rezk segal arrowSegal squares B given)
+    (counitTargetCone rezk segal arrowSegal squares B given)
+
+def baseChangeCounit : MorphismFamily (baseChangeMap rezk B given ◦ B.cone.right) (id₁ B.category) :=
+  encode (baseChangeCounitDiagram rezk segal arrowSegal squares B given)
+end LeftAdjointSection
+
+namespace RightAdjointSection
+variable (given : RightAdjointSection f)
+local notation "diagram" => unitConeDiagram rezk segal arrowSegal squares B given
+
+def unitSourceCone : ConeIdentification₁ (diagram).source
+    (cone_restrict (id₁ B.category) B.cone) :=
+  SCT.Over.BaseChange.Section.identityComparison B
+
+private def sectionFrameImage :
+    (SCT.Over.comp_over (SCT.Over.BaseChange.Section.over (underlyingSection rezk given))
+      (SCT.Over.RelativeTerminal.projection ⟨C, f⟩)).cell =₂ unitBaseFrame rezk given :=
+  comp₂_cong (id₂ _) (comp₂_cong
+    (preWhisker f ◁ inverse_inverse (counitIdentification rezk given)) (id₂ _))
+
+/-- Normalize the double inverse in the recovered section, including the
+matching of its endpoint cone. -/
+def unitTargetNormalization : ConeIdentification₁ (diagram).target
+    (SCT.Over.BaseChange.Section.sourceCone (underlyingSection rezk given) B) where
+  left := id₂ _
+  right := id₂ _
+  compatible := by
+    have matching : (SCT.Over.BaseChange.Section.sourceCone (underlyingSection rezk given) B).match =₂
+        (diagram).target.match :=
+      comp₂_cong (id₂ B.cone.match)
+        (comp₂_cong (preWhisker B.cone.left ◁ sectionFrameImage rezk given) (id₂ _))
+    have left := Single.comp₂_unitR (SCT.Over.BaseChange.Section.sourceCone (underlyingSection rezk given) B).match ∙
+      comp₂_cong (id₂ _) (postWhisker_id₂ f _)
+    have right := Single.comp₂_unitL (diagram).target.match ∙
+      comp₂_cong (postWhisker_id₂ v _) (id₂ _)
+    exact right ⁻¹ ∙ (matching ∙ left)
+
+def unitTargetCone : ConeIdentification₁ (diagram).target
+    (cone_restrict (baseChangeMap rezk B given ◦ B.cone.right) B.cone) :=
+  cone_compose (SCT.Over.BaseChange.Section.sourceComparison (underlyingSection rezk given) B)
+    (unitTargetNormalization rezk segal arrowSegal squares B given)
+
+def baseChangeUnitDiagram : DiagramFamily (id₁ B.category) (baseChangeMap rezk B given ◦ B.cone.right) :=
+  (diagram).liftBetween B.universal _ _
+    (unitSourceCone rezk segal arrowSegal squares B given)
+    (unitTargetCone rezk segal arrowSegal squares B given)
+
+def baseChangeUnit : MorphismFamily (id₁ B.category) (baseChangeMap rezk B given ◦ B.cone.right) :=
+  encode (baseChangeUnitDiagram rezk segal arrowSegal squares B given)
+end RightAdjointSection
+end SCT.Adjunction

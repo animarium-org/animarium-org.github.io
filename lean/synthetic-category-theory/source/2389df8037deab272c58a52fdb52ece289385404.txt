@@ -1,0 +1,95 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.PostcomposedEvaluation.PostcompositionImage
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.PostcompositionFrames.PostcompositionRestriction
+
+/-! Point evaluation and postcomposition commute after a second evaluation.
+The square retains the native point comparison and both uncurrying frames.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.PointEvaluation.IteratedPostcomposition
+open SCT SCT.Operations SCT.Morphism SCT.Product.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I E A B P : CAT Γ} (a : MAP One I) (f : MAP A B)
+  (h : MAP P (Fun I (Fun E A)))
+
+def pointFrame : funUncurry (evAt a ◦ h) =₁
+    (funUncurry (funUncurry h) ◦ productMap (insert a) (id₁ E)) :=
+  evaluate_restrict funEval (funUncurry h) (insert a) ∙
+    evaluate_eq funEval (AtPoint.uncurry_image (a := a) h)
+
+def postFrame : funUncurry (funUncurry (funPost (funPost f) ◦ h)) =₁
+    (f ◦ funUncurry (funUncurry h)) :=
+  funPost_uncurry f (funUncurry h) ∙
+    evaluate_eq funEval (funPost_uncurry (funPost f) h)
+
+def pointPost : funUncurry (evAt a ◦ (funPost (funPost f) ◦ h)) =₁
+    (f ◦ funUncurry (evAt a ◦ h)) :=
+  funPost_uncurry f (evAt a ◦ h) ∙
+    evaluate_eq funEval (Postcomposition.point (funPost f) h a)
+
+def compatibility :
+    ((f ◁ pointFrame a h) ∙ pointPost a f h) =₂
+    (comp_assoc (productMap (insert a) (id₁ E)) (funUncurry (funUncurry h)) f ∙
+      ((postFrame f h ▷ productMap (insert a) (id₁ E)) ∙
+        pointFrame a (funPost (funPost f) ◦ h))) := by
+  let F := funPost (C := E) f
+  let d := funUncurry h
+  let i := insert (P := P) a
+  let J := productMap i (id₁ E)
+  let beta := funPost_uncurry F h
+  let mu := AtPoint.uncurry_image (a := a) h
+  let nu := AtPoint.uncurry_image (a := a) (funPost F ◦ h)
+  let eta := Postcomposition.point F h a
+  let r := evaluate_restrict funEval d i
+  let t := evaluate_restrict funEval (F ◦ d) i
+  let v := funPost_uncurry f d
+  let b := evaluate_eq funEval beta
+  let q := evaluate_eq funEval nu
+  have native :
+      (evaluate_eq funEval (F ◁ mu) ∙ evaluate_eq funEval eta) =₂
+      (evaluate_eq funEval (comp_assoc i d F) ∙
+        (evaluate_eq funEval (beta ▷ i) ∙ q)) :=
+    comp₂_cong (id₂ _) (evaluate_eq_composition funEval _ _) ∙
+      evaluate_eq_composition funEval _ _ ∙
+      evaluate_eq_cong funEval ((PostcompositionImage.nativeImage a F h) ⁻¹) ∙
+      (evaluate_eq_composition funEval _ _) ⁻¹
+  have inputs := unconst_sides₂ (evaluate_restrict_inputs funEval beta i)
+  have postInputs := unconst_sides₂ (funPost_uncurry_inputs f mu)
+  calc
+    _ =₂ ((f ◁ r) ∙ (f ◁ evaluate_eq funEval mu)) ∙
+        (funPost_uncurry f (evAt a ◦ h) ∙ evaluate_eq funEval eta) :=
+      comp₂_cong (postWhisker_comp₂ _ _ _) (id₂ _)
+    _ =₂ (f ◁ r) ∙ (((f ◁ evaluate_eq funEval mu) ∙
+        funPost_uncurry f (evAt a ◦ h)) ∙ evaluate_eq funEval eta) :=
+      comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ (f ◁ r) ∙ ((funPost_uncurry f (d ◦ i) ∙
+        evaluate_eq funEval (F ◁ mu)) ∙ evaluate_eq funEval eta) :=
+      comp₂_cong (id₂ _) (comp₂_cong (postInputs ⁻¹) (id₂ _))
+    _ =₂ (f ◁ r) ∙ (funPost_uncurry f (d ◦ i) ∙
+        (evaluate_eq funEval (comp_assoc i d F) ∙
+          (evaluate_eq funEval (beta ▷ i) ∙ q))) :=
+      comp₂_cong (id₂ _) (comp₂_cong (id₂ _) native ∙ comp₂_assoc _ _ _)
+    _ =₂ ((f ◁ r) ∙ (funPost_uncurry f (d ◦ i) ∙
+        evaluate_eq funEval (comp_assoc i d F))) ∙
+        (evaluate_eq funEval (beta ▷ i) ∙ q) :=
+      (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (comp_assoc J (funUncurry d) f ∙ ((v ▷ J) ∙ t)) ∙
+        (evaluate_eq funEval (beta ▷ i) ∙ q) :=
+      comp₂_cong (PostcompositionRestriction.restrict f d i) (id₂ _)
+    _ =₂ comp_assoc J (funUncurry d) f ∙ ((v ▷ J) ∙
+        ((t ∙ evaluate_eq funEval (beta ▷ i)) ∙ q)) :=
+      comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙
+        comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ comp_assoc J (funUncurry d) f ∙ ((v ▷ J) ∙
+        (((b ▷ J) ∙ evaluate_restrict funEval (funUncurry (funPost F ◦ h)) i) ∙ q)) :=
+      comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong inputs (id₂ q)))
+    _ =₂ comp_assoc J (funUncurry d) f ∙ (((v ▷ J) ∙ (b ▷ J)) ∙
+        pointFrame a (funPost F ◦ h)) :=
+      comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹ ∙
+        comp₂_cong (id₂ _) (comp₂_assoc _ _ _))
+    _ =₂ _ := comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+end SCT.PointEvaluation.IteratedPostcomposition

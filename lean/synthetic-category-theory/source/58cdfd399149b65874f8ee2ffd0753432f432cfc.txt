@@ -1,0 +1,80 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS04_CompositionLaws.CompositionLaws
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS04_CompositionLaws.EvaluationNaturality
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.EndpointTransport
+
+/-! # Evaluating composites of three families
+
+Evaluation sends the bracketings `(h ∘ g) ∘ f` and `h ∘ (g ∘ f)` to composites of three
+functors over the parameter. This file fixes these comparisons, shows that the
+associativity law evaluates to the associator of functors, and that composing an
+identification with a family evaluates to whiskering.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.CompositionFrames
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.FunctorCoherence
+open SCT.MappingAnima SCT.MappingAnima.Composition SCT.MappingAnima.CompositionLaws
+open SCT.MappingAnima.RelativeEvaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P A B C D : CAT Γ}
+
+/-- The evaluation of a family, as a functor. -/
+abbrev value (f : MAP P (Map C D)) := (evaluated f).functor
+/-- The evaluation of an identification of families. -/
+abbrev image {f g : MAP P (Map C D)} (α : f =₁ g) := (action α).identification
+/-- The comparison of the evaluation of `g ∘ f` with the composite of evaluations. -/
+abbrev binary (g : MAP P (Map B C)) (f : MAP P (Map A B)) :=
+  (RelativeEvaluation.composition g f).identification
+
+/-- The evaluation of `(h ∘ g) ∘ f` is `(h ∘ g) ∘ f` of the evaluations. -/
+def left (h : MAP P (Map C D)) (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    value (compose (compose h g) f) =₁ ((value h ◦ value g) ◦ value f) :=
+  (binary h g ▷ value f) ∙ binary (compose h g) f
+
+/-- The evaluation of `h ∘ (g ∘ f)` is `h ∘ (g ∘ f)` of the evaluations. -/
+def right (h : MAP P (Map C D)) (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    value (compose h (compose g f)) =₁ (value h ◦ (value g ◦ value f)) :=
+  (value h ◁ binary g f) ∙ binary h (compose g f)
+
+/-- The associativity law evaluates to the associator of functors. -/
+def associator (pAn : isAn P) (h : MAP P (Map C D)) (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    SquareCell₂ (image (associativity pAn h g f)) (comp_assoc (value f) (value g) (value h))
+      (left h g f) (right h g f) :=
+  comp_inv_left (right h g f) (comp_assoc (value f) (value g) (value h) ∙ left h g f) ∙
+    comp₂_cong (id₂ (right h g f)) (associativityEvaluation pAn h g f)
+
+/-- Evaluating `α ∘ f` is whiskering the evaluation of `α` with the evaluation of `f`. -/
+def outerAction {g g' : MAP P (Map B C)} (α : g =₁ g') (f : MAP P (Map A B)) :
+    SquareCell₂ (image (composeAction α (id₂ f))) (image α ▷ value f)
+      (binary g f) (binary g' f) :=
+  replace_edges₂ (id₂ _)
+    (Single.hcomp_id_inner (image α) (value f) ∙ hcomp_cong (id₂ _) (actionIdentityOne f))
+    (unconst_sides₂ (EvaluationNaturality.compositionNatural α (id₂ f)))
+
+/-- Evaluating `h ∘ α` is whiskering the evaluation of `α` with the evaluation of `h`. -/
+def innerAction (h : MAP P (Map B C)) {f f' : MAP P (Map A B)} (α : f =₁ f') :
+    SquareCell₂ (image (composeAction (id₂ h) α)) (value h ◁ image α)
+      (binary h f) (binary h f') :=
+  replace_edges₂ (id₂ _)
+    (Single.hcomp_id_outer (value h) (image α) ∙ hcomp_cong (actionIdentityOne h) (id₂ _))
+    (unconst_sides₂ (EvaluationNaturality.compositionNatural (id₂ h) α))
+
+/-- Whisker a square of evaluations on the outside of a composite. -/
+def outer {g g' : MAP P (Map B C)} (α : g =₁ g') (f : MAP P (Map A B))
+    {G G' : MAP (P ×ₛ B) (P ×ₛ C)} {a : value g =₁ G} {b : value g' =₁ G'} {β : G =₁ G'}
+    (given : SquareCell₂ (image α) β a b) :
+    SquareCell₂ (image (composeAction α (id₂ f))) (β ▷ value f)
+      ((a ▷ value f) ∙ binary g f) ((b ▷ value f) ∙ binary g' f) :=
+  paste_square₂ (outerAction α f) (pre_square₂ (value f) given)
+
+/-- Whisker a square of evaluations on the inside of a composite. -/
+def inner (h : MAP P (Map B C)) {f f' : MAP P (Map A B)} (α : f =₁ f')
+    {F F' : MAP (P ×ₛ A) (P ×ₛ B)} {a : value f =₁ F} {b : value f' =₁ F'} {β : F =₁ F'}
+    (given : SquareCell₂ (image α) β a b) :
+    SquareCell₂ (image (composeAction (id₂ h) α)) (value h ◁ β)
+      ((value h ◁ a) ∙ binary h f) ((value h ◁ b) ∙ binary h f') :=
+  paste_square₂ (innerAction h α) (post_square₂ (value h) given)
+end SCT.MappingAnima.CompositionFrames

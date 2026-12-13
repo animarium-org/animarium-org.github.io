@@ -1,0 +1,98 @@
+import SCT.VolumeI.Chapter03_Constructions.S02_Localizations.SS02_Localizations.Localizations
+
+/-! The collection of arrows inverted by a specified functor is the literal
+pullback of its action on the mapping anima and the isomorphism collection.
+Membership retains the full chosen pullback image. This construction does not
+assert the localization universal property.
+
+Manuscript: Section 3.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Localization.InvertedArrows
+open SCT SCT.Operations SCT.Subcategory SCT.InvertingFunctors SCT.Isomorphism
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.Currying SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun
+open SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.Morphism SCT.Morphism.Walking SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback SCT.Pullback.Squares SCT.Over SCT.Over.Factorization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D : CAT Γ} (f : MAP C D)
+  (embedding : SCT.Embedding.IsEmbedding (projection (C := D)))
+
+def collection : ArrowCollection «[1]» C where
+  category := Pullback (mapPost (C := «[1]») f) (isoArrow D)
+  anima := pullback_isAn _ _ (map_isAn «[1]» C) (core_isAn (Iso D)) (map_isAn «[1]» D)
+  inclusion := pullback₁
+  embedding := SCT.Embedding.chosenBaseChange _ _ (isoCollection D embedding).embedding
+
+/-- The original pullback matching, with the orientation required by a
+factorization through the isomorphism collection. -/
+def inversion : ArrowCollection.Preserves (collection f embedding) (isoCollection D embedding) f :=
+  FunctorOverBase.functor_over pullback₂ (pullback_match ⁻¹)
+
+section Membership
+variable {P : CAT Γ} (arrows : MAP P (Map «[1]» C))
+  (inverted : Factorization (isoArrow D) (mapPost f ◦ arrows))
+
+def membershipCone : Cone (mapPost (C := «[1]») f) (isoArrow D) P :=
+  ⟨arrows, factor inverted, (triangle inverted) ⁻¹⟩
+
+def membership : Factorization (collection f embedding).inclusion arrows :=
+  FunctorOverBase.functor_over (pullback_factor (membershipCone f arrows inverted))
+    (pullback_factor_β _).left
+
+def membershipImage : ConeIdentification₁
+    (cone_restrict (factor (membership f embedding arrows inverted))
+      (pullback_cone (mapPost (C := «[1]») f) (isoArrow D)))
+    (membershipCone f arrows inverted) := pullback_factor_β _
+end Membership
+
+/-- The core of the actual postcomposition functor acts on the mapping anima
+by its specified postcomposition map. -/
+def coreAction : (coreFunUncurrying (C := «[1]») (D := D) ◦ mapPost (funPost (C := «[1]») f)) =₁
+    (mapPost (C := «[1]») f ◦ coreFunUncurrying) := CoreOfFun.post f
+
+section Families
+variable {P : CAT Γ} (family : MAP P (Ar C))
+  (lift : Factorization (projection (C := D)) (funPost f ◦ family))
+
+/-- A supplied lift of the entire postcomposed arrow family induces its
+mapping-anima membership, with the original lift's triangle retained. -/
+def familyCoreInversion : Factorization (isoArrow D)
+    (mapPost (C := «[1]») f ◦ (coreFunUncurrying ◦ mapPost (C := One) family)) := by
+  refine FunctorOverBase.functor_over (mapPost (C := One) (factor lift)) ?_
+  calc
+    _ =₁ coreFunUncurrying ◦ (mapPost projection ◦ mapPost (factor lift)) := by exact comp_assoc _ _ _
+    _ =₁ coreFunUncurrying ◦ mapPost (projection ◦ factor lift) := by exact coreFunUncurrying ◁ mapPost_comp _ _
+    _ =₁ coreFunUncurrying ◦ mapPost (funPost f ◦ family) := by exact coreFunUncurrying ◁ mapPost_eq (triangle lift)
+    _ =₁ coreFunUncurrying ◦ (mapPost (funPost f) ◦ mapPost family) := by
+      exact coreFunUncurrying ◁ (mapPost_comp _ _) ⁻¹
+    _ =₁ (coreFunUncurrying ◦ mapPost (funPost f)) ◦ mapPost family := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (mapPost f ◦ coreFunUncurrying) ◦ mapPost family := by exact coreAction f ▷ _
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+def familyMembership : Factorization (collection f embedding).inclusion
+    (coreFunUncurrying ◦ mapPost (C := One) family) :=
+  membership f embedding _ (familyCoreInversion f family lift)
+
+def familyMembershipImage : ConeIdentification₁
+    (cone_restrict (factor (familyMembership f embedding family lift))
+      (pullback_cone (mapPost (C := «[1]») f) (isoArrow D)))
+    (membershipCone f (coreFunUncurrying ◦ mapPost (C := One) family)
+      (familyCoreInversion f family lift)) :=
+  membershipImage f embedding _ _
+end Families
+
+variable (categories : InvertingCategories Γ)
+
+def inverts : Inverts categories (collection f (categories.isoEmbedding D)) f :=
+  inversion f (categories.isoEmbedding D)
+
+def invertingMap (rezk : RezkCondition D) :
+    InvertingMap categories (collection f (categories.isoEmbedding D)) where
+  category := D
+  unit := f
+  inverts := inverts f categories
+  rezk := rezk
+
+end SCT.Localization.InvertedArrows

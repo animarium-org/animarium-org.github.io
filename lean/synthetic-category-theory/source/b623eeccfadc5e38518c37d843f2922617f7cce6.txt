@@ -1,0 +1,107 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS06_DetectingIsomorphisms.HomInverseDetectionFamilies
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionLaws
+
+/-! Detect invertibility of a family by postcomposition on its two endpoint
+Hom categories. Both inverse equations compare the displayed endpoint frames.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.HomDetection.Families.Postcompose
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.Family.Calculation
+open SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing SCT.Equivalence SCT.Ident.Coherence SCT.Ident.Triangle
+open SCT.Ident.Triangle.Coherence SCT.Ident.Inverses SCT.Ident.Specialization SCT.Cone SCT.Cone.Identifications SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation SCT.Cone.Calculation
+variable {Γ : Context} {P C : CAT Γ} (segal : IsEquiv (short_edges C)) (x y : MAP P C) (alpha : MorphismFamily x y)
+
+private def extensionImage (z : MAP P C) {T : CAT Γ} (r : MAP T P) (gamma : MorphismFamily (z ◦ r) (x ◦ r)) :
+    (Composition.Postcompose.map segal z x y alpha ◦ extension (f := z) (g := x) r gamma) =₁
+      extension (f := z) (g := y) r (compose segal gamma (restrict_family alpha r)) := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ _ := Composition.Postcompose.computation segal z x y alpha (boundary_cone r gamma)
+    _ ≅ᶜ _ := boundaryComparison r (composeComparison segal (boundaryImage r gamma) (refl _))
+    _ ≅ᶜ _ := cone_inverse (extension_image r _)
+
+private def pointIdentification (z : MAP P C) (equivalence : IsEquiv (Composition.Postcompose.map segal z x y alpha))
+    {first second : MorphismFamily z x} (given : compose segal first alpha ≅ₘ compose segal second alpha) :
+    point z first =₁ point z second := by
+  let before := compositionSquare segal (restrictIdentity first) (restrictIdentity alpha)
+  let after := compositionSquare segal (restrictIdentity second) (restrictIdentity alpha)
+  let square := (FamilySquare.compose after.inverse
+    (FamilySquare.compose (FamilySquare.ofIdentification given) before)).adjust
+      ((postWhisker_id₂ _ _) ⁻¹ ∙ (Single.comp₂_inverseL _ ∙ comp₂_cong (id₂ _) (Single.comp₂_unitL _)))
+      ((postWhisker_id₂ _ _) ⁻¹ ∙ (Single.comp₂_inverseL _ ∙ comp₂_cong (id₂ _) (Single.comp₂_unitL _)))
+  apply equiv_reflect equivalence
+  exact (extensionImage segal x y alpha z (id₁ P) (restrict_family second (id₁ P))) ⁻¹ ∙
+    (extensionChange (id₂ (id₁ P)) square ∙
+      extensionImage segal x y alpha z (id₁ P) (restrict_family first (id₁ P)))
+
+variable (target : IsEquiv (Composition.Postcompose.map segal y x y alpha))
+local notation "e" => Composition.Postcompose.map segal y x y alpha
+local notation "value" => extension (f := y) (g := y) (id₁ P) (identity_family (y ◦ id₁ P))
+local notation "t" => target.inverse ◦ value
+
+private def returns : (e ◦ t) =₁ value :=
+  comp_unitL _ ∙ ((target.right_inverse_law ⁻¹ ▷ value) ∙ (comp_assoc _ _ _) ⁻¹)
+
+private def overBase : (base (f := y) (g := x) ◦ t) =₁ id₁ P :=
+  extension_base (id₁ P) (identity_family (y ◦ id₁ P)) ∙
+    ((base ◁ returns segal x y alpha target) ∙
+      (comp_assoc t e base ∙ (Composition.Postcompose.baseImage segal y x y alpha ▷ t) ⁻¹))
+
+private def frame (w : MAP P C) : ((w ◦ base (f := y) (g := x)) ◦ t) =₁ w :=
+  comp_unitR w ∙ ((w ◁ overBase segal x y alpha target) ∙ comp_assoc t base w)
+
+private def inverse : MorphismFamily y x :=
+  retarget_family (restrict_family (EndpointFiber.family (f := y) (g := x)) t)
+    (frame segal x y alpha target y) (frame segal x y alpha target x)
+
+private def rightComparison : compose segal (inverse segal x y alpha target) alpha ≅ₘ identity_family y := by
+  let last := FamilySquare.compose (restrictIdentity alpha)
+    (FamilySquare.compose (FamilySquare.parameter alpha (overBase segal x y alpha target))
+      (FamilySquare.restrictTwice alpha base t))
+  let read := compositionSquare segal
+    (FamilySquare.retarget (restrict_family (EndpointFiber.family (f := y) (g := x)) t)
+      (frame segal x y alpha target y) (frame segal x y alpha target x)) last
+  let down := FamilySquare.compose
+    (FamilySquare.compose (representedImage value (id₁ P) (identity_family (y ◦ id₁ P))
+        (extension_image (id₁ P) (identity_family (y ◦ id₁ P))))
+      (FamilySquare.parameter (EndpointFiber.family (f := y) (g := y)) (returns segal x y alpha target)))
+    (FamilySquare.compose (FamilySquare.restrictTwice (EndpointFiber.family (f := y) (g := y)) e t)
+      (FamilySquare.compose ((Composition.Postcompose.familyImage segal y x y alpha).restrict t).inverse
+        (FamilySquare.ofIdentification (restrictComposition segal
+          (EndpointFiber.family (f := y) (g := x)) (restrict_family alpha base) t))))
+  exact ofParallel _ (FamilySquare.compose down read.inverse)
+
+variable (arrowSegal : IsEquiv (short_edges (Ar C))) (squares : SquareCondition C)
+  (source : IsEquiv (Composition.Postcompose.map segal x x y alpha))
+
+private def leftComparison : compose segal alpha (inverse segal x y alpha target) ≅ₘ identity_family x := by
+  let inv := inverse segal x y alpha target
+  have given : compose segal (compose segal alpha inv) alpha ≅ₘ compose segal (identity_family x) alpha := by
+    calc
+      _ ≅ₘ compose segal alpha (compose segal inv alpha) := associativity segal arrowSegal squares _ _ _
+      _ ≅ₘ compose segal alpha (identity_family y) := composeComparison segal (refl _) (rightComparison segal x y alpha target)
+      _ ≅ₘ alpha := Unit.FamilyPresentations.targetUnit alpha segal
+      _ ≅ₘ _ := familyInverse (Unit.FamilyPresentations.sourceUnit alpha segal)
+  let same := pointIdentification segal x y alpha x source given
+  let start := representedImage (point x (compose segal alpha inv)) (id₁ P)
+    (restrict_family (compose segal alpha inv) (id₁ P))
+    (extension_image (id₁ P) (restrict_family (compose segal alpha inv) (id₁ P)))
+  let finish := representedImage (point x (identity_family x)) (id₁ P)
+    (restrict_family (identity_family x) (id₁ P))
+    (extension_image (id₁ P) (restrict_family (identity_family x) (id₁ P)))
+  exact ofParallel _ (FamilySquare.compose (restrictIdentity (identity_family x))
+    (FamilySquare.compose finish
+      (FamilySquare.compose (FamilySquare.parameter (EndpointFiber.family (f := x) (g := x)) same)
+        (FamilySquare.compose start.inverse (restrictIdentity (compose segal alpha inv)).inverse))))
+
+def inverseData : InverseData alpha where
+  left := inverse segal x y alpha target
+  right := inverse segal x y alpha target
+  leftTriangle := (compositionPresentation segal _ _).changeResult (leftComparison segal x y alpha target arrowSegal squares source)
+  rightTriangle := (compositionPresentation segal _ _).changeResult (rightComparison segal x y alpha target)
+
+end SCT.Isomorphism.HomDetection.Families.Postcompose

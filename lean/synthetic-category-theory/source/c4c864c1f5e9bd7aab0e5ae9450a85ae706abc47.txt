@@ -1,0 +1,225 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS03_FunctorsOfTwoVariables.ArgumentSubstitution.ArgumentSubstitution
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductRestriction.ProductRestriction
+
+/-! # Substituting twice in the argument
+
+Restricting along `id × k` and then along `id × l` agrees with restricting along
+`id × (k l)`, after the composition law `(id × k)(id × l) = id × (k l)` and an
+associator. The proof checks compatibility of the evaluations of both variables
+along the corresponding restriction diagram.
+
+Manuscript: Section 1.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Construction.ArgumentSubstitution.Composition
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.RestrictionDiagrams
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence
+open SCT.Product.ProductRestriction SCT.Product.UniversalProperty.Calculus SCT.Product.BinaryFunctors
+open SCT.Product.UniversalProperty.Coordinates
+open SCT.Construction.ArgumentSubstitution
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P H I J K A : CAT Γ}
+
+/-- `(id × k)(id × l) = id × (k l)`. -/
+def compositor (k : MAP J I) (l : MAP K J) :
+    (productMap (id₁ P) k ◦ productMap (id₁ P) l) =₁ productMap (id₁ P) (k ◦ l) :=
+  restriction_compositor l k
+
+/-- The restriction diagram given by this composition law. -/
+def diagram (k : MAP J I) (l : MAP K J) :
+    RestrictionDiagram (E := One) (Q := P ×ₛ K) (P ×ₛ J) (P ×ₛ I) :=
+  .restriction_diagram (productMap (id₁ P) k) (productMap (id₁ P) l)
+    (productMap (id₁ P) (k ◦ l)) (compositor k l)
+
+/-- The first projection law of `id × k`. -/
+def firstBeta (k : MAP J I) :
+    (pr₁ ◦ productMap (id₁ P) k) =₁ (id₁ P ◦ pr₁) :=
+  pair_β₁ (id₁ P ◦ pr₁) (k ◦ pr₂)
+
+/-- `pr₁ (id × k) = pr₁`. -/
+def parameterFrame (k : MAP J I) : (pr₁ ◦ productMap (id₁ P) k) =₁ pr₁ :=
+  comp_unitL pr₁ ∙ firstBeta k
+
+/-- The first projection of the composition law, as a square of coordinates. -/
+def firstCompositorSquare (k : MAP J I) (l : MAP K J) :
+    SquareCell₂ (pr₁ ◁ compositor (P := P) k l)
+      (firstBeta l ∙ (comp_unitL pr₁ ▷ productMap (id₁ P) l))
+      (restrict_triangle pr₁ (productMap (id₁ P) k) (firstBeta k) (productMap (id₁ P) l))
+      (firstBeta (k ◦ l)) :=
+  replace_edges₂ (id₂ _)
+    (post_square_cell_id pr₁ (id₁ P) pr₁ (productMap (id₁ P) l) (firstBeta l))
+    (lies_over_comp pr₁
+      (productMap_comp_triangle₁ (id₁ P) (id₁ P) l k)
+      (unconst_sides₂ (productMap_cong_triangle₁ (comp_unitL (id₁ P)) (id₂ (k ◦ l)))))
+
+/-- The second projection of the composition law, as a square of coordinates. -/
+def secondCompositorSquare (k : MAP J I) (l : MAP K J) :
+    SquareCell₂ (pr₂ ◁ compositor (P := P) k l)
+      (post_square_cell k pr₂ l pr₂ (productMap (id₁ P) l) (secondFrame l))
+      (restrict_triangle pr₂ (productMap (id₁ P) k) (secondFrame k) (productMap (id₁ P) l))
+      (secondFrame (k ◦ l)) := by
+  let next := post_square_cell k pr₂ l pr₂ (productMap (id₁ P) l) (secondFrame l)
+  exact replace_edges₂ (id₂ _)
+    (Single.comp₂_unitL next ∙
+      comp₂_cong (preWhisker_id₂ (k ◦ l) pr₂) (id₂ next))
+    (lies_over_comp pr₂
+      (productMap_comp_triangle₂ (id₁ P) (id₁ P) l k)
+      (unconst_sides₂ (productMap_cong_triangle₂ (comp_unitL (id₁ P)) (id₂ (k ◦ l)))))
+
+/-- The evaluation of `pr₁` along the diagram. -/
+def parameterEvaluation (k : MAP J I) (l : MAP K J) :
+    Evaluation (diagram (P := P) k l) pr₁ pr₁ pr₁ pr₁ where
+  direct := parameterFrame (k ◦ l)
+  first_stage := parameterFrame k
+  second_stage := parameterFrame l
+  finish := id₂ pr₁
+
+/-- This evaluation is compatible. -/
+def parameterCompatible (k : MAP J I) (l : MAP K J) :
+    Single.Compatible (diagram (P := P) k l) (parameterEvaluation k l) := by
+  let Rk := productMap (id₁ P) k
+  let Rl := productMap (id₁ P) l
+  let Rkl := productMap (id₁ P) (k ◦ l)
+  let μ := compositor (P := P) k l
+  let p₀ : MAP (P ×ₛ I) P := pr₁
+  let p₁ : MAP (P ×ₛ J) P := pr₁
+  let p₂ : MAP (P ×ₛ K) P := pr₁
+  let unitFirst := comp_unitL p₁
+  let unitSecond := comp_unitL p₂
+  let route := (p₀ ◁ μ) ∙ comp_assoc Rl Rk p₀
+  have projected : (firstBeta (k ◦ l) ∙ route) =₂
+      ((firstBeta l ∙ (unitFirst ▷ Rl)) ∙ (firstBeta k ▷ Rl)) :=
+    unrestrict_square p₀ Rk Rl Rkl μ (firstBeta k) (firstBeta (k ◦ l))
+      (firstBeta l ∙ (unitFirst ▷ Rl)) (firstCompositorSquare k l)
+  change ((unitSecond ∙ firstBeta (k ◦ l)) ∙ route) =₂
+    (id₂ p₂ ∙ ((unitSecond ∙ firstBeta l) ∙ ((unitFirst ∙ firstBeta k) ▷ Rl)))
+  calc
+    ((unitSecond ∙ firstBeta (k ◦ l)) ∙ route) =₂ unitSecond ∙ (firstBeta (k ◦ l) ∙ route) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ unitSecond ∙ ((firstBeta l ∙ (unitFirst ▷ Rl)) ∙ (firstBeta k ▷ Rl)) := by
+      exact comp₂_cong (id₂ unitSecond) projected
+    _ =₂ unitSecond ∙ (firstBeta l ∙ ((unitFirst ▷ Rl) ∙ (firstBeta k ▷ Rl))) := by
+      exact comp₂_cong (id₂ unitSecond) (comp₂_assoc _ _ _)
+    _ =₂ (unitSecond ∙ firstBeta l) ∙ ((unitFirst ▷ Rl) ∙ (firstBeta k ▷ Rl)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (unitSecond ∙ firstBeta l) ∙ ((unitFirst ∙ firstBeta k) ▷ Rl) := by
+      exact comp₂_cong (id₂ _) ((preWhisker_comp₂ unitFirst (firstBeta k) Rl) ⁻¹)
+    _ =₂ id₂ p₂ ∙ ((unitSecond ∙ firstBeta l) ∙ ((unitFirst ∙ firstBeta k) ▷ Rl)) := by
+      exact (Single.comp₂_unitL _) ⁻¹
+
+/-- The first coordinate of `id × k`, postcomposed with `h`, in its normal form. -/
+def firstFrameImage (h : MAP P H) (k : MAP J I) :
+    post_triangle h pr₁ (productMap (id₁ P) k) (parameterFrame k) =₂ firstFrame h k :=
+  comp₂_assoc (h ◁ comp_unitL pr₁) (h ◁ firstBeta k)
+      (comp_assoc (productMap (id₁ P) k) pr₁ h) ∙
+    comp₂_cong (postWhisker_comp₂ h (comp_unitL pr₁) (firstBeta k)) (id₂ _)
+
+/-- The evaluation of `h pr₁` along the diagram. -/
+def firstEvaluation (h : MAP P H) (k : MAP J I) (l : MAP K J) :
+    Evaluation (diagram (P := P) k l) (h ◦ pr₁) (h ◦ pr₁) (h ◦ pr₁) (h ◦ pr₁) where
+  direct := firstFrame h (k ◦ l)
+  first_stage := firstFrame h k
+  second_stage := firstFrame h l
+  finish := id₂ (h ◦ pr₁)
+
+/-- This evaluation is compatible. -/
+def firstCompatible (h : MAP P H) (k : MAP J I) (l : MAP K J) :
+    Single.Compatible (diagram (P := P) k l) (firstEvaluation h k l) :=
+  Single.of_compatible (diagram (P := P) k l)
+    (compatible_replace (diagram (P := P) k l)
+      (e := post_evaluation (diagram (P := P) k l) h (parameterEvaluation k l))
+      (e' := firstEvaluation h k l)
+      (firstFrameImage h (k ◦ l)) (firstFrameImage h k) (firstFrameImage h l)
+      (postWhisker_id₂ h pr₁)
+      (Single.to_compatible (diagram (P := P) k l)
+        (post_compatible (diagram (P := P) k l) h (parameterEvaluation k l)
+          (parameterCompatible k l))))
+
+/-- The evaluation of `pr₂` along the diagram. -/
+def secondEvaluation (k : MAP J I) (l : MAP K J) :
+    Evaluation (diagram (P := P) k l) pr₂ (k ◦ pr₂) (k ◦ (l ◦ pr₂)) ((k ◦ l) ◦ pr₂) where
+  direct := secondFrame (k ◦ l)
+  first_stage := secondFrame k
+  second_stage := post_triangle k pr₂ (productMap (id₁ P) l) (secondFrame l)
+  finish := (comp_assoc pr₂ l k) ⁻¹
+
+/-- This evaluation is compatible. -/
+def secondCompatible (k : MAP J I) (l : MAP K J) :
+    Single.Compatible (diagram (P := P) k l) (secondEvaluation k l) :=
+  comp₂_assoc ((comp_assoc pr₂ l k) ⁻¹)
+      (post_triangle k pr₂ (productMap (id₁ P) l) (secondFrame l))
+      (secondFrame k ▷ productMap (id₁ P) l) ∙
+    unrestrict_square pr₂ (productMap (id₁ P) k) (productMap (id₁ P) l)
+      (productMap (id₁ P) (k ◦ l)) (compositor k l)
+      (secondFrame k) (secondFrame (k ◦ l))
+      (post_square_cell k pr₂ l pr₂ (productMap (id₁ P) l) (secondFrame l))
+      (secondCompositorSquare k l)
+
+/-- The interpretation `(h pr₁, k l pr₂)` on `P × K`. -/
+def staged (h : MAP P H) (k : MAP J I) (l : MAP K J) : Env (Vars H I) (P ×ₛ K)
+  | _, .prev .single => h ◦ pr₁
+  | _, .last => k ◦ (l ◦ pr₂)
+
+/-- The coordinate identifications for the second restriction, along `id × l`. -/
+def secondFrames (h : MAP P H) (k : MAP J I) (l : MAP K J) :
+    {A : CAT Γ} → (v : Vars H I A) →
+      (target h k v ◦ productMap (id₁ P) l) =₁ staged h k l v
+  | _, .prev .single => firstFrame h l
+  | _, .last => post_triangle k pr₂ (productMap (id₁ P) l) (secondFrame l)
+
+/-- The identifications of `staged` with the target interpretation for `k l`. -/
+def finishes (h : MAP P H) (k : MAP J I) (l : MAP K J) :
+    {A : CAT Γ} → (v : Vars H I A) → staged h k l v =₁ target h (k ◦ l) v
+  | _, .prev .single => id₂ (h ◦ pr₁)
+  | _, .last => (comp_assoc pr₂ l k) ⁻¹
+
+/-- The evaluation of each variable along the diagram. -/
+def leafEvaluation (h : MAP P H) (k : MAP J I) (l : MAP K J) {A : CAT Γ} (v : Vars H I A) :
+    Evaluation (diagram k l) (source h v) (target h k v)
+      (staged h k l v) (target h (k ◦ l) v) where
+  direct := frames h (k ◦ l) v
+  first_stage := frames h k v
+  second_stage := secondFrames h k l v
+  finish := finishes h k l v
+
+/-- These evaluations are compatible. -/
+def leafCompatible (h : MAP P H) (k : MAP J I) (l : MAP K J) :
+    {A : CAT Γ} → (v : Vars H I A) → Single.Compatible (diagram k l) (leafEvaluation h k l v)
+  | _, .prev .single => firstCompatible h k l
+  | _, .last => secondCompatible k l
+
+/-- `e(h pr₁, k pr₂) ∘ (id × l) = e(h pr₁, k l pr₂)`. -/
+def stagedRestriction (h : MAP P H) (k : MAP J I) (l : MAP K J) (e : Expr (Vars H I) A) :
+    (interpret (target h k) e ◦ productMap (id₁ P) l) =₁ interpret (staged h k l) e :=
+  substitute (target h k) (staged h k l) (productMap (id₁ P) l) (secondFrames h k l) e
+
+/-- Restricting along `id × k` and then `id × l` agrees with restricting along `id × (k l)`. -/
+def restrictionIterated (h : MAP P H) (k : MAP J I) (l : MAP K J) (e : Expr (Vars H I) A) :
+    (restriction h (k ◦ l) e ∙ Single.restriction_route (diagram k l) (interpret (source h) e)) =₂
+      (SCT.Construction.action (staged h k l) (target h (k ◦ l)) (finishes h k l) e ∙
+        (stagedRestriction h k l e ∙
+          (restriction h k e ▷ productMap (id₁ P) l))) :=
+  compatible (diagram k l) (source h) (target h k) (staged h k l) (target h (k ◦ l))
+    (leafEvaluation h k l) (leafCompatible h k l) e
+
+/-- `stagedRestriction` for the recipe `F(x, y)`. -/
+def binaryStagedRestriction (F : MAP (H ×ₛ I) A) (h : MAP P H) (k : MAP J I) (l : MAP K J) :
+    (binary_apply F (h ◦ pr₁) (k ◦ pr₂) ◦ productMap (id₁ P) l) =₁
+      binary_apply F (h ◦ pr₁) (k ◦ (l ◦ pr₂)) :=
+  stagedRestriction h k l (binaryRecipe F)
+
+/-- `restrictionIterated` for the recipe `F(x, y)`. -/
+def binaryRestrictionIterated (F : MAP (H ×ₛ I) A) (h : MAP P H)
+    (k : MAP J I) (l : MAP K J) :
+    (binaryRestriction F h (k ◦ l) ∙
+      ((binary_apply F (h ◦ pr₁) pr₂ ◁ compositor (P := P) k l) ∙
+        comp_assoc (productMap (id₁ P) l) (productMap (id₁ P) k)
+          (binary_apply F (h ◦ pr₁) pr₂))) =₂
+    (binary_cong F (id₂ (h ◦ pr₁)) ((comp_assoc pr₂ l k) ⁻¹) ∙
+      (binaryStagedRestriction F h k l ∙
+        (binaryRestriction F h k ▷ productMap (id₁ P) l))) :=
+  restrictionIterated h k l (binaryRecipe F)
+
+end SCT.Construction.ArgumentSubstitution.Composition

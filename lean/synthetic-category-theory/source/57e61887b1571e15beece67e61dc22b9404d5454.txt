@@ -1,0 +1,59 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.FamilyPostcomposition.Postcomposition
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EmbeddingCalculus.EmbeddingCalculus
+
+/-! Lift an arrow family through an embedding with prescribed lifted endpoints.
+Each endpoint frame is reflected with its image, so the resulting comparison
+is a comparison of framed families, not only of their underlying arrows.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.EmbeddingLifts
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family.Operations
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A C P : CAT Γ}
+variable (f : MAP A C) (embedding : Embedding.IsEmbedding f)
+variable (arrow : MAP P (Ar A))
+
+/-- The evaluation boundary before inserting an endpoint identification. -/
+def boundary (vertex : MAP One «[1]») :
+    (evAt vertex ◦ (funPost f ◦ arrow)) =₁ (f ◦ (evAt vertex ◦ arrow)) :=
+  comp_assoc _ _ _ ∙ restrict_triangle _ _ (Postcomposition.evaluation vertex f) arrow
+
+variable {x y : MAP P A} (given : MorphismFamily (f ◦ x) (f ◦ y))
+variable (image : (funPost f ◦ arrow) =₁ given.arrow)
+
+def source : Embedding.IdentificationLift f
+    ((given.source_frame ∙ (ev₀ ◁ image)) ∙ (boundary f arrow zero) ⁻¹) :=
+  Embedding.liftIdentification embedding _
+
+def target : Embedding.IdentificationLift f
+    ((given.target_frame ∙ (ev₁ ◁ image)) ∙ (boundary f arrow one) ⁻¹) :=
+  Embedding.liftIdentification embedding _
+
+def family : MorphismFamily x y where
+  arrow := arrow
+  source_frame := (source f embedding arrow given image).identification
+  target_frame := (target f embedding arrow given image).identification
+
+/-- Separate the evaluation boundary, apply its reflected image, and cancel it. -/
+def frameImage (vertex : MAP One «[1]») {object : MAP P A}
+    (expected : (evAt vertex ◦ given.arrow) =₁ (f ◦ object))
+    (lift : Embedding.IdentificationLift f
+      ((expected ∙ (evAt vertex ◁ image)) ∙ (boundary f arrow vertex) ⁻¹)) :
+    Postcomposition.frame f vertex arrow lift.identification =₂ (expected ∙ (evAt vertex ◁ image)) := by
+  calc
+    _ =₂ (f ◁ lift.identification) ∙ boundary f arrow vertex := by exact comp₂_assoc _ _ _
+    _ =₂ ((expected ∙ (evAt vertex ◁ image)) ∙ (boundary f arrow vertex) ⁻¹) ∙ boundary f arrow vertex := by
+      exact comp₂_cong lift.image_law (id₂ _)
+    _ =₂ _ := by exact inv_comp_right _ _
+
+def comparison : MorphismFamilyIdentification One
+    (Postcomposition.map f (family f embedding arrow given image)) given :=
+  family_comparison _ _ image
+    ((frameImage f arrow given image zero given.source_frame (source f embedding arrow given image)) ⁻¹)
+    ((frameImage f arrow given image one given.target_frame (target f embedding arrow given image)) ⁻¹)
+end SCT.Morphism.Family.EmbeddingLifts

@@ -1,0 +1,136 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS01_Substitution.EvaluationRestriction
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS04_CompositionLaws.CompositionFrames
+
+/-! # Substitution in internal composition
+
+For `r : Q → P` with `Q` an anima, internal composition and the identity family commute with
+restriction along `r`: `(g ∘ f) ∘ r = (g ∘ r) ∘ (f ∘ r)` and `id ∘ r = id`. Each
+identification is recovered from a pasting of evaluation squares, and evaluates to
+exactly that pasting.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.CompositionSubstitution
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.MappingAnima SCT.MappingAnima.Composition SCT.MappingAnima.RelativeEvaluation
+open SCT.MappingAnima.EvaluationRestriction SCT.MappingAnima.CompositionFrames
+open SCT.MappingAnima.CompositionLaws
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Over.ChangeOfBase SCT.Over.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q A B C D : CAT Γ}
+
+/-- The evaluation square of a family. -/
+def familySquare (r : MAP Q P) (f : MAP P (Map A B)) :
+    Square (productMap r (id₁ A)) (productMap r (id₁ B)) :=
+  ⟨value (f ◦ r), value f, (comparison f r).identification⟩
+
+/-- Paste the evaluation squares of `g` and `f`. -/
+def compositionPasting (r : MAP Q P) (g : MAP P (Map B C)) (f : MAP P (Map A B)) :=
+  paste r (changeParameter r A) (changeParameter r B) (changeParameter r C)
+    (evaluated (f ◦ r)) (evaluated (g ◦ r)) (evaluated f) (evaluated g)
+    (comparison f r) (comparison g r)
+
+/-- Compare the evaluations of `(g ∘ f) ∘ r` and `(g ∘ r) ∘ (f ∘ r)` through the pasted
+squares. -/
+def compositionRoute (r : MAP Q P) (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    IdentificationOver (A := One)
+      (comp_over_map r (changeParameter r C) (evaluated (compose g f ◦ r)))
+      (comp_over_map r (changeParameter r C) (evaluated (compose (g ◦ r) (f ◦ r)))) := by
+  let before := comp_identification_over
+    (Relative.pre (changeParameter r A) (RelativeEvaluation.composition g f)) (comparison (compose g f) r)
+  let after := comp_identification_over (compositionPasting r g f)
+    (postAlong r (changeParameter r C) (RelativeEvaluation.composition (g ◦ r) (f ◦ r)))
+  exact comp_identification_over (inverse_identification_over after) before
+
+/-- Composition commutes with restriction: `(g ∘ f) ∘ r = (g ∘ r) ∘ (f ∘ r)`. -/
+def composition (qAn : isAn Q) (r : MAP Q P) (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    (compose g f ◦ r) =₁ compose (g ◦ r) (f ◦ r) :=
+  recoverChanged qAn r (compositionRoute r g f)
+
+/-- This identification evaluates to the pasted squares. -/
+def compositionImage (qAn : isAn Q) (r : MAP Q P) (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    (changedAction r (composition qAn r g f)).identification =₂ (compositionRoute r g f).identification :=
+  recoverChangedImage qAn r (compositionRoute r g f)
+
+/-- The evaluation square of `f`, with the family over `Q` replaced along `δ`. -/
+def normalizedSquare (r : MAP Q P) (f : MAP P (Map A B)) {f' : MAP Q (Map A B)} (δ : (f ◦ r) =₁ f') :
+    Square (productMap r (id₁ A)) (productMap r (id₁ B)) :=
+  ⟨value f', value f, (comparison f r).identification ∙ ((changedAction r δ).identification) ⁻¹⟩
+
+/-- The same square, as an identification over `r`. -/
+def normalizedRelative (r : MAP Q P) (f : MAP P (Map A B)) {f' : MAP Q (Map A B)} (δ : (f ◦ r) =₁ f') :
+    IdentificationOver (A := One) (comp_over_map r (changeParameter r B) (evaluated f'))
+      (comp_over (evaluated f) (changeParameter r A)) :=
+  comp_identification_over (comparison f r) (inverse_identification_over (changedAction r δ))
+
+/-- The square of the composite, normalized along `composition`, is the pasting of the
+two squares. -/
+def compositionSquare (qAn : isAn Q) (r : MAP Q P) (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    SquareEquality (normalizedSquare r (compose g f) (composition qAn r g f))
+      (comp_square (familySquare r g) (familySquare r f)) := by
+  let before := (comparison (compose g f) r).identification
+  let outer := binary g f ▷ productMap r (id₁ A)
+  let inner := productMap r (id₁ C) ◁ binary (g ◦ r) (f ◦ r)
+  let pasted := (compositionPasting r g f).identification
+  let recovered := (changedAction r (composition qAn r g f)).identification
+  have triangle : ((pasted ∙ inner) ∙ recovered) =₂ (outer ∙ before) :=
+    comp_inv_left (pasted ∙ inner) (outer ∙ before) ∙
+      comp₂_cong (id₂ (pasted ∙ inner)) (compositionImage qAn r g f)
+  exact ⟨binary (g ◦ r) (f ◦ r), binary g f,
+    comp_inv_right (pasted ∙ inner) recovered ∙
+      (comp₂_cong (triangle ⁻¹) (id₂ (recovered ⁻¹)) ∙ (comp₂_assoc outer before (recovered ⁻¹)) ⁻¹)⟩
+/-- Compare the evaluations of `id ∘ r` and `id` through the unitors. -/
+def identityRoute (r : MAP Q P) (C : CAT Γ) :
+    IdentificationOver (A := One)
+      (comp_over_map r (changeParameter r C) (evaluated (identityFamily (P := P) C ◦ r)))
+      (comp_over_map r (changeParameter r C) (evaluated (identityFamily (P := Q) C))) := by
+  let change := changeParameter r C
+  let before := comp_identification_over
+    ⟨comp_unitL change.functor, identification_over_unitL change⟩
+    (comp_identification_over (Relative.pre change (RelativeEvaluation.identity P C))
+      (comparison (identityFamily (P := P) C) r))
+  let after := comp_identification_over (ChangeOfBase.rightUnit r change)
+    (postAlong r change (RelativeEvaluation.identity Q C))
+  exact comp_identification_over (inverse_identification_over after) before
+
+/-- The identity family commutes with restriction. -/
+def identity (qAn : isAn Q) (r : MAP Q P) (C : CAT Γ) :
+    (identityFamily (P := P) C ◦ r) =₁ identityFamily (P := Q) C :=
+  recoverChanged qAn r (identityRoute r C)
+
+/-- This identification evaluates to the unitor route. -/
+def identityImage (qAn : isAn Q) (r : MAP Q P) (C : CAT Γ) :
+    (changedAction r (identity qAn r C)).identification =₂ (identityRoute r C).identification :=
+  recoverChangedImage qAn r (identityRoute r C)
+/-- The square of the identity family, normalized along `identity`, is the identity
+square. -/
+def identitySquare (qAn : isAn Q) (r : MAP Q P) (C : CAT Γ) :
+    SquareEquality (normalizedSquare r (identityFamily (P := P) C) (identity qAn r C))
+      (id_square (productMap r (id₁ C))) := by
+  let change := productMap r (id₁ C)
+  let before := (comparison (identityFamily (P := P) C) r).identification
+  let outer := (RelativeEvaluation.identity P C).identification ▷ change
+  let inner := change ◁ (RelativeEvaluation.identity Q C).identification
+  let recovered := (changedAction r (identity qAn r C)).identification
+  let leftUnit := comp_unitL change
+  let rightUnit := comp_unitR change
+  have triangle : ((rightUnit ∙ inner) ∙ recovered) =₂ (leftUnit ∙ (outer ∙ before)) :=
+    comp_inv_left (rightUnit ∙ inner) (leftUnit ∙ (outer ∙ before)) ∙
+      comp₂_cong (id₂ (rightUnit ∙ inner)) (identityImage qAn r C)
+  refine ⟨(RelativeEvaluation.identity Q C).identification,
+    (RelativeEvaluation.identity P C).identification, ?_⟩
+  calc
+    _ =₂ (outer ∙ before) ∙ recovered ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (leftUnit ⁻¹ ∙ (leftUnit ∙ (outer ∙ before))) ∙ recovered ⁻¹ := by
+      exact comp₂_cong ((inv_comp_left leftUnit (outer ∙ before)) ⁻¹) (id₂ _)
+    _ =₂ (leftUnit ⁻¹ ∙ ((rightUnit ∙ inner) ∙ recovered)) ∙ recovered ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (id₂ _) (triangle ⁻¹)) (id₂ _)
+    _ =₂ leftUnit ⁻¹ ∙ (((rightUnit ∙ inner) ∙ recovered) ∙ recovered ⁻¹) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ leftUnit ⁻¹ ∙ (rightUnit ∙ inner) := by
+      exact comp₂_cong (id₂ _) (comp_inv_right (rightUnit ∙ inner) recovered)
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+end SCT.MappingAnima.CompositionSubstitution

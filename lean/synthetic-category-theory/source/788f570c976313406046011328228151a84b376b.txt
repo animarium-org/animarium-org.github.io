@@ -1,0 +1,130 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS07_NativeFullFaithfulness.FullyFaithfulConservativity
+
+/-! A native Hom equivalence lifts a fully specified endpoint cone. Its
+functor image recovers both the arrow and parameter legs, including their
+matching. This is a prerequisite for the core-embedding argument, not a
+replacement square-form full-faithfulness hypothesis.
+
+Manuscript: Section 6.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.FullyFaithful.NativeLifts
+open SCT SCT.Operations SCT.Equivalence SCT.Ident.Coherence
+open SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Ident.Triangle SCT.Ident.Specialization
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+variable {Γ : Context} {A B P T : CAT Γ} (F : MAP A B) (x y : MAP P A)
+  (equivalence : IsEquiv (CompositionFunctoriality.map F x y))
+  (input : Cone (endpointMap B) (pair (F ◦ x) (F ◦ y)) T)
+
+local notation "source" => universal (f := x) (g := y)
+local notation "target" => universal (f := F ◦ x) (g := F ◦ y)
+local notation "action" => CompositionFunctoriality.map F x y
+
+def point : MAP T (category (f := x) (g := y)) :=
+  factor (factor_through_equiv equivalence (pullback_factor input))
+
+def lifted : Cone (endpointMap A) (pair x y) T :=
+  cone_restrict (point F x y equivalence input) source
+
+/-- The image is the original input cone, with its independently prescribed
+parameter leg and full matching. -/
+def image :
+    Functoriality.onCone F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _)
+      (lifted F x y equivalence input) ≅ᶜ input := by
+  calc
+    _ ≅ᶜ cone_restrict (point F x y equivalence input)
+        (Functoriality.onCone F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) source) := by
+      exact cone_inverse (Functoriality.onRestriction F x y (F ◦ x) (F ◦ y)
+        (id₂ _) (id₂ _) source (point F x y equivalence input))
+    _ ≅ᶜ cone_restrict (point F x y equivalence input)
+        (cone_restrict action target) := by
+      exact cone_identification_restrict_One _
+        (cone_inverse (Functoriality.image F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _)))
+    _ ≅ᶜ cone_restrict (action ◦ point F x y equivalence input) target := by
+      exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict (pullback_factor input) target := by
+      exact cone_action_One target
+        (triangle (factor_through_equiv equivalence (pullback_factor input)))
+    _ ≅ᶜ input := by exact pullback_factor_β input
+
+/-- In particular the unchanged source parameter recovers the prescribed one. -/
+def parameterImage : (lifted F x y equivalence input).right =₁ input.right :=
+  (image F x y equivalence input).right
+
+/-- The left leg is literal postcomposition of the recovered arrow. -/
+def arrowImage :
+    (SCT.FunctorCategory.Functoriality.funPost F ◦
+      (lifted F x y equivalence input).left) =₁ input.left :=
+  (image F x y equivalence input).left
+
+/-- The full family square reads both coordinate equations from the cone image. -/
+def familyImage := EndpointFiber.image (image F x y equivalence input)
+
+/-- Decode the same cone comparison to the literal postcomposed lifted
+family. The endpoint changes include the recovered parameter comparison. -/
+def mappedFamilyImage : FamilySquare
+    (Postcomposition.map F (familyOfCone (lifted F x y equivalence input)))
+    (familyOfCone input)
+    (((F ◦ x) ◁ parameterImage F x y equivalence input) ∙
+      restrict_triangle F x (id₂ _) (lifted F x y equivalence input).right)
+    (((F ◦ y) ◁ parameterImage F x y equivalence input) ∙
+      restrict_triangle F y (id₂ _) (lifted F x y equivalence input).right) := by
+  let raw := familyOfCone (lifted F x y equivalence input)
+  let parameter := (lifted F x y equivalence input).right
+  let mapped := Functoriality.onFamily F x y (F ◦ x) (F ◦ y)
+    (id₂ _) (id₂ _) parameter raw
+  let decoded := (FamilySquare.compose (familyImage F x y equivalence input)
+    (FamilySquare.ofIdentification
+      (Family.Calculation.reverse (boundaryImage parameter mapped)))).adjust
+        (SCT.Ident.Inverses.Single.comp₂_unitR _) (SCT.Ident.Inverses.Single.comp₂_unitR _)
+  exact FamilySquare.compose decoded
+    (FamilySquare.retarget (Postcomposition.map F raw)
+      (restrict_triangle F x (id₂ _) parameter)
+      (restrict_triangle F y (id₂ _) parameter))
+
+section Points
+variable (x₀ y₀ : MAP One A) (given : Condition F)
+  (input₀ : Cone (endpointMap B) (pair (F ◦ x₀) (F ◦ y₀)) T)
+
+/-- Fixed-context native full faithfulness supplies the required equivalence. -/
+def ofFullyFaithful := image F x₀ y₀ (given x₀ y₀) input₀
+
+end Points
+namespace FamilyLift
+open SCT.Ident.Inverses
+open scoped SCT.Morphism.Family.Calculation
+variable (hom : IsEquiv (CompositionFunctoriality.map F x y)) (b : MorphismFamily (F ◦ x) (F ◦ y))
+
+/- Straighten the parameter leg of the lifted endpoint cone at the identity of P. -/
+local notation "shaped" => retarget_family b ((comp_unitR (F ◦ x)) ⁻¹) ((comp_unitR (F ◦ y)) ⁻¹)
+local notation "c" => boundary_cone (f := F ◦ x) (g := F ◦ y) (id₁ P) shaped
+local notation "t" => lifted F x y hom c
+local notation "δ" => parameterImage F x y hom c
+local notation "n" => fun (z : MAP P A) => comp_unitR z ∙ (z ◁ δ)
+
+def arrow : MorphismFamily x y := retarget_family (familyOfCone t) (n x) (n y)
+
+private def normal (z : MAP P A) {J : MAP P P} (delta : J =₁ id₁ P) :
+    (comp_unitR (F ◦ z) ∙ (((F ◦ z) ◁ delta) ∙ restrict_triangle F z (id₂ _) J)) =₂
+      (F ◁ (comp_unitR z ∙ (z ◁ delta))) :=
+  Single.comp₂_unitL _ ∙ (restrict_triangle_right_unit F z (F ◦ z) (id₂ _) J delta) ⁻¹
+
+def image : Postcomposition.map F (arrow F x y hom b) ≅ₘ b := by
+  let raw := mappedFamilyImage F x y hom c
+  let decoded := (FamilySquare.compose (FamilySquare.ofIdentification (boundaryImage (id₁ P) shaped)) raw).adjust
+    (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+  let restored := ((FamilySquare.retarget b ((comp_unitR _) ⁻¹) ((comp_unitR _) ⁻¹)).inverse).adjust
+    (inverse_inverse _) (inverse_inverse _)
+  let ready := (FamilySquare.compose restored decoded).adjust (normal F x δ) (normal F y δ)
+  let change := ((FamilySquare.retarget (familyOfCone t) (n x) (n y)).postcompose F).inverse
+  let square := (FamilySquare.compose ready change).adjust (Single.comp₂_inverseR _) (Single.comp₂_inverseR _)
+  exact family_comparison _ _ square.arrow
+    (Single.comp₂_unitL _ ∙ square.sourceSquare) (Single.comp₂_unitL _ ∙ square.targetSquare)
+
+end FamilyLift
+
+end SCT.FunctorialityUniversals.FullyFaithful.NativeLifts

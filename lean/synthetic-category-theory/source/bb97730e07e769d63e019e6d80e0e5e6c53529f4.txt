@@ -1,0 +1,147 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.HomAndSlices
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.Operations
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.TriangleCoherence
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS05_ProductsOfSquares.PairedCoordinates
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.FamilyCalculations.ParameterChanges
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.SquareCalculus
+
+/-! The tautological family reads both coordinates of the specified endpoint
+pullback matching. Slice and coslice families retain those chosen frames.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomAndSlices
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Ident.Coherence SCT.Ident.Triangle SCT.Ident.Triangle.Coherence SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Morphism.Family
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation SCT.Cone.Calculation
+variable {Γ : Context} {P C T : CAT Γ} {f g : MAP P C}
+
+namespace EndpointFiber
+def familyOfCone (s : Cone (endpointMap C) (pair f g) T) :
+    MorphismFamily (f ◦ s.right) (g ◦ s.right) where
+  arrow := s.left
+  source_frame := restrict_triangle pr₁ (pair f g) (pair_β₁ f g) s.right ∙
+    ((pr₁ ◁ s.match) ∙ (restrict_triangle pr₁ (endpointMap C) (pair_β₁ ev₀ ev₁) s.left) ⁻¹)
+  target_frame := restrict_triangle pr₂ (pair f g) (pair_β₂ f g) s.right ∙
+    ((pr₂ ◁ s.match) ∙ (restrict_triangle pr₂ (endpointMap C) (pair_β₂ ev₀ ev₁) s.left) ⁻¹)
+
+def family : MorphismFamily (f ◦ base (f := f) (g := g)) (g ◦ base (f := f) (g := g)) :=
+  familyOfCone (universal (f := f) (g := g))
+
+def recover {s t : Cone (endpointMap C) (pair f g) T}
+    (right : s.right =₁ t.right)
+    (square : FamilySquare (familyOfCone s) (familyOfCone t) (f ◁ right) (g ◁ right)) : s ≅ᶜ t :=
+  PairedCoordinates.reflect ev₀ ev₁ f g square.arrow right square.sourceSquare square.targetSquare
+
+def image {s t : Cone (endpointMap C) (pair f g) T} (given : s ≅ᶜ t) :
+    FamilySquare (familyOfCone s) (familyOfCone t) (f ◁ given.right) (g ◁ given.right) where
+  arrow := given.left
+  sourceSquare := (PairedCoordinates.firstImage ev₀ ev₁ f g given).compatible
+  targetSquare := (PairedCoordinates.secondImage ev₀ ev₁ f g given).compatible
+
+def restriction {S : CAT Γ} (s : Cone (endpointMap C) (pair f g) T) (r : MAP S T) :
+    familyOfCone (cone_restrict r s) ≅ₘ
+      retarget_family (restrict_family (familyOfCone s) r)
+        (comp_assoc r s.right f) (comp_assoc r s.right g) :=
+  family_comparison _ _ (id₂ _)
+    ((PairedCoordinates.firstRestriction ev₀ ev₁ f g s r) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))
+    ((PairedCoordinates.secondRestriction ev₀ ev₁ f g s r) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))
+
+def boundaryImage (r : MAP T P) (alpha : MorphismFamily (f ◦ r) (g ◦ r)) :
+    familyOfCone (boundary_cone r alpha) ≅ₘ alpha :=
+  family_comparison _ _ (id₂ _)
+    ((PairedCoordinates.assembleFirst ev₀ ev₁ f g alpha.arrow r alpha.source_frame alpha.target_frame) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))
+    ((PairedCoordinates.assembleSecond ev₀ ev₁ f g alpha.arrow r alpha.source_frame alpha.target_frame) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))
+
+def boundaryComparison (r : MAP T P) {alpha beta : MorphismFamily (f ◦ r) (g ◦ r)}
+    (given : alpha ≅ₘ beta) : boundary_cone r alpha ≅ᶜ boundary_cone r beta := by
+  let comparison : familyOfCone (boundary_cone r alpha) ≅ₘ familyOfCone (boundary_cone r beta) :=
+    calc
+      _ ≅ₘ alpha := boundaryImage r alpha
+      _ ≅ₘ beta := given
+      _ ≅ₘ _ := Family.Calculation.reverse (boundaryImage r beta)
+  apply recover (id₂ r)
+  exact {
+    arrow := comparison.identification
+    sourceSquare := comp₂_cong ((postWhisker_id₂ f r) ⁻¹) (id₂ _) ∙
+      ((Single.comp₂_unitL _) ⁻¹ ∙ FamilyComparison.source (given := comparison))
+    targetSquare := comp₂_cong ((postWhisker_id₂ g r) ⁻¹) (id₂ _) ∙
+      ((Single.comp₂_unitL _) ⁻¹ ∙ FamilyComparison.target (given := comparison)) }
+
+def representedImage (t : MAP T (category (f := f) (g := g))) (r : MAP T P)
+    (alpha : MorphismFamily (f ◦ r) (g ◦ r))
+    (given : cone_restrict t (universal (f := f) (g := g)) ≅ᶜ boundary_cone r alpha) :
+    FamilySquare (restrict_family (family (f := f) (g := g)) t) alpha
+      (SCT.Ident.Triangle.post_triangle f base t given.right)
+      (SCT.Ident.Triangle.post_triangle g base t given.right) :=
+  (FamilySquare.compose (FamilySquare.ofIdentification (boundaryImage r alpha))
+    (FamilySquare.compose (image given)
+      (FamilySquare.ofComparison (Family.Calculation.reverse (restriction _ t))))).adjust
+    (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+
+/-- Recover the complete represented cone from the two framed endpoint equations. -/
+def representedComparison (t : MAP T (category (f := f) (g := g))) (r : MAP T P)
+    (alpha : MorphismFamily (f ◦ r) (g ◦ r)) (delta : (base ◦ t) =₁ r)
+    (square : FamilySquare (restrict_family (family (f := f) (g := g)) t) alpha
+      (SCT.Ident.Triangle.post_triangle f base t delta)
+      (SCT.Ident.Triangle.post_triangle g base t delta)) :
+    cone_restrict t (universal (f := f) (g := g)) ≅ᶜ boundary_cone r alpha := by
+  let unframed := (FamilySquare.compose square
+    (FamilySquare.retarget (restrict_family (family (f := f) (g := g)) t)
+      (comp_assoc t base f) (comp_assoc t base g)).inverse).adjust
+        (comp_inv_right _ _) (comp_inv_right _ _)
+  let decoded := (FamilySquare.compose unframed
+    (FamilySquare.ofIdentification (restriction (universal (f := f) (g := g)) t))).adjust
+      (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+  exact recover delta ((FamilySquare.compose
+    (FamilySquare.ofIdentification (Family.Calculation.reverse (boundaryImage r alpha))) decoded).adjust
+      (Single.comp₂_unitL _) (Single.comp₂_unitL _))
+end EndpointFiber
+
+def sliceFamily (x : MAP One C) : MorphismFamily (slice_projection x) (const x) :=
+  retarget_family (EndpointFiber.family (f := id₁ C) (g := const x))
+    (comp_unitL (slice_projection x)) (const_pre x (slice_projection x))
+
+def cosliceFamily (x : MAP One C) : MorphismFamily (const x) (coslice_projection x) :=
+  retarget_family (EndpointFiber.family (f := const x) (g := id₁ C))
+    (const_pre x (coslice_projection x)) (comp_unitL (coslice_projection x))
+
+def sliceRepresentedImage (x : MAP One C) (t : MAP T (Slice C x)) (r : MAP T C)
+    (alpha : MorphismFamily (id₁ C ◦ r) (const x ◦ r))
+    (given : cone_restrict t (EndpointFiber.universal (f := id₁ C) (g := const x)) ≅ᶜ
+      EndpointFiber.boundary_cone r alpha) :
+    retarget_family (restrict_family (sliceFamily x) t) given.right (const_pre x t) ≅ₘ
+      retarget_family alpha (comp_unitL r) (const_pre x r) := by
+  let first := FamilySquare.compose
+    (FamilySquare.retarget (restrict_family (sliceFamily x) t) given.right (const_pre x t))
+    (FamilySquare.restrict (FamilySquare.retarget (EndpointFiber.family (f := id₁ C) (g := const x))
+      (comp_unitL (slice_projection x)) (const_pre x (slice_projection x))) t)
+  let last := FamilySquare.compose (FamilySquare.retarget alpha (comp_unitL r) (const_pre x r))
+    (EndpointFiber.representedImage t r alpha given)
+  exact Family.Calculation.followedBy (Family.Calculation.reverse first.comparison)
+    ((last.adjust (post_triangle_id (slice_projection x) t given.right)
+      (const_pre_change x (slice_projection x) t r given.right)).comparison)
+
+def cosliceRepresentedImage (x : MAP One C) (t : MAP T (Coslice C x)) (r : MAP T C)
+    (alpha : MorphismFamily (const x ◦ r) (id₁ C ◦ r))
+    (given : cone_restrict t (EndpointFiber.universal (f := const x) (g := id₁ C)) ≅ᶜ
+      EndpointFiber.boundary_cone r alpha) :
+    retarget_family (restrict_family (cosliceFamily x) t) (const_pre x t) given.right ≅ₘ
+      retarget_family alpha (const_pre x r) (comp_unitL r) := by
+  let first := FamilySquare.compose
+    (FamilySquare.retarget (restrict_family (cosliceFamily x) t) (const_pre x t) given.right)
+    (FamilySquare.restrict (FamilySquare.retarget (EndpointFiber.family (f := const x) (g := id₁ C))
+      (const_pre x (coslice_projection x)) (comp_unitL (coslice_projection x))) t)
+  let last := FamilySquare.compose (FamilySquare.retarget alpha (const_pre x r) (comp_unitL r))
+    (EndpointFiber.representedImage t r alpha given)
+  exact Family.Calculation.followedBy (Family.Calculation.reverse first.comparison)
+    ((last.adjust (const_pre_change x (coslice_projection x) t r given.right)
+      (post_triangle_id (coslice_projection x) t given.right)).comparison)
+end SCT.Morphism.HomAndSlices

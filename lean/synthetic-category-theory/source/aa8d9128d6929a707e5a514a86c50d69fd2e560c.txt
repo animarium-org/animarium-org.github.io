@@ -1,0 +1,161 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS05_InvertibleHorns.InvertibleHornPresentations
+
+/-! Compare presentations with the same invertible first edge and displayed
+long edge. The comparison is chosen from these two faces, rather than from a
+separately selected second-edge comparison.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.InvertibleHorn
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Triangle SCT.Triangle.Segal
+open SCT.Morphism.Family.Operations
+open SCT.Triangle.Unit SCT.PointEvaluation SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P C : CAT Γ} {x y z : MAP P C}
+
+private def frameImage {A D : CAT Γ} (f : MAP A D) {s t u : MAP P A} {v : MAP P D}
+    (delta : s =₁ t) (a : s =₁ u) (b : t =₁ u) (frame : f ◦ u =₁ v)
+    {before : f ◦ s =₁ v} {after : f ◦ t =₁ v}
+    (first : (frame ∙ (f ◁ a)) =₂ before) (last : (frame ∙ (f ◁ b)) =₂ after)
+    (image : (b ∙ delta) =₂ a) : (after ∙ (f ◁ delta)) =₂ before := by
+  calc
+    _ =₂ (frame ∙ (f ◁ b)) ∙ (f ◁ delta) := by exact comp₂_cong (last ⁻¹) (id₂ _)
+    _ =₂ frame ∙ (f ◁ (b ∙ delta)) := by
+      exact comp₂_cong (id₂ _) ((postWhisker_comp₂ f _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ frame ∙ (f ◁ a) := by exact comp₂_cong (id₂ _) (postWhisker f ◁ image)
+    _ =₂ _ := by exact first
+
+namespace Left
+variable {first : MorphismFamily x y} {second second' : MorphismFamily y z} {result : MorphismFamily x z}
+  (given : TrianglePresentation first second result) (other : TrianglePresentation first second' result)
+  (segal : IsEquiv (short_edges C)) (arrowSegal : IsEquiv (short_edges (Ar C)))
+  (squares : SCT.Square.Gluing.SquareCondition C) (inverses : InverseData first)
+
+def commonBoundary : cone first.arrow (shortCone given) ≅ᶜ cone first.arrow (shortCone other) :=
+  cone_compose (cone_inverse (presentedImage other)) (presentedImage given)
+
+def compareMap : given.triangle.map =₁ other.triangle.map :=
+  triangleIdentification first.arrow (commonBoundary given other) segal arrowSegal squares (nativeInverses first inverses)
+
+local notation "delta" => compareMap given other segal arrowSegal squares inverses
+local notation "recovered" => shortComparison first.arrow (commonBoundary given other) segal arrowSegal squares (nativeInverses first inverses)
+
+def longAgreement : (other.long.identification ∙ (edge₁ ◁ delta)) =₂ given.long.identification := by
+  calc
+    _ =₂ other.long.identification ∙ (other.long.identification ⁻¹ ∙ given.long.identification) := by
+      exact comp₂_cong (id₂ _) (longImage first.arrow (commonBoundary given other) segal arrowSegal squares _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+def firstAgreement : (other.boundary.cone.left ∙ (edge₂ ◁ delta)) =₂ given.boundary.cone.left := by
+  have parameter : (recovered).left =₂ id₂ (id₁ P) :=
+    Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _) ∙
+      parameterImage first.arrow (commonBoundary given other) segal arrowSegal squares _
+  have square := (SCT.Cone.Pasting.adjust recovered (id₂ _) delta parameter (id₂ _)).compatible
+  apply cancel_right (shortCone given).match
+  have cancelBefore : (given.boundary.cone.left ∙ (shortCone given).match) =₂ comp_unitR first.arrow :=
+    comp_inv_left _ _
+  apply (fun normalization => cancelBefore ⁻¹ ∙ normalization)
+  calc
+    _ =₂ other.boundary.cone.left ∙ ((edge₂ ◁ delta) ∙ (shortCone given).match) := by exact comp₂_assoc _ _ _
+    _ =₂ other.boundary.cone.left ∙ ((shortCone other).match ∙ (first.arrow ◁ id₂ (id₁ P))) := by
+      exact comp₂_cong (id₂ _) (square ⁻¹)
+    _ =₂ other.boundary.cone.left ∙ (shortCone other).match := by
+      exact comp₂_cong (id₂ _) (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+    _ =₂ comp_unitR first.arrow := by exact comp_inv_left _ _
+
+def comparison : FramedTriangle.Comparison given.triangle other.triangle where
+  identification := delta
+  first := frameImage ev₀ (edge₂ ◁ delta) _ _ first.source_frame given.boundary.first other.boundary.first
+    (firstAgreement given other segal arrowSegal squares inverses)
+  middle := frameImage ev₁ (edge₂ ◁ delta) _ _ first.target_frame given.boundary.middle other.boundary.middle
+    (firstAgreement given other segal arrowSegal squares inverses)
+  last := by
+    have longFrame := frameImage ev₁ (edge₁ ◁ delta) _ _ result.target_frame
+      (FamilyComparison.target (given := given.long)) (FamilyComparison.target (given := other.long))
+      (longAgreement given other segal arrowSegal squares inverses)
+    have corner := FramedTriangle.cornerFrame
+      (cone_action_One (Corner.evaluate triangle_target) delta) longFrame
+    calc
+      _ =₂ ((other.triangle.long.target_frame ∙
+          (cone_restrict other.triangle.map (Corner.evaluate triangle_target)).match) ∙ (ev₁ ◁ (edge₀ ◁ delta))) := by
+        exact comp₂_cong ((inv_comp_right _ _) ⁻¹) (id₂ _)
+      _ =₂ given.triangle.long.target_frame ∙
+          (cone_restrict given.triangle.map (Corner.evaluate triangle_target)).match := by exact corner
+      _ =₂ _ := by exact inv_comp_right _ _
+end Left
+namespace Right
+variable {first first' : MorphismFamily x y} {second : MorphismFamily y z} {result : MorphismFamily x z}
+  (given : TrianglePresentation first second result) (other : TrianglePresentation first' second result)
+  (segal : IsEquiv (short_edges C)) (arrowSegal : IsEquiv (short_edges (Ar C)))
+  (squares : SCT.Square.Gluing.SquareCondition C) (inverses : InverseData second)
+
+def commonBoundary : cone second.arrow (shortCone given) ≅ᶜ cone second.arrow (shortCone other) :=
+  cone_compose (cone_inverse (presentedImage other)) (presentedImage given)
+
+def compareMap : given.triangle.map =₁ other.triangle.map :=
+  triangleIdentification second.arrow (commonBoundary given other) segal arrowSegal squares (nativeInverses second inverses)
+
+local notation "delta" => compareMap given other segal arrowSegal squares inverses
+local notation "recovered" => shortComparison second.arrow (commonBoundary given other) segal arrowSegal squares (nativeInverses second inverses)
+
+def longAgreement : (other.long.identification ∙ (edge₁ ◁ delta)) =₂ given.long.identification := by
+  calc
+    _ =₂ other.long.identification ∙ (other.long.identification ⁻¹ ∙ given.long.identification) := by
+      exact comp₂_cong (id₂ _) (longImage second.arrow (commonBoundary given other) segal arrowSegal squares _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+def secondAgreement : (other.boundary.cone.right ∙ (edge₀ ◁ delta)) =₂ given.boundary.cone.right := by
+  have parameter : (recovered).left =₂ id₂ (id₁ P) :=
+    Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _) ∙
+      parameterImage second.arrow (commonBoundary given other) segal arrowSegal squares _
+  have square := (SCT.Cone.Pasting.adjust recovered (id₂ _) delta parameter (id₂ _)).compatible
+  apply cancel_right (shortCone given).match
+  have cancelBefore : (given.boundary.cone.right ∙ (shortCone given).match) =₂ comp_unitR second.arrow :=
+    comp_inv_left _ _
+  apply (fun normalization => cancelBefore ⁻¹ ∙ normalization)
+  calc
+    _ =₂ other.boundary.cone.right ∙ ((edge₀ ◁ delta) ∙ (shortCone given).match) := by exact comp₂_assoc _ _ _
+    _ =₂ other.boundary.cone.right ∙ ((shortCone other).match ∙ (second.arrow ◁ id₂ (id₁ P))) := by
+      exact comp₂_cong (id₂ _) (square ⁻¹)
+    _ =₂ other.boundary.cone.right ∙ (shortCone other).match := by
+      exact comp₂_cong (id₂ _) (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+    _ =₂ comp_unitR second.arrow := by exact comp_inv_left _ _
+
+private def middleFrame (t : TrianglePresentation first second result) :
+    ((second.source_frame ∙ (ev₀ ◁ t.boundary.cone.right)) ∙
+      (cone_restrict t.triangle.map (triangle_cone C)).match) =₂ t.triangle.middle :=
+  t.boundary.middle ∙ cornerFrames first.target_frame second.source_frame
+    t.boundary.cone.left t.boundary.cone.right t.boundary.cone.compatible
+
+def comparison : FramedTriangle.Comparison given.triangle other.triangle where
+  identification := delta
+  first := by
+    have longFrame := frameImage ev₀ (edge₁ ◁ delta) _ _ result.source_frame
+      (FamilyComparison.source (given := given.long)) (FamilyComparison.source (given := other.long))
+      (longAgreement given other segal arrowSegal squares inverses)
+    have corner := FramedTriangle.cornerFrame
+      (SCT.Cone.Transport.cone_swap_identification (cone_action_One (Corner.evaluate triangle_source) delta)) longFrame
+    calc
+      _ =₂ ((other.triangle.long.source_frame ∙
+          (cone_restrict other.triangle.map (Corner.evaluate triangle_source)).match ⁻¹) ∙ (ev₀ ◁ (edge₂ ◁ delta))) := by
+        exact comp₂_cong ((comp_inv_right _ _) ⁻¹) (id₂ _)
+      _ =₂ given.triangle.long.source_frame ∙
+          (cone_restrict given.triangle.map (Corner.evaluate triangle_source)).match ⁻¹ := by exact corner
+      _ =₂ _ := by exact comp_inv_right _ _
+  middle := by
+    have fixedFrame := frameImage ev₀ (edge₀ ◁ delta) _ _ second.source_frame (id₂ _) (id₂ _)
+      (secondAgreement given other segal arrowSegal squares inverses)
+    have corner := FramedTriangle.cornerFrame (cone_action_One (triangle_cone C) delta) fixedFrame
+    calc
+      _ =₂ (((second.source_frame ∙ (ev₀ ◁ other.boundary.cone.right)) ∙
+          (cone_restrict other.triangle.map (triangle_cone C)).match) ∙ (ev₁ ◁ (edge₂ ◁ delta))) := by
+        exact comp₂_cong ((middleFrame other) ⁻¹) (id₂ _)
+      _ =₂ (second.source_frame ∙ (ev₀ ◁ given.boundary.cone.right)) ∙
+          (cone_restrict given.triangle.map (triangle_cone C)).match := by exact corner
+      _ =₂ _ := by exact middleFrame given
+  last := frameImage ev₁ (edge₀ ◁ delta) _ _ second.target_frame given.boundary.last other.boundary.last
+    (secondAgreement given other segal arrowSegal squares inverses)
+end Right
+end SCT.Isomorphism.InvertibleHorn

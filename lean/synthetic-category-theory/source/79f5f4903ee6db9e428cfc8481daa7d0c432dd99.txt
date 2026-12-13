@@ -1,0 +1,96 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS01_UniqueArrowLifts.Functoriality
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS04_ConservativeFibrations.ConservativeFibrations
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS04_ConservativeFibrations.FibrationRelativeFunctors
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS02_Recovery.ContextualFiberTotal
+
+/-! A left or right fibration with contractible contextual fibers is an
+equivalence, `prop:Left_Fibration_With_Contractible_Fibers_Is_Equivalence`.
+Totalize the contraction in the context of the universal base object. The
+functoriality principle extends the resulting adjoint section over the core.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.UniversalFamilies
+open SCT SCT.Operations SCT.Equivalence SCT.Fibration SCT.Adjunction SCT.Isomorphism
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Over SCT.Over.Factorization SCT.Ident.Coherence SCT.Terminal SCT.Terminal.Constructions
+open SCT.Triangle SCT.Square.Gluing SCT.Contexts SCT.Contexts.Recovery
+open SCT.Cone SCT.Pullback
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+section ContextualFiber
+variable {Γ : Context} {A : AN Γ} {W : Contexts.Core Γ (extend Γ A)}
+  (P : Products.Data W) (PU : Products.Universal W P)
+  (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+  (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+  {E B : CAT Γ} (p : MAP E B) (y : MAP A.category B)
+local notation "K" => Pullback (W.map p) (W.map y ◦ generic S e)
+local notation "q" => (pullback₁ : MAP (Pullback y p) A.category)
+
+/-- The contraction is on the actual fiber of the weakened map over the
+generic point. Only the total-recovery clause at this projection is used. -/
+def projectionOfContractibleFiber (recovery : IsEquiv (Recovery.total S e q))
+    (contractible : IsContractible K) : IsEquiv q := by
+  let comparison := ContextualFiber.Total.equivalence P PU S U O e p y recovery
+  have projected : IsEquiv (projection S e K) :=
+    equiv_compose _ _ (Sums.Action.mapIsEquiv P S U _ contractible) e.isEquiv
+  exact equiv_cancel_right comparison.functor_over_base.functor q comparison.isEquiv
+    (equiv_transport (comparison.functor_over_base.cell ⁻¹) projected)
+end ContextualFiber
+
+variable {Γ : Context} {E B : CAT Γ} {p : MAP E B}
+  (rezk : RezkCondition B) (segal : IsEquiv (short_edges B))
+  (arrowSegal : IsEquiv (short_edges (Ar B))) (squares : SquareCondition B)
+
+/-- Reflect the specified unit of a right adjoint section. The identified
+unit and counit give the two inverse laws. -/
+def equivalenceOfRightSection (reflects : Conservativity.ReflectsConstants p)
+    (s : TerminalSection p) : IsEquiv p := by
+  let eta := s.adjunction.unit
+  let projected := RightAdjointSection.projectedUnitInverse rezk segal arrowSegal squares s.adjointSection
+  let constant := reflects eta.arrow
+    (comp_over (Realization.isoComparison B rezk) projected.lift)
+  have image : (identity_family (factor constant)).arrow =₁ eta.arrow :=
+    triangle constant ∙ (InverseTriangle.constantComparison (factor constant)) ⁻¹
+  exact ⟨s.sectionOver.functor,
+    Isomorphism.Recovery.FromConstant.identification eta (factor constant) image,
+    s.sectionOver.cell ⁻¹⟩
+
+variable (principle : Principle Γ)
+local notation "q₀" => coreProjection p
+
+def leftOfCoreProjection (left : IsLeftFibration p) (contractibleFamily : IsEquiv q₀) :
+    IsEquiv p := by
+  let localSection := TerminalSection.ofEquivalence contractibleFamily
+  let globalSection := (principle.terminal p (leftCocartesian p left) localSection).extended
+  exact equivalenceOfRightSection rezk segal arrowSegal squares
+    (Conservativity.ofLeftFibration p left) globalSection
+
+def rightOfCoreProjection (right : IsRightFibration p) (contractibleFamily : IsEquiv q₀) :
+    IsEquiv p := by
+  let localSection := InitialSection.ofEquivalence contractibleFamily
+  let globalSection := (principle.initial p (rightCartesian p right) localSection).extended
+  exact ConservativeAdjointSection.isEquiv (p := p) rezk segal arrowSegal squares
+    (Conservativity.ofRightFibration p right) globalSection.adjointSection
+
+section UniversalObject
+abbrev coreAnima (B : CAT Γ) : AN Γ := ⟨MappingAnima.Core.Core B, MappingAnima.Core.core_isAn B⟩
+local notation "i" => MappingAnima.Core.coreInclusion B
+variable {W : Contexts.Core Γ (extend Γ (coreAnima B))}
+  (P : Products.Data W) (PU : Products.Universal W P)
+  (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+  (e : Equiv (S.total (One : CAT (extend Γ (coreAnima B)))) (MappingAnima.Core.Core B))
+  (recovery : IsEquiv (Contexts.Recovery.total S e (coreProjection p)))
+  (fibers : IsContractible (Pullback (W.map p) (W.map (MappingAnima.Core.coreInclusion B) ◦ generic S e)))
+
+def leftOfContractibleFibers (left : IsLeftFibration p) : IsEquiv p :=
+  leftOfCoreProjection rezk segal arrowSegal squares principle left
+    (projectionOfContractibleFiber P PU S U O e p i recovery fibers)
+
+def rightOfContractibleFibers (right : IsRightFibration p) : IsEquiv p :=
+  rightOfCoreProjection rezk segal arrowSegal squares principle right
+    (projectionOfContractibleFiber P PU S U O e p i recovery fibers)
+
+end UniversalObject
+end SCT.FunctorialityUniversals.UniversalFamilies

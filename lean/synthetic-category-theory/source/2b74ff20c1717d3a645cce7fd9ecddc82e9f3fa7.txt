@@ -1,0 +1,124 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.ProjectedFiberOperations
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.RightFibers.ProjectedRightFibers
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.OverBaseSquareOperations.SquareTransport
+
+/-! # The pasted square on right fibers
+
+The pasted square cone `rightTarget` respects identifications of fiber cones and
+changes of the base matching. A fiber of a fiber is the fiber over the composite,
+by associativity of pasting squares, and changing the point along an
+identification commutes with the construction.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Projected
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Over.Square SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context}
+
+namespace Fibers
+variable {A B Z Q X P : CAT Γ} {F : MAP A Z} {G : MAP B Z}
+  (c : Cone F G Q) (x : MAP X B) (s : Cone c.right x P)
+
+private def targetMatching : (fiber c x s).match =₂
+    (RightFibers.rightTarget c.left G c.right F c.match x s).match := by
+  apply cancel_left (comp_assoc s.right x G)
+  calc
+    _ =₂ (expanded c x s).match := by exact (expandedFiberMatching c x s) ⁻¹
+    _ =₂ (G ◁ s.match) ∙ (cone_restrict s.left c).match := by exact expandedMatching c x s
+    _ =₂ _ := by exact (comp_inv_left _ _) ⁻¹
+
+/-- Changing the matching of the base cone gives an identified fiber. -/
+def retargetMatching (matching : (F ◦ c.left) =₁ (G ◦ c.right))
+    (given : c.match =₂ matching) :
+    fiber c x s ≅ᶜ fiber (cone_retarget_match c matching) x s := by
+  apply cone_retarget_match_identification
+  apply cancel_left (comp_assoc s.right x G)
+  calc
+    _ =₂ (G ◁ s.match) ∙ (cone_restrict s.left c).match := by
+      exact expandedMatching c x s ∙ (expandedFiberMatching c x s) ⁻¹
+    _ =₂ (G ◁ s.match) ∙ (cone_restrict s.left (cone_retarget_match c matching)).match := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (comp₂_cong (preWhisker s.left ◁ given) (id₂ _)))
+    _ =₂ _ := by
+      exact expandedFiberMatching (cone_retarget_match c matching) x s ∙
+        (expandedMatching (cone_retarget_match c matching) x s) ⁻¹
+end Fibers
+
+namespace RightFibers
+variable {B E B' E' P R X K : CAT Γ}
+  (G : MAP B E) (g : MAP B' E') (q : MAP B B') (pi : MAP E E')
+  (gamma : (pi ◦ G) =₁ (g ◦ q)) (point : MAP P B')
+
+/-- Identified fiber cones have identified pasted squares. -/
+def compare {c d : Cone q point R} (given : c ≅ᶜ d) :
+    rightTarget G g q pi gamma point c ≅ᶜ rightTarget G g q pi gamma point d := by
+  let outer : Cone pi g B := ⟨G, q, gamma⟩
+  calc
+    _ ≅ᶜ Fibers.fiber outer point c := by exact cone_inverse (Fibers.asRightTarget _ _ _)
+    _ ≅ᶜ Fibers.fiber outer point d := by exact Fibers.compare _ _ given
+    _ ≅ᶜ _ := by exact Fibers.asRightTarget _ _ _
+
+/-- A fiber of a pasted square cone is the pasted square cone of the iterated fiber. -/
+def iterate (c : Cone q point R) (x : MAP X P) (s : Cone c.right x K) :
+    cone_change_right (comp_assoc x point g)
+      (Fibers.fiber (rightTarget G g q pi gamma point c) x s) ≅ᶜ
+      rightTarget G g q pi gamma (point ◦ x) (Fibers.fiber c x s) := by
+  let outer := Square.square G g gamma
+  let middle := Square.square c.left point c.match
+  let inner := Square.square s.left x s.match
+  let source := Fibers.fiber (rightTarget G g q pi gamma point c) x s
+  let target := rightTarget G g q pi gamma (point ◦ x) (Fibers.fiber c x s)
+  let a := comp_assoc s.left c.left G
+  have targetImage : target.match =₂ (comp_square outer (comp_square middle inner)).cell := by
+    exact comp₂_cong (id₂ _) (comp₂_cong
+      (postWhisker g ◁ Fibers.targetMatching c x s) (id₂ _))
+  refine ⟨a, id₂ s.right, ?_⟩
+  apply (fun calculation => (Single.comp₂_unitL _ ∙
+    comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) ⁻¹ ∙ calculation)
+  calc
+    _ =₂ (comp_square outer (comp_square middle inner)).cell ∙ (pi ◁ a) := by
+      exact comp₂_cong targetImage (id₂ _)
+    _ =₂ (comp_assoc x point g ▷ s.right) ∙ (comp_square (comp_square outer middle) inner).cell := by
+      exact (comp_square_assoc outer middle inner).compatibility ⁻¹
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _)
+        ((Fibers.targetMatching (rightTarget G g q pi gamma point c) x s) ⁻¹)
+end RightFibers
+end SCT.Cone.Projected
+
+/-! ## Changing the point
+
+Changing the point of the fiber along an identification commutes with the
+pasted square. -/
+namespace SCT.Cone.Projected.RightFibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Over.Square SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {B E B' E' P R : CAT Γ}
+  (G : MAP B E) (g : MAP B' E') (q : MAP B B') (pi : MAP E E')
+  (gamma : (pi ◦ G) =₁ (g ◦ q)) {point other : MAP P B'}
+  (change : point =₁ other) (fiber : Cone q point R)
+
+/-- Changing the point along an identification. -/
+def changeRight :
+    cone_change_right (g ◁ change) (rightTarget G g q pi gamma point fiber) ≅ᶜ
+      rightTarget G g q pi gamma other (cone_change_right change fiber) := by
+  let input : SquareEquality (Square.square fiber.left point fiber.match)
+      (Square.square fiber.left other (cone_change_right change fiber).match) :=
+    { source_identification := id₂ fiber.left
+      target_identification := change
+      compatibility := (Single.comp₂_unitR _ ∙
+        comp₂_cong (id₂ _) (postWhisker_id₂ q fiber.left)) ⁻¹ }
+  let output := comp_square_congR (Square.square G g gamma) input
+  let normalized := SCT.Over.Square.Transport.adjust output (id₂ (G ◦ fiber.left)) (g ◁ change)
+    (postWhisker_id₂ G fiber.left) (id₂ _)
+  exact
+    { left := id₂ _
+      right := id₂ _
+      compatible := (Single.comp₂_unitL _ ∙
+        comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) ⁻¹ ∙ normalized.compatibility ⁻¹ }
+
+end SCT.Cone.Projected.RightFibers

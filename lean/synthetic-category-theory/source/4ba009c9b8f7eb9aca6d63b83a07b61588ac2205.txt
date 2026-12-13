@@ -1,0 +1,75 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.ConeFibers.ConeRightFibers
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeCartesian.BaseChangeCartesian
+
+/-! A fiber of the comparison target X ×_V W over A. The map X → V
+lies over F : A → B, and W → V lies over B. At z : P → A its fiber
+is the pullback of X_z → V_(Fz) ← W_(Fz). Each fiber may be presented
+by any specified universal cone.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.ComparisonTargetPullback
+open SCT SCT.Operations SCT.Over SCT.Over.BaseChange SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P A B : CAT Γ} {F : MAP A B} {X : CategoryOverBase A}
+  {V W : CategoryOverBase B} (m : FunctorOverMap F X V) (q : FunctorOverBase W V)
+  {z : MAP P A} (Xz : Presentation z X) (Vz : Presentation (F ◦ z) V) (Wz : Presentation (F ◦ z) W)
+
+/-- The fiberwise map of m is determined by its actual triangle over F. -/
+def mapCone : Cone V.map (F ◦ z) Xz.category where
+  left := m.functor ◦ Xz.cone.left
+  right := Xz.cone.right
+  «match» := by
+    calc
+      _ =₁ (V.map ◦ m.functor) ◦ Xz.cone.left := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (F ◦ X.map) ◦ Xz.cone.left := by exact m.cell ▷ _
+      _ =₁ F ◦ (X.map ◦ Xz.cone.left) := by exact comp_assoc _ _ _
+      _ =₁ F ◦ (z ◦ Xz.cone.right) := by exact F ◁ Xz.cone.match
+      _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+def fiberMap : MAP Xz.category Vz.category :=
+  UniversalCone.factor (e := Vz.universal) (mapCone m Xz)
+
+def fiberMapImage : cone_restrict (fiberMap m Xz Vz) Vz.cone ≅ᶜ mapCone m Xz :=
+  UniversalCone.β (e := Vz.universal) (mapCone m Xz)
+
+def target : CategoryOverBase A :=
+  ⟨Pullback m.functor q.functor, X.map ◦ pullback₁⟩
+
+variable (Tz : Presentation z (target m q))
+local notation "ambient" => cone_swap (pullback_cone m.functor q.functor)
+
+/-- First impose z on the X-coordinate of the ambient pullback. -/
+def intermediate : Cone q.functor (m.functor ◦ Xz.cone.left) Tz.category :=
+  RightFibers.cone ambient X.map z Xz.cone Xz.universal Tz.cone
+
+def intermediateUniversal : IsPullback (intermediate m q Xz Tz) :=
+  RightFibers.universal ambient X.map z Xz.cone Xz.universal Tz.cone
+    (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)) Tz.universal
+
+def intermediateImage :
+    cone_restrict (intermediate m q Xz Tz).right Xz.cone ≅ᶜ Composite.cone (Cone.right ambient) X.map Tz.cone :=
+  RightFibers.rightImage ambient X.map z Xz.cone Xz.universal Tz.cone
+
+local notation "cart" => Cartesian.square Wz Vz q
+local notation "cartUniversal" => Cartesian.squareUniversal Wz Vz q
+local notation "rectangle" => cone_swap (cone_change_right ((ConeIdentification₁.left (fiberMapImage m Xz Vz)) ⁻¹)
+  (intermediate m q Xz Tz))
+
+/-- The second insertion imposes Fz on the W-coordinate. -/
+def cone : Cone (fiberMap m Xz Vz) (Cartesian.map Wz Vz q).functor Tz.category :=
+  Insertion.cone (fiberMap m Xz Vz) Vz.cone.left (cone_swap cart)
+    (SwappedCone.isPullback (e := cartUniversal)) rectangle
+
+def universal : IsPullback (cone m q Xz Vz Wz Tz) :=
+  Insertion.isPullback (fiberMap m Xz Vz) Vz.cone.left (cone_swap cart)
+    (SwappedCone.isPullback (e := cartUniversal)) rectangle
+    (SwappedCone.isPullback (e := RightArrowChange.isPullback
+      (δ := (fiberMapImage m Xz Vz).left ⁻¹) (e := intermediateUniversal m q Xz Tz)))
+
+def image : cone_restrict (cone m q Xz Vz Wz Tz).right (cone_swap cart) ≅ᶜ
+    Composite.cone (fiberMap m Xz Vz) Vz.cone.left rectangle :=
+  Insertion.middleImage _ _ _ _ _
+end SCT.Fibration.Pointwise.ComparisonTargetPullback

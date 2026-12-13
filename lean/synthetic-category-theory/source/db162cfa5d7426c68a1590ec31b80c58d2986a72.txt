@@ -1,0 +1,82 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS01_Isomorphisms.InverseTrianglePresentations
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.Factorizations
+
+/-! Assemble framed inverse triangles into the two defining pullbacks of Iso.
+The two inverse arrows may be independent, as in the definition of Iso.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.TriangleLift
+open SCT SCT.Operations SCT.Cone SCT.Pullback SCT.Morphism SCT.Triangle SCT.Triangle.Segal
+open SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P C : CAT Γ} {x y : MAP P C}
+variable {arrow : MorphismFamily x y} {leftInverse rightInverse : MorphismFamily y x}
+variable (source : TrianglePresentation arrow leftInverse (identity_family x))
+  (target : TrianglePresentation rightInverse arrow (identity_family y))
+
+/-- The common edge is the specified arrow, with its two presentation images. -/
+def common : Cone (edge₀ (C := C)) edge₂ P where
+  left := target.triangle.map
+  right := source.triangle.map
+  «match» := source.edges.firstEdge ⁻¹ ∙ target.edges.secondEdge
+
+def paired : MAP P (PairedTriangles C) := pullback_factor (common source target)
+
+def pairedImage : ConeIdentification₁
+    (cone_restrict (paired source target) (pullback_cone edge₀ edge₂)) (common source target) :=
+  pullback_factor_β _
+
+private def longImage {vertex : MAP P C} (leg : MAP (PairedTriangles C) (Triangles C))
+    (diagram : MAP P (Triangles C)) (image : (leg ◦ paired source target) =₁ diagram)
+    (long : (edge₁ ◦ diagram) =₁ (identity_family vertex).arrow) :
+    ((edge₁ ◦ leg) ◦ paired source target) =₁ (identityArrow ◦ vertex) := by
+  calc
+    _ =₁ edge₁ ◦ (leg ◦ paired source target) := by exact comp_assoc _ _ _
+    _ =₁ edge₁ ◦ diagram := by exact edge₁ ◁ image
+    _ =₁ (identity_family vertex).arrow := by exact long
+    _ =₁ _ := by exact (InverseTriangle.constantComparison vertex) ⁻¹
+
+private def identityPair : (identityEdges C ◦ pair x y) =₁
+    pair (identityArrow ◦ y) (identityArrow ◦ x) := by
+  calc
+    _ =₁ pair ((identityArrow ◦ pr₂) ◦ pair x y) ((identityArrow ◦ pr₁) ◦ pair x y) := by
+      exact pair_pre _ _ _
+    _ =₁ _ := by
+      exact pair_eq ((identityArrow ◁ pair_β₂ x y) ∙ comp_assoc _ _ _)
+        ((identityArrow ◁ pair_β₁ x y) ∙ comp_assoc _ _ _)
+
+def cone : Cone (longEdges C) (identityEdges C) P where
+  left := paired source target
+  right := pair x y
+  «match» := by
+    calc
+      _ =₁ pair ((edge₁ ◦ pullback₁) ◦ paired source target)
+          ((edge₁ ◦ pullback₂) ◦ paired source target) := by exact pair_pre _ _ _
+      _ =₁ pair (identityArrow ◦ y) (identityArrow ◦ x) := by
+        exact pair_eq
+          (longImage source target _ _ (pairedImage source target).left target.edges.longEdge)
+          (longImage source target _ _ (pairedImage source target).right source.edges.longEdge)
+      _ =₁ _ := by exact (identityPair (x := x) (y := y)) ⁻¹
+
+def map : MAP P (Iso C) := pullback_factor (cone source target)
+
+def image : ConeIdentification₁
+    (cone_restrict (map source target) (pullback_cone _ _)) (cone source target) :=
+  pullback_factor_β _
+
+def arrowImage : (projection ◦ map source target) =₁ arrow.arrow := by
+  calc
+    _ =₁ edge₀ ◦ ((pullback₁ ◦ triangles) ◦ map source target) := by exact comp_assoc _ _ _
+    _ =₁ edge₀ ◦ (pullback₁ ◦ (triangles ◦ map source target)) := by
+      exact edge₀ ◁ comp_assoc _ _ _
+    _ =₁ edge₀ ◦ (pullback₁ ◦ paired source target) := by
+      exact edge₀ ◁ (pullback₁ ◁ (image source target).left)
+    _ =₁ edge₀ ◦ target.triangle.map := by exact edge₀ ◁ (pairedImage source target).left
+    _ =₁ _ := by exact target.edges.secondEdge
+
+def lift : SCT.Over.Factorization.Factorization projection arrow.arrow :=
+  ⟨map source target, arrowImage source target⟩
+end SCT.Isomorphism.TriangleLift

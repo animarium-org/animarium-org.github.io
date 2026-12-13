@@ -1,0 +1,92 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.NormalizedCosliceArrow
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.ReindexingPrecomposition
+import SCT.Theory.CategoryStructure
+
+/-! The actual square of coslices of lemma:pointwise_characterization_f-cocart_morphisms.
+Its vertical functors apply F to the represented arrow and reindex its variable
+target along F. The comparison over A carries the full pasted square cell.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.CosliceComparison
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Triangle SCT.Terminal SCT.Terminal.Constructions SCT.Pullback SCT.Cone
+open SCT.Over SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : CAT Γ} (F : MAP A B)
+
+private def paste {P Q P' Q' P'' Q'' : CAT Γ}
+    {t : MAP P Q} {m : MAP P' Q'} {b : MAP P'' Q''}
+    {l : MAP P P'} {r : MAP Q Q'} {l' : MAP P' P''} {r' : MAP Q' Q''}
+    (upper : (r ◦ t) =₁ (m ◦ l)) (lower : (r' ◦ m) =₁ (b ◦ l')) :
+    ((r' ◦ r) ◦ t) =₁ (b ◦ (l' ◦ l)) :=
+  ((Over.Square.comp_square
+    (⟨l', r', lower ⁻¹⟩ : Over.Square.Square m b)
+    (⟨l, r, upper ⁻¹⟩ : Over.Square.Square t m)).cell) ⁻¹
+
+/-- Apply the endpoint functor and then project from the base-changed coslice. -/
+def map (a : MAP One A) : MAP (Coslice A a) (Coslice B (F ◦ a)) :=
+  (NativeCosliceSquare.TargetVertex.square F a).left ◦
+    CompositionFunctoriality.map F (const a) (id₁ A)
+
+def projection (a : MAP One A) : (coslice_projection (F ◦ a) ◦ map F a) =₁
+    (F ◦ coslice_projection a) := by
+  let vertex := NativeCosliceSquare.TargetVertex.square F a
+  let action := CompositionFunctoriality.map F (const a) (id₁ A)
+  calc
+    _ =₁ (coslice_projection (F ◦ a) ◦ vertex.left) ◦ action := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (F ◦ vertex.right) ◦ action := by exact vertex.match ▷ action
+    _ =₁ F ◦ (vertex.right ◦ action) := by exact comp_assoc _ _ _
+    _ =₁ _ := by exact F ◁ EndpointFiber.Functoriality.baseImage F _ _ _ _ (id₂ _) (id₂ _)
+
+variable (segalA : IsEquiv (short_edges A)) (segalB : IsEquiv (short_edges B))
+  {x y : MAP One A} (alpha : MorphismFamily x y)
+local notation "top" => CosliceMaps.Precompose.map segalA alpha
+local notation "bottom" => CosliceMaps.Precompose.map segalB (Postcomposition.map F alpha)
+local notation "reindex" => EndpointReindexing.map (const (F ◦ x)) (id₁ B) F
+
+def square : Cone (map F x) bottom (Coslice A y) where
+  left := top
+  right := map F y
+  «match» := by
+    apply paste (NativeCosliceSquare.square F segalA segalB alpha).match
+    apply paste (NativeCosliceSquare.TargetVertex.lowerMatching F segalB alpha)
+    exact ReindexingPrecomposition.matching segalB (const (F ◦ x)) (const (F ◦ y)) (id₁ B) F
+      (restrict_family (Postcomposition.map F alpha) (terminate B)) ∙
+      (reindex ◁ NormalizedCosliceArrow.mapComparison F alpha segalB)
+
+/-- The target of the comparison projects to A by its A-coslice leg. -/
+def target : CategoryOverBase A :=
+  ⟨Pullback (map F x) bottom, coslice_projection x ◦ pullback₁⟩
+
+def comparison : FunctorOverBase
+    (⟨Coslice A y, coslice_projection y⟩ : CategoryOverBase A) (target F segalB alpha) where
+  functor := pullback_factor (square F segalA segalB alpha)
+  cell := by
+    calc
+      _ =₁ coslice_projection x ◦ (pullback₁ ◦ pullback_factor (square F segalA segalB alpha)) := by
+        exact comp_assoc _ _ _
+      _ =₁ coslice_projection x ◦ top := by exact _ ◁ pullback_factor_β₁ _
+      _ =₁ _ := by exact CosliceMaps.Precompose.projection segalA alpha
+
+def image : ConeIdentification₁
+    (cone_restrict (comparison F segalA segalB alpha).functor (pullback_cone (map F x) bottom))
+    (square F segalA segalB alpha) :=
+  pullback_factor_β _
+
+end SCT.Fibration.Pointwise.CosliceComparison
+
+namespace SCT.Theory.SegalTheory
+open SCT SCT.Fibration.Pointwise SCT.Morphism SCT.Morphism.HomAndSlices SCT.Over
+open scoped SCT SCT.Operations
+variable (theory : SegalTheory) {Γ : Context} {A B : CAT Γ} (F : MAP A B)
+  {x y : MAP One A} (alpha : MorphismFamily x y)
+
+def cosliceComparison : FunctorOverBase
+    (⟨Coslice A y, coslice_projection y⟩ : CategoryOverBase A)
+    (CosliceComparison.target F (theory.segal B) alpha) :=
+  CosliceComparison.comparison F (theory.segal A) (theory.segal B) alpha
+
+end SCT.Theory.SegalTheory

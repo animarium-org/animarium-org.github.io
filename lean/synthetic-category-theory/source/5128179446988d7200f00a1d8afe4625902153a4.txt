@@ -1,0 +1,175 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS01_Fibrations.CartesianCocartesianFibrations.Fibrations
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS01_AdjointSections.AdjointSectionRecovery
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.SectionConeLifts
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.PostcomposedEvaluation.Postcomposition
+
+/-! Chosen contextual lifts from the supplied adjoint sections. Rezk on the
+directed-pullback target recovers the original invertible unit/counit as a
+section law. One complete cone image supplies the arrow and both endpoints.
+The initial/terminal property of the resulting lift is a separate consumer.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Morphism SCT.Morphism.Walking
+open SCT.Pullback SCT.Pullback.Squares SCT.DirectedPullback SCT.DirectedEvaluation
+open SCT.Adjunction SCT.Isomorphism SCT.Equivalence SCT.Ident.Coherence
+open SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B P Q : CAT Γ} (f : MAP A B)
+
+namespace Cocartesian
+variable (rezk : RezkCondition (category f (id₁ B))) (given : IsCocartesianFibration f)
+
+def underlyingSection : Section (DirectedEvaluation.source f) := given.underlyingSection rezk
+
+def sectionImage : ConeIdentification₁ (cone_restrict given.sectionFunctor (sourceCone f))
+    (cone f (id₁ B)) := SectionLift.image (sourceCone f) (underlyingSection f rezk given)
+
+namespace Context
+variable (input : MAP P (category f (id₁ B)))
+
+def lift : MAP P (Ar A) := given.sectionFunctor ◦ input
+
+def image : ConeIdentification₁ (cone_restrict (lift f given input) (sourceCone f))
+    (cone_restrict input (cone f (id₁ B))) :=
+  SectionLift.termImage (sourceCone f) (underlyingSection f rezk given) input
+
+def transport : MAP P A := ev₁ ◦ lift f given input
+
+def restriction (parameters : MAP Q P) :
+    (lift f given input ◦ parameters) =₁ lift f given (input ◦ parameters) := comp_assoc _ _ _
+
+def restrictionImage (parameters : MAP Q P) : ConeIdentification₁
+    (cone_restrict (lift f given input ◦ parameters) (sourceCone f))
+    (cone_restrict (lift f given (input ◦ parameters)) (sourceCone f)) :=
+  cone_action_One _ (restriction f given input parameters)
+
+def sectionLaw : (DirectedEvaluation.source f ◦ lift f given input) =₁ input := by
+  calc
+    _ =₁ (DirectedEvaluation.source f ◦ given.sectionFunctor) ◦ input := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ input := by exact (underlyingSection f rezk given).section_law ⁻¹ ▷ input
+    _ =₁ input := by exact comp_unitL _
+
+def fiberCone : Cone (DirectedEvaluation.source f) input P where
+  left := lift f given input
+  right := id₁ P
+  «match» := (comp_unitR input) ⁻¹ ∙ sectionLaw f rezk given input
+
+def inLiftCategory : MAP P (CovariantLifts f input) := pullback_factor (fiberCone f rezk given input)
+
+def inLiftCategoryImage : ConeIdentification₁
+    (cone_restrict (inLiftCategory f rezk given input) (pullback_cone (DirectedEvaluation.source f) input))
+    (fiberCone f rezk given input) := pullback_factor_β _
+
+end Context
+
+variable (x : MAP P A) (y : MAP P B) (arrow : MorphismFamily (f ◦ x) (id₁ B ◦ y))
+
+def lift : MAP P (Ar A) :=
+  SectionLift.lift (sourceCone f) (underlyingSection f rezk given) (arrowCone f (id₁ B) x y arrow)
+
+def image : ConeIdentification₁ (cone_restrict (lift f rezk given x y arrow) (sourceCone f))
+    (arrowCone f (id₁ B) x y arrow) :=
+  SectionLift.liftImage (sourceCone f) (underlyingSection f rezk given) _
+
+local notation "chosen" => lift f rezk given x y arrow
+local notation "beta" => image f rezk given x y arrow
+
+def transport : MAP P A := ev₁ ◦ chosen
+
+def sourceFrame : (ev₀ ◦ chosen) =₁ x := by
+  calc
+    _ =₁ pr₁ ◦ ((sourceCone f).right ◦ chosen) := by exact (project_pair₁ _ _ _) ⁻¹
+    _ =₁ pr₁ ◦ pair x y := by exact pr₁ ◁ (beta).right
+    _ =₁ x := by exact pair_β₁ _ _
+
+def baseTriangle : (f ◦ transport f rezk given x y arrow) =₁ y :=
+  (comp_unitL y ∙ arrow.target_frame) ∙
+    ((ev₁ ◁ (beta).left) ∙ (SCT.PointEvaluation.Postcomposition.point f chosen one) ⁻¹)
+
+def liftedArrow : MorphismFamily x (transport f rezk given x y arrow) where
+  arrow := chosen
+  source_frame := sourceFrame f rezk given x y arrow
+  target_frame := id₂ _
+
+end Cocartesian
+
+namespace Cartesian
+variable (rezk : RezkCondition (category (id₁ B) f)) (given : IsCartesianFibration f)
+
+def underlyingSection : Section (DirectedEvaluation.target f) := given.underlyingSection rezk
+
+def sectionImage : ConeIdentification₁ (cone_restrict given.sectionFunctor (targetCone f))
+    (cone (id₁ B) f) := SectionLift.image (targetCone f) (underlyingSection f rezk given)
+
+namespace Context
+variable (input : MAP P (category (id₁ B) f))
+
+def lift : MAP P (Ar A) := given.sectionFunctor ◦ input
+
+def image : ConeIdentification₁ (cone_restrict (lift f given input) (targetCone f))
+    (cone_restrict input (cone (id₁ B) f)) :=
+  SectionLift.termImage (targetCone f) (underlyingSection f rezk given) input
+
+def transport : MAP P A := ev₀ ◦ lift f given input
+
+def restriction (parameters : MAP Q P) :
+    (lift f given input ◦ parameters) =₁ lift f given (input ◦ parameters) := comp_assoc _ _ _
+
+def restrictionImage (parameters : MAP Q P) : ConeIdentification₁
+    (cone_restrict (lift f given input ◦ parameters) (targetCone f))
+    (cone_restrict (lift f given (input ◦ parameters)) (targetCone f)) :=
+  cone_action_One _ (restriction f given input parameters)
+
+def sectionLaw : (DirectedEvaluation.target f ◦ lift f given input) =₁ input := by
+  calc
+    _ =₁ (DirectedEvaluation.target f ◦ given.sectionFunctor) ◦ input := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ input := by exact (underlyingSection f rezk given).section_law ⁻¹ ▷ input
+    _ =₁ input := by exact comp_unitL _
+
+def fiberCone : Cone (DirectedEvaluation.target f) input P where
+  left := lift f given input
+  right := id₁ P
+  «match» := (comp_unitR input) ⁻¹ ∙ sectionLaw f rezk given input
+
+def inLiftCategory : MAP P (ContravariantLifts f input) := pullback_factor (fiberCone f rezk given input)
+
+def inLiftCategoryImage : ConeIdentification₁
+    (cone_restrict (inLiftCategory f rezk given input) (pullback_cone (DirectedEvaluation.target f) input))
+    (fiberCone f rezk given input) := pullback_factor_β _
+
+end Context
+
+variable (x : MAP P B) (y : MAP P A) (arrow : MorphismFamily (id₁ B ◦ x) (f ◦ y))
+
+def lift : MAP P (Ar A) :=
+  SectionLift.lift (targetCone f) (underlyingSection f rezk given) (arrowCone (id₁ B) f x y arrow)
+
+def image : ConeIdentification₁ (cone_restrict (lift f rezk given x y arrow) (targetCone f))
+    (arrowCone (id₁ B) f x y arrow) :=
+  SectionLift.liftImage (targetCone f) (underlyingSection f rezk given) _
+
+local notation "chosen" => lift f rezk given x y arrow
+local notation "beta" => image f rezk given x y arrow
+
+def transport : MAP P A := ev₀ ◦ chosen
+
+def targetFrame : (ev₁ ◦ chosen) =₁ y := by
+  calc
+    _ =₁ pr₂ ◦ ((targetCone f).right ◦ chosen) := by exact (project_pair₂ _ _ _) ⁻¹
+    _ =₁ pr₂ ◦ pair x y := by exact pr₂ ◁ (beta).right
+    _ =₁ y := by exact pair_β₂ _ _
+
+def baseTriangle : (f ◦ transport f rezk given x y arrow) =₁ x :=
+  (comp_unitL x ∙ arrow.source_frame) ∙
+    ((ev₀ ◁ (beta).left) ∙ (SCT.PointEvaluation.Postcomposition.point f chosen zero) ⁻¹)
+
+def liftedArrow : MorphismFamily (transport f rezk given x y arrow) y where
+  arrow := chosen
+  source_frame := id₂ _
+  target_frame := targetFrame f rezk given x y arrow
+
+end Cartesian
+end SCT.Fibration

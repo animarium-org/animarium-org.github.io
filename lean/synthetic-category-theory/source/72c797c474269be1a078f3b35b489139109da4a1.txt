@@ -1,0 +1,57 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS01_DirectedPullbacks.DirectedPullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedCones
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctor
+
+/-! The functoriality part of `cons:Directed_Pullback`. A commuting cospan
+diagram induces an operation on entire cones. Its realization retains both
+leg images and the transported matching, also for arbitrary test cones.
+
+Manuscript: Section 4.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DirectedPullback.Change
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Morphism SCT.Morphism.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B C A' B' C' P : CAT Γ}
+  (f : MAP A C) (g : MAP B C) (f' : MAP A' C') (g' : MAP B' C')
+  (a : MAP A A') (b : MAP B B') (c : MAP C C')
+  (first : (c ◦ f) =₁ (f' ◦ a)) (second : (c ◦ g) =₁ (g' ◦ b))
+
+def arrowSquare : (productMap c c ◦ endpoints C) =₁ (endpoints C' ◦ funPost c) := by
+  calc
+    _ =₁ pair (c ◦ ev₀) (c ◦ ev₁) := by exact productMap_pair _ _ _ _
+    _ =₁ pair (ev₀ ◦ funPost c) (ev₁ ◦ funPost c) := by
+      exact pair_eq ((Family.Postcomposition.evaluation zero c) ⁻¹)
+        ((Family.Postcomposition.evaluation one c) ⁻¹)
+    _ =₁ _ := by exact (pair_pre _ _ _) ⁻¹
+
+def baseSquare : (productMap c c ◦ productMap f g) =₁ (productMap f' g' ◦ productMap a b) := by
+  calc
+    _ =₁ productMap (c ◦ f) (c ◦ g) := by exact productMap_comp _ _ _ _
+    _ =₁ productMap (f' ◦ a) (g' ◦ b) := by exact productMap_cong first second
+    _ =₁ _ := by exact (productMap_comp _ _ _ _) ⁻¹
+
+local notation "arrowCell" => arrowSquare c
+local notation "baseCell" => baseSquare f g f' g' a b c first second
+
+def operation : ConeOperation (endpoints C) (productMap f g) (endpoints C') (productMap f' g') where
+  act := Projected.read _ _ _ _ (funPost c) (productMap a b) (productMap c c) arrowCell baseCell
+  compare := Projected.compare _ _ _ _ _ _ _ arrowCell baseCell
+  restrict := fun s r => cone_inverse (Projected.restrict _ _ _ _ _ _ _ arrowCell baseCell r s)
+
+local notation "change" => operation f g f' g' a b c first second
+
+def map : MAP (category f g) (category f' g') := (change).realize
+
+def image : cone_restrict (map f g f' g' a b c first second) (cone f' g') ≅ᶜ
+    (change).act (cone f g) := SCT.Pullback.pullback_factor_β _
+
+/-- The same realized map has the prescribed image on every test cone. -/
+def computation (s : Cone (endpoints C) (productMap f g) P) :
+    cone_restrict (map f g f' g' a b c first second ◦ lift f g s) (cone f' g') ≅ᶜ
+      (change).act s := (change).computation s
+
+end SCT.DirectedPullback.Change

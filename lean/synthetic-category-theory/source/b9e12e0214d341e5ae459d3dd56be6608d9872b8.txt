@@ -1,0 +1,116 @@
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS03_AbsoluteSlices.TerminalBaseNaturality.TerminalBaseNaturality
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreOfFun
+
+/-! Constants and the named diagram are preserved by terminal-base
+normalization. The literal product family maps to the original pullback
+source; its two coordinate images then compute the two boundary families.
+
+Manuscript: Section 3.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeDiagramSlice.TerminalBaseDiagrams
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase SCT.Ident.Coherence
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.CoreOfFun
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus SCT.Morphism
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+/-- The terminal factor is removed by the first product projection. -/
+def parameterProjectionImage (X : CategoryOverBase (One : CAT Γ)) :
+    (parameterProjection X).functor =₁ pr₁ := by
+  let B := RelativeFunctor.GlobalSections.parameterSource (id₁ One) X
+  let E := DependentProduct.Identity.source X
+  calc
+    _ =₁ id₁ X.category ◦ (parameterProjection X).functor := by exact (comp_unitL _) ⁻¹
+    _ =₁ (id₁ X.category ◦ B.projection.functor) := by
+      exact (BaseChange.liftImage E (comp_over (id_over X) B.projection)).left
+    _ =₁ _ := by exact comp_unitL _
+
+variable (Y : CategoryOverBase (One : CAT Γ))
+
+/-- Restrict the original evaluation along the literal product family. -/
+def sourceRestriction (X : CategoryOverBase (One : CAT Γ)) :
+    FunctorOverBase (RelativeFunctor.GlobalSections.evaluationSource (id₁ One) Y X).over
+      (BaseChange.object Y.map X) :=
+  BaseChange.map (RelativeFunctor.GlobalSections.evaluationSource (id₁ One) Y X)
+    (BaseChange.canonical Y.map X) (parameterProjection X)
+
+/-- The original parameter projection becomes the first product projection. -/
+def sourceRestrictionParameter (X : CategoryOverBase (One : CAT Γ)) :
+    (BaseChange.canonical Y.map X).projection.functor ◦ (sourceRestriction Y X).functor =₁ pr₁ := by
+  let B := RelativeFunctor.GlobalSections.evaluationSource (id₁ One) Y X
+  calc
+    _ =₁ (parameterProjection X).functor ◦ B.projection.functor := by
+      exact (BaseChange.liftImage (BaseChange.canonical Y.map X)
+        (comp_over (parameterProjection X) B.projection)).left
+    _ =₁ pr₁ ◦ B.projection.functor := by exact parameterProjectionImage X ▷ _
+    _ =₁ id₁ X.category ◦ pr₁ := by exact pair_β₁ _ _
+    _ =₁ _ := by exact comp_unitL _
+
+/-- The original source projection becomes the second product projection. -/
+def sourceRestrictionShape (X : CategoryOverBase (One : CAT Γ)) :
+    (BaseChange.object Y.map X).map ◦ (sourceRestriction Y X).functor =₁ pr₂ :=
+  (sourceRestriction Y X).cell
+
+variable (C : CategoryOverBase (One : CAT Γ)) (H : Presentations Y C)
+
+/-- Evaluate a family in the original canonical source before restricting it. -/
+def familyEvaluationRestriction {X : CategoryOverBase (One : CAT Γ)}
+    (a : FunctorOverBase X H.diagrams.product) : IdentificationOver (A := One)
+    (familyEvaluation Y C H.diagrams a)
+    (comp_over (RelativeFunctor.uncurry Y C H.diagrams a)
+      (postcompose_over Y.map (sourceRestriction Y X))) :=
+  RelativeFunctor.atSourcePrecompose Y C H.diagrams
+    (RelativeFunctor.GlobalSections.evaluationSource (id₁ One) Y X)
+    (BaseChange.canonical Y.map X) a (parameterProjection X)
+
+/-- Constant relative diagrams become ordinary constant diagrams. -/
+def constantsImage : (comparison Y C H.diagrams ◦ (constants Y C H).functor) =₁
+    constantArrow Y.category C.category := by
+  apply reflect funEval (funUniversal Y.category C.category)
+  change funUncurry (comparison Y C H.diagrams ◦ (constants Y C H).functor) =₁
+    funUncurry (constantArrow Y.category C.category)
+  have evaluated : funUncurry (comparison Y C H.diagrams ◦ (constants Y C H).functor) =₁
+      (pr₁ : MAP (C.category ×ₛ Y.category) C.category) := by
+    calc
+      _ =₁ (familyEvaluation Y C H.diagrams (constants Y C H)).functor := by
+        exact comparisonFamilyUncurryingImage Y C H.diagrams _
+      _ =₁ (RelativeFunctor.uncurry Y C H.diagrams (constants Y C H)).functor ◦
+          (sourceRestriction Y C).functor := by
+        exact (familyEvaluationRestriction Y C H _).identification
+      _ =₁ (constantFamily Y C).functor ◦ (sourceRestriction Y C).functor := by
+        exact (constantsEvaluation Y C H).identification ▷ _
+      _ =₁ (pr₁ : MAP (C.category ×ₛ Y.category) C.category) := by exact sourceRestrictionParameter Y C
+  exact (constantArrow_image Y.category C.category) ⁻¹ ∙ evaluated
+
+/-- A named relative diagram becomes its ordinary functor-category point. -/
+def namedImage (diagram : FunctorOverBase Y C) :
+    (comparison Y C H.diagrams ◦ (named Y C H diagram).functor) =₁ funName diagram.functor := by
+  apply reflect funEval (funUniversal Y.category C.category)
+  calc
+    _ =₁ (familyEvaluation Y C H.diagrams (named Y C H diagram)).functor := by
+      exact comparisonFamilyUncurryingImage Y C H.diagrams _
+    _ =₁ (RelativeFunctor.uncurry Y C H.diagrams (named Y C H diagram)).functor ◦
+        (sourceRestriction Y (RelativeTerminal.object One)).functor := by
+      exact (familyEvaluationRestriction Y C H _).identification
+    _ =₁ (diagram.functor ◦ (sectionSource Y).functor) ◦
+        (sourceRestriction Y (RelativeTerminal.object One)).functor := by
+      exact (namedEvaluation Y C H diagram).identification ▷ _
+    _ =₁ diagram.functor ◦ ((sectionSource Y).functor ◦
+        (sourceRestriction Y (RelativeTerminal.object One)).functor) := by exact comp_assoc _ _ _
+    _ =₁ diagram.functor ◦ pr₂ := by
+      exact diagram.functor ◁ sourceRestrictionShape Y (RelativeTerminal.object One)
+    _ =₁ _ := by exact (funName_β diagram.functor) ⁻¹
+
+/-- The fixed endpoint becomes the constant functor at the named diagram. -/
+def fixedImage (diagram : FunctorOverBase Y C) :
+    (comparison Y C H.diagrams ◦ (fixed Y C H diagram).functor) =₁ const (funName diagram.functor) := by
+  calc
+    _ =₁ (comparison Y C H.diagrams ◦ (named Y C H diagram).functor) ◦ C.map := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ funName diagram.functor ◦ C.map := by
+      exact namedImage Y C H diagram ▷ C.map
+    _ =₁ _ := by exact funName diagram.functor ◁ terminal_identification C.map (terminate C.category)
+
+end SCT.RelativeDiagramSlice.TerminalBaseDiagrams

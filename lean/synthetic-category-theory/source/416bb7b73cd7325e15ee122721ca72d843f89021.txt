@@ -1,0 +1,86 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS04_PairingAndParameters.DiagramPairing
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.RepresentedShapeCorners.RepresentedShapeCorners
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairingSquares
+
+/-! Pair the two complete vertex-to-edge calculations of shaped diagrams.
+The restriction path is shared, while each diagram retains its own frame and
+edge comparison. This is the compatibility needed to pair full triangles.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.DiagramPairing
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Product.Pairing SCT.Product.PairingSquares SCT.Ident.RestrictionDiagrams
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Triangle SCT.Terminal.Constructions SCT.PointEvaluation
+open SCT.PointEvaluation.Composition
+open SCT.PointEvaluation.Parameters
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P C D I J : CAT Γ}
+
+def edgeChange (left : MAP (P ×ₛ I) C) (right : MAP (P ×ₛ I) D)
+    (edge : MAP J I) {left' : MAP (P ×ₛ J) C} {right' : MAP (P ×ₛ J) D}
+    (first : left ◦ productMap (id₁ P) edge =₁ left')
+    (second : right ◦ productMap (id₁ P) edge =₁ right') :
+    pair left right ◦ productMap (id₁ P) edge =₁ pair left' right' :=
+  pair_eq first second ∙ pair_pre left right (productMap (id₁ P) edge)
+
+private def totalPoint (diagram : MAP (P ×ₛ I) C) (edge : MAP J I)
+    (point : MAP One J) {vertex : MAP One I} (finish : edge ◦ point =₁ vertex)
+    {x : MAP P C} (frame : diagram ◦ insert vertex =₁ x) :
+    (frame ∙ post_triangle diagram (productMap (id₁ P) edge) (insert point)
+      (PointNaturality.insertion_action finish ∙ InsertionComposition.χ edge point)) =₂
+    Representations.edgeDiagramFrame diagram edge point finish frame := by
+  let change := PointNaturality.insertion_action (Q := P) finish
+  let restriction := InsertionComposition.χ (P := P) edge point
+  let associator := comp_assoc (insert (P := P) point) (productMap (id₁ P) edge) diagram
+  calc
+    _ =₂ frame ∙ (((diagram ◁ change) ∙ (diagram ◁ restriction)) ∙ associator) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker_comp₂ _ _ _) (id₂ _))
+    _ =₂ frame ∙ ((diagram ◁ change) ∙ ((diagram ◁ restriction) ∙ associator)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+/-- Pairing preserves the full point calculation of a shape restriction. -/
+def edgePoint (left : MAP (P ×ₛ I) C) (right : MAP (P ×ₛ I) D)
+    (edge : MAP J I) (point : MAP One J) {vertex : MAP One I}
+    (finish : edge ◦ point =₁ vertex)
+    {left' : MAP (P ×ₛ J) C} {right' : MAP (P ×ₛ J) D}
+    (firstChange : left ◦ productMap (id₁ P) edge =₁ left')
+    (secondChange : right ◦ productMap (id₁ P) edge =₁ right')
+    {x : MAP P C} {y : MAP P D}
+    (first : left ◦ insert vertex =₁ x) (second : right ◦ insert vertex =₁ y)
+    (first' : left' ◦ insert point =₁ x) (second' : right' ◦ insert point =₁ y)
+    (firstMatching : Representations.edgeDiagramFrame left edge point finish first =₂
+      first' ∙ (firstChange ▷ insert point))
+    (secondMatching : Representations.edgeDiagramFrame right edge point finish second =₂
+      second' ∙ (secondChange ▷ insert point)) :
+    Representations.edgeDiagramFrame (pair left right) edge point finish
+      (pointFrame left right vertex first second) =₂
+    pointFrame left' right' point first' second' ∙
+      (edgeChange left right edge firstChange secondChange ▷ insert point) := by
+  let route := RestrictionDiagram.restriction_diagram
+    (productMap (id₁ P) edge) (insert (P := P) point) (insert (P := P) vertex)
+    (PointNaturality.insertion_action finish ∙ InsertionComposition.χ edge point)
+  let firstEvaluation := Evaluation.evaluation (ρ := route) first firstChange first' (id₂ x)
+  let secondEvaluation := Evaluation.evaluation (ρ := route) second secondChange second' (id₂ y)
+  have firstCompatible : Single.Compatible route firstEvaluation :=
+    ((Single.comp₂_unitL _) ⁻¹) ∙ (firstMatching ∙ totalPoint left edge point finish first)
+  have secondCompatible : Single.Compatible route secondEvaluation :=
+    ((Single.comp₂_unitL _) ⁻¹) ∙ (secondMatching ∙ totalPoint right edge point finish second)
+  have paired := pair_compatible_One route firstEvaluation secondEvaluation firstCompatible secondCompatible
+  calc
+    _ =₂ pointFrame left right vertex first second ∙
+        Single.restriction_route route (pair left right) := by
+      exact (totalPoint (pair left right) edge point finish (pointFrame left right vertex first second)) ⁻¹
+    _ =₂ pair_eq (id₂ x) (id₂ y) ∙
+        (pointFrame left' right' point first' second' ∙
+          (edgeChange left right edge firstChange secondChange ▷ insert point)) := by exact paired
+    _ =₂ id₂ _ ∙ (pointFrame left' right' point first' second' ∙
+        (edgeChange left right edge firstChange secondChange ▷ insert point)) := by
+      exact comp₂_cong (pair_eq_id_One _ _) (id₂ _)
+    _ =₂ _ := by exact Single.comp₂_unitL _
+
+end SCT.Morphism.Family.DiagramPairing

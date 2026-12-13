@@ -1,0 +1,82 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS02_CocartesianFunctors.TautologicalInputMatching
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS03_TransportFunctors.FiberInput
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.ArrowConePresentations
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.TriangleCoherence
+
+/-! Every directed input is recovered by restricting a fiber-transport
+input along the tautological point of its source fiber. The two vertex
+identifications and the arrow square specify the entire directed cone image.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.CocartesianFunctor.TautologicalInput
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Constructions
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.DirectedPullback
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C S P : CAT Γ} (p : MAP C S) (x : MAP P C) (c : MAP P S)
+  (w : MorphismFamily (p ◦ x) (id₁ S ◦ c))
+local notation "b" => p ◦ x
+local notation "K" => pullback_cone p b
+
+def tautological := (⟨x, id₁ P, (comp_unitR b) ⁻¹⟩ : Cone p b P)
+def sectionMap := pullback_factor (tautological p x)
+local notation "k" => sectionMap p x
+local notation "im" => pullback_factor_β (tautological p x)
+local notation "r" => Cone.right K
+local notation "l" => Cone.left K
+local notation "v" => retarget_family w (id₂ b) (comp_unitL c)
+local notation "u" => FiberInput.input p b c v
+local notation "inp" => FiberTransport.Covariant.input p b c v
+
+def targetVertex : ((c ◦ r) ◦ k) =₁ c := comp_unitR c ∙ ((c ◁ (im).right) ∙ comp_assoc k r c)
+
+private def targetMatching :
+    ((comp_unitL c) ⁻¹ ∙ (comp_unitR c ∙ ((c ◁ (im).right) ∙ (comp_assoc k r c ∙
+      ((comp_unitL (c ◦ r) ▷ k) ∙ (comp_assoc k (c ◦ r) (id₁ S)) ⁻¹))))) =₂
+      (id₁ S ◁ targetVertex p x c) := by
+  let t := targetVertex p x c
+  apply cancel_left (comp_unitL c)
+  calc
+    _ =₂ comp_unitR c ∙ ((c ◁ (im).right) ∙ (comp_assoc k r c ∙
+        ((comp_unitL (c ◦ r) ▷ k) ∙ (comp_assoc k (c ◦ r) (id₁ S)) ⁻¹))) := comp_inv_left _ _
+    _ =₂ comp_unitR c ∙ ((c ◁ (im).right) ∙ (comp_assoc k r c ∙ comp_unitL ((c ◦ r) ◦ k))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (SCT.Ident.Triangle.Coherence.unit_corner k (c ◦ r))))
+    _ =₂ t ∙ comp_unitL ((c ◦ r) ◦ k) := by
+      dsimp only [t, targetVertex]
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ _ := (Single.postWhisker_id t) ⁻¹
+
+/-- The selected source and target vertex frames yield a full directed cone comparison. -/
+def coneImage :
+    cone_restrict (u ◦ k) (cone p (id₁ S)) ≅ᶜ arrowCone p (id₁ S) x c w := by
+  let square := FamilySquare.compose (FamilySquare.retarget w (id₂ b) (comp_unitL c)).inverse
+    (familySquare p x c v)
+  let fixed := square.adjust (Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _))
+    (targetMatching p x c)
+  calc
+    _ ≅ᶜ cone_restrict k (arrowCone p (id₁ S) l (c ◦ r) inp) := by
+      exact cone_restrict_image k (DirectedPullback.liftImage p (id₁ S) _)
+    _ ≅ᶜ arrowCone p (id₁ S) (l ◦ k) ((c ◦ r) ◦ k) _ := by
+      exact ArrowConeRestriction.comparison p (id₁ S) l (c ◦ r) inp k
+    _ ≅ᶜ _ := by
+      exact ArrowConeComparisons.compare p (id₁ S) _ w fixed.arrow (im).left (targetVertex p x c)
+        fixed.sourceSquare fixed.targetSquare
+
+section GeneralInput
+variable (d : MAP P (category p (id₁ S)))
+local notation "raw" => cone_restrict d (cone p (id₁ S))
+def object := pr₁ ◦ Cone.right raw
+def target := pr₂ ◦ Cone.right raw
+def arrow := ArrowConeFamilies.family p (id₁ S) raw
+def baseArrow := retarget_family (arrow p d) (id₂ _) (comp_unitL (target p d))
+
+/-- The original directed input, with its original matching, recovered from transport. -/
+def recovery :
+    (FiberInput.input p (p ◦ object p d) (target p d) (baseArrow p d) ◦ sectionMap p (object p d)) =₁ d :=
+  DirectedPullback.compare p (id₁ S) (cone_identification (cone_compose
+    (ArrowConePresentation.reencode p (id₁ S) raw) (coneImage p (object p d) (target p d) (arrow p d))))
+end GeneralInput
+end SCT.Fibration.CocartesianFunctor.TautologicalInput

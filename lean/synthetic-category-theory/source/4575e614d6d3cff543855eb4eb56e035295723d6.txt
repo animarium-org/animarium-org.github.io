@@ -1,0 +1,77 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.PostcomposedTriangles.PostRestriction
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.Corners
+
+/-! Postcomposition preserves the complete matching square at a shape corner.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.PointEvaluation.PostcompositionCorners
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory
+open SCT.FunctorCategory.Functoriality SCT.Cone SCT.Cocone
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {J P C D : CAT Γ} {u v : MAP One «[1]»}
+  (shape : Cocone u v J) (diagram : MAP P (Fun J C))
+
+def leftRoute :=
+  (evAt_pre (C := C) u shape.left ▷ diagram) ∙
+    (comp_assoc diagram (funPre shape.left) (evAt u)) ⁻¹
+def rightRoute :=
+  (evAt_pre (C := C) v shape.right ▷ diagram) ∙
+    (comp_assoc diagram (funPre shape.right) (evAt v)) ⁻¹
+
+/-- Evaluating the corner matching cancels its two endpoint frames. -/
+def routes : SquareCell₂ (cone_restrict diagram (Corner.evaluate shape)).match
+    (evAt_cong shape.match ▷ diagram) (leftRoute shape diagram) (rightRoute shape diagram) := by
+  let left := evAt_pre (C := C) u shape.left
+  let right := evAt_pre (C := C) v shape.right
+  let vertex := evAt_cong (C := C) shape.match
+  let leftAssoc := comp_assoc diagram (funPre shape.left) (evAt u)
+  let rightAssoc := comp_assoc diagram (funPre shape.right) (evAt v)
+  have matchingImage : ((Corner.evaluate (C := C) shape).match ▷ diagram) =₂
+      ((right ▷ diagram) ⁻¹ ∙ ((vertex ▷ diagram) ∙ (left ▷ diagram))) :=
+    comp₂_cong (preWhisker_inverse right diagram) (preWhisker_comp₂ vertex left diagram) ∙
+      preWhisker_comp₂ (right ⁻¹) (vertex ∙ left) diagram
+  calc
+    _ =₂ (right ▷ diagram) ∙ (rightAssoc ⁻¹ ∙ (cone_restrict diagram (Corner.evaluate shape)).match) :=
+      comp₂_assoc _ _ _
+    _ =₂ (right ▷ diagram) ∙ (((Corner.evaluate shape).match ▷ diagram) ∙ leftAssoc ⁻¹) :=
+      comp₂_cong (id₂ _) (inv_comp_left _ _)
+    _ =₂ (right ▷ diagram) ∙ (((right ▷ diagram) ⁻¹ ∙ ((vertex ▷ diagram) ∙ (left ▷ diagram))) ∙ leftAssoc ⁻¹) :=
+      comp₂_cong (id₂ _) (comp₂_cong matchingImage (id₂ _))
+    _ =₂ ((right ▷ diagram) ∙ ((right ▷ diagram) ⁻¹ ∙ ((vertex ▷ diagram) ∙ (left ▷ diagram)))) ∙ leftAssoc ⁻¹ :=
+      (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((vertex ▷ diagram) ∙ (left ▷ diagram)) ∙ leftAssoc ⁻¹ :=
+      comp₂_cong (comp_inv_left _ _) (id₂ _)
+    _ =₂ _ := comp₂_assoc _ _ _
+
+variable (F : MAP C D)
+local notation "imageDiagram" => funPost F ◦ diagram
+local notation "leftPoint" => Postcomposition.point F (funPre shape.left ◦ diagram) u
+local notation "rightPoint" => Postcomposition.point F (funPre shape.right ◦ diagram) v
+local notation "leftChange" => evAt (C := D) u ◁ PostRestriction.comparison F shape.left diagram
+local notation "rightChange" => evAt (C := D) v ◁ PostRestriction.comparison F shape.right diagram
+
+def compatibility :
+    SquareCell₂ (cone_restrict imageDiagram (Corner.evaluate shape)).match
+      (F ◁ (cone_restrict diagram (Corner.evaluate shape)).match)
+      (leftPoint ∙ leftChange) (rightPoint ∙ rightChange) := by
+  let normalizeLeft :
+      ((F ◁ leftRoute shape diagram) ⁻¹ ∙
+        (Postcomposition.point F diagram (shape.left ◦ u) ∙ leftRoute shape imageDiagram)) =₂
+          (leftPoint ∙ leftChange) :=
+    inv_comp_left _ _ ∙ comp₂_cong (id₂ _)
+      (comp₂_assoc _ _ _ ∙ (PostRestriction.At.compatibility F shape.left diagram u) ⁻¹)
+  let normalizeRight :
+      ((F ◁ rightRoute shape diagram) ⁻¹ ∙
+        (Postcomposition.point F diagram (shape.right ◦ v) ∙ rightRoute shape imageDiagram)) =₂
+          (rightPoint ∙ rightChange) :=
+    inv_comp_left _ _ ∙ comp₂_cong (id₂ _)
+      (comp₂_assoc _ _ _ ∙ (PostRestriction.At.compatibility F shape.right diagram v) ⁻¹)
+  exact replace_sides₂ normalizeLeft normalizeRight
+    (paste_square₂
+      (paste_square₂ (routes shape imageDiagram) (Postcomposition.restrictedPointSquare F diagram shape.match))
+      (inverse_square₂ (post_square₂ F (routes shape diagram))))
+end SCT.PointEvaluation.PostcompositionCorners

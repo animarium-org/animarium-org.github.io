@@ -1,0 +1,132 @@
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS01_VerticalArrows.RelativeTransformations
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeFamilyCalculus.RelativeFamilyCalculus
+
+/-! Change the orientation of a relative cylinder. Product universality assembles
+the insertion law from its parameter coordinate and full relative projection.
+
+Manuscript: Section 3.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeCylinderSwap
+open SCT SCT.Operations SCT.Morphism.Walking
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Terminal SCT.Terminal.Constructions SCT.Over.InverseLaws
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} (X : CategoryOverBase S)
+
+def swapOver : FunctorOverBase (RelativeArrows.cylinder X)
+    (RelativeMapping.familySource «[1]» X) :=
+  ⟨swap, (X.map ◁ pair_β₂ pr₂ pr₁) ∙ comp_assoc swap pr₂ X.map⟩
+
+def swapProjection : IdentificationOver (A := One)
+    (comp_over (RelativeMapping.parameterProjection «[1]» X) (swapOver X))
+    (RelativeArrows.cylinderProjection X) := by
+  let coordinate := pair_β₂ (pr₂ : MAP (X.category ×ₛ «[1]») «[1]») pr₁
+  let association := comp_assoc (swapOver X).functor pr₂ X.map
+  have cell : (comp_over (RelativeMapping.parameterProjection «[1]» X) (swapOver X)).cell =₂
+      X.map ◁ coordinate := by
+    calc
+      _ =₂ ((X.map ◁ coordinate) ∙ association) ∙ association ⁻¹ := by
+        exact comp₂_cong (id₂ _) (Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _))
+      _ =₂ _ := by exact comp_inv_right _ _
+  exact ⟨coordinate, compatible_to_over (cell ⁻¹ ∙ Single.comp₂_unitL _)⟩
+
+variable (a : MAP (One : CAT Γ) «[1]»)
+local notation "insert" => RelativeArrows.insert X a
+local notation "restriction" => RelativeMapping.Restriction.sourceMap a X
+local notation "unit" => RelativeMapping.unitInverse X
+local notation "projection" => RelativeMapping.parameterProjection «[1]» X
+
+private def projectedInsertion : IdentificationOver (A := One)
+    (comp_over projection (comp_over (swapOver X) insert))
+    (comp_over projection (comp_over restriction unit)) := by
+  calc
+    IdentificationOver (A := One) _ (comp_over (comp_over projection (swapOver X)) insert) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ (comp_over (RelativeArrows.cylinderProjection X) insert) := by
+      exact (swapProjection X).precompose insert
+    IdentificationOver (A := One) _ (id_over X) := by exact RelativeArrows.insertProjection X a
+    IdentificationOver (A := One) _ (comp_over (RelativeMapping.parameterProjection One X) unit) := by
+      exact (RelativeInverse.right_law (F := RelativeMapping.unitProjection X)
+        (e := product_unitL_isEquiv X.category)).symm
+    IdentificationOver (A := One) _ (comp_over (comp_over projection restriction) unit) := by
+      exact (RelativeMapping.restrictionProjection a X).symm.precompose unit
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.associator _ _ _
+
+private def parameterInsertion :
+    pr₁ ◦ ((swapOver X).functor ◦ (insert).functor) =₁
+      pr₁ ◦ ((restriction).functor ◦ (unit).functor) := by
+  calc
+    _ =₁ (pr₁ ◦ (swapOver X).functor) ◦ (insert).functor := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ pr₂ ◦ (insert).functor := by exact pair_β₁ _ _ ▷ (insert).functor
+    _ =₁ const a := by exact pair_β₂ _ _
+    _ =₁ a ◦ (pr₁ ◦ (unit).functor) := by exact a ◁ terminal_identification _ _
+    _ =₁ (a ◦ pr₁) ◦ (unit).functor := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (pr₁ ◦ (restriction).functor) ◦ (unit).functor := by exact (pair_β₁ _ _) ⁻¹ ▷ (unit).functor
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+def swapInsert : IdentificationOver (A := One)
+    (comp_over (swapOver X) insert) (comp_over restriction unit) :=
+  RelativeMapping.familyComparison (parameterInsertion X a) (projectedInsertion X a)
+
+end SCT.Over.RelativeCylinderSwap
+end
+
+/-! A relative cylinder with two specified full faces gives a transformation
+over the base. The only new calculation converts a relative face equation
+into the corresponding square of diagram frames. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeTransformation.Cylinder
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Over.Identifications.OverBase SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S}
+  {F G : FunctorOverBase X Y}
+  (U : FunctorOverBase (RelativeArrows.cylinder X) Y)
+
+private def faceSquare (point : MAP One «[1]») (vertex : FunctorOverBase X Y)
+    (face : IdentificationOver (A := One) (comp_over U (RelativeArrows.insert X point)) vertex) :
+    SquareCell₂ (U.cell ▷ insert point) vertex.cell
+      (post_triangle Y.map U.functor (insert point) face.identification)
+      (constantFrame X.map point) := by
+  let association := comp_assoc (insert point) U.functor Y.map
+  calc
+    _ =₂ ((constantFrame X.map point ∙ (U.cell ▷ insert point)) ∙ association ⁻¹) ∙ association := by
+      exact (inv_comp_right _ _) ⁻¹
+    _ =₂ (constantFrame X.map point ∙ ((U.cell ▷ insert point) ∙ association ⁻¹)) ∙ association := by
+      exact comp₂_cong (comp₂_assoc _ _ _) (id₂ _)
+    _ =₂ (vertex.cell ∙ (Y.map ◁ face.identification)) ∙ association := by
+      exact comp₂_cong ((over_to_compatible face.over) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+variable
+  (source : IdentificationOver (A := One) (comp_over U (RelativeArrows.insert X zero)) F)
+  (target : IdentificationOver (A := One) (comp_over U (RelativeArrows.insert X one)) G)
+
+def diagram : DiagramFamily F.functor G.functor where
+  diagram := U.functor
+  source_frame := source.identification
+  target_frame := target.identification
+
+def baseSquare : DiagramFamilySquare (imageDiagram Y.map (diagram U source target))
+    (constantDiagram X.map) F.cell G.cell where
+  identification := U.cell
+  sourceSquare := faceSquare U zero F source
+  targetSquare := faceSquare U one G target
+
+def toTransformation : Transformation F G where
+  family := encode (diagram U source target)
+  overBase := Presentation.square ((encodedPresentation (diagram U source target)).postcompose Y.map)
+    (identityPresentation X.map) (baseSquare U source target).identification F.cell G.cell
+    (baseSquare U source target).sourceSquare (baseSquare U source target).targetSquare
+
+def presentation : Presentation (toTransformation U source target).family (diagram U source target) :=
+  encodedPresentation (diagram U source target)
+
+end SCT.Over.RelativeTransformation.Cylinder
+
+end

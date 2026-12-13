@@ -1,0 +1,170 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS04_RegroupingProducts.CoordinateTriangles.CoordinateEvaluations
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS03_FunctorsOfTwoVariables.FirstFactorSquares.FirstFactorSquares
+
+/-! # Changing the two factors independently
+
+`i × k` is reached as `(i × id)(id × k)` or as `(id × k)(i × id)`. The two
+restriction diagrams differ by the interchange, and evaluations along them with
+the same direct identification are related by it.
+
+Manuscript: Section 1.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Product.IndependentFactors
+open SCT SCT.Operations SCT.Product.Constructions SCT.Product.ProductFunctor
+open SCT.Product.ProductFunctorCoherence SCT.Product.CoordinateTriangles
+open SCT.Product.CoordinateEvaluations SCT.Product.UniversalProperty.Calculus
+open SCT.Product.FirstFactorSubstitution
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.FunctorCoherence SCT.Ident.Square SCT.Ident.Triangle SCT.Ident.RestrictionDiagrams
+open SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {X Y A B D : CAT Γ} (i : MAP Y X) (k : MAP A B)
+
+/-- The diagram `(i × id)(id × k) = i × k`, from the unitors. -/
+def originalDiagram := CoordinateTriangles.diagram i (id₁ Y) i (id₁ B) k k (comp_unitR i) (comp_unitL k)
+/-- The diagram `(id × k)(i × id) = i × k`, from the unitors. -/
+def changedDiagram := CoordinateTriangles.diagram (id₁ X) i i k (id₁ A) k (comp_unitL i) (comp_unitR k)
+
+local notation "U" => productMap i (id₁ B)
+local notation "R" => productMap (id₁ Y) k
+local notation "S" => productMap (id₁ X) k
+local notation "T" => productMap i (id₁ A)
+local notation "back" => RestrictionDiagram.commutes (originalDiagram i k)
+local notation "front" => RestrictionDiagram.commutes (changedDiagram i k)
+
+/-- The two diagrams differ by the interchange `(id × k)(i × id) = (i × id)(id × k)`. -/
+def factorization : (back ∙ productMap_separate i k) =₂ front := by
+  let E := productMap_cong (comp_unitR i) (comp_unitL k)
+  let K := productMap_comp (id₁ Y) i k (id₁ B)
+  calc
+    _ =₂ E ∙ (K ∙ ((K ⁻¹) ∙ ((E ⁻¹) ∙ front))) := by exact comp₂_assoc _ _ _
+    _ =₂ E ∙ ((E ⁻¹) ∙ front) := by exact comp₂_cong (id₂ E) (comp_inv_left K _)
+    _ =₂ _ := by exact comp_inv_left E front
+
+/-- Two compatible evaluations along the two diagrams with the same direct
+identification give a square between their staged routes, through the interchange. -/
+def commute {q : MAP (X ×ₛ B) D} {q₁ : MAP (Y ×ₛ B) D} {q₁' : MAP (X ×ₛ A) D}
+    {q₂ q₂' q₃ : MAP (Y ×ₛ A) D}
+    (original : Evaluation (originalDiagram i k) q q₁ q₂ q₃)
+    (changed : Evaluation (changedDiagram i k) q q₁' q₂' q₃)
+    (sameDirect : Evaluation.direct original =₂ Evaluation.direct (ρ := changedDiagram i k) changed)
+    (originalCompatible : Single.Compatible (originalDiagram i k) original)
+    (changedCompatible : Single.Compatible (changedDiagram i k) changed) :
+    (Evaluation.staged_route original ∙ post_square_cell q R U S T (productMap_separate i k)) =₂
+      Evaluation.staged_route changed := by
+  let A := comp_assoc R U q
+  let C := comp_assoc T S q
+  let sep := productMap_separate i k
+  have cancel : ((q ◁ back) ∙ (q ◁ sep)) =₂ (q ◁ front) :=
+    (postWhisker q ◁ factorization i k) ∙ ((postWhisker_comp₂ q back sep) ⁻¹)
+  calc
+    _ =₂ (Evaluation.direct original ∙ ((q ◁ back) ∙ A)) ∙
+        ((A ⁻¹) ∙ ((q ◁ sep) ∙ C)) := by
+      exact comp₂_cong (originalCompatible ⁻¹) (id₂ _)
+    _ =₂ Evaluation.direct original ∙
+        ((q ◁ back) ∙ (A ∙ ((A ⁻¹) ∙ ((q ◁ sep) ∙ C)))) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ Evaluation.direct original ∙ ((q ◁ back) ∙ ((q ◁ sep) ∙ C)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp_inv_left A _))
+    _ =₂ Evaluation.direct original ∙ (((q ◁ back) ∙ (q ◁ sep)) ∙ C) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ Evaluation.direct changed ∙ ((q ◁ front) ∙ C) := by
+      exact comp₂_cong sameDirect (comp₂_cong cancel (id₂ C))
+    _ =₂ _ := by exact changedCompatible
+
+private def originalCoordinate (x : MAP X D) {y : MAP Y D} (frame : x ◦ i =₁ y) :
+    Evaluation (RestrictionDiagram.restriction_diagram i (id₁ Y) i (comp_unitR i)) x y y y :=
+  .evaluation frame frame (comp_unitR y) (id₂ y)
+
+private def changedCoordinate (x : MAP X D) {y : MAP Y D} (frame : x ◦ i =₁ y) :
+    Evaluation (RestrictionDiagram.restriction_diagram (id₁ X) i i (comp_unitL i)) x x y y :=
+  .evaluation frame (comp_unitR x) frame (id₂ y)
+
+private def originalCoordinateCompatible (x : MAP X D) {y : MAP Y D} (frame : x ◦ i =₁ y) :
+    Single.Compatible (RestrictionDiagram.restriction_diagram i (id₁ Y) i (comp_unitR i))
+      (originalCoordinate i x frame) := by
+  calc
+    _ =₂ frame ∙ comp_unitR (x ◦ i) := by exact comp₂_cong (id₂ frame) ((right_unitor_comp i x) ⁻¹)
+    _ =₂ comp_unitR y ∙ (frame ▷ id₁ Y) := by exact (Single.preWhisker_id frame) ⁻¹
+    _ =₂ _ := by exact (Single.comp₂_unitL _) ⁻¹
+
+private def changedCoordinateCompatible (x : MAP X D) {y : MAP Y D} (frame : x ◦ i =₁ y) :
+    Single.Compatible (RestrictionDiagram.restriction_diagram (id₁ X) i i (comp_unitL i))
+      (changedCoordinate i x frame) := by
+  calc
+    _ =₂ frame ∙ (comp_unitR x ▷ i) := by exact comp₂_cong (id₂ frame) ((Whiskered.triangle i x) ⁻¹)
+    _ =₂ _ := by exact (Single.comp₂_unitL _) ⁻¹
+
+/-- The evaluation of `x pr₁` along the first diagram, from `frame : x i = y`. -/
+def originalFirst (x : MAP X D) {y : MAP Y D} (frame : x ◦ i =₁ y) :=
+  liftFirst i (id₁ Y) i (id₁ B) k k (comp_unitR i) (comp_unitL k) (originalCoordinate i x frame)
+
+/-- The evaluation of `x pr₁` along the second diagram, from `frame : x i = y`. -/
+def changedFirst (x : MAP X D) {y : MAP Y D} (frame : x ◦ i =₁ y) :=
+  liftFirst (id₁ X) i i k (id₁ A) k (comp_unitL i) (comp_unitR k) (changedCoordinate i x frame)
+
+/-- This evaluation is compatible. -/
+def originalFirstCompatible (x : MAP X D) {y : MAP Y D} (frame : x ◦ i =₁ y) :
+    Single.Compatible (originalDiagram i k) (originalFirst i k x frame) :=
+  liftFirstCompatible i (id₁ Y) i (id₁ B) k k (comp_unitR i) (comp_unitL k)
+    (originalCoordinate i x frame) (originalCoordinateCompatible i x frame)
+
+/-- This evaluation is compatible. -/
+def changedFirstCompatible (x : MAP X D) {y : MAP Y D} (frame : x ◦ i =₁ y) :
+    Single.Compatible (changedDiagram i k) (changedFirst i k x frame) :=
+  liftFirstCompatible (id₁ X) i i k (id₁ A) k (comp_unitL i) (comp_unitR k)
+    (changedCoordinate i x frame) (changedCoordinateCompatible i x frame)
+
+/-- The evaluation of `pr₂` along the first diagram. -/
+def originalSecond : Evaluation (originalDiagram i k) pr₂ pr₂ (k ◦ pr₂) (k ◦ pr₂) :=
+  .evaluation (pair_β₂ (i ◦ pr₁) (k ◦ pr₂)) (fixedCoordinate i)
+    (pair_β₂ (id₁ Y ◦ pr₁) (k ◦ pr₂)) (id₂ _)
+
+/-- The evaluation of `pr₂` along the second diagram. -/
+def changedSecond : Evaluation (changedDiagram i k) pr₂ (k ◦ pr₂) (k ◦ pr₂) (k ◦ pr₂) :=
+  .evaluation (pair_β₂ (i ◦ pr₁) (k ◦ pr₂)) (pair_β₂ (id₁ X ◦ pr₁) (k ◦ pr₂))
+    (post_triangle k pr₂ T (fixedCoordinate i)) (id₂ _)
+
+/-- This evaluation is compatible. -/
+def originalSecondCompatible : Single.Compatible (originalDiagram i k) (originalSecond i k) := by
+  let b := pair_β₂ (id₁ Y ◦ pr₁) (k ◦ pr₂)
+  let v := pair_β₂ (i ◦ pr₁) (id₁ B ◦ pr₂)
+  have raw := unrestrict_square pr₂ U R (productMap i k) back v
+    (pair_β₂ (i ◦ pr₁) (k ◦ pr₂))
+    ((comp_unitL k ▷ pr₂) ∙ post_square_cell (id₁ B) pr₂ k pr₂ R b)
+    (lies_over_comp pr₂ (productMap_comp_triangle₂ (id₁ Y) i k (id₁ B))
+      (unconst_sides₂ (productMap_cong_triangle₂ (comp_unitR i) (comp_unitL k))))
+  calc
+    _ =₂ ((comp_unitL k ▷ pr₂) ∙ post_square_cell (id₁ B) pr₂ k pr₂ R b) ∙ (v ▷ R) := by exact raw
+    _ =₂ (b ∙ (comp_unitL pr₂ ▷ R)) ∙ (v ▷ R) := by
+      exact comp₂_cong (post_square_cell_id pr₂ k pr₂ R b) (id₂ _)
+    _ =₂ b ∙ ((comp_unitL pr₂ ▷ R) ∙ (v ▷ R)) := by exact comp₂_assoc _ _ _
+    _ =₂ b ∙ (fixedCoordinate i ▷ R) := by exact comp₂_cong (id₂ b) ((preWhisker_comp₂ _ _ _) ⁻¹)
+    _ =₂ _ := by exact (Single.comp₂_unitL _) ⁻¹
+
+/-- This evaluation is compatible. -/
+def changedSecondCompatible : Single.Compatible (changedDiagram i k) (changedSecond i k) := by
+  let b := pair_β₂ (i ◦ pr₁) (id₁ A ◦ pr₂)
+  let v := pair_β₂ (id₁ X ◦ pr₁) (k ◦ pr₂)
+  let assoc := comp_assoc (pr₂ : MAP (Y ×ₛ A) A) (id₁ A) k
+  let stage := post_triangle k pr₂ T b
+  have corner : ((comp_unitR k ▷ pr₂) ∙ (assoc ⁻¹)) =₂ (k ◁ comp_unitL pr₂) :=
+    comp_inv_right _ assoc ∙ comp₂_cong (Whiskered.triangle pr₂ k) (id₂ (assoc ⁻¹))
+  have normalize : ((comp_unitR k ▷ pr₂) ∙ post_square_cell k pr₂ (id₁ A) pr₂ T b) =₂
+      post_triangle k pr₂ T (fixedCoordinate i) := by
+    calc
+      _ =₂ ((comp_unitR k ▷ pr₂) ∙ (assoc ⁻¹)) ∙ stage := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (k ◁ comp_unitL pr₂) ∙ stage := by exact comp₂_cong corner (id₂ stage)
+      _ =₂ _ := by exact comp₂_cong ((postWhisker_comp₂ k _ _) ⁻¹) (id₂ _) ∙ ((comp₂_assoc _ _ _) ⁻¹)
+  have raw := unrestrict_square pr₂ S T (productMap i k) front v
+    (pair_β₂ (i ◦ pr₁) (k ◦ pr₂))
+    ((comp_unitR k ▷ pr₂) ∙ post_square_cell k pr₂ (id₁ A) pr₂ T b)
+    (lies_over_comp pr₂ (productMap_comp_triangle₂ i (id₁ X) (id₁ A) k)
+      (unconst_sides₂ (productMap_cong_triangle₂ (comp_unitL i) (comp_unitR k))))
+  calc
+    _ =₂ ((comp_unitR k ▷ pr₂) ∙ post_square_cell k pr₂ (id₁ A) pr₂ T b) ∙ (v ▷ T) := by exact raw
+    _ =₂ post_triangle k pr₂ T (fixedCoordinate i) ∙ (v ▷ T) := by exact comp₂_cong normalize (id₂ _)
+    _ =₂ _ := by exact (Single.comp₂_unitL _) ⁻¹
+
+end SCT.Product.IndependentFactors

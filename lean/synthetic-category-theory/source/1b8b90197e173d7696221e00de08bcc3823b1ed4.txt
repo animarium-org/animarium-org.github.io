@@ -1,0 +1,116 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.CocartesianTriangleStages
+
+/-! Cone coordinates of the two consecutive directed evaluations.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.TriangleImages
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.Pointwise SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Triangle SCT.Triangle.Walking
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Over SCT.Over.BaseChange
+open SCT.UniversalArrows.RelativeSliceHom SCT.Equivalence SCT.Ident.Coherence SCT.Ident.Specialization SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open SCT.Fibration.Cocartesian.TriangleStages SCT.Ident.Inverses SCT.Ident.Triangle
+variable {Γ : Context} {A B P : CAT Γ} (p : MAP A B) (S : SegalTheory)
+local notation "E" => DirectedEvaluation.source p
+local notation "D" => DirectedPullback.category p (id₁ B)
+local notation "ep" => DirectedPullback.Endpoint.source p
+local notation "up" => DirectedPullback.Endpoint.sourceIsPullback p
+local notation "evImage" => CosliceEvaluationFrames.evaluationImage p
+local notation "firstTarget" => ev₁ ◦ Cone.left ep
+
+
+namespace RelativeAction
+variable {J L H' : CAT Γ} {X Y : CategoryOverBase L} {f : MAP J L}
+variable (a : FunctorOverBase X Y)
+
+def act (s : Cone X.map f H') : Cone Y.map f H' :=
+  ⟨a.functor ◦ s.left, s.right, s.match ∙ restrict_triangle Y.map a.functor a.cell s.left⟩
+
+private def normalized (s : Cone X.map f H') :
+    Composite.cone a.functor Y.map (cone_change_left (a.cell ⁻¹) s) ≅ᶜ act a s := by
+  apply cone_retarget_match_identification
+  have changed : (cone_change_left (a.cell ⁻¹) s).match =₂ (s.match ∙ (a.cell ▷ s.left)) :=
+    comp₂_cong (id₂ _) (inverse_inverse _ ∙ (inv₂ ◁ preWhisker_inverse a.cell s.left)) ∙
+      cone_change_left_matching _ _
+  exact comp₂_assoc _ _ _ ∙ comp₂_cong changed (id₂ _)
+
+def compare {s t : Cone X.map f H'} (i : s ≅ᶜ t) : act a s ≅ᶜ act a t :=
+  cone_compose (normalized a t) (cone_compose
+    (Composite.compare _ _ (cone_change_left_identification _ i)) (cone_inverse (normalized a s)))
+
+def restrict {Q : CAT Γ} (s : Cone X.map f H') (r : MAP Q H') :
+    cone_restrict r (act a s) ≅ᶜ act a (cone_restrict r s) := by
+  calc
+    _ ≅ᶜ _ := cone_identification_restrict_One r (cone_inverse (normalized a s))
+    _ ≅ᶜ _ := Composite.restrict _ _ _ r
+    _ ≅ᶜ _ := Composite.compare _ _ (cone_change_left_restrict _ r s)
+    _ ≅ᶜ _ := normalized a _
+
+def image (B : Presentation f X) (Dst : Presentation f Y) :
+    cone_restrict (Cartesian.map B Dst a).functor Dst.cone ≅ᶜ act a B.cone :=
+  cone_compose (cone_retarget_match_identification _ _ (Cartesian.rectangleMatching B a))
+    (Cartesian.squareImage B Dst a)
+end RelativeAction
+
+local notation "X" => triangleSource (A := A) S
+local notation "H" => middle p
+local notation "U" => middleOver p
+local notation "V" => targetOverLast p S
+local notation "G" => FunctorOverBase.functor (secondStage p S)
+local notation "K" => FunctorOverBase.functor (firstStage p S)
+local notation "j" => evaluation p S
+local notation "t" => ev₁ ◦ Cone.left ep
+local notation "sA" => triangle_cone A
+local notation "sB" => triangle_cone B
+
+variable (s : Cone (ev₁ (C := A)) ev₀ P)
+
+def middleAt := RelativeAction.act (sourceOver p) (cone_swap s)
+
+def middleModel := middleAt p sA
+
+def lowerAt := Cone.Pasting.flatten ev₁ p (cone_swap ep) (cone_swap (middleAt p s))
+
+def lowerModel := lowerAt p sA
+
+def upperAt := RelativeAction.act (targetOver p) (lowerAt p s)
+
+def upperModel := upperAt p sA
+
+def middleImage : cone_restrict G (H).cone ≅ᶜ middleModel p :=
+  RelativeAction.image (sourceOver p) X H
+
+def lowerImage : cone_restrict G (U).cone ≅ᶜ lowerModel p :=
+  cone_compose (Cone.Pasting.compare ev₁ p (cone_swap ep)
+    (cone_swap_image (middleImage p S)))
+    (Cone.Pasting.restrict ev₁ p (cone_swap ep) (cone_swap (H).cone) G)
+
+def upperImage : cone_restrict j (V).cone ≅ᶜ upperModel p := by
+  let g : MAP (Triangles A) (H).category := (secondStage p S).functor
+  let k : MAP (H).category (V).category := (firstStage p S).functor
+  calc
+    _ ≅ᶜ _ := cone_inverse (cone_restrict_assoc g k _)
+    _ ≅ᶜ _ := cone_identification_restrict_One G (RelativeAction.image (targetOver p) U V)
+    _ ≅ᶜ _ := RelativeAction.restrict (targetOver p) (U).cone G
+    _ ≅ᶜ _ := RelativeAction.compare (targetOver p) (lowerImage p S)
+
+def baseAt := Composite.cone (ep).left ev₁ (upperAt p s)
+
+variable {Q : CAT Γ} (r : MAP Q P)
+
+def middleRestrict : cone_restrict r (middleAt p s) ≅ᶜ middleAt p (cone_restrict r s) :=
+  cone_compose (RelativeAction.compare _ (cone_swap_restrict r s)) (RelativeAction.restrict _ _ r)
+
+def lowerRestrict : cone_restrict r (lowerAt p s) ≅ᶜ lowerAt p (cone_restrict r s) :=
+  cone_compose (Cone.Pasting.compare ev₁ p (cone_swap ep)
+    (cone_swap_image (middleRestrict p s r)))
+    (Cone.Pasting.restrict ev₁ p (cone_swap ep) _ r)
+
+def upperRestrict : cone_restrict r (upperAt p s) ≅ᶜ upperAt p (cone_restrict r s) :=
+  cone_compose (RelativeAction.compare _ (lowerRestrict p s r)) (RelativeAction.restrict _ _ r)
+
+end SCT.Fibration.Cocartesian.TriangleImages

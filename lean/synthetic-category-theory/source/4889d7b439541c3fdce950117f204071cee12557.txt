@@ -1,0 +1,150 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS05_InvertibleHorns.InvertibleHornCones
+
+/-! Reflect a full comparison of outer horns. The recovered triangle keeps
+the short-edge pullback certificate. The long and parameter images are stated
+with the actual factorization frames, without suppressing matching data.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.InvertibleHorn
+open SCT SCT.Operations SCT.Morphism SCT.Triangle SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback SCT.Pullback.Squares SCT.Cone.Framed.Universal
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Coherence.Boundaries
+open SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {B C P : CAT Γ} (fixed : MAP B (Ar C))
+
+private def coordinateImage {K A D : CAT Γ} (g : MAP K A) (f : MAP A D)
+    {h k : MAP P K} {x y : MAP P A} (delta : h =₁ k)
+    (a : g ◦ h =₁ x) (b : g ◦ k =₁ y) (expected : f ◦ x =₁ f ◦ y)
+    (square : SquareCell₂ ((f ◦ g) ◁ delta) expected
+      ((f ◁ a) ∙ comp_assoc h g f) ((f ◁ b) ∙ comp_assoc k g f)) :
+    (f ◁ (b ∙ ((g ◁ delta) ∙ a ⁻¹))) =₂ expected := by
+  have middle : ((f ◁ b) ∙ (f ◁ (g ◁ delta))) =₂ (expected ∙ (f ◁ a)) := by
+    apply cancel_right (comp_assoc h g f)
+    calc
+      _ =₂ (f ◁ b) ∙ ((f ◁ (g ◁ delta)) ∙ comp_assoc h g f) := by exact comp₂_assoc _ _ _
+      _ =₂ (f ◁ b) ∙ (comp_assoc k g f ∙ ((f ◦ g) ◁ delta)) := by
+        exact comp₂_cong (id₂ _) ((Single.postWhisker_comp delta g f) ⁻¹)
+      _ =₂ ((f ◁ b) ∙ comp_assoc k g f) ∙ ((f ◦ g) ◁ delta) := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ expected ∙ ((f ◁ a) ∙ comp_assoc h g f) := by exact square
+      _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+  calc
+    _ =₂ (f ◁ b) ∙ ((f ◁ (g ◁ delta)) ∙ (f ◁ a ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (postWhisker_comp₂ f _ _) ∙ postWhisker_comp₂ f _ _
+    _ =₂ ((f ◁ b) ∙ (f ◁ (g ◁ delta))) ∙ (f ◁ a) ⁻¹ := by
+      exact comp₂_cong (id₂ _) (postWhisker_inverse f a) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (expected ∙ (f ◁ a)) ∙ (f ◁ a) ⁻¹ := by exact comp₂_cong middle (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+namespace Left
+local notation "raw" => pullback_cone fixed (edge₂ (C := C))
+variable {s t : Cone fixed (edge₂ (C := C)) P}
+  (given : cone fixed s ≅ᶜ cone fixed t)
+  (segal : IsEquiv (short_edges C)) (arrowSegal : IsEquiv (short_edges (Ar C)))
+  (squares : SCT.Square.Gluing.SquareCondition C)
+  (inverses : InverseData (LeftTriangleAction.arrow fixed))
+
+def boundary : cone_restrict (pullback_factor s) (cone fixed raw) ≅ᶜ
+    cone_restrict (pullback_factor t) (cone fixed raw) :=
+  cone_compose (cone_inverse (image fixed t)) (cone_compose given (image fixed s))
+
+def identification : pullback_factor s =₁ pullback_factor t :=
+  Recovery.identification (boundary fixed given) (universal fixed segal arrowSegal squares inverses)
+
+local notation "delta" => identification fixed given segal arrowSegal squares inverses
+
+def longSquare : SquareCell₂ ((edge₁ ◦ (raw).right) ◁ delta) given.left
+    (image fixed s).left (image fixed t).left := by
+  calc
+    _ =₂ (image fixed t).left ∙ ((image fixed t).left ⁻¹ ∙ (given.left ∙ (image fixed s).left)) := by
+      exact comp₂_cong (id₂ _) (Recovery.leftImage (boundary fixed given) _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+def parameterSquare : SquareCell₂ ((raw).left ◁ delta) given.right
+    (image fixed s).right (image fixed t).right := by
+  calc
+    _ =₂ (image fixed t).right ∙ ((image fixed t).right ⁻¹ ∙ (given.right ∙ (image fixed s).right)) := by
+      exact comp₂_cong (id₂ _) (Recovery.rightImage (boundary fixed given) _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+def shortComparison : s ≅ᶜ t :=
+  cone_compose (pullback_factor_β t)
+    (cone_compose (cone_action_One raw delta) (cone_inverse (pullback_factor_β s)))
+
+def parameterImage : (shortComparison fixed given segal arrowSegal squares inverses).left =₂ given.right := by
+  have square := SCT.Ident.Square.replace_sides₂ (imageRight fixed s) (imageRight fixed t)
+    (parameterSquare fixed given segal arrowSegal squares inverses)
+  calc
+    _ =₂ ((pullback_factor_β t).left ∙ ((raw).left ◁ delta)) ∙ (pullback_factor_β s).left ⁻¹ := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (given.right ∙ (pullback_factor_β s).left) ∙ (pullback_factor_β s).left ⁻¹ := by
+      exact comp₂_cong square (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+def triangleIdentification : s.right =₁ t.right :=
+  (shortComparison fixed given segal arrowSegal squares inverses).right
+
+def longImage : (edge₁ ◁ triangleIdentification fixed given segal arrowSegal squares inverses) =₂ given.left :=
+  coordinateImage (raw).right edge₁ delta (pullback_factor_β s).right (pullback_factor_β t).right given.left
+    (SCT.Ident.Square.replace_sides₂ (imageLeft fixed s) (imageLeft fixed t)
+      (longSquare fixed given segal arrowSegal squares inverses))
+end Left
+
+namespace Right
+local notation "raw" => pullback_cone fixed (edge₀ (C := C))
+variable {s t : Cone fixed (edge₀ (C := C)) P}
+  (given : cone fixed s ≅ᶜ cone fixed t)
+  (segal : IsEquiv (short_edges C)) (arrowSegal : IsEquiv (short_edges (Ar C)))
+  (squares : SCT.Square.Gluing.SquareCondition C)
+  (inverses : InverseData (RightTriangleAction.arrow fixed))
+
+def boundary : cone_restrict (pullback_factor s) (cone fixed raw) ≅ᶜ
+    cone_restrict (pullback_factor t) (cone fixed raw) :=
+  cone_compose (cone_inverse (image fixed t)) (cone_compose given (image fixed s))
+
+def identification : pullback_factor s =₁ pullback_factor t :=
+  Recovery.identification (boundary fixed given) (universal fixed segal arrowSegal squares inverses)
+
+local notation "delta" => identification fixed given segal arrowSegal squares inverses
+
+def longSquare : SquareCell₂ ((edge₁ ◦ (raw).right) ◁ delta) given.left
+    (image fixed s).left (image fixed t).left := by
+  calc
+    _ =₂ (image fixed t).left ∙ ((image fixed t).left ⁻¹ ∙ (given.left ∙ (image fixed s).left)) := by
+      exact comp₂_cong (id₂ _) (Recovery.leftImage (boundary fixed given) _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+def parameterSquare : SquareCell₂ ((raw).left ◁ delta) given.right
+    (image fixed s).right (image fixed t).right := by
+  calc
+    _ =₂ (image fixed t).right ∙ ((image fixed t).right ⁻¹ ∙ (given.right ∙ (image fixed s).right)) := by
+      exact comp₂_cong (id₂ _) (Recovery.rightImage (boundary fixed given) _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+def shortComparison : s ≅ᶜ t :=
+  cone_compose (pullback_factor_β t)
+    (cone_compose (cone_action_One raw delta) (cone_inverse (pullback_factor_β s)))
+
+def parameterImage : (shortComparison fixed given segal arrowSegal squares inverses).left =₂ given.right := by
+  have square := SCT.Ident.Square.replace_sides₂ (imageRight fixed s) (imageRight fixed t)
+    (parameterSquare fixed given segal arrowSegal squares inverses)
+  calc
+    _ =₂ ((pullback_factor_β t).left ∙ ((raw).left ◁ delta)) ∙ (pullback_factor_β s).left ⁻¹ := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (given.right ∙ (pullback_factor_β s).left) ∙ (pullback_factor_β s).left ⁻¹ := by
+      exact comp₂_cong square (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+def triangleIdentification : s.right =₁ t.right :=
+  (shortComparison fixed given segal arrowSegal squares inverses).right
+
+def longImage : (edge₁ ◁ triangleIdentification fixed given segal arrowSegal squares inverses) =₂ given.left :=
+  coordinateImage (raw).right edge₁ delta (pullback_factor_β s).right (pullback_factor_β t).right given.left
+    (SCT.Ident.Square.replace_sides₂ (imageLeft fixed s) (imageLeft fixed t)
+      (longSquare fixed given segal arrowSegal squares inverses))
+end Right
+end SCT.Isomorphism.InvertibleHorn
+
+

@@ -1,0 +1,99 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.CompositeCones
+
+/-! # Pasting squares
+
+Given a cone `outer` over `g, h` on `Q`, a cone `inner` over `f, left outer` on
+`P` pastes with it to a cone over `g ◦ f, h`: the left leg is that of `inner`,
+the right leg is `right outer ◦ right inner`, and the matching is pasted from the
+two matchings. Pasting is a cone operation.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Pasting
+open SCT SCT.Operations SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Coherence.Composition SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B X Z P Q R : CAT Γ}
+
+/-- Replace the leg identifications of a cone identification by identified ones. -/
+def adjust {f : MAP A Z} {g : MAP B Z} {s t : Cone f g P}
+    (given : s ≅ᶜ t) (left : s.left =₁ t.left) (right : s.right =₁ t.right)
+    (leftImage : given.left =₂ left) (rightImage : given.right =₂ right) : s ≅ᶜ t where
+  left := left
+  right := right
+  compatible := replace_edges₂ (postWhisker f ◁ leftImage)
+    (postWhisker g ◁ rightImage) given.compatible
+
+variable (f : MAP A B) (g : MAP B Z) {h : MAP X Z} (outer : Cone g h Q)
+
+/-- The pasted cone over `g ◦ f, h`. -/
+def flatten (inner : Cone f outer.left P) : Cone (g ◦ f) h P where
+  left := inner.left
+  right := outer.right ◦ inner.right
+  «match» := (cone_restrict inner.right outer).match ∙
+    ((g ◁ inner.match) ∙ comp_assoc inner.left f g)
+
+/-- Composing its left leg with `f` gives back the restricted outer matching,
+followed by `g ⋆ match inner`. -/
+def compositeMatching (inner : Cone f outer.left P) :
+    (Composite.cone f g (flatten f g outer inner)).match =₂
+      ((cone_restrict inner.right outer).match ∙ (g ◁ inner.match)) := by
+  calc
+    _ =₂ (((cone_restrict inner.right outer).match ∙ (g ◁ inner.match)) ∙
+        comp_assoc inner.left f g) ∙ (comp_assoc inner.left f g) ⁻¹ := by
+      exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+/-- So the pasted cone, viewed over `g, h`, is identified with `(right inner)^*(outer)`. -/
+def composite (inner : Cone f outer.left P) :
+    Composite.cone f g (flatten f g outer inner) ≅ᶜ cone_restrict inner.right outer where
+  left := inner.match
+  right := id₂ (outer.right ◦ inner.right)
+  compatible := (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ h _) (id₂ _)) ⁻¹ ∙
+    (compositeMatching f g outer inner) ⁻¹
+
+/-- Pasting preserves identifications of cones. -/
+def compare {s t : Cone f outer.left P} (given : s ≅ᶜ t) :
+    flatten f g outer s ≅ᶜ flatten f g outer t :=
+  Composite.compatible f g _ _ given.left (outer.right ◁ given.right)
+    (replace_sides₂ ((compositeMatching f g outer s) ⁻¹)
+      ((compositeMatching f g outer t) ⁻¹)
+      (paste_square₂ (post_square₂ g given.compatible)
+        (cone_action_One outer given.right).compatible))
+
+/-- Pasting commutes with restriction. -/
+def restrict (inner : Cone f outer.left P) (r : MAP R P) :
+    cone_restrict r (flatten f g outer inner) ≅ᶜ
+      flatten f g outer (cone_restrict r inner) := by
+  let raw : Composite.cone f g (cone_restrict r (flatten f g outer inner)) ≅ᶜ
+      Composite.cone f g (flatten f g outer (cone_restrict r inner)) := by
+    calc
+      _ ≅ᶜ cone_restrict r (Composite.cone f g (flatten f g outer inner)) := by
+        exact cone_inverse (Composite.restrict _ _ _ _)
+      _ ≅ᶜ cone_restrict r (cone_restrict inner.right outer) := by
+        exact cone_identification_restrict_One r (composite f g outer inner)
+      _ ≅ᶜ cone_restrict (inner.right ◦ r) outer := by exact cone_restrict_assoc _ _ _
+      _ ≅ᶜ _ := by exact cone_inverse (composite f g outer (cone_restrict r inner))
+  have leftImage : raw.left =₂ (f ◁ id₂ (inner.left ◦ r)) :=
+    (postWhisker_id₂ f _) ⁻¹ ∙ Single.comp₂_inverseL (cone_restrict r inner).match
+  have rightImage : raw.right =₂ comp_assoc r inner.right outer.right := by
+    let associator := comp_assoc r inner.right outer.right
+    calc
+      _ =₂ id₂ _ ∙ (associator ∙ (id₂ _ ∙ id₂ _)) := by
+        exact comp₂_cong (inverse_identity _)
+          (comp₂_cong (id₂ associator)
+            (comp₂_cong (preWhisker_id₂ _ _) (inverse_identity _)))
+      _ =₂ associator ∙ (id₂ _ ∙ id₂ _) := by exact Single.comp₂_unitL _
+      _ =₂ associator ∙ id₂ _ := by exact comp₂_cong (id₂ _) (Single.comp₂_unitL _)
+      _ =₂ associator := by exact Single.comp₂_unitR _
+  exact Composite.compatible f g _ _ (id₂ _) (comp_assoc r inner.right outer.right)
+    (adjust raw _ _ leftImage rightImage).compatible
+
+/-- Pasting as a cone operation. -/
+def operation : ConeOperation f outer.left (g ◦ f) h where
+  act := flatten f g outer
+  compare := compare f g outer
+  restrict := restrict f g outer
+end SCT.Cone.Pasting

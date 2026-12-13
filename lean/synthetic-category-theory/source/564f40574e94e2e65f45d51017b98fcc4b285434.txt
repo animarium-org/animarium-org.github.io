@@ -1,0 +1,73 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.WhiskeringFrames
+
+/-! Normalize a restricted endpoint change against a supplied family square.
+The same scalar calculation handles both endpoints and both adjunction variances.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.WhiskeringFrames
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+def cancelRestrictedFrame {P Q C : CAT Γ} {f f' : MAP P C} (a : f =₁ f')
+    (x : MAP Q P) {z w : MAP Q C} (c : (f' ◦ x) =₁ z) (s : z =₁ w) :
+    ((s ∙ (c ∙ (a ▷ x))) ∙ (a ⁻¹ ▷ x)) ∙ c ⁻¹ =₂ s := by
+  calc
+    _ =₂ ((s ∙ (c ∙ (a ▷ x))) ∙ (a ▷ x) ⁻¹) ∙ c ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (id₂ _) (preWhisker_inverse a x)) (id₂ _)
+    _ =₂ (s ∙ ((c ∙ (a ▷ x)) ∙ (a ▷ x) ⁻¹)) ∙ c ⁻¹ := by
+      exact comp₂_cong (comp₂_assoc _ _ _) (id₂ _)
+    _ =₂ (s ∙ c) ∙ c ⁻¹ := by exact comp₂_cong (comp₂_cong (id₂ _) (comp_inv_right _ _)) (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+def identityRestrictionFrame {P Q C : CAT Γ} (f : MAP P C) (x : MAP Q P)
+    {z : MAP Q C} (c : (f ◦ x) =₁ z) :
+    c =₂ id₂ z ∙ (c ∙ (id₂ f ▷ x)) := by
+  calc
+    _ =₂ id₂ z ∙ c := by exact (Single.comp₂_unitL _) ⁻¹
+    _ =₂ id₂ z ∙ (c ∙ id₂ (f ◦ x)) := by exact comp₂_cong (id₂ _) ((Single.comp₂_unitR _) ⁻¹)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((preWhisker_id₂ _ _) ⁻¹))
+
+/-- A postwhiskered endpoint change followed by the same restriction pentagon. -/
+def changedPentagonFrame {P B C D E : CAT Γ} (x : MAP P B) (u : MAP B C)
+    (v : MAP C D) (w : MAP D E) {z : MAP P D} (delta : (v ◦ (u ◦ x)) =₁ z) :
+    ((w ◁ (delta ∙ comp_assoc x u v)) ∙ comp_assoc x (v ◦ u) w) =₂
+      ((w ◁ delta) ∙ comp_assoc (u ◦ x) v w) ∙
+        (comp_assoc x u (w ◦ v) ∙ ((comp_assoc u v w) ⁻¹ ▷ x)) := by
+  calc
+    _ =₂ ((w ◁ delta) ∙ (w ◁ comp_assoc x u v)) ∙ comp_assoc x (v ◦ u) w := by
+      exact comp₂_cong (postWhisker_comp₂ w _ _) (id₂ _)
+    _ =₂ (w ◁ delta) ∙ ((w ◁ comp_assoc x u v) ∙ comp_assoc x (v ◦ u) w) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (w ◁ delta) ∙ (comp_assoc (u ◦ x) v w ∙
+        (comp_assoc x u (w ◦ v) ∙ ((comp_assoc u v w) ⁻¹ ▷ x))) := by
+      exact comp₂_cong (id₂ _) ((pentagonFrame x u v w) ⁻¹)
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+end SCT.Morphism.Family.WhiskeringFrames
+
+namespace SCT.Morphism.Family.FamilySquare
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Morphism.Family.WhiskeringFrames
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q C : CAT Γ} {f g f' g' : MAP P C}
+  {a b z w : MAP Q C} (alpha : MorphismFamily f g) (x : MAP Q P)
+  {beta : MorphismFamily z w} {source : (f ◦ x) =₁ z} {target : (g ◦ x) =₁ w}
+
+def normalizeRestriction (given : FamilySquare (restrict_family alpha x) beta source target)
+    (left : f =₁ f') (right : g =₁ g')
+    (leftAt : (f' ◦ x) =₁ a) (rightAt : (g' ◦ x) =₁ b)
+    (newSource : a =₁ z) (newTarget : b =₁ w)
+    (sourceImage : source =₂ newSource ∙ (leftAt ∙ (left ▷ x)))
+    (targetImage : target =₂ newTarget ∙ (rightAt ∙ (right ▷ x))) :
+    FamilySquare (retarget_family (restrict_family (retarget_family alpha left right) x) leftAt rightAt)
+      beta newSource newTarget := by
+  let changed := compose given ((retarget alpha left right).inverse.restrict x)
+  let result := compose changed
+    ((retarget (restrict_family (retarget_family alpha left right) x) leftAt rightAt).inverse)
+  exact result.adjust
+    (cancelRestrictedFrame left x leftAt newSource ∙ comp₂_cong (comp₂_cong sourceImage (id₂ _)) (id₂ _))
+    (cancelRestrictedFrame right x rightAt newTarget ∙ comp₂_cong (comp₂_cong targetImage (id₂ _)) (id₂ _))
+end SCT.Morphism.Family.FamilySquare

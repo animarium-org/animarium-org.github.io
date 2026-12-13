@@ -1,0 +1,110 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS07_SourceTarget.DirectedProjectionLifts
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS07_SourceTarget.CommaProjectionLifts
+
+/-! Factor an arrow of the comma category through the triangle lift when
+its C-coordinate factors through identity arrows. The matching on the
+lifted cone is obtained from the given one at the common vertex.
+
+Manuscript: Section 4.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.UniversalArrows.CommaVerticalArrows
+open SCT.Terminal.Constructions
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Fibration
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence SCT.Over.Factorization
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Product.Constructions SCT.Triangle.Walking
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+private def readWithLegs {Γ : Context} {A B E A' B' E' P : CAT Γ}
+    {F : MAP A E} {G : MAP B E} {f : MAP A' E'} {g : MAP B' E'}
+    (p : MAP A A') (q : MAP B B') (π : MAP E E') (base : IsEquiv π)
+    (beta : (π ◦ F) =₁ (f ◦ p)) (gamma : (π ◦ G) =₁ (g ◦ q))
+    (cone : Cone f g P) (u : MAP P A) (v : MAP P B)
+    (left : cone.left =₁ (p ◦ u)) (right : cone.right =₁ (q ◦ v)) :
+    Σ c : Cone F G P, Projected.read F G f g p q π beta gamma c ≅ᶜ cone := by
+  let c := cone_change_legs cone _ _ left right
+  let l := Projected.leftNormal F f p π beta u
+  let r := Projected.rightNormal G g q π gamma v
+  let lift := factor_through_equiv
+    (equiv_compose _ _ (Whiskering.postWhisker_isEquiv π base (F ◦ u) (G ◦ v))
+      (changeEndpoints₂_isEquiv l r)) c.match
+  let pre : Cone F G P := ⟨u,v,factor lift⟩
+  refine ⟨pre, cone_compose (cone_inverse (cone_change_legs_β cone _ _ left right)) ?_⟩
+  apply cone_retarget_match_identification
+  calc
+    _ =₂ changeEndpoints (const l) (const r) (π ◁ pre.match) := by exact (changeEndpoints_const _ _ _) ⁻¹
+    _ =₂ changeEndpoints₂ l r ◦ (π ◁ pre.match) := by exact (changeEndpoints₂_evaluate _ _ _) ⁻¹
+    _ =₂ (changeEndpoints₂ l r ◦ postWhisker π) ◦ pre.match := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact triangle lift
+
+section
+variable {Γ : Context} {C D P M N : CAT Γ} (e : MAP One («[1]» (Γ := Γ))) (f : MAP C D)
+    (s : Cone (evAt e) f M) (mu : IsPullback s)
+    (tri : Cone (funPre (D := D) (insert (P := «[1]») e)) (identityArrow ◦ f) N)
+    (ut : IsPullback tri)
+local notation "m" => Pullbacks.mappedCone «[1]» s
+local notation "um" => Pullbacks.preserves «[1]» s mu
+local notation "tr" => funPre (D := D) (swap (C := «[1]») (D := «[1]»))
+local notation "side" => funPre (D := D) (insert (P := «[1]») e)
+local notation "hor" => funPre (D := D) (Square.Coordinates.coinsert e)
+local notation "post" => funPost (C := «[1]») f
+local notation "trans" => TransposedCollapsedFibers.transpose e f
+local notation "k" => HorizontalEndpointFibers.comparison e f s mu (trans tri)
+local notation "horiz" => HorizontalEndpointFibers.squareCone e f
+local notation "n" => funPost (C := «[1]») (evAt (C := D) e)
+local notation "j" => Square.Uncurrying.comparison D
+local notation "beta" => HorizontalEndpointFibers.horizontal (C := D) e ∙ comp_unitL n
+local notation "gamma" => (comp_unitR post) ⁻¹ ∙ comp_unitL post
+
+private def factorAt (x : MAP P (Ar M)) {v : MAP P C}
+    (frame : ((Cone.right m) ◦ x) =₁ (identityArrow ◦ v)) :
+    Σ z, (k ◦ z) =₁ x := by
+  let old := cone_restrict x m
+  let target := horiz old
+  let chart : IsEquiv tr := funPre_isEquiv swap (swap_isEquiv «[1]» «[1]»)
+  let leg := factor_through_equiv chart target.left
+  let cmp := readWithLegs tr identityArrow (id₁ _) (id_isEquiv _)
+    (TransposedCollapsedFibers.sideFrame e) (TransposedCollapsedFibers.constantFrame f)
+    target (SCT.Over.Factorization.factor leg) v ((SCT.Over.Factorization.triangle leg) ⁻¹) (frame ∙ comp_unitL _)
+  let z := UniversalCone.factor (e := ut) cmp.1
+  have transposeImage : cone_restrict z (trans tri) ≅ᶜ target := by
+    calc
+      _ ≅ᶜ trans (cone_restrict z tri) := by exact cone_inverse (Projected.restrict _ _ _ _ _ _ _
+        (TransposedCollapsedFibers.sideFrame e) (TransposedCollapsedFibers.constantFrame f) z tri)
+      _ ≅ᶜ trans cmp.1 := by
+        exact Projected.compare _ _ _ _ _ _ _
+          (TransposedCollapsedFibers.sideFrame e) (TransposedCollapsedFibers.constantFrame f) (UniversalCone.β (e := ut) cmp.1)
+      _ ≅ᶜ target := by exact cmp.2
+  refine ⟨z, UniversalCone.reflect («s» := m) (e := um) _ _ ?_⟩
+  apply EquivalentCospans.reflect n post hor post j (id₁ _) (id₁ _) beta gamma
+    (Square.Uncurrying.comparisonIsEquiv D) (id_isEquiv _) (id_isEquiv _)
+  let lift := HorizontalEndpointFibers.lift e f (trans tri)
+  calc
+    _ ≅ᶜ horiz (cone_restrict z (cone_restrict k m)) := by
+      exact Projected.compare _ _ _ _ _ _ _ beta gamma (cone_inverse (cone_restrict_assoc _ _ _))
+    _ ≅ᶜ horiz (cone_restrict z lift) := by
+      exact Projected.compare _ _ _ _ _ _ _ beta gamma (cone_identification_restrict_One z
+        (HorizontalEndpointFibers.comparisonImage e f s mu (trans tri)))
+    _ ≅ᶜ cone_restrict z (horiz lift) := by exact Projected.restrict _ _ _ _ _ _ _ beta gamma z lift
+    _ ≅ᶜ cone_restrict z (trans tri) := by
+      exact cone_identification_restrict_One z (HorizontalEndpointFibers.liftImage e f (trans tri))
+    _ ≅ᶜ _ := by exact transposeImage
+end
+
+variable {Γ : Context} {C D P : CAT Γ} (f : MAP C D)
+    (geom : Square.Gluing.SquareCondition («[2]» (Γ := Γ)))
+    (squares : Square.Gluing.SquareCondition D) (segal : IsEquiv (Triangle.short_edges D))
+
+def factor := @factorAt Γ C D P _ _ zero f (DirectedPullback.Endpoint.source f)
+  (DirectedPullback.Endpoint.sourceIsPullback f) (CommaProjectionLifts.triangleFiber f geom)
+  (CommaProjectionLifts.triangleFiberUniversal f geom squares segal)
+
+def factorTarget := @factorAt Γ C D P _ _ one f (DirectedPullback.Endpoint.target f)
+  (DirectedPullback.Endpoint.targetIsPullback f) (AnimaIndexedSlices.triangleFiber f geom)
+  (AnimaIndexedSlices.triangleFiberUniversal f geom squares segal)
+
+end SCT.UniversalArrows.CommaVerticalArrows
+end

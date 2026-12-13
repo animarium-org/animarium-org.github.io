@@ -1,0 +1,103 @@
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS01_Realizations.RealizationFullness.GroupoidSources
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.CoreEmbedding
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.FamilyEmbeddingLifts.EmbeddingLifts
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.FunctorsPreserveComposites.CompositionPostcomposition
+
+/-! Isomorphisms are the arrow image of the embedded core. Lift both arrows
+with their endpoint frames, compose in the core, and use preservation of the
+fixed Segal composition. This supplies the constructor's actual closure input.
+
+Manuscript: Section 3.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Realization.IsomorphismClosure
+open SCT SCT.Operations SCT.Subcategory SCT.Localization SCT.InvertingFunctors SCT.Isomorphism
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.InternalPostcomposition SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun
+open SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Equivalence SCT.Ident.Coherence SCT.Terminal SCT.Terminal.Constructions
+open SCT.Over SCT.Over.Factorization SCT.Pullback
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {categories : InvertingCategories Γ} (C : CAT Γ)
+variable (recognition : Anima.Recognition (Γ := Γ)) (rezk : RezkCondition C)
+local notation "W" => isoCollection C (categories.isoEmbedding C)
+local notation "core" => coreInclusion C
+
+def fromCore : Factorization (W).inclusion (mapPost (C := «[1]») core) :=
+  groupoidSourceInverts (recognition.toGroupoid (core_isAn C)) core
+
+/-- The two constant-arrow presentations give the reverse transport as well. -/
+def toCore : Factorization (mapPost (C := «[1]») core) (W).inclusion := by
+  let comparison := mapPost (identityIso C) ◦ mapPost (C := One) core
+  have equivalence : IsEquiv comparison :=
+    equiv_compose _ _ (core_universal One C one_isAn) (mapPost_isEquiv _ rezk)
+  apply factorization_from_equivalent_source _ _ comparison
+    (mapPre (D := Core C) (terminate «[1]»)) equivalence
+  calc
+    _ =₁ (isoArrow C ◦ mapPost (identityIso C)) ◦ mapPost core := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ mapPre (terminate «[1]») ◦ mapPost core := by exact identityBoundary C ▷ _
+    _ =₁ _ := by exact prePost _ _
+
+def identityAt (vertex : MAP One «[1]») : Factorization (W).inclusion (mapPre (const vertex) ◦ (W).inclusion) :=
+  comp_over (fromCore (categories := categories) C recognition)
+    (factorization_along_square (prePost (const vertex) core)
+      (toCore (categories := categories) C rezk))
+
+local notation "P" => ArrowCollection.Composition.composable W
+local notation "pAn" => ArrowCollection.Composition.composableAnima W
+local notation "first" => MappingArrows.family (ArrowCollection.Composition.first W)
+local notation "second" => ArrowCollection.Composition.secondFamily W
+
+/-- The transport into the core, read in the arrow category. -/
+def arrowImage (h : MAP P (W).category) :
+    (funPost core ◦ (mappingInclusion «[1]» (Core C) ◦ (factor (toCore (categories := categories) C rezk) ◦ h))) =₁
+      (mappingInclusion «[1]» C ◦ ((W).inclusion ◦ h)) := by
+  calc
+    _ =₁ (funPost core ◦ mappingInclusion «[1]» (Core C)) ◦ (factor (toCore (categories := categories) C rezk) ◦ h) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (mappingInclusion «[1]» C ◦ mapPost core) ◦ (factor (toCore (categories := categories) C rezk) ◦ h) := by exact mappingInclusion_post ▷ _
+    _ =₁ mappingInclusion «[1]» C ◦ (mapPost core ◦ (factor (toCore (categories := categories) C rezk) ◦ h)) := by exact comp_assoc _ _ _
+    _ =₁ mappingInclusion «[1]» C ◦ ((mapPost core ◦ factor (toCore (categories := categories) C rezk)) ◦ h) := by exact _ ◁ (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact _ ◁ (triangle (toCore (categories := categories) C rezk) ▷ h)
+
+variable (coreEmbedding : Embedding.IsEmbedding (coreInclusion C))
+
+def firstLift := EmbeddingLifts.family core coreEmbedding _ first (arrowImage (categories := categories) C rezk pullback₁)
+def secondLift := EmbeddingLifts.family core coreEmbedding _ second (arrowImage (categories := categories) C rezk pullback₂)
+
+variable (sourceSegal : IsEquiv (SCT.Triangle.short_edges (Core C)))
+variable (targetSegal : IsEquiv (SCT.Triangle.short_edges C))
+
+def liftedComposite := SCT.Triangle.Segal.compose sourceSegal
+  (firstLift (categories := categories) C rezk coreEmbedding)
+  (secondLift (categories := categories) C rezk coreEmbedding)
+
+/-- Both short-edge comparisons include the common endpoint compatibility. -/
+def compositeImage :
+    (ArrowCollection.Composition.compositeFamily W targetSegal).arrow =₁
+      (funPost core ◦ (liftedComposite (categories := categories) C rezk coreEmbedding sourceSegal).arrow) := by
+  calc
+    _ =₁ (SCT.Triangle.Segal.compose targetSegal
+        (Postcomposition.map core (firstLift (categories := categories) C rezk coreEmbedding))
+        (Postcomposition.map core (secondLift (categories := categories) C rezk coreEmbedding))).arrow := by
+      exact (SCT.Triangle.Segal.composeComparison targetSegal
+        (EmbeddingLifts.comparison core coreEmbedding _ first (arrowImage (categories := categories) C rezk pullback₁))
+        (EmbeddingLifts.comparison core coreEmbedding _ second (arrowImage (categories := categories) C rezk pullback₂))).identification ⁻¹
+    _ =₁ _ := by exact (SCT.Triangle.Segal.preserveComposition core sourceSegal targetSegal _ _).identification
+
+def compositeLift : Factorization (mapPost (C := «[1]») core) (ArrowCollection.Composition.composite W targetSegal) := by
+  refine FunctorOverBase.functor_over
+    (mapCurry pAn (funUncurry (liftedComposite (categories := categories) C rezk coreEmbedding sourceSegal).arrow)) ?_
+  apply uncurry_reflect pAn
+  calc
+    _ =₁ core ◦ uncurry (mapCurry pAn (funUncurry (liftedComposite (categories := categories) C rezk coreEmbedding sourceSegal).arrow)) := by exact mapPost_uncurry _ _
+    _ =₁ core ◦ funUncurry (liftedComposite (categories := categories) C rezk coreEmbedding sourceSegal).arrow := by exact _ ◁ mapCurry_β pAn _
+    _ =₁ funUncurry (funPost core ◦ (liftedComposite (categories := categories) C rezk coreEmbedding sourceSegal).arrow) := by exact (funPost_uncurry _ _) ⁻¹
+    _ =₁ funUncurry (ArrowCollection.Composition.compositeFamily W targetSegal).arrow := by
+      exact SCT.FunctorCategory.Evaluation.evaluate_cong funEval ((compositeImage (categories := categories) C rezk coreEmbedding sourceSegal targetSegal) ⁻¹)
+    _ =₁ _ := by exact (MappingArrows.evaluation pAn (ArrowCollection.Composition.compositeFamily W targetSegal)) ⁻¹
+
+def closed : (W).ClosedUnderComposition targetSegal where
+  identities := ⟨identityAt (categories := categories) C recognition rezk zero, identityAt (categories := categories) C recognition rezk one⟩
+  composition := comp_over (fromCore (categories := categories) C recognition)
+    (compositeLift (categories := categories) C rezk coreEmbedding sourceSegal targetSegal)
+end SCT.Realization.IsomorphismClosure

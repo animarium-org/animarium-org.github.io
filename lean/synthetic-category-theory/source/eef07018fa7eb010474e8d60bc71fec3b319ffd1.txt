@@ -1,0 +1,62 @@
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS01_Subcategories.Restrictions
+
+/-! An ambient equivalence whose restricted arrow map is an equivalence induces
+an equivalence of subcategories. Its inverse is recovered by the same criterion.
+
+Manuscript: Section 3.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Subcategory.Restrictions.Equivalences
+open SCT SCT.Operations SCT.Terminal SCT.Over SCT.Over.Factorization
+open SCT.Over.Identifications.OverBase SCT.MappingAnima SCT.MappingAnima.Functoriality
+open SCT.Ident.Coherence SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I A B C D : CAT Γ} {i : MAP A C} {j : MAP B D} {f : MAP C D}
+variable (ambient : IsEquiv f) (given : Factorization j (f ◦ i))
+
+/-- Apply the ambient inverse to the supplied restriction triangle. -/
+def inverseTriangle : ((ambient.inverse ◦ j) ◦ factor given) =₁ i := by
+  calc
+    _ =₁ ambient.inverse ◦ (j ◦ factor given) := by exact comp_assoc _ _ _
+    _ =₁ ambient.inverse ◦ (f ◦ i) := by exact ambient.inverse ◁ triangle given
+    _ =₁ (ambient.inverse ◦ f) ◦ i := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ C ◦ i := by exact (ambient.left_inverse_law ⁻¹) ▷ i
+    _ =₁ i := by exact comp_unitL i
+
+/-- Cancel the equivalence on arrows to obtain inverse preservation. -/
+def inverseArrows (arrows : IsEquiv (mapPost (C := I) (factor given))) :
+    Preserves I j i ambient.inverse :=
+  factorization_from_equivalent_source (mapPost (ambient.inverse ◦ j)) (mapPost i)
+    (mapPost (factor given)) (id₁ (Map I A)) arrows
+    ((comp_unitR (mapPost i)) ⁻¹ ∙
+      (mapPost_eq (inverseTriangle ambient given) ∙ mapPost_comp (factor given) (ambient.inverse ◦ j)))
+
+variable (source : Condition I i) (target : Condition I j)
+variable (arrows : IsEquiv (mapPost (C := I) (factor given)))
+
+def backward : Factorization i (ambient.inverse ◦ j) :=
+  restriction source (inverseArrows ambient given arrows)
+
+/-- Put the recovered inverse over the same ambient target as the forward lift. -/
+def backwardOver : Factorization (f ◦ i) j := by
+  let inverse := backward ambient given source arrows
+  refine FunctorOverBase.functor_over (factor inverse) ?_
+  calc
+    _ =₁ f ◦ (i ◦ factor inverse) := by exact comp_assoc _ _ _
+    _ =₁ f ◦ (ambient.inverse ◦ j) := by exact f ◁ triangle inverse
+    _ =₁ (f ◦ ambient.inverse) ◦ j := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ D ◦ j := by exact (ambient.right_inverse_law ⁻¹) ▷ j
+    _ =₁ j := by exact comp_unitL j
+
+def equivalence : IsEquiv (factor given) :=
+  Embedding.Comparisons.equivalence
+    (Embedding.composition i f (isEmbedding source) (Embedding.ofEquivalence f ambient))
+    (isEmbedding target) given (backwardOver ambient given source arrows)
+
+/-- Use the prescribed arrow lift, with the decoded restriction's image law. -/
+def restrictionIsEquiv (ambient : IsEquiv f) (source : Condition I i) (target : Condition I j)
+    (preservation : Preserves I i j f) (arrows : IsEquiv (factor preservation)) :
+    IsEquiv (factor (restriction target preservation)) :=
+  equivalence ambient (restriction target preservation) source target
+    (equiv_transport ((Factorizations.arrowImage preservation target) ⁻¹) arrows)
+end SCT.Subcategory.Restrictions.Equivalences

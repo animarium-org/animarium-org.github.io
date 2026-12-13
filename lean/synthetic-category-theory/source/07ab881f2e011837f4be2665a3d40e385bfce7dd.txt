@@ -1,0 +1,92 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.FixedSideSquares
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS02_Preservation.ComparisonSquares
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeInverses.RelativeInverseLaws
+
+/-! Transport of relative identification families on the entire weakened
+parameter. Constant triangles use the selected terminal comparison.
+
+Manuscript: Section 5.1. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.RelativeFamilies
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Equivalence SCT.Over
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ Δ : Context} {W : Core Γ Δ}
+
+def constant {R C D : CAT Γ} {f g : MAP C D} (a : f =₁ g) :
+    W.family (const (P := R) a) =₁ const (P := W.obj R) (W.point a) := by
+  have terminal : W.map (terminate R) =₁ W.back ◦ terminate (W.obj R) :=
+    equiv_reflect W.terminal.isEquiv _ _ (terminal_identification _ _)
+  calc
+    _ =₁ (W.paths f g).functor ◦ (W.map a ◦ W.map (terminate R)) := by
+      exact (W.paths f g).functor ◁ W.comp _ _
+    _ =₁ W.family a ◦ W.map (terminate R) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ W.family a ◦ (W.back ◦ terminate (W.obj R)) := by exact W.family a ◁ terminal
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+def congruence {R C D : CAT Γ} {f g : MAP C D} {a b : MAP R (f ＝ g)}
+    (s : a =₁ b) : W.family a =₁ W.family b := (W.paths f g).functor ◁ W.point s
+
+def square (O : FamilyOperations.Finite W) {R C D : CAT Γ} {f g f' g' : MAP C D}
+    {a : MAP R (Ident f g)} {b : MAP R (Ident f' g')}
+    {l : f =₁ f'} {r : g =₁ g'} (s : FixedSides.Square a b l r) :
+    FixedSides.Square (W.family a) (W.family b) (W.point l) (W.point r) := by
+  calc
+    _ =₁ W.family (const r) ∙ W.family a := by
+      exact comp₂_cong ((RelativeFamilies.constant r) ⁻¹) (id₂ _)
+    _ =₁ W.family (const r ∙ a) := by exact (O.vertical.family _ _) ⁻¹
+    _ =₁ W.family (b ∙ const l) := by exact RelativeFamilies.congruence s
+    _ =₁ W.family b ∙ W.family (const l) := by exact O.vertical.family _ _
+    _ =₁ _ := by exact comp₂_cong (id₂ _) (RelativeFamilies.constant l)
+
+def preSquare (O : FamilyOperations.Finite W) {R B C D : CAT Γ} {f g : MAP C D}
+    (a : MAP R (Ident f g)) (u : MAP B C) :
+    FixedSides.Square (W.family (a ▷ u)) (W.family a ▷ W.map u)
+      (W.comp f u) (W.comp g u) := by
+  apply changeEndpoints_to_square (const (W.comp f u)) (const (W.comp g u))
+  exact O.operations.preFamily a u ∙
+    ((comp_assoc _ _ _) ⁻¹ ∙ (changeEndpoints₂_evaluate _ _ _) ⁻¹)
+
+variable (K : FamilyOperations.Finite W)
+variable {Z : CAT Γ} {X Y : CategoryOverBase Z}
+
+def object (X : CategoryOverBase Z) : CategoryOverBase (W.obj Z) := ⟨W.obj X.category, W.map X.map⟩
+
+def functor (F : FunctorOverBase X Y) : FunctorOverBase (object (W := W) X) (object Y) :=
+  ⟨W.map F.functor, W.point F.cell ∙ (W.comp Y.map F.functor) ⁻¹⟩
+
+def family {R : CAT Γ} {F G : FunctorOverBase X Y} (a : IdentificationOver (A := R) F G) :
+    IdentificationOver (A := W.obj R) (functor (W := W) F) (functor G) := by
+  let t := W.family (Y.map ◁ a.identification)
+  have input : const G.cell ∙ (Y.map ◁ a.identification) =₁ const F.cell :=
+    comp₂_unitL _ ∙ a.over
+  have equation : const (W.point G.cell) ∙ t =₁ const (W.point F.cell) := by
+    calc
+      _ =₁ W.family (const G.cell) ∙ t := by exact comp₂_cong ((constant G.cell) ⁻¹) (id₂ _)
+      _ =₁ W.family (const G.cell ∙ (Y.map ◁ a.identification)) := by exact (K.vertical.family _ _) ⁻¹
+      _ =₁ W.family (const F.cell) := by exact congruence input
+      _ =₁ _ := by exact constant _
+  have square : FamilySquares.Square (W.point F.cell) (W.point G.cell) t (const (id₂ (W.map X.map))) :=
+    (comp₂_unitL _ ) ⁻¹ ∙ equation
+  exact ⟨W.family a.identification,
+    FamilySquares.paste (FamilySquares.inverse (FamilySquares.postImage K.operations Y.map a.identification)) square⟩
+
+section
+variable {R : CAT Γ}
+def constantComparison {F G : FunctorOverBase X Y} (d : IdentificationOver (A := One) F G) :
+    IdentificationOver (A := R) F G := by
+  refine ⟨const d.identification, ?_⟩
+  apply (fun equation => (comp₂_unitL _) ⁻¹ ∙ equation)
+  calc
+    _ =₁ const G.cell ∙ const (Y.map ◁ d.identification) := by
+      exact comp₂_cong (id₂ _) (post_constant _ _)
+    _ =₁ const (G.cell ∙ (Y.map ◁ d.identification)) := by exact const_comp _ _
+    _ =₁ const F.cell := by exact const_cong (over_to_compatible d.over)
+end
+
+end SCT.Contexts.RelativeFamilies
+end

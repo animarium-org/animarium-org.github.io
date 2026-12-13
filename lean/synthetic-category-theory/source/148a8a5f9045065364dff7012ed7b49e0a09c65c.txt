@@ -1,0 +1,161 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS11_RelativeAdjunctions.RelativeMateBaseSquares
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS06_HomCharacterization.HomNativeEndpointEquivalence
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.PullbackSquares.PullbackSquares
+
+/-! The counit mate on native endpoint Hom objects lies over the actual
+old-base Hom projection. The comparison is first made on entire cones, with
+both endpoint adapters, before it is recovered as a relative equivalence.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.Relative.Mates.Native
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Adjunction SCT.Adjunction.HomComparison SCT.Morphism SCT.Morphism.Family
+open SCT.Morphism.Family.Operations SCT.Morphism.Family.Calculation
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S}
+
+/-- Restriction and relative composition use the same associativity square. -/
+private def relativeRestriction {A B : CategoryOverBase S} (F : FunctorOverBase A B)
+    {P Q : CAT Γ} {s : MAP P S} (z : FunctorOverBase (⟨P, s⟩ : CategoryOverBase S) A)
+    (b : MAP Q P) :
+    ((restrict_triangle A.map z.functor z.cell b ∙
+        restrict_triangle B.map F.functor F.cell (z.functor ◦ b)) ∙
+      (B.map ◁ comp_assoc b z.functor F.functor)) =₂
+      restrict_triangle B.map (F.functor ◦ z.functor) (comp_over F z).cell b := by
+  let core := compatible_assoc B.map F.functor z.functor b F.cell z.cell (id₂ (s ◦ b))
+  calc
+    _ =₂ ((id₂ (s ◦ b) ∙ restrict_triangle A.map z.functor z.cell b) ∙
+        restrict_triangle B.map F.functor F.cell (z.functor ◦ b)) ∙
+          (B.map ◁ comp_assoc b z.functor F.functor) := by
+      exact comp₂_cong (comp₂_cong ((Single.comp₂_unitL _) ⁻¹) (id₂ _)) (id₂ _)
+    _ =₂ id₂ (s ◦ b) ∙
+        restrict_triangle B.map (F.functor ◦ z.functor) (comp_over F z).cell b := core
+    _ =₂ _ := Single.comp₂_unitL _
+
+variable (L : FunctorOverBase X Y) (R : FunctorOverBase Y X)
+  (given : CounitPresentation L R) (segalBase : IsEquiv (short_edges S))
+  (segalY : IsEquiv (short_edges Y.category))
+  {P Q : CAT Γ} {s t : MAP P S}
+  (x : FunctorOverBase (⟨P, s⟩ : CategoryOverBase S) X)
+  (y : FunctorOverBase (⟨P, t⟩ : CategoryOverBase S) Y)
+
+local notation "back" => NativeEndpoints.Backward.operation x.functor y.functor given.adjunction segalY
+local notation "projectX" => Functoriality.operation X.map x.functor (R.functor ◦ y.functor)
+  s t x.cell (FunctorOverBase.cell (comp_over R y))
+local notation "projectY" => Functoriality.operation Y.map (L.functor ◦ x.functor) y.functor
+  s t (FunctorOverBase.cell (comp_over L x)) y.cell
+
+private def parameterFunctor {A : CategoryOverBase S} {z : MAP P S}
+    (a : FunctorOverBase (⟨P, z⟩ : CategoryOverBase S) A) (b : MAP Q P) :
+    FunctorOverBase (⟨Q, z ◦ b⟩ : CategoryOverBase S) A :=
+  ⟨a.functor ◦ b, restrict_triangle A.map a.functor a.cell b⟩
+
+variable (c : Cone (endpointMap X.category) (pair x.functor (R.functor ◦ y.functor)) Q)
+
+private def inputImage :
+    FamilySquare
+      (Postcomposition.map X.map (NativeEndpoints.Backward.input x.functor y.functor c))
+      (Functoriality.onFamily X.map x.functor (R.functor ◦ y.functor) s t
+        x.cell (comp_over R y).cell c.right (familyOfCone c))
+      (parameterFunctor x c.right).cell (comp_over R (parameterFunctor y c.right)).cell := by
+  let before := (FamilySquare.retarget (familyOfCone c) (id₂ _)
+    (comp_assoc c.right y.functor R.functor)).postcompose X.map
+  let after := FamilySquare.retarget (Postcomposition.map X.map (familyOfCone c))
+    (restrict_triangle X.map x.functor x.cell c.right)
+    (restrict_triangle X.map (R.functor ◦ y.functor) (comp_over R y).cell c.right)
+  apply (FamilySquare.compose after before.inverse).adjust
+  · exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _)
+      (inverse_identity _ ∙ (inv₂ ◁ postWhisker_id₂ X.map _))
+  · exact comp_inv_right _ _ ∙ comp₂_cong
+      ((relativeRestriction R y c.right) ⁻¹) (id₂ _)
+
+private def outputImage :
+    FamilySquare
+      (Postcomposition.map Y.map
+        (HomComparison.toLeft given.adjunction segalY (NativeEndpoints.Backward.input x.functor y.functor c)))
+      (Functoriality.onFamily Y.map (L.functor ◦ x.functor) y.functor s t
+        (comp_over L x).cell y.cell c.right
+        (NativeEndpoints.Backward.output x.functor y.functor given.adjunction segalY c))
+      (comp_over L (parameterFunctor x c.right)).cell (parameterFunctor y c.right).cell := by
+  let output := HomComparison.toLeft given.adjunction segalY
+    (NativeEndpoints.Backward.input x.functor y.functor c)
+  let before := (FamilySquare.retarget output ((comp_assoc c.right x.functor L.functor) ⁻¹)
+    ((id₂ _) ⁻¹)).postcompose Y.map
+  let after := FamilySquare.retarget
+    (Postcomposition.map Y.map
+      (NativeEndpoints.Backward.output x.functor y.functor given.adjunction segalY c))
+    (restrict_triangle Y.map (L.functor ◦ x.functor) (comp_over L x).cell c.right)
+    (restrict_triangle Y.map y.functor y.cell c.right)
+  apply (FamilySquare.compose after before).adjust
+  · calc
+      _ =₂ restrict_triangle Y.map (L.functor ◦ x.functor) (comp_over L x).cell c.right ∙
+          ((Y.map ◁ comp_assoc c.right x.functor L.functor) ⁻¹) :=
+        comp₂_cong (id₂ _) (postWhisker_inverse Y.map _)
+      _ =₂ _ := comp_inv_right _ _ ∙ comp₂_cong
+        ((relativeRestriction L x c.right) ⁻¹) (id₂ _)
+  · exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _)
+      (postWhisker_id₂ Y.map _ ∙ (postWhisker Y.map ◁ inverse_identity _))
+
+/-- Both native base projections agree on the full counit-mate cone. -/
+def counitCone : (projectY).act ((back).act c) ≅ᶜ (projectX).act c := by
+  let h := Functoriality.onFamily X.map x.functor (R.functor ◦ y.functor) s t
+    x.cell (comp_over R y).cell c.right (familyOfCone c)
+  let mate := counitSquare L R given segalBase (parameterFunctor x c.right) (parameterFunctor y c.right) segalY
+    (NativeEndpoints.Backward.input x.functor y.functor c) h (inputImage R x y c)
+  let route := (FamilySquare.compose mate (outputImage L R given segalY x y c).inverse).adjust
+    (Single.comp₂_inverseR _) (Single.comp₂_inverseR _)
+  calc
+    _ ≅ᶜ boundary_cone c.right
+        (Functoriality.onFamily Y.map (L.functor ◦ x.functor) y.functor s t
+          (comp_over L x).cell y.cell c.right
+          (NativeEndpoints.Backward.output x.functor y.functor given.adjunction segalY c)) := by
+      apply boundaryComparison
+      exact retarget_family_comparison _ _ (Postcomposition.comparison Y.map
+        (NativeEndpoints.Backward.familyFormula x.functor y.functor given.adjunction segalY c))
+    _ ≅ᶜ _ := by
+      apply boundaryComparison
+      exact family_comparison _ _ route.arrow
+        (Single.comp₂_unitL _ ∙ route.sourceSquare) (Single.comp₂_unitL _ ∙ route.targetSquare)
+
+/-- The map-level comparison retains the entire represented old-base cone. -/
+def counitMapCone :
+    cone_restrict ((projectY).realize ◦ (back).realize) (universal (f := s) (g := t)) ≅ᶜ
+      cone_restrict (projectX).realize (universal (f := s) (g := t)) := by
+  calc
+    _ ≅ᶜ (projectY).act ((back).act (universal (f := x.functor) (g := R.functor ◦ y.functor))) :=
+      (projectY).computation _
+    _ ≅ᶜ (projectX).act (universal (f := x.functor) (g := R.functor ◦ y.functor)) :=
+      counitCone L R given segalBase segalY x y _
+    _ ≅ᶜ _ := cone_inverse (pullback_factor_β _)
+
+def counitMapOver : ((projectY).realize ◦ (back).realize) =₁ (projectX).realize :=
+  pullback_reflect _ _ (counitMapCone L R given segalBase segalY x y)
+
+def counitMapRecovery : ConeIdentificationEquality
+    (cone_action (universal (f := s) (g := t)) (counitMapOver L R given segalBase segalY x y))
+    (cone_identification (counitMapCone L R given segalBase segalY x y)) :=
+  PullbackRecovery.recovery_law
+
+/-- The native counit mate is an equivalence over the actual old-base Hom. -/
+def counitEquivalence (segalX : IsEquiv (short_edges X.category))
+    (arrowSegalX : IsEquiv (short_edges (Ar X.category)))
+    (arrowSegalY : IsEquiv (short_edges (Ar Y.category)))
+    (squaresX : SquareCondition X.category) (squaresY : SquareCondition Y.category) :
+    EquivalenceOver
+      ⟨category (f := x.functor) (g := R.functor ◦ y.functor), (projectX).realize⟩
+      ⟨category (f := L.functor ◦ x.functor) (g := y.functor), (projectY).realize⟩ where
+  functor_over_base := ⟨(back).realize, counitMapOver L R given segalBase segalY x y⟩
+  isEquiv := NativeEndpoints.backwardIsEquiv x.functor y.functor given.adjunction
+    segalX segalY arrowSegalX arrowSegalY squaresX squaresY
+
+end SCT.Adjunction.Relative.Mates.Native
+
+
+

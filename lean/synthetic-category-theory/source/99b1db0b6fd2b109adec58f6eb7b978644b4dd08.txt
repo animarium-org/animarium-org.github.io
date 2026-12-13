@@ -1,0 +1,109 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS02_UniversalLifts.VerticalFamilyImages
+
+/-! Identify the actual composite base family with a prescribed arrow,
+retaining the complete endpoint-cone image. The input on the first arrow
+is its full projection square, not a uniqueness or cocartesianness assertion.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.PrescribedBaseImages
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback
+open SCT.Pullback.Squares
+open SCT.Product.UniversalProperty.Calculus SCT.Ident.Coherence SCT.Ident.Inverses
+open SCT.Ident.Specialization SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B K T : CAT Γ} {f : MAP A B} {b : MAP One B}
+  (s : Cone f b K) (x z : MAP One K)
+
+def frame (u : MAP One K) : f ◦ (s.left ◦ u) =₁ b :=
+  TerminalParameterFrames.endpoint b (s.right ◦ u) ∙ (cone_restrict u s).match
+
+variable (beta : MAP T (Hom One (s.right ◦ x) (s.right ◦ z)))
+  (segalB : IsEquiv (SCT.Triangle.short_edges B))
+  (d : MAP One A) (alpha : MorphismFamily d (s.left ◦ x))
+local notation "raw" => TerminalFiberLifts.rawBase s x z beta
+local notation "rawCone" => cone_restrict raw
+  (universal (f := f ◦ (s.left ◦ x)) (g := f ◦ (s.left ◦ z)))
+local notation "first" => Postcomposition.map f alpha
+local notation "pre" => Composition.Precompose.map segalB (f ◦ d)
+  (f ◦ (s.left ◦ x)) (f ◦ (s.left ◦ z)) first
+local notation "oldOut" => universal (f := f ◦ d) (g := f ◦ (s.left ◦ z))
+local notation "newOut" => universal (f := f ◦ d) (g := b)
+local notation "operation" => Composition.Precompose.onCone segalB (f ◦ d)
+  (f ◦ (s.left ◦ x)) (f ◦ (s.left ◦ z)) first
+
+def compositeBase := pre ◦ raw
+
+def compositeConeImage : cone_restrict (compositeBase s x z beta segalB d alpha) oldOut ≅ᶜ
+    operation rawCone := by
+  calc
+    _ ≅ᶜ cone_restrict raw (cone_restrict pre oldOut) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict raw (operation (universal (f := f ◦ (s.left ◦ x))
+        (g := f ◦ (s.left ◦ z)))) := by
+      exact cone_identification_restrict_One raw (Composition.Precompose.image _ _ _ _ _)
+    _ ≅ᶜ _ := by exact Composition.Precompose.onRestriction _ _ _ _ _ _ _
+
+variable (gamma : MorphismFamily (f ◦ d) b)
+
+def compositeSquare (liftImage : FamilySquare first gamma (id₂ (f ◦ d)) (frame s x)) : FamilySquare
+    (SCT.Triangle.Segal.compose segalB (restrict_family first (rawCone).right) (familyOfCone rawCone))
+    (restrict_family gamma (rawCone).right)
+    (id₂ (f ◦ d) ▷ (rawCone).right) (frame s z ▷ (rawCone).right) := by
+  let composed := SCT.Triangle.Segal.compositionSquare segalB
+    (liftImage.restrict (rawCone).right) (VerticalFamilyImages.normalizedVertical s x z beta)
+  exact (FamilySquare.compose
+    (FamilySquare.ofIdentification
+      (SCT.Triangle.Unit.FamilyPresentations.targetUnit (restrict_family gamma (rawCone).right) segalB))
+    composed).adjust (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+
+/-- The prescribed family is encoded independently of the constructed
+vertical arrow and its parameter projection. -/
+def prescribedBase : MAP T (Hom B (f ◦ d) b) :=
+  extension (terminate T) (restrict_family gamma (terminate T))
+
+/-- The entire image of the endpoint-normalized composite, including the
+comparison with the prescribed terminal parameter projection. -/
+def fullImage (liftImage : FamilySquare first gamma (id₂ (f ◦ d)) (frame s x)) :
+    cone_restrict (Changes.map (id₂ (f ◦ d)) (frame s z) ◦
+      compositeBase s x z beta segalB d alpha) newOut ≅ᶜ
+        boundary_cone (terminate T) (restrict_family gamma (terminate T)) := by
+  calc
+    _ ≅ᶜ cone_restrict (compositeBase s x z beta segalB d alpha)
+        (cone_restrict (Changes.map (id₂ (f ◦ d)) (frame s z)) newOut) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (compositeBase s x z beta segalB d alpha)
+        (Changes.cone (id₂ (f ◦ d)) (frame s z)) := by
+      exact cone_identification_restrict_One _ (Changes.image _ _)
+    _ ≅ᶜ cone_change_right (pair_eq (id₂ (f ◦ d)) (frame s z))
+        (cone_restrict (compositeBase s x z beta segalB d alpha) oldOut) := by
+      exact cone_change_right_restrict _ _ _
+    _ ≅ᶜ cone_change_right (pair_eq (id₂ (f ◦ d)) (frame s z)) (operation rawCone) := by
+      exact cone_change_right_identification _ (compositeConeImage s x z beta segalB d alpha)
+    _ ≅ᶜ boundary_cone (rawCone).right
+        (retarget_family
+          (SCT.Triangle.Segal.compose segalB (restrict_family first (rawCone).right) (familyOfCone rawCone))
+          (id₂ (f ◦ d) ▷ (rawCone).right) (frame s z ▷ (rawCone).right)) := by
+      exact Framing.boundary _ _ _ _
+    _ ≅ᶜ boundary_cone (rawCone).right (restrict_family gamma (rawCone).right) := by
+      exact boundaryComparison _ (compositeSquare s x z beta segalB d alpha gamma liftImage).comparison
+    _ ≅ᶜ _ := by
+      exact boundarySquare (terminal_identification _ _)
+        (FamilySquare.parameter gamma (terminal_identification _ _))
+
+def mapImage (liftImage : FamilySquare first gamma (id₂ (f ◦ d)) (frame s x)) :
+    Changes.map (id₂ (f ◦ d)) (frame s z) ◦ compositeBase s x z beta segalB d alpha =₁
+    prescribedBase d gamma :=
+  pullback_reflect _ _ (cone_compose (cone_inverse (extension_image _ _))
+    (fullImage s x z beta segalB d alpha gamma liftImage))
+
+def mapImageRecovery (liftImage : FamilySquare first gamma (id₂ (f ◦ d)) (frame s x)) : ConeIdentificationEquality
+    (cone_action newOut (mapImage s x z beta segalB d alpha gamma liftImage))
+    (cone_identification (cone_compose (cone_inverse (extension_image _ _))
+      (fullImage s x z beta segalB d alpha gamma liftImage))) :=
+  PullbackRecovery.recovery_law
+
+end SCT.FunctorialityUniversals.PrescribedBaseImages

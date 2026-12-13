@@ -1,0 +1,87 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS07_SourceTarget.EndpointMateUnitTriangle
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.TriangleCoherence
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.FunctorsPreserveComposites.CompositionPostcomposition
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.ConvertedIdentificationSquares.IdentificationSquares
+
+/-! Match the actual posted counit edge to the posted-unit naturality square,
+then consume the original source left triangle. The middle-frame equality
+is derived from restriction coherence, not supplied as a mate law.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.EndpointMateSourceTriangle
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Morphism.Family.WhiskeringFrames
+open SCT.Adjunction SCT.Triangle SCT.Triangle.Segal
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.Ident.Triangle.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C₀ C₁ E₀ E₁ : CAT Γ} {L : MAP C₀ C₁} {P : MAP E₀ E₁}
+  (B : MAP C₀ E₀) (b : MAP C₁ E₁) (source : RightAdjointSection L)
+  (beta : (P ◦ B) =₁ (b ◦ L))
+local notation "R" => source.sectionFunctor
+local notation "delta" => EndpointMateHom.atRight B b source beta
+local notation "middle" => EndpointMateUnitTriangle.middleFrame B b source beta
+
+private def middleMatch :
+    ((b ◁ comp_assoc L R L) ∙
+      (comp_assoc L (L ◦ R) b ∙ restrict_triangle P (B ◦ R) delta L)) =₂ middle := by
+  let h := b ◁ comp_assoc L R L
+  let k := comp_assoc L (L ◦ R) b
+  let a := P ◁ comp_assoc L R B
+  let old := restrict_triangle P (B ◦ R) delta L
+  let next := comp_assoc (R ◦ L) L b ∙ restrict_triangle P B beta (R ◦ L)
+  have inverseRoute :
+      (k ⁻¹ ∙ (b ◁ (comp_assoc L R L) ⁻¹)) =₂ ((h ∙ k) ⁻¹) :=
+    (inverse_composite h k) ⁻¹ ∙ comp₂_cong (id₂ _) (postWhisker_inverse b _)
+  have core : ((h ∙ k) ∙ old) =₂ (next ∙ a) := by
+    apply cancel_right (a ⁻¹)
+    calc
+      _ =₂ (h ∙ k) ∙ (old ∙ a ⁻¹) := by exact comp₂_assoc _ _ _
+      _ =₂ (h ∙ k) ∙ ((k ⁻¹ ∙ (b ◁ (comp_assoc L R L) ⁻¹)) ∙ next) := by
+        exact comp₂_cong (id₂ _) (composite_normalization_pre P B L b beta R L)
+      _ =₂ (h ∙ k) ∙ ((h ∙ k) ⁻¹ ∙ next) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong inverseRoute (id₂ _))
+      _ =₂ next := by exact comp_inv_left _ _
+      _ =₂ _ := by exact (comp_inv_right next a) ⁻¹
+  exact core ∙ (comp₂_assoc h k old) ⁻¹
+
+/-- The counit edge has exactly the middle frame of the full posted-unit
+naturality square, with identity target frame. -/
+def postedCounit : FamilySquare (EndpointMateUnit.inputAtLeft B b source beta)
+    (Postcomposition.map b (leftSecond L R source.adjunction.counit))
+    middle (id₂ (b ◦ L)) := by
+  let c := EndpointMateHom.input B b source beta
+  let compared := (FamilySquare.postRetargetRestriction b source.adjunction.counit
+    (delta ⁻¹) (comp_unitR b) L (comp_assoc L R L) (comp_unitL L)).adjust
+      (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (preWhisker L ◁ inverse_inverse delta)))
+      (postUnitFrame L b)
+  let input := FamilySquare.retarget (restrict_family c L)
+    (comp_assoc L (B ◦ R) P) (id₂ _)
+  apply (FamilySquare.compose compared input.inverse).adjust
+  · calc
+      _ =₂ (b ◁ comp_assoc L R L) ∙
+          ((comp_assoc L (L ◦ R) b ∙ (delta ▷ L)) ∙ (comp_assoc L (B ◦ R) P) ⁻¹) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ (b ◁ comp_assoc L R L) ∙
+          (comp_assoc L (L ◦ R) b ∙ restrict_triangle P (B ◦ R) delta L) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+      _ =₂ middle := by exact middleMatch B b source beta
+  · exact Single.comp₂_inverseR _
+
+/-- The original posted source triangle identifies the actual composite
+with beta's identification family, retaining both external endpoint frames. -/
+def equation (segal : IsEquiv (short_edges E₁)) :
+    compose segal (Postcomposition.map P (EndpointMateUnit.before B source))
+      (EndpointMateUnit.inputAtLeft B b source beta) ≅ₘ identification_family beta := by
+  let compared := compositionSquare segal
+    (EndpointMateUnitTriangle.postedUnit B b source beta) (postedCounit B b source beta)
+  let triangle := followedBy ((source.adjunction.leftTriangle.postcompose b).comparison segal)
+    (IdentificationConversion.postIdentity b L)
+  let square := (FamilySquare.compose (FamilySquare.ofIdentification triangle) compared).adjust
+    (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+  exact followedBy (frameComparison _ ((Single.comp₂_unitL _) ⁻¹) ((Single.comp₂_unitL _) ⁻¹))
+    (IdentificationConversion.fromIdentitySquare square)
+
+end SCT.Fibration.EndpointMateSourceTriangle

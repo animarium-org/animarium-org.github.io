@@ -1,0 +1,81 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.ShapeVertexImages
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS06_RepresentedDiagrams.RepresentationComparisons.RepresentationComparisons
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.FramedCones.FramedCones
+
+/-! A represented shape diagram transports one common vertex frame to every
+incident edge. The point image retains the specified representation and native
+shape paths; it does not identify independently selected endpoint witnesses.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.PointEvaluation.Representations
+open SCT SCT.Operations SCT.Morphism SCT.Product.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.PointEvaluation.Composition SCT.PointEvaluation.Parameters SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P I J C : CAT Γ}
+  (h : MAP P (Fun I C)) (H : MAP (P ×ₛ I) C) (beta : funUncurry h =₁ H)
+
+def vertexFrame (a : MAP One I) {value : MAP P C} (frame : H ◦ insert a =₁ value) :
+    evAt a ◦ h =₁ value :=
+  frame ∙ AtPoint.represented_point h H beta
+
+def edgeRepresentation (edge : MAP J I) :
+    funUncurry (funPre edge ◦ h) =₁ H ◦ productMap (id₁ P) edge :=
+  (beta ▷ productMap (id₁ P) edge) ∙ funPre_uncurry edge h
+
+def edgeDiagramFrame (edge : MAP J I) (point : MAP One J)
+    {vertex : MAP One I} (finish : edge ◦ point =₁ vertex)
+    {value : MAP P C} (frame : H ◦ insert vertex =₁ value) :
+    (H ◦ productMap (id₁ P) edge) ◦ insert point =₁ value :=
+  (frame ∙ (H ◁ PointNaturality.insertion_action finish)) ∙
+    post_triangle H (productMap (id₁ P) edge) (insert point) (InsertionComposition.χ edge point)
+
+/-- The two incident edges use the same represented vertex frame. -/
+def edgeVertexImage (edge : MAP J I) (point : MAP One J)
+    {vertex : MAP One I} (finish : edge ◦ point =₁ vertex)
+    {value : MAP P C} (frame : H ◦ insert vertex =₁ value) :
+    (edgeDiagramFrame H edge point finish frame ∙
+      AtPoint.represented_point (a := point) (funPre edge ◦ h)
+        (H ◦ productMap (id₁ P) edge) (edgeRepresentation h H beta edge)) =₂
+      (vertexFrame h H beta vertex frame ∙ ShapeVertices.native h edge point finish) := by
+  let action := H ◁ PointNaturality.insertion_action finish
+  let triangle := post_triangle H (productMap (id₁ P) edge) (insert point)
+    (InsertionComposition.χ edge point)
+  let representation := AtPoint.represented_point (a := point) (funPre edge ◦ h)
+    (H ◦ productMap (id₁ P) edge) (edgeRepresentation h H beta edge)
+  calc
+    _ =₂ (frame ∙ action) ∙ (triangle ∙ representation) := by exact comp₂_assoc _ _ _
+    _ =₂ (frame ∙ action) ∙
+        (AtPoint.represented_point (a := edge ◦ point) h H beta ∙ precompositionPoint h edge point) := by
+      exact comp₂_cong (id₂ _) (precompositionPointImage h H beta edge point)
+    _ =₂ frame ∙ ((action ∙ AtPoint.represented_point (a := edge ◦ point) h H beta) ∙
+        precompositionPoint h edge point) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ frame ∙ ((AtPoint.represented_point (a := vertex) h H beta ∙ (evAt_cong finish ▷ h)) ∙
+        precompositionPoint h edge point) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((pointChangeSquare h H beta finish) ⁻¹) (id₂ _))
+    _ =₂ (frame ∙ AtPoint.represented_point (a := vertex) h H beta) ∙
+        ((evAt_cong finish ▷ h) ∙ precompositionPoint h edge point) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((ShapeVertices.nativeNormalization h edge point finish) ⁻¹)
+
+/-- Native corner matching is inherited by the two frames from one vertex. -/
+def cornerMatching {L : CAT Γ} {u : MAP One J} {v : MAP One L}
+    (shape : SCT.Cocone.Cocone u v I) {vertex : MAP One I}
+    (left : shape.left ◦ u =₁ vertex) (right : shape.right ◦ v =₁ vertex)
+    (matching : (right ∙ shape.match) =₂ left)
+    {value : MAP P C} (frame : H ◦ insert vertex =₁ value) :
+    ((vertexFrame h H beta vertex frame ∙ ShapeVertices.native h shape.right v right) ∙
+      (SCT.Cone.cone_restrict h (Corner.evaluate shape)).match) =₂
+      (vertexFrame h H beta vertex frame ∙ ShapeVertices.native h shape.left u left) := by
+  calc
+    _ =₂ vertexFrame h H beta vertex frame ∙
+        (ShapeVertices.native h shape.right v right ∙
+          (SCT.Cone.cone_restrict h (Corner.evaluate shape)).match) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (VertexFrames.restrict (Corner.evaluate shape)
+      (CornerRestriction.pointFrame shape.left u left) (CornerRestriction.pointFrame shape.right v right)
+      (VertexFrames.native shape left right matching) h)
+end SCT.PointEvaluation.Representations

@@ -1,0 +1,187 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Terminal
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.ProductConstructions
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctor
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctorCoherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.UniversalProperty
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS03_FunctorsOfTwoVariables.FirstFactorSubstitution
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.MappingAnimae
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.Currying
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.Points
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.MappingSpecialization
+/-! # Evaluating along a candidate functor category
+
+Fix a functor `e : F × C → D`. A functor `g : T → F` evaluates to
+`e ◦ (g × id) : T × C → D`. This file records how evaluation acts on identifications
+(respecting identities and composition, compatibly with restriction and constants) and builds the functor
+`Map(T, F) → Map(T × C, D)` whose invertibility for every `T` defines a functor
+category. Its specialization at `g` is the evaluation of `g`.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.Evaluation
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E K P Q R T W X Y Z : CAT Γ}
+open SCT.Ident.Specialization
+open SCT.Product.Constructions
+open SCT.Product.ProductFunctor
+open SCT.Product.ProductFunctorCoherence
+open SCT.Product.UniversalProperty
+open SCT.Product.FirstFactorSubstitution
+open SCT.MappingAnima
+open SCT.MappingAnima.Currying
+open SCT.MappingAnima.Points
+open SCT.MappingAnima.MappingSpecialization
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+variable {Γ : Context} {F C D : CAT Γ} (e : MAP (F ×ₛ C) D)
+
+/-- Evaluate a functor `g : T → F` along `e`: the functor `e ◦ (g × id) : T × C → D`. -/
+def evaluate {T : CAT Γ} (g : MAP T F) :
+    MAP (T ×ₛ C) D :=
+  e ◦ productMap g (SCT.id₁ C)
+
+/-- Evaluation of a single identification `f = g`. -/
+def evaluate_cong {T : CAT Γ} {f g : MAP T F} (α : f =₁ g) :
+    (evaluate e) f =₁ (evaluate e) g :=
+  e ◁ productMap_cong α (id₂ (SCT.id₁ C))
+
+/-- Evaluation as a functor from the anima of identifications `f = g` to that of
+`evaluate e f = evaluate e g`. -/
+def evaluation_action {T : CAT Γ} (f g : MAP T F) :
+    MAP (Ident f g) (Ident ((evaluate e) f) ((evaluate e) g)) :=
+  postWhisker e ◦
+  productMap_cong (SCT.id₁ (Ident f g)) (const (id₂ (SCT.id₁ C)))
+variable {X : CAT Γ}
+
+section
+local infix:10 " ＝ " => Equalities.EqA X
+/-- Evaluation of a family of identifications `f ＝ g` parametrized by `X`. -/
+def evaluate_eq {T : CAT Γ} {f g : MAP T F} (α : f ＝ g) :
+    (evaluate e) f ＝ (evaluate e) g :=
+  e ◁ productMap_cong α (const (id₂ (SCT.id₁ C)))
+
+/-- Evaluation respects identifications between identifications. -/
+def evaluate_eq_cong {T : CAT Γ} {f g : MAP T F} {α β : f ＝ g} (p : α =₁ β) :
+    (evaluate_eq e) α =₁ (evaluate_eq e) β :=
+  postWhisker e ◁ productMap_cong₂ p (id₂ (const (id₂ (SCT.id₁ C))))
+
+/-- Applying `evaluation_action` to a family of identifications is evaluating it. -/
+def evaluation_action_evaluate {T : CAT Γ} {f g : MAP T F} (α : f ＝ g) :
+    ((evaluation_action e) f g ◦ α) =₁ (evaluate_eq e) α :=
+  (postWhisker e ◁
+  (productMap_cong₂ (comp_unitL α) (const_pre (id₂ (SCT.id₁ C)) α) ∙
+    productMap_cong_pre (SCT.id₁ (Ident f g)) (const (id₂ (SCT.id₁ C))) α)) ∙
+  comp_assoc α (productMap_cong (SCT.id₁ (Ident f g)) (const (id₂ (SCT.id₁ C)))) (postWhisker e)
+
+/-- Evaluating a constant family gives the constant family of the evaluation. -/
+def evaluate_eq_constant {T : CAT Γ} {f g : MAP T F} (α : f =₁ g) :
+    (evaluate_eq e) (const (P := X) α) =₁ const ((evaluate_cong e) α) :=
+  post_constant e (productMap_cong α (id₂ (SCT.id₁ C))) ∙
+  (postWhisker e ◁ productMap_cong_constant α (id₂ (SCT.id₁ C)))
+
+/-- Evaluation sends identities to identities. -/
+def evaluate_eq_identity {T : CAT Γ} (f : MAP T F) :
+    (evaluate_eq e) (const (P := X) (id₂ f)) =₁ const (id₂ ((evaluate e) f)) :=
+  const_cong (postWhisker_id₂ e (productMap f (SCT.id₁ C))) ∙
+  (post_constant e (id₂ (productMap f (SCT.id₁ C))) ∙
+    (postWhisker e ◁ productMap_cong_id f (SCT.id₁ C)))
+
+/-- Evaluation preserves composition of identifications. -/
+def evaluate_eq_composition {T : CAT Γ} {f g h : MAP T F} (β : g ＝ h) (α : f ＝ g) :
+    (evaluate_eq e) (β ∙ α) =₁ ((evaluate_eq e) β ∙ (evaluate_eq e) α) :=
+  let identity := const (P := X) (id₂ (SCT.id₁ C))
+  postWhisker_comp₂ e (productMap_cong β identity) (productMap_cong α identity) ∙
+    (postWhisker e ◁ (productMap_cong_comp β α identity identity ∙
+      productMap_cong₂ (id₂ (β ∙ α)) ((comp₂_unitL identity) ⁻¹)))
+
+/-- Evaluation commutes with restricting a family of identifications along `r : Y → X`. -/
+def evaluate_eq_restrict {X Y T : CAT Γ} {f g : MAP T F} (α : MAP X (Ident f g)) (r : MAP Y X) :
+    ((evaluate_eq e) α ◦ r) =₁ (evaluate_eq e) (α ◦ r) :=
+  (postWhisker e ◁
+  (productMap_cong₂ (id₂ (α ◦ r)) (const_pre (id₂ (SCT.id₁ C)) r) ∙
+    productMap_cong_pre α (const (id₂ (SCT.id₁ C))) r)) ∙
+  postWhisker_pre e (productMap_cong α (const (id₂ (SCT.id₁ C)))) r
+
+/-- For a single identification, the two forms of evaluation agree. -/
+def evaluate_eq_absolute {T : CAT Γ} {f g : MAP T F} (α : f =₁ g) :
+    (evaluate_eq e) α =₂ (evaluate_cong e) α :=
+  postWhisker e ◁
+  productMap_cong₂ (id₂ α) (const_over_terminal (id₂ (SCT.id₁ C)))
+
+/-- Evaluation and restriction of the parameter:
+`evaluate e (g ◦ r) = evaluate e g ◦ (r × id)`. -/
+def evaluate_restrict {S T : CAT Γ} (g : MAP T F) (r : MAP S T) :
+    (evaluate e) (g ◦ r) =₁ ((evaluate e) g ◦ productMap r (SCT.id₁ C)) :=
+  (comp_assoc (productMap r (SCT.id₁ C)) (productMap g (SCT.id₁ C)) e) ⁻¹ ∙
+  (e ◁ (productMap_first_comp g r) ⁻¹)
+
+/-- Evaluating the identity of `F` gives `e` itself. -/
+def evaluate_id  :
+    (evaluate e) (SCT.id₁ F) =₁ e :=
+  comp_unitR e ∙ (e ◁ productMap_id F C)
+end
+variable (T : CAT Γ)
+
+section
+local infix:10 " ＝ " => Equalities.EqA X
+/-- Evaluate the universal family `Map(T, F) × T → F` along `e`, after regrouping
+`Map(T, F) × (T × C)`. -/
+def evaluation_universal  :
+    MAP (Map T F ×ₛ (T ×ₛ C)) D :=
+  (evaluate e) mapEval ◦ Associativity.backward (C := (Map T F)) (D := T) (E := C)
+
+/-- The functor `Map(T, F) → Map(T × C, D)` induced by `e`. It sends `g` to
+`evaluate e g`. -/
+def evaluation_forward  :
+    MAP (Map T F) (Map (T ×ₛ C) D) :=
+  mapCurry (map_isAn T F) (evaluation_universal e T)
+
+/-- Uncurrying `evaluation_forward e T ◦ g` is evaluating the uncurried `g`, after
+regrouping. -/
+def evaluation_represents {P : CAT Γ} (g : MAP P (Map T F)) :
+    uncurry ((evaluation_forward e T) ◦ g) =₁ ((evaluate e) (uncurry g) ◦ Associativity.backward (C := P) (D := T) (E := C)) :=
+  (((evaluate_restrict e) mapEval (productMap g (SCT.id₁ T))) ⁻¹ ▷ Associativity.backward (C := P) (D := T) (E := C)) ∙
+  ((comp_assoc (Associativity.backward (C := P) (D := T) (E := C))
+    (productMap (productMap g (SCT.id₁ T)) (SCT.id₁ C)) ((evaluate e) mapEval)) ⁻¹ ∙
+    ((((evaluate e) mapEval) ◁ SCT.Product.FirstFactorSubstitution.backward_natural g) ∙
+      (comp_assoc (productMap g (SCT.id₁ (T ×ₛ C)))
+        (Associativity.backward (C := (Map T F)) (D := T) (E := C)) ((evaluate e) mapEval) ∙
+        ((mapCurry_β (map_isAn T F) (evaluation_universal e T) ▷ productMap g (SCT.id₁ (T ×ₛ C))) ∙
+          SCT.MappingAnima.Currying.uncurry_restrict (evaluation_forward e T) g))))
+
+/-- Regrouping `* × (T × C)` agrees with inserting `*` into the first factor. -/
+def evaluation_terminal_regroup  :
+    (Associativity.backward (C := One) (D := T) (E := C) ◦ product_unitL_inverse (T ×ₛ C)) =₁ productMap (product_unitL_inverse T) (SCT.id₁ C) :=
+  pair_eq
+  ((pair_pre (terminate T) (SCT.id₁ T) pr₁) ⁻¹ ∙
+    pair_eq (terminal_identification _ _)
+      ((comp_unitL pr₁) ⁻¹ ∙ comp_unitR pr₁ ∙
+        ((pr₁ ◁ product_unitL_pr₂_inverse (T ×ₛ C)) ∙
+          comp_assoc (product_unitL_inverse (T ×ₛ C)) (pr₂ (C := One) (D := T ×ₛ C)) (pr₁ (C := T) (D := C)))) ∙
+    pair_pre pr₁ (pr₁ ◦ pr₂) (product_unitL_inverse (T ×ₛ C)))
+  ((comp_unitL pr₂) ⁻¹ ∙ comp_unitR pr₂ ∙
+    ((pr₂ ◁ product_unitL_pr₂_inverse (T ×ₛ C)) ∙
+      comp_assoc (product_unitL_inverse (T ×ₛ C)) (pr₂ (C := One) (D := T ×ₛ C)) (pr₂ (C := T) (D := C)))) ∙
+  pair_pre (pair pr₁ (pr₁ ◦ pr₂)) (pr₂ ◦ pr₂) (product_unitL_inverse (T ×ₛ C))
+
+/-- On points of `Map(T, F)`, `evaluation_forward` is evaluation of the decoded functor. -/
+def evaluation_decode (p : MAP One (Map T F)) :
+    decode ((evaluation_forward e T) ◦ p) =₁ (evaluate e) (decode p) :=
+  ((evaluate_restrict e) (uncurry p) (product_unitL_inverse T)) ⁻¹ ∙
+  ((((evaluate e) (uncurry p)) ◁ (evaluation_terminal_regroup (C := C) T)) ∙
+    (comp_assoc (product_unitL_inverse (T ×ₛ C)) (Associativity.backward (C := One) (D := T) (E := C)) ((evaluate e) (uncurry p)) ∙
+      ((evaluation_represents e T) p ▷ product_unitL_inverse (T ×ₛ C))))
+
+/-- The specialization of `evaluation_forward e T` at `g : T → F` is `evaluate e g`. -/
+def evaluation_specialize (g : MAP T F) :
+    specialize_map (evaluation_forward e T) g =₁ (evaluate e) g :=
+  (evaluate_cong e) (decode_name g) ∙ (evaluation_decode e T) (name g)
+end
+end SCT.FunctorCategory.Evaluation

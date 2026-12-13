@@ -1,0 +1,53 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS05_UniversalFamilies.PrescribedSections
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS03_ContextChange.WeakenedSectionFrames
+import SCT.Theory.UnivalentStructure
+
+/-! A right adjoint section with prescribed counit weakens to the actual
+weakened section and section law. Its opposite component comes from the
+transported unit, using its projected and restricted identity presentations.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.WeakenedTerminalSection
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Adjunction SCT.Isomorphism SCT.Ident.Coherence SCT.Contexts SCT.Theory
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.FunctorialityUniversals.UniversalFamilies
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ Δ : Context} (W : Contexts.Core Γ Δ) (Q : PreservesProducts W) (J : PreservesWalkingInterval W)
+variable {C D : CAT Γ} (f : MAP C D) (given : TerminalSection f)
+local notation "s" => given.sectionOver.functor
+local notation "old" => given.adjunction.unit
+local notation "p" => W.map f
+local notation "ws" => W.map s
+
+private def unit : MorphismFamily (id₁ (W.obj C)) (ws ◦ p) :=
+  retarget_family (Substitution.TerminalAdjunction.family Q J given.adjunction.unit) (W.unit C) (W.comp s f)
+
+variable (T : UnivalentTheory)
+local notation "newUnit" => unit W Q J f given
+
+private def projected : (identity_family p).arrow =₁ (Postcomposition.map p newUnit).arrow := by
+  exact WeakenedSectionFrames.projected W Q J f (old).arrow
+    ((RightAdjointSection.unitOverBase (T.rezk D) (T.segal D) (T.segal (Ar D)) (T.squares D) given.adjointSection).arrow ⁻¹)
+
+private def restricted : (identity_family ws).arrow =₁ (newUnit).arrow ◦ ws := by
+  exact WeakenedSectionFrames.restricted W Q J s (old).arrow
+    ((RightAdjointSection.unitOnSection (T.rezk D) (T.segal C) (T.segal (Ar C)) (T.squares C) given.adjointSection).arrow ⁻¹)
+
+/-- The underlying functor is literally the weakened section. Its prescribed
+counit identifies the composite by weakening the original section law. -/
+def terminalSection : TerminalSection p := by
+  let law := W.unit D ∙ (W.point given.sectionOver.cell ∙ (W.comp f s) ⁻¹)
+  let base := projected W Q J f given T
+  let eta := SectionBaseCorrection.Unit.unit law newUnit base
+  let folded := restricted W Q J f given T
+  let delta := Isomorphism.Recovery.FromConstant.identification (rightFirst p ws eta) ws folded
+  let adj := SectionUnitCorrection.Base.adjunction law delta eta
+    (Calculation.reverse (Isomorphism.Recovery.FromConstant.recovery (rightFirst p ws eta) ws folded))
+    (SectionBaseCorrection.Unit.normal law newUnit base) (T.identityEmbedding (W.obj D))
+  exact ⟨⟨ws, law⟩, adj, Calculation.refl _⟩
+
+end SCT.FunctorialityUniversals.WeakenedTerminalSection

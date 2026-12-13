@@ -1,0 +1,77 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS04_PushoutAxiom.CoconeTransport
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreEmbeddings.CoreIdentifications
+
+/-! # Cocones into a core
+
+If `A`, `B` and `C` are animae, every cocone under `u`, `v` with vertex `D` factors
+through the core of `D`: there is a cocone with vertex `core D` whose composite
+with the inclusion is identified with the given one. The inclusion of the core
+also reflects identifications between such cocones.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cocone.Core
+open SCT SCT.Operations SCT.Cocone SCT.MappingAnima.Core SCT.Over.Factorization
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Equivalence
+open SCT.Ident.FunctorCoherence
+open SCT.Embedding
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+namespace Lift
+variable (aAn : isAn A) (bAn : isAn B) (cAn : isAn C) (s : Cocone u v D)
+/-- The left leg, factored through the core. -/
+def left := factor_through_core bAn s.left
+/-- The right leg, factored through the core. -/
+def right := factor_through_core cAn s.right
+/-- The left leg of the lift, followed by the inclusion and restricted to `A`. -/
+def leftFrame := (triangle (left bAn s) ▷ u) ∙ (comp_assoc u (factor (left bAn s)) (coreInclusion D)) ⁻¹
+/-- The right leg of the lift, followed by the inclusion and restricted to `A`. -/
+def rightFrame := (triangle (right cAn s) ▷ v) ∙ (comp_assoc v (factor (right cAn s)) (coreInclusion D)) ⁻¹
+/-- The matching, lifted through the core inclusion (an embedding on animae). -/
+def matching := liftIdentification aAn ((rightFrame cAn s) ⁻¹ ∙ (s.match ∙ leftFrame bAn s))
+/-- The lifted cocone with vertex the core of `D`. -/
+def cocone : Cocone u v (SCT.MappingAnima.Core.Core D) where
+  left := factor (left bAn s)
+  right := factor (right cAn s)
+  «match» := (matching aAn bAn cAn s).identification
+
+/-- Followed by the core inclusion, the lifted cocone is the given one. -/
+def image : CoconeIdentification₁ (cocone_postcompose (coreInclusion D) (cocone aAn bAn cAn s)) s := by
+  refine ⟨triangle (left bAn s), triangle (right cAn s), ?_⟩
+  have raw := restore_boundaries _ _ _ _ (matching aAn bAn cAn s).image_law
+  have normalized := changeEndpoints_iterated
+    ((comp_assoc u (factor (left bAn s)) (coreInclusion D)) ⁻¹)
+    ((comp_assoc v (factor (right cAn s)) (coreInclusion D)) ⁻¹)
+    (triangle (left bAn s) ▷ u) (triangle (right cAn s) ▷ v)
+    (coreInclusion D ◁ (cocone aAn bAn cAn s).match)
+  apply transpose_square₂
+  apply changeEndpoints_to_square _ _ _ _
+  exact raw ∙ (normalized ∙ changeEndpoints_cong _ _
+    (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))))
+end Lift
+
+/-- The core inclusion reflects identifications of cocones under spans of animae. -/
+def reflect (aAn : isAn A) (bAn : isAn B) (cAn : isAn C)
+    {s t : Cocone u v (SCT.MappingAnima.Core.Core D)}
+    (given : CoconeIdentification₁ (cocone_postcompose (coreInclusion D) s)
+      (cocone_postcompose (coreInclusion D) t)) : CoconeIdentification₁ s t := by
+  let left := liftIdentification bAn given.left
+  let right := liftIdentification cAn given.right
+  have adjusted := replace_edges₂ ((preWhisker u ◁ left.image_law) ⁻¹)
+    ((preWhisker v ◁ right.image_law) ⁻¹) given.compatible
+  have normalized := replace_sides₂
+    (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹)))
+    (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))) adjusted
+  have raw := reflect_transported_square
+    ((comp_assoc u s.left (coreInclusion D)) ⁻¹) ((comp_assoc v s.right (coreInclusion D)) ⁻¹)
+    ((comp_assoc u t.left (coreInclusion D)) ⁻¹) ((comp_assoc v t.right (coreInclusion D)) ⁻¹)
+    _ _ _ _ _ _
+    (inverse_square₂ (Single.whisker_assoc left.identification u (coreInclusion D)))
+    (inverse_square₂ (Single.whisker_assoc right.identification v (coreInclusion D))) normalized
+  refine ⟨left.identification, right.identification, ?_⟩
+  apply equiv_reflect (identificationAction aAn _ _)
+  exact (postWhisker_comp₂ _ _ _) ⁻¹ ∙ (raw ∙ postWhisker_comp₂ _ _ _)
+end SCT.Cocone.Core

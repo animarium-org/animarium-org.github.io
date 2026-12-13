@@ -1,0 +1,104 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS05_CurryingTransformations.CurryingPresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationRestriction.PresentationSquares
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS06_RepresentedDiagrams.RepresentationPostcomposition
+
+/-! Argument currying commutes with postcomposition through a full square of
+represented diagrams, retaining the endpoint comparison at each vertex.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.CurryingPostcomposition
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Product.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.PointEvaluation
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.Ident.Triangle.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P B C D : CAT Γ} (H : MAP C D)
+
+def vertex (v : MAP (P ×ₛ B) C) : funPost H ◦ funCurry v =₁ funCurry (H ◦ v) :=
+  RepresentedSquares.comparison (Representations.postcompose H (funCurry v) v (funCurry_β v))
+    (funCurry_β (H ◦ v)) (id₂ _)
+
+variable {x y : MAP (P ×ₛ B) C} (given : DiagramFamily x y)
+
+def diagramChange : H ◦ Currying.exchanged given =₁ Currying.exchanged (imageDiagram H given) :=
+  (comp_assoc (CurryingCoordinates.exchange P B) given.diagram H) ⁻¹
+
+def argument : funPost H ◦ Currying.argumentCurry given =₁
+    Currying.argumentCurry (imageDiagram H given) :=
+  RepresentedSquares.comparison
+    (Representations.postcompose H (Currying.argumentCurry given) (Currying.exchanged given)
+      (funCurry_β (Currying.exchanged given)))
+    (funCurry_β (Currying.exchanged (imageDiagram H given))) (diagramChange H given)
+
+def output (a : MAP One «[1]») {v : MAP (P ×ₛ B) C} (frame : given.diagram ◦ insert a =₁ v) :=
+  frame ∙ post_triangle given.diagram (CurryingCoordinates.exchange P B)
+    (CurryingCoordinates.insertInterval P B a) (CurryingCoordinates.endpoint P B a)
+
+def diagramEndpoint (a : MAP One «[1]») {v : MAP (P ×ₛ B) C}
+    (frame : given.diagram ◦ insert a =₁ v) :
+    (output (imageDiagram H given) a (post_triangle H given.diagram (insert a) frame) ∙
+      (diagramChange H given ▷ CurryingCoordinates.insertInterval P B a)) =₂
+      post_triangle H (Currying.exchanged given) (CurryingCoordinates.insertInterval P B a)
+        (output given a frame) := by
+  let T := CurryingCoordinates.insertInterval P B a
+  let X := CurryingCoordinates.exchange (I := «[1]») P B
+  let e := CurryingCoordinates.endpoint P B a
+  let old := post_triangle given.diagram X T e
+  let new := post_triangle (H ◦ given.diagram) X T e
+  let A := comp_assoc X given.diagram H ▷ T
+  let middle := comp_assoc T (Currying.exchanged given) H
+  calc
+    _ =₂ ((H ◁ frame) ∙ (comp_assoc (insert a) given.diagram H ∙ new)) ∙ (A ⁻¹) := by
+      exact comp₂_cong (comp₂_assoc _ _ _) (preWhisker_inverse _ _)
+    _ =₂ ((H ◁ frame) ∙ ((H ◁ old) ∙ (middle ∙ A))) ∙ (A ⁻¹) := by
+      exact comp₂_cong (comp₂_cong (id₂ _) (post_triangle_comp H given.diagram X T e)) (id₂ _)
+    _ =₂ ((H ◁ frame) ∙ (((H ◁ old) ∙ middle) ∙ A)) ∙ (A ⁻¹) := by
+      exact comp₂_cong (comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)) (id₂ _)
+    _ =₂ (((H ◁ frame) ∙ ((H ◁ old) ∙ middle)) ∙ A) ∙ (A ⁻¹) := by
+      exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₂ (H ◁ frame) ∙ ((H ◁ old) ∙ middle) := by exact comp_inv_right _ _
+    _ =₂ ((H ◁ frame) ∙ (H ◁ old)) ∙ middle := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong ((postWhisker_comp₂ H _ _) ⁻¹) (id₂ _)
+
+def argumentEndpoint (a : MAP One «[1]») {v : MAP (P ×ₛ B) C}
+    (frame : given.diagram ◦ insert a =₁ v) :
+    SquareCell₂ (argument H given ▷ insert a) (vertex H v)
+      (post_triangle (funPost H) (Currying.argumentCurry given) (insert a)
+        (Currying.argumentFrame given a frame))
+      (Currying.argumentFrame (imageDiagram H given) a (post_triangle H given.diagram (insert a) frame)) := by
+  let h := Currying.argumentCurry given
+  let h' := Currying.argumentCurry (imageDiagram H given)
+  let E := Currying.exchanged given
+  let E' := Currying.exchanged (imageDiagram H given)
+  let T := CurryingCoordinates.insertInterval P B a
+  let beta := Representations.postcompose H h E (funCurry_β E)
+  let ba := Representations.restrict (funPost H ◦ h) (H ◦ E) beta (insert a)
+  let bb := Representations.restrict h' E' (funCurry_β E') (insert a)
+  let bc := Representations.postcompose H (funCurry v) v (funCurry_β v)
+  let bd := funCurry_β (H ◦ v)
+  let left := post_triangle H E T (output given a frame)
+  let right := output (imageDiagram H given) a (post_triangle H given.diagram (insert a) frame)
+  apply RepresentedSquares.square ba bb bc bd
+    (argument H given ▷ insert a) (vertex H v)
+    (post_triangle (funPost H) h (insert a) (Currying.argumentFrame given a frame))
+    (Currying.argumentFrame (imageDiagram H given) a (post_triangle H given.diagram (insert a) frame))
+    (diagramChange H given ▷ T) (id₂ (H ◦ v)) left right
+  · exact Representations.restrictionSquare beta (funCurry_β E') (argument H given)
+      (diagramChange H given) (RepresentedSquares.image beta (funCurry_β E') (diagramChange H given)) (insert a)
+  · exact RepresentedSquares.image bc bd (id₂ _)
+  · exact Representations.postcomposeFrame H h E (funCurry_β E) (insert a) (funCurry v) v
+      (funCurry_β v) (Currying.argumentFrame given a frame) (output given a frame)
+      (Currying.argumentFrameImage given a frame)
+  · exact Currying.argumentFrameImage (imageDiagram H given) a (post_triangle H given.diagram (insert a) frame)
+  · exact ((Single.comp₂_unitL left) ⁻¹) ∙ diagramEndpoint H given a frame
+
+/-- The comparison square for the existing chosen argument-curried family. -/
+def square : FamilySquare (Postcomposition.map (funPost H) (Currying.family given))
+    (Currying.family (imageDiagram H given)) (vertex H x) (vertex H y) :=
+  Presentation.square ((Currying.presentation given).postcompose (funPost H))
+    (Currying.presentation (imageDiagram H given)) (argument H given) (vertex H x) (vertex H y)
+    (argumentEndpoint H given zero given.source_frame) (argumentEndpoint H given one given.target_frame)
+end SCT.Morphism.Family.CurryingPostcomposition

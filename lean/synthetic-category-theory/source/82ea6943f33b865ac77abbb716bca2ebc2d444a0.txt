@@ -1,0 +1,52 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeCartesian.BaseChangeCartesian
+import SCT.Tactics.IdentificationNormalization
+
+/-! # The pullback square of a base-changed functor
+
+The square formed by the base change `f*X → f*Y` of `BaseChange.lean`, the two
+projections and `a : X → Y` is a pullback square, in both orientations.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Over.BaseChange.MapSquare
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {S T : CAT Γ} {v : MAP T S} {X Y : CategoryOverBase S}
+  (B : Presentation v X) (D : Presentation v Y) (F : FunctorOverBase X Y)
+local notation "k" => (BaseChange.map B D F).functor
+local notation "im" => liftImage D (comp_over F B.projection)
+
+/-- The square of the base-changed functor, as a cone over `a` and the projection. -/
+def cone : Cone F.functor D.cone.left B.category := ⟨B.cone.left, k, (im).left ⁻¹⟩
+
+private def rectangleImage : Cone.Pasting.flatten F.functor Y.map D.cone (cone B D F) ≅ᶜ Cartesian.rectangle B F := by
+  let c := cone B D F
+  let flat := Cone.Pasting.flatten F.functor Y.map D.cone c
+  let rect := Cartesian.rectangle B F
+  let result := (Composite.cone F.functor Y.map rect).match
+  let m := (cone_restrict k D.cone).match
+  let δ := (im).left
+  let ε := (im).right
+  have pasted : (result ∙ (Y.map ◁ δ)) =₂ ((v ◁ ε) ∙ m) :=
+    (im).compatible ∙ comp₂_cong (Cartesian.rectangleMatching B F) (id₂ _)
+  apply Composite.compatible F.functor Y.map flat rect (id₂ _) ε
+  calc
+    _ =₂ result := by normalize_ident_whiskering
+    _ =₂ (result ∙ (Y.map ◁ δ)) ∙ (Y.map ◁ δ ⁻¹) := by normalize_ident_whiskering
+    _ =₂ ((v ◁ ε) ∙ m) ∙ (Y.map ◁ δ ⁻¹) := by exact comp₂_cong pasted (id₂ _)
+    _ =₂ (v ◁ ε) ∙ (m ∙ (Y.map ◁ δ ⁻¹)) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((Cone.Pasting.compositeMatching F.functor Y.map D.cone c) ⁻¹)
+
+/-- This square is a pullback. -/
+def universal : IsPullback (cone B D F) :=
+  Pullback.Pasting.cancelIsPullback F.functor Y.map D.cone D.universal _
+    (isPullback_cone_identification (cone_inverse (rectangleImage B D F)) (Cartesian.rectangleUniversal B F))
+
+/-- The same square, with its legs swapped, is a pullback. -/
+def reverseUniversal : IsPullback (⟨k, B.cone.left, (im).left⟩ : Cone D.cone.left F.functor B.category) :=
+  isPullback_cone_identification (cone_retarget_match_identification (cone_swap (cone B D F)) (im).left (inverse_inverse _))
+    (SwappedCone.isPullback (e := universal B D F))
+end SCT.Over.BaseChange.MapSquare

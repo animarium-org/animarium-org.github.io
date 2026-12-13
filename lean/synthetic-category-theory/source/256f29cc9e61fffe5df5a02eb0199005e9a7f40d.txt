@@ -1,0 +1,115 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.EvaluatedConesAtAPoint.Cones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+
+/-! Pasting normalization for the cube used in fibration base change.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.BaseChangeCube
+open SCT SCT.Operations SCT.Cone SCT.Cone.Transport SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Coherence.Boundaries SCT.Ident.EndpointTransport
+open SCT.Cone.Universality SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P Z : CAT Γ}
+
+private def inverseConjugate {v w x y : MAP P Z}
+    (l : v =₁ x) (r : w =₁ y) (m : v =₁ w) :
+    (changeEndpoints l r m) ⁻¹ =₂ (l ∙ (m ⁻¹ ∙ r ⁻¹)) := by
+  calc
+    _ =₂ (m ∙ l ⁻¹) ⁻¹ ∙ r ⁻¹ := by exact inverse_composite _ _
+    _ =₂ ((l ⁻¹) ⁻¹ ∙ m ⁻¹) ∙ r ⁻¹ := by exact comp₂_cong (inverse_composite _ _) (id₂ _)
+    _ =₂ (l ∙ m ⁻¹) ∙ r ⁻¹ := by exact comp₂_cong (comp₂_cong (inverse_inverse l) (id₂ _)) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+private def regroup {x₀ x₁ x₂ x₃ x₄ x₅ : MAP P Z}
+    (l : x₃ =₁ x₄) (m : x₂ =₁ x₃) (a : x₁ =₁ x₂) (b : x₁ =₁ x₀) (c : x₀ =₁ x₅) :
+    (((l ∙ (m ∙ a)) ∙ b ⁻¹) ∙ c ⁻¹) =₂ (l ∙ (m ∙ (c ∙ (b ∙ a ⁻¹)) ⁻¹)) := by
+  have tail : (c ∙ (b ∙ a ⁻¹)) ⁻¹ =₂ ((a ∙ b ⁻¹) ∙ c ⁻¹) := by
+    calc
+      _ =₂ (b ∙ a ⁻¹) ⁻¹ ∙ c ⁻¹ := by exact inverse_composite _ _
+      _ =₂ ((a ⁻¹) ⁻¹ ∙ b ⁻¹) ∙ c ⁻¹ := by exact comp₂_cong (inverse_composite _ _) (id₂ _)
+      _ =₂ _ := by exact comp₂_cong (comp₂_cong (inverse_inverse a) (id₂ _)) (id₂ _)
+  calc
+    _ =₂ (l ∙ (m ∙ a)) ∙ (b ⁻¹ ∙ c ⁻¹) := by exact comp₂_assoc _ _ _
+    _ =₂ l ∙ ((m ∙ a) ∙ (b ⁻¹ ∙ c ⁻¹)) := by exact comp₂_assoc _ _ _
+    _ =₂ l ∙ (m ∙ (a ∙ (b ⁻¹ ∙ c ⁻¹))) := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ l ∙ (m ∙ ((a ∙ b ⁻¹) ∙ c ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (tail ⁻¹))
+
+variable {A B C A' B' C' : CAT Γ}
+  (F : MAP A C) (G : MAP B C) (f : MAP A' C') (g : MAP B' C')
+  (p : MAP A A') (q : MAP B B') (π : MAP C C')
+  (beta : (π ◦ F) =₁ (f ◦ p)) (gamma : (π ◦ G) =₁ (g ◦ q))
+
+local notation "outer" => (Cone.mk F p beta : Cone π f A)
+local notation "read" => Projected.read F G f g p q π beta gamma
+
+def rectangle (t : Cone F G P) : Cone (g ◦ q) f P :=
+  cone_change_left gamma (SCT.Cone.Pasting.flatten G π outer (cone_swap t))
+
+def coordinateComparison (t : Cone F G P) :
+    ConeIdentification₁ (Composite.cone q g (rectangle F G f g p q π beta gamma t))
+      (cone_swap (read t)) := by
+  let pasted := SCT.Cone.Pasting.flatten G π outer (cone_swap t)
+  let left := Projected.leftNormal F f p π beta t.left
+  let right := Projected.rightNormal G g q π gamma t.right
+  have matching : (Composite.cone q g (rectangle F G f g p q π beta gamma t)).match =₂
+      (read t).match ⁻¹ := by
+    calc
+      _ =₂ (pasted.match ∙ (gamma ▷ t.right) ⁻¹) ∙ (comp_assoc t.right q g) ⁻¹ := by
+        exact comp₂_cong (cone_change_left_matching gamma pasted) (id₂ _)
+      _ =₂ left ∙ ((π ◁ t.match ⁻¹) ∙ right ⁻¹) := by exact regroup _ _ _ _ _
+      _ =₂ left ∙ ((π ◁ t.match) ⁻¹ ∙ right ⁻¹) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker_inverse π t.match) (id₂ _))
+      _ =₂ _ := by exact (inverseConjugate left right (π ◁ t.match)) ⁻¹
+  exact cone_retarget_match_identification _ _ matching
+
+variable {S : CAT Γ} (t : Cone F G P) (s : Cone f g S) (e : MAP P S)
+  (cube : ConeIdentification₁ (Projected.read F G f g p q π beta gamma t) (cone_restrict e s))
+
+def rightFace : Cone q s.right P where
+  left := t.right
+  right := e
+  «match» := cube.right
+
+/-- The two ways of pasting the cube have the same full rectangle. -/
+def pastedComparison : ConeIdentification₁ (rectangle F G f g p q π beta gamma t)
+    (SCT.Cone.Pasting.flatten q g (cone_swap s) (rightFace (F := F) (G := G) (f := f) (g := g)
+      (p := p) (q := q) (π := π) (beta := beta) (gamma := gamma) (t := t) (s := s) (e := e) cube)) := by
+  let face := rightFace (F := F) (G := G) (f := f) (g := g)
+    (p := p) (q := q) (π := π) (beta := beta) (gamma := gamma) (t := t) (s := s) (e := e) cube
+  let first := rectangle F G f g p q π beta gamma t
+  let second := SCT.Cone.Pasting.flatten q g (cone_swap s) face
+  let comparison : ConeIdentification₁ (Composite.cone q g first) (Composite.cone q g second) :=
+    cone_compose (cone_inverse (SCT.Cone.Pasting.composite q g (cone_swap s) face))
+      (cone_compose (cone_inverse (cone_swap_restrict e s))
+        (cone_compose (cone_swap_identification cube)
+          (coordinateComparison F G f g p q π beta gamma t)))
+  have leftImage : comparison.left =₂ (q ◁ id₂ t.right) := by
+    have cancellation : comparison.left =₂ (cube.right ⁻¹ ∙ cube.right) :=
+      comp₂_cong (id₂ _) (Single.comp₂_unitL _ ∙
+        comp₂_cong (inverse_identity _) (Single.comp₂_unitR _))
+    exact (postWhisker_id₂ q t.right) ⁻¹ ∙ (Single.comp₂_inverseL cube.right ∙ cancellation)
+  exact Composite.compatible q g first second (id₂ t.right) comparison.right
+      (SCT.Cone.Pasting.adjust comparison _ _ leftImage (id₂ _)).compatible
+
+/-- Three universal faces determine the remaining vertical face. The input
+is a complete cube comparison, and the output retains its right face cell. -/
+def rightIsPullback (upper : IsPullback t) (lower : IsPullback s)
+    (left : IsPullback outer) : IsPullback (rightFace (F := F) (G := G) (f := f) (g := g)
+      (p := p) (q := q) (π := π) (beta := beta) (gamma := gamma) (t := t) (s := s) (e := e) cube) := by
+  let face := rightFace (F := F) (G := G) (f := f) (g := g)
+    (p := p) (q := q) (π := π) (beta := beta) (gamma := gamma) (t := t) (s := s) (e := e) cube
+  let first := rectangle F G f g p q π beta gamma t
+  have firstUniversal : IsPullback first :=
+    isPullback_change_left gamma _
+      (SCT.Pullback.Pasting.pasteIsPullback G π outer left (cone_swap t)
+        (SwappedCone.isPullback (e := upper)))
+  exact SCT.Pullback.Pasting.cancelIsPullback q g (cone_swap s)
+    (SwappedCone.isPullback (e := lower)) face
+    (isPullback_cone_identification (pastedComparison F G f g p q π beta gamma t s e cube) firstUniversal)
+
+end SCT.Fibration.BaseChangeCube

@@ -1,0 +1,122 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS01_Substitution.CompositionSubstitution
+
+/-! # Presentations of substitutions
+
+A presentation of a substitution `f ∘ r = g`, for `r : Q → P`, consists of functors over
+`P` and `Q` identified with the evaluations of `f` and `g`, and a square between them over
+`r × id`. When `Q` is an anima it yields an identification `f ∘ r = g` whose evaluation is
+this square. Two reflection principles for such squares close the file.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.PresentedSubstitution
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.EndpointTransport
+open SCT.MappingAnima SCT.MappingAnima.RelativeEvaluation
+open SCT.MappingAnima.EvaluationRestriction SCT.MappingAnima.CompositionFrames
+open SCT.MappingAnima.CompositionLaws SCT.MappingAnima.CompositionSubstitution
+open SCT.Over SCT.Over.ProductFamilies SCT.Over.Identifications.OverBase SCT.Over.ChangeOfBase SCT.Over.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q A B : CAT Γ}
+
+set_option genInjectivity false in
+/-- A presentation of a substitution `f ∘ r = g`: functors over `P` and `Q` identified
+with the evaluations of `f` and `g`, and a square between them over `r`. -/
+structure Presentation (r : MAP Q P) (f : MAP P (Map A B)) (g : MAP Q (Map A B)) where
+  before : FunctorOverBase (productOver P A) (productOver P B)
+  after : FunctorOverBase (productOver Q A) (productOver Q B)
+  beforeFrame : IdentificationOver (A := One) (evaluated f) before
+  afterFrame : IdentificationOver (A := One) (evaluated g) after
+  square : IdentificationOver (A := One) (comp_over_map r (changeParameter r B) after)
+    (comp_over before (changeParameter r A))
+
+namespace Presentation
+variable {r : MAP Q P} {f : MAP P (Map A B)} {g : MAP Q (Map A B)} (given : Presentation r f g)
+
+/-- The square of the presentation. -/
+def externalSquare : Square (productMap r (id₁ A)) (productMap r (id₁ B)) :=
+  ⟨given.after.functor, given.before.functor, given.square.identification⟩
+
+/-- Compare the evaluations of `f ∘ r` and `g` through the presented square. -/
+def route : IdentificationOver (A := One)
+    (comp_over_map r (changeParameter r B) (evaluated (f ◦ r)))
+    (comp_over_map r (changeParameter r B) (evaluated g)) :=
+  comp_identification_over
+    (inverse_identification_over (comp_identification_over given.square
+      (postAlong r (changeParameter r B) given.afterFrame)))
+    (comp_identification_over (Relative.pre (changeParameter r A) given.beforeFrame) (comparison f r))
+
+/-- The identification `f ∘ r = g` of the presentation, when `Q` is an anima. -/
+def substitute (qAn : isAn Q) : (f ◦ r) =₁ g := recoverChanged qAn r given.route
+
+/-- The identification evaluates to the route. -/
+def image (qAn : isAn Q) :
+    (changedAction r (given.substitute qAn)).identification =₂ given.route.identification :=
+  recoverChangedImage qAn r given.route
+
+/-- The evaluation square of `f`, normalized along the substitution, is the presented
+square. -/
+def squareComparison (qAn : isAn Q) :
+    SquareEquality (normalizedSquare r f (given.substitute qAn)) given.externalSquare := by
+  let before := (comparison f r).identification
+  let outer := given.beforeFrame.identification ▷ productMap r (id₁ A)
+  let inner := productMap r (id₁ B) ◁ given.afterFrame.identification
+  let pasted := given.square.identification
+  let recovered := (changedAction r (given.substitute qAn)).identification
+  have triangle : ((pasted ∙ inner) ∙ recovered) =₂ (outer ∙ before) :=
+    comp_inv_left (pasted ∙ inner) (outer ∙ before) ∙
+      comp₂_cong (id₂ (pasted ∙ inner)) (given.image qAn)
+  exact ⟨given.afterFrame.identification, given.beforeFrame.identification,
+    comp_inv_right (pasted ∙ inner) recovered ∙
+      (comp₂_cong (triangle ⁻¹) (id₂ (recovered ⁻¹)) ∙ (comp₂_assoc outer before (recovered ⁻¹)) ⁻¹)⟩
+end Presentation
+/-- When `Q` is an anima, a square of normalized evaluation squares comes from a square
+of identifications. -/
+def reflectSquare (qAn : isAn Q) (r : MAP Q P)
+    {f g : MAP P (Map A B)} {f' g' : MAP Q (Map A B)}
+    (α : f =₁ g) (β : f' =₁ g') (source : (f ◦ r) =₁ f') (target : (g ◦ r) =₁ g')
+    (given : SquareCell₂ (normalizedSquare r f source).cell (normalizedSquare r g target).cell
+      (productMap r (id₁ B) ◁ CompositionFrames.image β)
+      (CompositionFrames.image α ▷ productMap r (id₁ A))) :
+    SquareCell₂ (α ▷ r) β source target := by
+  let raw := α ▷ r
+  let specialized := changeEndpoints source target raw
+  let changedSource := (changedAction r source).identification
+  let changedTarget := (changedAction r target).identification
+  have defining := changeEndpoints_to_square source target raw specialized (id₂ specialized)
+  have evaluated := actionComposition specialized source ∙
+    (actionCongruence defining ∙ (actionComposition target raw) ⁻¹)
+  have changedImage := square_to_changeEndpoints changedSource changedTarget
+    (changedAction r raw).identification (changedAction r specialized).identification
+    (post_square₂ (productMap r (id₁ B)) evaluated)
+  have natural := unconst_sides₂ (EvaluationRestriction.natural α r)
+  have extended := changeEndpoints_extend_square changedSource changedTarget (changedAction r raw).identification natural
+  have normalized := replace_edges₂ changedImage (id₂ _) extended
+  have sameImage := cancel_left (normalizedSquare r g target).cell (given ∙ normalized)
+  exact changeEndpoints_to_square source target raw β (reflectChanged qAn r specialized β sameImage)
+/-- The same, when the target family needs no normalization. -/
+def reflectToFamilySquare (qAn : isAn Q) (r : MAP Q P)
+    {f g : MAP P (Map A B)} {f' : MAP Q (Map A B)}
+    (α : f =₁ g) (β : f' =₁ (g ◦ r)) (source : (f ◦ r) =₁ f')
+    (given : SquareCell₂ (normalizedSquare r f source).cell (familySquare r g).cell
+      (productMap r (id₁ B) ◁ CompositionFrames.image β)
+      (CompositionFrames.image α ▷ productMap r (id₁ A))) :
+    (α ▷ r) =₂ (β ∙ source) := by
+  let sourceEvaluation := (comparison f r).identification
+  let targetEvaluation := (comparison g r).identification
+  let changedSource := (changedAction r source).identification
+  let changedTarget := (changedAction r β).identification
+  let original := CompositionFrames.image α ▷ productMap r (id₁ A)
+  have restore : ((original ∙ (sourceEvaluation ∙ changedSource ⁻¹)) ∙ changedSource) =₂
+      (original ∙ sourceEvaluation) :=
+    comp₂_cong (id₂ original) (inv_comp_right sourceEvaluation changedSource) ∙ comp₂_assoc _ _ _
+  have sameImage := cancel_left targetEvaluation
+    (comp₂_assoc targetEvaluation changedTarget changedSource ∙
+      (comp₂_cong given (id₂ changedSource) ∙
+        (restore ⁻¹ ∙ unconst_sides₂ (EvaluationRestriction.natural α r))))
+  have composite := postWhisker_comp₂ (productMap r (id₁ B)) (CompositionFrames.image β) (CompositionFrames.image source) ∙
+    (postWhisker (productMap r (id₁ B)) ◁ actionComposition β source)
+  exact reflectChanged qAn r (α ▷ r) (β ∙ source) (composite ⁻¹ ∙ sameImage)
+end SCT.MappingAnima.PresentedSubstitution

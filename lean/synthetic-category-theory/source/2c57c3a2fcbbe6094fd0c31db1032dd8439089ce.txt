@@ -1,0 +1,73 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativeMappingPullbacks.RelativeMappingEvaluation
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS03_PullbacksOverBase.RelativePullbacks
+
+/-! # The mapped cone of a pullback square over a base
+
+Mapping a cone over `S` out of `E` gives a cone of functors over `Map(E, S)`. Its
+matching is over `Map(E, S)`: evaluate, use the matching of the original cone, and
+reflect. Hence completing the mapped cone recovers the expected right triangle
+(`mappedRightCell`).
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping.Pullbacks
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.FunctorCategory.Evaluation SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} (E : CategoryOverBase S)
+  {X Y Z V : CategoryOverBase S} {a : FunctorOverBase X Z} {b : FunctorOverBase Y Z}
+  (s : RelativePullback.Cone a b V)
+
+/-- The matching of the mapped cone, as an identification over `Map(E, S)`. -/
+def evaluatedMatching : IdentificationOver (A := One)
+    (Evaluation.family E (mappingCategory E V) (comp_over (mappingFunctor E a) (mappingFunctor E s.left)))
+    (Evaluation.family E (mappingCategory E V) (comp_over (mappingFunctor E b) (mappingFunctor E s.right))) := by
+  let left := comp_identification_over ((Evaluation.mappingFunctor E s.left).postcompose a)
+    (Evaluation.postcompose E (mappingCategory E V) a (mappingFunctor E s.left))
+  let right := comp_identification_over ((Evaluation.mappingFunctor E s.right).postcompose b)
+    (Evaluation.postcompose E (mappingCategory E V) b (mappingFunctor E s.right))
+  exact comp_identification_over right.symm
+    (comp_identification_over (s.restrict (Evaluation.universal E V)).matching left)
+
+/-- Its underlying identification is the matching of the mapped cone of functors. -/
+def evaluatedMatchingImage : (evaluatedMatching E s).identification =₂
+    evaluate_eq mapEval (MappingAnima.Pullbacks.mappedCone E.category s.underlying).match := by
+  let left := a.functor ◁ mapPost_β (C := E.category) s.left.functor
+  let right := b.functor ◁ mapPost_β (C := E.category) s.right.functor
+  let first := mapPost_uncurry a.functor (mapPost (C := E.category) s.left.functor)
+  let second := mapPost_uncurry b.functor (mapPost (C := E.category) s.right.functor)
+  let matching := (SCT.Cone.cone_restrict (mapEval (C := E.category)) s.underlying).match
+  calc
+    _ =₂ (second ⁻¹ ∙ right ⁻¹) ∙ (matching ∙ (left ∙ first)) := by
+      exact comp₂_cong (inverse_composite _ _) (id₂ _)
+    _ =₂ second ⁻¹ ∙ (right ⁻¹ ∙ (matching ∙ (left ∙ first))) := by exact comp₂_assoc _ _ _
+    _ =₂ second ⁻¹ ∙ (right ⁻¹ ∙ ((matching ∙ left) ∙ first)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹))
+    _ =₂ second ⁻¹ ∙ ((right ⁻¹ ∙ (matching ∙ left)) ∙ first) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ _ := by
+      exact (MappingAnima.Evaluation.image (map_isAn E.category V.category) _ _
+        (MappingAnima.CurriedCones.Curry.rawMatching (map_isAn E.category V.category)
+          (SCT.Cone.cone_restrict mapEval s.underlying))) ⁻¹
+
+/-- The matching of the mapped cone over `Map(E, S)` between `a_* ∘ s.left_*` and
+`b_* ∘ s.right_*`. -/
+def mappedMatching : IdentificationOver (A := One)
+    (comp_over (mappingFunctor E a) (mappingFunctor E s.left))
+    (comp_over (mappingFunctor E b) (mappingFunctor E s.right)) :=
+  Evaluation.reflectOver E (mappingCategory E V) (map_isAn E.category V.category)
+    (MappingAnima.Pullbacks.mappedCone E.category s.underlying).match
+    ((evaluatedMatching E s).replace (evaluatedMatchingImage E s)).over
+
+/-- The mapped cone with legs `s.left_*` and `s.right_*`. -/
+def prescribedMappedCone : RelativePullback.Cone (mappingFunctor E a) (mappingFunctor E b)
+    (mappingCategory E V) := ⟨mappingFunctor E s.left, mappingFunctor E s.right, mappedMatching E s⟩
+
+/-- The completed mapped cone has the triangle of `s.right_*` as right triangle. -/
+def mappedRightCell : (mappedRelativeCone E s).right.cell =₂ (mappingFunctor E s.right).cell :=
+  RelativePullback.completeRightCell (prescribedMappedCone E s)
+
+end SCT.Over.RelativeMapping.Pullbacks

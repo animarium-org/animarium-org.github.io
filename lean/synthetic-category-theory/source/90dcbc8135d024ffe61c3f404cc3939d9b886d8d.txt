@@ -1,0 +1,151 @@
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS03_RecoveryNaturality.RecoveryExtension
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS03_RecoveryNaturality.RecoveryRestriction
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS04_RelativeSums.RelativeSumHomAction
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS04_RelativeSums.RelativeSumHomActionImage
+
+/-! Total families use the action induced by the represented relative hom
+comparison. Its full recovery image retains matching data; the underlying
+identification is proved to agree with the prescribed sum action.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Equivalence
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Cone SCT.Cone.Identifications
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+
+namespace Recovery.TotalFamilies
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+variable (P : Products.Data W) (PU : Products.Universal W P)
+variable (S : Sums.Data W) (U : Sums.Universal W P S) (K : FamilyOperations.Finite W)
+variable (H : PreservesFunctorCategories K.products) (PA : Products.PreservesAnimae P)
+variable (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+variable {B C : CAT (extend Γ A)} {R : CAT Γ} {f g : MAP B C}
+local notation "a" => generic S e
+
+def route {T : CAT (extend Γ A)} (α : MAP T (f ＝ g)) :
+    IdentificationOver (A := T)
+      (RelativeRestriction.restrict S e (totalFunctor P S U e f))
+      (RelativeRestriction.restrict S e (totalFunctor P S U e g)) :=
+  comp_identification_over
+    (RelativeFamilies.constantComparison (RelativeRestriction.pairBeta P S U e g)).symm
+    (comp_identification_over
+      ((TerminalCone.localFamily a α).postcompose (RelativeRestriction.pair S e C))
+      (RelativeFamilies.constantComparison (RelativeRestriction.pairBeta P S U e f)))
+
+def parameterRoute (α : MAP (W.obj R) (f ＝ g)) :=
+  RelativeIdentification.Parameter.restrict α (route P S U e (id₁ (f ＝ g)))
+
+def parameterRouteImage (α : MAP (W.obj R) (f ＝ g)) :
+    (parameterRoute P S U e α).identification =₁ Sums.Action.mapFamilyRoute S α := by
+  let d := changeEndpoints₂ (S.mapBeta f) (S.mapBeta g)
+  have base : (route P S U e (id₁ (f ＝ g))).identification =₁ d ◦ (postWhisker (S.pair C) ◦ id₁ (f ＝ g)) := by
+    calc
+      _ =₁ const (S.mapBeta g) ∙ ((S.pair C ◁ id₁ (f ＝ g)) ∙ (const (S.mapBeta f)) ⁻¹) := by
+        exact comp₂_cong
+          (inverse_inverse (const (S.mapBeta g)) ∙ (inv₂ ◁ const_inv (S.mapBeta g)))
+          (comp₂_cong (id₂ _) (const_inv (S.mapBeta f)))
+      _ =₁ _ := by exact (changeEndpoints₂_evaluate _ _ _) ⁻¹
+  calc
+    _ =₁ (d ◦ (postWhisker (S.pair C) ◦ id₁ (f ＝ g))) ◦ α := by exact base ▷ α
+    _ =₁ (d ◦ postWhisker (S.pair C)) ◦ α := by exact (d ◁ comp_unitR _) ▷ α
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+/-- Recovery through the represented relative identification fiber retains the
+complete matching witness in its forward image. -/
+def family (α : MAP (W.obj R) (f ＝ g)) :
+    IdentificationOver (A := R) (totalFunctor P S U e f) (totalFunctor P S U e g) :=
+  Sums.RelativeRepresentation.Paths.recover K.products H K P PU PA S U
+    (projection S e B) (a ◦ terminate B) (RelativeRestriction.pair S e B).cell (projection S e C)
+    (totalFunctor P S U e f) (totalFunctor P S U e g)
+    (parameterRoute P S U e α)
+
+def familyImage (α : MAP (W.obj R) (f ＝ g)) :
+    IdentificationOverEquality
+      (Sums.RelativeRepresentation.Paths.forward K.products P S
+        (projection S e B) (a ◦ terminate B) (RelativeRestriction.pair S e B).cell (projection S e C) K
+        (totalFunctor P S U e f) (totalFunctor P S U e g)
+        (family P PU S U K H PA e α)) (parameterRoute P S U e α) :=
+  Sums.RelativeRepresentation.Paths.recoveryImage K.products H K P PU PA S U _ _ _ _ _ _ _
+
+def familyIdentification (α : MAP (W.obj R) (f ＝ g)) :
+    (family P PU S U K H PA e α).identification =₁ Sums.Action.mapFamily P S U α := by
+  apply Sums.Restriction.familyReflect P PU S U
+  exact (Sums.Action.mapFamilyImage P S U α) ⁻¹ ∙
+    (parameterRouteImage P S U e α ∙ ((familyImage P PU S U K H PA e α).identification ∙
+      (Sums.RelativeRepresentation.Paths.forwardUnderlying K.products P S
+        (projection S e B) (a ◦ terminate B) (RelativeRestriction.pair S e B).cell (projection S e C) K
+        (totalFunctor P S U e f) (totalFunctor P S U e g)
+        (family P PU S U K H PA e α)) ⁻¹))
+
+def familyNaturality {T : CAT Γ} (r : MAP T R) (α : MAP (W.obj R) (f ＝ g)) :
+    IdentificationOverEquality
+      (family P PU S U K H PA e (α ◦ W.map r))
+      (RelativeIdentification.Parameter.restrict r (family P PU S U K H PA e α)) := by
+  apply Sums.RelativeRepresentation.Paths.recoverInto K.products H K P PU PA S U
+    (projection S e B) (a ◦ terminate B) (RelativeRestriction.pair S e B).cell (projection S e C)
+    (totalFunctor P S U e f) (totalFunctor P S U e g) r (parameterRoute P S U e α)
+  calc
+    _ ≅ᶜ cone_restrict (α ◦ W.map r) (RelativeIdentification.encode _ _ (route P S U e (id₁ (f ＝ g)))) := by
+      exact RelativeIdentification.encodeDecode _ _ _
+    _ ≅ᶜ cone_restrict (W.map r) (cone_restrict α (RelativeIdentification.encode _ _ (route P S U e (id₁ (f ＝ g))))) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ _ := by exact cone_inverse (cone_identification_restrict_One (W.map r) (RelativeIdentification.encodeDecode _ _ _))
+
+
+def familyParameter {T : CAT Γ} (r : MAP T R) (α : MAP (W.obj R) (f ＝ g)) :=
+  Sums.RelativeRepresentation.Paths.forwardParameter K.products P S
+    (projection S e B) (a ◦ terminate B) (RelativeRestriction.pair S e B).cell (projection S e C) K
+    (totalFunctor P S U e f) (totalFunctor P S U e g) r (family P PU S U K H PA e α)
+
+def recoveryParameter {T : CAT Γ} (r : MAP T R) (α : MAP (W.obj R) (f ＝ g)) :=
+  Sums.RelativeRepresentation.Paths.recoverParameter K.products H K P PU PA S U
+    (projection S e B) (a ◦ terminate B) (RelativeRestriction.pair S e B).cell (projection S e C)
+    (totalFunctor P S U e f) (totalFunctor P S U e g) r (parameterRoute P S U e α)
+
+/-- Scalar action is the terminal specialization of the same full family. -/
+def scalar (α : f =₁ g) :
+    IdentificationOver (A := One) (totalFunctor P S U e f) (totalFunctor P S U e g) :=
+  family P PU S U K H PA e (const (P := W.obj One) α)
+
+end Recovery.TotalFamilies
+end SCT.Contexts
+end
+
+
+/-! Scalar identification action for the actual total functors. The complete
+restricted route determines the chosen identification and its base compatibility.
+The image below concerns the underlying restricted identification only. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Recovery.TotalFamilies
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (PU : Products.Universal W P)
+  (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+  (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+  {B C : CAT (extend Γ A)} {f g : MAP B C}
+
+def actionIdentification (alpha : f =₁ g) : IdentificationOver (A := One)
+    (totalFunctor P S U e f) (totalFunctor P S U e g) := by
+  let route := TotalFamilies.route P S U e alpha
+  let chosen := Sums.Reflection.point P S U route.identification
+  have image : Sums.Restriction.action S chosen =₂ route.identification :=
+    Sums.Restriction.pointImage P S U _
+  exact RelativeRestriction.reflect P S U e PU O chosen (route.replace (image ⁻¹)).over
+
+def actionIdentificationImage (alpha : f =₁ g) :
+    Sums.Restriction.action S (actionIdentification P PU S U O e alpha).identification =₂
+      (route P S U e alpha).identification :=
+  Sums.Restriction.pointImage P S U _
+
+end SCT.Contexts.Recovery.TotalFamilies
+
+end

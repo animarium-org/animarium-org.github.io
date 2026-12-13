@@ -1,0 +1,102 @@
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseIsomorphisms
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS04_FullSubcategoryOperations.ObjectBaseChange
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS04_InverseData.InverseDataTransport.InverseDataTransport
+
+/-! Local objects for a specified transformation id_C to L are the literal
+pullback of its arrow functor along Iso(C) to Ar(C). The full presentation is
+transported from the existing object-presentation base change to this chosen
+pullback. Its inclusion and the transformation are never replaced.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.Idempotent.LocalObjects
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Isomorphism
+open SCT.Subcategory SCT.Localization SCT.InvertingFunctors SCT.Realization
+open SCT.Over SCT.Over.Factorization SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C : CAT Γ} {L : MAP C C}
+  (eta : MorphismFamily (id₁ C) L)
+
+def category : CAT Γ := Pullback eta.arrow (projection (C := C))
+
+local notation "D" => category eta
+
+def inclusion : MAP D C := pullback₁
+
+local notation "i" => inclusion eta
+
+/-- Membership carries the actual restriction of eta into Iso(C). -/
+def restrictedLift : Factorization (projection (C := C)) (restrict_family eta i).arrow :=
+  FunctorOverBase.functor_over pullback₂ (pullback_match ⁻¹)
+
+def restrictedInverse : InverseData (restrict_family eta i) :=
+  InverseData.ofLift (restrictedLift eta)
+
+variable {categories : InvertingCategories Γ}
+  (interval : Realization.Presentation categories (SCT.Morphism.Walking.«[1]» (Γ := Γ)))
+  (rezk : RezkCondition C)
+
+def isEmbedding : Embedding.IsEmbedding i :=
+  Embedding.chosenBaseChange eta.arrow projection (categories.isoEmbedding C)
+
+section Fullness
+variable (constructor : Constructor Γ) (segal : IsEquiv (SCT.Triangle.short_edges C))
+
+local notation "objects" => InvertingFunctors.objects
+  (allArrows (SCT.Morphism.Walking.«[1]» (Γ := Γ))) (categories.isoEmbedding C)
+local notation "source" => ObjectCollection.spanned constructor (ObjectCollection.pullback objects eta.arrow) segal
+local notation "target" => Realization.isoPresentation interval C rezk
+local notation "square" => ObjectPresentation.BaseChange.square source target
+local notation "universal" => ObjectPresentation.BaseChange.universal source target
+local notation "comparison" => pullback_factor square
+local notation "image" => pullback_factor_β square
+
+/-- The presentation comparison has the chosen pullback inclusion as its
+literal ambient functor. Its frame comes from the full pullback image. -/
+def presentationComparison : Factorization (source).inclusion i := by
+  refine FunctorOverBase.functor_over (universal).inverse ?_
+  calc
+    _ =₁ (i ◦ comparison) ◦ (universal).inverse := by exact (image).left ⁻¹ ▷ _
+    _ =₁ i ◦ (comparison ◦ (universal).inverse) := by exact comp_assoc _ _ _
+    _ =₁ i ◦ id₁ D := by exact i ◁ (universal).right_inverse_law ⁻¹
+    _ =₁ i := by exact comp_unitR _
+
+def presentation : ObjectPresentation (ObjectCollection.pullback objects eta.arrow) :=
+  ArrowPresentation.change source i
+    (presentationComparison eta interval rezk constructor segal) (equiv_inverse universal)
+
+def full : IsFullSubcategory i :=
+  (presentation eta interval rezk constructor segal).fullSubcategory
+
+end Fullness
+
+variable (components : Objectwise.IsoComponents (restrict_family eta L).arrow)
+
+/-- Objectwise invertibility of eta L supplies its coherent family lift. -/
+def imageLift : Factorization (projection (C := C)) (restrict_family eta L).arrow :=
+  Subcategory.Factorizations.factorization components (Realization.isoFull interval C rezk)
+
+def imageInverse : InverseData (restrict_family eta L) :=
+  InverseData.ofLift (imageLift eta interval rezk components)
+
+def imageCone : Cone eta.arrow (projection (C := C)) C where
+  left := L
+  right := factor (imageLift eta interval rezk components)
+  «match» := (triangle (imageLift eta interval rezk components)) ⁻¹
+
+def reflector : MAP C D := pullback_factor (imageCone eta interval rezk components)
+
+def reflectorImage : ConeIdentification₁
+    (cone_restrict (reflector eta interval rezk components) (pullback_cone eta.arrow projection))
+    (imageCone eta interval rezk components) :=
+  pullback_factor_β (imageCone eta interval rezk components)
+
+/-- The factorization frame is the first component of the same full image
+that identifies the isomorphism witness and its matching. -/
+def factorization : Factorization i L :=
+  FunctorOverBase.functor_over (reflector eta interval rezk components)
+    (reflectorImage eta interval rezk components).left
+
+end SCT.Adjunction.Idempotent.LocalObjects

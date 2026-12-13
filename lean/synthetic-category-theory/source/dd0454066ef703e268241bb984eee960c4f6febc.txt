@@ -1,0 +1,154 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS02_DependentSums.SumRestriction
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS01_DependentProducts.ContextualDependentProducts.DependentProducts
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeMappingPaths.RelativeMappingPathRecovery
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.WhiskeringEquivalence
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeIdentificationObjects.RelativeIdentificationTransport
+
+/-! Whole relative path recovery through a contextual product comparison.
+The local endpoints are evaluated from that comparison, with their complete
+relative triangles. No anima hypothesis is imposed on the family parameter.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Products.RelativePaths
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Equivalence
+open SCT.Equivalence.Whiskering SCT.Over SCT.Over.Factorization
+open SCT.Over.Identifications.OverBase SCT.Cone SCT.Cone.Identifications
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Data W) (U : Universal W P)
+  {Z : CAT (extend Γ A)} (B C : CategoryOverBase Z) {T : CAT Γ}
+  (E : MAP T (P.product (RelativeMapping.object B C))) (e : IsEquiv E)
+  (h k : MAP One T)
+local notation "lh" => P.uncurry (E ◦ h)
+local notation "lk" => P.uncurry (E ◦ k)
+local notation "pathCone" => RelativeMapping.Paths.evaluatedPathCone B C lh lk
+
+def localPath {R : CAT Γ} (α : MAP R (Ident h k)) : MAP (W.obj R) (Ident lh lk) :=
+  P.uncurryFamily (E ◦ h) (E ◦ k) ◦ W.map (postWhisker E ◦ α)
+
+def action {R : CAT Γ} (α : MAP R (Ident h k)) :
+    IdentificationOver (A := W.obj R) (RelativeMapping.evaluate B C lh) (RelativeMapping.evaluate B C lk) :=
+  RelativeMapping.Paths.action B C lh lk (localPath P B C E h k α)
+
+def liftPath {R : CAT Γ} (α : MAP (W.obj R) (Ident lh lk)) : MAP R (Ident h k) :=
+  (factor_through_postWhisker E e (Reflection.family P U α)).functor
+
+def liftPathImage {R : CAT Γ} (α : MAP (W.obj R) (Ident lh lk)) :
+    localPath P B C E h k (liftPath P U B C E e h k α) =₁ α := by
+  let factor := factor_through_postWhisker E e (Reflection.family P U α)
+  calc
+    _ =₁ P.uncurryFamily (E ◦ h) (E ◦ k) ◦ W.map (Reflection.family P U α) := by
+      exact P.uncurryFamily (E ◦ h) (E ◦ k) ◁ W.point factor.cell
+    _ =₁ _ := by exact Reflection.familyImage P U α
+
+def recover {R : CAT Γ}
+    (given : IdentificationOver (A := W.obj R) (RelativeMapping.evaluate B C lh) (RelativeMapping.evaluate B C lk)) :
+    MAP R (Ident h k) :=
+  liftPath P U B C E e h k
+    (RelativeMapping.Paths.recover B C lh lk (W.anima SCT.one_isAn) given)
+
+def localPathImage {R : CAT Γ}
+    (given : IdentificationOver (A := W.obj R) (RelativeMapping.evaluate B C lh) (RelativeMapping.evaluate B C lk)) :
+    localPath P B C E h k (recover P U B C E e h k given) =₁
+      RelativeMapping.Paths.recover B C lh lk (W.anima SCT.one_isAn) given :=
+  liftPathImage P U B C E e h k _
+
+def recoveryCertificate {R : CAT Γ}
+    (given : IdentificationOver (A := W.obj R) (RelativeMapping.evaluate B C lh) (RelativeMapping.evaluate B C lk)) :
+    ConeIdentification₁
+      (cone_restrict (localPath P B C E h k (recover P U B C E e h k given)) pathCone)
+      (RelativeIdentification.encode _ _ given) :=
+  cone_compose (RelativeMapping.Paths.recoveryCertificate B C lh lk (W.anima SCT.one_isAn) given)
+    (cone_action_One pathCone (localPathImage P U B C E e h k given))
+
+def recoveryImage {R : CAT Γ}
+    (given : IdentificationOver (A := W.obj R) (RelativeMapping.evaluate B C lh) (RelativeMapping.evaluate B C lk)) :
+    IdentificationOverEquality (action P B C E h k (recover P U B C E e h k given)) given :=
+  RelativeIdentification.decodeInto _ _ _ given (recoveryCertificate P U B C E e h k given)
+
+namespace Framed
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+variable {f g : FunctorOverBase (RelativeMapping.familySource (W.obj One) B) C}
+  (source : IdentificationOver (A := One) (RelativeMapping.evaluate B C (P.uncurry (E ◦ h))) f)
+  (target : IdentificationOver (A := One) (RelativeMapping.evaluate B C (P.uncurry (E ◦ k))) g)
+local notation "endpoints" => RelativeIdentification.EndpointTransport.operation source target
+
+def cone : Cone (RelativeIdentification.boundary f g) f.cell (Ident lh lk) := (endpoints).act pathCone
+
+def universal : IsPullback (cone P B C E h k source target) :=
+  (endpoints).preservesPullback (RelativeIdentification.EndpointTransport.isEquiv source target) _
+    (RelativeMapping.Paths.evaluatedPathUniversal B C lh lk (W.anima SCT.one_isAn))
+
+def action {R : CAT Γ} (α : MAP R (Ident h k)) : IdentificationOver (A := W.obj R) f g :=
+  RelativeIdentification.decode f g
+    (cone_restrict (localPath P B C E h k α) (cone P B C E h k source target))
+
+def actionComparison {R : CAT Γ} {α β : MAP R (Ident h k)} (d : α =₁ β) :
+    IdentificationOverEquality (action P B C E h k source target α)
+      (action P B C E h k source target β) :=
+  RelativeIdentification.decodeComparison f g
+    (cone_action_One (cone P B C E h k source target)
+      (P.uncurryFamily (E ◦ h) (E ◦ k) ◁ W.point (postWhisker E ◁ d)))
+
+def recover {R : CAT Γ} (given : IdentificationOver (A := W.obj R) f g) : MAP R (Ident h k) :=
+  liftPath P U B C E e h k
+    (UniversalCone.factor (s := cone P B C E h k source target)
+      (e := universal P B C E h k source target) (RelativeIdentification.encode f g given))
+
+def recoveryCertificate {R : CAT Γ} (given : IdentificationOver (A := W.obj R) f g) :
+    ConeIdentification₁
+      (cone_restrict (localPath P B C E h k (recover P U B C E e h k source target given))
+        (cone P B C E h k source target)) (RelativeIdentification.encode f g given) :=
+  cone_compose (UniversalCone.β (s := cone P B C E h k source target)
+    (e := universal P B C E h k source target) _)
+    (cone_action_One (cone P B C E h k source target) (liftPathImage P U B C E e h k _))
+
+def recoveryImage {R : CAT Γ} (given : IdentificationOver (A := W.obj R) f g) :
+    IdentificationOverEquality
+      (action P B C E h k source target (recover P U B C E e h k source target given)) given :=
+  RelativeIdentification.decodeInto f g _ given (recoveryCertificate P U B C E e h k source target given)
+
+end Framed
+
+end SCT.Contexts.Products.RelativePaths
+end
+
+noncomputable section
+namespace SCT.Contexts.Products.RelativePaths.Parameter
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Over
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Data W) {Z : CAT (extend Γ A)} (B C : CategoryOverBase Z) {D : CAT Γ}
+  (E : MAP D (P.product (RelativeMapping.object B C))) (h k : MAP One D)
+
+def localPath {R T : CAT Γ} (r : MAP T R) (α : MAP R (Ident h k)) :
+    RelativePaths.localPath P B C E h k (α ◦ r) =₁
+      RelativePaths.localPath P B C E h k α ◦ W.map r := by
+  calc
+    _ =₁ P.uncurryFamily (E ◦ h) (E ◦ k) ◦ W.map ((postWhisker E ◦ α) ◦ r) := by
+      exact P.uncurryFamily (E ◦ h) (E ◦ k) ◁ W.point ((comp_assoc r α (postWhisker E)) ⁻¹)
+    _ =₁ P.uncurryFamily (E ◦ h) (E ◦ k) ◦ (W.map (postWhisker E ◦ α) ◦ W.map r) := by
+      exact P.uncurryFamily (E ◦ h) (E ◦ k) ◁ W.comp _ _
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+end SCT.Contexts.Products.RelativePaths.Parameter
+end
+
+noncomputable section
+namespace SCT.Contexts.Products.RelativePaths
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Equivalence SCT.Equivalence.Whiskering SCT.Over
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Data W) (U : Universal W P) {Z : CAT (extend Γ A)} (B C : CategoryOverBase Z) {D : CAT Γ}
+  (E : MAP D (P.product (RelativeMapping.object B C))) (e : IsEquiv E) (h k : MAP One D)
+
+def localPathReflect {R : CAT Γ} {α β : MAP R (Ident h k)}
+    (given : RelativePaths.localPath P B C E h k α =₁ RelativePaths.localPath P B C E h k β) : α =₁ β :=
+  equiv_reflect (postWhisker_isEquiv E e h k) _ _
+    (Sums.Restriction.Along.reflect P U (P.uncurryFamily (E ◦ h) (E ◦ k))
+      (U.identification (E ◦ h) (E ◦ k)) given)
+
+end SCT.Contexts.Products.RelativePaths
+end

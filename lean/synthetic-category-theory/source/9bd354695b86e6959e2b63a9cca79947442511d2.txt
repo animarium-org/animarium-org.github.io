@@ -1,0 +1,80 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS07_PushoutsByFunctorCategories.FunctorMappingUniversality
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS07_PushoutsByFunctorCategories.FunctorMappingCocones.CurriedFunctorCoconeRestriction
+
+/-! # Restricting extensions along the parameter
+
+Let `s` be a pushout square and `test` a cocone under `Q × u`, `Q × v`. Restricting
+the extension of `test` along `r × id : P × T → Q × T` gives the extension of the
+cocone `test` restricted along `r`. Moreover, a functor `k : P × T → D` whose
+composite with `P × s` is identified with the restricted cocone is identified with
+the restricted extension.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pushout.LeftParameterizedExtension
+open SCT SCT.Operations SCT.Cocone SCT.FunctorCategory
+open SCT.Product.Constructions SCT.Product.ProductFunctorCoherence
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations
+variable {Γ : Context} {A B C S D P Q : CAT Γ}
+  {u : MAP A B} {v : MAP A C}
+
+/-- Restriction along `r` carries identifications of cocones to identifications. -/
+def parameterCompare (r : MAP P Q)
+    {s t : Cocone (productMap (id₁ Q) u) (productMap (id₁ Q) v) D}
+    (given : CoconeIdentification₁ s t) :
+    CoconeIdentification₁ (CurriedCocones.parameterRestriction r s)
+      (CurriedCocones.parameterRestriction r t) :=
+  Restriction.compare _ _ _ _ _ _ _ (productMap_separate r u) (productMap_separate r v) given
+
+/-- The cocone `(h ∘ (r × id)) ∘ (P × s)` is `h ∘ (Q × s)` restricted along `r`. -/
+def literalRestriction (square : Cocone u v S) (r : MAP P Q) (h : MAP (Q ×ₛ S) D) :
+    CoconeIdentification₁
+      (cocone_postcompose (h ◦ productMap r (id₁ S)) (Product.value P square))
+      (CurriedCocones.parameterRestriction r (cocone_postcompose h (Product.value Q square))) :=
+  compare_compose
+    (compare_inverse (Restriction.post _ _ _ _ _ _ _
+      (productMap_separate r u) (productMap_separate r v) h (Product.value Q square)))
+    (compare_compose
+      (post_compare h (compare_inverse (Product.Parameter.comparison r square)))
+      (post_associativity (productMap r (id₁ S)) h (Product.value P square)))
+
+variable (square : Cocone u v S) (universal : IsPushout square)
+  (test : Cocone (productMap (id₁ Q) u) (productMap (id₁ Q) v) D)
+
+/-- The extension of `test`, composed with `Q × s`, is `test`. -/
+def literalImage : CoconeIdentification₁
+    (cocone_postcompose (factor square universal test) (Product.value Q square)) test :=
+  compare_compose (image square universal test)
+    (compare_inverse (boundaryImage square (factor square universal test)))
+
+variable (r : MAP P Q)
+
+/-- The restricted extension, composed with `P × s`, is `test` restricted along `r`. -/
+def restrictionImage : CoconeIdentification₁
+    (cocone_postcompose (factor square universal test ◦ productMap r (id₁ S))
+      (Product.value P square)) (CurriedCocones.parameterRestriction r test) :=
+  compare_compose (parameterCompare r (literalImage square universal test))
+    (literalRestriction square r (factor square universal test))
+
+/-- Restricting the extension of `test` is extending the restricted cocone. -/
+def restriction : (factor square universal test ◦ productMap r (id₁ S)) =₁
+    factor square universal (CurriedCocones.parameterRestriction r test) :=
+  reflect square universal _ _
+    (compare_compose (compare_inverse (image square universal _))
+      (compare_compose (restrictionImage square universal test r)
+        (boundaryImage square _)))
+
+/-- A functor `k : P × T → D` with `k ∘ (P × s)` identified with the restricted cocone
+is the restricted extension. -/
+def restrictionRecovery (k : MAP (P ×ₛ S) D)
+    (endpoint : CoconeIdentification₁ (CurriedCocones.parameterRestriction r test)
+      (cocone_postcompose k (Product.value P square))) :
+    (factor square universal test ◦ productMap r (id₁ S)) =₁ k :=
+  reflect square universal _ _
+    (compare_compose (compare_inverse (boundaryImage square k))
+      (compare_compose endpoint
+        (compare_compose (restrictionImage square universal test r) (boundaryImage square _))))
+
+end SCT.Pushout.LeftParameterizedExtension

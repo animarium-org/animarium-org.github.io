@@ -1,0 +1,63 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS05_EvaluationNaturality.TargetEvaluationComposition
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS05_EvaluationNaturality.DirectedEvaluationBaseChange
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.RelativeSliceHomSquares
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.CompositeCocartesianArrows
+
+/-! Cancel cartesian Hom tests in a triangle with a specified structure cell.
+The middle Hom map is obtained by pulling back the target-evaluation square.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cartesian.CompositeArrows
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.UniversalArrows.RelativeSliceHom SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C P : CAT Γ}
+
+/-- Transport a cartesian Hom test at the same two arguments when its
+projection is identified, using the pullback with identity horizontal maps. -/
+def changeProjection {p p' : MAP A B} (e : p' =₁ p) (u : MAP P (Ar A)) (z : MAP P A)
+    (given : IsEquiv (CartesianArrow.homMap p u z)) : IsEquiv (CartesianArrow.homMap p' u z) := by
+  let δ := (comp_unitR p) ⁻¹ ∙ (e ∙ comp_unitL p')
+  let c : Cone (id₁ B) p A := ⟨p', id₁ A, δ⟩
+  have hc : IsPullback c := isPullback_cone_identification (cone_swap_twice c)
+    (SwappedCone.isPullback (e := isPullback_from_left_isEquiv (id_isEquiv _)
+      (cone_swap c) (id_isEquiv _)))
+  let s := DirectedEvaluation.BaseChange.targetCone p' p (id₁ A) (id₁ B) δ
+  let pb := DirectedEvaluation.BaseChange.targetIsPullback p' p (id₁ A) (id₁ B) δ hc
+  let w := identityArrow ◦ z
+  have frame (a : MAP P (Ar A)) : (funPost (id₁ A) ◦ a) =₁ a := comp_unitL a ∙ (funPost_id _ _ ▷ a)
+  have old := Functoriality.inputIsEquiv (DirectedEvaluation.target p) (frame w) (frame u) given
+  exact left_isEquiv_from_isPullback old (NativeSquare.square s pb w u) (NativeSquare.universal s pb w u)
+
+variable (f : MAP A B) (g : MAP B C) (u : MAP P (Ar A)) (z : MAP P A)
+local notation "H" => DirectedEvaluation.TargetComposition.top f g
+local notation "Ef" => DirectedEvaluation.target f
+local notation "Eg" => DirectedEvaluation.target g
+local notation "d" => DirectedPullback.diagram (id₁ B) f
+local notation "w" => identityArrow ◦ z
+
+private def diagramImage (v : MAP P (Ar A)) : (d ◦ (Ef ◦ v)) =₁ (funPost f ◦ v) :=
+  ((DirectedEvaluation.targetImage f).left ▷ v) ∙ (comp_assoc v Ef d) ⁻¹
+
+/-- If an arrow and its image satisfy the cartesian Hom tests for the two
+projections to the base, it satisfies the intervening functor's test. -/
+def cancel (total : IsEquiv (CartesianArrow.homMap (g ◦ f) u z))
+    (image : IsEquiv (CartesianArrow.homMap g (funPost f ◦ u) (f ◦ z))) :
+    IsEquiv (CartesianArrow.homMap f u z) := by
+  let s := DirectedEvaluation.TargetComposition.squareCone f g
+  let pb := DirectedEvaluation.TargetComposition.isPullback f g
+  let dw := ((comp_assoc z f identityArrow ∙
+    (SCT.Groupoid.Constants.naturality (I := SCT.Morphism.Walking.«[1]») f ▷ z)) ∙
+    (comp_assoc z identityArrow (funPost f)) ⁻¹) ∙ diagramImage f w
+  have outer := Functoriality.inputIsEquiv Eg dw (diagramImage f u) image
+  have middle := left_isEquiv_from_isPullback outer (NativeSquare.square s pb (Ef ◦ w) (Ef ◦ u))
+    (NativeSquare.universal s pb (Ef ◦ w) (Ef ◦ u))
+  have second : IsEquiv (Functoriality.Composite.secondMap Ef H w u) :=
+    Functoriality.retargetIsEquiv H (Ef ◦ w) (Ef ◦ u) _ _ _ _ middle
+  have through := Functoriality.Identified.isEquiv ((DirectedEvaluation.TargetComposition.triangle f g) ⁻¹) w u total
+  exact equiv_cancel_left _ _ second (equiv_transport ((Functoriality.Composite.mapComparison Ef H w u) ⁻¹) through)
+end SCT.Fibration.Cartesian.CompositeArrows

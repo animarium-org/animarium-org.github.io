@@ -1,0 +1,116 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.CocartesianTriangleMatching
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.FramedCones.UniversalFramedCones
+
+/-! Recover the base triangle using its two directed stages. The first-edge
+component of Segal recovery is prescribed by the same endpoint cone that
+supplies the initial A-object in the total target.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.TriangleRecovery
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.Pointwise SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Triangle SCT.Triangle.Walking
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Over SCT.Over.BaseChange
+open SCT.UniversalArrows.RelativeSliceHom SCT.Equivalence SCT.Ident.Coherence SCT.Ident.Specialization SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open SCT.Fibration.Cocartesian.TriangleStages SCT.Ident.Inverses SCT.Ident.Triangle
+variable {Γ : Context} {A B P : CAT Γ} (p : MAP A B) (S : SegalTheory)
+local notation "E" => DirectedEvaluation.source p
+local notation "D" => DirectedPullback.category p (id₁ B)
+local notation "ep" => DirectedPullback.Endpoint.source p
+local notation "up" => DirectedPullback.Endpoint.sourceIsPullback p
+local notation "evImage" => CosliceEvaluationFrames.evaluationImage p
+local notation "firstTarget" => ev₁ ◦ Cone.left ep
+
+
+open SCT.Fibration.Cocartesian.TriangleImages SCT.Fibration.Cocartesian.TriangleMatching
+open SCT.Ident.Triangle.Coherence SCT.Ident.Square SCT.PointEvaluation
+open scoped SCT.Tactics.IdentificationNormalization
+local notation "V" => targetOverLast p S
+local notation "tc" => targetCone p
+local notation "fs" => firstSquare p
+local notation "sB" => triangle_cone B
+local notation "h" => funPost (C := «[1]») p
+
+variable (diagram : MAP P (Triangles A)) (total : MAP P (targetOverLast p S).category)
+local notation "s" => cone_restrict diagram (triangle_cone A)
+local notation "u" => Cone.left s
+local notation "v" => Cone.right s
+local notation "b" => Cone.left tc ◦ total
+local notation "direct" => funPost p ◦ diagram
+local notation "ei" => Insertion.middleImage edge₂ ev₀ ep up tc
+variable (out : cone_restrict total (targetOverLast p S).cone ≅ᶜ upperAt p (cone_restrict diagram (triangle_cone A)))
+
+def outputAt : cone_restrict (evaluation p S ◦ diagram) (V).cone ≅ᶜ upperAt p s :=
+  cone_compose (upperRestrict p (triangle_cone A) diagram)
+    (cone_restrict_image diagram (upperImage p S))
+
+/-- The first directed input records both the initial object and its match. -/
+def firstCoordinate : cone_restrict ((fs).right ◦ total) ep ≅ᶜ
+    Composite.cone edge₂ ev₀ (cone_restrict total tc) := by
+  calc
+    _ ≅ᶜ _ := cone_inverse (cone_restrict_assoc total (fs).right ep)
+    _ ≅ᶜ _ := cone_identification_restrict_One total ei
+    _ ≅ᶜ _ := Composite.restrict edge₂ ev₀ tc total
+
+def firstInput : Composite.cone edge₂ ev₀ (cone_restrict total tc) ≅ᶜ
+    Cone.mk (h ◦ u) (ev₀ ◦ u) (SCT.PointEvaluation.Postcomposition.point p u zero) :=
+  cone_compose (endpointImage p u)
+    (cone_compose (cone_action_One ep out.left) (cone_inverse (firstCoordinate p S total)))
+
+def baseCoordinate : cone_restrict b sB ≅ᶜ Composite.cone (ep).left ev₁ (cone_restrict total (V).cone) := by
+  calc
+    _ ≅ᶜ _ := cone_inverse (cone_restrict_assoc total (tc).left sB)
+    _ ≅ᶜ _ := cone_identification_restrict_One total (cone_inverse
+      (Cone.Pasting.composite (ep).left ev₁ sB (cone_swap fs)))
+    _ ≅ᶜ _ := Composite.restrict _ _ _ total
+
+def baseFirst : (baseCoordinate p S total).left =₂ (firstCoordinate p S total).left ⁻¹ := by
+  let a := comp_assoc total (tc).left edge₂
+  let assoc := comp_assoc total (fs).right (ep).left
+  let c := (ei).left
+  change (assoc ∙ ((c ⁻¹ ⁻¹ ⁻¹ ▷ total) ∙ a ⁻¹)) =₂ (a ∙ ((c ▷ total) ∙ assoc ⁻¹)) ⁻¹
+  normalize_ident_whiskering
+
+def baseInputs : cone_restrict b sB ≅ᶜ prescribed p s :=
+  cone_compose (normalized p s) (cone_compose (Composite.compare _ _ out) (baseCoordinate p S total))
+
+def initialEdge : (baseInputs p S diagram total out).left =₂ (firstInput p S diagram total out).left :=
+  comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (baseFirst p S total))
+
+def baseComparison : cone_restrict b sB ≅ᶜ cone_restrict direct sB :=
+  cone_compose (cone_inverse (postImage p diagram)) (baseInputs p S diagram total out)
+
+def triangle : b =₁ direct :=
+  Cone.Framed.Universal.Recovery.identification (baseComparison p S diagram total out) (S.segal B)
+
+def firstProjection : (edge₂ ◁ triangle p S diagram total out) =₂
+    ((SCT.PointEvaluation.PostRestriction.comparison p d₂ diagram) ⁻¹ ∙
+      (firstInput p S diagram total out).left) :=
+  comp₂_cong (id₂ _) (initialEdge p S diagram total out) ∙
+    Cone.Framed.Universal.Recovery.leftImage (baseComparison p S diagram total out) (S.segal B)
+
+local notation "i" => firstInput p S diagram total out
+local notation "c" => SCT.PointEvaluation.PostRestriction.comparison p d₂ diagram
+local notation "o" => SCT.PointEvaluation.Postcomposition.point p u zero
+local notation "d" => triangle p S diagram total out
+
+def directCone : Cone (ev₀ ◦ (edge₂ : MAP (Triangles B) (Ar B))) p P :=
+  ⟨direct, ev₀ ◦ u, (o ∙ (ev₀ ◁ c)) ∙ comp_assoc direct edge₂ ev₀⟩
+
+def totalImage : cone_restrict total tc ≅ᶜ directCone p diagram := by
+  apply Composite.compatible edge₂ ev₀ _ _ d (i).right
+  have leg := firstProjection p S diagram total out
+  let k := (Composite.cone edge₂ ev₀ (cone_restrict total tc)).match
+  calc
+    _ =₂ (o ∙ (ev₀ ◁ c)) ∙ (ev₀ ◁ (edge₂ ◁ d)) := by
+      exact comp₂_cong (comp_inv_right _ _) (id₂ _)
+    _ =₂ (o ∙ (ev₀ ◁ c)) ∙ (ev₀ ◁ (c ⁻¹ ∙ (i).left)) :=
+      comp₂_cong (id₂ _) (postWhisker ev₀ ◁ leg)
+    _ =₂ o ∙ (ev₀ ◁ (i).left) := by normalize_ident_whiskering
+    _ =₂ (p ◁ (i).right) ∙ k := (i).compatible
+
+end SCT.Fibration.Cocartesian.TriangleRecovery

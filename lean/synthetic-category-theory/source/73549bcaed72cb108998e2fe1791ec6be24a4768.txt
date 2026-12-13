@@ -1,0 +1,91 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PostcompositionLaws.PostcompositionLaws
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentificationPresentations.IdentificationPostcomposition
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PostcompositionLaws.FunctorChanges
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeCalculus
+
+/-! A transformation over a base retains both specified structure cells.
+Its base equation is a full family square, so whiskering preserves the
+relative endpoint equations as well as the underlying transformation.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Over
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} {W X Y Z : CategoryOverBase S}
+
+/-- The displayed transformation lies over the identity of the source height,
+with the exact two relative-functor cells as endpoint adapters. -/
+abbrev TransformationOver {F G : FunctorOverBase X Y}
+    (family : MorphismFamily F.functor G.functor) :=
+  FamilySquare (Postcomposition.map Y.map family) (identity_family X.map) F.cell G.cell
+
+structure Transformation (F G : FunctorOverBase X Y) where
+  family : MorphismFamily F.functor G.functor
+  overBase : TransformationOver family
+
+namespace TransformationOver
+
+/-- Carry the base equation backwards through a full square whose two
+vertex identifications respect the specified relative structure cells. -/
+def pullSquare {F G F' G' : FunctorOverBase X Y}
+    {first : MorphismFamily F.functor G.functor} {second : MorphismFamily F'.functor G'.functor}
+    {source : F.functor =₁ F'.functor} {target : G.functor =₁ G'.functor}
+    (square : FamilySquare first second source target)
+    (sourceOver : CompatibleOver Y.map F.cell F'.cell source)
+    (targetOver : CompatibleOver Y.map G.cell G'.cell target)
+    (given : TransformationOver second) : TransformationOver first :=
+  (FamilySquare.compose given (square.postcompose Y.map)).adjust sourceOver targetOver
+
+/-- Postcomposition by a relative functor reflects the equation over the
+base. No faithfulness hypothesis on its underlying functor is needed. -/
+def ofPost {F G : FunctorOverBase X Y} (H : FunctorOverBase Y Z)
+    (family : MorphismFamily F.functor G.functor)
+    (given : TransformationOver (F := comp_over H F) (G := comp_over H G)
+      (Postcomposition.map H.functor family)) : TransformationOver family :=
+  (FamilySquare.compose given
+    (FamilySquare.ofComparison (FunctorTriangle.action H.functor Z.map H.cell family)).inverse).adjust
+      (comp_inv_right _ _) (comp_inv_right _ _)
+
+end TransformationOver
+
+namespace Transformation
+
+def retarget {F G F' G' : FunctorOverBase X Y} (given : Transformation F G)
+    (source : IdentificationOver (A := One) F F')
+    (target : IdentificationOver (A := One) G G') : Transformation F' G' where
+  family := retarget_family given.family source.identification target.identification
+  overBase := TransformationOver.pullSquare
+    (FamilySquare.retarget given.family source.identification target.identification).inverse
+    (over_to_compatible source.symm.over) (over_to_compatible target.symm.over) given.overBase
+
+def identity (F : FunctorOverBase X Y) : Transformation F F where
+  family := identity_family F.functor
+  overBase := (FamilySquare.compose
+    (FamilySquare.ofComparison (IdentityTransport.change F.cell))
+    (FamilySquare.ofIdentification (IdentificationConversion.postIdentity Y.map F.functor))).adjust
+      (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+
+def postcompose {F G : FunctorOverBase X Y} (H : FunctorOverBase Y Z)
+    (given : Transformation F G) : Transformation (comp_over H F) (comp_over H G) where
+  family := Postcomposition.map H.functor given.family
+  overBase := FamilySquare.compose given.overBase
+    (FamilySquare.ofComparison (FunctorTriangle.action H.functor Z.map H.cell given.family))
+
+def precompose {F G : FunctorOverBase X Y} (given : Transformation F G)
+    (H : FunctorOverBase W X) : Transformation (comp_over F H) (comp_over G H) where
+  family := restrict_family given.family H.functor
+  overBase := (FamilySquare.compose
+    (FamilySquare.ofComparison (IdentityTransport.change H.cell))
+    (FamilySquare.compose (FamilySquare.ofIdentification (IdentityTransport.restriction X.map H.functor))
+      (FamilySquare.compose (given.overBase.restrict H.functor)
+        (FamilySquare.postRestriction Y.map given.family H.functor).inverse))).adjust
+    (comp₂_cong (id₂ _) (Single.comp₂_unitL _))
+    (comp₂_cong (id₂ _) (Single.comp₂_unitL _))
+
+end Transformation
+end SCT.Over

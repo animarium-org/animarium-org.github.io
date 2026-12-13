@@ -1,0 +1,65 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS07_PushoutsByFunctorCategories.FunctorMappingCocones.CurriedFunctorCoconeRestriction
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.ProductCocones
+
+/-! # The square of functor categories of a cocone
+
+A cocone `s` under `u`, `v` with vertex `T` induces a cone `Fun(s, D)` over
+`u^*`, `v^*` with vertex `Fun(T, D)`. Its legs are the precomposition functors
+`left^*` and `right^*`; its matching is obtained by currying the evaluated cocone
+`ev ∘ (Fun(T, D) × s)`. Restricting this cone along a family `h : P → Fun(T, D)` and
+uncurrying gives `uncurry h ∘ (P × s)`.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pushout.FunctorMapping
+open SCT SCT.Operations SCT.Cocone SCT.Cone SCT.FunctorCategory
+open SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.Product.Constructions SCT.Product.ProductRestriction SCT.Product.ProductFunctorCoherence
+open scoped SCT SCT.Operations
+variable {Γ : Context} {A B C T D P : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+/-- The evaluated cocone `ev ∘ (Fun(T, D) × s)`. -/
+def evaluated (s : Cocone u v T) (D : CAT Γ) :=
+  cocone_postcompose funEval (SCT.Cocone.Product.value (Fun T D) s)
+
+/-- The cone `Fun(s, D)`, obtained by currying the evaluated cocone. -/
+def cone (s : Cocone u v T) (D : CAT Γ) :
+    Cone (funPre (D := D) u) (funPre v) (Fun T D) :=
+  CurriedCocones.Curry.value (evaluated s D)
+
+/-- Its left leg is the precomposition functor `left^*`. -/
+theorem left_eq (s : Cocone u v T) (D : CAT Γ) : (cone s D).left = funPre s.left := rfl
+/-- Its right leg is the precomposition functor `right^*`. -/
+theorem right_eq (s : Cocone u v T) (D : CAT Γ) : (cone s D).right = funPre s.right := rfl
+
+/-- Uncurrying the cone gives the evaluated cocone. -/
+def comparison (s : Cocone u v T) (D : CAT Γ) :
+    CoconeIdentification₁ (CurriedCocones.uncurry (cone s D)) (evaluated s D) :=
+  CurriedCocones.Curry.image _
+
+/-- For any cone `c` whose uncurrying is identified with the evaluated cocone, the
+restriction of `c` along `h : P → Fun(T, D)` uncurries to `uncurry h ∘ (P × s)`. -/
+def evaluatePresentation (s : Cocone u v T) (c : Cone (funPre (D := D) u) (funPre v) (Fun T D))
+    (image : CoconeIdentification₁ (CurriedCocones.uncurry c) (evaluated s D)) (h : MAP P (Fun T D)) :
+    CoconeIdentification₁ (CurriedCocones.uncurry (cone_restrict h c))
+      (cocone_postcompose (funUncurry h) (SCT.Cocone.Product.value P s)) := by
+  let native := CurriedCocones.restrict h c
+  let evaluated := Restriction.compare (product_restriction (P := P) u) (product_restriction v)
+    _ _ (productMap h (SCT.id₁ A)) (productMap h (SCT.id₁ B)) (productMap h (SCT.id₁ C))
+    (productMap_separate h u) (productMap_separate h v) image
+  let post := Restriction.post (product_restriction (P := P) u) (product_restriction v)
+    _ _ (productMap h (SCT.id₁ A)) (productMap h (SCT.id₁ B)) (productMap h (SCT.id₁ C))
+    (productMap_separate h u) (productMap_separate h v) funEval (SCT.Cocone.Product.value (Fun T D) s)
+  let parameter := post_compare funEval (SCT.Cocone.Product.Parameter.comparison h s)
+  let associated := compare_inverse (post_associativity (productMap h (SCT.id₁ T)) funEval (SCT.Cocone.Product.value P s))
+  exact compare_compose associated (compare_compose parameter
+    (compare_compose post (compare_compose evaluated native)))
+
+/-- The restriction of `Fun(s, D)` along `h : P → Fun(T, D)` uncurries to `uncurry h ∘ (P × s)`. -/
+def evaluation (s : Cocone u v T) (h : MAP P (Fun T D)) :
+    CoconeIdentification₁ (CurriedCocones.uncurry (cone_restrict h (cone s D)))
+      (cocone_postcompose (funUncurry h) (SCT.Cocone.Product.value P s)) :=
+  evaluatePresentation s (cone s D) (comparison s D) h
+
+end SCT.Pushout.FunctorMapping

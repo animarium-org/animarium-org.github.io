@@ -1,0 +1,192 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS02_CovariantTransport.TransportIdentities
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS03_FiberTransport.FiberTransport
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentityFamilies.IdentityTransport
+
+/-! Identity transport on the actual pullback fibers. The identity input is
+restricted and retargeted along the fiber matching before comparing lifts.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FiberTransportIdentities
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Over.Identifications.OverBase SCT.FunctorCategory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {A B P Q : CAT Γ} (f : MAP A B)
+
+namespace RestrictedIdentity
+variable (x : MAP Q A) (b : MAP P B) (r : MAP Q P) (over : (f ◦ x) =₁ (b ◦ r))
+
+def arrow : (Postcomposition.map f (identity_family x)).arrow =₁
+    (restrict_family (identity_family b) r).arrow :=
+  (IdentityTransport.restrictionArrow b r) ⁻¹ ∙
+    (IdentityTransport.changeArrow over ∙ (TransportIdentities.identityImage f x).identification)
+
+private def frame (a : MAP One «[1]»)
+    (first : (evAt a ◦ (Postcomposition.map f (identity_family x)).arrow) =₁ (f ◦ x))
+    (firstImage : (IdentityTransport.frame (f ◦ x) a ∙
+      (evAt a ◁ (TransportIdentities.identityImage f x).identification)) =₂ first) :
+    (restrict_triangle (evAt a) (identity_family b).arrow (IdentityTransport.frame b a) r ∙
+      (evAt a ◁ arrow f x b r over)) =₂ (over ∙ first) := by
+  let initial := (TransportIdentities.identityImage f x).identification
+  let change := IdentityTransport.changeArrow over
+  let restriction := IdentityTransport.restrictionArrow b r
+  let oldFrame := restrict_triangle (evAt a) (identity_family b).arrow (IdentityTransport.frame b a) r
+  have inverseImage : (oldFrame ∙ (evAt a ◁ restriction ⁻¹)) =₂ IdentityTransport.frame (b ◦ r) a :=
+    compatible_inverse (evAt a) oldFrame (IdentityTransport.frame (b ◦ r) a) restriction
+      (IdentityTransport.restrictionFrame b r a)
+  calc
+    _ =₂ oldFrame ∙ ((evAt a ◁ restriction ⁻¹) ∙ (evAt a ◁ (change ∙ initial))) := by
+      exact comp₂_cong (id₂ _) (postWhisker_comp₂ (evAt a) _ _)
+    _ =₂ (oldFrame ∙ (evAt a ◁ restriction ⁻¹)) ∙ (evAt a ◁ (change ∙ initial)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ IdentityTransport.frame (b ◦ r) a ∙ (evAt a ◁ (change ∙ initial)) := by
+      exact comp₂_cong inverseImage (id₂ _)
+    _ =₂ IdentityTransport.frame (b ◦ r) a ∙ ((evAt a ◁ change) ∙ (evAt a ◁ initial)) := by
+      exact comp₂_cong (id₂ _) (postWhisker_comp₂ (evAt a) _ _)
+    _ =₂ (IdentityTransport.frame (b ◦ r) a ∙ (evAt a ◁ change)) ∙ (evAt a ◁ initial) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (over ∙ IdentityTransport.frame (f ◦ x) a) ∙ (evAt a ◁ initial) := by
+      exact comp₂_cong (IdentityTransport.changeFrame over a) (id₂ _)
+    _ =₂ over ∙ (IdentityTransport.frame (f ◦ x) a ∙ (evAt a ◁ initial)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) firstImage
+
+def source : ((restrict_family (identity_family b) r).source_frame ∙
+    (ev₀ ◁ arrow f x b r over)) =₂
+    (over ∙ (Postcomposition.map f (identity_family x)).source_frame) :=
+  frame f x b r over zero _ (FamilyComparison.source (given := TransportIdentities.identityImage f x))
+
+def target : ((restrict_family (identity_family b) r).target_frame ∙
+    (ev₁ ◁ arrow f x b r over)) =₂
+    (over ∙ (Postcomposition.map f (identity_family x)).target_frame) :=
+  frame f x b r over one _ (FamilyComparison.target (given := TransportIdentities.identityImage f x))
+end RestrictedIdentity
+
+variable (b : MAP P B)
+local notation "domain" => pullback_cone f b
+local notation "native" => identity_family (Cone.left domain)
+local notation "delta" => RestrictedIdentity.arrow f (Cone.left domain) b (Cone.right domain) (Cone.«match» domain)
+
+namespace Covariant
+local notation "input" => FiberTransport.Covariant.input f b b (identity_family b)
+
+def candidateImage : ConeIdentification₁
+    (cone_restrict (native).arrow (EndpointCriterion.sourceSquare f))
+    (Cone.mk (input).arrow (Cone.left domain) (input).source_frame) where
+  left := delta
+  right := (native).source_frame
+  compatible := by
+    calc
+      _ =₂ (domain).match ⁻¹ ∙ ((restrict_family (identity_family b) (domain).right).source_frame ∙ (ev₀ ◁ delta)) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ (domain).match ⁻¹ ∙ ((domain).match ∙ (Postcomposition.map f native).source_frame) := by
+        exact comp₂_cong (id₂ _) (RestrictedIdentity.source f _ b _ _)
+      _ =₂ (Postcomposition.map f native).source_frame := by exact inv_comp_left _ _
+      _ =₂ _ := by exact SCT.PointEvaluation.Postcomposition.frameNormalization f _ zero _
+
+def targetSquare : ((comp_unitL (b ◦ (domain).right) ∙ (input).target_frame) ∙ (ev₁ ◁ delta)) =₂
+    ((domain).match ∙ (Postcomposition.map f native).target_frame) := by
+  calc
+    _ =₂ (restrict_family (identity_family b) (domain).right).target_frame ∙ (ev₁ ◁ delta) := by
+      exact comp₂_cong (comp_inv_left _ _) (id₂ _)
+    _ =₂ _ := by exact RestrictedIdentity.target f _ b _ _
+
+def vertex (given : IsLeftFibration f) :
+    (FiberTransport.Covariant.output f b b (identity_family b) given).left =₁ (domain).left :=
+  TransportCandidates.Covariant.vertex f given _ _ input (native).arrow (candidateImage f b) (native).target_frame
+
+def vertexOver (given : IsLeftFibration f) :
+    ((domain).match ∙ (f ◁ vertex f b given)) =₂
+      (FiberTransport.Covariant.output f b b (identity_family b) given).match :=
+  TransportCandidates.Covariant.vertexOver f given _ _ input (native).arrow (candidateImage f b)
+    (native).target_frame (domain).match (targetSquare f b)
+
+def outputComparison (given : IsLeftFibration f) : ConeIdentification₁
+    (FiberTransport.Covariant.output f b b (identity_family b) given) domain where
+  left := vertex f b given
+  right := id₂ (domain).right
+  compatible := by
+    calc
+      _ =₂ (FiberTransport.Covariant.output f b b (identity_family b) given).match := by
+        exact vertexOver f b given
+      _ =₂ (b ◁ id₂ (domain).right) ∙ (FiberTransport.Covariant.output f b b (identity_family b) given).match := by
+        exact (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ b _) (id₂ _)) ⁻¹
+
+def comparison (given : IsLeftFibration f) : ConeIdentification₁
+    (cone_restrict (FiberTransport.Covariant.map f b b (identity_family b) given) domain)
+    (cone_restrict (id₁ (Pullback f b)) domain) :=
+  cone_compose (cone_inverse (cone_restrict_id domain))
+    (cone_compose (outputComparison f b given) (FiberTransport.Covariant.image f b b (identity_family b) given))
+
+def map (given : IsLeftFibration f) :
+    FiberTransport.Covariant.map f b b (identity_family b) given =₁ id₁ (Pullback f b) :=
+  PullbackRecovery.identification (Φ := cone_identification (comparison f b given))
+
+def image (given : IsLeftFibration f) : ConeIdentificationEquality
+    (cone_action domain (map f b given)) (cone_identification (comparison f b given)) :=
+  PullbackRecovery.recovery_law (Φ := cone_identification (comparison f b given))
+end Covariant
+
+namespace Contravariant
+local notation "input" => FiberTransport.Contravariant.input f b b (identity_family b)
+
+def candidateImage : ConeIdentification₁
+    (cone_restrict (native).arrow (EndpointCriterion.targetSquare f))
+    (Cone.mk (input).arrow (Cone.left domain) (input).target_frame) where
+  left := delta
+  right := (native).target_frame
+  compatible := by
+    calc
+      _ =₂ (domain).match ⁻¹ ∙ ((restrict_family (identity_family b) (domain).right).target_frame ∙ (ev₁ ◁ delta)) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ (domain).match ⁻¹ ∙ ((domain).match ∙ (Postcomposition.map f native).target_frame) := by
+        exact comp₂_cong (id₂ _) (RestrictedIdentity.target f _ b _ _)
+      _ =₂ (Postcomposition.map f native).target_frame := by exact inv_comp_left _ _
+      _ =₂ _ := by exact SCT.PointEvaluation.Postcomposition.frameNormalization f _ one _
+
+def sourceSquare : ((comp_unitL (b ◦ (domain).right) ∙ (input).source_frame) ∙ (ev₀ ◁ delta)) =₂
+    ((domain).match ∙ (Postcomposition.map f native).source_frame) := by
+  calc
+    _ =₂ (restrict_family (identity_family b) (domain).right).source_frame ∙ (ev₀ ◁ delta) := by
+      exact comp₂_cong (comp_inv_left _ _) (id₂ _)
+    _ =₂ _ := by exact RestrictedIdentity.source f _ b _ _
+
+def vertex (given : IsRightFibration f) :
+    (FiberTransport.Contravariant.output f b b (identity_family b) given).left =₁ (domain).left :=
+  TransportCandidates.Contravariant.vertex f given _ _ input (native).arrow (candidateImage f b) (native).source_frame
+
+def vertexOver (given : IsRightFibration f) :
+    ((domain).match ∙ (f ◁ vertex f b given)) =₂
+      (FiberTransport.Contravariant.output f b b (identity_family b) given).match :=
+  TransportCandidates.Contravariant.vertexOver f given _ _ input (native).arrow (candidateImage f b)
+    (native).source_frame (domain).match (sourceSquare f b)
+
+def outputComparison (given : IsRightFibration f) : ConeIdentification₁
+    (FiberTransport.Contravariant.output f b b (identity_family b) given) domain where
+  left := vertex f b given
+  right := id₂ (domain).right
+  compatible := by
+    calc
+      _ =₂ (FiberTransport.Contravariant.output f b b (identity_family b) given).match := by
+        exact vertexOver f b given
+      _ =₂ (b ◁ id₂ (domain).right) ∙ (FiberTransport.Contravariant.output f b b (identity_family b) given).match := by
+        exact (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ b _) (id₂ _)) ⁻¹
+
+def comparison (given : IsRightFibration f) : ConeIdentification₁
+    (cone_restrict (FiberTransport.Contravariant.map f b b (identity_family b) given) domain)
+    (cone_restrict (id₁ (Pullback f b)) domain) :=
+  cone_compose (cone_inverse (cone_restrict_id domain))
+    (cone_compose (outputComparison f b given) (FiberTransport.Contravariant.image f b b (identity_family b) given))
+
+def map (given : IsRightFibration f) :
+    FiberTransport.Contravariant.map f b b (identity_family b) given =₁ id₁ (Pullback f b) :=
+  PullbackRecovery.identification (Φ := cone_identification (comparison f b given))
+
+def image (given : IsRightFibration f) : ConeIdentificationEquality
+    (cone_action domain (map f b given)) (cone_identification (comparison f b given)) :=
+  PullbackRecovery.recovery_law (Φ := cone_identification (comparison f b given))
+end Contravariant
+end SCT.Fibration.FiberTransportIdentities

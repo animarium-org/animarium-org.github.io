@@ -1,0 +1,66 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.IdentityIsomorphisms
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS02_IsomorphismEmbedding.IsomorphismEmbedding.IsomorphismEmbedding
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EmbeddingCalculus.EmbeddingEquivalences
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.Representability.Representability
+
+/-! Rezk consequences for the actual identity-isomorphism lift. All
+foundational conditions remain explicit arguments.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism
+open SCT SCT.Operations SCT.Cone SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Morphism SCT.Triangle SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Product.UniversalProperty.Calculus
+open SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C : CAT Γ}
+
+def endpoints (C : CAT Γ) : MAP (Iso C) (C ×ₛ C) := pair ev₀ ev₁ ◦ projection
+
+def identityIsoEndpoints (C : CAT Γ) :
+    (endpoints C ◦ identityIso C) =₁ pair (id₁ C) (id₁ C) := by
+  calc
+    _ =₁ pair ev₀ ev₁ ◦ (projection ◦ identityIso C) := by exact comp_assoc _ _ _
+    _ =₁ pair ev₀ ev₁ ◦ identityArrow := by exact pair ev₀ ev₁ ◁ identityIsoArrow C
+    _ =₁ pair (ev₀ ◦ identityArrow) (ev₁ ◦ identityArrow) := by exact pair_pre _ _ _
+    _ =₁ _ := by exact pair_eq identity_source identity_target
+
+def IsoBetween (x y : MAP One C) : CAT Γ := Pullback (pair x y) (endpoints C)
+
+namespace IdentificationComparison
+variable {x y : MAP One C} (representation : SCT.IdentificationRepresentability.Representation x y)
+
+/-- Replace the diagonal by the endpoint map of identity isomorphisms,
+then compose the right leg with the identity-isomorphism functor. -/
+def cone : Cone (pair x y) (endpoints C) (Ident x y) :=
+  cone_swap (Composite.cone (identityIso C) (endpoints C)
+    (cone_swap (cone_change_right ((identityIsoEndpoints C) ⁻¹) representation.diagonalCone)))
+
+def universal (rezk : RezkCondition C) : IsPullback (cone representation) := by
+  apply SwappedCone.isPullback
+  apply EquivalentLegs.compositeIsPullback _ _ _ rezk
+  apply SwappedCone.isPullback
+  exact RightArrowChange.isPullback (δ := (identityIsoEndpoints C) ⁻¹)
+    (e := representation.diagonalUniversal)
+
+def comparison : MAP (Ident x y) (IsoBetween x y) := pullback_factor (cone representation)
+
+def image : ConeIdentification₁
+    (cone_restrict (comparison representation) (pullback_cone (pair x y) (endpoints C)))
+    (cone representation) := pullback_factor_β _
+
+def isEquiv (rezk : RezkCondition C) : IsEquiv (comparison representation) :=
+  universal representation rezk
+end IdentificationComparison
+
+/-- `cor:Inclusion_Into_Arrow_Category_Embedding`. -/
+def identityArrowIsEmbedding (rezk : RezkCondition C)
+    (segal : IsEquiv (short_edges C)) (arrowSegal : IsEquiv (short_edges (Ar C)))
+    (squares : SCT.Square.Gluing.SquareCondition C) : SCT.Embedding.IsEmbedding (identityArrow (C := C)) :=
+  SCT.Embedding.congr (identityIsoArrow C)
+    (SCT.Embedding.precomposeEquivalence (identityIso C) projection rezk
+      (projectionIsEmbedding segal arrowSegal squares))
+end SCT.Isomorphism
+

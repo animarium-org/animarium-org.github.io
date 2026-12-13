@@ -1,0 +1,119 @@
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS01_VerticalArrows.RelativeArrows
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS05_RelativeFunctorCategories.RelativeFunctors
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS03_PullbacksOverBase.RelativeProducts
+
+/-! Slices of diagrams over an arbitrary category. Take the dependent product
+of vertical arrows over the diagram's source, then impose its two endpoints.
+Only existence of the two dependent products is used, not preservation of
+pullbacks by dependent products.
+
+Manuscript: Section 3.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeDiagramSlice
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Ident.Coherence SCT.Morphism.Walking
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} (Y C : CategoryOverBase S)
+
+def pulledTarget : CategoryOverBase Y.category := BaseChange.object Y.map C
+
+/-- Retain precisely the two presentations needed to construct the slice. -/
+structure Presentations where
+  diagrams : DependentProduct.Presentation Y.map (pulledTarget Y C)
+  arrows : DependentProduct.Presentation Y.map (RelativeArrows.object (pulledTarget Y C))
+
+def ofExponentiable (e : DependentProduct.Exponentiable Y.map) : Presentations Y C :=
+  ⟨e.product _, e.product _⟩
+
+variable (H : Presentations Y C)
+
+def endpoint (point : MAP (One : CAT Γ) «[1]») : FunctorOverBase H.arrows.product H.diagrams.product :=
+  DependentProduct.map H.arrows H.diagrams (RelativeArrows.endpoint (pulledTarget Y C) point)
+
+/-- Evaluation computes each endpoint as evaluation of the vertical arrow. -/
+def endpointEvaluation (point : MAP (One : CAT Γ) «[1]») :
+    IdentificationOver (A := One)
+      (DependentProduct.uncurry H.diagrams.toEvaluation (endpoint Y C H point))
+      (comp_over (RelativeArrows.endpoint (pulledTarget Y C) point) H.arrows.evaluation) :=
+  DependentProduct.mapEvaluation H.arrows H.diagrams _
+
+/-- The endpoint computation holds for every parameterized diagram of arrows. -/
+def endpointOn {E : CategoryOverBase S} (family : FunctorOverBase E H.arrows.product)
+    (point : MAP (One : CAT Γ) «[1]») : IdentificationOver (A := One)
+      (DependentProduct.uncurry H.diagrams.toEvaluation (comp_over (endpoint Y C H point) family))
+      (comp_over (RelativeArrows.endpoint (pulledTarget Y C) point)
+        (DependentProduct.uncurry H.arrows.toEvaluation family)) := by
+  let restriction := BaseChange.map (BaseChange.canonical Y.map E)
+    (BaseChange.canonical Y.map H.arrows.product) family
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (DependentProduct.uncurry H.diagrams.toEvaluation (endpoint Y C H point)) restriction) := by
+      exact DependentProduct.uncurryPrecompose _ _ _
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (RelativeArrows.endpoint (pulledTarget Y C) point) H.arrows.evaluation) restriction) := by
+      exact (endpointEvaluation Y C H point).precompose restriction
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.associator _ _ _
+
+def endpoints : FunctorOverBase H.arrows.product
+    (RelativeProduct.object H.diagrams.product H.diagrams.product) :=
+  RelativeProduct.pair (endpoint Y C H zero) (endpoint Y C H one)
+
+/-- The first projection of C ×_S Y is the constant Y-family of objects of C. -/
+def constantFamily : FunctorOverBase (RelativeFunctor.source Y C) C :=
+  (BaseChange.canonical Y.map C).projection
+
+def constants : FunctorOverBase C H.diagrams.product :=
+  RelativeFunctor.curry Y C H.diagrams (constantFamily Y C)
+
+def constantsEvaluation : IdentificationOver (A := One)
+    (RelativeFunctor.uncurry Y C H.diagrams (constants Y C H)) (constantFamily Y C) :=
+  RelativeFunctor.beta Y C H.diagrams _
+
+/-- The source of a section of the internal functor category projects to Y. -/
+def sectionSource : FunctorOverBase (RelativeFunctor.source Y (RelativeTerminal.object S)) Y :=
+  ⟨(BaseChange.object Y.map (RelativeTerminal.object S)).map, id₂ _⟩
+
+variable (diagram : FunctorOverBase Y C)
+
+def named : FunctorOverBase (RelativeTerminal.object S) H.diagrams.product :=
+  RelativeFunctor.curry Y C H.diagrams (comp_over diagram (sectionSource Y))
+
+def namedEvaluation : IdentificationOver (A := One)
+    (RelativeFunctor.uncurry Y C H.diagrams (named Y C H diagram))
+    (comp_over diagram (sectionSource Y)) :=
+  RelativeFunctor.beta Y C H.diagrams _
+
+def fixed : FunctorOverBase C H.diagrams.product :=
+  comp_over (named Y C H diagram) (RelativeTerminal.projection C)
+
+def boundary : FunctorOverBase C (RelativeProduct.object H.diagrams.product H.diagrams.product) :=
+  RelativeProduct.pair (constants Y C H) (fixed Y C H diagram)
+
+def object : CategoryOverBase S := RelativePullback.object (boundary Y C H diagram) (endpoints Y C H)
+
+def cone : RelativePullback.Cone (boundary Y C H diagram) (endpoints Y C H) (object Y C H diagram) :=
+  RelativePullback.canonical _ _
+
+def universal : SCT.Pullback.Squares.IsPullback (cone Y C H diagram).underlying :=
+  RelativePullback.canonicalUniversal _ _
+
+def projection : FunctorOverBase (object Y C H diagram) C := (cone Y C H diagram).left
+
+namespace Coslice
+
+def boundary : FunctorOverBase C (RelativeProduct.object H.diagrams.product H.diagrams.product) :=
+  RelativeProduct.pair (fixed Y C H diagram) (constants Y C H)
+
+def object : CategoryOverBase S := RelativePullback.object (boundary Y C H diagram) (endpoints Y C H)
+
+def cone : RelativePullback.Cone (boundary Y C H diagram) (endpoints Y C H) (object Y C H diagram) :=
+  RelativePullback.canonical _ _
+
+def universal : SCT.Pullback.Squares.IsPullback (cone Y C H diagram).underlying :=
+  RelativePullback.canonicalUniversal _ _
+
+def projection : FunctorOverBase (object Y C H diagram) C := (cone Y C H diagram).left
+
+end Coslice
+end SCT.RelativeDiagramSlice

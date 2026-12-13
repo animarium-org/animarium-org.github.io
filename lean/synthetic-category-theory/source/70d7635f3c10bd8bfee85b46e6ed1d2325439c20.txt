@@ -1,0 +1,88 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.SquareCalculus
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS01_Isomorphisms.UniversalInverseData
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS01_Isomorphisms.InverseTriangleLift
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.FunctorsPreserveComposites.CompositionRetargeting
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.FunctorsPreserveComposites.CompositionPostcomposition
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.CompositionParameterChanges.TrianglePresentationRestriction
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS05_Unitality.IdentificationComposition.IdentificationInvertibility
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentificationPresentations.IdentificationPostcomposition
+
+/-! Transport of independent inverse triangles. Both inverse arrows remain
+independent, as in Iso; no Segal condition is used.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.InverseData
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Triangle.Segal SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P Q C D : CAT Γ} {x y x' y' : MAP P C}
+  {arrow other : MorphismFamily x y}
+
+def ofInverseTriangles (given : InverseTriangles arrow) : InverseData arrow where
+  left := given.inverse
+  right := given.inverse
+  leftTriangle := given.sourceTriangle
+  rightTriangle := given.targetTriangle
+
+def identification (change : x =₁ y) : InverseData (identification_family change) :=
+  ofInverseTriangles (IdentificationConversion.invertible change)
+
+def change (given : InverseData arrow) (comparison : arrow ≅ₘ other) : InverseData other where
+  left := given.left
+  right := given.right
+  leftTriangle := given.leftTriangle.changeEdges comparison (Calculation.refl _) (Calculation.refl _)
+  rightTriangle := given.rightTriangle.changeEdges (Calculation.refl _) comparison (Calculation.refl _)
+
+def retarget (given : InverseData arrow) (source : x =₁ x') (target : y =₁ y') :
+    InverseData (retarget_family arrow source target) where
+  left := retarget_family given.left target source
+  right := retarget_family given.right target source
+  leftTriangle := ((given.leftTriangle.edges.retarget source target source).presentation).changeResult
+    (IdentityTransport.change source)
+  rightTriangle := ((given.rightTriangle.edges.retarget target source target).presentation).changeResult
+    (IdentityTransport.change target)
+
+def restrict (given : InverseData arrow) (parameters : MAP Q P) :
+    InverseData (restrict_family arrow parameters) where
+  left := restrict_family given.left parameters
+  right := restrict_family given.right parameters
+  leftTriangle := ((given.leftTriangle.edges.restrict parameters).presentation).changeResult
+    (IdentityTransport.restriction x parameters)
+  rightTriangle := ((given.rightTriangle.edges.restrict parameters).presentation).changeResult
+    (IdentityTransport.restriction y parameters)
+
+def postcompose (given : InverseData arrow) (F : MAP C D) :
+    InverseData (Postcomposition.map F arrow) where
+  left := Postcomposition.map F given.left
+  right := Postcomposition.map F given.right
+  leftTriangle := (given.leftTriangle.postcompose F).changeResult (IdentificationConversion.postIdentity F x)
+  rightTriangle := (given.rightTriangle.postcompose F).changeResult (IdentificationConversion.postIdentity F y)
+
+/-- Independent full inverse triangles produce the actual factor through Iso. -/
+def lift (given : InverseData arrow) : Factorization projection arrow.arrow :=
+  TriangleLift.lift given.leftTriangle given.rightTriangle
+
+/-- Conversely, an actual Iso factor supplies both inverse triangles for the
+given arrow, including its original endpoint frames. -/
+def ofLift (given : Factorization projection arrow.arrow) : InverseData arrow := by
+  let native := restrict (universalInverseData C) (factor given)
+  let family := restrict_family (universalArrow C) (factor given)
+  let source := (arrow.source_frame ∙ (ev₀ ◁ triangle given)) ∙ family.source_frame ⁻¹
+  let target := (arrow.target_frame ∙ (ev₁ ◁ triangle given)) ∙ family.target_frame ⁻¹
+  exact (native.retarget source target).change (family_comparison _ _ (triangle given)
+    ((inv_comp_right _ _) ⁻¹) ((inv_comp_right _ _) ⁻¹))
+
+/-- Transport inverse triangles along a full square, retaining the original
+family's endpoint frames. No identification of inverse choices is asserted. -/
+def ofSquare {Γ : Context} {P C : CAT Γ} {x y x' y' : MAP P C}
+    {first : MorphismFamily x y} {second : MorphismFamily x' y'}
+    {source : x =₁ x'} {target : y =₁ y'}
+    (square : FamilySquare first second source target) (inverse : InverseData second) :
+    InverseData first :=
+  (inverse.retarget (source ⁻¹) (target ⁻¹)).change square.inverse.comparison
+
+
+end SCT.Isomorphism.InverseData

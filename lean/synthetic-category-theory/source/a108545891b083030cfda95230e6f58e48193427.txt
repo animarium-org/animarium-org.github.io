@@ -1,0 +1,152 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeCartesian.BaseChangeCartesian
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PastingOuterComparison
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.ProjectedFiberOperations
+
+/-! # Fibers of a base-changed functor
+
+Fix a point of `f*Y`, given by a functor into `f*Y`, and a pullback of
+`a : X → Y` over the image of that point (a fiber of `a`). The fiber of the
+base-changed functor `f*X → f*Y` over the point is obtained by inserting the given
+fiber into the pullback square of `BaseChangeCartesian.lean`. The file computes its
+image in `f*X` and shows that pasting gives back the original fiber.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.BaseChange.Cartesian.Fibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {S T P R : CAT Γ} {f : MAP S T} {X Y : CategoryOverBase T}
+  (B : Presentation f X) (D : Presentation f Y) (a : FunctorOverBase X Y)
+  (point : Cone Y.map f P) (sectionMap : MAP P D.category)
+  (sectionImage : cone_restrict sectionMap D.cone ≅ᶜ point)
+  (fiber : Cone a.functor point.left R)
+
+/-- The given fiber, aligned with the image of the point. -/
+def rectangle : Cone (D.cone.left ◦ sectionMap) a.functor R :=
+  cone_swap (cone_change_right (sectionImage.left ⁻¹) fiber)
+
+/-- The fiber inserted into the pullback square of the induced functor. -/
+def inserted : Cone sectionMap (Cartesian.map B D a).functor R :=
+  Insertion.cone sectionMap D.cone.left (cone_swap (Cartesian.square B D a))
+    (SwappedCone.isPullback (e := Cartesian.squareUniversal B D a))
+    (rectangle D a point sectionMap sectionImage fiber)
+
+/-- The fiber of the induced functor over the point. -/
+def cone : Cone (Cartesian.map B D a).functor sectionMap R :=
+  cone_swap (inserted B D a point sectionMap sectionImage fiber)
+
+/-- It is a pullback when the given fiber is. -/
+def isPullback (universal : IsPullback fiber) :
+    IsPullback (cone B D a point sectionMap sectionImage fiber) :=
+  SwappedCone.isPullback (e := Insertion.isPullback _ _ _
+    (SwappedCone.isPullback (e := Cartesian.squareUniversal B D a)) _
+    (SwappedCone.isPullback
+      (e := RightArrowChange.isPullback (δ := sectionImage.left ⁻¹) (e := universal))))
+
+/-- Both legs and the matching of the inserted base-change fiber. -/
+def image :
+    cone_restrict (cone B D a point sectionMap sectionImage fiber).left
+      (cone_swap (Cartesian.square B D a)) ≅ᶜ
+      Composite.cone sectionMap D.cone.left (rectangle D a point sectionMap sectionImage fiber) :=
+  Insertion.middleImage _ _ _ (SwappedCone.isPullback (e := Cartesian.squareUniversal B D a)) _
+
+/-- Pasting the fiber of the induced functor onto the pullback square gives back the
+given fiber. -/
+def recoveryImage :
+    cone_change_right sectionImage.left
+      (cone_swap (SCT.Cone.Pasting.flatten sectionMap D.cone.left
+        (cone_swap (Cartesian.square B D a))
+        (inserted B D a point sectionMap sectionImage fiber))) ≅ᶜ fiber := by
+  calc
+    _ ≅ᶜ cone_change_right sectionImage.left
+        (cone_swap (rectangle D a point sectionMap sectionImage fiber)) := by
+      exact cone_change_right_identification sectionImage.left
+        (cone_swap_identification (Insertion.image _ _ _
+          (SwappedCone.isPullback (e := Cartesian.squareUniversal B D a)) _))
+    _ ≅ᶜ cone_change_right sectionImage.left
+        (cone_change_right (sectionImage.left ⁻¹) fiber) := by
+      exact cone_change_right_identification sectionImage.left (cone_swap_twice _)
+    _ ≅ᶜ fiber := by exact cone_change_right_inverseR sectionImage.left fiber
+end SCT.Over.BaseChange.Cartesian.Fibers
+
+/-! ## The image of the fiber in the source -/
+
+namespace SCT.Over.BaseChange.Cartesian.Fibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {S T P R : CAT Γ} {f : MAP S T} {X Y : CategoryOverBase T}
+  (B : Presentation f X) (D : Presentation f Y) (a : FunctorOverBase X Y)
+  (point : Cone Y.map f P) (sectionMap : MAP P D.category)
+  (sectionImage : cone_restrict sectionMap D.cone ≅ᶜ point)
+  (fiber : Cone a.functor point.left R)
+local notation "fiberLift" => Cone.left (cone B D a point sectionMap sectionImage fiber)
+
+private def innerImage : cone_restrict fiberLift (Cartesian.square B D a) ≅ᶜ
+    Pasting.Outer.lifted a.functor D.cone point sectionMap sectionImage fiber := by
+  calc
+    _ ≅ᶜ cone_swap (cone_swap (cone_restrict fiberLift (Cartesian.square B D a))) :=
+      cone_inverse (cone_swap_twice _)
+    _ ≅ᶜ cone_swap (cone_restrict fiberLift (cone_swap (Cartesian.square B D a))) :=
+      cone_swap_identification (cone_inverse (cone_swap_restrict _ _))
+    _ ≅ᶜ _ := cone_swap_identification (image B D a point sectionMap sectionImage fiber)
+
+private def rectangleImage : cone_restrict fiberLift (Cartesian.rectangle B a) ≅ᶜ
+    Pasting.flatten a.functor Y.map point fiber := by
+  calc
+    _ ≅ᶜ cone_restrict fiberLift (Pasting.flatten a.functor Y.map D.cone (Cartesian.square B D a)) :=
+      cone_identification_restrict_One _
+        (cone_inverse (Insertion.image a.functor Y.map D.cone D.universal (Cartesian.rectangle B a)))
+    _ ≅ᶜ Pasting.flatten a.functor Y.map D.cone (cone_restrict fiberLift (Cartesian.square B D a)) :=
+      Pasting.restrict _ _ _ _ _
+    _ ≅ᶜ Pasting.flatten a.functor Y.map D.cone
+        (Pasting.Outer.lifted a.functor D.cone point sectionMap sectionImage fiber) :=
+      Pasting.compare _ _ _ (innerImage B D a point sectionMap sectionImage fiber)
+    _ ≅ᶜ _ := Pasting.Outer.comparison _ _ _ _ _ _
+
+private def rectangleOriginalImage : cone_change_left a.cell (Cartesian.rectangle B a) ≅ᶜ B.cone :=
+  cone_retarget_match_identification _ _
+    (comp_inv_right B.cone.match (a.cell ▷ B.cone.left) ∙
+      cone_change_left_matching a.cell (Cartesian.rectangle B a))
+
+/-- The pasted fiber, as a cone over `X → T` and `f`. -/
+def sourceCone : Cone X.map f R :=
+  cone_change_left a.cell (Pasting.flatten a.functor Y.map point fiber)
+
+/-- The image of the fiber in `f*X` is this pasted cone. -/
+def sourceImage : cone_restrict fiberLift B.cone ≅ᶜ sourceCone a point fiber := by
+  calc
+    _ ≅ᶜ cone_restrict fiberLift (cone_change_left a.cell (Cartesian.rectangle B a)) :=
+      cone_identification_restrict_One _ (cone_inverse (rectangleOriginalImage B a))
+    _ ≅ᶜ cone_change_left a.cell (cone_restrict fiberLift (Cartesian.rectangle B a)) :=
+      cone_change_left_restrict _ _ _
+    _ ≅ᶜ _ := cone_change_left_identification _ (rectangleImage B D a point sectionMap sectionImage fiber)
+
+end SCT.Over.BaseChange.Cartesian.Fibers
+
+/-! ## Recovering the fiber by pasting -/
+
+namespace SCT.Over.BaseChange.Cartesian.Fibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {S T P R : CAT Γ} {f : MAP S T} {X Y : CategoryOverBase T}
+  (B : Presentation f X) (D : Presentation f Y) (a : FunctorOverBase X Y)
+  (point : Cone Y.map f P) (sectionMap : MAP P D.category)
+  (sectionImage : cone_restrict sectionMap D.cone ≅ᶜ point)
+  (fiber : Cone a.functor point.left R)
+
+/-- The same recovery, read as the fiber of the induced functor projected back. -/
+def fiberRecoveryImage :
+    cone_change_right sectionImage.left
+      (Projected.Fibers.fiber (Cartesian.square B D a) sectionMap
+        (cone B D a point sectionMap sectionImage fiber)) ≅ᶜ fiber := by
+  calc
+    _ ≅ᶜ cone_change_right sectionImage.left
+        (cone_swap (Pasting.flatten sectionMap D.cone.left (cone_swap (Cartesian.square B D a))
+          (inserted B D a point sectionMap sectionImage fiber))) := by
+      exact cone_change_right_identification _ (cone_swap_identification
+        (Pasting.compare _ _ _ (cone_swap_twice _)))
+    _ ≅ᶜ _ := by exact recoveryImage B D a point sectionMap sectionImage fiber
+end SCT.Over.BaseChange.Cartesian.Fibers

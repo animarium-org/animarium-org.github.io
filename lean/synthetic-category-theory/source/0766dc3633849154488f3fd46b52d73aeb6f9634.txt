@@ -1,0 +1,63 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EmbeddingLifts.EmbeddingFaithfulness
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationSquareImages.PresentationSquareImages
+
+/-! Reflect full family squares through an embedding. Lift the actual diagram
+comparison, then reflect both endpoint equations with its prescribed image.
+No functor-category embedding hypothesis or extra compatibility is assumed.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.EmbeddingReflection
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.FunctorCoherence SCT.Ident.Triangle SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {C D P : CAT Γ} (f : MAP C D) (embedding : Embedding.IsEmbedding f)
+
+private def endpoint {Q : CAT Γ} {h k : MAP Q C} {x y : MAP P C}
+    (point : MAP P Q) (before : h ◦ point =₁ x) (after : k ◦ point =₁ y)
+    (vertex : x =₁ y) {image : (f ◦ h) =₁ (f ◦ k)}
+    (lift : Embedding.IdentificationLift f image)
+    (given : SquareCell₂ (image ▷ point) (f ◁ vertex)
+      (post_triangle f h point before) (post_triangle f k point after)) :
+    SquareCell₂ (lift.identification ▷ point) vertex before after := by
+  apply Embedding.identificationFaithful embedding
+  apply cancel_right (comp_assoc point h f)
+  calc
+    _ =₂ ((f ◁ after) ∙ (f ◁ (lift.identification ▷ point))) ∙ comp_assoc point h f := by
+      exact comp₂_cong (postWhisker_comp₂ _ _ _) (id₂ _)
+    _ =₂ (f ◁ after) ∙ ((f ◁ (lift.identification ▷ point)) ∙ comp_assoc point h f) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (f ◁ after) ∙ (comp_assoc point k f ∙ ((f ◁ lift.identification) ▷ point)) := by
+      exact comp₂_cong (id₂ _) ((Single.whisker_assoc lift.identification point f) ⁻¹)
+    _ =₂ ((f ◁ after) ∙ comp_assoc point k f) ∙ ((f ◁ lift.identification) ▷ point) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((f ◁ after) ∙ comp_assoc point k f) ∙ (image ▷ point) := by
+      exact comp₂_cong (id₂ _) (preWhisker point ◁ lift.image_law)
+    _ =₂ (f ◁ vertex) ∙ ((f ◁ before) ∙ comp_assoc point h f) := by exact given
+    _ =₂ ((f ◁ vertex) ∙ (f ◁ before)) ∙ comp_assoc point h f := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+
+def square {x y x' y' : MAP P C} {first : MorphismFamily x y} {second : MorphismFamily x' y'}
+    {source : x =₁ x'} {target : y =₁ y'}
+    (given : FamilySquare (Postcomposition.map f first) (Postcomposition.map f second)
+      (f ◁ source) (f ◁ target)) : FamilySquare first second source target := by
+  let diagram := ((decodedPresentation first).postcompose f).diagramSquare
+    ((decodedPresentation second).postcompose f) given
+  let lift := Embedding.liftIdentification embedding diagram.identification
+  exact Presentation.square (decodedPresentation first) (decodedPresentation second)
+    lift.identification source target
+    (endpoint f embedding (insert zero) _ _ source lift diagram.sourceSquare)
+    (endpoint f embedding (insert one) _ _ target lift diagram.targetSquare)
+
+def comparison {x y : MAP P C} {first second : MorphismFamily x y}
+    (given : MorphismFamilyIdentification One (Postcomposition.map f first) (Postcomposition.map f second)) :
+    MorphismFamilyIdentification One first second := by
+  let reflected := square f embedding ((FamilySquare.ofIdentification given).adjust
+    ((postWhisker_id₂ f x) ⁻¹) ((postWhisker_id₂ f y) ⁻¹))
+  exact family_comparison first second reflected.arrow
+    (Single.comp₂_unitL _ ∙ reflected.sourceSquare) (Single.comp₂_unitL _ ∙ reflected.targetSquare)
+
+end SCT.Morphism.Family.EmbeddingReflection

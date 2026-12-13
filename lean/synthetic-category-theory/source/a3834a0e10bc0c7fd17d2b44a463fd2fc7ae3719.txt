@@ -1,0 +1,158 @@
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS02_RelativeSlices.SectionNormalization.SectionBoundaryNormalization
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS02_RelativeSlices.SectionSlices
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS03_PullbacksOverBase.RelativeProductCalculus
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS03_PullbacksOverBase.RelativeCospans
+
+/-! At a section, the general relative diagram slice agrees with the direct
+vertical-arrow slice. The comparison transports the full relative endpoint
+cospan and retains its entire pullback image, in both orientations.
+
+Manuscript: Section 3.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeDiagramSlice.SectionComparison
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase SCT.Morphism.Walking
+open SCT.Cone SCT.Cone.Identifications SCT.Ident.Coherence SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} (C : CategoryOverBase S)
+  (H : Presentations (RelativeTerminal.object S) C)
+local notation "source" => RelativeTerminal.object S
+local notation "diagrams" => SectionNormalization.diagrams C H
+local notation "arrows" => SectionNormalization.arrows C H
+
+/-- Both endpoint coordinates use the same equivalence of diagram objects. -/
+def productComparison := RelativeProduct.map diagrams diagrams
+
+def productIsEquiv : IsEquiv (productComparison C H).functor :=
+  RelativeProduct.mapIsEquiv diagrams diagrams
+    (SectionNormalization.diagramsIsEquiv C H) (SectionNormalization.diagramsIsEquiv C H)
+
+/-- The complete endpoint pair commutes with the arrow equivalence. -/
+def endpointSquare : IdentificationOver (A := One)
+    (comp_over (productComparison C H) (endpoints source C H))
+    (comp_over (SectionSlice.endpoints C) arrows) := by
+  calc
+    IdentificationOver (A := One) _
+        (RelativeProduct.pair (comp_over diagrams (endpoint source C H zero))
+          (comp_over diagrams (endpoint source C H one))) := by
+      exact RelativeProduct.mapPair diagrams diagrams _ _
+    IdentificationOver (A := One) _
+        (RelativeProduct.pair (comp_over (RelativeArrows.endpoint C zero) arrows)
+          (comp_over (RelativeArrows.endpoint C one) arrows)) := by
+      exact RelativeProduct.pairComparison (SectionNormalization.endpointImage C H zero).symm
+        (SectionNormalization.endpointImage C H one).symm
+    IdentificationOver (A := One) _ _ := by exact (RelativeProduct.pairAfter _ _ arrows).symm
+
+variable (sectionMap : FunctorOverBase (RelativeTerminal.object S) C)
+namespace Slice
+
+def boundarySquare : IdentificationOver (A := One)
+    (comp_over (productComparison C H) (boundary source C H sectionMap))
+    (comp_over (SectionSlice.boundary C sectionMap) (id_over C)) := by
+  calc
+    IdentificationOver (A := One) _
+        (RelativeProduct.pair (comp_over diagrams (constants source C H))
+          (comp_over diagrams (fixed source C H sectionMap))) := by
+      exact RelativeProduct.mapPair diagrams diagrams _ _
+    IdentificationOver (A := One) _ (SectionSlice.boundary C sectionMap) := by
+      exact RelativeProduct.pairComparison (SectionNormalization.constantsImage C H)
+        (SectionNormalization.fixedImage C H sectionMap)
+    IdentificationOver (A := One) _ _ := by exact (IdentificationOver.rightUnit _).symm
+
+local notation "read" => RelativeCospans.read (boundary source C H sectionMap) (endpoints source C H)
+  (SectionSlice.boundary C sectionMap) (SectionSlice.endpoints C) (id_over C) arrows
+  (productComparison C H) (boundarySquare C H sectionMap) (endpointSquare C H)
+local notation "original" => cone source C H sectionMap
+local notation "target" => SectionSlice.cone C sectionMap
+local notation "targetUniversal" => SectionSlice.universal C sectionMap
+
+/-- The direct section slice receives the normalized general relative slice. -/
+def comparison : FunctorOverBase (object source C H sectionMap) (SectionSlice.object C sectionMap) :=
+  RelativeCospans.comparison _ _ _ _ _ _ _ (boundarySquare C H sectionMap) (endpointSquare C H)
+    original target targetUniversal
+
+def comparisonIsEquiv : IsEquiv (comparison C H sectionMap).functor :=
+  RelativeCospans.comparisonIsEquiv _ _ _ _ _ _ _ (boundarySquare C H sectionMap) (endpointSquare C H)
+    original target targetUniversal (universal source C H sectionMap) (id_isEquiv _)
+    (SectionNormalization.arrowsIsEquiv C H) (productIsEquiv C H)
+
+def equivalence : EquivalenceOver (object source C H sectionMap) (SectionSlice.object C sectionMap) :=
+  ⟨comparison C H sectionMap, comparisonIsEquiv C H sectionMap⟩
+
+/-- The entire relative endpoint matching is retained by the pullback comparison. -/
+def image : ConeIdentification₁
+    (cone_restrict (comparison C H sectionMap).functor (target).underlying) (read original).underlying :=
+  RelativeCospans.image _ _ _ _ _ _ _ (boundarySquare C H sectionMap) (endpointSquare C H)
+    original target targetUniversal
+
+/-- The equivalence lies over the supplied object category C. -/
+def projectionImage : IdentificationOver (A := One)
+    (comp_over (SectionSlice.projection C sectionMap) (comparison C H sectionMap))
+    (projection source C H sectionMap) := by
+  calc
+    IdentificationOver (A := One) _ (comp_over (id_over C) (projection source C H sectionMap)) := by
+      exact RelativePullback.liftLeft target targetUniversal (read original)
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.leftUnit _
+/-- The arrow leg retains its triangle over the common base as well. -/
+def arrowImage : IdentificationOver (A := One)
+    (comp_over (SectionSlice.cone C sectionMap).right (comparison C H sectionMap))
+    (comp_over arrows (cone source C H sectionMap).right) :=
+  RelativePullback.liftRight target targetUniversal (read original)
+end Slice
+
+namespace Coslice
+
+def boundarySquare : IdentificationOver (A := One)
+    (comp_over (productComparison C H) (RelativeDiagramSlice.Coslice.boundary source C H sectionMap))
+    (comp_over (SectionSlice.Coslice.boundary C sectionMap) (id_over C)) := by
+  calc
+    IdentificationOver (A := One) _
+        (RelativeProduct.pair (comp_over diagrams (fixed source C H sectionMap))
+          (comp_over diagrams (constants source C H))) := by
+      exact RelativeProduct.mapPair diagrams diagrams _ _
+    IdentificationOver (A := One) _ (SectionSlice.Coslice.boundary C sectionMap) := by
+      exact RelativeProduct.pairComparison (SectionNormalization.fixedImage C H sectionMap)
+        (SectionNormalization.constantsImage C H)
+    IdentificationOver (A := One) _ _ := by exact (IdentificationOver.rightUnit _).symm
+
+local notation "read" => RelativeCospans.read (RelativeDiagramSlice.Coslice.boundary source C H sectionMap)
+  (endpoints source C H) (SectionSlice.Coslice.boundary C sectionMap) (SectionSlice.endpoints C)
+  (id_over C) arrows (productComparison C H) (boundarySquare C H sectionMap) (endpointSquare C H)
+local notation "original" => RelativeDiagramSlice.Coslice.cone source C H sectionMap
+local notation "target" => SectionSlice.Coslice.cone C sectionMap
+local notation "targetUniversal" => SectionSlice.Coslice.universal C sectionMap
+
+def comparison : FunctorOverBase (RelativeDiagramSlice.Coslice.object source C H sectionMap)
+    (SectionSlice.Coslice.object C sectionMap) :=
+  RelativeCospans.comparison _ _ _ _ _ _ _ (boundarySquare C H sectionMap) (endpointSquare C H)
+    original target targetUniversal
+
+def comparisonIsEquiv : IsEquiv (comparison C H sectionMap).functor :=
+  RelativeCospans.comparisonIsEquiv _ _ _ _ _ _ _ (boundarySquare C H sectionMap) (endpointSquare C H)
+    original target targetUniversal (RelativeDiagramSlice.Coslice.universal source C H sectionMap)
+    (id_isEquiv _) (SectionNormalization.arrowsIsEquiv C H) (productIsEquiv C H)
+
+def equivalence : EquivalenceOver (RelativeDiagramSlice.Coslice.object source C H sectionMap)
+    (SectionSlice.Coslice.object C sectionMap) :=
+  ⟨comparison C H sectionMap, comparisonIsEquiv C H sectionMap⟩
+
+def image : ConeIdentification₁
+    (cone_restrict (comparison C H sectionMap).functor (target).underlying) (read original).underlying :=
+  RelativeCospans.image _ _ _ _ _ _ _ (boundarySquare C H sectionMap) (endpointSquare C H)
+    original target targetUniversal
+
+def projectionImage : IdentificationOver (A := One)
+    (comp_over (SectionSlice.Coslice.projection C sectionMap) (comparison C H sectionMap))
+    (RelativeDiagramSlice.Coslice.projection source C H sectionMap) := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (id_over C) (RelativeDiagramSlice.Coslice.projection source C H sectionMap)) := by
+      exact RelativePullback.liftLeft target targetUniversal (read original)
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.leftUnit _
+def arrowImage : IdentificationOver (A := One)
+    (comp_over (SectionSlice.Coslice.cone C sectionMap).right (comparison C H sectionMap))
+    (comp_over arrows (RelativeDiagramSlice.Coslice.cone source C H sectionMap).right) :=
+  RelativePullback.liftRight target targetUniversal (read original)
+end Coslice
+end SCT.RelativeDiagramSlice.SectionComparison
+

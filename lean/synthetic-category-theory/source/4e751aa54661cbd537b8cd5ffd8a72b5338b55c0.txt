@@ -1,0 +1,68 @@
+import SCT.VolumeI.Chapter03_Constructions.S02_Localizations.SS02_Localizations.LocalizationComparisons
+
+/-! A collection-preserving functor induces a functor of localizations.
+The square is the extension triangle; identity and composition follow by restriction.
+
+Manuscript: Section 3.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Localization
+open SCT SCT.Operations SCT.Subcategory SCT.InvertingFunctors SCT.Isomorphism
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Equivalence SCT.Ident.Coherence
+open SCT.Over SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {categories : InvertingCategories Γ} {A B C : CAT Γ}
+variable {W : ArrowCollection SCT.Morphism.Walking.«[1]» A}
+variable {V : ArrowCollection SCT.Morphism.Walking.«[1]» B}
+variable {U : ArrowCollection SCT.Morphism.Walking.«[1]» C}
+namespace Presentation
+variable (source : Presentation categories W) (target : Presentation categories V)
+variable {f : MAP A B} (preserves : ArrowCollection.Preserves W V f)
+
+def induced : Extension source.unit (target.unit ◦ f) :=
+  source.extend (source.ordinary source.universal) (target.unit ◦ f)
+    (ArrowCollection.composite preserves target.inverts)
+
+def identityComparison :
+    extension (source.induced source (ArrowCollection.identity W)) =₁ id₁ source.category := by
+  apply source.reflect (source.ordinary source.universal)
+  calc
+    _ =₁ source.unit ◦ id₁ A := by exact extension_triangle _
+    _ =₁ source.unit := by exact comp_unitR _
+    _ =₁ _ := by exact (comp_unitL _) ⁻¹
+
+variable (third : Presentation categories U) {g : MAP B C} (next : ArrowCollection.Preserves V U g)
+def compositionComparison :
+    extension (source.induced third (ArrowCollection.composite preserves next)) =₁
+      (extension (target.induced third next) ◦ extension (source.induced target preserves)) := by
+  apply source.reflect (source.ordinary source.universal)
+  calc
+    _ =₁ third.unit ◦ (g ◦ f) := by exact extension_triangle _
+    _ =₁ (third.unit ◦ g) ◦ f := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (extension (target.induced third next) ◦ target.unit) ◦ f := by exact (extension_triangle _) ⁻¹ ▷ _
+    _ =₁ extension (target.induced third next) ◦ (target.unit ◦ f) := by exact comp_assoc _ _ _
+    _ =₁ extension (target.induced third next) ◦ (extension (source.induced target preserves) ◦ source.unit) := by exact _ ◁ (extension_triangle _) ⁻¹
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+end Presentation
+
+/-- Localizing only isomorphisms is represented by the identity functor. -/
+def identityPresentation (categories : InvertingCategories Γ) (C : CAT Γ) (rezk : RezkCondition C) :
+    Presentation categories (isoCollection C (categories.isoEmbedding C)) := by
+  let W := isoCollection C (categories.isoEmbedding C)
+  let candidate : InvertingMap categories W := ⟨C, id₁ C, ArrowCollection.identity W, rezk⟩
+  refine ⟨candidate, ?_⟩
+  intro D
+  apply equiv_cancel_left _ (categories.full W D).inclusion
+    (allIsomorphisms (categories.isoEmbedding C) (categories.isoEmbedding D) rezk (categories.full W D))
+  exact equiv_transport ((triangle (candidate.restriction D)) ⁻¹)
+    (equiv_transport ((funPre_id C D) ⁻¹) (id_isEquiv _))
+
+/-- Every supplied localization at the isomorphisms has an equivalence as unit. -/
+def isomorphismsUnit (localization : Presentation categories (isoCollection C (categories.isoEmbedding C)))
+    (rezk : RezkCondition C) : IsEquiv localization.unit := by
+  let identity := identityPresentation categories C rezk
+  let compared := identity.comparison localization
+  exact equiv_transport (extension_triangle compared ∙ (comp_unitR (extension compared)) ⁻¹)
+    (identity.comparisonIsEquiv localization)
+end SCT.Localization

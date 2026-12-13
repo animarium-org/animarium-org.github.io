@@ -1,0 +1,171 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS02_FiberCounits.PointedFiberCounit
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS06_CounitRecognition.WeakenedCounitRealization
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.LocalCocartesianWeakenedHomAction
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS05_ProductsOfSquares.CospanMapsSpecialCases.ProjectedIdentityBase
+
+/-! Compare the source cone of a projected fiber counit before and after
+a change of context. The same change of the middle functor is used on both
+sides of the cospan.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.RelativeAdjunctions.CounitProjectionSquares
+open SCT SCT.Operations SCT.Theory SCT.Contexts SCT.FunctorialityUniversals SCT.FunctorialityUniversals.UniversalFamilies
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.DirectedPullback
+open SCT.Over.Identifications.OverBase SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence SCT.Over SCT.Over.Square SCT.Over.Factorization
+open SCT.Fibration SCT.Fibration.IntervalTest SCT.Fibration.Cocartesian SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Adjunction SCT.Adjunction.HomComparison SCT.UniversalArrows SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {C D X Y P : CAT Γ} {out : MAP D Y} {f : MAP X Y} (prior : Cone out f C)
+local notation "k" => prior.left
+local notation "incl" => prior.right
+local notation "post" => funPost (C := «[1]») out
+local notation "leftFr" => (Postcomposition.evaluation zero out) ⁻¹
+
+def read (s : Cone (ev₀ : MAP (Ar D) D) k P) := Projected.read ev₀ k ev₀ f post incl out leftFr prior.match s
+
+def familyImage (x : MAP P C) {y : MAP P D} (eta : MorphismFamily (k ◦ x) y) {w : MAP P Y} (dst : (out ◦ y) =₁ w) :
+    read prior (SourceCoordinates.ofFamily k x eta) ≅ᶜ SourceCoordinates.ofFamily f (incl ◦ x)
+      (retarget_family (Postcomposition.map out eta) (cone_restrict x prior).match dst) := by
+  apply cone_retarget_match_identification
+  dsimp only [read, Projected.read, Projected.leftNormal, Projected.rightNormal, SCT.Ident.EndpointTransport.changeEndpoints,
+    SourceCoordinates.ofFamily, cone_restrict, restrict_triangle, retarget_family, Postcomposition.map, Postcomposition.frame,
+    compose_triangle, post_triangle, ev₀, evAt]
+  normalize_ident_whiskering
+
+section Weak
+variable (T : ContextTheory) (I : AN Γ)
+local notation "K" => T.extension I
+local notation "W" => ContextExtension.weakening K
+local notation "M" => Core.map W
+local notation "wk" => Contexts.ConeTransport.cone W
+local notation "Q" => (K).finite.products
+local notation "J" => (K).interval
+local notation "aw" => ArrowTransport.map Q (PreservesWalkingInterval.interval J)
+local notation "vertex(" A ")" => Substitution.TerminalSubstitution.endpoint (C := A) Q J zero zero (J).zeroImage
+local notation "lf(" A ")" => (vertex(A)) ⁻¹ ∙ comp_unitL (M (ev₀ (C := A)))
+local notation "rf(" F ")" => (comp_unitR (M F)) ⁻¹ ∙ comp_unitL (M F)
+local notation "wm(" F "," A "," s ")" => Projected.read (M (ev₀ (C := A))) (M F) ev₀ (M F)
+  (aw A) (id₁ _) (id₁ _) lf(A) rf(F) s
+
+def weakenImage {A B R : CAT Γ} (g : MAP A B) (s : Cone (ev₀ : MAP (Ar B) B) g R) :
+    wm(g,B,wk s) ≅ᶜ SourceCoordinates.weaken g K s :=
+  cone_compose (LegChange.alongImage _ _ _ _)
+    (Projected.IdentityBase.composite (M (ev₀ (C := B))) ev₀ (aw B) ((vertex(B)) ⁻¹) (M g) (wk s))
+
+local notation "newPost" => funPost (C := «[1]») (M out)
+local notation "frm" => Contexts.ConeTransport.Projected.frame («W» := W)
+local notation "l₀" => frm ev₀ ev₀ post out leftFr
+local notation "r₀" => frm k f incl out prior.match
+local notation "l₁" => (Postcomposition.evaluation zero (M out)) ⁻¹
+local notation "sq" => Square.square
+local notation "oL" => comp_square (sq (aw Y) (id₁ _) (lf(Y) ⁻¹)) (sq (M post) (M out) (l₀ ⁻¹))
+local notation "nL" => comp_square (sq newPost (M out) (l₁ ⁻¹)) (sq (aw D) (id₁ _) (lf(D) ⁻¹))
+local notation "arrow" => ArrowTransport.post Q (J).interval out
+local notation "wanted" => ((Square.cell nL) ∙ (ev₀ ◁ arrow)) ∙ (Square.cell oL) ⁻¹
+
+private def descended := by
+  let U := T.toUnivalentTheory
+  let initial := Adjunction.Evaluation.source (C := D) (U.segal _) (U.segal _) (U.segal _) (U.segal _) (U.squares _)
+    (U.segal _) (U.squares _) (U.squares _)
+  let preserved := Weakening.leftAdjointSection W Q J ev₀ initial U
+  exact RestrictionLifts.lift U (M (ev₀ (C := D))) preserved _ _ wanted
+
+def leftSquare : SquareEquality oL nL where
+  source_identification := arrow
+  target_identification := factor (descended (out := out) T I)
+  compatibility := inv_comp_right _ _ ∙ comp₂_cong (triangle (descended (out := out) T I)) (id₂ _)
+
+
+local notation "shared" => (leftSquare (out := out) T I).target_identification
+local notation "loop" => comp_unitR (M out) ∙ (shared ∙ (comp_unitL (M out)) ⁻¹)
+
+/-- Only the matching of the transported square is adjusted. Its two legs
+are the original weakened functors. -/
+def square : Cone (M out) (M f) (Core.obj W C) := cone_change_left loop (wk prior)
+
+def universal (pb : IsPullback prior) : IsPullback (square prior T I) := by
+  apply isPullback_change_left
+  apply isPullback_cone_identification (Contexts.ConeTransport.factorBeta (K).finite prior)
+  exact restrictIsPullback _ _ (T.weakeningPullbackIsPullback («A» := I) _ _) (Substitution.mapEquivalence W pb)
+
+local notation "r₁" => (square prior T I).match
+local notation "oldR" => sq (M incl) (M out) (r₀ ⁻¹)
+local notation "newR" => sq (M incl) (M out) (r₁ ⁻¹)
+
+private def changeSquare : SquareEquality oldR newR where
+  source_identification := id₂ _
+  target_identification := loop
+  compatibility := by
+    let m := (wk prior).match
+    have q := cone_change_left_matching loop (wk prior)
+    change ((loop ▷ M k) ∙ m ⁻¹) =₂ (r₁ ⁻¹ ∙ (M f ◁ id₂ _))
+    have back : r₁ ⁻¹ =₂ ((loop ▷ M k) ∙ m ⁻¹) := by
+      calc
+        _ =₂ (m ∙ (loop ▷ M k) ⁻¹) ⁻¹ := inv₂ ◁ q
+        _ =₂ _ := by normalize_ident
+    calc
+      _ =₂ r₁ ⁻¹ := back ⁻¹
+      _ =₂ _ := by normalize_ident_whiskering
+
+private def identitySquare {A B : CAT Γ} (g : MAP A B) :
+    SquareEquality (sq (id₁ _) (id₁ _) (rf(g) ⁻¹)) (id_square (M g)) where
+  source_identification := id₂ _
+  target_identification := id₂ _
+  compatibility := by
+    dsimp only [id_square, Square.source_map, Square.target_map, Square.cell]
+    normalize_ident_whiskering
+
+local notation "oR" => comp_square (sq (id₁ _) (id₁ _) (rf(f) ⁻¹)) oldR
+local notation "nR" => comp_square newR (sq (id₁ _) (id₁ _) (rf(k) ⁻¹))
+
+private def rightSquare : SquareEquality oR nR :=
+  square_equality_trans (comp_square_congL (identitySquare T I f) oldR)
+    (square_equality_trans (comp_square_unitL oldR)
+      (square_equality_trans (changeSquare prior T I)
+        (square_equality_sym (square_equality_trans (comp_square_congR newR (identitySquare T I k)) (comp_square_unitR newR)))))
+
+private def sharedImage : (rightSquare prior T I).target_identification =₂ shared := by
+  let c := shared
+  change _ =₂ c
+  dsimp only [rightSquare, changeSquare, identitySquare, square_equality_trans, square_equality_sym, comp_square_congL,
+    comp_square_congR, comp_square_unitL, comp_square_unitR, Square.target_map]
+  dsimp only [c]
+  normalize_ident_whiskering
+
+def cube (s : Cone (ev₀ : MAP (Ar D) D) k P) :
+    SourceCoordinates.weaken f K (read prior s) ≅ᶜ read (square prior T I) (SourceCoordinates.weaken k K s) := by
+  let mapped := Projected.read (M (ev₀ (C := D))) (M k) (M (ev₀ (C := Y))) (M f)
+    (M post) (M incl) (M out) l₀ r₀ (wk s)
+  calc
+    _ ≅ᶜ wm(f,Y,wk (read prior s)) := cone_inverse (weakenImage T I f _)
+    _ ≅ᶜ wm(f,Y,mapped) := Projected.compare _ _ _ _ _ _ _ _ _ (Contexts.ConeTransport.Projected.compare (K).finite _ _ _ _ _ _ _ _ _ s)
+    _ ≅ᶜ _ := Projected.ReadPasting.composition (M post) (M incl) (M out) (aw Y) (id₁ _) (id₁ _) l₀ r₀ lf(Y) rf(f) (wk s)
+    _ ≅ᶜ _ := Projected.Change.comparison _ _ _ _ _ _ _ _ _ _ (leftSquare (out := out) T I)
+      (rightSquare prior T I) (sharedImage prior T I) (wk s)
+    _ ≅ᶜ read (square prior T I) wm(k,D,wk s) := cone_inverse (Projected.ReadPasting.composition (aw D)
+      (id₁ _) (id₁ _) newPost (M incl) (M out) lf(D) rf(k) l₁ r₁ (wk s))
+    _ ≅ᶜ _ := Projected.compare _ _ _ _ _ _ _ _ _ (weakenImage T I k s)
+
+/-- Reading the independently weakened total family at i agrees on its
+source cone with posting the independently weakened family in the fiber. -/
+def atPoint {P : CAT Γ} (x : MAP P C) (y : MAP P D) (eta : MorphismFamily (k ◦ x) y)
+    (w : MAP P Y) (dst : (out ◦ y) =₁ w) (i : MAP One (Core.obj W P)) :
+    SourceCoordinates.ofFamily (M f) (M (incl ◦ x) ◦ i)
+      (PrescribedWeakening.atPoint K f (incl ◦ x) w
+        (retarget_family (Postcomposition.map out eta) (cone_restrict x prior).match dst) i) ≅ᶜ
+      read (square prior T I) (SourceCoordinates.ofFamily (M k) (M x ◦ i) (PrescribedWeakening.atPoint K k x y eta i)) := by
+  let s := SourceCoordinates.ofFamily k x eta
+  let t := SourceCoordinates.weaken k K s
+  calc
+    _ ≅ᶜ _ := cone_inverse (SourceCoordinates.atPointImage f K _ _ _ i)
+    _ ≅ᶜ cone_restrict i (SourceCoordinates.weaken f K (read prior s)) :=
+      cone_identification_restrict_One i (SourceCoordinates.weakenCompare f K (cone_inverse (familyImage prior x eta dst)))
+    _ ≅ᶜ cone_restrict i (read (square prior T I) t) := cone_identification_restrict_One i (cube prior T I s)
+    _ ≅ᶜ read (square prior T I) (cone_restrict i t) := cone_inverse (Projected.restrict _ _ _ _ _ _ _ _ _ i t)
+    _ ≅ᶜ _ := Projected.compare _ _ _ _ _ _ _ _ _ (SourceCoordinates.atPointImage k K x y eta i)
+end Weak
+end SCT.RelativeAdjunctions.CounitProjectionSquares

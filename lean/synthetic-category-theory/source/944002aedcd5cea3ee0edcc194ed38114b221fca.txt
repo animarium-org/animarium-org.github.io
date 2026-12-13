@@ -1,0 +1,69 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalWeakeningEvaluation
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalRestrictionLifts
+
+/-! The two geometric input cones have canonical comparisons on both legs.
+The remaining loop in their matchings descends through source evaluation,
+which is a Bousfield localization. Changing the input equivalence by that
+loop identifies the actual directed evaluations, including the matching.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.IntervalTest.CorrectedEvaluation
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Equivalence SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Over.Factorization SCT.Adjunction
+open SCT.Contexts SCT.Theory SCT.Ident.Coherence SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} (T : ContextTheory) (K : AN Γ) {A B : CAT Γ} (f : MAP A B)
+local notation "W" => ContextExtension.weakening (T.extension K)
+local notation "Q" => FamilyOperations.Finite.products (ContextExtension.finite (T.extension K))
+local notation "J" => ContextExtension.interval (T.extension K)
+local notation "a" => ArrowTransport.map Q (PreservesWalkingInterval.interval J)
+local notation "M" => Contexts.Core.map W
+local notation "old" => Evaluation.uncorrected T K f (Contexts.ConeTransport.cone W (Evaluation.action f))
+local notation "newCone" => cone_restrict (a A) (Evaluation.action (M f))
+local notation "lframe" => ArrowTransport.post Q (PreservesWalkingInterval.interval J) f
+local notation "rframe" => (Evaluation.atZero T K A) ⁻¹
+local notation "rhs" => (M f) ◁ rframe
+local notation "lhs" => Cone.«match» newCone ∙ (ev₀ ◁ lframe)
+
+def discrepancy : (M f ◦ M (ev₀ (C := A))) =₁ (M f ◦ M (ev₀ (C := A))) :=
+  (rhs ⁻¹ ∙ lhs) ∙ (old).match ⁻¹
+
+/-- The precise discrepancy at the arrow source is the restriction of a
+loop of the weakened functor itself. -/
+def descent : Factorization (preWhisker (M (ev₀ (C := A)))) (discrepancy T K f) := by
+  let U := T.toUnivalentTheory
+  let initial := Adjunction.Evaluation.source
+    (U.segal (Ar A)) (U.segal (Fun One A)) (U.segal A) (U.segal (Ar (Ar A))) (U.squares (Ar A))
+    (U.segal (Ar (Fun One A))) (U.squares (Fun One A)) (U.squares A)
+  let preserved := Weakening.leftAdjointSection W Q J ev₀ initial U
+  exact RestrictionLifts.lift U (M ev₀) preserved (M f) (M f) (discrepancy T K f)
+
+def correction := factor (descent T K f)
+
+def correctionImage : (correction T K f ▷ M (ev₀ (C := A))) =₂ discrepancy T K f :=
+  triangle (descent T K f)
+
+def corner : Evaluation.corner T K f (correction T K f) ≅ᶜ newCone where
+  left := lframe
+  right := rframe
+  compatible := by
+    calc
+      lhs =₂ rhs ∙ (rhs ⁻¹ ∙ lhs) := (comp_inv_left rhs lhs) ⁻¹
+      _ =₂ rhs ∙ (discrepancy T K f ∙ (old).match) :=
+        comp₂_cong (id₂ _) ((inv_comp_right _ _) ⁻¹)
+      _ =₂ _ := comp₂_cong (id₂ _) (comp₂_cong ((correctionImage T K f) ⁻¹) (id₂ _))
+
+def comparison := Evaluation.comparison T K f (correction T K f) (corner T K f)
+
+def inputIsEquiv := Evaluation.inputIsEquiv T K f (correction T K f)
+def inputImage := Evaluation.inputImage T K f (correction T K f)
+
+/-- The weakened projection's literal directed source evaluation has a
+left adjoint section. -/
+def fibration (given : IsCocartesianFibration f) : IsCocartesianFibration (M f) :=
+  Evaluation.fibration T K f (correction T K f) given (corner T K f)
+end SCT.Fibration.IntervalTest.CorrectedEvaluation
+end

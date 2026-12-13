@@ -1,0 +1,125 @@
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS04_Theorem.CoreSectionAdjoint
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS07_NativeFullFaithfulness.FullyFaithfulConservativity
+import SCT.Theory.Constructions
+
+/-! Theorem 6.3.8. The realization of the walking interval supplies the
+objectwise isomorphism criterion. All Hom and section hypotheses refer to
+the original functor and the prescribed adjunction of Proposition 6.2.3.
+Corollary 6.3.9 applies the resulting criterion to the walking-arrow test.
+
+Manuscript: Section 6.3. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.FunctorialityUniversals.FundamentalTheorem
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.Equivalence SCT.Ident.Coherence SCT.Contexts
+open SCT.MappingAnima.Core SCT.MappingAnima.Functoriality SCT.Over SCT.Over.Factorization
+open SCT.Isomorphism SCT.Adjunction SCT.Fibration.LiftRecognition SCT.UniversalArrows
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+namespace ContextualArrowTest
+variable {Γ : Context} (T : ContextTheory) {C D : CAT Γ} (F : MAP C D) (ff : Condition T F)
+    (K : AN Γ)
+local notation "ext" => T.extension K
+local notation "W" => ContextExtension.weakening ext
+local notation "M" => Contexts.Core.map W
+local notation "S" => ContextExtension.sums ext
+
+/-- In an arbitrary anima extension the sum adjunction expresses each point
+as the restriction of its extended family along the sum pairing. -/
+private def inExtension : FullyFaithful.Condition (M F) := by
+  intro x y
+  have hom := onAnima T F ff (T.totalAnima One one_isAn) ((S).extend x) ((S).extend y)
+  exact Functoriality.inputIsEquiv (M F) ((S).beta x) ((S).beta y)
+    (HomTransport.atPair F T K _ _ hom)
+
+private def reflectsInExtension : ContextualConservativity.ReflectsIsomorphisms (M F) := by
+  intro a image
+  let arrow : MorphismFamily (ev₀ ◦ a) (ev₁ ◦ a) := ⟨a, id₂ _, id₂ _⟩
+  let U := T.toUnivalentTheory
+  exact FullyFaithful.reflectsIsoFactor (M F) (U.segal _) (U.segal _) (U.segal _) (U.squares _)
+    _ _ arrow (U.segal _) (U.squares _) (inExtension T F ff K) image
+
+/-- Contextual full faithfulness reflects constant-arrow factorizations for
+families over arbitrary categories, including the unit of an adjunction. -/
+def reflectsConstants {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories (Walking.«[1]» (Γ := Γ))) :
+    Conservativity.ReflectsConstants F :=
+  ContextualConservativity.reflectsConstants F
+    (fun X => (T.extension X).weakening) (fun X => (T.extension X).products)
+    (fun X => (T.extension X).sums) (fun X => (T.extension X).sumUniversal)
+    (fun X => (T.extension X).terminalSum) (fun X => (T.extension X).finite.products)
+    (fun X => (T.extension X).interval.interval) (fun X => (T.extension X).functors.isEquiv Walking.«[1]» C)
+    (fun X => T.toUnivalentTheory.rezk ((T.extension X).weakening.obj C))
+    (reflectsInExtension T F ff) interval
+end ContextualArrowTest
+
+namespace CoreSectionAdjoint
+variable {Γ : Context} {C D : CAT Γ} (F : MAP C D) (s : Section (mapPost (C := One) F))
+    (T : FunctorialityTheory)
+local notation "ctx" => SubstitutionTheory.toContextTheory (FunctorialityTheory.toSubstitutionTheory T)
+variable (ff : ContextualArrowTest.Condition T.toSubstitutionTheory.toContextTheory F)
+    {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories (Walking.«[1]» (Γ := Γ)))
+local notation "U" => T.toUnivalentTheory
+local notation "chosen" => rightAdjoint F s T ff
+local notation "adj" => (chosen).2.1
+
+/-- Extend invertibility of the section's prescribed components to the actual counit. -/
+def counitInverse : InverseData (adj).counit :=
+  InverseData.ofCore interval ((U).rezk D) (adj).counit
+    (PrescribedAdjointComponents.Counit.inverseOfRealization adj ((U).segal D) (chosen).2.2
+      (InverseData.identification (counitFrame F s)))
+
+/-- The left triangle makes the image of the unit invertible. Reflect its
+constant-arrow factorization to recover both inverse triangles for the unit. -/
+def unitInverse : InverseData (adj).unit := by
+  let sectionData : RightAdjointSection F := ⟨(chosen).1, adj, counitInverse F s T ff interval⟩
+  have projected := RightAdjointSection.projectedUnitInverse ((U).rezk D) ((U).segal D)
+    ((U).segal (Ar D)) ((U).squares D) sectionData
+  let constant := ContextualArrowTest.reflectsConstants ctx F ff interval (adj).unit.arrow
+    (comp_over (Realization.isoComparison D ((U).rezk D)) projected.lift)
+  exact InverseData.ofLift (comp_over
+    (FunctorOverBase.functor_over (identityIso C) (identityIsoArrow C)) constant)
+
+/-- The inverse functor is the right adjoint realizing the given section. -/
+def isEquiv : IsEquiv F where
+  inverse := (chosen).1
+  left_inverse_law := Isomorphism.Recovery.identification ((U).rezk C) (adj).unit
+    (unitInverse F s T ff interval).lift
+  right_inverse_law := (Isomorphism.Recovery.identification ((U).rezk D) (adj).counit
+    (counitInverse F s T ff interval).lift) ⁻¹
+end CoreSectionAdjoint
+
+variable {Γ : Context} (T : FunctorialityTheory) (L : LocalizationTheory)
+    {C D : CAT Γ} (F : MAP C D)
+local notation "hypotheses" =>
+  ContextualArrowTest.Condition (FunctorialityTheory.toSubstitutionTheory T).toContextTheory F ×
+    Section (mapPost (C := One) F)
+
+/-- Both implications of Theorem 6.3.8 with the standard interval realization. -/
+def characterization : (IsEquiv F → hypotheses) × (hypotheses → IsEquiv F) :=
+  ⟨ContextualArrowTest.necessary T.toSubstitutionTheory.toContextTheory F,
+    fun h => CoreSectionAdjoint.isEquiv F h.2 T h.1 (L.intervalRealization Γ)⟩
+
+/-- The sufficient half of the Fundamental Theorem detects equivalences from
+walking arrows: the Hom test gives full faithfulness and the retract gives a section. -/
+def walkingArrowDetectionOfCriterion (T : ContextTheory) (L : LocalizationTheory)
+    (finite : InitialCoproductTheory) (F : MAP C D)
+    (criterion : ContextualArrowTest.Condition T F × Section (mapPost (C := One) F) → IsEquiv F)
+    (test : IsEquiv (mapPost (C := Walking.«[1]») F)) : IsEquiv F :=
+  criterion ⟨ContextualArrowTest.ofArrowEquivalence T F L finite test,
+    ArrowDetection.objectSection F test⟩
+
+/-- Corollary 6.3.9. Postcomposition on the anima of walking arrows
+preserves and detects equivalences. The retract on objects supplies the core section. -/
+def walkingArrowCriterion (T : FunctorialityTheory) (L : LocalizationTheory)
+    (finite : InitialCoproductTheory) (F : MAP C D) :
+    (IsEquiv F → IsEquiv (mapPost (C := Walking.«[1]») F)) ×
+    (IsEquiv (mapPost (C := Walking.«[1]») F) → IsEquiv F) :=
+  ⟨mapPost_isEquiv F, walkingArrowDetectionOfCriterion T.toSubstitutionTheory.toContextTheory L finite F
+    (characterization T L F).2⟩
+
+end SCT.FunctorialityUniversals.FundamentalTheorem
+end

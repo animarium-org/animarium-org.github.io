@@ -1,0 +1,90 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS07_ExchangeCubes.ExchangeArgumentFrames
+
+/-! Argument change commutes with the native exchange endpoint. The selected
+argument comparison is obtained from the shared coordinate normalization.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.ExchangeArgument
+open SCT SCT.Operations SCT.Morphism SCT.Product.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Product.ProductFunctorCoherence
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.RestrictionDiagrams
+open SCT.Ident.Triangle SCT.Ident.Inverses SCT.PointEvaluation.Parameters
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P A B I : CAT Γ} (k : MAP A B)
+local notation "R" => productMap (id₁ P) k
+local notation "S" => productMap (id₁ (P ×ₛ I)) k
+local notation "L" => productMap R (id₁ I)
+local notation "X" => CurryingCoordinates.exchange (I := I) P B
+local notation "Y" => CurryingCoordinates.exchange (I := I) P A
+
+def argumentOutput : (X ◦ S) =₁ pair (pair (pr₁ ◦ pr₁) (k ◦ pr₂)) (pr₂ ◦ pr₁) :=
+  pair_eq
+    (pair_eq (argumentFrame k pr₁) (pair_β₂ (id₁ (P ×ₛ I) ◦ pr₁) (k ◦ pr₂)) ∙
+      pair_pre (pr₁ ◦ pr₁) pr₂ S)
+    (argumentFrame k pr₂) ∙ pair_pre (pair (pr₁ ◦ pr₁) pr₂) (pr₂ ◦ pr₁) S
+
+def comparison : (L ◦ Y) =₁ (X ◦ S) :=
+  (argumentOutput (P := P) (I := I) k) ⁻¹ ∙ targetInput k
+
+variable (a : MAP One I)
+local notation "T" => CurryingCoordinates.insertInterval P A a
+local notation "U" => CurryingCoordinates.insertInterval P B a
+local notation "delta" => productMap_separate (insert (P := P) a) k
+
+def factorization :
+    (Evaluation.first_stage (changedEvaluation (P := P) k a) ∙ comparison k) =₂ targetInput k :=
+  comp_inv_left _ _
+
+def sourceRoute : ((L ◦ Y) ◦ T) =₁ (L ◦ insert (P := P ×ₛ A) a) :=
+  ParameterInsertion.value (a := a) R ∙
+    ((CurryingCoordinates.endpoint P B a ▷ R) ∙
+      (post_square_cell X R U S T delta ∙ (comparison k ▷ T)))
+
+def targetRoute : ((L ◦ Y) ◦ T) =₁ (L ◦ insert (P := P ×ₛ A) a) :=
+  post_triangle L Y T (CurryingCoordinates.endpoint P A a)
+
+/-- Complete argument/exchange/insertion compatibility with the old endpoint
+choice on both sides, including the native independent-factor comparison. -/
+def nativeCompatibility : sourceRoute (P := P) k a =₂ targetRoute k a := by
+  let F := ParameterInsertion.front (a := a) R
+  let H := ParameterInsertion.back (a := a) R
+  let W := ExchangeInsertion.endpointFrame (P := P) (B := B) a
+  let c := commonFrame (P := P) k a
+  let e := Evaluation.first_stage (originalEvaluation (P := P) k a)
+  let d := Evaluation.second_stage (originalEvaluation (P := P) k a)
+  let f := Evaluation.first_stage (changedEvaluation (P := P) k a)
+  let g := Evaluation.second_stage (changedEvaluation (P := P) k a)
+  let route := post_square_cell X R U S T delta
+  let change := comparison (P := P) (I := I) k ▷ T
+  have endpoint : (W ∙ e) =₂ CurryingCoordinates.endpoint P B a := ExchangeInsertion.endpointFrameImage a
+  have first : (F ∙ (CurryingCoordinates.endpoint P B a ▷ R)) =₂ (c ∙ (d ∙ (e ▷ R))) := by
+    calc
+      _ =₂ F ∙ ((W ▷ R) ∙ (e ▷ R)) := by
+        exact comp₂_cong (id₂ F) (preWhisker_comp₂ W e R ∙ (preWhisker R ◁ (endpoint ⁻¹)))
+      _ =₂ (F ∙ (W ▷ R)) ∙ (e ▷ R) := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (c ∙ d) ∙ (e ▷ R) := by exact comp₂_cong ((originalFrameImage k a) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+  have through : (F ∙ ((CurryingCoordinates.endpoint P B a ▷ R) ∙ (route ∙ change))) =₂
+      (H ∙ targetRoute k a) := by
+    calc
+      _ =₂ (F ∙ (CurryingCoordinates.endpoint P B a ▷ R)) ∙ (route ∙ change) := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ c ∙ ((d ∙ (e ▷ R)) ∙ (route ∙ change)) := by
+        exact comp₂_assoc _ _ _ ∙ comp₂_cong first (id₂ _)
+      _ =₂ c ∙ (((d ∙ (e ▷ R)) ∙ route) ∙ change) := by exact comp₂_cong (id₂ c) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ c ∙ ((g ∙ (f ▷ T)) ∙ change) := by exact comp₂_cong (id₂ c) (comp₂_cong (compatibility k a) (id₂ change))
+      _ =₂ c ∙ (g ∙ ((f ▷ T) ∙ change)) := by exact comp₂_cong (id₂ c) (comp₂_assoc _ _ _)
+      _ =₂ c ∙ (g ∙ (targetInput k ▷ T)) := by
+        exact comp₂_cong (id₂ c) (comp₂_cong (id₂ g)
+          ((preWhisker T ◁ factorization k a) ∙ ((preWhisker_comp₂ f (comparison k) T) ⁻¹)))
+      _ =₂ _ := by exact ((targetFrameImage k a) ⁻¹) ∙ ((comp₂_assoc _ _ _) ⁻¹)
+  apply cancel_left H
+  calc
+    _ =₂ (H ∙ ((H ⁻¹) ∙ F)) ∙ ((CurryingCoordinates.endpoint P B a ▷ R) ∙ (route ∙ change)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ F ∙ ((CurryingCoordinates.endpoint P B a ▷ R) ∙ (route ∙ change)) := by
+      exact comp₂_cong (comp_inv_left H F) (id₂ _)
+    _ =₂ _ := by exact through
+
+end SCT.Morphism.Family.ExchangeArgument

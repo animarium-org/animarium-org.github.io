@@ -1,0 +1,172 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS03_FunctorsOfTwoVariables.FirstFactorSquares.FirstFactorSquares
+
+/-! # Evaluating triples along a substitution triangle
+
+A commutative triangle `s t = u` gives the restriction diagram
+`(s × id)(t × id) = u × id` on products with a fixed factor `B`. Triples
+`((f pr₁, pr₂), g pr₁)`, the coordinate pattern of exchanging arguments, have
+compatible evaluations along it, also starting from given evaluations of `f` and `g`.
+
+Manuscript: Section 1.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Product.ExchangeTriangles
+open SCT SCT.Operations SCT.Product.Constructions SCT.Product.FirstFactorSubstitution
+open SCT.Product.PairingSquares SCT.Ident.RestrictionDiagrams
+open SCT.Ident.Coherence SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {X Y Q A B C : CAT Γ}
+
+/-- The restriction diagram `(s × id)(t × id) = u × id` on products with `B`, from `change : s t = u`. -/
+def triangle (s : MAP Y X) (t : MAP Q Y) (u : MAP Q X) (change : s ◦ t =₁ u) :
+    RestrictionDiagram (E := One) (Q := Q ×ₛ B) (Y ×ₛ B) (X ×ₛ B) :=
+  .restriction_diagram (productMap s (id₁ B)) (productMap t (id₁ B))
+    (productMap u (id₁ B)) (productTriangle s t u change)
+
+/-- The evaluation of `f pr₁` along this diagram, by the first coordinates of substitution. -/
+def parameterEvaluation (f : MAP X A) (s : MAP Y X) (t : MAP Q Y)
+    (u : MAP Q X) (change : s ◦ t =₁ u) :
+    Evaluation (triangle (B := B) s t u change) (f ◦ pr₁) ((f ◦ s) ◦ pr₁)
+      (((f ◦ s) ◦ t) ◦ pr₁) ((f ◦ u) ◦ pr₁) :=
+  .evaluation (Coordinates.first (C := B) (f := f) (σ := u))
+    (Coordinates.first (C := B) (f := f) (σ := s))
+    (Coordinates.first (C := B) (f := f ◦ s) (σ := t))
+    (SCT.Ident.Triangle.post_triangle f s t change ▷ pr₁)
+
+/-- The evaluation of `pr₂` along this diagram, by the fixed coordinates. -/
+def fixedEvaluation (s : MAP Y X) (t : MAP Q Y)
+    (u : MAP Q X) (change : s ◦ t =₁ u) :
+    Evaluation (triangle (B := B) s t u change) pr₂ pr₂ pr₂ pr₂ :=
+  .evaluation (fixedCoordinate u) (fixedCoordinate s) (fixedCoordinate t) (id₂ pr₂)
+
+/-- The evaluation of `pr₂` is compatible. -/
+def fixedCompatibility (s : MAP Y X) (t : MAP Q Y)
+    (u : MAP Q X) (change : s ◦ t =₁ u) :
+    Single.Compatible (triangle (B := B) s t u change) (fixedEvaluation s t u change) :=
+  ((Single.comp₂_unitL _) ⁻¹) ∙ fixedCoordinateTriangle s t u change
+
+/-- The evaluation of the triple `((f pr₁, pr₂), g pr₁)` along the diagram. -/
+def evaluation (f : MAP X A) (g : MAP X C) (s : MAP Y X) (t : MAP Q Y)
+    (u : MAP Q X) (change : s ◦ t =₁ u) :=
+  pair_evaluations_One (triangle (B := B) s t u change)
+    (pair_evaluations_One (triangle (B := B) s t u change)
+      (parameterEvaluation f s t u change) (fixedEvaluation s t u change))
+    (parameterEvaluation g s t u change)
+
+/-- The evaluation of the triple is compatible. -/
+def compatible (f : MAP X A) (g : MAP X C) (s : MAP Y X) (t : MAP Q Y)
+    (u : MAP Q X) (change : s ◦ t =₁ u) :
+    Single.Compatible (triangle (B := B) s t u change) (evaluation f g s t u change) :=
+  pair_compatible_One (triangle (B := B) s t u change)
+    (pair_evaluations_One (triangle (B := B) s t u change)
+      (parameterEvaluation f s t u change) (fixedEvaluation s t u change))
+    (parameterEvaluation g s t u change)
+    (pair_compatible_One (triangle (B := B) s t u change)
+      (parameterEvaluation f s t u change) (fixedEvaluation s t u change)
+      (firstCoordinateTriangle f s t u change) (fixedCompatibility s t u change))
+    (firstCoordinateTriangle g s t u change)
+
+end SCT.Product.ExchangeTriangles
+
+/-! ## Extending a coordinate evaluation by a fixed factor -/
+namespace SCT.Product.EvaluationSubstitution
+open SCT SCT.Operations SCT.Product.Constructions SCT.Product.FirstFactorSubstitution
+open SCT.Ident.RestrictionDiagrams SCT.Ident.Coherence SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.Ident.Square SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {X Y Q A B : CAT Γ}
+
+/-- The first coordinate of substitution along `t` is natural in the substituted-into functor. -/
+def outputChange {f g : MAP Y A} (change : f =₁ g) (t : MAP Q Y) :
+    (Coordinates.first (C := B) (f := g) (σ := t) ∙
+      ((change ▷ pr₁) ▷ productMap t (id₁ B))) =₂
+    (((change ▷ t) ▷ pr₁) ∙ Coordinates.first (C := B) (f := f) (σ := t)) :=
+  unconst_sides₂ (post_square_cell_outer pr₁ t pr₁ (productMap t (id₁ B))
+    (pair_β₁ (t ◦ pr₁) (id₁ B ◦ pr₂)) change)
+
+variable (s : MAP Y X) (t : MAP Q Y) (u : MAP Q X) (change : s ◦ t =₁ u)
+variable {f : MAP X A} {f₁ : MAP Y A} {f₂ f₃ : MAP Q A}
+variable (e : Evaluation (RestrictionDiagram.restriction_diagram s t u change) f f₁ f₂ f₃)
+
+/-- A compatible evaluation of `f` along `s t = u` gives an evaluation of `f pr₁` along
+`(s × id)(t × id) = u × id`. -/
+def evaluation : Evaluation (ExchangeTriangles.triangle (B := B) s t u change) (f ◦ pr₁) (f₁ ◦ pr₁) (f₂ ◦ pr₁) (f₃ ◦ pr₁) :=
+  .evaluation
+    ((Evaluation.direct e ▷ pr₁) ∙ Coordinates.first (C := B) (f := f) (σ := u))
+    ((Evaluation.first_stage e ▷ pr₁) ∙ Coordinates.first (C := B) (f := f) (σ := s))
+    ((Evaluation.second_stage e ▷ pr₁) ∙ Coordinates.first (C := B) (f := f₁) (σ := t))
+    (Evaluation.finish e ▷ pr₁)
+
+/-- This evaluation is compatible when the given one is. -/
+def compatible (given : Single.Compatible (RestrictionDiagram.restriction_diagram s t u change) e) :
+    Single.Compatible (ExchangeTriangles.triangle (B := B) s t u change) (evaluation s t u change e) := by
+  let T := productMap t (id₁ B)
+  let cs := Coordinates.first (C := B) (f := f) (σ := s)
+  let ct := Coordinates.first (C := B) (f := f ◦ s) (σ := t)
+  let cu := Coordinates.first (C := B) (f := f) (σ := u)
+  let cf := Coordinates.first (C := B) (f := f₁) (σ := t)
+  let d := Evaluation.direct e
+  let a := Evaluation.first_stage e
+  let b := Evaluation.second_stage e
+  let z := Evaluation.finish e
+  let tail := ct ∙ (cs ▷ T)
+  have stages : (((b ▷ pr₁) ∙ cf) ∙ (((a ▷ pr₁) ∙ cs) ▷ T)) =₂
+      (((b ∙ (a ▷ t)) ▷ pr₁) ∙ tail) := by
+    calc
+      _ =₂ ((b ▷ pr₁) ∙ cf) ∙ (((a ▷ pr₁) ▷ T) ∙ (cs ▷ T)) :=
+        comp₂_cong (id₂ _) (preWhisker_comp₂ _ _ _)
+      _ =₂ (b ▷ pr₁) ∙ ((cf ∙ ((a ▷ pr₁) ▷ T)) ∙ (cs ▷ T)) :=
+        comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+      _ =₂ (b ▷ pr₁) ∙ ((((a ▷ t) ▷ pr₁) ∙ ct) ∙ (cs ▷ T)) :=
+        comp₂_cong (id₂ _) (comp₂_cong (outputChange a t) (id₂ _))
+      _ =₂ ((b ▷ pr₁) ∙ ((a ▷ t) ▷ pr₁)) ∙ tail :=
+        (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+      _ =₂ _ := comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ tail)
+  calc
+    _ =₂ (d ▷ pr₁) ∙ (cu ∙ Single.restriction_route (ExchangeTriangles.triangle (B := B) s t u change) (f ◦ pr₁)) := comp₂_assoc _ _ _
+    _ =₂ (d ▷ pr₁) ∙ ((post_triangle f s t change ▷ pr₁) ∙ tail) :=
+      comp₂_cong (id₂ _) (firstCoordinateTriangle f s t u change)
+    _ =₂ (((d ∙ post_triangle f s t change) ▷ pr₁) ∙ tail) :=
+      comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ tail) ∙ ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (((z ∙ (b ∙ (a ▷ t))) ▷ pr₁) ∙ tail) :=
+      comp₂_cong (preWhisker pr₁ ◁ given) (id₂ tail)
+    _ =₂ ((z ▷ pr₁) ∙ ((b ∙ (a ▷ t)) ▷ pr₁)) ∙ tail :=
+      comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ tail)
+    _ =₂ (z ▷ pr₁) ∙ (((b ∙ (a ▷ t)) ▷ pr₁) ∙ tail) := comp₂_assoc _ _ _
+    _ =₂ _ := comp₂_cong (id₂ _) (stages ⁻¹)
+
+end SCT.Product.EvaluationSubstitution
+
+namespace SCT.Product.ExchangeTriangles
+open SCT SCT.Operations SCT.Product.Constructions SCT.Product.PairingSquares
+open SCT.Ident.RestrictionDiagrams SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {X Y Q A B C : CAT Γ}
+variable (s : MAP Y X) (t : MAP Q Y) (u : MAP Q X) (change : s ◦ t =₁ u)
+variable {f : MAP X A} {f₁ : MAP Y A} {f₂ f₃ : MAP Q A}
+variable {g : MAP X C} {g₁ : MAP Y C} {g₂ g₃ : MAP Q C}
+variable (first : Evaluation (RestrictionDiagram.restriction_diagram s t u change) f f₁ f₂ f₃)
+variable (last : Evaluation (RestrictionDiagram.restriction_diagram s t u change) g g₁ g₂ g₃)
+
+/-- The evaluation of the triple `((f pr₁, pr₂), g pr₁)` built from given evaluations of `f` and `g`. -/
+def framedEvaluation :=
+  pair_evaluations_One (triangle (B := B) s t u change)
+    (pair_evaluations_One (triangle (B := B) s t u change)
+      (EvaluationSubstitution.evaluation s t u change first) (fixedEvaluation s t u change))
+    (EvaluationSubstitution.evaluation s t u change last)
+
+/-- This evaluation is compatible when the given ones are. -/
+def framedCompatibility
+    (firstImage : Single.Compatible (RestrictionDiagram.restriction_diagram s t u change) first)
+    (lastImage : Single.Compatible (RestrictionDiagram.restriction_diagram s t u change) last) :
+    Single.Compatible (triangle (B := B) s t u change) (framedEvaluation s t u change first last) :=
+  pair_compatible_One (triangle (B := B) s t u change)
+    (pair_evaluations_One (triangle (B := B) s t u change)
+      (EvaluationSubstitution.evaluation s t u change first) (fixedEvaluation s t u change))
+    (EvaluationSubstitution.evaluation s t u change last)
+    (pair_compatible_One (triangle (B := B) s t u change)
+      (EvaluationSubstitution.evaluation s t u change first) (fixedEvaluation s t u change)
+      (EvaluationSubstitution.compatible s t u change first firstImage)
+      (fixedCompatibility s t u change))
+    (EvaluationSubstitution.compatible s t u change last lastImage)
+end SCT.Product.ExchangeTriangles

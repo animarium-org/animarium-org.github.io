@@ -1,0 +1,93 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS03_ContextChange.TotalAdjunction
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS06_TransportCounit.TransportCounitUniversality
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS01_GenericPoint.ContextualFiberGeometry
+
+/-! Cocartesian transport at the generic arrow of the base. We evaluate the
+chosen indexed transport at that arrow and express it on the two endpoint
+fibers. Dependent sum turns its contextual right adjoint into the ordinary
+right adjoint used by the prescribed-counit criterion of 6.5.11.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.FiberTransport.ContextualTransport
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Over SCT.Contexts SCT.Contexts.Recovery
+open SCT.Cone.Transport SCT.Cone.Universality SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Equivalence SCT.Ident.Coherence SCT.MappingAnima.Core SCT.Morphism SCT.Morphism.Walking
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+section Endpoint
+variable {Γ : Context} {H : AN Γ} (K : ContextExtension H) {E B : CAT Γ} (p : MAP E B) (z : MAP H.category B)
+local notation "W" => K.weakening
+local notation "a" => generic K.sums K.terminalSum
+local notation "q" => (pullback_cone p z).right
+local notation "outer" => cone_swap (Internal.ConeTransport.cone W (pullback_cone p z))
+local notation "inner" => cone_swap (pullback_cone ((W).map q) a)
+
+/-- Paste the weakened endpoint pullback with the fiber at the generic parameter. -/
+def endpointCone : Cone ((W).map p) ((W).map z ◦ a) (fiber K.sums K.terminalSum q) :=
+  cone_swap (SCT.Cone.Pasting.flatten a ((W).map z) outer inner)
+
+def endpointEquivalence : IsEquiv (pullback_factor (endpointCone K p z)) := by
+  apply SwappedCone.isPullback
+  apply SCT.Pullback.Pasting.pasteIsPullback
+  · exact SwappedCone.isPullback (e := Sums.WeakeningPullback.universal K.products K.productUniversal K.sums
+      K.sumUniversal K.finite p z)
+  · exact SwappedCone.isPullback (e := pullback_cone_isPullback _ _)
+
+def endpointImage : cone_restrict (pullback_factor (endpointCone K p z))
+    (pullback_cone ((W).map p) ((W).map z ◦ a)) ≅ᶜ endpointCone K p z := pullback_factor_β _
+end Endpoint
+
+variable {Γ : Context} {E B : CAT Γ} (p : MAP E B) (U : FunctorialityTheory) (given : IsCocartesianFibration p)
+local notation "H" => FunctorialityUniversals.UniversalFamilies.coreAnima (Ar B)
+local notation "K" => U.extension H
+local notation "u" => coreInclusion (Ar B)
+local notation "s" => ev₀ ◦ u
+local notation "t" => ev₁ ◦ u
+local notation "W" => (K).weakening
+local notation "a" => generic (K).sums (K).terminalSum
+local notation "F" => Cocartesian.functorOver p s t CoreArrowTargetEvaluation.arrow (U.toUnivalentTheory.rezk _) given
+local notation "f" => FiberFunctor.map (K).sums (K).terminalSum F
+local notation "j(" z ")" => pullback_factor (endpointCone K p z)
+local notation "e(" z ")" => endpointEquivalence K p z
+
+/-- Fiber of the weakened projection at an endpoint of the generic arrow. -/
+abbrev endpoint (z : MAP (MappingAnima.Core.Core (Ar B)) B) := Pullback ((W).map p) ((W).map z ◦ a)
+
+/-- The value of the chosen cocartesian transport at the generic base arrow,
+in the pullback presentations of its source and target fibers. -/
+def map : MAP (Pullback ((W).map p) ((W).map s ◦ a)) (Pullback ((W).map p) ((W).map t ◦ a)) :=
+  j(t) ◦ (f ◦ (e(s)).inverse)
+
+private def square : (map p U given ◦ j(s)) =₁ (j(t) ◦ f) := by
+  have source : ((f ◦ (e(s)).inverse) ◦ j(s)) =₁ f :=
+    comp_unitR _ ∙ ((f ◁ (e(s)).left_inverse_law ⁻¹) ∙ comp_assoc _ _ _)
+  exact (j(t) ◁ source) ∙ comp_assoc _ _ _
+
+/-- In source coordinates, reading the value on the target endpoint cone gives
+the generic fiber action, including its matching over the base. -/
+def mapImage : cone_restrict (map p U given ◦ j(s)) (pullback_cone ((W).map p) ((W).map t ◦ a)) ≅ᶜ
+    cone_restrict f (endpointCone K p t) :=
+  cone_compose (cone_restrict_image f (endpointImage K p t)) (cone_action_One _ (square p U given))
+
+private def inFiber : ((e(t)).inverse ◦ (map p U given ◦ j(s))) =₁ f :=
+  comp_unitL _ ∙ (((e(t)).left_inverse_law ⁻¹ ▷ f) ∙
+    ((comp_assoc _ _ _) ⁻¹ ∙ ((e(t)).inverse ◁ square p U given)))
+
+variable {r : MAP (endpoint p U (ev₁ ◦ coreInclusion (Ar B))) (endpoint p U (ev₀ ◦ coreInclusion (Ar B)))}
+  (adj : Data (map p U given) r)
+
+/-- Recover the adjunction on the original total pullbacks over the arrow core. -/
+def totalAdjunction : Σ right : MAP (Pullback p t) (Pullback p s), Data (F).functor right := by
+  let T := U.toUnivalentTheory.toSegalTheory
+  let first := T.composeAdjunction (FromEquivalence.ofEquivalence (e(s))) adj
+  let all := T.composeAdjunction first (FromEquivalence.ofEquivalence (equiv_inverse (e(t))))
+  exact UniversalArrows.TotalAdjunction.ofGenericFiber K U.toUnivalentTheory F
+    (all.changeFunctors (inFiber p U given) (id₂ _))
+
+/-- The cocartesian-to-cartesian direction of Proposition 6.5.11. -/
+def cartesian (L : LocalizationTheory) (finite : InitialCoproductTheory) : IsCartesianFibration p :=
+  CounitSectionCriterion.cartesianOfTransportAdjunction p U L finite given (totalAdjunction p U given adj).2
+end SCT.Fibration.FiberTransport.ContextualTransport

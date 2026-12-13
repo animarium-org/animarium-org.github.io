@@ -1,0 +1,109 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS02_UniversalLifts.PrescribedLiftUniqueness
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS01_Fibrations.FramedLifts
+
+/-! Ordinary lift data determines a point of the actual fiber and the full
+projection square with that point's normalized endpoint frame. The chosen
+fibration lift supplies the ordinary projection data through its existing
+framed image. Cocartesianness is not asserted by these constructions.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.LiftFiberFraming
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Cone SCT.Cone.Identifications SCT.Pullback
+open SCT.Pullback.Squares SCT.Equivalence SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B : CAT Γ} (f : MAP A B) (b : MAP One B)
+  (a : MAP One A) (theta : f ◦ a =₁ b)
+
+def cone : Cone f b One where
+  left := a
+  right := id₁ One
+  «match» := (comp_unitR b) ⁻¹ ∙ theta
+
+def point : MAP One (Pullback f b) := pullback_factor (cone f b a theta)
+
+def image : cone_restrict (point f b a theta) (pullback_cone f b) ≅ᶜ cone f b a theta :=
+  pullback_factor_β _
+
+/-- The whole pullback image identifies the ordinary target triangle with
+the normalized frame of the actual fiber point. -/
+def frameImage : theta ∙ (f ◁ (image f b a theta).left) =₂
+    PrescribedBaseImages.frame (pullback_cone f b) (point f b a theta) := by
+  let I := image f b a theta
+  let m := (cone_restrict (point f b a theta) (pullback_cone f b)).match
+  calc
+    _ =₂ comp_unitR b ∙ ((comp_unitR b) ⁻¹ ∙ (theta ∙ (f ◁ I.left))) := by
+      exact (comp_inv_left _ _) ⁻¹
+    _ =₂ comp_unitR b ∙ (((comp_unitR b) ⁻¹ ∙ theta) ∙ (f ◁ I.left)) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ comp_unitR b ∙ ((b ◁ I.right) ∙ m) := by
+      exact comp₂_cong (id₂ _) I.compatible
+    _ =₂ (comp_unitR b ∙ (b ◁ I.right)) ∙ m := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by
+      exact comp₂_cong (comp₂_cong (id₂ _) (postWhisker b ◁ terminal_unique₂ _ _)) (id₂ _)
+
+variable {d : MAP One A} (alpha : MorphismFamily d a)
+
+def family : MorphismFamily d ((pullback_cone f b).left ◦ point f b a theta) :=
+  retarget_family alpha (id₂ d) ((image f b a theta).left ⁻¹)
+
+/-- Retarget the original arrow through the actual left image. Both
+endpoint equations of the supplied projection square are transported. -/
+def projectionImage (gamma : MorphismFamily (f ◦ d) b)
+    (given : FamilySquare (Postcomposition.map f alpha) gamma (id₂ _) theta) :
+    FamilySquare (Postcomposition.map f (family f b a theta alpha)) gamma (id₂ _)
+      (PrescribedBaseImages.frame (pullback_cone f b) (point f b a theta)) := by
+  let change := (FamilySquare.retarget alpha (id₂ d) ((image f b a theta).left ⁻¹)).inverse.adjust
+    (inverse_identity _) (inverse_inverse _)
+  exact (FamilySquare.compose given (change.postcompose f)).adjust
+    (postWhisker_id₂ _ _ ∙ Single.comp₂_unitL _)
+    (frameImage f b a theta)
+
+end SCT.FunctorialityUniversals.LiftFiberFraming
+
+namespace SCT.FunctorialityUniversals.ChosenLiftFiber
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.HomAndSlices
+open SCT.Cone SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Fibration SCT.Isomorphism SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : CAT Γ} (f : MAP A B)
+  (rezk : RezkCondition (SCT.DirectedPullback.category f (id₁ B)))
+  (given : IsCocartesianFibration f) (d : MAP One A) (b : MAP One B)
+  (gamma : MorphismFamily (f ◦ d) b)
+local notation "input" => Cocartesian.framedInputOf f d gamma (id₂ _)
+local notation "a" => Cocartesian.transport f rezk given d b input
+local notation "theta" => Cocartesian.baseTriangle f rezk given d b input
+local notation "alpha" => Cocartesian.framedFamilyOf f rezk given d gamma (id₂ _)
+
+def point : MAP One (Pullback f b) := LiftFiberFraming.point f b a theta
+
+def family : MorphismFamily d ((pullback_cone f b).left ◦ point f rezk given d b gamma) :=
+  LiftFiberFraming.family f b a theta alpha
+
+def projectionImage : FamilySquare (Postcomposition.map f (family f rezk given d b gamma))
+    gamma (id₂ _) (PrescribedBaseImages.frame (pullback_cone f b) (point f rezk given d b gamma)) :=
+  LiftFiberFraming.projectionImage f b a theta alpha gamma
+    (Cocartesian.framedImageOf f rezk given d gamma (id₂ _))
+
+/-- The chosen lift supplies the fiber point and full projection square.
+Only its native cocartesian Hom-square remains an additional lift input. -/
+def uniqueLifts {T : CAT Γ} (z : MAP One (Pullback f b))
+    (segalA : IsEquiv (SCT.Triangle.short_edges A))
+    (segalB : IsEquiv (SCT.Triangle.short_edges B))
+    (cocartesian : IsPullback (CocartesianMorphism.square f segalA segalB d
+      ((pullback_cone f b).left ◦ point f rezk given d b gamma)
+      ((pullback_cone f b).left ◦ z) (family f rezk given d b gamma)))
+    (terminal : IsTerminal z) :
+    IsEquiv (pullback_cone
+      (EndpointFiber.Functoriality.map f d ((pullback_cone f b).left ◦ z) (f ◦ d) b
+        (id₂ _) (PrescribedBaseImages.frame (pullback_cone f b) z))
+      (PrescribedBaseImages.prescribedBase (T := T) d gamma)).right :=
+  PrescribedLiftUniqueness.uniqueLifts (pullback_cone f b) (point f rezk given d b gamma) z
+    segalB d (family f rezk given d b gamma) gamma (projectionImage f rezk given d b gamma)
+    (pullback_cone_isPullback _ _) segalA cocartesian terminal
+
+end SCT.FunctorialityUniversals.ChosenLiftFiber

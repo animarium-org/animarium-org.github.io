@@ -1,0 +1,50 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS05_CurryingTransformations.CurryingCoordinates
+
+/-! Curry a transformation in its argument category, retaining both endpoint frames.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.Currying
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Product.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.Ident.Coherence SCT.PointEvaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P B D : CAT Γ} {F G : MAP (P ×ₛ B) D}
+  (given : DiagramFamily F G)
+
+def exchanged : MAP ((P ×ₛ «[1]») ×ₛ B) D :=
+  given.diagram ◦ CurryingCoordinates.exchange P B
+
+def argumentCurry : MAP (P ×ₛ «[1]») (Fun B D) := funCurry (exchanged given)
+
+/-- The argument-curried diagram has the original endpoint restriction. -/
+def endpointDiagram (a : MAP One («[1]» (Γ := Γ))) :
+    funUncurry (argumentCurry given ◦ insert a) =₁ (given.diagram ◦ insert a) := by
+  calc
+    _ =₁ exchanged given ◦ CurryingCoordinates.insertInterval P B a := by
+      exact Representations.restrict (argumentCurry given) (exchanged given)
+        (funCurry_β (exchanged given)) (insert a)
+    _ =₁ given.diagram ◦ (CurryingCoordinates.exchange P B ◦ CurryingCoordinates.insertInterval P B a) := by
+      exact comp_assoc _ _ _
+    _ =₁ given.diagram ◦ insert a := by
+      exact given.diagram ◁ CurryingCoordinates.endpoint P B a
+
+def endpointFrame (a : MAP One («[1]» (Γ := Γ))) {vertex : MAP (P ×ₛ B) D}
+    (frame : (given.diagram ◦ insert a) =₁ vertex) :
+    (evAt a ◦ funCurry (argumentCurry given)) =₁ funCurry vertex := by
+  calc
+    _ =₁ argumentCurry given ◦ insert a := by exact AtPoint.curry_image (argumentCurry given)
+    _ =₁ funCurry vertex := by
+      exact reflect funEval (funUniversal B D) _ _
+        ((funCurry_β vertex) ⁻¹ ∙ (frame ∙ endpointDiagram given a))
+
+def family : MorphismFamily (funCurry F) (funCurry G) where
+  arrow := funCurry (argumentCurry given)
+  source_frame := endpointFrame given zero given.source_frame
+  target_frame := endpointFrame given one given.target_frame
+
+/-- The family really is the argument-curried original interval diagram. -/
+def diagramImage : funUncurry (funUncurry (family given).arrow) =₁ exchanged given :=
+  funCurry_β (exchanged given) ∙ evaluate_cong funEval (funCurry_β (argumentCurry given))
+end SCT.Morphism.Family.Currying

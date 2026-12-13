@@ -1,0 +1,169 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS02_Exponentiability.Exponentiable
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativePullbackTarget.RelativeMappingPullbackTarget
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.OverBaseChangeOfBase.ChangeOfBaseCalculus
+
+/-! Relative functor categories are dependent products of a pulled-back target.
+Currying first lifts into that target pullback. Both computation laws retain
+the equation over the base and use only dependent-product universality.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeFunctor
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} (C D : CategoryOverBase S)
+
+abbrev Presentation := DependentProduct.Presentation C.map (BaseChange.object C.map D)
+
+def ofExponentiable (e : DependentProduct.Exponentiable C.map) : Presentation C D :=
+  e.product (BaseChange.object C.map D)
+
+variable (H : Presentation C D)
+
+def object : CategoryOverBase S := H.product
+
+/-- Use the C-coordinate as the structure map of the fiber product over S. -/
+def source (E : CategoryOverBase S) : CategoryOverBase S :=
+  postcompose_base C.map (BaseChange.object C.map E)
+
+def evaluation : FunctorOverBase (source C H.product) D :=
+  comp_over_map C.map (BaseChange.canonical C.map D).projection H.evaluation
+
+def uncurry {E : CategoryOverBase S} (a : FunctorOverBase E H.product) :
+    FunctorOverBase (source C E) D :=
+  comp_over_map C.map (BaseChange.canonical C.map D).projection
+    (DependentProduct.uncurry H.toEvaluation a)
+
+def curry {E : CategoryOverBase S} (a : FunctorOverBase (source C E) D) :
+    FunctorOverBase E H.product :=
+  DependentProduct.curry H (BaseChange.lift (BaseChange.canonical C.map D) a)
+
+def beta {E : CategoryOverBase S} (a : FunctorOverBase (source C E) D) :
+    IdentificationOver (A := One) (uncurry C D H (curry C D H a)) a :=
+  comp_identification_over (BaseChange.projectionLift (BaseChange.canonical C.map D) a)
+    (ChangeOfBase.postAlong C.map (BaseChange.canonical C.map D).projection (DependentProduct.beta H _))
+
+def eta {E : CategoryOverBase S} (a : FunctorOverBase E H.product) :
+    IdentificationOver (A := One) (curry C D H (uncurry C D H a)) a := by
+  calc
+    IdentificationOver (A := One) _ (DependentProduct.curry H (DependentProduct.uncurry H.toEvaluation a)) :=
+      DependentProduct.curryComparison H (BaseChange.liftProjection _ _)
+    IdentificationOver (A := One) _ _ := DependentProduct.eta H a
+
+/-- A native pullback-pasting construction of the universal map. -/
+def nativeUncurry (E : CategoryOverBase S) :
+    MAP (RelativeMapping.object E H.product) (RelativeMapping.object (source C E) D) :=
+  RelativeMapping.PullbackTarget.projection (BaseChange.canonical C.map D) (BaseChange.object C.map E) ◦
+    H.toEvaluation.uncurryMap E
+
+def nativeUniversal (E : CategoryOverBase S) : IsEquiv (nativeUncurry C D H E) :=
+  SCT.Equivalence.equiv_compose _ _ (H.universal E)
+    (RelativeMapping.PullbackTarget.projectionIsEquiv _ _)
+
+/-- Base change and evaluation on whole relative families, followed by
+projection to D with the source associator retained. -/
+def uncurryFamily {P : CAT Γ} (E : CategoryOverBase S)
+    (family : FunctorOverBase (RelativeMapping.familySource P E) H.product) :
+    FunctorOverBase (RelativeMapping.familySource P (source C E)) D :=
+  RelativeMapping.PullbackTarget.projectFamily (BaseChange.canonical C.map D)
+    (BaseChange.object C.map E) (H.toEvaluation.uncurryFamily E family)
+
+/-- The native equivalence represents this actual family operation, including
+the structural triangle, rather than merely having the right endpoints. -/
+def nativeFamilyImage {P : CAT Γ} (E : CategoryOverBase S)
+    (h : MAP P (RelativeMapping.object E H.product)) :
+    IdentificationOver (A := One)
+      (RelativeMapping.evaluate (source C E) D (nativeUncurry C D H E ◦ h))
+      (uncurryFamily C D H E (RelativeMapping.evaluate E H.product h)) := by
+  let target := BaseChange.canonical C.map D
+  let test := BaseChange.object C.map E
+  calc
+    IdentificationOver (A := One) _
+        (RelativeMapping.evaluate (source C E) D
+          (RelativeMapping.PullbackTarget.projection target test ◦ (H.toEvaluation.uncurryMap E ◦ h))) :=
+      RelativeMapping.Families.action (comp_assoc _ _ _)
+    IdentificationOver (A := One) _
+        (RelativeMapping.PullbackTarget.projectFamily target test
+          (RelativeMapping.evaluate test target.over (H.toEvaluation.uncurryMap E ◦ h))) :=
+      RelativeMapping.PullbackTarget.projectionEvaluation target test _
+    IdentificationOver (A := One) _ _ :=
+      RelativeMapping.PullbackTarget.projectFamilyComparison target test (H.toEvaluation.familyImage E h)
+
+/-- The displayed universal map is represented from base change and evaluation
+of the universal relative family. -/
+def uncurryMap (E : CategoryOverBase S) :
+    MAP (RelativeMapping.object E H.product) (RelativeMapping.object (source C E) D) :=
+  RelativeMapping.curry (RelativeMapping.anima E H.product)
+    (uncurryFamily C D H E (RelativeMapping.universalFamily E H.product))
+
+def uncurryMapAgreement (E : CategoryOverBase S) :
+    uncurryMap C D H E =₁ nativeUncurry C D H E := by
+  have image := comp_identification_over (nativeFamilyImage C D H E (id₁ _)).symm
+    (RelativeMapping.beta (RelativeMapping.anima E H.product) _)
+  exact comp_unitR _ ∙ RelativeMapping.reflect (RelativeMapping.anima E H.product) _ _ image
+
+/-- The manuscript universal property for the actual evaluation operation. -/
+def universal (E : CategoryOverBase S) : IsEquiv (uncurryMap C D H E) :=
+  SCT.Equivalence.equiv_transport ((uncurryMapAgreement C D H E) ⁻¹) (nativeUniversal C D H E)
+
+/-- Uncurrying is literally base change followed by the specified evaluation,
+with reassociation as a relative comparison. -/
+def evaluationImage {E : CategoryOverBase S} (a : FunctorOverBase E H.product) :
+    IdentificationOver (A := One) (uncurry C D H a)
+      (comp_over_map C.map (evaluation C D H)
+        (BaseChange.map (BaseChange.canonical C.map E) (BaseChange.canonical C.map H.product) a)) :=
+  (ChangeOfBase.associatorAlong C.map (BaseChange.canonical C.map D).projection H.evaluation _).symm
+
+namespace BaseChange
+variable {S' : CAT Γ} {g : MAP S' S}
+  (square : Over.BaseChange.Presentation g C)
+  (e : DependentProduct.Exponentiable C.map)
+  (K : Presentation square.over (Over.BaseChange.object g D))
+
+/-- Reassociation identifies the two pulled-back targets before taking their
+dependent products. This uses ordinary pullback pasting, not preservation by Π. -/
+def targetEquivalence : EquivalenceOver
+    (Over.BaseChange.object square.cone.left (Over.BaseChange.object C.map D))
+    (Over.BaseChange.object square.over.map (Over.BaseChange.object g D)) :=
+  inverse_equivalence_over (Over.BaseChange.Reassociation.equivalence square D)
+
+def intermediate : DependentProduct.Presentation square.over.map
+    (Over.BaseChange.object square.cone.left (Over.BaseChange.object C.map D)) :=
+  (e.pullback square).product _
+
+def comparison : FunctorOverBase (Over.BaseChange.object g H.product) K.product :=
+  comp_over
+    (DependentProduct.map (intermediate C D square e) K (targetEquivalence C D square).functor_over_base)
+    (DependentProduct.BaseChange.comparison square H (intermediate C D square e))
+
+def isEquiv : IsEquiv (comparison C D H square e K).functor :=
+  SCT.Equivalence.equiv_compose _ _
+    (e.comparisonIsEquiv square _ H (intermediate C D square e))
+    (DependentProduct.mapEquivalence (intermediate C D square e) K (targetEquivalence C D square)).isEquiv
+
+def equivalence : EquivalenceOver (Over.BaseChange.object g H.product) K.product :=
+  ⟨comparison C D H square e K, isEquiv C D H square e K⟩
+
+def reverse : FunctorOverBase K.product (Over.BaseChange.object g H.product) :=
+  inverse_over (comparison C D H square e K) (isEquiv C D H square e K)
+
+/-- The base-change theorem as a square with the actual structural map of
+the relative functor category, rather than a transported projection. -/
+def comparisonSquare : SCT.Cone.Cone H.product.map g K.product.category :=
+  SCT.Cone.Transport.cone_change_legs
+    (SCT.Cone.cone_restrict (reverse C D H square e K).functor (Over.BaseChange.canonical g H.product).cone)
+    ((Over.BaseChange.canonical g H.product).cone.left ◦ (reverse C D H square e K).functor)
+    K.product.map (id₂ _) (reverse C D H square e K).cell
+
+def comparisonSquareUniversal : SCT.Pullback.Squares.IsPullback (comparisonSquare C D H square e K) :=
+  SCT.Cone.Universality.isPullback_cone_identification
+    (SCT.Cone.Transport.cone_change_legs_β
+      (SCT.Cone.cone_restrict (reverse C D H square e K).functor (Over.BaseChange.canonical g H.product).cone)
+      _ K.product.map (id₂ _) (reverse C D H square e K).cell)
+    (SCT.Cone.restrictIsPullback _ _ (Over.BaseChange.canonical g H.product).universal
+      (SCT.Equivalence.equiv_inverse (isEquiv C D H square e K)))
+
+end BaseChange
+
+end SCT.RelativeFunctor

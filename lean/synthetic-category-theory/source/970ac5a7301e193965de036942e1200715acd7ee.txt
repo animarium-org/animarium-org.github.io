@@ -1,0 +1,117 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeMappingPaths.RelativeMappingPaths
+
+/-! # Identifications in relative mapping animae
+
+For `h, k : P → Map_S(X, Y)` with `P` an anima, the map of cospans of
+`RelativeMappingPaths` induces an equivalence from identifications `h = k` to
+identifications over `S` between the evaluated families. Hence every family of
+identifications over `S` recovers a family of identifications `h = k`, and this
+recovery is inverse to evaluation.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping.Paths
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Equivalence
+open SCT.Terminal SCT.Terminal.Constructions SCT.MappingAnima SCT.MappingAnima.Currying
+open SCT.MappingAnima.Points SCT.MappingAnima.Functoriality
+open SCT.Ident.EndpointTransport SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S P A : CAT Γ} (X Y : CategoryOverBase S)
+  (h k : MAP P (RelativeMapping.object X Y))
+local notation "sourceCone" => cone_restrict h (pullback_cone (mapPost Y.map) (name X.map))
+local notation "targetCone" => cone_restrict k (pullback_cone (mapPost Y.map) (name X.map))
+local notation "leftBoundaryMap" => IdentificationBoundary.left_map (s := sourceCone) (t := targetCone)
+local notation "rightBoundaryMap" => IdentificationBoundary.right_map (s := sourceCone) (t := targetCone)
+local notation "relativeBoundary" => RelativeIdentification.boundary
+  (RelativeMapping.evaluate X Y h) (RelativeMapping.evaluate X Y k)
+local notation "relativePoint" => FunctorOverBase.cell (RelativeMapping.evaluate X Y h)
+local notation "leftEvaluation" => uncurry_eq_functor (Cone.left sourceCone) (Cone.left targetCone)
+local notation "rightEvaluation" => terminate (Ident (Cone.right sourceCone) (Cone.right targetCone))
+local notation "middleEvaluationMap" => middleMap X Y sourceCone targetCone
+
+/-- The identification cone of `h` and `k`, mapped to the cospan defining
+identifications over `S` between their evaluations. -/
+def evaluatedPathCone : Cone
+    (RelativeIdentification.boundary (RelativeMapping.evaluate X Y h) (RelativeMapping.evaluate X Y k))
+    (RelativeMapping.evaluate X Y h).cell (Ident h k) :=
+  Cone.Projected.read leftBoundaryMap rightBoundaryMap relativeBoundary relativePoint
+    leftEvaluation rightEvaluation middleEvaluationMap
+    (leftSquare X Y sourceCone targetCone) (rightSquare X Y sourceCone targetCone)
+    (PullbackIdentifications.identification_cone (h := h) (k := k))
+
+/-- For an anima `P` this cone is a pullback. -/
+def evaluatedPathUniversal (pAn : isAn P) : IsPullback (evaluatedPathCone X Y h k) :=
+  Cone.EquivalentCospans.preserves leftBoundaryMap rightBoundaryMap relativeBoundary relativePoint
+    leftEvaluation rightEvaluation middleEvaluationMap
+    (leftSquare X Y sourceCone targetCone) (rightSquare X Y sourceCone targetCone)
+    (uncurry_eq_isEquiv pAn _ _) (terminal_identifications_isEquiv _ _)
+    (equiv_compose _ _ (uncurry_eq_isEquiv pAn _ _) (changeEndpoints₂_isEquiv _ _))
+    (PullbackIdentifications.identification_cone (h := h) (k := k))
+    (pullback_identifications_isEquiv h k)
+
+/-- The map from identifications `h = k` to identifications over `S` between the
+evaluated families. -/
+def comparison : MAP (Ident h k)
+    (RelativeIdentification.object (RelativeMapping.evaluate X Y h) (RelativeMapping.evaluate X Y k)) :=
+  pullback_factor (evaluatedPathCone X Y h k)
+
+/-- For an anima `P` the comparison is an equivalence. -/
+def comparisonIsEquiv (pAn : isAn P) : IsEquiv (comparison X Y h k) :=
+  evaluatedPathUniversal X Y h k pAn
+
+/-- The family of identifications `h = k` with a given evaluation over `S`. -/
+def recover (pAn : isAn P)
+    (given : IdentificationOver (A := A) (RelativeMapping.evaluate X Y h) (RelativeMapping.evaluate X Y k)) :
+    MAP A (Ident h k) :=
+  UniversalCone.factor (s := evaluatedPathCone X Y h k) (e := evaluatedPathUniversal X Y h k pAn)
+    (RelativeIdentification.encode _ _ given)
+
+/-- The recovered family maps to the encoded given family. -/
+def recoveryCertificate (pAn : isAn P)
+    (given : IdentificationOver (A := A) (RelativeMapping.evaluate X Y h) (RelativeMapping.evaluate X Y k)) :
+    ConeIdentification₁
+      (cone_restrict (recover X Y h k pAn given) (evaluatedPathCone X Y h k))
+      (RelativeIdentification.encode _ _ given) :=
+  UniversalCone.β (s := evaluatedPathCone X Y h k) (e := evaluatedPathUniversal X Y h k pAn)
+    (RelativeIdentification.encode _ _ given)
+
+/-- The family over `S` of a family of identifications `h = k`. -/
+def action (α : MAP A (Ident h k)) :
+    IdentificationOver (A := A) (RelativeMapping.evaluate X Y h) (RelativeMapping.evaluate X Y k) :=
+  RelativeIdentification.decode _ _ (cone_restrict α (evaluatedPathCone X Y h k))
+
+/-- Evaluating the recovered family gives the given one. -/
+def recoveryImage (pAn : isAn P)
+    (given : IdentificationOver (A := A) (RelativeMapping.evaluate X Y h) (RelativeMapping.evaluate X Y k)) :
+    IdentificationOverEquality (action X Y h k (recover X Y h k pAn given)) given :=
+  RelativeIdentification.decodeInto _ _ _ given (recoveryCertificate X Y h k pAn given)
+
+/-- Families of identifications `h = k` with identified images are identified. -/
+def reflectEquality (pAn : isAn P) (α β : MAP A (Ident h k))
+    (given : ConeIdentification₁ (cone_restrict α (evaluatedPathCone X Y h k))
+      (cone_restrict β (evaluatedPathCone X Y h k))) : α =₁ β :=
+  UniversalCone.reflect (s := evaluatedPathCone X Y h k) (e := evaluatedPathUniversal X Y h k pAn) α β given
+
+/-- Recovering the evaluation of a family returns the family. -/
+def recoveryInverse (pAn : isAn P) (α : MAP A (Ident h k)) :
+    recover X Y h k pAn (action X Y h k α) =₁ α :=
+  reflectEquality X Y h k pAn _ α
+    (cone_compose
+      (RelativeIdentification.encodeDecode _ _ (cone_restrict α (evaluatedPathCone X Y h k)))
+      (recoveryCertificate X Y h k pAn (action X Y h k α)))
+
+/-- Families of identifications `h = k` with equal evaluations over `S` are
+identified. -/
+def actionFaithful (pAn : isAn P) (α β : MAP A (Ident h k))
+    (given : IdentificationOverEquality (action X Y h k α) (action X Y h k β)) : α =₁ β :=
+  reflectEquality X Y h k pAn α β
+    (cone_compose
+      (RelativeIdentification.encodeDecode _ _ (cone_restrict β (evaluatedPathCone X Y h k)))
+      (cone_compose (RelativeIdentification.encodeComparison _ _ given)
+        (cone_inverse (RelativeIdentification.encodeDecode _ _
+          (cone_restrict α (evaluatedPathCone X Y h k))))))
+
+end SCT.Over.RelativeMapping.Paths

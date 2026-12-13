@@ -1,0 +1,211 @@
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS04_HomAndTransport.HomTransportFibers
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS04_HomAndTransport.HomFibers
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS05_AssembledSlices.Theory
+
+/-! For a right fibration p, the Hom from x to y is the fiber, at x, of
+source evaluation on Hom(px,py). For a left fibration use target evaluation
+on Hom(py,px). Pull the evaluation square back to the fixed object y,
+then insert the conditions on px and x. In the slice and coslice cases
+these are the geometric pullbacks in the two variances of manuscript 662.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.UniversalArrows.FibrationHomFibers
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Fibration SCT.FunctorCategory.Functoriality SCT.Equivalence SCT.Ident.Coherence
+open SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {E B : CAT Γ} (p : MAP E B)
+
+namespace FixedEndpoint
+variable {V₀ V₁ U V : CAT Γ} {endB : MAP V₁ B}
+    (evaluation : Cone endB p V₀) (given : IsPullback evaluation)
+    (y : MAP One E) (upper : Cone evaluation.right y U) (uu : IsPullback upper)
+    (lower : Cone endB (p ◦ y) V) (ul : IsPullback lower)
+local notation "outer" => cone_swap evaluation
+
+private def rectangle : Cone endB (p ◦ y) U :=
+  cone_swap (SCT.Cone.Pasting.flatten y p outer (cone_swap upper))
+
+private def rectangleUniversal : IsPullback (rectangle p evaluation y upper) :=
+  SwappedCone.isPullback (e := Pasting.pasteIsPullback y p outer
+    (SwappedCone.isPullback (e := given)) (cone_swap upper)
+    (SwappedCone.isPullback (e := uu)))
+
+/-- The comparison at a fixed object, with its complete endpoint cone. -/
+def map : MAP U V := UniversalCone.factor (s := lower) (e := ul) (rectangle p evaluation y upper)
+
+local notation "j" => map p evaluation y upper lower ul
+
+def image : cone_restrict j lower ≅ᶜ rectangle p evaluation y upper :=
+  UniversalCone.β (s := lower) (e := ul) _
+
+def isEquiv : IsEquiv j :=
+  equiv_cancel_left _ _ ul (equiv_transport
+    ((UniversalCone.factor_triangle (s := lower) (e := ul) (rectangle p evaluation y upper)) ⁻¹)
+    (rectangleUniversal p evaluation given y upper uu))
+
+variable {o₀ : MAP V₀ E} {o₁ : MAP V₁ B} {u : MAP U E} {v : MAP V B}
+    (far : (o₁ ◦ evaluation.left) =₁ (p ◦ o₀))
+    (topLeg : (o₀ ◦ upper.left) =₁ u) (baseLeg : (o₁ ◦ lower.left) =₁ v)
+
+/-- Evaluation at the other end commutes with the fixed-object comparison. -/
+def over : (v ◦ j) =₁ (p ◦ u) := by
+  calc
+    _ =₁ (o₁ ◦ lower.left) ◦ j := by exact baseLeg ⁻¹ ▷ j
+    _ =₁ o₁ ◦ (lower.left ◦ j) := by exact comp_assoc _ _ _
+    _ =₁ o₁ ◦ (evaluation.left ◦ upper.left) := by
+      exact o₁ ◁ (image p evaluation y upper lower ul).left
+    _ =₁ (o₁ ◦ evaluation.left) ◦ upper.left := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (p ◦ o₀) ◦ upper.left := by exact far ▷ upper.left
+    _ =₁ p ◦ (o₀ ◦ upper.left) := by exact comp_assoc _ _ _
+    _ =₁ _ := by exact p ◁ topLeg
+end FixedEndpoint
+
+namespace Fiber
+variable (x : MAP One E) {U V H H' F : CAT Γ} {u : MAP U E} {v : MAP V B}
+    (j : MAP U V) (ej : IsEquiv j) (over : (v ◦ j) =₁ (p ◦ u))
+    (baseHom : Cone v (p ◦ x) H') (baseUniversal : IsPullback baseHom)
+    (fiber : Cone p (p ◦ x) F) (uf : IsPullback fiber)
+local notation "px" => p ◦ x
+local notation "frame" => over ⁻¹ ∙ comp_unitL (p ◦ u)
+local notation "unitFrame" => (comp_unitR (p ◦ x)) ⁻¹ ∙ comp_unitL (p ◦ x)
+local notation "raw" => EquivalentCospans.lift (p ◦ u) (p ◦ x) v (p ◦ x) j (id₁ One)
+  (id₁ B) frame unitFrame ej (id_isEquiv _) (id_isEquiv _) baseHom
+
+private def rawUniversal : IsPullback raw := by
+  apply EquivalentCospans.detects _ _ _ _ _ _ _ frame unitFrame ej (id_isEquiv _) (id_isEquiv _)
+  exact isPullback_cone_identification
+    (cone_inverse (EquivalentCospans.image _ _ _ _ _ _ _ frame unitFrame ej
+      (id_isEquiv _) (id_isEquiv _) baseHom)) baseUniversal
+
+local notation "lifted" => cone_change_legs raw (Cone.left raw) (terminate _) (id₂ _) (terminal_identification _ _)
+
+private def liftedUniversal : IsPullback lifted :=
+  isPullback_cone_identification (cone_change_legs_β _ _ _ _ _)
+    (rawUniversal p x j ej over baseHom baseUniversal)
+
+local notation "inserted" => Insertion.cone u p fiber uf lifted
+local notation "insertedUniversal" => Insertion.isPullback u p fiber uf lifted
+  (liftedUniversal p x j ej over baseHom baseUniversal)
+
+def pointCone : Cone p (p ◦ x) One :=
+  ⟨x, terminate One, ((p ◦ x) ◁ terminal_identification (id₁ One) (terminate One)) ∙ (comp_unitR _) ⁻¹⟩
+
+/-- The point x with its identity frame in the presented fiber over px. -/
+def point : MAP One F :=
+  UniversalCone.factor (s := fiber) (e := uf) (pointCone p x)
+
+def pointImage : cone_restrict (point p x fiber uf) fiber ≅ᶜ pointCone p x :=
+  UniversalCone.β (s := fiber) (e := uf) (pointCone p x)
+
+/-- Vary the arrow in the base and read its unconstrained lifted object. -/
+def evaluation : MAP H' F := (Cone.right inserted)
+
+/-- Both legs and their matching are computed by this one insertion. -/
+def evaluationImage : cone_restrict (evaluation p x j ej over baseHom fiber uf) fiber ≅ᶜ
+    Composite.cone u p lifted := Insertion.middleImage u p fiber uf lifted
+
+variable (hom : Cone u x H) (homUniversal : IsPullback hom)
+local notation "framed" => cone_change_left ((ConeIdentification₁.left (pointImage p x fiber uf)) ⁻¹) (cone_swap hom)
+
+/-- Imposing x on the lifted object gives the Hom in the total category. -/
+def square : Cone (evaluation p x j ej over baseHom fiber uf) (point p x fiber uf) H :=
+  cone_swap (Insertion.cone (point p x fiber uf) fiber.left (cone_swap inserted)
+    (SwappedCone.isPullback (e := insertedUniversal)) framed)
+
+def universal : IsPullback (square p x j ej over baseHom baseUniversal fiber uf hom) :=
+  SwappedCone.isPullback (e := Insertion.isPullback _ _ _
+    (SwappedCone.isPullback (e := insertedUniversal)) framed
+    (isPullback_change_left _ _ (SwappedCone.isPullback (e := homUniversal))))
+end Fiber
+
+namespace Right
+variable (given : IsRightFibration p) (x y : MAP One E)
+local notation "shape" => EndpointCriterion.targetSquare p
+local notation "upper" => SliceEndpointFibers.slice y
+local notation "lower" => SliceEndpointFibers.slice (p ◦ y)
+local notation "j" => FixedEndpoint.map p shape y upper lower (SliceEndpointFibers.sliceUniversal _)
+local notation "ej" => FixedEndpoint.isEquiv p shape (EndpointCriterion.targetIsPullback p given)
+  y upper (SliceEndpointFibers.sliceUniversal _) lower (SliceEndpointFibers.sliceUniversal _)
+local notation "frame" => FixedEndpoint.over p shape y upper lower (SliceEndpointFibers.sliceUniversal _)
+  (Cone.match (EndpointCriterion.sourceSquare p)) (GeometricEndpointSquares.sliceProjection y)
+  (GeometricEndpointSquares.sliceProjection (p ◦ y))
+variable {F : CAT Γ} (fiber : Cone p (p ◦ x) F) (uf : IsPullback fiber)
+
+def square := Fiber.square p x j ej frame (HomFibers.square (p ◦ x) (p ◦ y)) (HomFibers.universal (p ◦ x) (p ◦ y))
+  fiber uf (HomFibers.square x y)
+
+def universal : IsPullback (square p given x y fiber uf) :=
+  Fiber.universal p x j ej frame (HomFibers.square (p ◦ x) (p ◦ y)) (HomFibers.universal (p ◦ x) (p ◦ y)) fiber uf
+    (HomFibers.square x y) (HomFibers.universal x y)
+end Right
+
+namespace Left
+variable (given : IsLeftFibration p) (x y : MAP One E)
+local notation "shape" => EndpointCriterion.sourceSquare p
+local notation "upper" => SliceEndpointFibers.coslice y
+local notation "lower" => SliceEndpointFibers.coslice (p ◦ y)
+local notation "j" => FixedEndpoint.map p shape y upper lower (SliceEndpointFibers.cosliceUniversal _)
+local notation "ej" => FixedEndpoint.isEquiv p shape (EndpointCriterion.sourceIsPullback p given)
+  y upper (SliceEndpointFibers.cosliceUniversal _) lower (SliceEndpointFibers.cosliceUniversal _)
+local notation "frame" => FixedEndpoint.over p shape y upper lower (SliceEndpointFibers.cosliceUniversal _)
+  (Cone.match (EndpointCriterion.targetSquare p)) (GeometricEndpointSquares.cosliceProjection y)
+  (GeometricEndpointSquares.cosliceProjection (p ◦ y))
+variable {F : CAT Γ} (fiber : Cone p (p ◦ x) F) (uf : IsPullback fiber)
+
+def square := Fiber.square p x j ej frame (HomTransport.Coslice.inputSquare (p ◦ y) (p ◦ x)) (HomTransport.Coslice.inputUniversal (p ◦ y) (p ◦ x))
+  fiber uf (HomTransport.Coslice.inputSquare y x)
+
+def universal : IsPullback (square p given x y fiber uf) :=
+  Fiber.universal p x j ej frame (HomTransport.Coslice.inputSquare (p ◦ y) (p ◦ x)) (HomTransport.Coslice.inputUniversal (p ◦ y) (p ◦ x)) fiber uf
+    (HomTransport.Coslice.inputSquare y x) (HomTransport.Coslice.inputUniversal y x)
+end Left
+
+end SCT.UniversalArrows.FibrationHomFibers
+
+namespace SCT.Theory.SegalTheory
+open SCT SCT.Operations SCT.Morphism.HomAndSlices SCT.Fibration SCT.UniversalArrows.FibrationHomFibers
+open SCT.Pullback.Squares
+open scoped SCT SCT.Operations
+variable (theory : SegalTheory) {Γ : Context} {D : CAT Γ} (d : MAP One D)
+
+section Slice
+variable (x y : MAP One (Slice D d))
+local notation "p" => slice_projection d
+local notation "fiber" => HomTransport.Slice.inputSquare (p ◦ x) d
+local notation "uf" => HomTransport.Slice.inputUniversal (p ◦ x) d
+
+/-- The selected point of the target Hom represents the arrow x in the slice. -/
+def sliceHomSourcePointImage :=
+  HomTransport.Slice.readFiberImage (p ◦ x) d (Fiber.point p x fiber uf) x
+    (Fiber.pointCone p x).match (Fiber.pointImage p x fiber uf)
+
+def sliceHomEvaluationSquare := Right.square p (theory.sliceRightFibration d) x y fiber uf
+
+def sliceHomEvaluationPullback : IsPullback (theory.sliceHomEvaluationSquare d x y) :=
+  Right.universal p (theory.sliceRightFibration d) x y fiber uf
+end Slice
+
+section Coslice
+variable (x y : MAP One (Coslice D d))
+local notation "p" => coslice_projection d
+local notation "fiber" => HomTransport.Coslice.inputSquare d (p ◦ x)
+local notation "uf" => HomTransport.Coslice.inputUniversal d (p ◦ x)
+
+/-- The selected point of the target Hom represents the arrow x in the coslice. -/
+def cosliceHomTargetPointImage :=
+  HomTransport.Coslice.readFiberImage d (p ◦ x) (Fiber.point p x fiber uf) x
+    (Fiber.pointCone p x).match (Fiber.pointImage p x fiber uf)
+
+def cosliceHomEvaluationSquare := Left.square p (theory.cosliceLeftFibration d) x y fiber uf
+
+def cosliceHomEvaluationPullback : IsPullback (theory.cosliceHomEvaluationSquare d x y) :=
+  Left.universal p (theory.cosliceLeftFibration d) x y fiber uf
+end Coslice
+
+end SCT.Theory.SegalTheory
+end

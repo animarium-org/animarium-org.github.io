@@ -1,0 +1,68 @@
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS01_VerticalArrows.RelativeArrowEvaluation
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS09_FamiliesAndLimits.OverBase
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationSquareImages.PresentationSquareImages
+
+/-! A transformation over a base is a relative cylinder diagram with the
+specified relative functors as endpoints. Its classification as a vertical
+arrow retains the whole relative evaluation image and both endpoint cells.
+
+Manuscript: Section 3.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeTransformation
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Over.Identifications.OverBase SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S}
+  {F G : FunctorOverBase X Y} (given : Transformation F G)
+
+def baseDiagram : DiagramFamilySquare (imageDiagram Y.map (decode given.family))
+    (constantDiagram X.map) F.cell G.cell :=
+  ((decodedPresentation given.family).postcompose Y.map).diagramSquare
+    (identityPresentation X.map) given.overBase
+
+def cylinder : FunctorOverBase (RelativeArrows.cylinder X) Y :=
+  ⟨(decode given.family).diagram, (baseDiagram given).identification⟩
+
+private def endpoint (point : MAP One «[1]») (vertex : FunctorOverBase X Y)
+    (frame : ((decode given.family).diagram ◦ insert point) =₁ vertex.functor)
+    (equation : SquareCell₂ ((baseDiagram given).identification ▷ insert point) vertex.cell
+      (post_triangle Y.map (decode given.family).diagram (insert point) frame)
+      (constantFrame X.map point)) :
+    IdentificationOver (A := One) (comp_over (cylinder given) (RelativeArrows.insert X point)) vertex := by
+  refine ⟨frame, compatible_to_over ?_⟩
+  let assoc := comp_assoc (insert point) (decode given.family).diagram Y.map
+  calc
+    _ =₂ ((vertex.cell ∙ (Y.map ◁ frame)) ∙ assoc) ∙ assoc ⁻¹ := by
+      exact (comp_inv_right _ _) ⁻¹
+    _ =₂ (vertex.cell ∙ ((Y.map ◁ frame) ∙ assoc)) ∙ assoc ⁻¹ := by
+      exact comp₂_cong (comp₂_assoc _ _ _) (id₂ _)
+    _ =₂ (constantFrame X.map point ∙ ((baseDiagram given).identification ▷ insert point)) ∙ assoc ⁻¹ := by
+      exact comp₂_cong (equation ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+def source : IdentificationOver (A := One)
+    (comp_over (cylinder given) (RelativeArrows.insert X zero)) F :=
+  endpoint given zero F (decode given.family).source_frame (baseDiagram given).sourceSquare
+
+def target : IdentificationOver (A := One)
+    (comp_over (cylinder given) (RelativeArrows.insert X one)) G :=
+  endpoint given one G (decode given.family).target_frame (baseDiagram given).targetSquare
+
+def classify : FunctorOverBase X (RelativeArrows.object Y) :=
+  RelativeArrows.classify Y (cylinder given)
+
+def evaluationImage : IdentificationOver (A := One)
+    (RelativeFunctorPullback.Constant.evaluate Y (RelativeArrows.presentation Y) (classify given))
+    (cylinder given) := RelativeArrows.evaluationImage Y (cylinder given)
+
+def sourceImage : IdentificationOver (A := One)
+    (comp_over (RelativeArrows.endpoint Y zero) (classify given)) F :=
+  comp_identification_over (source given) (RelativeArrows.classifyEndpoint Y (cylinder given) zero)
+
+def targetImage : IdentificationOver (A := One)
+    (comp_over (RelativeArrows.endpoint Y one) (classify given)) G :=
+  comp_identification_over (target given) (RelativeArrows.classifyEndpoint Y (cylinder given) one)
+
+end SCT.Over.RelativeTransformation

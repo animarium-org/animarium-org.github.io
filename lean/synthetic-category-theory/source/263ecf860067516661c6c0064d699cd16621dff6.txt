@@ -1,0 +1,108 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS04_InverseData.InverseDataCancellation.InverseDataCancellation
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS08_NaturalityAndInterchange.NaturalitySquares.Naturality
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.CompositionParameterChanges.CompositionParameterChanges
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PostcompositionLaws.PostcompositionLaws
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.FunctorCoherence
+
+/-! The two applications of an idempotent coaugmentation agree as fully framed
+families. Normalize ordinary naturality once, then use the two given inverse
+families in three cancellations. No invertibility of the coaugmentation itself
+and no Rezk hypothesis is used.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.NaturalTransformation.Coaugmentation
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Triangle SCT.Triangle.Segal
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open SCT.Isomorphism SCT.Square.Gluing
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C : CAT Γ} {L : MAP C C}
+  (eta : MorphismFamily (id₁ C) L)
+
+/-- The component family has its literal argument as source. -/
+def component {P : CAT Γ} (a : MAP P C) : MorphismFamily a (L ◦ a) :=
+  retarget_family (restrict_family eta a) (comp_unitL a) (id₂ _)
+
+/-- The image of the coaugmentation has source L after its right unitor. -/
+def image : MorphismFamily L (L ◦ L) :=
+  retarget_family (Postcomposition.map L eta) (comp_unitR L) (id₂ _)
+
+variable (segal : IsEquiv (short_edges C))
+
+/-- Ordinary naturality with the identity-functor source frames removed. -/
+def naturality {P : CAT Γ} {a b : MAP P C} (arrow : MorphismFamily a b) :
+    compose segal (component eta a) (Postcomposition.map L arrow) ≅ₘ
+      compose segal arrow (component eta b) := by
+  let first := compositionSquare segal
+    (FamilySquare.retarget (restrict_family eta a) (comp_unitL a) (id₂ _))
+    (FamilySquare.refl (Postcomposition.map L arrow))
+  let second := compositionSquare segal
+    (FamilySquare.ofComparison (Postcomposition.identity arrow))
+    (FamilySquare.retarget (restrict_family eta b) (comp_unitL b) (id₂ _))
+  calc
+    _ ≅ₘ retarget_family
+        (compose segal (restrict_family eta a) (Postcomposition.map L arrow))
+        (comp_unitL a) (id₂ (L ◦ b)) := by exact reverse first.comparison
+    _ ≅ₘ retarget_family
+        (compose segal (Postcomposition.map (id₁ C) arrow) (restrict_family eta b))
+        (comp_unitL a) (id₂ (L ◦ b)) := by
+      exact retarget_family_comparison _ _ (NaturalTransformation.naturality eta arrow segal)
+    _ ≅ₘ _ := by exact second.comparison
+
+private def componentIdentity : FamilySquare (component eta (id₁ C)) eta
+    (id₂ (id₁ C)) (comp_unitR L) := by
+  refine (FamilySquare.compose (FamilySquare.ofComparison (restrict_family_id eta))
+    (FamilySquare.retarget (restrict_family eta (id₁ C))
+      (comp_unitL (id₁ C)) (id₂ _)).inverse).adjust ?_ ?_
+  · exact Single.comp₂_inverseR _ ∙ comp₂_cong (identity_unitors C) (id₂ _)
+  · exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (inverse_identity _)
+
+/-- Self-naturality keeps the original eta as the common first edge. -/
+def selfNaturality : compose segal eta (image eta) ≅ₘ
+    compose segal eta (component eta L) := by
+  let compared := compositionSquare segal (componentIdentity eta)
+    (FamilySquare.retarget (Postcomposition.map L eta) (comp_unitR L) (id₂ _))
+  calc
+    _ ≅ₘ retarget_family
+        (compose segal (component eta (id₁ C)) (Postcomposition.map L eta))
+        (id₂ (id₁ C)) (id₂ (L ◦ L)) := by exact reverse compared.comparison
+    _ ≅ₘ compose segal (component eta (id₁ C)) (Postcomposition.map L eta) := by
+      exact frameComparison _ (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+    _ ≅ₘ _ := by exact naturality eta segal eta
+
+variable (arrowSegal : IsEquiv (short_edges (Ar C))) (squares : SquareCondition C)
+
+/-- Postcompose self-naturality and cancel the actual image of eta. -/
+def postComparison (inverse : InverseData (Postcomposition.map L eta)) :
+    Postcomposition.map L (image eta) ≅ₘ Postcomposition.map L (component eta L) := by
+  apply InverseData.cancelFirst segal arrowSegal squares inverse
+  calc
+    _ ≅ₘ Postcomposition.map L (compose segal eta (image eta)) := by
+      exact preserveComposition L segal segal _ _
+    _ ≅ₘ Postcomposition.map L (compose segal eta (component eta L)) := by
+      exact Postcomposition.comparison L (selfNaturality eta segal)
+    _ ≅ₘ _ := by exact reverse (preserveComposition L segal segal _ _)
+
+/-- Naturality at the restricted coaugmentation gives the other comparison. -/
+def restrictionComparison (inverse : InverseData (restrict_family eta L)) :
+    Postcomposition.map L (component eta L) ≅ₘ component eta (L ◦ L) :=
+  InverseData.cancelFirst segal arrowSegal squares
+    (inverse.retarget (comp_unitL L) (id₂ _)) (naturality eta segal (component eta L))
+
+/-- The two normalized families eta L and L eta agree, with both endpoint
+equations, using the two independently supplied inverse-data witnesses. -/
+def commutation (restricted : InverseData (restrict_family eta L))
+    (posted : InverseData (Postcomposition.map L eta)) :
+    component eta L ≅ₘ image eta := by
+  let second := restrictionComparison eta segal arrowSegal squares restricted
+  let compared := followedBy (postComparison eta segal arrowSegal squares posted) second
+  let inverse := ((restricted.retarget (comp_unitL L) (id₂ _)).postcompose L).change second
+  apply InverseData.cancelSecond segal arrowSegal squares inverse
+  calc
+    _ ≅ₘ compose segal (component eta L) (Postcomposition.map L (image eta)) := by
+      exact reverse (composeComparison segal (refl _) compared)
+    _ ≅ₘ _ := by exact naturality eta segal (image eta)
+
+end SCT.NaturalTransformation.Coaugmentation

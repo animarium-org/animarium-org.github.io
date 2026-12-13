@@ -1,0 +1,52 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS04_PushoutAxiom.Pushouts.MappingCriterion
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS07_InternalComposition.Evaluation
+
+/-! # Evaluating the matching of a mapping cone
+
+The matching of the mapping cone `Map(s, D)` is an identification of functors into
+`Map(A, D)`. Evaluating it, by uncurrying, gives back the matching of `s`, whiskered
+by evaluation `Map(T, D) × T → D`, up to the identifications that compute the
+uncurried precompositions.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pushout.MappingEvaluation
+open SCT SCT.Operations SCT.Cocone SCT.MappingAnima SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.Evaluation SCT.MappingAnima.PrecompositionEvaluation
+open SCT.FunctorCategory.Evaluation SCT.Product.Constructions SCT.Product.ProductFunctor
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.EndpointTransport SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C T D : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+/-- Evaluating the identification `(g ∘ f)^* = f^* ∘ g^*` gives the identification that
+computes the uncurried composite, as a commutative square. -/
+def compositionSquare (f : MAP A B) (g : MAP B T) :
+    SquareCell₂ (action (mapPre_comp (D := D) f g)) (id₂ (mapEval ◦ productMap (id₁ (Map T D)) (g ◦ f)))
+      (compositeFrame (D := D) f g) (mapPre_β (g ◦ f)) := by
+  calc
+    _ =₂ mapPre_β (g ◦ f) ∙ ((mapPre_β (g ◦ f)) ⁻¹ ∙ compositeFrame (D := D) f g) := by
+      exact comp₂_cong (id₂ _) (compositeImage f g)
+    _ =₂ compositeFrame (D := D) f g := by exact comp_inv_left _ _
+    _ =₂ _ := by exact (Single.comp₂_unitL _) ⁻¹
+
+/-- Evaluating the matching of the mapping cone gives the evaluated matching of `s`,
+up to the identifications computing the two uncurried composites. -/
+def matchingImage (square : Cocone u v T) (D : CAT Γ) :
+    SquareCell₂ (action (mappingCone square D).match)
+      (mapEval ◁ productMap_cong (const (id₂ (id₁ (Map T D)))) square.match)
+      (compositeFrame (D := D) u square.left) (compositeFrame (D := D) v square.right) := by
+  let left := mapPre_comp (D := D) u square.left
+  let right := mapPre_comp (D := D) v square.right
+  let middle := mapPre_eq (D := D) square.match
+  have top : action (mappingCone square D).match =₂ (action right) ⁻¹ ∙ (action middle ∙ action left) := by
+    calc
+      _ =₂ action (right ⁻¹) ∙ action (middle ∙ left) := by exact evaluate_eq_composition mapEval _ _
+      _ =₂ _ := by exact comp₂_cong (evaluate_eq_inverse mapEval right) (evaluate_eq_composition mapEval _ _)
+  have pasted := adjoin_square₂ (adjoin_square₂ (compositionSquare (D := D) u square.left)
+    (arrowImage (D := D) square.match))
+    (transpose_square₂ (inverse_square₂ (transpose_square₂ (compositionSquare (D := D) v square.right))))
+  apply replace_edges₂ (top ⁻¹) _ pasted
+  exact Single.comp₂_unitR _ ∙ (Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _))
+end SCT.Pushout.MappingEvaluation

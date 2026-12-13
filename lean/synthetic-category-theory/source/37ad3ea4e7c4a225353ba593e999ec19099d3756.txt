@@ -1,0 +1,279 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.FunctorialitySquares
+
+/-! Full identity and composition comparisons for original directed cospan changes.
+Each reflected map comparison retains its full cone image. No higher coherence
+or agreement between independently recovered restriction witnesses is asserted.
+
+Manuscript: Section 4.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DirectedPullback.Change.Identity
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.DirectedPullback
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Projected SCT.Over.Square
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence
+open SCT.Product.ProductPairing SCT.Product.Pairing SCT.Product.PairingRestriction
+open SCT.Product.PairedVertexFrames SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.FunctorCoherence SCT.Ident.Triangle SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context}
+
+open SCT.DirectedPullback.Change.IdentitySquares
+variable {A B C : CAT Γ} (f : MAP A C) (g : MAP B C)
+/-- Convert a complete read-oriented unit square without dropping its cell. -/
+private def identitySquare {K Z : CAT Γ} (F : MAP K Z) (p : MAP K K) (q : MAP Z Z)
+    (beta : (q ◦ F) =₁ (F ◦ p)) (alpha : p =₁ id₁ K) (rho : q =₁ id₁ Z)
+    (image : ((comp_unitR F ∙ (F ◁ alpha)) ∙ beta) =₂ (comp_unitL F ∙ (rho ▷ F))) :
+    SquareEquality (Square.square p q (beta ⁻¹)) (id_square F) where
+  source_identification := alpha
+  target_identification := rho
+  compatibility := by
+    apply cancel_left (comp_unitL F)
+    calc
+      _ =₂ (comp_unitL F ∙ (rho ▷ F)) ∙ beta ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((comp_unitR F ∙ (F ◁ alpha)) ∙ beta) ∙ beta ⁻¹ := by
+        exact comp₂_cong (image ⁻¹) (id₂ _)
+      _ =₂ comp_unitR F ∙ (F ◁ alpha) := by exact comp_inv_right _ _
+      _ =₂ comp_unitL F ∙ ((comp_unitL F) ⁻¹ ∙ (comp_unitR F ∙ (F ◁ alpha))) := by
+        exact (comp_inv_left _ _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+
+/-- The parameterized unit frame uses the same square comparison at every input. -/
+private def parameterIdentity {K Z T : CAT Γ} {F : MAP K Z} {square : Square F F}
+    (law : SquareEquality square (id_square F)) (u : MAP T K) :
+    ((comp_unitL (F ◦ u) ∙ (law.target_identification ▷ (F ◦ u))) ∙ Parameters.cell square u) =₂
+      (F ◁ (comp_unitL u ∙ (law.source_identification ▷ u))) := by
+  calc
+    _ =₂ comp_unitL (F ◦ u) ∙ ((law.target_identification ▷ (F ◦ u)) ∙ Parameters.cell square u) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ comp_unitL (F ◦ u) ∙ (Parameters.cell (id_square F) u ∙ (F ◁ (law.source_identification ▷ u))) := by
+      exact comp₂_cong (id₂ _) (Parameters.compare law u)
+    _ =₂ (comp_unitL (F ◦ u) ∙ Parameters.cell (id_square F) u) ∙ (F ◁ (law.source_identification ▷ u)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (F ◁ comp_unitL u) ∙ (F ◁ (law.source_identification ▷ u)) := by
+      exact comp₂_cong (Parameters.identity u) (id₂ _)
+    _ =₂ _ := by exact (postWhisker_comp₂ _ _ _) ⁻¹
+
+private def parameterFrameIdentity {K Z T : CAT Γ} {F : MAP K Z} {square : Square F F}
+    (law : SquareEquality square (id_square F)) (u : MAP T K) :
+    ((F ◁ (comp_unitL u ∙ (law.source_identification ▷ u))) ∙ Retractions.frame square u) =₂
+      (comp_unitL (F ◦ u) ∙ (law.target_identification ▷ (F ◦ u))) := by
+  calc
+    _ =₂ (((comp_unitL (F ◦ u) ∙ (law.target_identification ▷ (F ◦ u))) ∙ Parameters.cell square u) ∙
+        (Parameters.cell square u) ⁻¹) := by
+      exact comp₂_cong ((parameterIdentity law u) ⁻¹) (Retractions.frameInverse square u)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+
+local notation "beta" => Change.arrowSquare (id₁ C)
+local notation "gamma" => Change.baseSquare f g f g (id₁ A) (id₁ B) (id₁ C) (identityCell f) (identityCell g)
+local notation "leftLaw" => identitySquare (endpoints C) (funPost (id₁ C)) (productMap (id₁ C) (id₁ C))
+  beta (funPost_id «[1]» C) (productMap_id C C) (arrowSquareIdentity C)
+local notation "rightLaw" => identitySquare (productMap f g) (productMap (id₁ A) (id₁ B)) (productMap (id₁ C) (id₁ C))
+  gamma (productMap_id A B) (productMap_id C C) (baseSquareIdentity f g)
+local notation "change" => Change.operation f g f g (id₁ A) (id₁ B) (id₁ C) (identityCell f) (identityCell g)
+
+/-- The full projected matching is transported by the same product-base unit. -/
+private def projectedIdentity {P : CAT Γ} (s : Cone (endpoints C) (productMap f g) P) :
+    (Projected.operation (endpoints C) (productMap f g) (endpoints C) (productMap f g)
+      (funPost (id₁ C)) (productMap (id₁ A) (id₁ B)) (productMap (id₁ C) (id₁ C))
+      (beta ⁻¹) (gamma ⁻¹)).act s ≅ᶜ s := by
+  let l := comp_unitL s.left ∙ (funPost_id «[1]» C ▷ s.left)
+  let r := comp_unitL s.right ∙ (productMap_id A B ▷ s.right)
+  let L := Retractions.frame (Square.square (funPost (id₁ C)) (productMap (id₁ C) (id₁ C)) (beta ⁻¹)) s.left
+  let R := Retractions.frame (Square.square (productMap (id₁ A) (id₁ B)) (productMap (id₁ C) (id₁ C)) (gamma ⁻¹)) s.right
+  let bL := comp_unitL (endpoints C ◦ s.left) ∙ (productMap_id C C ▷ (endpoints C ◦ s.left))
+  let bR := comp_unitL (productMap f g ◦ s.right) ∙ (productMap_id C C ▷ (productMap f g ◦ s.right))
+  have matching := changeEndpoints_to_square L R (productMap (id₁ C) (id₁ C) ◁ s.match) _ (id₂ _)
+  have first : ((endpoints C ◁ l) ∙ L) =₂ bL := parameterFrameIdentity leftLaw s.left
+  have last : ((productMap f g ◁ r) ∙ R) =₂ bR := parameterFrameIdentity rightLaw s.right
+  have baseNatural : (bR ∙ (productMap (id₁ C) (id₁ C) ◁ s.match)) =₂ (s.match ∙ bL) :=
+    paste_square₂ (interchange (productMap_id C C) s.match) (Single.postWhisker_id s.match)
+  have calculation : ((productMap f g ◁ r) ∙ (R ∙ ((productMap (id₁ C) (id₁ C) ◁ s.match) ∙ L ⁻¹))) ∙ L =₂
+      (s.match ∙ (endpoints C ◁ l)) ∙ L := by
+    calc
+      _ =₂ (productMap f g ◁ r) ∙ ((R ∙ ((productMap (id₁ C) (id₁ C) ◁ s.match) ∙ L ⁻¹)) ∙ L) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ (productMap f g ◁ r) ∙ (R ∙ (productMap (id₁ C) (id₁ C) ◁ s.match)) := by
+        exact comp₂_cong (id₂ _) (matching ⁻¹)
+      _ =₂ ((productMap f g ◁ r) ∙ R) ∙ (productMap (id₁ C) (id₁ C) ◁ s.match) := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ bR ∙ (productMap (id₁ C) (id₁ C) ◁ s.match) := by exact comp₂_cong last (id₂ _)
+      _ =₂ s.match ∙ bL := by exact baseNatural
+      _ =₂ s.match ∙ ((endpoints C ◁ l) ∙ L) := by exact comp₂_cong (id₂ _) (first ⁻¹)
+      _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+  exact ⟨l, r, cancel_right L (calculation ⁻¹)⟩
+
+/-- Restore the original read-oriented cospan change, including its double-inverse adapters. -/
+def identityCone {P : CAT Γ} (s : Cone (endpoints C) (productMap f g) P) : (change).act s ≅ᶜ s :=
+  cone_compose (projectedIdentity f g s)
+    (Projected.ReadPasting.operationImage (funPost (id₁ C)) (productMap (id₁ A) (id₁ B))
+      (productMap (id₁ C) (id₁ C)) beta gamma s)
+
+
+/-- Compare the represented identity change using this complete cone image. -/
+def mapCone : cone_restrict (change).realize (cone f g) ≅ᶜ cone_restrict (id₁ (category f g)) (cone f g) :=
+  cone_compose (cone_inverse (cone_restrict_id (cone f g)))
+    (cone_compose (identityCone f g (cone f g)) (SCT.Pullback.pullback_factor_β _))
+
+def mapLaw : (change).realize =₁ id₁ (category f g) :=
+  DirectedPullback.compare f g (cone_identification (mapCone f g))
+
+def mapLawImage : ConeIdentificationEquality
+    (cone_action (cone f g) (mapLaw f g)) (cone_identification (mapCone f g)) :=
+  DirectedPullback.compareImage f g (cone_identification (mapCone f g))
+
+/-- The actual arbitrary-parameter lift uses its original full computation image. -/
+def liftCone {P : CAT Γ} (s : Cone (endpoints C) (productMap f g) P) :
+    cone_restrict ((change).realize ◦ lift f g s) (cone f g) ≅ᶜ
+      cone_restrict (lift f g s) (cone f g) :=
+  cone_compose (cone_inverse (liftImage f g s))
+    (cone_compose (identityCone f g s) ((change).computation s))
+
+def liftLaw {P : CAT Γ} (s : Cone (endpoints C) (productMap f g) P) :
+    ((change).realize ◦ lift f g s) =₁ lift f g s :=
+  DirectedPullback.compare f g (cone_identification (liftCone f g s))
+
+def liftLawImage {P : CAT Γ} (s : Cone (endpoints C) (productMap f g) P) :
+    ConeIdentificationEquality (cone_action (cone f g) (liftLaw f g s))
+      (cone_identification (liftCone f g s)) :=
+  DirectedPullback.compareImage f g (cone_identification (liftCone f g s))
+
+/-- Concrete directed-arrow input, with unrestricted test category and both vertex frames. -/
+def arrowLiftLaw {P : CAT Γ} (x : MAP P A) (y : MAP P B)
+    (arrow : MorphismFamily (f ◦ x) (g ◦ y)) :
+    ((change).realize ◦ lift f g (arrowCone f g x y arrow)) =₁ lift f g (arrowCone f g x y arrow) :=
+  liftLaw f g (arrowCone f g x y arrow)
+
+def arrowLiftImage {P : CAT Γ} (x : MAP P A) (y : MAP P B)
+    (arrow : MorphismFamily (f ◦ x) (g ◦ y)) :
+    ConeIdentificationEquality (cone_action (cone f g) (arrowLiftLaw f g x y arrow))
+      (cone_identification (liftCone f g (arrowCone f g x y arrow))) :=
+  liftLawImage f g (arrowCone f g x y arrow)
+
+example : (change).realize = Change.map f g f g (id₁ A) (id₁ B) (id₁ C) (identityCell f) (identityCell g) := rfl
+example {P : CAT Γ} (s : Cone (endpoints C) (productMap f g) P) :
+    (identityCone f g s).left = ((comp_unitL s.left ∙ (funPost_id «[1]» C ▷ s.left)) ∙ id₂ _) := rfl
+example {P : CAT Γ} (s : Cone (endpoints C) (productMap f g) P) :
+    (identityCone f g s).right = ((comp_unitL s.right ∙ (productMap_id A B ▷ s.right)) ∙ id₂ _) := rfl
+
+end SCT.DirectedPullback.Change.Identity
+
+namespace SCT.DirectedPullback.Change.Composition
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.DirectedPullback
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Projected SCT.Over.Square
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence
+open SCT.Product.ProductPairing SCT.Product.Pairing SCT.Product.PairingRestriction
+open SCT.Product.PairedVertexFrames SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.FunctorCoherence SCT.Ident.Triangle SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context}
+
+open SCT.DirectedPullback.Change.CompositionSquares
+variable {A B C A' B' C' A'' B'' C'' : CAT Γ}
+  (f : MAP A C) (g : MAP B C) (f' : MAP A' C') (g' : MAP B' C')
+  (f'' : MAP A'' C'') (g'' : MAP B'' C'')
+  (a : MAP A A') (b : MAP B B') (c : MAP C C')
+  (a' : MAP A' A'') (b' : MAP B' B'') (c' : MAP C' C'')
+  (alpha : (c ◦ f) =₁ (f' ◦ a)) (beta : (c ◦ g) =₁ (g' ◦ b))
+  (alpha' : (c' ◦ f') =₁ (f'' ◦ a')) (beta' : (c' ◦ g') =₁ (g'' ◦ b'))
+local notation "delta0" => (Square.cell (comp_square (Square.square a' c' (alpha' ⁻¹))
+  (Square.square a c (alpha ⁻¹)))) ⁻¹
+local notation "delta1" => (Square.cell (comp_square (Square.square b' c' (beta' ⁻¹))
+  (Square.square b c (beta ⁻¹)))) ⁻¹
+local notation "before" => Change.operation f g f' g' a b c alpha beta
+local notation "after" => Change.operation f' g' f'' g'' a' b' c' alpha' beta'
+local notation "whole" => Change.operation f g f'' g'' (a' ◦ a) (b' ◦ b) (c' ◦ c) delta0 delta1
+local notation "args" => cone f g
+
+/-- Pasting preserves the entire original read, including its matching identification. -/
+def coneComposition {P : CAT Γ} (s : Cone (endpoints C) (productMap f g) P) :
+    (after).act ((before).act s) ≅ᶜ (whole).act s := by
+  let arrow := Arrow.composition c c'
+  let base := Base.composition f g f' g' f'' g'' a b c a' b' c' alpha beta alpha' beta'
+  exact cone_compose
+    (cone_inverse (Projected.ReadPasting.operationImage (funPost (c' ◦ c))
+      (productMap (a' ◦ a) (b' ◦ b)) (productMap (c' ◦ c) (c' ◦ c))
+      (Change.arrowSquare (c' ◦ c))
+      (Change.baseSquare f g f'' g'' (a' ◦ a) (b' ◦ b) (c' ◦ c) delta0 delta1) s))
+    (cone_compose
+      (Projected.Change.comparison _ _ _ _ _ _ _ _ _ _ arrow base
+        (id₂ (productMap_comp c c' c c')) s)
+      (Projected.ReadPasting.composition (funPost c) (productMap a b) (productMap c c)
+        (funPost c') (productMap a' b') (productMap c' c')
+        (Change.arrowSquare c) (Change.baseSquare f g f' g' a b c alpha beta)
+        (Change.arrowSquare c') (Change.baseSquare f' g' f'' g'' a' b' c' alpha' beta') s))
+
+local notation "comparison" => coneComposition f g f' g' f'' g'' a b c a' b' c' alpha beta alpha' beta'
+
+/-- The represented composite is compared through its complete canonical cone image. -/
+def mapCone : cone_restrict ((after).realize ◦ (before).realize) (cone f'' g'') ≅ᶜ
+    cone_restrict (whole).realize (cone f'' g'') := by
+  calc
+    _ ≅ᶜ (after).act ((before).act (cone f g)) := by
+      exact cone_compose ((after).compare (SCT.Pullback.pullback_factor_β _))
+        (ConeOperation.imageAt (after) (before).realize)
+    _ ≅ᶜ (whole).act (cone f g) := by exact comparison _
+    _ ≅ᶜ _ := by exact cone_inverse (SCT.Pullback.pullback_factor_β _)
+
+local notation "image" => mapCone f g f' g' f'' g'' a b c a' b' c' alpha beta alpha' beta'
+
+def mapLaw : ((after).realize ◦ (before).realize) =₁ (whole).realize :=
+  DirectedPullback.compare f'' g'' (cone_identification image)
+
+local notation "law" => mapLaw f g f' g' f'' g'' a b c a' b' c' alpha beta alpha' beta'
+
+def mapLawImage : ConeIdentificationEquality (cone_action (cone f'' g'') law) (cone_identification image) :=
+  DirectedPullback.compareImage f'' g'' (cone_identification image)
+
+/-- Both composite maps act on the actual lift with its full original computation image. -/
+def liftCone {P : CAT Γ} (s : Cone (endpoints C) (productMap f g) P) :
+    cone_restrict (((after).realize ◦ (before).realize) ◦ lift f g s) (cone f'' g'') ≅ᶜ
+      cone_restrict ((whole).realize ◦ lift f g s) (cone f'' g'') := by
+  calc
+    _ ≅ᶜ cone_restrict ((after).realize ◦ ((before).realize ◦ lift f g s)) (cone f'' g'') := by
+      exact cone_action_One (cone f'' g'') (comp_assoc (lift f g s) (before).realize (after).realize)
+    _ ≅ᶜ (after).act (cone_restrict ((before).realize ◦ lift f g s) (cone f' g')) := by
+      exact ConeOperation.imageAt (after) _
+    _ ≅ᶜ (after).act ((before).act s) := by exact (after).compare ((before).computation s)
+    _ ≅ᶜ (whole).act s := by exact comparison s
+    _ ≅ᶜ _ := by exact cone_inverse ((whole).computation s)
+
+local notation "liftComparison" => liftCone f g f' g' f'' g'' a b c a' b' c' alpha beta alpha' beta'
+
+def liftLaw {P : CAT Γ} (s : Cone (endpoints C) (productMap f g) P) :
+    (((after).realize ◦ (before).realize) ◦ lift f g s) =₁ ((whole).realize ◦ lift f g s) :=
+  DirectedPullback.compare f'' g'' (cone_identification (liftComparison s))
+
+local notation "liftPath" => liftLaw f g f' g' f'' g'' a b c a' b' c' alpha beta alpha' beta'
+
+def liftLawImage {P : CAT Γ} (s : Cone (endpoints C) (productMap f g) P) :
+    ConeIdentificationEquality (cone_action (cone f'' g'') (liftPath s))
+      (cone_identification (liftComparison s)) :=
+  DirectedPullback.compareImage f'' g'' (cone_identification (liftComparison s))
+
+/-- A concrete arrow family with arbitrary parameter category and both given endpoint frames. -/
+def arrowLiftLaw {P : CAT Γ} (x : MAP P A) (y : MAP P B)
+    (arrow : MorphismFamily (f ◦ x) (g ◦ y)) :
+    (((after).realize ◦ (before).realize) ◦ lift f g (arrowCone f g x y arrow)) =₁
+      ((whole).realize ◦ lift f g (arrowCone f g x y arrow)) :=
+  liftPath (arrowCone f g x y arrow)
+
+def arrowLiftImage {P : CAT Γ} (x : MAP P A) (y : MAP P B)
+    (arrow : MorphismFamily (f ◦ x) (g ◦ y)) :
+    ConeIdentificationEquality
+      (cone_action (cone f'' g'')
+        (arrowLiftLaw f g f' g' f'' g'' a b c a' b' c' alpha beta alpha' beta' x y arrow))
+      (cone_identification (liftComparison (arrowCone f g x y arrow))) :=
+  liftLawImage f g f' g' f'' g'' a b c a' b' c' alpha beta alpha' beta' _
+
+example : (after).realize = Change.map f' g' f'' g'' a' b' c' alpha' beta' := rfl
+example : (before).realize = Change.map f g f' g' a b c alpha beta := rfl
+example : (whole).realize = Change.map f g f'' g'' (a' ◦ a) (b' ◦ b) (c' ◦ c) delta0 delta1 := rfl
+example : (Arrow.composition c c').target_identification =
+    (Base.composition f g f' g' f'' g'' a b c a' b' c' alpha beta alpha' beta').target_identification := rfl
+
+end SCT.DirectedPullback.Change.Composition

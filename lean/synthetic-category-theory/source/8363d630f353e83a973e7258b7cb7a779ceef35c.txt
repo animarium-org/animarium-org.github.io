@@ -1,0 +1,170 @@
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS04_HomAndTransport.TransportComposition
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.HomComposition
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.FiberFamilies.FiberPresentations
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.ConstantEvaluation
+
+/-! Transport of the universal family in the original Hom category. The
+input is represented in the actual slice, and the output has its full Hom cone.
+
+Manuscript: Section 4.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.HomTransport
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.Family.Calculation
+open SCT.Cone SCT.Cone.Identifications SCT.Terminal SCT.Terminal.Constructions
+open SCT.Cone.Universality SCT.Pullback.Squares
+open SCT.Ident.Triangle.Coherence
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Triangle SCT.Triangle.Segal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation SCT.Cone.Calculation
+variable {Γ : Context} {C P : CAT Γ}
+
+private def cancelFrames {u v u' v' : MAP P C} (alpha : MorphismFamily u' v')
+    (source : u =₁ u') (target : v =₁ v') :
+    retarget_family (retarget_family alpha (source ⁻¹) (target ⁻¹)) source target ≅ₘ alpha :=
+  family_comparison _ _ (id₂ _)
+    ((comp_inv_left source alpha.source_frame) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))
+    ((comp_inv_left target alpha.target_frame) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))
+
+namespace Coslice
+variable (x y z : MAP One C) (arrow : MorphismFamily y z)
+  (segal : IsEquiv (short_edges C)) (given : IsLeftFibration (coslice_projection x))
+local notation "H" => Hom C x y
+local notation "r" => const (P := H) y
+local notation "alpha" => HomComposition.tautological x y
+local notation "raw" => retarget_family alpha ((const_pre x r) ⁻¹) ((comp_unitL r) ⁻¹)
+local notation "projection" => coslice_projection x
+
+def inputObject : MAP H (Coslice C x) := EndpointFiber.extension r raw
+
+def inputImage : cone_restrict (inputObject x y) (EndpointFiber.universal (f := const x) (g := id₁ C)) ≅ᶜ
+    EndpointFiber.boundary_cone r raw := EndpointFiber.extension_image r raw
+
+local notation "u" => inputObject x y
+local notation "source" => ConeIdentification₁.right (inputImage x y)
+local notation "base" => restrict_family arrow (terminate H)
+local notation "first" => retarget_family (restrict_family (cosliceFamily x) u) (const_pre x u) source
+
+def inputFamily : first ≅ₘ alpha := by
+  calc
+    _ ≅ₘ retarget_family raw (const_pre x r) (comp_unitL r) :=
+      cosliceRepresentedImage x u r raw (inputImage x y)
+    _ ≅ₘ _ := cancelFrames alpha (const_pre x r) (comp_unitL r)
+
+def inputSquare : Cone projection y H :=
+  EndpointFiber.FiberPresentation.square (const x) (id₁ C) y (terminate H) raw
+
+def inputUniversal : IsPullback (inputSquare x y) := by
+  let left := (const_evaluate x y ▷ terminate H) ∙ (comp_assoc (terminate H) y (const x)) ⁻¹
+  let right := (comp_unitL y ▷ terminate H) ∙ (comp_assoc (terminate H) y (id₁ C)) ⁻¹
+  let normalized := retarget_family raw left right
+  let comparison : normalized ≅ₘ alpha := by
+    calc
+      _ ≅ₘ retarget_family raw (const_pre x r) (comp_unitL r) :=
+        reverse (((FamilySquare.retarget raw left right).adjust
+          (const_evaluate_normalized x y) (unit_corner (terminate H) y)).comparison)
+      _ ≅ₘ _ := cancelFrames alpha (const_pre x r) (comp_unitL r)
+  exact EndpointFiber.FiberPresentation.isPullback (const x) (id₁ C) y (terminate H)
+    (const_evaluate x y) (comp_unitL y) raw
+    (isPullback_cone_identification (EndpointFiber.boundaryComparison (terminate H) (reverse comparison))
+      (HomComposition.tautologicalUniversal x y))
+
+local notation "input" => FramedTransport.Covariant.inputOf projection u base source
+local notation "v" => Covariant.transport projection given u (const z) input
+local notation "target" => Covariant.baseTriangle projection given u (const z) input
+
+def outputFamily : MorphismFamily (const (P := H) x) (const z) :=
+  retarget_family (restrict_family (cosliceFamily x) v) (const_pre x v) target
+
+def familyComparison : outputFamily x y z arrow given ≅ₘ
+    compose segal alpha base := by
+  calc
+    _ ≅ₘ compose segal first base := reverse (TransportComposition.Coslice.comparison x segal given u base source)
+    _ ≅ₘ _ := composeComparison segal (inputFamily x y) (refl base)
+
+def map : MAP H (Hom C x z) := HomComposition.realize x z (outputFamily x y z arrow given)
+
+def image : cone_restrict (map x y z arrow given) (EndpointFiber.universal (f := x) (g := z)) ≅ᶜ
+    HomComposition.cone x z (outputFamily x y z arrow given) := HomComposition.image _ _ _
+
+def compositionImage : cone_restrict (map x y z arrow given) (EndpointFiber.universal (f := x) (g := z)) ≅ᶜ
+    HomComposition.cone x z (compose segal alpha base) :=
+  cone_compose (EndpointFiber.boundaryComparison (terminate H) (familyComparison x y z arrow segal given))
+    (image x y z arrow given)
+
+def comparison : map x y z arrow given =₁ HomComposition.postcompose x y z segal arrow :=
+  HomComposition.comparison x z (familyComparison x y z arrow segal given)
+end Coslice
+
+namespace Slice
+variable (x y z : MAP One C) (arrow : MorphismFamily x y)
+  (segal : IsEquiv (short_edges C)) (given : IsRightFibration (slice_projection z))
+local notation "H" => Hom C y z
+local notation "r" => const (P := H) y
+local notation "alpha" => HomComposition.tautological y z
+local notation "raw" => retarget_family alpha ((comp_unitL r) ⁻¹) ((const_pre z r) ⁻¹)
+local notation "projection" => slice_projection z
+
+def inputObject : MAP H (Slice C z) := EndpointFiber.extension r raw
+
+def inputImage : cone_restrict (inputObject y z) (EndpointFiber.universal (f := id₁ C) (g := const z)) ≅ᶜ
+    EndpointFiber.boundary_cone r raw := EndpointFiber.extension_image r raw
+
+local notation "v" => inputObject y z
+local notation "target" => ConeIdentification₁.right (inputImage y z)
+local notation "base" => restrict_family arrow (terminate H)
+local notation "last" => retarget_family (restrict_family (sliceFamily z) v) target (const_pre z v)
+
+def inputFamily : last ≅ₘ alpha := by
+  calc
+    _ ≅ₘ retarget_family raw (comp_unitL r) (const_pre z r) :=
+      sliceRepresentedImage z v r raw (inputImage y z)
+    _ ≅ₘ _ := cancelFrames alpha (comp_unitL r) (const_pre z r)
+
+def inputSquare : Cone projection y H :=
+  EndpointFiber.FiberPresentation.square (id₁ C) (const z) y (terminate H) raw
+
+def inputUniversal : IsPullback (inputSquare y z) := by
+  let left := (comp_unitL y ▷ terminate H) ∙ (comp_assoc (terminate H) y (id₁ C)) ⁻¹
+  let right := (const_evaluate z y ▷ terminate H) ∙ (comp_assoc (terminate H) y (const z)) ⁻¹
+  let normalized := retarget_family raw left right
+  let comparison : normalized ≅ₘ alpha := by
+    calc
+      _ ≅ₘ retarget_family raw (comp_unitL r) (const_pre z r) :=
+        reverse (((FamilySquare.retarget raw left right).adjust
+          (unit_corner (terminate H) y) (const_evaluate_normalized z y)).comparison)
+      _ ≅ₘ _ := cancelFrames alpha (comp_unitL r) (const_pre z r)
+  exact EndpointFiber.FiberPresentation.isPullback (id₁ C) (const z) y (terminate H)
+    (comp_unitL y) (const_evaluate z y) raw
+    (isPullback_cone_identification (EndpointFiber.boundaryComparison (terminate H) (reverse comparison))
+      (HomComposition.tautologicalUniversal y z))
+
+local notation "input" => FramedTransport.Contravariant.inputOf projection v base target
+local notation "u" => Contravariant.transport projection given (const x) v input
+local notation "source" => Contravariant.baseTriangle projection given (const x) v input
+
+def outputFamily : MorphismFamily (const (P := H) x) (const z) :=
+  retarget_family (restrict_family (sliceFamily z) u) source (const_pre z u)
+
+def familyComparison : outputFamily x y z arrow given ≅ₘ compose segal base alpha := by
+  calc
+    _ ≅ₘ compose segal base last := reverse (TransportComposition.Slice.comparison z segal given v base target)
+    _ ≅ₘ _ := composeComparison segal (refl base) (inputFamily y z)
+
+def map : MAP H (Hom C x z) := HomComposition.realize x z (outputFamily x y z arrow given)
+
+def image : cone_restrict (map x y z arrow given) (EndpointFiber.universal (f := x) (g := z)) ≅ᶜ
+    HomComposition.cone x z (outputFamily x y z arrow given) := HomComposition.image _ _ _
+
+def compositionImage : cone_restrict (map x y z arrow given) (EndpointFiber.universal (f := x) (g := z)) ≅ᶜ
+    HomComposition.cone x z (compose segal base alpha) :=
+  cone_compose (EndpointFiber.boundaryComparison (terminate H) (familyComparison x y z arrow segal given))
+    (image x y z arrow given)
+
+def comparison : map x y z arrow given =₁ HomComposition.precompose x y z segal arrow :=
+  HomComposition.comparison x z (familyComparison x y z arrow segal given)
+end Slice
+end SCT.Fibration.HomTransport

@@ -1,0 +1,88 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS02_SquareCoordinates.SquareCurrying.SquareCurrying
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.InternalCurrying.InternalCurrying
+
+/-! Uncurrying with the outer arrow in the second square coordinate.
+The axis swap is required by the existing square-currying convention.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Square.Uncurrying
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.Functoriality SCT.Product.Constructions
+open SCT.Product.UniversalProperty SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Tactics
+variable {Γ : Context} {P C : CAT Γ}
+
+/-- Swapping the two square coordinates undoes the square-currying permutation. -/
+def coordinates (P : CAT Γ) :
+    (productMap (id₁ P) (swap (C := «[1]») (D := «[1]»)) ◦ Coordinates.permute P) =₁
+      (Associativity.forward : MAP ((P ×ₛ «[1]») ×ₛ «[1]») (P ×ₛ («[1]» ×ₛ «[1]»))) := by
+  unfold productMap Coordinates.permute Coordinates.parameter Coordinates.rectangle
+    Coordinates.inner Coordinates.outer swap Associativity.forward
+  calc
+    _ =₁ pair ((id₁ P ◦ pr₁) ◦ pair (pr₁ ◦ pr₁) (pair pr₂ (pr₂ ◦ pr₁)))
+      ((pair pr₂ pr₁ ◦ pr₂) ◦ pair (pr₁ ◦ pr₁) (pair pr₂ (pr₂ ◦ pr₁))) := by
+        exact pair_pre _ _ _
+    _ =₁ pair (pr₁ ◦ pr₁) (pair (pr₂ ◦ pr₁) pr₂) := by
+      apply pair_eq
+      · calc
+          _ =₁ id₁ P ◦ (pr₁ ◦ pr₁) := by
+            exact (id₁ P ◁ pair_β₁ _ _) ∙ comp_assoc _ _ _
+          _ =₁ _ := by exact comp_unitL _
+      · calc
+          _ =₁ pair pr₂ pr₁ ◦ pair pr₂ (pr₂ ◦ pr₁) := by
+            exact (pair pr₂ pr₁ ◁ pair_β₂ _ _) ∙ comp_assoc _ _ _
+          _ =₁ pair (pr₂ ◦ pair pr₂ (pr₂ ◦ pr₁)) (pr₁ ◦ pair pr₂ (pr₂ ◦ pr₁)) := by
+            exact pair_pre _ _ _
+          _ =₁ _ := by exact pair_eq (pair_β₂ _ _) (pair_β₁ _ _)
+
+def comparison (C : CAT Γ) : MAP (Ar (Ar C)) (Fun («[1]» ×ₛ «[1]») C) :=
+  funPre swap ◦ InternalCurrying.comparison «[1]» «[1]» C
+
+def comparisonIsEquiv (C : CAT Γ) : IsEquiv (comparison C) :=
+  equiv_compose _ _ (InternalCurrying.comparisonIsEquiv «[1]» «[1]» C)
+    (funPre_isEquiv swap (swap_isEquiv «[1]» «[1]»))
+
+def diagramImage (h : MAP P (Ar (Ar C))) :
+    Currying.diagram (comparison C ◦ h) =₁
+      (InternalCurrying.flatten h ◦ productMap (id₁ P) swap) := by
+  calc
+    _ =₁ funUncurry (funPre swap ◦ (InternalCurrying.comparison «[1]» «[1]» C ◦ h)) := by
+      exact evaluate_cong funEval (comp_assoc _ _ _)
+    _ =₁ funUncurry (InternalCurrying.comparison «[1]» «[1]» C ◦ h) ◦ productMap (id₁ P) swap := by
+      exact funPre_uncurry _ _
+    _ =₁ _ := by exact InternalCurrying.comparisonImage h ▷ _
+
+/-- Compare the existing nested representation, rather than substituting a new one. -/
+def nestedImage (h : MAP P (Ar (Ar C))) : Currying.nested (comparison C ◦ h) =₁ h := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal «[1]» (Ar C))
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal «[1]» C)
+  calc
+    _ =₁ Currying.reordered (comparison C ◦ h) := by
+      exact funCurry_β _ ∙ evaluate_cong funEval (funCurry_β _)
+    _ =₁ (InternalCurrying.flatten h ◦ productMap (id₁ P) swap) ◦ Coordinates.permute P := by
+      exact diagramImage h ▷ _
+    _ =₁ InternalCurrying.flatten h ◦ (productMap (id₁ P) swap ◦ Coordinates.permute P) := by
+      exact comp_assoc _ _ _
+    _ =₁ InternalCurrying.flatten h ◦ Associativity.forward := by
+      exact _ ◁ coordinates P
+    _ =₁ InternalCurrying.doubleUncurry h ◦ (Associativity.backward ◦ Associativity.forward) := by
+      exact comp_assoc _ _ _
+    _ =₁ InternalCurrying.doubleUncurry h ◦ id₁ _ := by exact _ ◁ Associativity.backward_forward
+    _ =₁ _ := by exact comp_unitR _
+
+/-- The literal vertical side restricts to the original outer endpoint. -/
+def side (a : MAP One («[1]» (Γ := Γ))) :
+    (funPre (D := C) (insert (P := «[1]») a) ◦ comparison C) =₁ evAt (C := Ar C) a := by
+  calc
+    _ =₁ funPre (insert a) ◦ (comparison C ◦ id₁ _) := by
+      exact funPre (insert a) ◁ (comp_unitR _) ⁻¹
+    _ =₁ evAt a ◦ Currying.nested (comparison C ◦ id₁ _) := by
+      exact (Currying.Vertical.boundary _ a) ⁻¹
+    _ =₁ evAt a ◦ id₁ _ := by exact evAt a ◁ nestedImage (id₁ _)
+    _ =₁ _ := by exact comp_unitR _
+
+end SCT.Square.Uncurrying

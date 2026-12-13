@@ -1,0 +1,144 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS06_FunctorCategories.FunctorExchangeEndpoints.FunctorExchangeEndpoints
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.IteratedPostcomposition
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS06_RepresentedDiagrams.RepresentedDiagrams.Representations
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS01_EvaluationAndRepresentation.EvaluationRestrictionTriangles.EvaluationChangedRestriction
+
+/-! Compare the entire endpoint matching through its permuted representation.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FunctorExchangeMatching
+open SCT SCT.Operations SCT.Morphism SCT.Product.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.ArgumentExchange
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.Ident.Triangle.Coherence SCT.PointEvaluation
+open SCT.Fibration.FunctorExchangeEndpoints
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I E A B P : CAT Γ} (a : MAP One I) (f : MAP A B)
+  (h : MAP P (Fun I (Fun E A)))
+
+local notation "D" => InternalCurrying.doubleUncurry h
+local notation "k" => funPost (funPost f) ◦ h
+local notation "s" => permutation P E I
+local notation "i" => insert (P := P ×ₛ E) a
+local notation "J" => productMap (insert (P := P) a) (id₁ E)
+local notation "n" => insertPermutation (P := P) (E := E) a
+local notation "U" => D ◦ s
+local notation "V" => InternalCurrying.doubleUncurry k ◦ s
+local notation "beta" => IteratedPostcomposition.postFrame f h
+
+def diagramFrame : V =₁ (f ◦ U) := comp_assoc s D f ∙ (beta ▷ s)
+
+def diagramPost : diagram k =₁ (funPost f ◦ diagram h) :=
+  SCT.FunctorCategory.Currying.reflect funEval (funUniversal I B) _ _
+    ((Representations.postcompose f (diagram h) U (funCurry_β U)) ⁻¹ ∙
+      (diagramFrame f h ∙ funCurry_β V))
+
+def diagramPostImage :
+    (Representations.postcompose f (diagram h) U (funCurry_β U) ∙
+      evaluate_eq funEval (diagramPost f h)) =₂ (diagramFrame f h ∙ funCurry_β V) :=
+  comp_inv_left _ _ ∙ comp₂_cong (id₂ _)
+    (SCT.FunctorCategory.Currying.reflect_β funEval (funUniversal I B) _ _ _)
+
+def diagramPostPoint :
+    (AtPoint.represented_point (a := a) (funPost f ◦ diagram h) (f ◦ U)
+      (Representations.postcompose f (diagram h) U (funCurry_β U)) ∙
+      (evAt a ◁ diagramPost f h)) =₂
+    ((diagramFrame f h ▷ i) ∙ AtPoint.curry_image (a := a) V) :=
+  paste_square₂ (unconst_sides₂ (AtPoint.uncurry_square (a := a) (diagramPost f h)))
+    (pre_square₂ i (diagramPostImage f h))
+
+def coordinateFrame : (evAt a ◦ diagram h) =₁ (D ◦ J) :=
+  post_triangle D s i n ∙ AtPoint.curry_image (a := a) U
+
+def coordinatePost :
+    ((comp_assoc J D f ∙ (beta ▷ J)) ∙
+      post_triangle (InternalCurrying.doubleUncurry k) s i n) =₂
+    ((f ◁ post_triangle D s i n) ∙
+      (comp_assoc i U f ∙ (diagramFrame f h ▷ i))) := by
+  have outer := unconst_sides₂ (post_triangle_outer beta s i n)
+  calc
+    _ =₂ comp_assoc J D f ∙ ((beta ▷ J) ∙
+        post_triangle (InternalCurrying.doubleUncurry k) s i n) := comp₂_assoc _ _ _
+    _ =₂ comp_assoc J D f ∙ (post_triangle (f ◦ D) s i n ∙ ((beta ▷ s) ▷ i)) :=
+      comp₂_cong (id₂ _) (outer ⁻¹)
+    _ =₂ (comp_assoc J D f ∙ post_triangle (f ◦ D) s i n) ∙ ((beta ▷ s) ▷ i) :=
+      (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((f ◁ post_triangle D s i n) ∙
+        (comp_assoc i U f ∙ (comp_assoc s D f ▷ i))) ∙ ((beta ▷ s) ▷ i) :=
+      comp₂_cong (post_triangle_comp f D s i n) (id₂ _)
+    _ =₂ (f ◁ post_triangle D s i n) ∙
+        (comp_assoc i U f ∙ ((comp_assoc s D f ▷ i) ∙ ((beta ▷ s) ▷ i))) :=
+      comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ _ := comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((preWhisker_comp₂ _ _ _) ⁻¹))
+
+def coordinateMatching :
+    ((comp_assoc J D f ∙ (beta ▷ J)) ∙ coordinateFrame a k) =₂
+    ((f ◁ coordinateFrame a h) ∙
+      (Postcomposition.point f (diagram h) a ∙ (evAt a ◁ diagramPost f h))) := by
+  calc
+    _ =₂ (((comp_assoc J D f ∙ (beta ▷ J)) ∙
+        post_triangle (InternalCurrying.doubleUncurry k) s i n) ∙ AtPoint.curry_image V) :=
+      (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((f ◁ post_triangle D s i n) ∙
+        (comp_assoc i U f ∙ (diagramFrame f h ▷ i))) ∙ AtPoint.curry_image V :=
+      comp₂_cong (coordinatePost a f h) (id₂ _)
+    _ =₂ (f ◁ post_triangle D s i n) ∙
+        (comp_assoc i U f ∙ ((diagramFrame f h ▷ i) ∙ AtPoint.curry_image V)) :=
+      comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ (f ◁ post_triangle D s i n) ∙
+        (comp_assoc i U f ∙
+          (AtPoint.represented_point (a := a) (funPost f ◦ diagram h) (f ◦ U)
+            (Representations.postcompose f (diagram h) U (funCurry_β U)) ∙
+              (evAt a ◁ diagramPost f h))) :=
+      comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((diagramPostPoint a f h) ⁻¹))
+    _ =₂ (f ◁ post_triangle D s i n) ∙
+        (((f ◁ AtPoint.curry_image U) ∙ Postcomposition.point f (diagram h) a) ∙
+          (evAt a ◁ diagramPost f h)) :=
+      comp₂_cong (id₂ _) (comp₂_cong (Representations.postcomposePoint f (diagram h) U (funCurry_β U) a)
+        (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ ((f ◁ post_triangle D s i n) ∙ (f ◁ AtPoint.curry_image U)) ∙
+        (Postcomposition.point f (diagram h) a ∙ (evAt a ◁ diagramPost f h)) :=
+      (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+
+/-- This derived endpoint presentation shares the evaluated insertion frame
+with the native postcomposition square. -/
+def endpointFrame : (evAt a ◦ diagram h) =₁ funUncurry (evAt a ◦ h) :=
+  (IteratedPostcomposition.pointFrame a h) ⁻¹ ∙ coordinateFrame a h
+
+def endpointFrameAgreement : endpointFrame a h =₂ endpointDiagram a h := by
+  let mu := AtPoint.uncurry_image (a := a) h
+  let r := evaluate_restrict funEval (funUncurry h) (insert a)
+  let c := AtPoint.curry_image (a := a) U
+  let t := comp_assoc i s D
+  let p := D ◁ n
+  calc
+    _ =₂ ((evaluate_eq funEval mu) ⁻¹ ∙ r ⁻¹) ∙ ((p ∙ t) ∙ c) :=
+      comp₂_cong (inverse_composite _ _) (id₂ _)
+    _ =₂ (evaluate_cong funEval (mu ⁻¹) ∙ r ⁻¹) ∙ ((p ∙ t) ∙ c) :=
+      comp₂_cong (comp₂_cong
+        (evaluate_eq_absolute funEval _ ∙ (EvaluationChangedRestriction.inverse funEval mu) ⁻¹)
+        (id₂ _)) (id₂ _)
+    _ =₂ evaluate_cong funEval (mu ⁻¹) ∙ (r ⁻¹ ∙ (p ∙ (t ∙ c))) :=
+      comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_assoc _ _ _)) ∙ comp₂_assoc _ _ _
+    _ =₂ _ := id₂ _
+
+def matching :
+    (IteratedPostcomposition.pointPost a f h ∙ endpointFrame a k) =₂
+    ((f ◁ endpointFrame a h) ∙
+      (Postcomposition.point f (diagram h) a ∙ (evAt a ◁ diagramPost f h))) := by
+  have inner :
+      ((comp_assoc J D f ∙ (beta ▷ J)) ∙ IteratedPostcomposition.pointFrame a k) =₂
+      ((f ◁ IteratedPostcomposition.pointFrame a h) ∙ IteratedPostcomposition.pointPost a f h) :=
+    (IteratedPostcomposition.compatibility a f h) ⁻¹ ∙ comp₂_assoc _ _ _
+  have result := inv_comp_square₂ (coordinateMatching a f h) inner
+  calc
+    _ =₂ (((f ◁ IteratedPostcomposition.pointFrame a h) ⁻¹ ∙ (f ◁ coordinateFrame a h)) ∙
+        (Postcomposition.point f (diagram h) a ∙ (evAt a ◁ diagramPost f h))) := result
+    _ =₂ _ := comp₂_cong
+      (((postWhisker_comp₂ _ _ _) ⁻¹) ∙
+        comp₂_cong ((postWhisker_inverse _ _) ⁻¹) (id₂ _)) (id₂ _)
+end SCT.Fibration.FunctorExchangeMatching

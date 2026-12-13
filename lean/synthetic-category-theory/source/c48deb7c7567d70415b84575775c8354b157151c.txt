@@ -1,0 +1,209 @@
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS03_RecoveryNaturality.RecoveryFamilyRestriction
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS02_DependentSums.RestrictionImages
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeIdentificationObjects.RelativeIdentificationObjects
+
+/-! Bounded experiment: joint lifting for the recovery relative-path cospan.
+The joint cone lift includes its complete matching image. Comparison of its
+decoded image with the existing relative action remains open. This module is
+not imported by the production root.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Recovery.RelativePathLift
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Equivalence
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Cone SCT.Cone.Identifications
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+variable (P : Products.Data W) (PU : Products.Universal W P)
+variable (S : Sums.Data W) (U : Sums.Universal W P S) (K : FamilyOperations.Finite W)
+variable (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+variable {B : CAT (extend Γ A)} {Y : CategoryOverBase A.category}
+variable (H J : FunctorOverBase (totalOver S e B) Y)
+
+def read {R : CAT Γ} (d : IdentificationOver (A := R) H J) :=
+  (RelativeFamilies.family K d).precompose (RelativeRestriction.pair S e B)
+
+/-- The consumer contract, not an additional hypothesis. A successful lift
+must construct both fields; an underlying identification alone is insufficient. -/
+structure Result {R : CAT Γ}
+    (given : IdentificationOver (A := W.obj R)
+      (RelativeRestriction.restrict S e H) (RelativeRestriction.restrict S e J)) where
+  family : IdentificationOver (A := R) H J
+  image : IdentificationOverEquality (read S K e H J family) given
+
+local notation "κ" => S.flattenFamily (Y.map ◦ H.functor) (projection S e B)
+local notation "π" => changeEndpoints₂ (S.flattenPost Y.map H.functor) (FunctorOverBase.cell (RelativeRestriction.pair S e B))
+
+def middle : MAP (W.obj (Ident (Y.map ◦ H.functor) (totalOver S e B).map))
+    (Ident (W.map Y.map ◦ (RelativeRestriction.restrict S e H).functor)
+      (generic S e ◦ terminate B)) := π ◦ κ
+
+def middleFamily {R : CAT Γ}
+    (δ : MAP R (Ident (Y.map ◦ H.functor) (projection S e B))) :
+    (middle S e H ◦ W.map δ) =₁
+      changeEndpoints (const (S.flattenPost Y.map H.functor))
+        (const (RelativeRestriction.pair S e B).cell) (Sums.Restriction.actionFamily S δ) :=
+  changeEndpoints₂_evaluate _ _ _ ∙
+    ((π ◁ Sums.Restriction.actionFamilyImage S δ) ∙ comp_assoc (W.map δ) κ π)
+
+def boundaryFamily {R : CAT Γ} (α : MAP R (Ident H.functor J.functor)) :
+    (middle S e H ◦ W.map (const J.cell ∙ (Y.map ◁ α))) =₁
+      (const (RelativeRestriction.restrict S e J).cell ∙
+        (W.map Y.map ◁ Sums.Restriction.actionFamily S α)) := by
+  let l := const (P := W.obj R) (S.flattenPost Y.map H.functor)
+  let m := const (P := W.obj R) (S.flattenPost Y.map J.functor)
+  let r := const (P := W.obj R) (RelativeRestriction.pair S e B).cell
+  have cell : changeEndpoints m r (Sums.Restriction.actionFamily S (const (P := R) J.cell)) =₁
+      const (P := W.obj R) (RelativeRestriction.restrict S e J).cell :=
+    (RelativeRestriction.constantCellImage S e J) ⁻¹ ∙
+      changeEndpoints_cong m r (Sums.Restriction.constantFamily S J.cell)
+  calc
+    _ =₁ changeEndpoints l r (Sums.Restriction.actionFamily S (const J.cell ∙ (Y.map ◁ α))) :=
+      middleFamily S e H _
+    _ =₁ changeEndpoints l r (Sums.Restriction.actionFamily S (const J.cell) ∙
+        Sums.Restriction.actionFamily S (Y.map ◁ α)) :=
+      changeEndpoints_cong l r (Sums.Restriction.verticalFamily S K _ _)
+    _ =₁ changeEndpoints m r (Sums.Restriction.actionFamily S (const J.cell)) ∙
+        changeEndpoints l m (Sums.Restriction.actionFamily S (Y.map ◁ α)) :=
+      (changeEndpoints_comp l m r _ _) ⁻¹
+    _ =₁ _ := comp₂_cong cell
+      (square_to_changeEndpoints l m _ _ (Sums.Restriction.postFamily S K Y.map α))
+
+variable {R : CAT Γ} {u v : MAP R (Ident (Y.map ◦ H.functor) (projection S e B))}
+
+def middleReflect (t : middle S e H ◦ W.map u =₁ middle S e H ◦ W.map v) : u =₁ v :=
+  Sums.Restriction.Along.reflect P PU κ (U.identification _ _)
+    (equiv_reflect (changeEndpoints₂_isEquiv _ _) _ _
+      (comp_assoc (W.map v) κ π ∙ (t ∙ (comp_assoc (W.map u) κ π) ⁻¹)))
+
+def middleReflectImage (t : middle S e H ◦ W.map u =₁ middle S e H ◦ W.map v) :
+    (middle S e H ◁ W.point (middleReflect P PU S U e H t)) =₂ t := by
+  let a := comp_assoc (W.map u) κ π
+  let b := comp_assoc (W.map v) κ π
+  let q := b ∙ (t ∙ a ⁻¹)
+  let δ := equiv_reflect (changeEndpoints₂_isEquiv _ _) _ _ q
+  let σ := middleReflect P PU S U e H t
+  have raw : (κ ◁ W.point σ) =₂ δ :=
+    Sums.Restriction.Along.reflectImage P PU K κ (U.identification _ _) δ
+  apply cancel_left b
+  calc
+    _ =₂ (π ◁ (κ ◁ W.point σ)) ∙ a := by
+      exact SCT.Ident.FunctorCoherence.Single.postWhisker_comp (W.point σ) κ π
+    _ =₂ (π ◁ δ) ∙ a := by exact comp₂_cong (postWhisker π ◁ raw) (id₂ _)
+    _ =₂ q ∙ a := by exact comp₂_cong (equiv_reflect_image (changeEndpoints₂_isEquiv _ _) q) (id₂ _)
+    _ =₂ b ∙ t := by
+      exact comp₂_cong (id₂ _) (inv_comp_right _ _) ∙ comp₂_assoc _ _ _
+
+def leftFrame {R : CAT Γ} (u : MAP R (Ident H.functor J.functor)) :
+    (middle S e H ◦ W.map (RelativeIdentification.boundary H J ◦ u)) =₁
+      (RelativeIdentification.boundary (RelativeRestriction.restrict S e H)
+        (RelativeRestriction.restrict S e J) ◦ (S.flattenFamily H.functor J.functor ◦ W.map u)) := by
+  calc
+    _ =₁ middle S e H ◦ W.map (const J.cell ∙ (Y.map ◁ u)) :=
+      middle S e H ◁ W.point (RelativeIdentification.boundaryEvaluation H J u)
+    _ =₁ const (RelativeRestriction.restrict S e J).cell ∙
+        (W.map Y.map ◁ Sums.Restriction.actionFamily S u) := boundaryFamily S K e H J u
+    _ =₁ const (RelativeRestriction.restrict S e J).cell ∙
+        (W.map Y.map ◁ (S.flattenFamily H.functor J.functor ◦ W.map u)) :=
+      comp₂_cong (id₂ _) (postWhisker (W.map Y.map) ◁ (Sums.Restriction.actionFamilyImage S u) ⁻¹)
+    _ =₁ _ := (RelativeIdentification.boundaryEvaluation _ _ _) ⁻¹
+
+def rightFrame {R : CAT Γ} (v : MAP R One) :
+    (middle S e H ◦ W.map (H.cell ◦ v)) =₁
+      ((RelativeRestriction.restrict S e H).cell ◦ (W.terminal.functor ◦ W.map v)) := by
+  calc
+    _ =₁ middle S e H ◦ W.map (const (P := R) H.cell) :=
+      middle S e H ◁ W.point (H.cell ◁ terminal_identification v (terminate R))
+    _ =₁ changeEndpoints (const (S.flattenPost Y.map H.functor))
+        (const (RelativeRestriction.pair S e B).cell) (Sums.Restriction.actionFamily S (const H.cell)) :=
+      middleFamily S e H _
+    _ =₁ changeEndpoints (const (S.flattenPost Y.map H.functor))
+        (const (RelativeRestriction.pair S e B).cell) (const (Sums.Restriction.action S H.cell)) :=
+      changeEndpoints_cong _ _ (Sums.Restriction.constantFamily S H.cell)
+    _ =₁ const (RelativeRestriction.restrict S e H).cell :=
+      (RelativeRestriction.constantCellImage S e H) ⁻¹
+    _ =₁ _ := (RelativeIdentification.pointEvaluation _ _) ⁻¹
+
+def readCone {R : CAT Γ} (s : Cone (RelativeIdentification.boundary H J) H.cell R) :
+    Cone (RelativeIdentification.boundary (RelativeRestriction.restrict S e H)
+      (RelativeRestriction.restrict S e J)) (RelativeRestriction.restrict S e H).cell (W.obj R) where
+  left := S.flattenFamily H.functor J.functor ◦ W.map s.left
+  right := W.terminal.functor ◦ W.map s.right
+  «match» := changeEndpoints (leftFrame S K e H J s.left) (rightFrame S e H s.right)
+    (middle S e H ◁ W.point s.match)
+
+section LiftCone
+variable {R : CAT Γ}
+variable (test : Cone (RelativeIdentification.boundary (RelativeRestriction.restrict S e H)
+  (RelativeRestriction.restrict S e J)) (RelativeRestriction.restrict S e H).cell (W.obj R))
+
+def leftLift := Products.Lifting.lift P (S.flattenFamily H.functor J.functor)
+  (U.identification _ _) test.left
+
+def leftImage : (S.flattenFamily H.functor J.functor ◦ W.map (leftLift P S U e H J test)) =₁ test.left :=
+  Products.Lifting.image P (S.flattenFamily H.functor J.functor) (U.identification _ _) test.left
+
+def rightImage : (W.terminal.functor ◦ W.map (terminate R)) =₁ test.right :=
+  terminal_identification _ _
+
+def normalized := SCT.Cone.Transport.cone_change_legs test
+  (S.flattenFamily H.functor J.functor ◦ W.map (leftLift P S U e H J test))
+  (W.terminal.functor ◦ W.map (terminate R))
+  ((leftImage P S U e H J test) ⁻¹) ((rightImage S e H J test) ⁻¹)
+
+def matchingInput :=
+  (rightFrame S e H (terminate R)) ⁻¹ ∙
+    ((normalized P S U e H J test).match ∙ leftFrame S K e H J (leftLift P S U e H J test))
+
+def liftCone : Cone (RelativeIdentification.boundary H J) H.cell R where
+  left := leftLift P S U e H J test
+  right := terminate R
+  «match» := middleReflect P PU S U e H (matchingInput P S U K e H J test)
+
+def matchingImage :
+    (readCone S K e H J (liftCone P PU S U K e H J test)).match =₂
+      (normalized P S U e H J test).match := by
+  let l := leftFrame S K e H J (leftLift P S U e H J test)
+  let r := rightFrame S e H (terminate R)
+  let n := (normalized P S U e H J test).match
+  calc
+    _ =₂ r ∙ ((r ⁻¹ ∙ (n ∙ l)) ∙ l ⁻¹) :=
+      comp₂_cong (id₂ _) (comp₂_cong (middleReflectImage P PU S U K e H _) (id₂ _))
+    _ =₂ (r ∙ (r ⁻¹ ∙ (n ∙ l))) ∙ l ⁻¹ := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (n ∙ l) ∙ l ⁻¹ := comp₂_cong (comp_inv_left _ _) (id₂ _)
+    _ =₂ n := comp_inv_right _ _
+
+def coneImage : ConeIdentification₁ (readCone S K e H J (liftCone P PU S U K e H J test)) test :=
+  cone_compose
+    (cone_inverse (SCT.Cone.Transport.cone_change_legs_β test _ _ _ _))
+    (SCT.Cone.Transport.cone_retarget_match_identification _ _ (matchingImage P PU S U K e H J test))
+
+end LiftCone
+
+section RelativeInput
+variable {R : CAT Γ}
+variable (given : IdentificationOver (A := W.obj R)
+  (RelativeRestriction.restrict S e H) (RelativeRestriction.restrict S e J))
+local notation "input" => RelativeIdentification.encode (RelativeRestriction.restrict S e H)
+  (RelativeRestriction.restrict S e J) given
+
+def selectedPath : MAP R (RelativeIdentification.object H J) :=
+  SCT.Pullback.pullback_factor (liftCone P PU S U K e H J input)
+
+def nativeImage : ConeIdentification₁
+    (cone_restrict (selectedPath P PU S U K e H J given) (SCT.Pullback.pullback_cone _ _))
+    (liftCone P PU S U K e H J input) := SCT.Pullback.pullback_factor_β _
+
+/-- Complete local image before comparison with the existing relative action. -/
+def decodedImage : IdentificationOverEquality
+    (RelativeIdentification.decode (RelativeRestriction.restrict S e H) (RelativeRestriction.restrict S e J)
+      (readCone S K e H J (liftCone P PU S U K e H J input))) given :=
+  RelativeIdentification.decodeInto _ _ _ given (coneImage P PU S U K e H J input)
+
+end RelativeInput
+
+end SCT.Contexts.Recovery.RelativePathLift

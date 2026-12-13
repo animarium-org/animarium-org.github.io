@@ -1,0 +1,391 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Terminal
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Inverses
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.IdentificationSquares
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.FunctorCoherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Triangles
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Squares
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.RelativeFunctors
+
+/-! # Identifications over a base
+
+Let `f, g : X → Y` lie over `π : Y → B`, with triangles `π ∘ f = q` and
+`π ∘ g = q`. An identification `α : f = g` is *compatible*, or lies over the
+base, when the triangle of `g` preceded by `π ∘ α` is the triangle of `f`. This
+file shows that compatibility is stable under composition, inverses, whiskering,
+associators, unitors and postcomposition of the base, defines identifications
+over a base as a structure, and projects a pasted square to the base.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.Identifications.OverBase
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context}
+open SCT.Ident.Specialization
+open SCT.Ident.Inverses
+open SCT.Ident.Square
+  (identity_square₂ paste_square₂ adjoin_square₂ transpose_square₂
+   inverse_square₂ inv_comp_square₂ post_square₂ pre_square₂
+   hcomp_square₂_outer hcomp_square₂_inner replace_sides₂ replace_edges₂
+   constant_square₂ unconst_sides₂ const_sides₂ project_composite
+   postwhiskered_composite prewhiskered_composite fill_cube₂)
+open SCT.Ident.FunctorCoherence
+open SCT.Ident.Triangle
+open SCT.Over.Square
+open SCT.Over
+open CategoryOverBase FunctorOverBase
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+section
+variable {Γ : Context}
+
+/-- `α : f = g` lies over the base: the triangle of `g` preceded by `π ∘ α` is the
+triangle of `f`. -/
+def CompatibleOver {X Y B : CAT Γ} (π : MAP Y B) {f g : MAP X Y} {q : MAP X B} (bf : (π ◦ f) =₁ q) (bg : (π ◦ g) =₁ q) (α : f =₁ g) :
+    Type :=
+  (bg ∙ (π ◁ α)) =₂ bf
+
+/-- The triangle of a composite `g ∘ f` over the base, from the triangles of `g` and `f`. -/
+def compose_triangle {X Y Z B : CAT Γ} (π : MAP Z B) (g : MAP Y Z) {q : MAP Y B} (bg : (π ◦ g) =₁ q) (f : MAP X Y) {r : MAP X B} (bf : (q ◦ f) =₁ r) :
+    (π ◦ (g ◦ f)) =₁ r :=
+  bf ∙ restrict_triangle π g bg f
+
+/-- Compatible identifications compose. -/
+def compatible_comp {X Y B : CAT Γ} (π : MAP Y B) {f g h : MAP X Y} {q : MAP X B} (bf : (π ◦ f) =₁ q) (bg : (π ◦ g) =₁ q) (bh : (π ◦ h) =₁ q) (β : g =₁ h) (α : f =₁ g) (b : (CompatibleOver (Γ := Γ)) π bg bh β) (a : (CompatibleOver (Γ := Γ)) π bf bg α) :
+    (CompatibleOver (Γ := Γ)) π bf bh (β ∙ α) :=
+  a ∙
+  (comp₂_cong b (id₂ (π ◁ α)) ∙ project_composite π β α bh)
+
+/-- The inverse of a compatible identification is compatible. -/
+def compatible_inverse {X Y B : CAT Γ} (π : MAP Y B) {f g : MAP X Y} {q : MAP X B} (bf : (π ◦ f) =₁ q) (bg : (π ◦ g) =₁ q) (α : f =₁ g) (compatible : (CompatibleOver (Γ := Γ)) π bf bg α) :
+    (CompatibleOver (Γ := Γ)) π bg bf (α ⁻¹) :=
+  let cancel_image := postWhisker_id₂ π _ ∙
+        ((postWhisker π ◁ Single.comp₂_inverseR α) ∙
+          (postWhisker_comp₂ π α (α ⁻¹)) ⁻¹)
+  Single.comp₂_unitR bg ∙
+    (comp₂_cong (id₂ bg) cancel_image ∙
+    (comp₂_assoc bg (π ◁ α) (π ◁ α ⁻¹) ∙
+      comp₂_cong (compatible ⁻¹) (id₂ (π ◁ α ⁻¹))))
+
+/-- Precomposing a compatible identification with `f` gives a compatible one. -/
+def compatible_pre {X Y Z B : CAT Γ} (π : MAP Z B) {g g' : MAP Y Z} {q : MAP Y B} (f : MAP X Y) {r : MAP X B} (bg : (π ◦ g) =₁ q) (bg' : (π ◦ g') =₁ q) (bf : (q ◦ f) =₁ r) (α : g =₁ g') (compatible : (CompatibleOver (Γ := Γ)) π bg bg' α) :
+    (CompatibleOver (Γ := Γ)) π ((compose_triangle (Γ := Γ)) π g bg f bf) ((compose_triangle (Γ := Γ)) π g' bg' f bf) (α ▷ f) :=
+  let first := Single.restrict_square π α (id₂ q) bg bg' f
+        ((Single.comp₂_unitL bg) ⁻¹ ∙ compatible)
+  let normalized := Single.comp₂_unitL (restrict_triangle π g bg f) ∙
+        comp₂_cong (preWhisker_id₂ q f) (id₂ (restrict_triangle π g bg f))
+  comp₂_cong (id₂ bf) (normalized ∙ first) ∙
+    comp₂_assoc bf (restrict_triangle π g' bg' f) (π ◁ (α ▷ f))
+
+/-- Postcomposing a compatible identification with `g` gives a compatible one. -/
+def compatible_post {X Y Z B : CAT Γ} (π : MAP Z B) (g : MAP Y Z) {q : MAP Y B} {f f' : MAP X Y} {r : MAP X B} (bg : (π ◦ g) =₁ q) (bf : (q ◦ f) =₁ r) (bf' : (q ◦ f') =₁ r) (α : f =₁ f') (compatible : (CompatibleOver (Γ := Γ)) q bf bf' α) :
+    (CompatibleOver (Γ := Γ)) π ((compose_triangle (Γ := Γ)) π g bg f bf) ((compose_triangle (Γ := Γ)) π g bg f' bf') (g ◁ α) :=
+  comp₂_cong compatible (id₂ (restrict_triangle π g bg f)) ∙
+  ((comp₂_assoc bf' (q ◁ α) (restrict_triangle π g bg f)) ⁻¹ ∙
+  (comp₂_cong (id₂ bf') (Single.restrict_change_square π g q bg α) ∙
+    comp₂_assoc bf' (restrict_triangle π g bg f') (π ◁ (g ◁ α))))
+
+/-- The associator is compatible with the composite triangles. -/
+def compatible_assoc {W X Y Z B : CAT Γ} (π : MAP Z B) (h : MAP Y Z) (g : MAP X Y) (f : MAP W X) {q : MAP Y B} {r : MAP X B} {s : MAP W B} (bh : (π ◦ h) =₁ q) (bg : (q ◦ g) =₁ r) (bf : (r ◦ f) =₁ s) :
+    (CompatibleOver (Γ := Γ)) π ((compose_triangle (Γ := Γ)) π (h ◦ g) ((compose_triangle (Γ := Γ)) π h bh g bg) f bf) ((compose_triangle (Γ := Γ)) π h bh (g ◦ f) ((compose_triangle (Γ := Γ)) q g bg f bf)) (comp_assoc f g h) :=
+  let A := comp_assoc f g q
+  let D' := comp_assoc f (h ◦ g) π
+  let t := restrict_triangle π h bh g ▷ f
+  let u := bg ▷ f
+  let v := restrict_triangle π h bh (g ◦ f)
+  let w := π ◁ comp_assoc f g h
+  let middle := comp₂_cong ((preWhisker_comp₂ bg (restrict_triangle π h bh g) f) ⁻¹)
+          (id₂ (D' ⁻¹)) ∙
+        ((comp₂_assoc u t (D' ⁻¹)) ⁻¹ ∙
+        (comp₂_cong (id₂ u) (comp₂_cong (inv_comp_left A t) (id₂ (D' ⁻¹))) ∙
+          reassociateFour u (A ⁻¹) (A ∙ t) (D' ⁻¹)))
+  comp₂_cong (id₂ bf)
+      (middle ∙ comp₂_cong (id₂ (restrict_triangle q g bg f))
+        ((restrict_triangle_twice π h bh g f) ⁻¹)) ∙
+    (comp₂_assoc bf (restrict_triangle q g bg f) (v ∙ w) ∙
+      comp₂_assoc (bf ∙ restrict_triangle q g bg f) v w)
+
+/-- The left unitor is compatible with the triangles. -/
+def compatible_unitL {X Y B : CAT Γ} (π : MAP Y B) (f : MAP X Y) {q : MAP X B} (bf : (π ◦ f) =₁ q) :
+    (CompatibleOver (Γ := Γ)) π ((compose_triangle (Γ := Γ)) π (SCT.id₁ Y) (comp_unitR π) f bf) bf (comp_unitL f) :=
+  let A := comp_assoc f (SCT.id₁ _) π
+  comp₂_cong (id₂ bf)
+    ((comp_inv_right (π ◁ comp_unitL f) A ∙
+      comp₂_cong (Whiskered.triangle f π) (id₂ (A ⁻¹))) ⁻¹)
+
+/-- The right unitor is compatible with the triangles. -/
+def compatible_unitR {X Y B : CAT Γ} (π : MAP Y B) (f : MAP X Y) {q : MAP X B} (bf : (π ◦ f) =₁ q) :
+    (CompatibleOver (Γ := Γ)) π ((compose_triangle (Γ := Γ)) π f bf (SCT.id₁ X) (comp_unitR q)) bf (comp_unitR f) :=
+  (restrict_triangle_id π f q bf) ⁻¹
+
+/-- Two identifications with a common target, both compatible, give a compatible
+identification `right⁻¹ ∙ left`. -/
+def compatible_quotient {X Y B : CAT Γ} (π : MAP Y B) {a b z : MAP X Y} {q : MAP X B} (at_a : (π ◦ a) =₁ q) (at_b : (π ◦ b) =₁ q) (at_z : (π ◦ z) =₁ q) (left : a =₁ z) (right : b =₁ z) (left_square : (CompatibleOver (Γ := Γ)) π at_a at_z left) (right_square : (CompatibleOver (Γ := Γ)) π at_b at_z right) :
+    (CompatibleOver (Γ := Γ)) π at_a at_b (right ⁻¹ ∙ left) :=
+  (compatible_comp (Γ := Γ)) π at_a at_z at_b (right ⁻¹) left
+  ((compatible_inverse (Γ := Γ)) π at_b at_z right right_square) left_square
+
+/-- Compatibility is preserved by postcomposing the base with `σ`. -/
+def compatible_postcompose {X Y B B' : CAT Γ} (σ : MAP B B') (π : MAP Y B) {f g : MAP X Y} {q : MAP X B} (bf : (π ◦ f) =₁ q) (bg : (π ◦ g) =₁ q) (α : f =₁ g) (compatible : (CompatibleOver (Γ := Γ)) π bf bg α) :
+    (CompatibleOver (Γ := Γ)) (σ ◦ π) (post_triangle σ π f bf) (post_triangle σ π g bg) α :=
+  comp₂_cong
+    ((postWhisker σ ◁ compatible) ∙ (postWhisker_comp₂ σ bg (π ◁ α)) ⁻¹)
+    (id₂ (comp_assoc f π σ)) ∙
+  ((comp₂_assoc (σ ◁ bg) (σ ◁ (π ◁ α)) (comp_assoc f π σ)) ⁻¹ ∙
+  (comp₂_cong (id₂ (σ ◁ bg)) (Single.postWhisker_comp α π σ) ∙
+    comp₂_assoc (σ ◁ bg) (comp_assoc g π σ) ((σ ◦ π) ◁ α)))
+
+/-- Postcomposing the base commutes with composing triangles. -/
+def postcompose_compose {X Y Z B B' : CAT Γ} (σ : MAP B B') (π : MAP Z B) (g : MAP Y Z) (f : MAP X Y) {q : MAP Y B} {r : MAP X B} (bg : (π ◦ g) =₁ q) (bf : (q ◦ f) =₁ r) :
+    (compose_triangle (Γ := Γ)) (σ ◦ π) g (post_triangle σ π g bg) f (post_triangle σ q f bf) =₂ post_triangle σ π (g ◦ f) ((compose_triangle (Γ := Γ)) π g bg f bf) :=
+  let u := σ ◁ bf
+  let a := comp_assoc f q σ
+  let v := (σ ◁ bg) ▷ f
+  let b := comp_assoc g π σ ▷ f
+  let c := (comp_assoc f g (σ ◦ π)) ⁻¹
+  let d := σ ◁ (bg ▷ f)
+  let e := comp_assoc f (π ◦ g) σ
+  let t := σ ◁ (comp_assoc f g π) ⁻¹
+  let k := comp_assoc (g ◦ f) π σ
+  let p := σ ◁ comp_assoc f g π
+  let pentagon : (e ∙ (b ∙ c)) =₂ (t ∙ k) := comp₂_cong ((postWhisker_inverse σ (comp_assoc f g π)) ⁻¹) (id₂ k) ∙
+        ((inverse_square₂ (t := e ∙ b) (b := k) (l := comp_assoc f g (σ ◦ π)) (r := p)
+          ((Whiskered.pentagon_regrouped f g π σ) ⁻¹)) ⁻¹ ∙
+          (comp₂_assoc e b c) ⁻¹)
+  let middle : (a ∙ ((v ∙ b) ∙ c)) =₂ (d ∙ (t ∙ k)) := comp₂_cong (id₂ d) pentagon ∙
+        (comp₂_assoc d e (b ∙ c) ∙
+        (comp₂_cong (Single.whisker_assoc bg f σ) (id₂ (b ∙ c)) ∙
+        ((comp₂_assoc a v (b ∙ c)) ⁻¹ ∙
+          comp₂_cong (id₂ a) (comp₂_assoc v b c))))
+  let merge : (u ∙ (d ∙ t)) =₂ (σ ◁ (compose_triangle (Γ := Γ)) π g bg f bf) := (postWhisker_comp₂ σ bf (restrict_triangle π g bg f)) ⁻¹ ∙
+        comp₂_cong (id₂ u)
+          ((postWhisker_comp₂ σ (bg ▷ f) ((comp_assoc f g π) ⁻¹)) ⁻¹)
+  comp₂_cong merge (id₂ k) ∙
+    ((comp₂_assoc u (d ∙ t) k) ⁻¹ ∙
+    (comp₂_cong (id₂ u) ((comp₂_assoc d t k) ⁻¹) ∙
+    (comp₂_cong (id₂ u) middle ∙
+    (comp₂_cong (id₂ u)
+      (comp₂_cong (id₂ a)
+        (comp₂_cong (preWhisker_comp₂ (σ ◁ bg) (comp_assoc g π σ) f) (id₂ c))) ∙
+      comp₂_assoc u a ((post_triangle σ π g bg ▷ f) ∙ c)))))
+end 
+section
+variable {Γ : Context} {S : CAT Γ}
+section
+variable {A : CAT Γ}
+
+/-- A family `α` of identifications between functors over `S` lies over `S`, written
+as a square with constant sides. -/
+def IsIdentificationOver {X Y : CategoryOverBase S} (F G : FunctorOverBase X Y) (α : MAP A (Ident (functor F) (functor G))) :
+    Type :=
+  SquareCell₂ (map Y ◁ α) (const (id₂ (map X))) (const (cell F)) (const (cell G))
+end 
+
+/-- A compatible identification lies over the base. -/
+def compatible_to_over {X Y : CategoryOverBase S} {F G : FunctorOverBase X Y} {α : functor F =₁ functor G} (c : (CompatibleOver (Γ := Γ)) (map Y) (cell F) (cell G) α) :
+    (IsIdentificationOver (S := S)) F G α :=
+  const_sides₂ ((comp₂_unitL (cell F)) ⁻¹ ∙ c)
+
+/-- An identification over the base is compatible. -/
+def over_to_compatible {X Y : CategoryOverBase S} {F G : FunctorOverBase X Y} {α : functor F =₁ functor G} (given : (IsIdentificationOver (S := S)) F G α) :
+    (CompatibleOver (Γ := Γ)) (map Y) (cell F) (cell G) α :=
+  comp₂_unitL (cell F) ∙ unconst_sides₂ given
+
+/-- The identity identification lies over the base. -/
+def identification_over_id {A : CAT Γ} {X Y : CategoryOverBase S} (F : FunctorOverBase X Y) :
+    (IsIdentificationOver (S := S)) F F (const (P := A) (id₂ (functor F))) :=
+  lies_over_id (map Y) (cell F)
+section
+variable {A : CAT Γ}
+
+/-- Identifications over the base compose. -/
+def identification_over_comp {X Y : CategoryOverBase S} {F G H : FunctorOverBase X Y} {β : MAP A (Ident (functor G) (functor H))} {α : MAP A (Ident (functor F) (functor G))} (second : (IsIdentificationOver (S := S)) G H β) (first : (IsIdentificationOver (S := S)) F G α) :
+    (IsIdentificationOver (S := S)) F H (β ∙ α) :=
+  replace_edges₂ (id₂ _) (comp₂_unitL (const (id₂ (map X))))
+  (lies_over_comp (map Y) first second)
+
+/-- Inverses of identifications over the base lie over the base. -/
+def identification_over_inverse {X Y : CategoryOverBase S} {F G : FunctorOverBase X Y} {α : MAP A (Ident (functor F) (functor G))} (given : (IsIdentificationOver (S := S)) F G α) :
+    (IsIdentificationOver (S := S)) G F (α ⁻¹) :=
+  replace_edges₂ (id₂ _)
+  (const_cong (X := A) (inverse_identity (map X)) ∙ (const_inv (X := A) (id₂ (map X))) ⁻¹)
+  (lies_over_inverse (map Y) given)
+
+/-- Postcomposing with a functor over the base preserves lying over the base. -/
+def identification_over_post {X Y Z : CategoryOverBase S} (H : FunctorOverBase Y Z) {F G : FunctorOverBase X Y} {α : MAP A (Ident (functor F) (functor G))} (given : (IsIdentificationOver (S := S)) F G α) :
+    (IsIdentificationOver (S := S)) (comp_over H F) (comp_over H G) (functor H ◁ α) :=
+  replace_sides₂
+  (const_comp (X := A) (cell F) (restrict_triangle (map Z) (functor H) (cell H) (functor F)))
+  (const_comp (X := A) (cell G) (restrict_triangle (map Z) (functor H) (cell H) (functor G)))
+  (paste_square₂ (restrict_change_square (map Z) (functor H) (map Y) (cell H) α) given)
+
+/-- Precomposing with a functor over the base preserves lying over the base. -/
+def identification_over_pre {W X Y : CategoryOverBase S} {F G : FunctorOverBase X Y} (K : FunctorOverBase W X) {α : MAP A (Ident (functor F) (functor G))} (given : (IsIdentificationOver (S := S)) F G α) :
+    (IsIdentificationOver (S := S)) (comp_over F K) (comp_over G K) (α ▷ functor K) :=
+  let restricted := replace_edges₂ (id₂ _)
+        (const_cong (X := A) (preWhisker_id₂ (map X) (functor K)) ∙
+          pre_constant (id₂ (map X)) (functor K))
+        (restrict_square (map Y) α (const (id₂ (map X))) (cell F) (cell G) (functor K) given)
+  replace_sides₂
+    (const_comp (X := A) (cell K) (restrict_triangle (map Y) (functor F) (cell F) (functor K)))
+    (const_comp (X := A) (cell K) (restrict_triangle (map Y) (functor G) (cell G) (functor K)))
+    (paste_square₂ restricted
+      (transpose_square₂ (identity_square₂ (const (P := A) (cell K)))))
+end 
+
+/-- The associator of functors over the base lies over the base. -/
+def identification_over_assoc {V W X Y : CategoryOverBase S} (H : FunctorOverBase X Y) (G : FunctorOverBase W X) (F : FunctorOverBase V W) :
+    (IsIdentificationOver (S := S)) (comp_over (comp_over H G) F) (comp_over H (comp_over G F)) (comp_assoc (functor F) (functor G) (functor H)) :=
+  (compatible_to_over (Γ := Γ) (S := S))
+  ((compatible_assoc (Γ := Γ)) (map Y) (functor H) (functor G) (functor F) (cell H) (cell G) (cell F))
+
+/-- The left unitor of functors over the base lies over the base. -/
+def identification_over_unitL {X Y : CategoryOverBase S} (F : FunctorOverBase X Y) :
+    (IsIdentificationOver (S := S)) (comp_over (id_over Y) F) F (comp_unitL (functor F)) :=
+  (compatible_to_over (Γ := Γ) (S := S)) ((compatible_unitL (Γ := Γ)) (map Y) (functor F) (cell F))
+
+/-- The right unitor of functors over the base lies over the base. -/
+def identification_over_unitR {X Y : CategoryOverBase S} (F : FunctorOverBase X Y) :
+    (IsIdentificationOver (S := S)) (comp_over F (id_over X)) F (comp_unitR (functor F)) :=
+  (compatible_to_over (Γ := Γ) (S := S)) ((compatible_unitR (Γ := Γ)) (map Y) (functor F) (cell F))
+
+/-- The cell of a composite of two squares of functors over the base lies over the
+base when the two cells do. -/
+def identification_over_paste {X₀ X₁ X₂ Y₀ Y₁ Y₂ : CategoryOverBase S} (x₀ : FunctorOverBase X₀ Y₀) (x₁ : FunctorOverBase X₁ Y₁) (x₂ : FunctorOverBase X₂ Y₂) (f : FunctorOverBase X₀ X₁) (g : FunctorOverBase X₁ X₂) (F : FunctorOverBase Y₀ Y₁) (G : FunctorOverBase Y₁ Y₂) {α : (functor x₁ ◦ functor f) =₁ (functor F ◦ functor x₀)} {β : (functor x₂ ◦ functor g) =₁ (functor G ◦ functor x₁)} (left : (IsIdentificationOver (S := S)) (comp_over x₁ f) (comp_over F x₀) α) (right : (IsIdentificationOver (S := S)) (comp_over x₂ g) (comp_over G x₁) β) :
+    (IsIdentificationOver (S := S)) (comp_over x₂ (comp_over g f)) (comp_over (comp_over G F) x₀) (Square.cell (comp_square (Square.square (functor g) (functor G) β) (Square.square (functor f) (functor F) α))) :=
+  (identification_over_comp (S := S)) ((identification_over_inverse (S := S)) ((identification_over_assoc (Γ := Γ) (S := S)) G F x₀))
+  ((identification_over_comp (S := S)) ((identification_over_post (S := S)) G left)
+    ((identification_over_comp (S := S)) ((identification_over_assoc (Γ := Γ) (S := S)) G x₁ f)
+      ((identification_over_comp (S := S)) ((identification_over_pre (S := S)) f right)
+        ((identification_over_inverse (S := S)) ((identification_over_assoc (Γ := Γ) (S := S)) x₂ g f)))))
+section
+variable {A : CAT Γ}
+/-- An identification over `S` between functors over `S`: a family of identifications
+of the underlying functors that lies over `S`. -/
+structure IdentificationOver {X Y : CategoryOverBase S} (F G : FunctorOverBase X Y) where
+  identification_over ::
+  identification : MAP A (Ident (functor F) (functor G))
+  over : IsIdentificationOver (A := A) F G identification
+open IdentificationOver
+
+/-- The identity identification over `S`. -/
+def id_identification_over {X Y : CategoryOverBase S} (F : FunctorOverBase X Y) :
+    IdentificationOver (A := A) F F :=
+  identification_over (const (id₂ (functor F)))
+  ((identification_over_id (Γ := Γ) (S := S)) F)
+
+/-- The composite of two identifications over `S`. -/
+def comp_identification_over {X Y : CategoryOverBase S} {F G H : FunctorOverBase X Y} (β : IdentificationOver (A := A) G H) (α : IdentificationOver (A := A) F G) :
+    IdentificationOver (A := A) F H :=
+  identification_over
+  (IdentificationOver.identification β ∙ IdentificationOver.identification α)
+  ((identification_over_comp (S := S)) (IdentificationOver.over β) (IdentificationOver.over α))
+
+/-- The inverse of an identification over `S`. -/
+def inverse_identification_over {X Y : CategoryOverBase S} {F G : FunctorOverBase X Y} (α : IdentificationOver (A := A) F G) :
+    IdentificationOver (A := A) G F :=
+  identification_over
+  ((IdentificationOver.identification α) ⁻¹)
+  ((identification_over_inverse (S := S) (A := A)) (IdentificationOver.over α))
+end 
+end 
+section
+variable {Γ : Context} {S : CAT Γ}
+
+/-- A functor over `S` is a functor over `T` after postcomposing the base with `k`. -/
+def postcompose_over {T : CAT Γ} (k : MAP S T) {X Y : CategoryOverBase S} (F : FunctorOverBase X Y) :
+    FunctorOverBase (postcompose_base k X) (postcompose_base k Y) :=
+  functor_over (S := T) (X := postcompose_base k X) (Y := postcompose_base k Y) (functor (X := X) (Y := Y) F) (post_triangle k (map Y) (functor (X := X) (Y := Y) F) (cell (X := X) (Y := Y) F))
+section
+variable {A : CAT Γ}
+
+/-- Identifications over `S` remain identifications over `T` after postcomposing with `k`. -/
+def identification_over_postcompose {T : CAT Γ} (k : MAP S T) {X Y : CategoryOverBase S} {F G : FunctorOverBase X Y} {α : MAP A (Ident (functor (X := X) (Y := Y) F) (functor G))} (given : (IsIdentificationOver (S := S)) F G α) :
+    (IsIdentificationOver (S := T)) ((postcompose_over (Γ := Γ) (S := S)) k F) ((postcompose_over (Γ := Γ) (S := S)) k G) α :=
+  replace_edges₂ (id₂ _)
+  (const_cong (X := A) (postWhisker_id₂ k (map X)) ∙ post_constant k (id₂ (map X)))
+  (post_triangle_inner k (map Y) α (const (id₂ (map X))) (cell F) (cell G) given)
+end 
+end 
+section
+variable {Γ : Context}
+
+/-- Restricting a composite triangle along `f` in two stages agrees with restricting
+it at once, up to the associator. -/
+def restrict_composite_triangle {X Y Z K E : CAT Γ} (π : MAP K E) (f : MAP X Y) (g : MAP Y Z) (h : MAP Z K) {ρ : MAP Z E} {u : MAP Y E} (q : (π ◦ h) =₁ ρ) (b : (ρ ◦ g) =₁ u) :
+    ((restrict_triangle ρ g b f ∙ restrict_triangle π h q (g ◦ f)) ∙ (π ◁ comp_assoc f g h)) =₂ restrict_triangle π (h ◦ g) (b ∙ restrict_triangle π h q g) f :=
+  let A := comp_assoc f g ρ
+  let B := comp_assoc f (h ◦ g) π
+  let t := restrict_triangle π h q g
+  let n := restrict_triangle π (h ◦ g) t f
+  let left := restrict_triangle ρ g b f
+  let right := restrict_triangle π h q (g ◦ f)
+  let image := π ◁ comp_assoc f g h
+  let expand := comp₂_assoc (b ▷ f) (t ▷ f) (B ⁻¹) ∙
+        comp₂_cong (preWhisker_comp₂ b t f) (id₂ (B ⁻¹))
+  expand ⁻¹ ∙
+    (comp₂_cong (id₂ (b ▷ f)) (inv_comp_left A n) ∙
+      (comp₂_assoc (b ▷ f) (A ⁻¹) (A ∙ n) ∙
+        (comp₂_cong (id₂ left) (restrict_triangle_assoc π h q g f) ∙
+          comp₂_assoc left right image)))
+namespace ProjectedPasting
+variable {A₀ A₁ A₂ B₀ B₁ B₂ E : CAT Γ} {f : MAP A₀ A₁} {g : MAP A₁ A₂} {F : MAP B₀ B₁} {G : MAP B₁ B₂} {s₀ : MAP A₀ B₀} {s₁ : MAP A₁ B₁} {s₂ : MAP A₂ B₂} {π : MAP B₂ E} {ρ : MAP A₂ E} {u : MAP B₁ E} {v : MAP A₁ E} {q : (π ◦ s₂) =₁ ρ} {b : (π ◦ G) =₁ u} {B : (ρ ◦ g) =₁ v} {β : (s₂ ◦ g) =₁ (G ◦ s₁)} {α : (s₁ ◦ f) =₁ (F ◦ s₀)} {ν : v =₁ (u ◦ s₁)}
+
+def pasted  :
+    (s₂ ◦ (g ◦ f)) =₁ ((G ◦ F) ◦ s₀) :=
+  Square.cell (comp_square (Square.square g G β) (Square.square f F α))
+
+def source_projection  :
+    (π ◦ (s₂ ◦ (g ◦ f))) =₁ (v ◦ f) :=
+  restrict_triangle ρ g B f ∙ restrict_triangle π s₂ q (g ◦ f)
+
+def first_projection  :
+    (π ◦ ((s₂ ◦ g) ◦ f)) =₁ (v ◦ f) :=
+  restrict_triangle π (s₂ ◦ g) (B ∙ restrict_triangle π s₂ q g) f
+
+def second_projection  :
+    (π ◦ ((G ◦ s₁) ◦ f)) =₁ ((u ◦ s₁) ◦ f) :=
+  restrict_triangle π (G ◦ s₁) (restrict_triangle π G b s₁) f
+
+def third_projection  :
+    (π ◦ (G ◦ (s₁ ◦ f))) =₁ (u ◦ (s₁ ◦ f)) :=
+  restrict_triangle π G b (s₁ ◦ f)
+
+def fourth_projection  :
+    (π ◦ (G ◦ (F ◦ s₀))) =₁ (u ◦ (F ◦ s₀)) :=
+  restrict_triangle π G b (F ◦ s₀)
+
+def target_projection  :
+    (π ◦ ((G ◦ F) ◦ s₀)) =₁ ((u ◦ F) ◦ s₀) :=
+  restrict_triangle π (G ◦ F) (restrict_triangle π G b F) s₀
+
+def projected_action  :
+    (v ◦ f) =₁ ((u ◦ F) ◦ s₀) :=
+  (comp_assoc s₀ F u) ⁻¹ ∙
+  ((u ◁ α) ∙ (comp_assoc f s₁ u ∙ (ν ▷ f)))
+
+/-- Projecting a pasted square of functors to the base `E` gives the expected square. -/
+def project_paste (given : SquareCell₂ (π ◁ β) ν (B ∙ restrict_triangle π s₂ q g) (restrict_triangle π G b s₁)) :
+    SquareCell₂ (π ◁ (pasted (f := f) (g := g) (F := F) (G := G) (s₀ := s₀) (s₂ := s₂) (β := β) (α := α))) (projected_action (f := f) (F := F) (s₀ := s₀) (s₁ := s₁) (u := u) (v := v) (α := α) (ν := ν)) (source_projection (f := f) (g := g) (s₂ := s₂) (π := π) (ρ := ρ) (v := v) (q := q) (B := B)) (target_projection (F := F) (G := G) (s₀ := s₀) (π := π) (u := u) (b := b)) :=
+  let first := (Single.comp₂_unitL (source_projection (f := f) (g := g) (s₂ := s₂) (π := π) (ρ := ρ) (v := v) (q := q) (B := B))) ⁻¹ ∙
+        (compatible_inverse (Γ := Γ)) π (first_projection (f := f) (g := g) (s₂ := s₂) (π := π) (v := v) (q := q) (B := B)) (source_projection (f := f) (g := g) (s₂ := s₂) (π := π) (ρ := ρ) (v := v) (q := q) (B := B)) (comp_assoc f g s₂)
+          ((restrict_composite_triangle (Γ := Γ)) π f g s₂ q B)
+  let second := Single.restrict_square π β ν
+        (B ∙ restrict_triangle π s₂ q g) (restrict_triangle π G b s₁) f given
+  let third := restrict_triangle_assoc π G b s₁ f
+  let fourth := Single.restrict_change_square π G u b α
+  let fifth := lies_over_inverse π (restrict_triangle_assoc π G b F s₀)
+  let firstTwo := replace_edges₂ (id₂ _) (Single.comp₂_unitR (ν ▷ f))
+        (lies_over_comp π first second)
+  lies_over_comp π
+    (lies_over_comp π (lies_over_comp π firstTwo third) fourth) fifth
+end ProjectedPasting
+end 
+end SCT.Over.Identifications.OverBase

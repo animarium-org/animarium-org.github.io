@@ -1,0 +1,159 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.CurriedCocones.CurriedCocones
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS04_PushoutAxiom.CoconeTransport
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductRestriction.ProductRestriction
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.ProductCocones
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.CurriedCocones.CurriedCoconeRestriction
+
+/-! # The mapping cone of a cocone, evaluated
+
+Uncurrying the mapping cone `Map(s, D)` gives a cocone under `Map(T, D) × u` and
+`Map(T, D) × v`. It is identified with the evaluated cocone: the product
+`Map(T, D) × s` followed by evaluation `Map(T, D) × T → D`. More generally, the
+restriction of the mapping cone along a family `h : P → Map(T, D)` uncurries to
+`uncurry h` postcomposed with `P × s`. Consequences: identified cocones have
+identified mapping cones, so being a pushout depends only on the cocone up to
+identification, and the mapping cone of `F ∘ s` is a restriction of that of `s`.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pushout.EvaluatedMappingCocones
+open SCT SCT.Operations SCT.Cocone SCT.MappingAnima SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.PrecompositionEvaluation SCT.Product.Constructions
+open SCT.Product.ProductFunctor SCT.Product.ProductRestriction
+open SCT.Product.ProductFunctorCoherence
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Inverses
+open SCT.Ident.EndpointTransport SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C T D : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+/-- The identification `(ev ∘ (Map(T, D) × g)) ∘ (Map(T, D) × f) = ev ∘ (Map(T, D) × (g ∘ f))`. -/
+def compositeFrame (f : MAP A B) (g : MAP B T) :
+    ((mapEval ◦ product_restriction (P := Map T D) g) ◦ product_restriction f) =₁
+      (mapEval ◦ product_restriction (g ◦ f)) :=
+  (mapEval ◁ restriction_compositor f g) ∙ comp_assoc _ _ _
+
+/-- The evaluated cocone: `Map(T, D) × s` followed by evaluation. -/
+def cocone (s : Cocone u v T) (D : CAT Γ) :
+    Cocone (product_restriction (P := Map T D) u) (product_restriction v) D :=
+  cocone_postcompose mapEval (SCT.Cocone.Product.value (Map T D) s)
+
+/-- The matching of the evaluated cocone is the evaluated matching of `s`, between
+the two identifications `compositeFrame`. -/
+def matchingNormal (s : Cocone u v T) (D : CAT Γ) : (cocone s D).match =₂
+    ((compositeFrame (D := D) v s.right) ⁻¹ ∙
+    ((mapEval ◁ productMap_cong (const (id₂ (id₁ (Map T D)))) s.match) ∙
+      compositeFrame (D := D) u s.left)) := by
+  let left := restriction_compositor (P := Map T D) u s.left
+  let right := restriction_compositor (P := Map T D) v s.right
+  let face := productMap_cong (id₂ (id₁ (Map T D))) s.match
+  let leftAssoc := comp_assoc (product_restriction (P := Map T D) u) (product_restriction s.left) mapEval
+  let rightAssoc := comp_assoc (product_restriction (P := Map T D) v) (product_restriction s.right) mapEval
+  calc
+    _ =₂ rightAssoc ⁻¹ ∙ (((mapEval ◁ right) ⁻¹ ∙
+        ((mapEval ◁ face) ∙ (mapEval ◁ left))) ∙ leftAssoc) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong
+        (comp₂_cong (postWhisker_inverse mapEval right) (postWhisker_comp₂ _ _ _) ∙
+          postWhisker_comp₂ _ _ _) (id₂ _))
+    _ =₂ rightAssoc ⁻¹ ∙ ((mapEval ◁ right) ⁻¹ ∙
+        ((mapEval ◁ face) ∙ ((mapEval ◁ left) ∙ leftAssoc))) := by
+      exact comp₂_cong (id₂ _)
+        (comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _)
+    _ =₂ ((rightAssoc ⁻¹ ∙ (mapEval ◁ right) ⁻¹) ∙
+        ((mapEval ◁ face) ∙ ((mapEval ◁ left) ∙ leftAssoc))) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by
+      exact comp₂_cong ((inverse_composite _ _) ⁻¹)
+        (comp₂_cong (postWhisker mapEval ◁ productMap_cong₂ ((const_over_terminal _) ⁻¹) (id₂ _)) (id₂ _))
+
+/-- Uncurrying the mapping cone gives the evaluated cocone. -/
+def comparison (s : Cocone u v T) (D : CAT Γ) :
+    CoconeIdentification₁ (CurriedCocones.uncurry (mappingCone s D)) (cocone s D) := by
+  let l := mapPre_β (D := D) s.left
+  let r := mapPre_β (D := D) s.right
+  let L := compositeFrame (D := D) u s.left
+  let R := compositeFrame (D := D) v s.right
+  let innerL := mapPre_uncurry u (mapPre (D := D) s.left)
+  let innerR := mapPre_uncurry v (mapPre (D := D) s.right)
+  let nativeL := PrecompositionEvaluation.compositeFrame (D := D) u s.left
+  let nativeR := PrecompositionEvaluation.compositeFrame (D := D) v s.right
+  have leftSquare : ((L ⁻¹) ∙ nativeL) =₂ ((l ▷ product_restriction u) ∙ innerL) := by
+    calc
+      _ =₂ L ⁻¹ ∙ (L ∙ ((l ▷ product_restriction u) ∙ innerL)) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ _ := by exact inv_comp_left _ _
+  have rightSquare : ((R ⁻¹) ∙ nativeR) =₂ ((r ▷ product_restriction v) ∙ innerR) := by
+    calc
+      _ =₂ R ⁻¹ ∙ (R ∙ ((r ▷ product_restriction v) ∙ innerR)) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ _ := by exact inv_comp_left _ _
+  refine ⟨l, r, ?_⟩
+  apply replace_sides₂ (id₂ _)
+    ((matchingNormal s D) ⁻¹ ∙ comp₂_cong (id₂ (R ⁻¹)) (comp₂_cong (id₂ _) (inverse_inverse L)))
+  exact transport_square innerL (L ⁻¹) innerR (R ⁻¹) _ _ nativeL nativeR
+    (l ▷ product_restriction u) (r ▷ product_restriction v)
+    leftSquare rightSquare (transpose_square₂ (MappingEvaluation.matchingImage s D))
+
+/-- Identified cocones have identified evaluated cocones. -/
+def compare {s t : Cocone u v T} (given : CoconeIdentification₁ s t) (D : CAT Γ) :
+    CoconeIdentification₁ (cocone s D) (cocone t D) :=
+  SCT.Cocone.post_compare mapEval (SCT.Cocone.Product.compare given)
+
+/-- The restriction of the mapping cone along a family `h : P → Map(T, D)` uncurries
+to `uncurry h` postcomposed with `P × s`. -/
+def evaluation {P : CAT Γ} (s : Cocone u v T) (h : MAP P (Map T D)) :
+    CoconeIdentification₁ (CurriedCocones.uncurry (SCT.Cone.cone_restrict h (mappingCone s D)))
+      (cocone_postcompose (SCT.MappingAnima.uncurry h) (SCT.Cocone.Product.value P s)) := by
+  let native := CurriedCocones.restrict h (mappingCone s D)
+  let evaluated := Restriction.compare (product_restriction (P := P) u) (product_restriction v)
+    _ _ (productMap h (id₁ A)) (productMap h (id₁ B)) (productMap h (id₁ C))
+    (productMap_separate h u) (productMap_separate h v) (comparison s D)
+  let post := Restriction.post (product_restriction (P := P) u) (product_restriction v)
+    _ _ (productMap h (id₁ A)) (productMap h (id₁ B)) (productMap h (id₁ C))
+    (productMap_separate h u) (productMap_separate h v) mapEval (SCT.Cocone.Product.value (Map T D) s)
+  let parameter := post_compare mapEval (SCT.Cocone.Product.Parameter.comparison h s)
+  let associated := compare_inverse (post_associativity (productMap h (id₁ T)) mapEval (SCT.Cocone.Product.value P s))
+  exact compare_compose associated (compare_compose parameter
+    (compare_compose post (compare_compose evaluated native)))
+/-- On the left leg, this identification is the one computing `uncurry (left^* ∘ h)`. -/
+def evaluation_left {P : CAT Γ} (s : Cocone u v T) (h : MAP P (Map T D)) :
+    (evaluation s h).left =₂ mapPre_uncurry s.left h := id₂ _
+
+/-- On the right leg, this identification is the one computing `uncurry (right^* ∘ h)`. -/
+def evaluation_right {P : CAT Γ} (s : Cocone u v T) (h : MAP P (Map T D)) :
+    (evaluation s h).right =₂ mapPre_uncurry s.right h := id₂ _
+end SCT.Pushout.EvaluatedMappingCocones
+
+namespace SCT.Pushout
+open SCT SCT.Cocone SCT.MappingAnima SCT.MappingAnima.CurriedCocones
+open SCT.MappingAnima.Functoriality SCT.Product.ProductRestriction
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C T : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+/-- Identified cocones have identified mapping cones. -/
+def compare {s t : Cocone u v T} (given : CoconeIdentification₁ s t) (D : CAT Γ) :
+    SCT.Cone.ConeIdentification₁ (mappingCone s D) (mappingCone t D) :=
+  CurriedCocones.reflect (map_isAn T D)
+    (compare_compose (compare_inverse (EvaluatedMappingCocones.comparison t D))
+      (compare_compose (EvaluatedMappingCocones.compare given D)
+        (EvaluatedMappingCocones.comparison s D)))
+
+/-- A cocone identified with a pushout square is a pushout square. -/
+def transport {s t : Cocone u v T} (given : CoconeIdentification₁ s t)
+    (universal : IsPushout s) : IsPushout t :=
+  fun D => SCT.Cone.Universality.isPullback_cone_identification (compare given D) (universal D)
+
+/-- The mapping cone of `F ∘ s` is the mapping cone of `s` restricted along `F^*`. -/
+def postcompose {R : CAT Γ} (F : MAP T R) (s : Cocone u v T) (D : CAT Γ) :
+    SCT.Cone.ConeIdentification₁ (mappingCone (cocone_postcompose F s) D)
+      (SCT.Cone.cone_restrict (mapPre F) (mappingCone s D)) := by
+  apply CurriedCocones.reflect (map_isAn R D)
+  let native := EvaluatedMappingCocones.comparison (cocone_postcompose F s) D
+  let product := post_compare mapEval (SCT.Cocone.Product.Postcomposition.comparison (P := Map R D) F s)
+  let associated := compare_inverse (post_associativity (product_restriction (P := Map R D) F)
+    mapEval (SCT.Cocone.Product.value (Map R D) s))
+  let evaluated := post_action (SCT.Cocone.Product.value (Map R D) s) ((mapPre_β (D := D) F) ⁻¹)
+  let family := compare_inverse (EvaluatedMappingCocones.evaluation s (mapPre (D := D) F))
+  exact compare_compose family (compare_compose evaluated
+    (compare_compose associated (compare_compose product native)))
+end SCT.Pushout

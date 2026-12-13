@@ -1,0 +1,69 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS06_FiberwiseEquivalences.CocartesianFiberwiseHom
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS06_FiberwiseEquivalences.WeakenedCocartesianFunctor
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS04_Theorem.EquivalenceCriterion
+
+/-! Full faithfulness and equivalences of cocartesian functors over a base
+can be tested on their fibers. The generic target arrow supplies the base
+of the Hom test, and the generic target object supplies the core section.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Fiberwise
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.CocartesianFunctor
+open SCT.FunctorialityUniversals SCT.FunctorialityUniversals.FundamentalTheorem
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.Theory SCT.Contexts SCT.Equivalence
+open scoped SCT SCT.Operations
+
+variable {Γ : Context} {C D S : CAT Γ} (T : ContextTheory)
+  (p : MAP C S) (q : MAP D S) (f : MAP C D) (h : (id₁ S ◦ p) =₁ (q ◦ f))
+
+/-- The actual map of fibers after extending by an arbitrary anima. -/
+abbrev extendedFiberMap (K : AN Γ) (t : MAP One ((T.extension K).weakening.obj S)) :=
+  let W := (T.extension K).weakening
+  FiberInput.fiberMap (W.map p) (W.map q) (W.map f) (StrongSurjectivity.weakenedTriangle p q f h W) t
+
+abbrev FullyFaithfulFibers := (K : AN Γ) → (t : MAP One ((T.extension K).weakening.obj S)) →
+  FullyFaithful.Condition (extendedFiberMap T p q f h K t)
+
+abbrev EquivalenceFibers := (K : AN Γ) → (t : MAP One ((T.extension K).weakening.obj S)) →
+  IsEquiv (extendedFiberMap T p q f h K t)
+
+def equivalenceFibersOfEquivalence (e : IsEquiv f) : EquivalenceFibers T p q f h :=
+  fun K t => FiberMapPullback.equivalence _ _ _ _ t (Substitution.mapEquivalence (T.extension K).weakening e)
+
+namespace CocartesianHom
+variable (L : LocalizationTheory) (finite : InitialCoproductTheory)
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+  (pres : IsCocartesian p q f h (T.toUnivalentTheory.rezk _) first second)
+
+def native (fibers : FullyFaithfulFibers T p q f h) (P : AN Γ) (x y : MAP P.category C) :
+    IsEquiv (CompositionFunctoriality.map f x y) := by
+  apply GenericHomAction.ofFiber T P f x y
+  let K := GenericHomAction.targetAnima T P f x y
+  let W := (T.extension K).weakening
+  let hp := IntervalTest.CorrectedEvaluation.fibration T K p first
+  let hq := IntervalTest.CorrectedEvaluation.fibration T K q second
+  let over := StrongSurjectivity.weakenedTriangle p q f h W
+  let posted := CocartesianFunctor.Weakening.cocartesian p q f h first second T K pres
+  intro datum
+  exact fiber T.toUnivalentTheory L (finite.coproducts _) (W.map p) (W.map q) (W.map f)
+    over hp hq posted _ _ (fibers K _) datum
+
+/-- Lemma 1809, cocartesian case, in the contextual sense of full faithfulness. -/
+def fullyFaithful (fibers : FullyFaithfulFibers T p q f h) : ContextualArrowTest.Condition T f :=
+  ContextualArrowTest.ofCorePair T f (native T p q f h L finite first second pres fibers (ContextualArrowTest.pairAnima C) _ _)
+
+variable (U : FunctorialityTheory)
+local notation "ctx" => SubstitutionTheory.toContextTheory (FunctorialityTheory.toSubstitutionTheory U)
+
+/-- Theorem 1841, cocartesian case, for the original total functor. -/
+def equivalenceCriterion (preserved : IsCocartesian p q f h
+      (U.toSubstitutionTheory.toContextTheory.toUnivalentTheory.rezk _) first second) :
+    (IsEquiv f → EquivalenceFibers ctx p q f h) × (EquivalenceFibers ctx p q f h → IsEquiv f) := by
+  refine ⟨equivalenceFibersOfEquivalence ctx p q f h, fun fibers => ?_⟩
+  let ff := fullyFaithful ctx p q f h L finite first second preserved
+    (fun K t => FullyFaithful.ofEquivalence _ (fibers K t))
+  exact (characterization U L f).2 ⟨ff, StrongSurjectivity.coreSection p q f h ctx (fibers _ _)⟩
+end CocartesianHom
+end SCT.Fibration.Fiberwise

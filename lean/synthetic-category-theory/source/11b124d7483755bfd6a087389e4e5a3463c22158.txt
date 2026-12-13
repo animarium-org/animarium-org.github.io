@@ -1,0 +1,156 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.ConeFibers.ConeRightFibers
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackInsertion
+
+/-! # Fibers in a pullback strip
+
+Consider a square `β : π F = f p`, a pullback `base` of `f` and a pullback
+`target` of `π`, both along the same point. Inserting pullbacks produces an
+intermediate vertex between them. Given pullbacks `top` over `F` and `leftFiber`
+over `p`, the fiber of the induced projection over a section forms a pullback
+cone between the two fibers. Each inserted cone comes with its image.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pullback.StripFibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A E A' E' P L T R K V U : CAT Γ}
+  (F : MAP A E) (p : MAP A A') (f : MAP A' E') (π : MAP E E')
+  (beta : (π ◦ F) =₁ (f ◦ p)) {point : MAP P E'}
+  (base : Cone f point L) (baseUniversal : IsPullback base)
+  (target : Cone π point T) (targetUniversal : IsPullback target)
+
+/-- The intermediate vertex, the pullback of `F` and the left leg of `target`. -/
+def intermediate := Pullback F target.left
+
+/-- The intermediate pullback pasted with `target` and changed along `β`. -/
+def intermediateRectangle : Cone (f ◦ p) point (intermediate F π target) :=
+  cone_change_left beta
+    (SCT.Cone.Pasting.flatten F π target (pullback_cone F target.left))
+
+def intermediateRectangleUniversal :
+    IsPullback (intermediateRectangle F p f π beta target) :=
+  isPullback_change_left beta _
+    (Pasting.pasteIsPullback F π target targetUniversal _ (pullback_cone_isPullback _ _))
+
+/-- The intermediate vertex inserted over `base`. -/
+def intermediateBase : Cone p base.left (intermediate F π target) :=
+  Insertion.cone p f base baseUniversal (intermediateRectangle F p f π beta target)
+
+def intermediateBaseUniversal :
+    IsPullback (intermediateBase F p f π beta base baseUniversal target) :=
+  Insertion.isPullback p f base baseUniversal _
+    (intermediateRectangleUniversal F p f π beta target targetUniversal)
+
+def intermediateBaseImage :
+    cone_restrict (intermediateBase F p f π beta base baseUniversal target).right base ≅ᶜ
+      Composite.cone p f (intermediateRectangle F p f π beta target) :=
+  Insertion.middleImage p f base baseUniversal _
+
+variable (right : Cone π point R)
+
+/-- The factorization of `right` through `target`. -/
+def rightMap : MAP R T := UniversalCone.factor (s := target) (e := targetUniversal) right
+
+def rightImage : cone_restrict (rightMap π target targetUniversal right) target ≅ᶜ right :=
+  UniversalCone.β (s := target) (e := targetUniversal) right
+
+variable (top : Cone F right.left K)
+
+/-- `top`, swapped and adjusted to the factorization of `right`. -/
+def topRectangle : Cone (target.left ◦ rightMap π target targetUniversal right) F K :=
+  cone_swap (cone_change_right ((rightImage π target targetUniversal right).left ⁻¹) top)
+
+/-- `top` inserted over the intermediate pullback. -/
+def topIntermediate :
+    Cone (rightMap π target targetUniversal right) (pullback_cone F target.left).right K :=
+  Insertion.cone (rightMap π target targetUniversal right) target.left
+    (cone_swap (pullback_cone F target.left))
+    (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))
+    (topRectangle F π target targetUniversal right top)
+
+def topIntermediateUniversal (topUniversal : IsPullback top) :
+    IsPullback (topIntermediate F π target targetUniversal right top) :=
+  Insertion.isPullback _ _ _ (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)) _
+    (SwappedCone.isPullback
+      (e := RightArrowChange.isPullback (δ := (rightImage π target targetUniversal right).left ⁻¹)
+        (e := topUniversal)))
+
+def topIntermediateImage :
+    cone_restrict (topIntermediate F π target targetUniversal right top).right
+      (cone_swap (pullback_cone F target.left)) ≅ᶜ
+      Composite.cone (rightMap π target targetUniversal right) target.left
+        (topRectangle F π target targetUniversal right top) :=
+  Insertion.middleImage _ _ _ (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)) _
+
+/-- The strip projection from the top vertex to the base vertex. -/
+def projection : MAP K L :=
+  (intermediateBase F p f π beta base baseUniversal target).right ◦
+    (topIntermediate F π target targetUniversal right top).right
+
+variable (sectionMap : MAP P L)
+  (leftFiber : Cone p (base.left ◦ sectionMap) V)
+  (leftUniversal : IsPullback leftFiber)
+
+/-- The left fiber inserted over the intermediate base cone. -/
+def intermediateFiber :
+    Cone (intermediateBase F p f π beta base baseUniversal target).right sectionMap V :=
+  cone_swap (Insertion.cone sectionMap base.left
+    (cone_swap (intermediateBase F p f π beta base baseUniversal target))
+    (SwappedCone.isPullback
+      (e := intermediateBaseUniversal F p f π beta base baseUniversal target targetUniversal))
+    (cone_swap leftFiber))
+
+def intermediateFiberUniversal :
+    IsPullback (intermediateFiber F p f π beta base baseUniversal target targetUniversal
+      sectionMap leftFiber) :=
+  SwappedCone.isPullback (e := Insertion.isPullback _ _ _
+    (SwappedCone.isPullback
+      (e := intermediateBaseUniversal F p f π beta base baseUniversal target targetUniversal))
+    _ (SwappedCone.isPullback (e := leftUniversal)))
+
+def intermediateFiberImage :
+    cone_restrict
+      (intermediateFiber F p f π beta base baseUniversal target targetUniversal
+        sectionMap leftFiber).left
+      (cone_swap (intermediateBase F p f π beta base baseUniversal target)) ≅ᶜ
+      Composite.cone sectionMap base.left (cone_swap leftFiber) :=
+  Insertion.middleImage _ _ _
+    (SwappedCone.isPullback
+      (e := intermediateBaseUniversal F p f π beta base baseUniversal target targetUniversal)) _
+
+variable (fiber : Cone (projection F p f π beta base baseUniversal target targetUniversal right top)
+  sectionMap U)
+
+/-- The cone of fibers, between the intermediate fiber and the right map. -/
+def cone : Cone
+    ((pullback_cone F target.left).right ◦
+      (intermediateFiber F p f π beta base baseUniversal target targetUniversal
+        sectionMap leftFiber).left)
+    (rightMap π target targetUniversal right) U :=
+  cone_swap (RightFibers.cone (topIntermediate F π target targetUniversal right top)
+    (intermediateBase F p f π beta base baseUniversal target).right sectionMap
+    (intermediateFiber F p f π beta base baseUniversal target targetUniversal sectionMap leftFiber)
+    (intermediateFiberUniversal F p f π beta base baseUniversal target targetUniversal
+      sectionMap leftFiber leftUniversal) fiber)
+
+/-- The cone of fibers is a pullback. -/
+def universal (topUniversal : IsPullback top) (fiberUniversal : IsPullback fiber) :
+    IsPullback (cone F p f π beta base baseUniversal target targetUniversal right top
+      sectionMap leftFiber leftUniversal fiber) :=
+  SwappedCone.isPullback (e := RightFibers.universal _ _ _ _ _ _
+    (topIntermediateUniversal F π target targetUniversal right top topUniversal) fiberUniversal)
+
+def fiberImage :
+    cone_restrict (cone F p f π beta base baseUniversal target targetUniversal right top
+      sectionMap leftFiber leftUniversal fiber).left
+      (intermediateFiber F p f π beta base baseUniversal target targetUniversal
+        sectionMap leftFiber) ≅ᶜ
+      Composite.cone (topIntermediate F π target targetUniversal right top).right
+        (intermediateBase F p f π beta base baseUniversal target).right fiber :=
+  RightFibers.rightImage _ _ _ _ _ _
+
+end SCT.Pullback.StripFibers

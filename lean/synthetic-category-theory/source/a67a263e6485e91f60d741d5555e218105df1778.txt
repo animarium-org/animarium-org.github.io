@@ -1,0 +1,119 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Terminal
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.IdentificationSquares
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Inverses
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Squares
+
+/-! # Cocones
+
+A cocone under a span `u : A → B`, `v : A → C` with vertex `T` is a commutative
+square: functors `left : B → T` and `right : C → T` with an identification
+`left ∘ u = right ∘ v`, its matching. Cocones are dual to the cones of
+`Section06_Pullbacks/Cones.lean`. This file defines cocones, their
+identifications (single ones and families) and identifications between families,
+composes and inverts identifications, and postcomposes a cocone with a functor.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cocone
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context}
+open SCT.Ident.Specialization
+open SCT.Ident.Square
+open SCT.Ident.Inverses
+open SCT.Over.Square
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+
+/-- A cocone under the span `u`, `l` with vertex `T`: two legs and their matching
+`left ∘ u = right ∘ l`. -/
+structure Cocone {A B C : CAT Γ} (u : MAP A B) (l : MAP A C) (T : CAT Γ) where
+  left : MAP B T
+  right : MAP C T
+  «match» : (left ◦ u) =₁ (right ◦ l)
+
+/-- A commutative square with sides `l` and `r`, read as a cocone under its top map and `l`. -/
+def ofSquare {A B C D : CAT Γ} {l : MAP A C} {r : MAP B D} (s : Square l r) :
+    Cocone (Square.source_map s) l D :=
+  { left := r , right := Square.target_map s , «match» := Square.cell s }
+
+/-- A family, parametrized by `X`, of identifications of cocones `s = t`: families
+identifying the left legs and the right legs, and a commutative square whose sides are
+the two matchings, held constant. -/
+structure CoconeIdentification (X : CAT Γ) {A B C T : CAT Γ} {u : MAP A B} {l : MAP A C} (s t : Cocone u l T) where
+  left : MAP X (Ident (Cocone.left s) (Cocone.left t))
+  right : MAP X (Ident (Cocone.right s) (Cocone.right t))
+  compatible : SquareCell₂ (left ▷ u) (right ▷ l)
+      (const (Cocone.«match» s)) (const (Cocone.«match» t))
+
+/-- An identification between two families of cocone identifications: their leg
+families are identified, and under these the two compatibility squares agree. -/
+structure CoconeIdentificationEquality {X A B C T : CAT Γ} {u : MAP A B} {l : MAP A C} {s t : Cocone u l T} (Φ Ψ : CoconeIdentification X s t) where
+    left : CoconeIdentification.left Φ =₁ CoconeIdentification.left Ψ
+    right : CoconeIdentification.right Φ =₁ CoconeIdentification.right Ψ
+    compatible : (CoconeIdentification.compatible Ψ ∙ comp₂_cong (id₂ (const (Cocone.«match» t))) (preWhisker u ◁ left)) =₂
+      (comp₂_cong (preWhisker l ◁ right) (id₂ (const (Cocone.«match» s))) ∙ CoconeIdentification.compatible Φ)
+namespace CoconeIdentificationEquality
+variable {X A B C T : CAT Γ} {u : MAP A B} {l : MAP A C} {s t : Cocone u l T} {Φ Ψ : CoconeIdentification X s t}
+/-- The left side of the compatibility equation. -/
+def left_boundary (e : CoconeIdentificationEquality Φ Ψ) := comp₂_cong (id₂ (const (Cocone.«match» t))) (preWhisker u ◁ e.left)
+/-- The right side of the compatibility equation. -/
+def right_boundary (e : CoconeIdentificationEquality Φ Ψ) := comp₂_cong (preWhisker l ◁ e.right) (id₂ (const (Cocone.«match» s)))
+end CoconeIdentificationEquality
+
+/-- A single identification of cocones `s = t`: identifications of the legs and an
+identification between the two composites of the square they form with the matchings. -/
+structure CoconeIdentification₁ {A B C T : CAT Γ} {u : MAP A B} {l : MAP A C} (s t : Cocone u l T) where
+  left : Cocone.left s =₁ Cocone.left t
+  right : Cocone.right s =₁ Cocone.right t
+  compatible : SquareCell₂ (left ▷ u) (right ▷ l) (Cocone.«match» s) (Cocone.«match» t)
+
+/-- A single identification of cocones, as a family parametrized by the point. -/
+def cocone_identification {A B C T : CAT Γ} {u : MAP A B} {l : MAP A C} {s t : Cocone u l T} (Φ : CoconeIdentification₁ s t) :
+    CoconeIdentification One s t :=
+  { left := CoconeIdentification₁.left Φ
+  , right := CoconeIdentification₁.right Φ
+  , compatible := const_sides₂ (CoconeIdentification₁.compatible Φ) }
+
+/-- A family of cocone identifications parametrized by the point, as a single identification. -/
+def cocone_identification_One {A B C T : CAT Γ} {u : MAP A B} {l : MAP A C} {s t : Cocone u l T} (Φ : CoconeIdentification One s t) :
+    CoconeIdentification₁ s t :=
+  { left := CoconeIdentification.left Φ
+  , right := CoconeIdentification.right Φ
+  , compatible := unconst_sides₂ (CoconeIdentification.compatible Φ) }
+
+/-- Composition of families of cocone identifications. -/
+def cocone_identification_compose {X A B C T : CAT Γ} {u : MAP A B} {l : MAP A C} {s t v : Cocone u l T} (Ψ : CoconeIdentification X t v) (Φ : CoconeIdentification X s t) :
+    CoconeIdentification X s v :=
+  { left := CoconeIdentification.left Ψ ∙ CoconeIdentification.left Φ
+  , right := CoconeIdentification.right Ψ ∙ CoconeIdentification.right Φ
+  , compatible := replace_edges₂
+      ((preWhisker_comp₂ (CoconeIdentification.left Ψ) (CoconeIdentification.left Φ) u) ⁻¹)
+      ((preWhisker_comp₂ (CoconeIdentification.right Ψ) (CoconeIdentification.right Φ) l) ⁻¹)
+      (adjoin_square₂ (CoconeIdentification.compatible Φ) (CoconeIdentification.compatible Ψ)) }
+
+/-- The inverse of a family of cocone identifications. -/
+def cocone_identification_inverse {X A B C T : CAT Γ} {u : MAP A B} {l : MAP A C} {s t : Cocone u l T} (Φ : CoconeIdentification X s t) :
+    CoconeIdentification X t s :=
+  { left := (CoconeIdentification.left Φ) ⁻¹
+  , right := (CoconeIdentification.right Φ) ⁻¹
+  , compatible := replace_edges₂
+      ((preWhisker_inverse (CoconeIdentification.left Φ) u) ⁻¹)
+      ((preWhisker_inverse (CoconeIdentification.right Φ) l) ⁻¹)
+      (transpose_square₂ (inverse_square₂ (transpose_square₂ (CoconeIdentification.compatible Φ)))) }
+
+/-- Postcompose a cocone with `h : T → R`: the legs become `h ∘ left` and `h ∘ right`,
+and the matching is `h` whiskered with the old one, between the two associators. -/
+def cocone_postcompose {A B C T R : CAT Γ} {u : MAP A B} {l : MAP A C} (h : MAP T R) (s : Cocone u l T) :
+    Cocone u l R :=
+  { left := h ◦ Cocone.left s , right := h ◦ Cocone.right s
+  , «match» := (comp_assoc l (Cocone.right s) h) ⁻¹ ∙
+      ((h ◁ Cocone.«match» s) ∙ comp_assoc u (Cocone.left s) h) }
+end SCT.Cocone

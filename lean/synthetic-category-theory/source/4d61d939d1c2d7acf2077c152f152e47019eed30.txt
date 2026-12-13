@@ -1,0 +1,113 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.Functoriality
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.BaseChangeCube
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS05_ProductsOfSquares.ProjectionSquares.ProductProjectionSquares
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctor
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChange.BaseChange
+
+/-! The two directed-cospan pullback squares used in base change of right
+adjoints. Changing one object variable is ordinary base change of that
+projection. The full cospan-change image supplies the cube matching.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.UniversalArrows.DirectedBaseChange
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.DirectedPullback
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Equivalence
+open SCT.Fibration SCT.Over SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+namespace FixedAmbient
+variable {A B A' B' D : CAT Γ}
+  (f : MAP A D) (g : MAP B D) (f' : MAP A' D) (g' : MAP B' D)
+  (a : MAP A A') (b : MAP B B')
+  (alpha : (id₁ D ◦ f) =₁ (f' ◦ a))
+  (beta : (id₁ D ◦ g) =₁ (g' ◦ b))
+local notation "h" => Change.map f g f' g' a b (id₁ D) alpha beta
+local notation "upper" => DirectedPullback.cone f g
+local notation "lower" => DirectedPullback.cone f' g'
+local notation "changeImage" => cone_inverse (Change.image f g f' g' a b (id₁ D) alpha beta)
+local notation "u" => funPost (C := «[1]») (id₁ D)
+local notation "k" => productMap (id₁ D) (id₁ D)
+
+def baseCone : Cone (productMap a b) (DirectedPullback.base f' g') (category f g) :=
+  ⟨DirectedPullback.base f g, h, (changeImage).right⟩
+
+def baseIsPullback : IsPullback (baseCone f g f' g' a b alpha beta) := by
+  let arrowFace : Cone k (endpoints D) (Ar D) :=
+    ⟨endpoints D, u, Change.arrowSquare (id₁ D)⟩
+  have arrowUniversal : IsPullback arrowFace :=
+    isPullback_cone_identification (cone_swap_twice arrowFace)
+      (SwappedCone.isPullback (e := isPullback_from_left_isEquiv
+        (SCT.Product.Equivalences.mapIsEquiv _ _ (id_isEquiv D) (id_isEquiv D))
+        (cone_swap arrowFace) (funPost_isEquiv (id₁ D) (id_isEquiv D))))
+  exact BaseChangeCube.rightIsPullback
+    (F := endpoints D) (G := productMap f g)
+    (f := endpoints D) (g := productMap f' g')
+    (p := u) (q := productMap a b) (π := k)
+    (beta := Change.arrowSquare (id₁ D))
+    (gamma := Change.baseSquare f g f' g' a b (id₁ D) alpha beta)
+    (t := upper) (s := lower) (e := h) (cube := changeImage)
+    (pullback_cone_isPullback _ _) (pullback_cone_isPullback _ _) arrowUniversal
+end FixedAmbient
+
+variable {C D T : CAT Γ} (p : MAP C D) (v : MAP T D)
+
+def leftMap : MAP (category p v) (category (id₁ D) v) :=
+  Change.map p v (id₁ D) v p (id₁ T) (id₁ D)
+    (id₂ _) ((comp_unitR v) ⁻¹ ∙ comp_unitL v)
+
+def leftSquare : Cone (DirectedPullback.left (id₁ D) v) p (category p v) :=
+  SCT.Cone.Pasting.flatten (DirectedPullback.base (id₁ D) v) pr₁
+    (cone_swap (ProductProjection.first (D := T) p))
+    (cone_swap (FixedAmbient.baseCone p v (id₁ D) v p (id₁ T)
+      (id₂ _) ((comp_unitR v) ⁻¹ ∙ comp_unitL v)))
+
+def leftIsPullback : IsPullback (leftSquare p v) :=
+  Pasting.pasteIsPullback (DirectedPullback.base (id₁ D) v) pr₁
+    (cone_swap (ProductProjection.first (D := T) p))
+    (SwappedCone.isPullback (e := ProductProjection.firstIsPullback p)) _
+    (SwappedCone.isPullback (e := FixedAmbient.baseIsPullback p v (id₁ D) v p (id₁ T)
+      (id₂ _) ((comp_unitR v) ⁻¹ ∙ comp_unitL v)))
+
+def leftPresentation : BaseChange.Presentation p
+    ⟨category (id₁ D) v, DirectedPullback.left (id₁ D) v⟩ :=
+  ⟨category p v, leftSquare p v, leftIsPullback p v⟩
+
+def rightMap : MAP (category p v) (category p (id₁ D)) :=
+  Change.map p v p (id₁ D) (id₁ C) v (id₁ D)
+    ((comp_unitR p) ⁻¹ ∙ comp_unitL p) (id₂ _)
+
+def rightSquare : Cone (DirectedPullback.right p (id₁ D)) v (category p v) :=
+  SCT.Cone.Pasting.flatten (DirectedPullback.base p (id₁ D)) pr₂
+    (cone_swap (ProductProjection.second (D := C) v))
+    (cone_swap (FixedAmbient.baseCone p v p (id₁ D) (id₁ C) v
+      ((comp_unitR p) ⁻¹ ∙ comp_unitL p) (id₂ _)))
+
+def rightIsPullback : IsPullback (rightSquare p v) :=
+  Pasting.pasteIsPullback (DirectedPullback.base p (id₁ D)) pr₂
+    (cone_swap (ProductProjection.second (D := C) v))
+    (SwappedCone.isPullback (e := ProductProjection.secondIsPullback v)) _
+    (SwappedCone.isPullback (e := FixedAmbient.baseIsPullback p v p (id₁ D) (id₁ C) v
+      ((comp_unitR p) ⁻¹ ∙ comp_unitL p) (id₂ _)))
+
+def rightSourceImage : (DirectedPullback.left p (id₁ D) ◦ rightMap p v) =₁
+    DirectedPullback.left p v := by
+  let image := Change.image p v p (id₁ D) (id₁ C) v (id₁ D)
+    ((comp_unitR p) ⁻¹ ∙ comp_unitL p) (id₂ _)
+  calc
+    _ =₁ pr₁ ◦ (DirectedPullback.base p (id₁ D) ◦ rightMap p v) := by
+      exact comp_assoc _ _ _
+    _ =₁ pr₁ ◦ (productMap (id₁ C) v ◦ DirectedPullback.base p v) := by
+      exact pr₁ ◁ image.right
+    _ =₁ (id₁ C ◦ pr₁) ◦ DirectedPullback.base p v := by
+      exact project_pair₁ _ _ _
+    _ =₁ id₁ C ◦ (pr₁ ◦ DirectedPullback.base p v) := by
+      exact comp_assoc _ _ _
+    _ =₁ _ := by exact comp_unitL _
+
+end SCT.UniversalArrows.DirectedBaseChange

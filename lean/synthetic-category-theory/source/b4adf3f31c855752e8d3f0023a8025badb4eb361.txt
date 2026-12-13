@@ -1,0 +1,194 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS07_RelativePaths.ProductRelativePaths
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeMappingPaths.RelativeMappingPathDecoding
+
+/-! Recovery of complete relative families through one constructed local path
+cone. Concrete consumers provide its cone and proved universal property.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Products.RelativePathRecovery
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Equivalence SCT.Over
+open SCT.Over.Identifications.OverBase SCT.Cone SCT.Cone.Identifications
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Data W) (U : Universal W P)
+  {Z : CAT (extend Γ A)} (B C : CategoryOverBase Z)
+  {S : CAT Γ} {X Y : CategoryOverBase S}
+  (E : MAP (RelativeMapping.object X Y) (P.product (RelativeMapping.object B C)))
+  (e : IsEquiv E) (h k : MAP One (RelativeMapping.object X Y))
+  {F G : FunctorOverBase X Y}
+  (source : IdentificationOver (A := One) (RelativeMapping.decode h) F)
+  (target : IdentificationOver (A := One) (RelativeMapping.decode k) G)
+  {D : CategoryOverBase Z} (a d : FunctorOverBase D C)
+  (s : Cone (RelativeIdentification.boundary a d) a.cell
+    (Ident (P.uncurry (E ◦ h)) (P.uncurry (E ◦ k)))) (universal : IsPullback s)
+
+def nativeRecovery {R : CAT Γ} (given : IdentificationOver (A := W.obj R) a d) : MAP R (Ident h k) :=
+  RelativePaths.liftPath P U B C E e h k
+    (UniversalCone.factor (s := s) (e := universal) (RelativeIdentification.encode a d given))
+
+def recover {R : CAT Γ} (given : IdentificationOver (A := W.obj R) a d) : IdentificationOver (A := R) F G :=
+  RelativeMapping.Paths.Decoding.action source target (nativeRecovery P U B C E e h k a d s universal given)
+
+def restrict {R : CAT Γ} (given : IdentificationOver (A := R) F G) : IdentificationOver (A := W.obj R) a d :=
+  RelativeIdentification.decode a d (cone_restrict (RelativePaths.localPath P B C E h k
+    (RelativeMapping.Paths.Decoding.recover source target given)) s)
+
+def recoveryCertificate {R : CAT Γ} (given : IdentificationOver (A := W.obj R) a d) :
+    ConeIdentification₁
+      (cone_restrict (RelativePaths.localPath P B C E h k
+        (RelativeMapping.Paths.Decoding.recover source target
+          (recover P U B C E e h k source target a d s universal given))) s)
+      (RelativeIdentification.encode a d given) := by
+  let α := nativeRecovery P U B C E e h k a d s universal given
+  let image := RelativeMapping.Paths.Decoding.recoveryInverse source target α
+  let nativeImage := RelativePaths.liftPathImage P U B C E e h k
+    (UniversalCone.factor (s := s) (e := universal) (RelativeIdentification.encode a d given))
+  exact cone_compose (UniversalCone.β (s := s) (e := universal) _)
+    (cone_action_One s (nativeImage ∙
+      (P.uncurryFamily (E ◦ h) (E ◦ k) ◁ W.point (postWhisker E ◁ image))))
+
+def recoveryImage {R : CAT Γ} (given : IdentificationOver (A := W.obj R) a d) :
+    IdentificationOverEquality
+      (restrict P B C E h k source target a d s
+        (recover P U B C E e h k source target a d s universal given)) given :=
+  RelativeIdentification.decodeInto a d _ given
+    (recoveryCertificate P U B C E e h k source target a d s universal given)
+
+end SCT.Contexts.Products.RelativePathRecovery
+end
+
+noncomputable section
+namespace SCT.Contexts.Products.RelativePathRecovery.Parameter
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Over
+open SCT.Over.Identifications.OverBase SCT.Cone SCT.Cone.Identifications
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Data W) {Z : CAT (extend Γ A)} (B C : CategoryOverBase Z)
+  {S : CAT Γ} {X Y : CategoryOverBase S}
+  (E : MAP (RelativeMapping.object X Y) (P.product (RelativeMapping.object B C)))
+  (h k : MAP One (RelativeMapping.object X Y)) {F G : FunctorOverBase X Y}
+  (source : IdentificationOver (A := One) (RelativeMapping.decode h) F)
+  (target : IdentificationOver (A := One) (RelativeMapping.decode k) G)
+  {D : CategoryOverBase Z} (a d : FunctorOverBase D C)
+  (s : Cone (RelativeIdentification.boundary a d) a.cell
+    (Ident (P.uncurry (E ◦ h)) (P.uncurry (E ◦ k))))
+
+def restrict {R T : CAT Γ} (r : MAP T R) (given : IdentificationOver (A := R) F G) :
+    IdentificationOverEquality
+      (RelativePathRecovery.restrict P B C E h k source target a d s
+        (RelativeIdentification.Parameter.restrict r given))
+      (RelativeIdentification.Parameter.restrict (W.map r)
+        (RelativePathRecovery.restrict P B C E h k source target a d s given)) := by
+  let α := RelativeMapping.Paths.Decoding.recover source target given
+  apply RelativeIdentification.decodeInto a d
+  calc
+    _ ≅ᶜ cone_restrict (RelativePaths.localPath P B C E h k (α ◦ r)) s := by
+      exact cone_action_One s (P.uncurryFamily (E ◦ h) (E ◦ k) ◁
+        W.point (postWhisker E ◁ RelativeMapping.Paths.Decoding.Parameter.recover source target r given))
+    _ ≅ᶜ cone_restrict (RelativePaths.localPath P B C E h k α ◦ W.map r) s := by
+      exact cone_action_One s (RelativePaths.Parameter.localPath P B C E h k r α)
+    _ ≅ᶜ cone_restrict (W.map r) (cone_restrict (RelativePaths.localPath P B C E h k α) s) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (W.map r) (RelativeIdentification.encode a d
+        (RelativePathRecovery.restrict P B C E h k source target a d s given)) := by
+      exact cone_inverse (cone_identification_restrict_One (W.map r)
+        (RelativeIdentification.encodeDecode a d _))
+    _ ≅ᶜ _ := by exact cone_inverse (RelativeIdentification.encodeDecode a d _)
+
+end SCT.Contexts.Products.RelativePathRecovery.Parameter
+end
+
+noncomputable section
+namespace SCT.Contexts.Products.RelativePathRecovery.Parameter
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Over
+open SCT.Over.Identifications.OverBase SCT.Cone SCT.Cone.Identifications
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Data W) (U : Universal W P) {Z : CAT (extend Γ A)} (B C : CategoryOverBase Z)
+  {S : CAT Γ} {X Y : CategoryOverBase S}
+  (E : MAP (RelativeMapping.object X Y) (P.product (RelativeMapping.object B C)))
+  (e : IsEquiv E) (h k : MAP One (RelativeMapping.object X Y)) {F G : FunctorOverBase X Y}
+  (source : IdentificationOver (A := One) (RelativeMapping.decode h) F)
+  (target : IdentificationOver (A := One) (RelativeMapping.decode k) G)
+  {D : CategoryOverBase Z} (a d : FunctorOverBase D C)
+  (s : Cone (RelativeIdentification.boundary a d) a.cell
+    (Ident (P.uncurry (E ◦ h)) (P.uncurry (E ◦ k)))) (universal : IsPullback s)
+
+private def localFactor {R T : CAT Γ} (r : MAP T R) (given : IdentificationOver (A := W.obj R) a d)
+    (changed : IdentificationOver (A := W.obj T) a d)
+    (image : RelativeIdentification.encode a d changed ≅ᶜ
+      cone_restrict (W.map r) (RelativeIdentification.encode a d given)) :
+    UniversalCone.factor (s := s) (e := universal)
+      (RelativeIdentification.encode a d changed) =₁
+    UniversalCone.factor (s := s) (e := universal) (RelativeIdentification.encode a d given) ◦ W.map r := by
+  apply UniversalCone.reflect (s := s) (e := universal)
+  calc
+    _ ≅ᶜ RelativeIdentification.encode a d changed := by
+      exact UniversalCone.β (s := s) (e := universal) _
+    _ ≅ᶜ cone_restrict (W.map r) (RelativeIdentification.encode a d given) := by
+      exact image
+    _ ≅ᶜ cone_restrict (W.map r) (cone_restrict
+        (UniversalCone.factor (s := s) (e := universal) (RelativeIdentification.encode a d given)) s) := by
+      exact cone_inverse (cone_identification_restrict_One (W.map r) (UniversalCone.β (s := s) (e := universal) _))
+    _ ≅ᶜ _ := by exact cone_restrict_assoc _ _ _
+
+def nativeRecoveryInto {R T : CAT Γ} (r : MAP T R) (given : IdentificationOver (A := W.obj R) a d)
+    (changed : IdentificationOver (A := W.obj T) a d)
+    (image : RelativeIdentification.encode a d changed ≅ᶜ
+      cone_restrict (W.map r) (RelativeIdentification.encode a d given)) :
+    RelativePathRecovery.nativeRecovery P U B C E e h k a d s universal
+      changed =₁
+    RelativePathRecovery.nativeRecovery P U B C E e h k a d s universal given ◦ r := by
+  apply RelativePaths.localPathReflect P U B C E e h k
+  calc
+    _ =₁ UniversalCone.factor (s := s) (e := universal)
+        (RelativeIdentification.encode a d changed) := by
+      exact RelativePaths.liftPathImage P U B C E e h k _
+    _ =₁ UniversalCone.factor (s := s) (e := universal) (RelativeIdentification.encode a d given) ◦ W.map r := by
+      exact localFactor P B C E h k a d s universal r given changed image
+    _ =₁ RelativePaths.localPath P B C E h k
+        (RelativePathRecovery.nativeRecovery P U B C E e h k a d s universal given) ◦ W.map r := by
+      exact (RelativePaths.liftPathImage P U B C E e h k _) ⁻¹ ▷ W.map r
+    _ =₁ _ := by exact (RelativePaths.Parameter.localPath P B C E h k r _) ⁻¹
+
+def recoverInto {R T : CAT Γ} (r : MAP T R) (given : IdentificationOver (A := W.obj R) a d)
+    (changed : IdentificationOver (A := W.obj T) a d)
+    (image : RelativeIdentification.encode a d changed ≅ᶜ
+      cone_restrict (W.map r) (RelativeIdentification.encode a d given)) :
+    IdentificationOverEquality
+      (RelativePathRecovery.recover P U B C E e h k source target a d s universal
+        changed)
+      (RelativeIdentification.Parameter.restrict r
+        (RelativePathRecovery.recover P U B C E e h k source target a d s universal given)) := by
+  apply RelativeIdentification.decodeInto F G
+  calc
+    _ ≅ᶜ cone_restrict
+        (RelativePathRecovery.nativeRecovery P U B C E e h k a d s universal given ◦ r)
+        (RelativeMapping.Paths.Decoding.cone source target) := by
+      exact cone_action_One _ (nativeRecoveryInto P U B C E e h k a d s universal r given changed image)
+    _ ≅ᶜ cone_restrict r (cone_restrict
+        (RelativePathRecovery.nativeRecovery P U B C E e h k a d s universal given)
+        (RelativeMapping.Paths.Decoding.cone source target)) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict r (RelativeIdentification.encode F G
+        (RelativePathRecovery.recover P U B C E e h k source target a d s universal given)) := by
+      exact cone_inverse (cone_identification_restrict_One r (RelativeIdentification.encodeDecode F G _))
+    _ ≅ᶜ _ := by exact cone_inverse (RelativeIdentification.encodeDecode F G _)
+
+
+def nativeRecovery {R T : CAT Γ} (r : MAP T R) (given : IdentificationOver (A := W.obj R) a d) :=
+  nativeRecoveryInto P U B C E e h k a d s universal r given
+    (RelativeIdentification.Parameter.restrict (W.map r) given)
+    (RelativeIdentification.encodeDecode a d _)
+
+def recover {R T : CAT Γ} (r : MAP T R) (given : IdentificationOver (A := W.obj R) a d) :=
+  recoverInto P U B C E e h k source target a d s universal r given
+    (RelativeIdentification.Parameter.restrict (W.map r) given)
+    (RelativeIdentification.encodeDecode a d _)
+
+end SCT.Contexts.Products.RelativePathRecovery.Parameter
+end

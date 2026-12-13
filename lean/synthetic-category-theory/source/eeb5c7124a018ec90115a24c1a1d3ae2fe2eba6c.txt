@@ -1,0 +1,232 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.ProductsOfPullbacks.ProductCones
+
+/-! # The diagonal description of pullbacks
+
+The pullback `C ×_E D` is also the pullback of `f × g : C × D → E × E` along the
+diagonal `E → E × E` (`lem:Alternative_Description_Pullbacks`). A cone to the
+diagonal is a pair of identifications with common target in the two
+coordinates; comparing them recovers a cone over `f, g`. Conversely a cone over
+`f, g` gives a cone to the diagonal, and this preserves pullback squares.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Diagonal
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Ident.Triangle SCT.Ident.Triangle.Coherence
+open SCT.Ident.FunctorCoherence SCT.Product.Constructions SCT.Product.Pairing
+open SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B C D E S T : CAT Γ}
+
+/-! ## One coordinate of a cone to the diagonal
+
+For a projection `π` with `beta : π ◦ F = f ◦ p` and `gamma : π ◦ delta = id`,
+the matching of a cone over `F, delta` gives an identification
+`f ◦ p ◦ left = right` in the coordinate. -/
+namespace Coordinate
+variable (F : MAP A B) (delta : MAP E B) (π : MAP B E) (p : MAP A C) (f : MAP C E)
+  (beta : (π ◦ F) =₁ (f ◦ p)) (gamma : (π ◦ delta) =₁ id₁ E)
+/-- The frame `π ◦ F ◦ u = f ◦ p ◦ u`. -/
+def leftNormal (u : MAP T A) := Projected.leftNormal F f p π beta u
+/-- The frame `π ◦ delta ◦ v = v`. -/
+def rightNormal (v : MAP T E) := comp_unitL v ∙ restrict_triangle π delta gamma v
+local notation "leftNormal" => leftNormal F π p f beta
+local notation "rightNormal" => rightNormal delta π gamma
+/-- The coordinate identification `f ◦ p ◦ t.left = t.right` of a cone `t`. -/
+def edge (t : Cone F delta T) := changeEndpoints (leftNormal t.left) (rightNormal t.right) (π ◁ t.match)
+local notation "edge" => edge F delta π p f beta gamma
+/-- The frame `rightNormal` is natural. -/
+def rightNatural {v w : MAP T E} (change : v =₁ w) :
+    SquareCell₂ (π ◁ (delta ◁ change)) change (rightNormal v) (rightNormal w) :=
+  paste_square₂ (Single.restrict_change_square π delta (id₁ E) gamma change) (Single.postWhisker_id change)
+/-- Identified cones have compatible coordinates. -/
+def compare {s t : Cone F delta T} (given : s ≅ᶜ t) :
+    SquareCell₂ (f ◁ (p ◁ given.left)) given.right (edge s) (edge t) :=
+  transport_square _ _ _ _ _ _ _ _ _ _
+    (Projected.leftNatural F f p π beta given.left) (rightNatural delta π gamma given.right)
+    (post_square₂ π given.compatible)
+/-- Compatible coordinates give compatibility after applying `π`. -/
+def reflectSquare {s t : Cone F delta T} (left : s.left =₁ t.left) (right : s.right =₁ t.right)
+    (square : SquareCell₂ (f ◁ (p ◁ left)) right (edge s) (edge t)) :
+    (π ◁ (t.match ∙ (F ◁ left))) =₂ (π ◁ ((delta ◁ right) ∙ s.match)) :=
+  (postWhisker_comp₂ π _ _) ⁻¹ ∙
+    (reflect_transported_square (leftNormal s.left) (rightNormal s.right)
+      (leftNormal t.left) (rightNormal t.right) _ _ _ _ _ _
+      (Projected.leftNatural F f p π beta left) (rightNatural delta π gamma right) square ∙
+      postWhisker_comp₂ π _ _)
+/-- The coordinate of a restricted cone is the restricted coordinate. -/
+def restrict (r : MAP S T) (t : Cone F delta T) :
+    edge (cone_restrict r t) =₂ ((edge t ▷ r) ∙
+      ((comp_assoc r (p ◦ t.left) f) ⁻¹ ∙ (f ◁ (comp_assoc r t.left p) ⁻¹))) :=
+  Projected.coordinateRestriction π t r (leftNormal t.left) (rightNormal t.right)
+    (leftNormal (t.left ◦ r)) (rightNormal (t.right ◦ r)) _
+    (composite_normalization_pre π F p f beta t.left r)
+    (identity_normalization_pre π delta gamma t.right r)
+end Coordinate
+
+/-! ## Cones over the product map and the diagonal -/
+
+variable (f : MAP C E) (g : MAP D E)
+local notation "F" => productMap f g
+local notation "delta" => pair (id₁ E) (id₁ E)
+local notation "leftBeta₁" => pair_β₁ (f ◦ pr₁) (g ◦ pr₂)
+local notation "leftBeta₂" => pair_β₂ (f ◦ pr₁) (g ◦ pr₂)
+local notation "rightBeta₁" => pair_β₁ (id₁ E) (id₁ E)
+local notation "rightBeta₂" => pair_β₂ (id₁ E) (id₁ E)
+local notation "edge₁" => Coordinate.edge F delta pr₁ pr₁ f leftBeta₁ rightBeta₁
+local notation "edge₂" => Coordinate.edge F delta pr₂ pr₂ g leftBeta₂ rightBeta₂
+
+/-- A cone over `f × g` and the diagonal gives a cone over `f, g`: its legs are
+the two coordinates of the left leg, and its matching compares the two
+coordinate identifications. -/
+def recover (t : Cone F delta T) : Cone f g T where
+  left := pr₁ ◦ t.left
+  right := pr₂ ◦ t.left
+  «match» := (edge₂ t) ⁻¹ ∙ edge₁ t
+
+/-- Recovery preserves identifications of cones. -/
+def compare {s t : Cone F delta T} (given : s ≅ᶜ t) : recover f g s ≅ᶜ recover f g t where
+  left := pr₁ ◁ given.left
+  right := pr₂ ◁ given.left
+  compatible := transpose_square₂ (inv_comp_square₂
+    (transpose_square₂ (Coordinate.compare F delta pr₁ pr₁ f leftBeta₁ rightBeta₁ given))
+    (transpose_square₂ (Coordinate.compare F delta pr₂ pr₂ g leftBeta₂ rightBeta₂ given)))
+
+/-- Compatible coordinates give an identification of cones to the diagonal. -/
+def assemble {s t : Cone F delta T} (left : s.left =₁ t.left) (right : s.right =₁ t.right)
+    (first : SquareCell₂ (f ◁ (pr₁ ◁ left)) right (edge₁ s) (edge₁ t))
+    (second : SquareCell₂ (g ◁ (pr₂ ◁ left)) right (edge₂ s) (edge₂ t)) : s ≅ᶜ t where
+  left := left
+  right := right
+  compatible := pair₂_extensionality
+    (Coordinate.reflectSquare F delta pr₁ pr₁ f leftBeta₁ rightBeta₁ left right first)
+    (Coordinate.reflectSquare F delta pr₂ pr₂ g leftBeta₂ rightBeta₂ left right second)
+
+/-- Recovery reflects identifications of cones. -/
+def reflect {s t : Cone F delta T} (given : recover f g s ≅ᶜ recover f g t) : s ≅ᶜ t := by
+  let left := pair₂ given.left given.right
+  let right := edge₂ t ∙ ((g ◁ given.right) ∙ (edge₂ s) ⁻¹)
+  have first : (edge₁ t ∙ (f ◁ given.left)) =₂ (right ∙ edge₁ s) := by
+    calc
+      _ =₂ (edge₂ t ∙ ((edge₂ t) ⁻¹ ∙ edge₁ t)) ∙ (f ◁ given.left) := by
+        exact comp₂_cong ((comp_inv_left _ _) ⁻¹) (id₂ _)
+      _ =₂ edge₂ t ∙ (((edge₂ t) ⁻¹ ∙ edge₁ t) ∙ (f ◁ given.left)) := by exact comp₂_assoc _ _ _
+      _ =₂ edge₂ t ∙ ((g ◁ given.right) ∙ ((edge₂ s) ⁻¹ ∙ edge₁ s)) := by
+        exact comp₂_cong (id₂ _) given.compatible
+      _ =₂ edge₂ t ∙ (((g ◁ given.right) ∙ (edge₂ s) ⁻¹) ∙ edge₁ s) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+  have second : (edge₂ t ∙ (g ◁ given.right)) =₂ (right ∙ edge₂ s) :=
+    (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((inv_comp_right _ _) ⁻¹)
+  exact assemble f g left right
+    (first ∙ comp₂_cong (id₂ _) (postWhisker f ◁ pair₂_β₁ given.left given.right))
+    (second ∙ comp₂_cong (id₂ _) (postWhisker g ◁ pair₂_β₂ given.left given.right))
+
+/-! Conversely, a cone over `f, g` gives a cone to the diagonal. -/
+namespace Direct
+variable (s : Cone f g T)
+local notation "u" => pair s.left s.right
+local notation "v" => g ◦ s.right
+local notation "first" => s.match ∙ (f ◁ pair_β₁ s.left s.right)
+local notation "second" => g ◁ pair_β₂ s.left s.right
+local notation "left₁" => Coordinate.leftNormal F pr₁ pr₁ f leftBeta₁ u
+local notation "left₂" => Coordinate.leftNormal F pr₂ pr₂ g leftBeta₂ u
+local notation "right₁" => Coordinate.rightNormal delta pr₁ rightBeta₁ v
+local notation "right₂" => Coordinate.rightNormal delta pr₂ rightBeta₂ v
+local notation "encoded₁" => right₁ ⁻¹ ∙ (first ∙ left₁)
+local notation "encoded₂" => right₂ ⁻¹ ∙ (second ∙ left₂)
+/-- The cone with left leg `(s.left, s.right)`, right leg `g ◦ s.right`, and
+matching paired from the two coordinates. -/
+def cone : Cone F delta T where
+  left := u
+  right := v
+  «match» := pair₂ encoded₁ encoded₂
+/-- Its first coordinate is the matching of `s`. -/
+def firstImage : edge₁ (cone f g s) =₂ first :=
+  cancel_endpoint_changes left₁ right₁ first ∙
+    comp₂_cong (id₂ right₁) (comp₂_cong (pair₂_β₁ encoded₁ encoded₂) (id₂ _))
+/-- Its second coordinate is trivial. -/
+def secondImage : edge₂ (cone f g s) =₂ second :=
+  cancel_endpoint_changes left₂ right₂ second ∙
+    comp₂_cong (id₂ right₂) (comp₂_cong (pair₂_β₂ encoded₁ encoded₂) (id₂ _))
+/-- Recovering it gives back `s`. -/
+def recovery : recover f g (cone f g s) ≅ᶜ s where
+  left := pair_β₁ s.left s.right
+  right := pair_β₂ s.left s.right
+  compatible := comp₂_cong (secondImage f g s) (id₂ _) ∙
+    ((comp_inv_left _ _) ⁻¹ ∙ (firstImage f g s) ⁻¹)
+end Direct
+
+/-- Recovery commutes with restriction. -/
+def restrict (r : MAP S T) (t : Cone F delta T) :
+    recover f g (cone_restrict r t) ≅ᶜ cone_restrict r (recover f g t) := by
+  let left := (comp_assoc r t.left pr₁) ⁻¹
+  let right := (comp_assoc r t.left pr₂) ⁻¹
+  let sourceAssoc := comp_assoc r (pr₁ ◦ t.left) f
+  let targetAssoc := comp_assoc r (pr₂ ◦ t.left) g
+  let firstBoundary := sourceAssoc ⁻¹ ∙ (f ◁ left)
+  let secondBoundary := targetAssoc ⁻¹ ∙ (g ◁ right)
+  have first := Coordinate.restrict F delta pr₁ pr₁ f leftBeta₁ rightBeta₁ r t
+  have second := Coordinate.restrict F delta pr₂ pr₂ g leftBeta₂ rightBeta₂ r t
+  have quotient := transpose_square₂ (inv_comp_square₂
+    (transpose_square₂ ((Single.comp₂_unitL _) ⁻¹ ∙ first ⁻¹))
+    (transpose_square₂ ((Single.comp₂_unitL _) ⁻¹ ∙ second ⁻¹)))
+  have matching : ((recover f g t).match ▷ r) =₂ ((edge₂ t ▷ r) ⁻¹ ∙ (edge₁ t ▷ r)) :=
+    comp₂_cong (preWhisker_inverse _ _) (id₂ _) ∙ preWhisker_comp₂ _ _ _
+  refine { left := left, right := right, compatible := ?_ }
+  calc
+    _ =₂ (targetAssoc ∙ (((edge₂ t ▷ r) ⁻¹ ∙ (edge₁ t ▷ r)) ∙ sourceAssoc ⁻¹)) ∙ (f ◁ left) := by
+      exact comp₂_cong (comp₂_cong (id₂ _) (comp₂_cong matching (id₂ _))) (id₂ _)
+    _ =₂ targetAssoc ∙ (((edge₂ t ▷ r) ⁻¹ ∙ (edge₁ t ▷ r)) ∙ firstBoundary) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ targetAssoc ∙ (secondBoundary ∙ (recover f g (cone_restrict r t)).match) := by
+      exact comp₂_cong (id₂ _) quotient
+    _ =₂ targetAssoc ∙ (targetAssoc ⁻¹ ∙ ((g ◁ right) ∙ (recover f g (cone_restrict r t)).match)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := by exact comp_inv_left _ _
+end SCT.Cone.Diagonal
+
+/-! ## The diagonal pullback -/
+namespace SCT.Pullback.Diagonal
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Diagonal
+open SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Product.Constructions
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D E S T : CAT Γ} (f : MAP C E) (g : MAP D E)
+
+/-- Recovering a restriction of the direct cone gives the restriction of `s`. -/
+def recoverRestriction (r : MAP S T) (s : Cone f g T) :
+    recover f g (cone_restrict r (Direct.cone f g s)) ≅ᶜ cone_restrict r s :=
+  cone_compose (cone_identification_restrict_One r (Direct.recovery f g s))
+    (SCT.Cone.Diagonal.restrict f g r _)
+
+/-- If `s` is a pullback square, so is its cone to the diagonal. -/
+def isPullback (s : Cone f g T) (universal : IsPullback s) :
+    IsPullback (Direct.cone f g s) := by
+  let target := pullback_cone (productMap f g) (pair (id₁ E) (id₁ E))
+  let inverse := UniversalCone.factor (s := s) (e := universal) (recover f g target)
+  apply isPullback_from_factor_and_reflection (Direct.cone f g s) inverse
+  · apply SCT.Cone.Diagonal.reflect f g
+    calc
+      _ ≅ᶜ cone_restrict inverse s := by exact recoverRestriction f g _ _
+      _ ≅ᶜ _ := by exact UniversalCone.β (s := s) (e := universal) _
+  · intro h k given
+    apply UniversalCone.reflect (s := s) (e := universal)
+    calc
+      _ ≅ᶜ recover f g (cone_restrict h (Direct.cone f g s)) := by
+        exact cone_inverse (recoverRestriction f g _ _)
+      _ ≅ᶜ recover f g (cone_restrict k (Direct.cone f g s)) := by
+        exact SCT.Cone.Diagonal.compare f g given
+      _ ≅ᶜ _ := by exact recoverRestriction f g _ _
+
+/-- The comparison `C ×_E D → (C × D) ×_{E × E} E`. -/
+def forward : MAP (Pullback f g) (Pullback (productMap f g) (pair (id₁ E) (id₁ E))) :=
+  pullback_factor (Direct.cone f g (pullback_cone f g))
+/-- It is an equivalence. -/
+def forwardIsEquiv : IsEquiv (forward f g) := isPullback f g _ (pullback_cone_isPullback f g)
+/-- Its first projection is `(pullback₁, pullback₂)`. -/
+def forwardLeft : (pullback₁ ◦ forward f g) =₁ pair (pullback₁ (f := f) (g := g)) pullback₂ :=
+  (pullback_factor_β (Direct.cone f g (pullback_cone f g))).left
+end SCT.Pullback.Diagonal

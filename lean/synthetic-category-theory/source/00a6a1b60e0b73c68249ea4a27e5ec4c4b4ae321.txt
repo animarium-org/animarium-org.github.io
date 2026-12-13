@@ -1,0 +1,106 @@
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseFamilies
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS01_Realizations.CoreRetraction.GroupoidRealizations
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.EmbeddingPullbackCriterion
+
+/-! Reflection of constant-arrow families detects the pullback square on cores.
+The universal family is lifted through the source core subcategory; embeddings
+recover the other leg together with its full matching.
+
+Manuscript: Section 3.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Realization.Conservative
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Groupoid
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.Equivalence SCT.Over SCT.Over.Factorization SCT.Ident.Coherence SCT.Terminal
+open SCT.Pullback SCT.Pullback.Squares SCT.Cone
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C P : CAT Γ}
+
+/-- Encode a lift of an anima-indexed arrow family in the mapping anima. -/
+def encodeLift (pAn : isAn P) {f : MAP A B} {h : MAP P (Map «[1]» B)}
+    (given : Factorization (funPost f) (mappingInclusion «[1]» B ◦ h)) :
+    Factorization (mapPost f) h := by
+  refine FunctorOverBase.functor_over (mapCurry pAn (funUncurry (factor given))) ?_
+  apply uncurry_reflect pAn
+  calc
+    _ =₁ f ◦ uncurry (mapCurry pAn (funUncurry (factor given))) := by exact mapPost_uncurry _ _
+    _ =₁ f ◦ funUncurry (factor given) := by exact f ◁ mapCurry_β pAn _
+    _ =₁ funUncurry (funPost f ◦ factor given) := by exact (funPost_uncurry _ _) ⁻¹
+    _ =₁ funUncurry (mappingInclusion «[1]» B ◦ h) := by exact evaluate_cong _ (triangle given)
+    _ =₁ _ := by exact mappingInclusion_uncurry h
+
+/-- Functors from a groupoid send all arrow families to constant-arrow diagrams. -/
+def groupoidImage (groupoid : IsGroupoid A) (f : MAP A B) : Factorization identityArrow (funPost f) := by
+  refine FunctorOverBase.functor_over (f ◦ groupoid.inverse) ?_
+  calc
+    _ =₁ (identityArrow ◦ f) ◦ groupoid.inverse := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (funPost f ◦ identityArrow) ◦ groupoid.inverse := by exact (Constants.naturality f) ⁻¹ ▷ _
+    _ =₁ funPost f ◦ (identityArrow ◦ groupoid.inverse) := by exact comp_assoc _ _ _
+    _ =₁ funPost f ◦ id₁ _ := by exact _ ◁ groupoid.right_inverse_law ⁻¹
+    _ =₁ _ := by exact comp_unitR _
+
+/-- Constants lift through the core on the universal family of arrows. -/
+def arrowsInCore (f : MAP A B)
+    (given : Factorization identityArrow (funPost f ◦ mappingInclusion «[1]» A)) :
+    Factorization (mapPost (C := «[1]») (coreInclusion B)) (mapPost (C := «[1]») f) := by
+  let point := factor_through_core (map_isAn «[1]» A) (factor given)
+  apply encodeLift (map_isAn «[1]» A)
+  refine FunctorOverBase.functor_over (identityArrow ◦ factor point) ?_
+  calc
+    _ =₁ (funPost (coreInclusion B) ◦ identityArrow) ◦ factor point := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (identityArrow ◦ coreInclusion B) ◦ factor point := by exact Constants.naturality _ ▷ _
+    _ =₁ identityArrow ◦ (coreInclusion B ◦ factor point) := by exact comp_assoc _ _ _
+    _ =₁ identityArrow ◦ factor given := by exact _ ◁ triangle point
+    _ =₁ funPost f ◦ mappingInclusion «[1]» A := by exact triangle given
+    _ =₁ _ := by exact mappingInclusion_post
+
+/-- An equivalence detects constant-arrow families, with their actual images. -/
+def reflectEquivalence (f : MAP A B) (equivalence : IsEquiv f) (family : MAP P (Ar A))
+    (given : Factorization identityArrow (funPost f ◦ family)) : Factorization identityArrow family := by
+  refine FunctorOverBase.functor_over (equivalence.inverse ◦ factor given) ?_
+  refine (Embedding.liftIdentification (Embedding.ofEquivalence _ (funPost_isEquiv f equivalence)) ?_).identification
+  calc
+    _ =₁ (funPost f ◦ identityArrow) ◦ (equivalence.inverse ◦ factor given) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (identityArrow ◦ f) ◦ (equivalence.inverse ◦ factor given) := by exact Constants.naturality f ▷ _
+    _ =₁ identityArrow ◦ (f ◦ (equivalence.inverse ◦ factor given)) := by exact comp_assoc _ _ _
+    _ =₁ identityArrow ◦ ((f ◦ equivalence.inverse) ◦ factor given) := by exact _ ◁ (comp_assoc _ _ _) ⁻¹
+    _ =₁ identityArrow ◦ (id₁ B ◦ factor given) := by exact _ ◁ (equivalence.right_inverse_law ⁻¹ ▷ _)
+    _ =₁ identityArrow ◦ factor given := by exact _ ◁ comp_unitL _
+    _ =₁ _ := by exact triangle given
+
+variable (f : MAP A B)
+/-- The square uses the actual map on cores and its naturality identification. -/
+def square : Cone f (coreInclusion B) (Core A) where
+  left := coreInclusion A
+  right := mapPost f
+  «match» := (coreNatural f) ⁻¹
+
+variable (source : Subcategory.IsSubcategory (coreInclusion A))
+variable {E : CAT Γ} (g : MAP E B) (target : Groupoid.IsGroupoid E)
+variable (reflect : {P : CAT Γ} → (family : MAP P (Ar A)) →
+  Factorization identityArrow (funPost f ◦ family) → Factorization identityArrow family)
+
+/-- Apply reflection to the universal pullback family, not just its points. -/
+def lift (test : Cone f g P) : Factorization (coreInclusion A) test.left := by
+  let first := test.left
+  let second := test.right
+  let arrows := mappingInclusion «[1]» P
+  let inverted := factorization_restrict (groupoidImage target g) (funPost second ◦ arrows)
+  have restrictionImage : (funPost g ◦ (funPost second ◦ arrows)) =₁
+      (funPost f ◦ (funPost first ◦ arrows)) := by
+    calc
+      _ =₁ (funPost g ◦ funPost second) ◦ arrows := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ funPost (g ◦ second) ◦ arrows := by exact funPost_comp _ _ ▷ _
+      _ =₁ funPost (f ◦ first) ◦ arrows := by exact funPost_eq (test.match ⁻¹) ▷ _
+      _ =₁ (funPost f ◦ funPost first) ◦ arrows := by exact (funPost_comp _ _) ⁻¹ ▷ _
+      _ =₁ _ := by exact comp_assoc _ _ _
+  exact Subcategory.Factorizations.factorization
+    (arrowsInCore first (reflect (funPost first ◦ arrows) (factorization_retarget restrictionImage inverted))) source
+
+def isPullback (targetCore : Groupoid.IsGroupoid (Core B)) (targetEmbedding : Embedding.IsEmbedding (coreInclusion B)) : IsPullback (square f) :=
+  Embedding.pullbackCriterion (square f) targetEmbedding (Subcategory.isEmbedding source)
+    (lift f source (coreInclusion B) targetCore reflect (pullback_cone f (coreInclusion B)))
+end SCT.Realization.Conservative

@@ -1,0 +1,61 @@
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS01_AdjunctionData.IdentificationData.IdentificationData
+
+/-! A counit selected through prewhiskering by an equivalence. Its image is
+chosen to satisfy the first normalized triangle.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.FromEquivalence
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Equivalence SCT.Equivalence.Triangles SCT.Equivalence.Whiskering SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D : CAT Γ} {l : MAP C D} {r : MAP D C}
+  (equiv : IsEquiv l) (eta : id₁ C =₁ r ◦ l)
+
+def desiredCounitImage : (l ◦ r) ◦ l =₁ id₁ D ◦ l :=
+  (comp_unitL l) ⁻¹ ∙ ((leftUnit eta) ⁻¹ ∙ comp_assoc l r l)
+
+def selectedCounit : Factorization (preWhisker l) (desiredCounitImage eta) :=
+  factor_through_preWhisker l equiv (desiredCounitImage eta)
+
+def counit : l ◦ r =₁ id₁ D := factor (selectedCounit equiv eta)
+
+def counitImage : counit equiv eta ▷ l =₂ desiredCounitImage eta :=
+  triangle (selectedCounit equiv eta)
+
+def leftLaw : leftCounit (counit equiv eta) ∙ leftUnit eta =₂ id₂ l := by
+  have finish : leftCounit (counit equiv eta) =₂ (leftUnit eta) ⁻¹ := by
+    calc
+      _ =₂ comp_unitL l ∙
+          (((comp_unitL l) ⁻¹ ∙ ((leftUnit eta) ⁻¹ ∙ comp_assoc l r l)) ∙ (comp_assoc l r l) ⁻¹) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (counitImage equiv eta) (id₂ _))
+      _ =₂ comp_unitL l ∙
+          ((comp_unitL l) ⁻¹ ∙ (((leftUnit eta) ⁻¹ ∙ comp_assoc l r l) ∙ (comp_assoc l r l) ⁻¹)) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+      _ =₂ comp_unitL l ∙ ((comp_unitL l) ⁻¹ ∙ (leftUnit eta) ⁻¹) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp_inv_right _ _))
+      _ =₂ _ := by exact comp_inv_left _ _
+  calc
+    _ =₂ (leftUnit eta) ⁻¹ ∙ leftUnit eta := by exact comp₂_cong finish (id₂ _)
+    _ =₂ _ := by exact Single.comp₂_inverseL _
+def rightLaw : rightCounit (counit equiv eta) ∙ rightUnit eta =₂ id₂ r := by
+  apply factor
+    (factor_through_preWhisker₂ l equiv (rightCounit (counit equiv eta) ∙ rightUnit eta) (id₂ r) ?_)
+  calc
+    _ =₂ r ◁ (leftCounit (counit equiv eta) ∙ leftUnit eta) := by
+      exact defectComparison eta (counit equiv eta)
+    _ =₂ r ◁ id₂ l := by exact postWhisker r ◁ leftLaw equiv eta
+    _ =₂ id₂ (r ◦ l) := by exact postWhisker_id₂ r l
+    _ =₂ _ := by exact (preWhisker_id₂ r l) ⁻¹
+
+/-- Any chosen inverse unit extends to an adjunction by the selected counit. -/
+def adjunction : Data l r :=
+  IdentificationData.adjunction eta (counit equiv eta) (leftLaw equiv eta) (rightLaw equiv eta)
+
+/-- Use the supplied equivalence's inverse and unit. The counit is selected
+by prewhiskering, rather than taken from its independent right inverse law. -/
+def ofEquivalence (given : IsEquiv l) : Data l given.inverse :=
+  adjunction given given.left_inverse_law
+
+end SCT.Adjunction.FromEquivalence

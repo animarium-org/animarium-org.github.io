@@ -1,0 +1,93 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS04_ConservativeFibrations.ConservativePullbacks
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS06_TerminalExponentiability.GlobalRelativeFunctorCore
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.Recognition
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS04_ConservativeFibrations.RetractionCoreSquare
+
+/-! The global relative functor category into a coherently conservative target
+is a groupoid. The specified native relative mapping anima maps to it by the
+existing equivalence to its core followed by the actual core inclusion.
+Source: cor:Relative_Functor_Category_Into_Left_Fibration_Already_Groupoid,
+whose current hypothesis is conservativity. No exponentiability is used.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.ConservativeRelativeFunctors
+open SCT SCT.Operations SCT.Over SCT.Morphism SCT.Groupoid
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.GlobalRelativeFunctor
+open SCT.MappingAnima.Core SCT.Equivalence SCT.Ident.Coherence
+open SCT.Over.RelativeMapping.TerminalSource
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} (C D : CategoryOverBase S) (G : GlobalRelativeFunctor.Presentation C D)
+
+/-- The arbitrary chosen global presentation is a groupoid; its original matching is used. -/
+def groupoid (reflects : Conservativity.ReflectsConstants D.map)
+    (baseEmbedding : Embedding.IsEmbedding (identityArrow (C := Fun C.category S))) :
+    IsGroupoid G.over.category :=
+  Conservativity.pullbackGroupoid G.cone G.universal
+    (Conservativity.functor D.map reflects C.category) Groupoid.terminal baseEmbedding
+
+/-- The manuscript core inclusion, expressed on the existing native relative mapping anima. -/
+def inclusion : MAP (RelativeMapping.object C D) G.over.category :=
+  coreInclusion G.over.category ◦ mappingToCore C D G
+
+/-- On native sections this inclusion is the specified core projection followed by inclusion. -/
+def inclusionImage : (inclusion C D G ◦ nativeSections C D G) =₁
+    (coreInclusion G.over.category ◦ coreProjection G.over) := by
+  calc
+    _ =₁ coreInclusion G.over.category ◦ ((coreProjection G.over ◦ (nativeSectionsIsEquiv C D G).inverse) ◦
+      nativeSections C D G) := by exact comp_assoc _ _ _
+    _ =₁ coreInclusion G.over.category ◦ (coreProjection G.over ◦
+      ((nativeSectionsIsEquiv C D G).inverse ◦ nativeSections C D G)) := by
+      exact _ ◁ comp_assoc _ _ _
+    _ =₁ coreInclusion G.over.category ◦ (coreProjection G.over ◦ id₁ _) := by
+      exact _ ◁ (coreProjection G.over ◁ (nativeSectionsIsEquiv C D G).left_inverse_law ⁻¹)
+    _ =₁ _ := by exact _ ◁ comp_unitR _
+
+/-- Actual Map_S(C,D) → Fun_S(C,D), with recognition and base embedding explicit. -/
+def inclusionIsEquiv (recognition : Anima.Recognition (Γ := Γ))
+    (reflects : Conservativity.ReflectsConstants D.map)
+    (baseEmbedding : Embedding.IsEmbedding (identityArrow (C := Fun C.category S))) :
+    IsEquiv (inclusion C D G) :=
+  equiv_compose _ _ (mappingToCoreIsEquiv C D G)
+    (core_of_anima _ (recognition.toAnima (groupoid C D G reflects baseEmbedding)))
+
+/-- A retraction of D → S supplies coherent reflection; the existing interval
+realization supplies the base embedding for every source category C. -/
+def retractionInclusionIsEquiv {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories (SCT.Morphism.Walking.«[1]» (Γ := Γ)))
+    (recognition : Anima.Recognition (Γ := Γ)) (retract : Retraction D.map) :
+    IsEquiv (inclusion C D G) :=
+  inclusionIsEquiv C D G recognition
+    (RetractionCoreSquare.reflectConstants D.map retract)
+    (Subcategory.isEmbedding (Realization.identityFull interval (Fun C.category S)))
+
+/-- The actual relative inclusion remains an equivalence after an arbitrary supplied base change. -/
+def baseChangeInclusionIsEquiv {Γ : Context} {S T : CAT Γ} (k : MAP S T)
+    (D : CategoryOverBase T) (B : BaseChange.Presentation k D) (C : CategoryOverBase S)
+    (G : GlobalRelativeFunctor.Presentation C B.over)
+    {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories (SCT.Morphism.Walking.«[1]» (Γ := Γ)))
+    (recognition : Anima.Recognition (Γ := Γ)) (reflects : Conservativity.ReflectsConstants D.map) :
+    IsEquiv (inclusion C B.over G) :=
+  inclusionIsEquiv C B.over G recognition
+    (Conservativity.pullbackReflection B.cone B.universal reflects
+      (Subcategory.isEmbedding (Realization.identityFull interval T)))
+    (Subcategory.isEmbedding (Realization.identityFull interval (Fun C.category S)))
+
+open SCT.Over.Factorization
+
+/-- The actual relative inclusion uses separate recognition and base-embedding inputs. -/
+def animaFamilyInclusionIsEquiv {Γ : Context} {S : CAT Γ} (C D : CategoryOverBase S)
+    (G : GlobalRelativeFunctor.Presentation C D)
+    {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories (SCT.Morphism.Walking.«[1]» (Γ := Γ)))
+    (recognition : Anima.Recognition (Γ := Γ))
+    (reflects : {P : CAT Γ} → isAn P → (family : MAP P (Ar D.category)) →
+      Factorization identityArrow (funPost D.map ◦ family) → Factorization identityArrow family)
+    (baseEmbedding : Embedding.IsEmbedding (identityArrow (C := Fun C.category S))) :
+    IsEquiv (inclusion C D G) :=
+  inclusionIsEquiv C D G recognition
+    (Conservativity.ofAnimaFamilies interval D.map reflects) baseEmbedding
+
+end SCT.FunctorialityUniversals.ConservativeRelativeFunctors

@@ -1,0 +1,82 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.ArgumentExchange
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.PostcomposedEvaluation.PostcompositionImage
+
+/-! Endpoint and postcomposition equations for the specified internal
+argument exchange. Their full cone compatibility is a separate obligation.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FunctorExchangeEndpoints
+open SCT SCT.Operations SCT.Morphism SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Functoriality SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.ArgumentExchange SCT.Product.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Product.ProductPairing
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.PointEvaluation
+open SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P I E C D : CAT Γ}
+
+def insertPermutation (a : MAP One I) :
+    (permutation P E I ◦ insert (P := P ×ₛ E) a) =₁ productMap (insert (P := P) a) (id₁ E) := by
+  let j := insert (P := P ×ₛ E) a
+  have first : ((pr₁ ◦ pr₁) ◦ j) =₁ (pr₁ : MAP (P ×ₛ E) P) := by
+    calc
+      _ =₁ pr₁ ◦ (pr₁ ◦ j) := by exact comp_assoc _ _ _
+      _ =₁ pr₁ ◦ id₁ _ := by exact pr₁ ◁ pair_β₁ _ _
+      _ =₁ _ := by exact comp_unitR _
+  have last : ((pr₂ ◦ pr₁) ◦ j) =₁ (pr₂ : MAP (P ×ₛ E) E) := by
+    calc
+      _ =₁ pr₂ ◦ (pr₁ ◦ j) := by exact comp_assoc _ _ _
+      _ =₁ pr₂ ◦ id₁ _ := by exact pr₂ ◁ pair_β₁ _ _
+      _ =₁ _ := by exact comp_unitR _
+  calc
+    _ =₁ pair ((pair (pr₁ ◦ pr₁) pr₂) ◦ j) ((pr₂ ◦ pr₁) ◦ j) := by exact pair_pre _ _ _
+    _ =₁ pair (pair pr₁ (const a)) pr₂ := by
+      exact pair_eq (pair_eq first (pair_β₂ _ _) ∙ pair_pre _ _ _) last
+    _ =₁ pair (insert a ◦ pr₁) (id₁ E ◦ pr₂) := by
+      exact pair_eq ((pair_eq (comp_unitL _) (const_pre a pr₁) ∙ pair_pre _ _ _) ⁻¹)
+        ((comp_unitL _) ⁻¹)
+    _ =₁ _ := by exact id₂ _
+
+def endpointDiagram (a : MAP One I) (h : MAP P (Fun I (Fun E C))) :
+    (evAt a ◦ diagram h) =₁ funUncurry (evAt a ◦ h) := by
+  calc
+    _ =₁ (InternalCurrying.doubleUncurry h ◦ permutation P E I) ◦ insert a := by exact AtPoint.curry_image _
+    _ =₁ InternalCurrying.doubleUncurry h ◦ (permutation P E I ◦ insert a) := by exact comp_assoc _ _ _
+    _ =₁ InternalCurrying.doubleUncurry h ◦ productMap (insert a) (id₁ E) := by exact _ ◁ insertPermutation a
+    _ =₁ funUncurry (funUncurry h ◦ insert a) := by exact (evaluate_restrict _ _ _) ⁻¹
+    _ =₁ _ := by exact evaluate_cong funEval ((AtPoint.uncurry_image h) ⁻¹)
+
+def endpoint (a : MAP One I) (E C : CAT Γ) :
+    (funPost (C := E) (evAt (C := C) a) ◦ exchange I E C) =₁ (evAt (C := Fun E C) a) := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal E C)
+  calc
+    _ =₁ evAt a ◦ funUncurry (exchange I E C) := by exact funPost_uncurry _ _
+    _ =₁ evAt a ◦ diagram (id₁ _) := by exact evAt a ◁ funCurry_β _
+    _ =₁ funUncurry (evAt a ◦ id₁ _) := by exact endpointDiagram a _
+    _ =₁ _ := by exact evaluate_cong funEval (comp_unitR _)
+
+def doublePost (f : MAP C D) (h : MAP P (Fun I (Fun E C))) :
+    InternalCurrying.doubleUncurry (funPost (funPost f) ◦ h) =₁
+      (f ◦ InternalCurrying.doubleUncurry h) :=
+  funPost_uncurry f (funUncurry h) ∙ evaluate_cong funEval (funPost_uncurry (funPost f) h)
+
+def naturalityFamily (f : MAP C D) (h : MAP P (Fun I (Fun E C))) :
+    (exchange I E D ◦ (funPost (funPost f) ◦ h)) =₁
+      (funPost (funPost f) ◦ (exchange I E C ◦ h)) := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal E (Fun I D))
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal I D)
+  calc
+    _ =₁ InternalCurrying.doubleUncurry (funPost (funPost f) ◦ h) ◦ permutation P E I := by exact doubleImage _
+    _ =₁ (f ◦ InternalCurrying.doubleUncurry h) ◦ permutation P E I := by exact doublePost f h ▷ _
+    _ =₁ f ◦ (InternalCurrying.doubleUncurry h ◦ permutation P E I) := by exact comp_assoc _ _ _
+    _ =₁ f ◦ InternalCurrying.doubleUncurry (exchange I E C ◦ h) := by exact f ◁ (doubleImage h) ⁻¹
+    _ =₁ _ := by exact (doublePost f _) ⁻¹
+
+def naturality (f : MAP C D) (I E : CAT Γ) :
+    (exchange I E D ◦ funPost (C := I) (funPost (C := E) f)) =₁
+      (funPost (C := E) (funPost (C := I) f) ◦ exchange I E C) :=
+  (funPost (funPost f) ◁ comp_unitR _) ∙
+    (naturalityFamily f (id₁ _) ∙ (exchange I E D ◁ (comp_unitR _) ⁻¹))
+end SCT.Fibration.FunctorExchangeEndpoints

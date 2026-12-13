@@ -1,0 +1,108 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.EndpointNormalization
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.EndpointConeOperations
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS03_TransportFunctors.FiberInput
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackInsertion
+
+/-! Each input to fiber transport lies over its prescribed base arrow. In
+both variances the input map presents the pullback of the comma diagram
+projection along the entire base-arrow family.
+
+Manuscript: Section 6.6. -/
+set_option quotPrecheck false
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FiberTransport.InputFibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.DirectedPullback
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses SCT.Equivalence SCT.Over
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {A B P : CAT Γ} (f : MAP A B) (b c : MAP P B) (v : MorphismFamily b c)
+
+def rectangle {E : CAT Γ} (a : MAP E B) (w : MAP P E) (x : MAP P B) (edge : (a ◦ w) =₁ x) :
+    Cone (a ◦ w) f (Pullback f x) :=
+  ⟨pullback₂, pullback₁, (pullback_cone f x).match ⁻¹ ∙ (edge ▷ pullback₂)⟩
+
+def rectangleUniversal {E : CAT Γ} (a : MAP E B) (w : MAP P E) (x : MAP P B) (edge : (a ◦ w) =₁ x) :
+    IsPullback (rectangle f a w x edge) := by
+  let base := cone_swap (pullback_cone f x)
+  let changed := cone_change_left (edge ⁻¹) base
+  apply isPullback_cone_identification (cone_retarget_match_identification changed _ ?_)
+    (isPullback_change_left _ _ (SwappedCone.isPullback (e := pullback_cone_isPullback f x)))
+  exact comp₂_cong (id₂ _) (inverse_inverse _ ∙ (inv₂ ◁ preWhisker_inverse edge _)) ∙ cone_change_left_matching _ base
+
+def normalizedRectangle {E : CAT Γ} (a : MAP E B) (w : MAP P E) (x : MAP P B) (edge : (a ◦ w) =₁ x) :
+    cone_swap (cone_change_left edge (rectangle f a w x edge)) ≅ᶜ pullback_cone f x := by
+  let rect := rectangle f a w x edge
+  apply cone_retarget_match_identification
+  calc
+    _ =₂ (rect.match ∙ (edge ▷ rect.left) ⁻¹) ⁻¹ := inv₂ ◁ cone_change_left_matching edge rect
+    _ =₂ _ := by change (((pullback_cone f x).match ⁻¹ ∙ (edge ▷ pullback₂)) ∙ (edge ▷ pullback₂) ⁻¹) ⁻¹ =₂ _; normalize_ident_whiskering
+
+namespace Source
+local notation "dom" => pullback_cone f b
+local notation "w" => Covariant.input f b c v
+local notation "raw" => arrowCone f (id₁ B) (Cone.left dom) (c ◦ Cone.right dom) w
+local notation "input" => DirectedPullback.lift f (id₁ B) raw
+local notation "outer" => Endpoint.source f
+local notation "rect" => rectangle f ev₀ v.arrow b v.source_frame
+
+def inputImage : cone_restrict input outer ≅ᶜ Composite.cone v.arrow ev₀ rect := by
+  calc
+    _ ≅ᶜ Endpoint.sourceOf f (cone_restrict input (cone f (id₁ B))) := Endpoint.sourceRestrict f _ _
+    _ ≅ᶜ Endpoint.sourceOf f raw := Endpoint.sourceCompare f (DirectedPullback.liftImage _ _ _)
+    _ ≅ᶜ (⟨(w).arrow, (dom).left, (w).source_frame⟩ : Cone ev₀ f _) := Endpoint.sourceArrowCone f _ _ w
+    _ ≅ᶜ _ := by
+      apply cone_retarget_match_identification
+      change ((dom).match ⁻¹ ∙ ((v.source_frame ▷ (dom).right) ∙ (comp_assoc _ _ _) ⁻¹)) =₂
+        (((dom).match ⁻¹ ∙ (v.source_frame ▷ (dom).right)) ∙ (comp_assoc _ _ _) ⁻¹)
+      exact (comp₂_assoc _ _ _) ⁻¹
+
+/-- The presented fiber has the original transport input as its projection. -/
+def presentation : BaseChange.Presentation v.arrow ⟨category f (id₁ B), diagram f (id₁ B)⟩ := by
+  let im := inputImage f b c v
+  exact ⟨Pullback f b, cone_swap (Insertion.Prescribed.square v.arrow ev₀ outer rect input im),
+    SwappedCone.isPullback (e := Insertion.Prescribed.universal v.arrow ev₀ outer rect input im
+      (Endpoint.sourceIsPullback f) (rectangleUniversal f ev₀ v.arrow b v.source_frame))⟩
+
+def bottomImage : Pasting.flatten v.arrow ev₀ outer (cone_swap (presentation f b c v).cone) ≅ᶜ rect := by
+  let middle := Insertion.Prescribed.square v.arrow ev₀ outer rect input (inputImage f b c v)
+  exact cone_compose (Insertion.Prescribed.image v.arrow ev₀ outer rect input (inputImage f b c v))
+    (Pasting.compare _ _ _ (cone_swap_twice middle))
+
+end Source
+
+namespace Target
+local notation "dom" => pullback_cone f c
+local notation "w" => Contravariant.input f b c v
+local notation "raw" => arrowCone (id₁ B) f (b ◦ Cone.right dom) (Cone.left dom) w
+local notation "input" => DirectedPullback.lift (id₁ B) f raw
+local notation "outer" => Endpoint.target f
+local notation "rect" => rectangle f ev₁ v.arrow c v.target_frame
+
+def inputImage : cone_restrict input outer ≅ᶜ Composite.cone v.arrow ev₁ rect := by
+  calc
+    _ ≅ᶜ Endpoint.targetOf f (cone_restrict input (cone (id₁ B) f)) := Endpoint.targetRestrict f _ _
+    _ ≅ᶜ Endpoint.targetOf f raw := Endpoint.targetCompare f (DirectedPullback.liftImage _ _ _)
+    _ ≅ᶜ (⟨(w).arrow, (dom).left, (w).target_frame⟩ : Cone ev₁ f _) := Endpoint.targetArrowCone f _ _ w
+    _ ≅ᶜ _ := by
+      apply cone_retarget_match_identification
+      change ((dom).match ⁻¹ ∙ ((v.target_frame ▷ (dom).right) ∙ (comp_assoc _ _ _) ⁻¹)) =₂
+        (((dom).match ⁻¹ ∙ (v.target_frame ▷ (dom).right)) ∙ (comp_assoc _ _ _) ⁻¹)
+      exact (comp₂_assoc _ _ _) ⁻¹
+
+/-- The presented fiber has the original transport input as its projection. -/
+def presentation : BaseChange.Presentation v.arrow ⟨category (id₁ B) f, diagram (id₁ B) f⟩ := by
+  let im := inputImage f b c v
+  exact ⟨Pullback f c, cone_swap (Insertion.Prescribed.square v.arrow ev₁ outer rect input im),
+    SwappedCone.isPullback (e := Insertion.Prescribed.universal v.arrow ev₁ outer rect input im
+      (Endpoint.targetIsPullback f) (rectangleUniversal f ev₁ v.arrow c v.target_frame))⟩
+
+def bottomImage : Pasting.flatten v.arrow ev₁ outer (cone_swap (presentation f b c v).cone) ≅ᶜ rect := by
+  let middle := Insertion.Prescribed.square v.arrow ev₁ outer rect input (inputImage f b c v)
+  exact cone_compose (Insertion.Prescribed.image v.arrow ev₁ outer rect input (inputImage f b c v))
+    (Pasting.compare _ _ _ (cone_swap_twice middle))
+
+end Target
+
+end SCT.Fibration.FiberTransport.InputFibers

@@ -1,0 +1,89 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.CocartesianLiftSquares
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS04_CommaProjections.SourceEvaluationFibration
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS03_GeometricSquares.WalkingSquareDiagrams
+
+/-! The square from a target arrow to the identity on its target, used in 1307.
+Its two triangles are restrictions of a single walking square.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.Pointwise.TargetArrowTransport
+open SCT SCT.Operations SCT.Cone SCT.Theory SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Square SCT.Triangle SCT.Triangle.Walking SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Equivalence SCT.Product.Constructions SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} (T : UnivalentTheory) {A B P : CAT Γ}
+local notation "r" => CartesianSquareCollapse.retraction (Γ := Γ) (fun X => T.squares X) (T.rezk _)
+  (T.segal _) (T.segal _) (T.segal _) (T.segal _) (T.segal _)
+local notation "k" => (s₁ ◦ r)
+local notation "I" => («[1]» (Γ := Γ))
+private def firstSide : (k ◦ Coordinates.coinsert zero) =₁ id₁ I := by
+  let upper := CartesianSquareCollapse.upperImage (Γ := Γ) (fun X => T.squares X) (T.rezk _)
+    (T.segal _) (T.segal _) (T.segal _) (T.segal _) (T.segal _)
+  calc
+    _ =₁ s₁ ◦ (r ◦ Coordinates.coinsert zero) := by exact comp_assoc _ _ _
+    _ =₁ s₁ ◦ (r ◦ (Gluing.upper ◦ d₂)) := by exact s₁ ◁ (r ◁ Faces.upperFirst ⁻¹)
+    _ =₁ s₁ ◦ ((d₁ ◦ s₁) ◦ d₂) := by exact s₁ ◁ ((upper ▷ d₂) ∙ (comp_assoc _ _ _) ⁻¹)
+    _ =₁ s₁ ◦ (d₁ ◦ id₁ I) := by exact s₁ ◁ ((d₁ ◁ s₁_d₂) ∙ comp_assoc _ _ _)
+    _ =₁ _ := by exact s₁_d₁ ∙ (s₁ ◁ comp_unitR _)
+
+private def lastSide : (k ◦ Coordinates.coinsert one) =₁ const one := by
+  let lower := CartesianSquareCollapse.lowerImage (Γ := Γ) (fun X => T.squares X) (T.rezk _)
+    (T.segal _) (T.segal _) (T.segal _) (T.segal _) (T.segal _)
+  calc
+    _ =₁ s₁ ◦ (r ◦ Coordinates.coinsert one) := by exact comp_assoc _ _ _
+    _ =₁ s₁ ◦ (r ◦ (Gluing.lower ◦ d₀)) := by exact s₁ ◁ (r ◁ Faces.lowerSecond ⁻¹)
+    _ =₁ s₁ ◦ (id₁ _ ◦ d₀) := by exact s₁ ◁ ((lower ▷ d₀) ∙ (comp_assoc _ _ _) ⁻¹)
+    _ =₁ _ := by exact s₁_d₀ ∙ (s₁ ◁ comp_unitL _)
+
+def diagram (b : MAP P (Ar A)) : MAP P (Ar (Ar A)) := WalkingDiagrams.diagram k b
+
+def square {s t : MAP P A} (a : MorphismFamily s t) :
+    MorphismFamily a.arrow (identityArrow ◦ t) where
+  arrow := diagram T a.arrow
+  source_frame := comp_unitL a.arrow ∙ ((funPre_id I A ▷ a.arrow) ∙
+    ((funPre_cong (firstSide T) ▷ a.arrow) ∙ WalkingDiagrams.read k zero a.arrow))
+  target_frame := (identityArrow ◁ a.target_frame) ∙ (comp_assoc _ _ _ ∙
+    ((WalkingDiagrams.constant A one ▷ a.arrow) ∙ ((funPre_cong (lastSide T) ▷ a.arrow) ∙ WalkingDiagrams.read k one a.arrow)))
+
+local notation:max "tri" C:arg => SourceEvaluation.triangleInput C
+local notation:max "Et" C:arg => SourceEvaluation.triangleInputEquiv C (T.segal C)
+local notation:max "cart" C:arg => SourceEvaluation.cartesian C T
+local notation:max "input" b:arg => (tri _ ◦ (funPre s₁ ◦ b))
+local notation:max "chosen" b:arg => Cartesian.Context.lift ev₀ (cart _) (input b)
+
+private def chosenImage (b : MAP P (Ar A)) : diagram T b =₁ chosen b :=
+  WalkingDiagrams.sectionImage r s₁ (tri A) (Et A) b
+
+/-- The triangle for a followed by an identity gives exactly a chosen
+cartesian lift for source evaluation, hence its directed Hom test. -/
+def cartesianAt {s t : MAP P A} (a : MorphismFamily s t) (z : MAP P (Ar A)) :
+    IsEquiv (CartesianArrow.homMap ev₀ (square T a).arrow z) :=
+  EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.target ev₀) (id₂ _)
+    (chosenImage T a.arrow) (CartesianChosenLiftHom.toEvaluationIsEquiv ev₀ (cart A) (input a.arrow) z
+      (T.segal _) (T.segal _) (T.segal _) (T.segal _) (T.squares _) (T.squares _))
+
+def postedImage (F : MAP A B) (b : MAP P (Ar A)) :
+    (funPost (funPost F) ◦ diagram T b) =₁ diagram T (funPost F ◦ b) :=
+  WalkingDiagrams.postedImage k F b
+
+/-- Postcomposition uses the same walking square in the target category. -/
+def postedAt (F : MAP A B) {s t : MAP P A} (a : MorphismFamily s t) (z : MAP P (Ar B)) :
+    IsEquiv (CartesianArrow.homMap ev₀ (funPost (funPost F) ◦ (square T a).arrow) z) :=
+  EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.target ev₀) (id₂ _)
+    (postedImage T F a.arrow) (cartesianAt T (Postcomposition.map F a) z)
+
+/-- Directed evaluation sends the actual cartesian square into a cartesian
+square over the original source. -/
+def evaluatedAt (F : MAP A B) {s t : MAP P A} (a : MorphismFamily s t)
+    (z : MAP P (DirectedPullback.category F (id₁ B))) :
+    IsEquiv (CartesianArrow.homMap (Cone.right (DirectedPullback.Endpoint.source F))
+      (funPost (DirectedEvaluation.source F) ◦ (square T a).arrow) z) :=
+  CocartesianLiftSquares.CartesianTransport.evaluator F _ z (postedAt T F a _)
+
+end SCT.Fibration.Pointwise.TargetArrowTransport
+end

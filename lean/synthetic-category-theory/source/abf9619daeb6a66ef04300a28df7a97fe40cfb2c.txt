@@ -1,0 +1,112 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS03_SquareCorners.CornerCompatibility.SquareUncurryingCorners
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS02_SquareCoordinates.SquareTransposeCorners
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.InternalCurrying.InternalCurryingFamilies
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.EndpointRestriction
+
+/-! Turn a walking square k : [1] × [1] → [1] into an arrow between arrows.
+Reading a side restricts k, and applying a functor posts the original arrow.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Square.WalkingDiagrams
+open SCT SCT.Operations SCT.Cone SCT.Morphism SCT.Morphism.Walking
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Square SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Equivalence SCT.Product.Constructions SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {A B P : CAT Γ}
+local notation "I" => («[1]» (Γ := Γ))
+local notation "swapI" => swap (C := I) (D := I)
+local notation:max "J" C:arg => Uncurrying.comparison C
+local notation:max "H" C:arg => (funPre swapI ◦ J C)
+
+private def chart (C : CAT Γ) : IsEquiv (H C) :=
+  equiv_compose _ _ (Uncurrying.comparisonIsEquiv C) (funPre_isEquiv _ (swap_isEquiv _ _))
+
+private def side (C : CAT Γ) (i : MAP One I) : (funPre (Coordinates.coinsert i) ◦ H C) =₁ evAt i := by
+  calc
+    _ =₁ (funPre (Coordinates.coinsert i) ◦ funPre swapI) ◦ J C := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ funPre (swapI ◦ Coordinates.coinsert i) ◦ J C := by exact funPre_comp _ _ ▷ _
+    _ =₁ funPre (insert i) ◦ J C := by exact funPre_cong (TransposeCorners.horizontal i) ▷ _
+    _ =₁ _ := by exact Uncurrying.side i
+
+private def cancelInverse {C D Q : CAT Γ} {v : MAP C D} (e : IsEquiv v) (b : MAP Q D) :
+    (v ◦ (e.inverse ◦ b)) =₁ b :=
+  comp_unitL b ∙ ((e.right_inverse_law ⁻¹ ▷ b) ∙ (comp_assoc _ _ _) ⁻¹)
+
+
+
+def diagram (k : MAP (I ×ₛ I) I) (b : MAP P (Ar A)) : MAP P (Ar (Ar A)) :=
+  (chart A).inverse ◦ (funPre k ◦ b)
+
+private def chartImage (k : MAP (I ×ₛ I) I) (b : MAP P (Ar A)) : (H A ◦ diagram k b) =₁ (funPre k ◦ b) :=
+  cancelInverse (chart A) _
+
+def read (k : MAP (I ×ₛ I) I) (i : MAP One I) (b : MAP P (Ar A)) :
+    (evAt i ◦ diagram k b) =₁ (funPre (k ◦ Coordinates.coinsert i) ◦ b) := by
+  calc
+    _ =₁ (funPre (Coordinates.coinsert i) ◦ H A) ◦ diagram k b := by exact (side A i) ⁻¹ ▷ _
+    _ =₁ funPre (Coordinates.coinsert i) ◦ (funPre k ◦ b) := by
+      exact (_ ◁ chartImage k b) ∙ comp_assoc _ _ _
+    _ =₁ _ := by exact (funPre_comp _ _ ▷ b) ∙ (comp_assoc _ _ _) ⁻¹
+
+def constant (C : CAT Γ) (i : MAP One I) : funPre (D := C) (const (P := I) i) =₁ (identityArrow ◦ evAt i) := by
+  calc
+    _ =₁ funPre (terminate I) ◦ funPre i := by exact (funPre_comp _ _) ⁻¹
+    _ =₁ (identityArrow ◦ Point.evaluation C) ◦ funPre i := by exact (TerminalRestriction.comparison I C) ⁻¹ ▷ _
+    _ =₁ _ := by exact (identityArrow ◁ EndpointRestriction.evaluation i) ∙ comp_assoc _ _ _
+
+private def postRestrict {C D X Y Q : CAT Γ} (F : MAP C D) (j : MAP X Y) (b : MAP Q (Fun Y C)) :
+    (funPre j ◦ (funPost F ◦ b)) =₁ (funPost F ◦ (funPre j ◦ b)) := by
+  calc
+    _ =₁ (funPre j ◦ funPost F) ◦ b := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (funPost F ◦ funPre j) ◦ b := by exact funPost_funPre j F ▷ _
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+private def chartPost (F : MAP A B) (v : MAP P (Ar (Ar A))) :
+    (H B ◦ (funPost (funPost F) ◦ v)) =₁ (funPost F ◦ (H A ◦ v)) := by
+  let R := funPre (D := B) swapI
+  let X := InternalCurrying.comparison I I A
+  calc
+    _ =₁ R ◦ (J B ◦ (funPost (funPost F) ◦ v)) := by exact comp_assoc _ _ _
+    _ =₁ R ◦ (R ◦ (InternalCurrying.comparison I I B ◦ (funPost (funPost F) ◦ v))) := by
+      exact R ◁ comp_assoc _ _ _
+    _ =₁ R ◦ (R ◦ (funPost F ◦ (X ◦ v))) := by
+      exact R ◁ (R ◁ InternalCurrying.Postcomposition.family F v)
+    _ =₁ R ◦ (funPost F ◦ (funPre swapI ◦ (X ◦ v))) := by exact R ◁ postRestrict F swapI _
+    _ =₁ funPost F ◦ (funPre swapI ◦ (funPre swapI ◦ (X ◦ v))) := by exact postRestrict F swapI _
+    _ =₁ funPost F ◦ (funPre swapI ◦ (J A ◦ v)) := by exact funPost F ◁ (_ ◁ (comp_assoc _ _ _) ⁻¹)
+    _ =₁ _ := by exact funPost F ◁ (comp_assoc _ _ _) ⁻¹
+
+def postedImage (k : MAP (I ×ₛ I) I) (F : MAP A B) (b : MAP P (Ar A)) :
+    (funPost (funPost F) ◦ diagram k b) =₁ diagram k (funPost F ◦ b) := by
+  apply equiv_reflect (chart B)
+  calc
+    _ =₁ funPost F ◦ (H A ◦ diagram k b) := by exact chartPost F _
+    _ =₁ funPost F ◦ (funPre k ◦ b) := by exact funPost F ◁ chartImage k b
+    _ =₁ funPre k ◦ (funPost F ◦ b) := by exact (postRestrict F k b) ⁻¹
+    _ =₁ _ := by exact (chartImage k _) ⁻¹
+
+/-- In triangle coordinates, the diagram is the chosen section applied to
+the input triangle. The equivalence q cancels on that same input. -/
+def sectionImage {X Y : CAT Γ} (r : MAP (I ×ₛ I) X) (d : MAP X I)
+    (q : MAP (Fun X A) Y) (e : IsEquiv q) (b : MAP P (Ar A)) :
+    diagram (d ◦ r) b =₁ (((chart A).inverse ◦ funPre r) ◦ e.inverse) ◦ (q ◦ (funPre d ◦ b)) := by
+  let v := funPre (D := A) d ◦ b
+  let R := funPre (D := A) r
+  change ((chart A).inverse ◦ (funPre (d ◦ r) ◦ b)) =₁
+    (((chart A).inverse ◦ R) ◦ (e).inverse) ◦ (q ◦ v)
+  have cancel : ((e).inverse ◦ (q ◦ v)) =₁ v :=
+    comp_unitL v ∙ (((e).left_inverse_law ⁻¹ ▷ v) ∙ (comp_assoc _ _ _) ⁻¹)
+  calc
+    _ =₁ (chart A).inverse ◦ ((R ◦ funPre d) ◦ b) := by
+      exact (chart A).inverse ◁ ((funPre_comp _ _) ⁻¹ ▷ b)
+    _ =₁ (chart A).inverse ◦ (R ◦ v) := by exact (chart A).inverse ◁ comp_assoc _ _ _
+    _ =₁ ((chart A).inverse ◦ R) ◦ v := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹ ∙ (((chart A).inverse ◦ R) ◁ cancel ⁻¹)
+
+end SCT.Square.WalkingDiagrams
+end

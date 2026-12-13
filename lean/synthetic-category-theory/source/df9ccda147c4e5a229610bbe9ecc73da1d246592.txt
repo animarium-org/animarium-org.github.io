@@ -1,0 +1,95 @@
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS01_AdjunctionData.ComponentNormalization
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS01_DirectedPullbacks.DirectedPullbacks
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.Tautological
+
+/-! The unit and counit define the two directed-pullback Hom maps. Their lifts
+retain the original product-valued base leg and the full endpoint matching.
+Inverse laws are a subsequent obligation.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.HomComparison
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Triangle SCT.Triangle.Segal
+open SCT.Cone SCT.Cone.Identifications SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D P : CAT Γ} {l : MAP C D} {r : MAP D C}
+variable (adj : Data l r)
+
+/-- Unit at an arbitrary parameter family, with normalized source and composite target. -/
+def unitAt (x : MAP P C) : MorphismFamily x (r ◦ (l ◦ x)) :=
+  Components.unitAt adj.unit x
+
+/-- Counit at an arbitrary parameter family, with normalized composite source and target. -/
+def counitAt (y : MAP P D) : MorphismFamily (l ◦ (r ◦ y)) y :=
+  Components.counitAt adj.counit y
+
+/-- The arbitrary-family formula u maps to r(u) after the unit. -/
+def toRight (segal : IsEquiv (short_edges C)) {x : MAP P C} {y : MAP P D}
+    (arrow : MorphismFamily (l ◦ x) y) : MorphismFamily x (r ◦ y) :=
+  compose segal (unitAt adj x) (Postcomposition.map r arrow)
+
+/-- The arbitrary-family formula v maps to the counit after l(v). -/
+def toLeft (segal : IsEquiv (short_edges D)) {x : MAP P C} {y : MAP P D}
+    (arrow : MorphismFamily x (r ◦ y)) : MorphismFamily (l ◦ x) y :=
+  compose segal (Postcomposition.map l arrow) (counitAt adj y)
+
+namespace Forward
+local notation "H" => DirectedPullback.category l (id₁ D)
+local notation "base" => DirectedPullback.base l (id₁ D)
+local notation "x" => pr₁ ◦ base
+local notation "y" => pr₂ ◦ base
+
+/-- Decode the actual universal cone, then normalize the two endpoint frames. -/
+def input : MorphismFamily (l ◦ x) y :=
+  retarget_family (EndpointFiber.familyOfCone (DirectedPullback.cone l (id₁ D)))
+    (comp_assoc base pr₁ l)
+    (comp_unitL y ∙ comp_assoc base pr₂ (id₁ D))
+
+variable (segal : IsEquiv (short_edges C))
+def output : MorphismFamily ((id₁ C ◦ pr₁) ◦ base) ((r ◦ pr₂) ◦ base) :=
+  retarget_family (toRight adj segal (input (l := l)))
+    ((comp_unitL x ∙ comp_assoc base pr₁ (id₁ C)) ⁻¹)
+    ((comp_assoc base pr₂ r) ⁻¹)
+
+def map : MAP H (DirectedPullback.category (id₁ C) r) :=
+  EndpointFiber.extension base (output adj segal)
+
+/-- The complete pullback image, with the original base leg. -/
+def image : cone_restrict (map adj segal) (DirectedPullback.cone (id₁ C) r) ≅ᶜ
+    EndpointFiber.boundary_cone base (output adj segal) :=
+  EndpointFiber.extension_image base (output adj segal)
+
+def baseImage : (DirectedPullback.base (id₁ C) r ◦ map adj segal) =₁ base :=
+  (image adj segal).right
+end Forward
+
+namespace Backward
+local notation "H" => DirectedPullback.category (id₁ C) r
+local notation "base" => DirectedPullback.base (id₁ C) r
+local notation "x" => pr₁ ◦ base
+local notation "y" => pr₂ ◦ base
+
+def input : MorphismFamily x (r ◦ y) :=
+  retarget_family (EndpointFiber.familyOfCone (DirectedPullback.cone (id₁ C) r))
+    (comp_unitL x ∙ comp_assoc base pr₁ (id₁ C))
+    (comp_assoc base pr₂ r)
+
+variable (segal : IsEquiv (short_edges D))
+def output : MorphismFamily ((l ◦ pr₁) ◦ base) ((id₁ D ◦ pr₂) ◦ base) :=
+  retarget_family (toLeft adj segal (input (r := r)))
+    ((comp_assoc base pr₁ l) ⁻¹)
+    ((comp_unitL y ∙ comp_assoc base pr₂ (id₁ D)) ⁻¹)
+
+def map : MAP H (DirectedPullback.category l (id₁ D)) :=
+  EndpointFiber.extension base (output adj segal)
+
+def image : cone_restrict (map adj segal) (DirectedPullback.cone l (id₁ D)) ≅ᶜ
+    EndpointFiber.boundary_cone base (output adj segal) :=
+  EndpointFiber.extension_image base (output adj segal)
+
+def baseImage : (DirectedPullback.base l (id₁ D) ◦ map adj segal) =₁ base :=
+  (image adj segal).right
+end Backward
+end SCT.Adjunction.HomComparison

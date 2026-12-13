@@ -1,0 +1,184 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.SectionBaseChangeEndpoints
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeIdentifications
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.ConeExtensions.ConeRightExtensions
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS03_InsertingPoints.InsertionProjections
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.Presentations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS03_InsertingPoints.Parameters
+
+/-! A specified vertex image of a constant-base diagram determines its entire
+vertex cone. Subsequent parameter changes restrict this same certificate.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.BaseChange.ConstantDiagram
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Cone SCT.Cone.Identifications
+open SCT.Product.UniversalProperty SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.PointEvaluation.Parameters
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P I C D : CAT Γ} {f : MAP C D}
+  (diagram : MAP (P ×ₛ I) C) (base : MAP P D) (normal : f ◦ diagram =₁ base ◦ pr₁)
+
+def originalCone : Cone f base (P ×ₛ I) := ⟨diagram, pr₁, normal⟩
+
+def vertexCone (x : MAP P C) (change : base =₁ f ◦ x) : Cone f base P :=
+  ⟨x, id₁ P, (comp_unitR base) ⁻¹ ∙ change ⁻¹⟩
+
+def vertexImage (a : MAP One I) {x : MAP P C} (frame : diagram ◦ insert a =₁ x)
+    (change : base =₁ f ◦ x)
+    (image : ((change ∙ constantFrame base a) ∙ (normal ▷ insert a)) =₂
+      post_triangle f diagram (insert a) frame) :
+    ConeIdentification₁ (cone_restrict (insert a) (originalCone diagram base normal)) (vertexCone base x change) := by
+  apply restrictionWithFrames _ _ _ frame (pair_β₁ (id₁ P) (const a))
+  refine (?_) ⁻¹
+  calc
+    _ =₂ ((comp_unitR base) ⁻¹ ∙ change ⁻¹) ∙
+        ((change ∙ constantFrame base a) ∙ (normal ▷ insert a)) := by
+      exact comp₂_cong (id₂ _) (image ⁻¹)
+    _ =₂ (comp_unitR base) ⁻¹ ∙ (change ⁻¹ ∙
+        (change ∙ (constantFrame base a ∙ (normal ▷ insert a)))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_assoc _ _ _)) ∙ comp₂_assoc _ _ _
+    _ =₂ (comp_unitR base) ⁻¹ ∙ (constantFrame base a ∙ (normal ▷ insert a)) := by
+      exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+    _ =₂ ((comp_unitR base) ⁻¹ ∙ constantFrame base a) ∙ (normal ▷ insert a) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong (inv_comp_left _ _) (id₂ _)
+
+/-- Restriction of the same full vertex certificate through the actual
+parameter-insertion comparison. Both projections and matching are retained. -/
+def vertexImageRestricted {Q : CAT Γ} (r : MAP Q P)
+    (a : MAP One I) {x : MAP P C} (frame : diagram ◦ insert a =₁ x)
+    (change : base =₁ f ◦ x)
+    (image : ((change ∙ constantFrame base a) ∙ (normal ▷ insert a)) =₂
+      post_triangle f diagram (insert a) frame) :
+    ConeIdentification₁
+      (cone_restrict (insert a) (cone_restrict (productMap r (id₁ I)) (originalCone diagram base normal)))
+      (cone_restrict r (vertexCone base x change)) :=
+  cone_compose (cone_identification_restrict_One r (vertexImage diagram base normal a frame change image))
+    (cone_compose (cone_inverse (cone_restrict_assoc r (insert a) (originalCone diagram base normal)))
+      (cone_compose (cone_action_One (originalCone diagram base normal) ((ParameterInsertion.value (a := a) r) ⁻¹))
+        (cone_restrict_assoc (insert a) (productMap r (id₁ I)) (originalCone diagram base normal))))
+
+section ChangeBase
+variable {Q : CAT Γ} (r : MAP Q P) (v : MAP Q D) (baseChange : base ◦ r =₁ v)
+local notation "restricted" => cone_restrict (productMap r (id₁ I)) (originalCone diagram base normal)
+local notation "factor" => pair_β₁ (r ◦ pr₁) (id₁ I ◦ pr₂)
+
+def changedCone : Cone f v (Q ×ₛ I) :=
+  RightExtension.cone restricted pr₁ (RightExtension.factorMatching restricted pr₁ r factor baseChange)
+
+def changedVertex (x : MAP P C) (change : base =₁ f ◦ x) : Cone f v Q :=
+  let vertex := cone_restrict r (vertexCone base x change)
+  RightExtension.cone vertex (id₁ Q) (RightExtension.factorMatching vertex (id₁ Q) r
+    ((comp_unitR r) ⁻¹ ∙ comp_unitL r) baseChange)
+
+/-- All three triangle vertices use this same full change-of-base comparison. -/
+def changedVertexImage (a : MAP One I) {x : MAP P C} (frame : diagram ◦ insert a =₁ x)
+    (change : base =₁ f ◦ x)
+    (image : ((change ∙ constantFrame base a) ∙ (normal ▷ insert a)) =₂
+      post_triangle f diagram (insert a) frame) :
+    ConeIdentification₁ (cone_restrict (insert a) (changedCone diagram base normal r v baseChange))
+      (changedVertex base r v baseChange x change) := by
+  let boundary := vertexImageRestricted diagram base normal r a frame change image
+  let qFrame := pair_β₁ (id₁ Q) (const a)
+  let endpointFactor := (comp_unitR r) ⁻¹ ∙ comp_unitL r
+  have square : endpointFactor ∙ boundary.right =₂
+      (r ◁ qFrame) ∙ (comp_assoc (insert a) pr₁ r ∙ (factor ▷ insert a)) :=
+    SCT.PointEvaluation.InsertionProjections.vertexFactorSquare a r
+  exact cone_compose
+    (RightExtension.compare boundary qFrame
+      (RightExtension.factorSquare boundary r _ endpointFactor baseChange qFrame square))
+    (RightExtension.restrictFactored restricted pr₁ r factor baseChange (insert a))
+/-- Normalized matching of a transferred vertex. The middle correction is
+retained explicitly; it need not be the identity identification. -/
+def changedVertexMatching (x : MAP P C) (change : base =₁ f ◦ x) :
+    (changedVertex base r v baseChange x change).match =₂
+      (comp_unitR v) ⁻¹ ∙ (baseChange ∙
+        ((change ⁻¹ ▷ r) ∙ (comp_assoc r x f) ⁻¹)) := by
+  let A := comp_assoc r (id₁ P) base
+  let U := comp_unitR base ▷ r
+  let L := base ◁ comp_unitL r
+  let tail := (change ⁻¹ ▷ r) ∙ (comp_assoc r x f) ⁻¹
+  have restrictionImage : (cone_restrict r (vertexCone base x change)).match =₂ A ∙ (U ⁻¹ ∙ tail) := by
+    calc
+      _ =₂ A ∙ ((((comp_unitR base) ⁻¹ ▷ r) ∙ (change ⁻¹ ▷ r)) ∙ (comp_assoc r x f) ⁻¹) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _))
+      _ =₂ A ∙ ((U ⁻¹ ∙ (change ⁻¹ ▷ r)) ∙ (comp_assoc r x f) ⁻¹) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (comp₂_cong (preWhisker_inverse _ _) (id₂ _)) (id₂ _))
+      _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+  calc
+    _ =₂ ((comp_unitR v) ⁻¹ ∙ (baseChange ∙ L)) ∙ (A ∙ (U ⁻¹ ∙ tail)) := by
+      exact comp₂_cong (RightExtension.identityFactorMatching r baseChange) restrictionImage
+    _ =₂ (comp_unitR v) ⁻¹ ∙ (baseChange ∙ (L ∙ (A ∙ (U ⁻¹ ∙ tail)))) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ (comp_unitR v) ⁻¹ ∙ (baseChange ∙ ((L ∙ A) ∙ (U ⁻¹ ∙ tail))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹))
+    _ =₂ (comp_unitR v) ⁻¹ ∙ (baseChange ∙ (U ∙ (U ⁻¹ ∙ tail))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (comp₂_cong ((SCT.Ident.FunctorCoherence.Whiskered.triangle r base) ⁻¹) (id₂ _)))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp_inv_left _ _))
+def normalizedVertex (x : MAP P C) (change : base =₁ f ◦ x) : Cone f v Q :=
+  ⟨x ◦ r, id₁ Q, (comp_unitR v) ⁻¹ ∙ (baseChange ∙
+    ((change ⁻¹ ▷ r) ∙ (comp_assoc r x f) ⁻¹))⟩
+
+def changedVertexComparison (x : MAP P C) (change : base =₁ f ◦ x) :
+    ConeIdentification₁ (changedVertex base r v baseChange x change)
+      (normalizedVertex base r v baseChange x change) :=
+  SCT.Cone.Transport.cone_retarget_match_identification _ _ (changedVertexMatching base r v baseChange x change)
+
+def vertexChangeComparison (x : MAP P C) {before after : base =₁ f ◦ x}
+    (image : before =₂ after) :
+    ConeIdentification₁ (changedVertex base r v baseChange x before)
+      (changedVertex base r v baseChange x after) :=
+  cone_compose (cone_inverse (changedVertexComparison base r v baseChange x after))
+    (cone_compose (SCT.Cone.Transport.cone_retarget_match_identification _ _
+      (comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (comp₂_cong (preWhisker r ◁ (inv₂ ◁ image)) (id₂ _)))))
+      (changedVertexComparison base r v baseChange x before))
+end ChangeBase
+section SectionVertex
+variable {T : CAT Γ} (v : MAP T D) (given : SCT.Equivalence.Section f)
+local notation "sectionBase" => f ◦ given.section
+local notation "sectionChange" => comp_unitL v ∙ (given.section_law ⁻¹ ▷ v)
+
+/-- At either end of the triangle the transferred cone compares with the
+existing chosen section cone, including its original matching witness. -/
+def sectionVertexComparison : ConeIdentification₁
+    (changedVertex sectionBase v v sectionChange given.section (id₂ sectionBase))
+    (SCT.Over.BaseChange.Section.cone given) := by
+  apply cone_compose (SCT.Cone.Transport.cone_retarget_match_identification _ _ ?_)
+    (changedVertexComparison sectionBase v v sectionChange given.section (id₂ sectionBase))
+  have trivial : ((id₂ sectionBase) ⁻¹ ▷ v) =₂ id₂ (sectionBase ◦ v) :=
+    preWhisker_id₂ _ _ ∙ (preWhisker v ◁ inverse_identity _)
+  calc
+    _ =₂ (comp_unitR v) ⁻¹ ∙ (sectionChange ∙ (comp_assoc v given.section f) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (Single.comp₂_unitL _ ∙ comp₂_cong trivial (id₂ _)))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+
+/-- The middle insertion is compared with the relative section composite,
+using its full structural triangle rather than just its underlying map. -/
+def middleVertexComparison : ConeIdentification₁
+    (changedVertex sectionBase v v sectionChange (given.section ◦ (f ◦ given.section))
+      (f ◁ SCT.Equivalence.Triangles.leftUnit given.section_law))
+    (SCT.Over.BaseChange.Section.middleCone (v := v) given) := by
+  let x := given.section ◦ (f ◦ given.section)
+  let alpha := f ◁ SCT.Equivalence.Triangles.leftUnit given.section_law
+  let A := comp_assoc v x f
+  have matching : (SCT.Over.BaseChange.Section.middleCone (v := v) given).match =₂
+      (normalizedVertex sectionBase v v sectionChange x alpha).match := by
+    calc
+      _ =₂ ((comp_unitR v) ⁻¹ ∙ comp_unitL v) ∙
+          (((given.section_law ⁻¹ ▷ v) ∙ (alpha ⁻¹ ▷ v)) ∙ A ⁻¹) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _))
+      _ =₂ (comp_unitR v) ⁻¹ ∙ (comp_unitL v ∙
+          (((given.section_law ⁻¹ ▷ v) ∙ (alpha ⁻¹ ▷ v)) ∙ A ⁻¹)) := by exact comp₂_assoc _ _ _
+      _ =₂ (comp_unitR v) ⁻¹ ∙ (comp_unitL v ∙
+          ((given.section_law ⁻¹ ▷ v) ∙ ((alpha ⁻¹ ▷ v) ∙ A ⁻¹))) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_assoc _ _ _))
+      _ =₂ _ := by exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+  exact cone_compose (SCT.Cone.Transport.cone_retarget_match_identification _ _ (matching ⁻¹))
+    (changedVertexComparison sectionBase v v sectionChange x alpha)
+end SectionVertex
+end SCT.Over.BaseChange.ConstantDiagram

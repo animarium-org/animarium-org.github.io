@@ -1,0 +1,141 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Terminal
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+/-! # Commutative squares of identifications
+
+Following Definition 1.1.4, a square of identifications commutes when its two
+composites are identified. This file collects the basic operations on such
+squares: the identity square, pasting two squares vertically or horizontally,
+transposing and inverting, whiskering by a functor, and replacing sides by
+identified ones. Throughout, identifications are families over a category `X`;
+`Term` stands for a functor into `D` from the context `C`.
+
+Manuscript: Section 1.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Ident.Square
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E K P Q R T W X Y Z : CAT Γ}
+open SCT.Ident.Specialization
+
+section
+local infix:10 " ＝ " => Equalities.EqA X
+
+/-! ## Building commutative squares: identities, pasting, transposing, inverting -/
+def identity_square₂ {D : CAT Γ} {x y : MAP C D} (α : x ＝ y) :
+    SquareCell₂ α α (const (id₂ x)) (const (id₂ y)) :=
+  (comp₂_unitR α) ⁻¹ ∙ comp₂_unitL α
+
+def paste_square₂ {D : CAT Γ} {x y x' y' x'' y'' : MAP C D} {t : x ＝ y} {m : x' ＝ y'} {b : x'' ＝ y''} {l₁ : x ＝ x'} {r₁ : y ＝ y'} {l₂ : x' ＝ x''} {r₂ : y' ＝ y''} (upper : SquareCell₂ t m l₁ r₁) (lower : SquareCell₂ m b l₂ r₂) :
+    SquareCell₂ t b (l₂ ∙ l₁) (r₂ ∙ r₁) :=
+  comp₂_assoc b l₂ l₁ ∙
+  (comp₂_cong lower (id₂ l₁) ∙
+    ((comp₂_assoc r₂ m l₁) ⁻¹ ∙
+      (comp₂_cong (id₂ r₂) upper ∙ comp₂_assoc r₂ r₁ t)))
+
+def adjoin_square₂ {D : CAT Γ} {x y z x' y' z' : MAP C D} {t₁ : x ＝ y} {b₁ : x' ＝ y'} {t₂ : y ＝ z} {b₂ : y' ＝ z'} {l : x ＝ x'} {m : y ＝ y'} {r : z ＝ z'} (first : SquareCell₂ t₁ b₁ l m) (second : SquareCell₂ t₂ b₂ m r) :
+    SquareCell₂ (t₂ ∙ t₁) (b₂ ∙ b₁) l r :=
+  (comp₂_assoc b₂ b₁ l) ⁻¹ ∙
+  (comp₂_cong (id₂ b₂) first ∙
+    (comp₂_assoc b₂ m t₁ ∙
+      (comp₂_cong second (id₂ t₁) ∙ (comp₂_assoc r t₂ t₁) ⁻¹)))
+
+def transpose_square₂ {D : CAT Γ} {x y x' y' : MAP C D} {t : x ＝ y} {b : x' ＝ y'} {l : x ＝ x'} {r : y ＝ y'} (square : SquareCell₂ t b l r) :
+    SquareCell₂ l r t b :=
+  square ⁻¹
+
+def inverse_square₂ {D : CAT Γ} {x y x' y' : MAP C D} {t : x ＝ y} {b : x' ＝ y'} {l : x ＝ x'} {r : y ＝ y'} (square : SquareCell₂ t b l r) :
+    SquareCell₂ b t (l ⁻¹) (r ⁻¹) :=
+  let rearranged : t =₁ ((r ⁻¹ ∙ b) ∙ l) := (comp₂_assoc (r ⁻¹) b l) ⁻¹ ∙
+        (comp₂_cong (id₂ (r ⁻¹)) square ∙ (inv_comp_left r t) ⁻¹)
+  (comp_inv_right (r ⁻¹ ∙ b) l ∙ comp₂_cong rearranged (id₂ (l ⁻¹))) ⁻¹
+
+def inv_comp_square₂ {D : CAT Γ} {x y z x' y' z' : MAP C D} {α : x ＝ z} {β : y ＝ z} {α' : x' ＝ z'} {β' : y' ＝ z'} {L : x ＝ x'} {R : y ＝ y'} {V : z ＝ z'} (left : SquareCell₂ α α' L V) (right : SquareCell₂ β β' R V) :
+    SquareCell₂ (β ⁻¹ ∙ α) (β' ⁻¹ ∙ α') L R :=
+  adjoin_square₂ left
+  (transpose_square₂ (inverse_square₂ (transpose_square₂ right)))
+
+/-! ## Whiskering a commutative square -/
+def post_square₂ {B C D : CAT Γ} (F : MAP C D) {f g f' g' : MAP B C} {t : f ＝ g} {b : f' ＝ g'} {l : f ＝ f'} {r : g ＝ g'} (square : SquareCell₂ t b l r) :
+    SquareCell₂ (F ◁ t) (F ◁ b) (F ◁ l) (F ◁ r) :=
+  postWhisker_comp₂ F b l ∙
+  ((postWhisker F ◁ square) ∙ (postWhisker_comp₂ F r t) ⁻¹)
+
+def pre_square₂ {D : CAT Γ} (k : MAP B C) {x y x' y' : MAP C D} {t : x ＝ y} {b : x' ＝ y'} {l : x ＝ x'} {r : y ＝ y'} (square : SquareCell₂ t b l r) :
+    SquareCell₂ (t ▷ k) (b ▷ k) (l ▷ k) (r ▷ k) :=
+  preWhisker_comp₂ b l k ∙
+  ((preWhisker k ◁ square) ∙ (preWhisker_comp₂ r t k) ⁻¹)
+
+def hcomp_square₂_outer {A B C : CAT Γ} {f f' : MAP A B} {g g' G G' : MAP B C} {α : g ＝ g'} {δ : G ＝ G'} {p : g ＝ G} {q : g' ＝ G'} (square : SquareCell₂ α δ p q) (β : f ＝ f') :
+    SquareCell₂ (α ⋆ β) (δ ⋆ β) (p ▷ f) (q ▷ f') :=
+  (comp₂_assoc (δ ▷ f') (G ◁ β) (p ▷ f)) ⁻¹ ∙
+  (comp₂_cong (id₂ (δ ▷ f')) (interchange p β) ∙
+  (comp₂_assoc (δ ▷ f') (p ▷ f') (g ◁ β) ∙
+  (comp₂_cong (preWhisker_comp₂ δ p f') (id₂ (g ◁ β)) ∙
+  (comp₂_cong (preWhisker f' ◁ square) (id₂ (g ◁ β)) ∙
+  (comp₂_cong ((preWhisker_comp₂ q α f') ⁻¹) (id₂ (g ◁ β)) ∙
+    (comp₂_assoc (q ▷ f') (α ▷ f') (g ◁ β)) ⁻¹)))))
+
+def hcomp_square₂_inner {A B C : CAT Γ} {f f' F F' : MAP A B} {g g' : MAP B C} {α : f ＝ f'} {δ : F ＝ F'} {p : f ＝ F} {q : f' ＝ F'} (square : SquareCell₂ α δ p q) (β : g ＝ g') :
+    SquareCell₂ (β ⋆ α) (β ⋆ δ) (g ◁ p) (g' ◁ q) :=
+  (comp₂_assoc (β ▷ F') (g ◁ δ) (g ◁ p)) ⁻¹ ∙
+  (comp₂_cong (id₂ (β ▷ F')) (postWhisker_comp₂ g δ p) ∙
+  (comp₂_cong (id₂ (β ▷ F')) (postWhisker g ◁ square) ∙
+  (comp₂_cong (id₂ (β ▷ F')) ((postWhisker_comp₂ g q α) ⁻¹) ∙
+  (comp₂_assoc (β ▷ F') (g ◁ q) (g ◁ α) ∙
+  (comp₂_cong ((interchange β q) ⁻¹) (id₂ (g ◁ α)) ∙
+    (comp₂_assoc (g' ◁ q) (β ▷ f') (g ◁ α)) ⁻¹)))))
+
+/-! ## Replacing sides by identified ones, and constant squares -/
+def replace_sides₂ {D : CAT Γ} {x y x' y' : MAP C D} {t : x ＝ y} {b : x' ＝ y'} {l l' : x ＝ x'} {r r' : y ＝ y'} (change_left : l =₁ l') (change_right : r =₁ r') (square : SquareCell₂ t b l r) :
+    SquareCell₂ t b l' r' :=
+  comp₂_cong (id₂ b) change_left ∙ (square ∙ comp₂_cong (change_right ⁻¹) (id₂ t))
+
+def replace_edges₂ {D : CAT Γ} {x y x' y' : MAP C D} {t t' : x ＝ y} {b b' : x' ＝ y'} {l : x ＝ x'} {r : y ＝ y'} (change_top : t =₁ t') (change_bottom : b =₁ b') (square : SquareCell₂ t b l r) :
+    SquareCell₂ t' b' l r :=
+  comp₂_cong change_bottom (id₂ l) ∙ (square ∙ comp₂_cong (id₂ r) (change_top ⁻¹))
+
+def constant_square₂ {D : CAT Γ} {x y x' y' : MAP C D} {t : x =₁ y} {b : x' =₁ y'} {l : x =₁ x'} {r : y =₁ y'} (square : SquareCell₂ t b l r) :
+    SquareCell₂ (X := X) (const t) (const b) (const l) (const r) :=
+  (const_comp (X := X) b l) ⁻¹ ∙ (const_cong square ∙ const_comp (X := X) r t)
+
+def unconst_sides₂ {D : CAT Γ} {x y x' y' : MAP C D} {t : x =₁ y} {b : x' =₁ y'} {l : x =₁ x'} {r : y =₁ y'} :
+    SquareCell₂ t b (const l) (const r) → SquareCell₂ t b l r :=
+  replace_sides₂ (const_over_terminal l) (const_over_terminal r)
+
+def const_sides₂ {D : CAT Γ} {x y x' y' : MAP C D} {t : x =₁ y} {b : x' =₁ y'} {l : x =₁ x'} {r : y =₁ y'} :
+    SquareCell₂ t b l r → SquareCell₂ t b (const l) (const r) :=
+  replace_sides₂ ((const_over_terminal l) ⁻¹) ((const_over_terminal r) ⁻¹)
+
+/-! ## Regrouping whiskered composites -/
+def project_composite {Y K C : CAT Γ} {h₀ h₁ h₂ : MAP Y K} {z : MAP Y C} (π : MAP K C) (β : h₁ ＝ h₂) (α : h₀ ＝ h₁) (b : ((π ◦ h₂) ＝ z)) :
+    (b ∙ (π ◁ (β ∙ α))) =₁ ((b ∙ (π ◁ β)) ∙ (π ◁ α)) :=
+  (comp₂_assoc b (π ◁ β) (π ◁ α)) ⁻¹ ∙
+  comp₂_cong (id₂ b) (postWhisker_comp₂ π β α)
+
+def postwhiskered_composite {A B C : CAT Γ} {a b c : MAP A B} {x : MAP A C} (k : MAP B C) (α : b ＝ c) (β : a ＝ b) (γ : (x ＝ (k ◦ a))) :
+    ((k ◁ (α ∙ β)) ∙ γ) =₁ ((k ◁ α) ∙ ((k ◁ β) ∙ γ)) :=
+  comp₂_assoc (k ◁ α) (k ◁ β) γ ∙
+  comp₂_cong (postWhisker_comp₂ k α β) (id₂ γ)
+
+def prewhiskered_composite {D : CAT Γ} {a b c : MAP C D} {x : MAP B D} (k : MAP B C) (α : b ＝ c) (β : a ＝ b) (γ : (x ＝ (a ◦ k))) :
+    (((α ∙ β) ▷ k) ∙ γ) =₁ ((α ▷ k) ∙ ((β ▷ k) ∙ γ)) :=
+  comp₂_assoc (α ▷ k) (β ▷ k) γ ∙
+  comp₂_cong (preWhisker_comp₂ α β k) (id₂ γ)
+
+/-! ## Filling a cube of squares -/
+def fill_cube₂ {D : CAT Γ} {a b c d a' b' c' d' : MAP C D} {t : a ＝ d} {k : b ＝ c} {l : a ＝ b} {r : d ＝ c} {t' : a' ＝ d'} {k' : b' ＝ c'} {l' : a' ＝ b'} {r' : d' ＝ c'} {va : a ＝ a'} {vb : b ＝ b'} {vc : c ＝ c'} {vd : d ＝ d'} (upper : SquareCell₂ t k l r) (lower : SquareCell₂ t' k' l' r') (left : SquareCell₂ l l' va vb) (right : SquareCell₂ r r' vd vc) (back : SquareCell₂ vb vc k k') :
+    SquareCell₂ t t' va vd :=
+  replace_sides₂ (inv_comp_left l' va) (inv_comp_left r' vd)
+  (paste_square₂ (t := t) (m := k') (b := t')
+    (replace_sides₂ left right
+      (paste_square₂ (t := t) (m := k) (b := k') upper (transpose_square₂ back)))
+    (inverse_square₂ lower))
+
+end
+end SCT.Ident.Square

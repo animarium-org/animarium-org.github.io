@@ -1,0 +1,126 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.TriangleEdgePresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.RepresentedShapeCorners.RepresentedShapeCorners
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationOperations
+
+/-! Assemble the three edges of a represented triangle from common vertex
+frames. The edge presentations include their endpoint equations. All three
+corners are derived from the native shape, without a Segal hypothesis.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle.Segal.Represented
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Morphism.Family.Operations SCT.Triangle.Walking SCT.Triangle.Unit
+open SCT.PointEvaluation SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Functoriality SCT.Product.Constructions SCT.Cone
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P C I : CAT Γ}
+
+namespace Edge
+variable (h : MAP P (Fun I C)) (H : MAP (P ×ₛ I) C) (beta : funUncurry h =₁ H)
+  (edge : MAP «[1]» I) {a b : MAP One I}
+  (source : edge ◦ zero =₁ a) (target : edge ◦ one =₁ b)
+  {x y : MAP P C} (first : H ◦ insert a =₁ x) (last : H ◦ insert b =₁ y)
+
+def diagram : DiagramFamily x y where
+  diagram := H ◦ productMap (id₁ P) edge
+  source_frame := Representations.edgeDiagramFrame H edge zero source first
+  target_frame := Representations.edgeDiagramFrame H edge one target last
+
+def family : MorphismFamily x y where
+  arrow := funPre edge ◦ h
+  source_frame := Representations.vertexFrame h H beta a first ∙ ShapeVertices.native h edge zero source
+  target_frame := Representations.vertexFrame h H beta b last ∙ ShapeVertices.native h edge one target
+
+def presentation : Presentation (family h H beta edge source target first last)
+    (diagram H edge source target first last) where
+  representation := Representations.edgeRepresentation h H beta edge
+  source_image := (Representations.edgeVertexImage h H beta edge zero source first) ⁻¹
+  target_image := (Representations.edgeVertexImage h H beta edge one target last) ⁻¹
+end Edge
+
+variable (h : MAP P (Triangles C)) (H : MAP (P ×ₛ «[2]») C) (beta : funUncurry h =₁ H)
+  {x y z : MAP P C} (source : H ◦ insert vertex₀ =₁ x)
+  (middle : H ◦ insert vertex₁ =₁ y) (target : H ◦ insert vertex₂ =₁ z)
+  {first : MorphismFamily x y} {second : MorphismFamily y z} {result : MorphismFamily x z}
+
+/-- The native triangle keeps the three represented vertex frames literally.
+This is useful when a later pullback matching needs their exact images. -/
+def nativeTriangle : FramedTriangle x y z where
+  map := h
+  first := (Edge.family h H beta d₂ d₂_zero d₂_one source middle).source_frame
+  middle := (Edge.family h H beta d₂ d₂_zero d₂_one source middle).target_frame
+  last := (Edge.family h H beta d₀ d₀_zero d₀_one middle target).target_frame
+
+private def identityImage {A D : CAT Γ} (pi : MAP A D) (arrow : MAP P A)
+    {vertex : MAP P D} (frame : pi ◦ arrow =₁ vertex) :
+    (frame ∙ (pi ◁ id₂ arrow)) =₂ frame :=
+  Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+
+def nativePresentation : TrianglePresentation
+    (Edge.family h H beta d₂ d₂_zero d₂_one source middle)
+    (Edge.family h H beta d₀ d₀_zero d₀_one middle target)
+    (Edge.family h H beta d₁ d₁_zero d₁_one source target) where
+  triangle := nativeTriangle h H beta source middle target
+  boundary := {
+    cone := {
+      left := id₂ _
+      right := id₂ _
+      compatible := cornerFromFrames _ _ _ _
+        (Representations.cornerMatching h H beta triangle_edges d₂_one d₀_zero
+          (cancel_right face_middle ((comp_inv_left d₂_one d₀_zero) ⁻¹ ∙ inv_comp_right d₀_zero face_middle)) middle)
+        (identityImage _ _ _) (identityImage _ _ _) }
+    first := identityImage _ _ _
+    middle := identityImage _ _ _
+    last := identityImage _ _ _ }
+  long := family_comparison _ _ (id₂ _)
+    ((Representations.cornerMatching h H beta triangle_source d₁_zero d₂_zero (comp_inv_left _ _) source) ⁻¹ ∙
+      identityImage _ _ _)
+    (by
+      calc
+        _ =₂ (Edge.family h H beta d₁ d₁_zero d₁_one source target).target_frame := by
+          exact identityImage _ _ _
+        _ =₂ ((Representations.vertexFrame h H beta vertex₂ target ∙ ShapeVertices.native h d₁ one d₁_one) ∙
+            (cone_restrict h (PointEvaluation.Corner.evaluate triangle_target)).match) ∙
+              (cone_restrict h (PointEvaluation.Corner.evaluate triangle_target)).match ⁻¹ := by
+          exact (comp_inv_right _ _) ⁻¹
+        _ =₂ _ := by
+          exact comp₂_cong
+            (Representations.cornerMatching h H beta triangle_target d₀_one d₁_one (comp_inv_left _ _) target) (id₂ _))
+
+def edges
+    (firstImage : Presentation first (Edge.diagram H d₂ d₂_zero d₂_one source middle))
+    (secondImage : Presentation second (Edge.diagram H d₀ d₀_zero d₀_one middle target))
+    (longImage : Presentation result (Edge.diagram H d₁ d₁_zero d₁_one source target)) :
+    TriangleEdgePresentation first second result := by
+  let firstComparison := (Edge.presentation h H beta d₂ d₂_zero d₂_one source middle).compare firstImage
+  let secondComparison := (Edge.presentation h H beta d₀ d₀_zero d₀_one middle target).compare secondImage
+  let longComparison := (Edge.presentation h H beta d₁ d₁_zero d₁_one source target).compare longImage
+  refine {
+    diagram := h
+    firstEdge := firstComparison.identification
+    secondEdge := secondComparison.identification
+    longEdge := longComparison.identification
+    middle := ?_
+    source := ?_
+    target := ?_ }
+  · exact cornerFromFrames first.target_frame second.source_frame _ _
+      (Representations.cornerMatching h H beta triangle_edges d₂_one d₀_zero
+        (cancel_right face_middle ((comp_inv_left d₂_one d₀_zero) ⁻¹ ∙ inv_comp_right d₀_zero face_middle)) middle)
+      (FamilyComparison.target (given := firstComparison)) (FamilyComparison.source (given := secondComparison))
+  · exact cornerFromFrames result.source_frame first.source_frame _ _
+      (Representations.cornerMatching h H beta triangle_source d₁_zero d₂_zero (comp_inv_left _ _) source)
+      (FamilyComparison.source (given := longComparison)) (FamilyComparison.source (given := firstComparison))
+  · exact cornerFromFrames second.target_frame result.target_frame _ _
+      (Representations.cornerMatching h H beta triangle_target d₀_one d₁_one (comp_inv_left _ _) target)
+      (FamilyComparison.target (given := secondComparison)) (FamilyComparison.target (given := longComparison))
+
+def presentation
+    (firstImage : Presentation first (Edge.diagram H d₂ d₂_zero d₂_one source middle))
+    (secondImage : Presentation second (Edge.diagram H d₀ d₀_zero d₀_one middle target))
+    (longImage : Presentation result (Edge.diagram H d₁ d₁_zero d₁_one source target)) :
+    TrianglePresentation first second result :=
+  (edges h H beta source middle target firstImage secondImage longImage).presentation
+end SCT.Triangle.Segal.Represented

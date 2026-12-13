@@ -1,0 +1,104 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.Currying
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.EvaluationRepresentation
+
+/-! # Reflecting identifications along evaluation
+
+For functors into `Fun(B, D)`, an identification can be produced from one between
+their evaluations, and it is determined by its evaluation. Commutative squares and
+identity identifications are reflected in the same way.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.RepresentedSquares
+open SCT SCT.Operations SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P B D : CAT Γ}
+
+/-- Given identifications `uncurry f = F`, `uncurry g = G` and `F = G`, the reflected
+identification `f = g`. -/
+def comparison {f g : MAP P (Fun B D)} {F G : MAP (P ×ₛ B) D}
+    (beta : funUncurry f =₁ F) (gamma : funUncurry g =₁ G) (change : F =₁ G) : f =₁ g :=
+  reflect funEval (funUniversal B D) f g ((gamma ⁻¹) ∙ (change ∙ beta))
+
+/-- The evaluation of the reflected identification forms a commutative square with the
+given one. -/
+def image {f g : MAP P (Fun B D)} {F G : MAP (P ×ₛ B) D}
+    (beta : funUncurry f =₁ F) (gamma : funUncurry g =₁ G) (change : F =₁ G) :
+    SquareCell₂ (evaluate_eq funEval (comparison beta gamma change)) change beta gamma := by
+  calc
+    _ =₂ gamma ∙ ((gamma ⁻¹) ∙ (change ∙ beta)) := by
+      exact comp₂_cong (id₂ _) (reflect_β funEval (funUniversal B D) _ _ _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+/-- An identification `f = g` whose evaluation forms that square is the reflected one. -/
+def comparisonOfImage {f g : MAP P (Fun B D)} {F G : MAP (P ×ₛ B) D}
+    (beta : funUncurry f =₁ F) (gamma : funUncurry g =₁ G) (change : F =₁ G)
+    (given : f =₁ g) (givenImage : SquareCell₂ (evaluate_eq funEval given) change beta gamma) :
+    given =₂ comparison beta gamma change := by
+  apply evaluation_reflect₂ funEval (funUniversal B D)
+  apply cancel_left gamma
+  exact ((image beta gamma change) ⁻¹) ∙ givenImage
+
+/-- A square of identifications of functors into `Fun(B, D)` commutes if the square of
+their evaluations does. -/
+def square {a b c d : MAP P (Fun B D)} {A B' C D' : MAP (P ×ₛ B) D}
+    (ba : funUncurry a =₁ A) (bb : funUncurry b =₁ B')
+    (bc : funUncurry c =₁ C) (bd : funUncurry d =₁ D')
+    (top : a =₁ b) (bottom : c =₁ d) (left : a =₁ c) (right : b =₁ d)
+    (top' : A =₁ B') (bottom' : C =₁ D') (left' : A =₁ C) (right' : B' =₁ D')
+    (topImage : SquareCell₂ (evaluate_eq funEval top) top' ba bb)
+    (bottomImage : SquareCell₂ (evaluate_eq funEval bottom) bottom' bc bd)
+    (leftImage : SquareCell₂ (evaluate_eq funEval left) left' ba bc)
+    (rightImage : SquareCell₂ (evaluate_eq funEval right) right' bb bd)
+    (given : SquareCell₂ top' bottom' left' right') : SquareCell₂ top bottom left right := by
+  apply evaluation_reflect₂ funEval (funUniversal B D)
+  have inner : (evaluate_eq funEval right ∙ evaluate_eq funEval top) =₂
+      (evaluate_eq funEval bottom ∙ evaluate_eq funEval left) := by
+    apply cancel_left bd
+    calc
+      _ =₂ (bd ∙ evaluate_eq funEval right) ∙ evaluate_eq funEval top := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (right' ∙ bb) ∙ evaluate_eq funEval top := by exact comp₂_cong rightImage (id₂ _)
+      _ =₂ right' ∙ (bb ∙ evaluate_eq funEval top) := by exact comp₂_assoc _ _ _
+      _ =₂ right' ∙ (top' ∙ ba) := by exact comp₂_cong (id₂ _) topImage
+      _ =₂ (right' ∙ top') ∙ ba := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (bottom' ∙ left') ∙ ba := by exact comp₂_cong given (id₂ _)
+      _ =₂ bottom' ∙ (left' ∙ ba) := by exact comp₂_assoc _ _ _
+      _ =₂ bottom' ∙ (bc ∙ evaluate_eq funEval left) := by exact comp₂_cong (id₂ _) (leftImage ⁻¹)
+      _ =₂ (bottom' ∙ bc) ∙ evaluate_eq funEval left := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (bd ∙ evaluate_eq funEval bottom) ∙ evaluate_eq funEval left := by exact comp₂_cong (bottomImage ⁻¹) (id₂ _)
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+  calc
+    _ =₂ evaluate_eq funEval right ∙ evaluate_eq funEval top := by exact evaluate_eq_composition funEval _ _
+    _ =₂ evaluate_eq funEval bottom ∙ evaluate_eq funEval left := by exact inner
+    _ =₂ _ := by exact (evaluate_eq_composition funEval _ _) ⁻¹
+
+/-- Evaluation sends the identity identification of `f` to the identity of `uncurry f`. -/
+def evaluateIdentity (f : MAP P (Fun B D)) :
+    evaluate_eq funEval (id₂ f) =₂ id₂ (funUncurry f) := by
+  have native : evaluate_cong funEval (id₂ f) =₂ id₂ (funUncurry f) :=
+    postWhisker_id₂ funEval (SCT.Product.Constructions.productMap f (id₁ B)) ∙
+      (postWhisker funEval ◁ SCT.Product.ProductFunctor.productMap_cong_id_One f (id₁ B))
+  exact native ∙ evaluate_eq_absolute funEval (id₂ f)
+
+/-- An identification `f = f` whose evaluation is the identity, up to `beta`, is the
+identity. -/
+def identityOfImage {f : MAP P (Fun B D)} {F : MAP (P ×ₛ B) D}
+    (beta : funUncurry f =₁ F) (change : f =₁ f)
+    (given : SquareCell₂ (evaluate_eq funEval change) (id₂ F) beta beta) : change =₂ id₂ f := by
+  apply evaluation_reflect₂ funEval (funUniversal B D)
+  calc
+    _ =₂ id₂ (funUncurry f) := by
+      apply cancel_left beta
+      exact (Single.comp₂_unitR _) ⁻¹ ∙ (Single.comp₂_unitL _ ∙ given)
+    _ =₂ _ := by exact (evaluateIdentity f) ⁻¹
+
+/-- Currying sends the identity identification of `F` to the identity of `curry F`. -/
+def curryIdentity (F : MAP (P ×ₛ B) D) :
+    curry_eq funEval (funUniversal B D) (id₂ F) =₂ id₂ (funCurry F) :=
+  identityOfImage (funCurry_β F) _
+    (SCT.Ident.Square.unconst_sides₂ (curry_eq_evaluation funEval (funUniversal B D) (id₂ F)))
+end SCT.FunctorCategory.RepresentedSquares
+

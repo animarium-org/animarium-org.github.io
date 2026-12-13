@@ -1,0 +1,104 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappedPullbackPresentations
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PastingOuterComparison
+
+/-! # The pasting lemma for mapping-anima tests
+
+The pasting lemma holds for the test at `I`: if two cones pass the test, so does
+their pasting, and if the right-hand square is a pullback square and the pasting
+passes the test, so does the left-hand square. Along the way, cone operations
+whose realization becomes an equivalence under `Map(I, -)` preserve and reflect
+the test.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.MappingAnima.Pullbacks.Presentations
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.MappingAnima SCT.MappingAnima.Functoriality SCT.Ident.Specialization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {I A B Z P : CAT Γ} {f : MAP A Z} {g : MAP B Z}
+
+/-- A cone passes the test if its factorization becomes an equivalence. -/
+def ofFactor (s : Cone f g P) (given : IsEquiv (mapPost (C := I) (pullback_factor s))) :
+    IsPullback (mappedCone I s) :=
+  ofImage (pullback_cone f g) (pullback_cone_isPullback f g) _ given (pullback_factor_β s)
+
+/-- Passing the test is stable under changing the left map. -/
+def changeLeft {f' : MAP A Z} (δ : f =₁ f') (s : Cone f g P) (pb : IsPullback (mappedCone I s)) :
+    IsPullback (mappedCone I (cone_change_left δ s)) :=
+  ofImage (cone_change_left δ (pullback_cone f g)) (isPullback_change_left _ _ (pullback_cone_isPullback f g))
+    (pullback_factor s) (factor s pb) (cone_compose (cone_change_left_identification δ (pullback_factor_β s))
+      (cone_change_left_restrict δ _ _))
+
+section Operations
+variable {A' B' Z' : CAT Γ} {f' : MAP A' Z'} {g' : MAP B' Z'} (op : ConeOperation f g f' g')
+
+/-- The factorization of an operated cone is the realization after the
+factorization of the cone. -/
+private def operatedFactor (s : Cone f g P) :
+    (mapPost (C := I) op.realize ◦ mapPost (pullback_factor s)) =₁ mapPost (pullback_factor (op.act s)) := by
+  apply (fun law => mapPost_eq law ∙ mapPost_comp _ _)
+  apply pullback_reflect
+  exact cone_compose (cone_inverse (pullback_factor_β _)) (op.computation s)
+
+/-- An operation whose realization becomes an equivalence preserves the test. -/
+def applyOperation (good : IsEquiv (mapPost (C := I) op.realize)) (s : Cone f g P)
+    (pb : IsPullback (mappedCone I s)) : IsPullback (mappedCone I (op.act s)) :=
+  ofFactor _ (equiv_transport (operatedFactor op s) (equiv_compose _ _ (factor s pb) good))
+
+/-- Such an operation also reflects the test. -/
+def reflectOperation (good : IsEquiv (mapPost (C := I) op.realize)) (s : Cone f g P)
+    (pb : IsPullback (mappedCone I (op.act s))) : IsPullback (mappedCone I s) :=
+  ofFactor _ (equiv_cancel_left _ _ good (equiv_transport ((operatedFactor op s) ⁻¹) (factor _ pb)))
+end Operations
+
+section Composite
+variable {X : CAT Γ} (u : MAP X A) (f : MAP A Z) (g : MAP B Z)
+  (good : IsEquiv (mapPost (C := I) u))
+
+/-- If `u` becomes an equivalence under `Map(I, -)`, so does the comparison
+`X ×_Z B → A ×_Z B`: it is a base change of `u` up to equivalence. -/
+def compositeRealization : IsEquiv (mapPost (C := I) (Composite.operation u f (h := g)).realize) := by
+  let outer := pullback_cone f g
+  let whole := pullback_cone (f ◦ u) g
+  let insert := Pullback.Pasting.Nested.insert u f outer (pullback_cone_isPullback f g)
+  have image : (pullback₂ (f := u) (g := outer.left) ◦ insert) =₁ (Composite.operation u f (h := g)).realize := by
+    apply pullback_reflect
+    calc
+      _ ≅ᶜ cone_restrict (Pullback.Pasting.Nested.middle u f outer (pullback_cone_isPullback f g)) outer := by
+        exact cone_action_One outer (pullback_factor_β (Pullback.Pasting.Nested.insertion u f outer _)).right
+      _ ≅ᶜ Composite.cone u f whole := Pullback.Pasting.Nested.middleImage u f outer _
+      _ ≅ᶜ _ := cone_inverse (pullback_factor_β _)
+  have lifted : IsEquiv (mapPost (C := I) (pullback₂ (f := u) (g := outer.left))) :=
+    left_isEquiv_from_isPullback good (cone_swap (mappedCone I (pullback_cone u outer.left)))
+      (SwappedCone.isPullback (e := preserves I _ (pullback_cone_isPullback _ _)))
+  exact equiv_transport (mapPost_eq image ∙ mapPost_comp _ _)
+    (equiv_compose _ _ (mapPost_isEquiv _ (Pullback.Pasting.Nested.insertIsEquiv u f outer _)) lifted)
+end Composite
+
+variable {X Q : CAT Γ} (u : MAP X A) (outer : Cone f g Q) (inner : Cone u outer.left P)
+
+/-- Pasting two cones that pass the test gives a cone that passes the test. -/
+def pasteMapped (outerPB : IsPullback (mappedCone I outer)) (innerPB : IsPullback (mappedCone I inner)) :
+    IsPullback (mappedCone I (SCT.Cone.Pasting.flatten u f outer inner)) := by
+  let s := pullback_cone f g
+  let k := pullback_factor outer
+  let image := pullback_factor_β outer
+  let first := cone_change_right (image.left ⁻¹) inner
+  let lifted := SCT.Cone.Pasting.Outer.lifted u s outer k image inner
+  have firstPB := changeRight (image.left ⁻¹) inner innerPB
+  have mid := applyOperation (Composite.operation k s.left (h := u))
+    (compositeRealization k s.left u (factor outer outerPB)) (cone_swap first) (swap _ firstPB)
+  have glued := paste u s (pullback_cone_isPullback _ _) lifted (swap _ mid)
+  exact isPullback_cone_identification (compare (SCT.Cone.Pasting.Outer.comparison u s outer k image inner)) glued
+
+/-- If the right-hand square is a pullback square and the pasting passes the
+test, the left-hand square passes the test. -/
+def cancel (outerPB : IsPullback outer) (whole : IsPullback (mappedCone I (SCT.Cone.Pasting.flatten u f outer inner))) :
+    IsPullback (mappedCone I inner) :=
+  reflectOperation (SCT.Cone.Pasting.operation u f outer)
+    (mapPost_isEquiv _ (Pullback.Pasting.Nested.flattenIsEquiv u f outer outerPB)) inner whole
+
+end SCT.MappingAnima.Pullbacks.Presentations

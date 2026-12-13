@@ -1,0 +1,80 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS01_UniqueArrowLifts.ArrowCriterion
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.ArrowComparisons
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.ArrowFactorizations.EquivalentPresentations
+
+/-! `prop:Embedding_Iff_Subcategory`: recognize an embedding using a supplied
+universal presentation of its actual arrow collection. The constructor's
+existence is not asserted here. Detection is supplied by the explicit
+square-form Fundamental Theorem, independently of chosen cocartesian lifts.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.EmbeddingRecognition
+open SCT SCT.Operations SCT.Equivalence SCT.Ident.Coherence
+open SCT.MappingAnima SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.InternalPostcomposition SCT.Morphism.Walking
+open SCT.Subcategory SCT.Over SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A C : CAT Γ} (p : MAP A C) (embedding : SCT.Embedding.IsEmbedding p)
+
+/-- The collection consists of the actual arrows of the domain. -/
+def arrowCollection (arrows : SCT.Embedding.IsEmbedding (mapPost (C := «[1]») p)) :
+    ArrowCollection («[1]» (Γ := Γ)) C :=
+  ArrowCollection.ofEmbeddedArrows p arrows
+
+def collection : ArrowCollection («[1]» (Γ := Γ)) C :=
+  arrowCollection p (SCT.Embedding.mapPreserves «[1]» p embedding)
+
+/-- All walking-arrow endomorphisms act by the existing internal composition.
+The complete triangle is postcomposition naturality. -/
+def arrowStability (arrows : SCT.Embedding.IsEmbedding (mapPost (C := «[1]») p)) :
+    (arrowCollection p arrows).EndomorphismStable :=
+  ArrowCollection.embeddedArrowsStable p arrows
+
+def stability : (collection p embedding).EndomorphismStable :=
+  arrowStability p (collection p embedding).embedding
+
+/-- The identity on the domain's arrow anima is the prescribed factorization. -/
+def inputArrows : Factorization (collection p embedding).inclusion (mapPost (C := «[1]») p) :=
+  id_over (CategoryOverBase.category_over (Map «[1]» A) (mapPost p))
+
+/-- For any embedded arrow image, the identity on the source arrows induces
+the canonical comparison into its presentation over the target. -/
+def arrowComparison (arrows : SCT.Embedding.IsEmbedding (mapPost (C := «[1]») p))
+    (given : ArrowPresentation (arrowCollection p arrows)) : Factorization given.inclusion p :=
+  ArrowPresentation.Factorizations.factorization given
+    (id_over (CategoryOverBase.category_over (Map «[1]» A) (mapPost p)))
+
+variable (presentation : ArrowPresentation (collection p embedding))
+
+/-- The functor into the presentation retains its triangle over C. -/
+def comparison : Factorization presentation.inclusion p :=
+  arrowComparison p _ presentation
+
+/-- This is the actual decoded arrow image, not an independently chosen inverse. -/
+def arrowImage : factor presentation.arrows ◦ mapPost (C := «[1]») (factor (comparison p embedding presentation))
+    =₁ id₁ (Map «[1]» A) :=
+  ArrowPresentation.Factorizations.arrowImage presentation (inputArrows p embedding)
+
+def arrowEquivalence : IsEquiv (mapPost (C := «[1]») (factor (comparison p embedding presentation))) :=
+  equiv_cancel_left _ _
+    (ArrowPresentation.Endomorphisms.arrowEquivalence presentation (stability p embedding))
+    (equiv_transport ((arrowImage p embedding presentation) ⁻¹) (id_isEquiv _))
+
+variable (criterion : FundamentalTheorem.SquareFormCriterion Γ)
+
+def comparisonEquivalence : IsEquiv (factor (comparison p embedding presentation)) :=
+  FundamentalTheorem.detects criterion _ (arrowEquivalence p embedding presentation)
+
+/-- Transport the universal presentation with its full square comparison.
+The original functor p, rather than merely an equivalent inclusion, is recognized. -/
+def subcategory : IsSubcategory p := by
+  let changed := ArrowPresentation.change presentation p (comparison p embedding presentation)
+    (comparisonEquivalence p embedding presentation criterion)
+  apply changed.asSubcategory
+  exact equiv_compose _ _
+    (mapPost_isEquiv _ (comparisonEquivalence p embedding presentation criterion))
+    (ArrowPresentation.Endomorphisms.arrowEquivalence presentation (stability p embedding))
+
+end SCT.FunctorialityUniversals.EmbeddingRecognition

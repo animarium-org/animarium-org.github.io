@@ -1,0 +1,118 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS03_SubstitutionPullback.Action
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS03_SubstitutionPullback.LocalComparisons
+
+/-! A category over the total of A specifies a category over A in the
+original context. The source is its ordinary generic fiber. Its map to A
+is the universal lift to the native recovery presentation of A.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.Iterated
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Equivalence
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Contexts.Recovery
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {K : AN Γ} {W : Core Γ (extend Γ K)} (T : Totals W)
+
+def write (A : CAT (extend Γ K)) (V : CategoryOverBase A) : CategoryOverBase (T.sums.total A) :=
+  ⟨T.sums.total V.category, T.sums.map V.map⟩
+
+namespace Write
+variable {A : CAT (extend Γ K)} {V Z : CategoryOverBase A}
+local notation "S" => T.sums
+local notation "target" => write T A Z
+local notation "source" => write T A V
+local notation "eta" => T.sums.pair A
+local notation "frame" => (T.sums.mapBeta V.map) ⁻¹
+local notation "localV" => T.sums.pair A ◦ V.map
+
+def pair (V : CategoryOverBase A) : FunctorOverBase (postcompose_base eta V)
+    (RelativeFamilies.object (W := W) (write T A V)) := ⟨T.sums.pair V.category, (T.sums.mapBeta V.map) ⁻¹⟩
+
+def localMap (F : FunctorOverBase V Z) := comp_over (pair T Z) (postcompose_over eta F)
+
+def map (F : FunctorOverBase V Z) : FunctorOverBase source target :=
+  Sums.RelativeExtension.functor T.products T.sums T.universal (source).map localV frame
+    (target).map (localMap T F) (T.sums.map F.functor) (T.sums.mapBeta F.functor)
+
+end Write
+end SCT.Contexts.Substitution.Iterated
+end
+
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.Iterated
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Equivalence
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Contexts.Recovery SCT.Cone SCT.Cone.Identifications
+open SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {K : AN Γ} {W : Core Γ (extend Γ K)} (T : Totals W)
+  (A : CAT (extend Γ K)) (RA : IsEquiv (localRecovery T.sums T.base A))
+  (X : CategoryOverBase (T.sums.total A))
+local notation "p" => projection T.sums T.base A
+local notation "a" => generic T.sums T.base
+local notation "overK" => postcompose_base p X
+local notation "wa" => RelativeFamilies.functor (W := W)
+local notation "pa" => LocalComparisons.presentation T.sums T.base A RA
+local notation "px" => BaseChange.canonical a (RelativeFamilies.object (W := W) overK)
+
+def straight : FunctorOverBase overK (T.object A) := ⟨X.map, id₂ _⟩
+
+def read : CategoryOverBase A :=
+  ⟨fiber T.sums T.base (p ◦ X.map), (BaseChange.map px pa (wa (straight T A X))).functor⟩
+
+def writeEquivalence {V Z : CategoryOverBase A} (E : EquivalenceOver V Z) :
+    EquivalenceOver (write T A V) (write T A Z) :=
+  ⟨Write.map T E.functor_over_base, Sums.Action.mapIsEquiv T.products T.sums T.universal _ E.isEquiv⟩
+
+def readImage : T.sums.pair A ◦ (read T A RA X).map =₁ W.map X.map ◦ inclusion T.sums T.base (p ◦ X.map) :=
+  (BaseChange.liftImage pa (comp_over (wa (straight T A X)) (px).projection)).left
+
+def writeRead (RX : IsEquiv (total T.sums T.base (p ◦ X.map))) :
+    EquivalenceOver (write T A (read T A RA X)) X := by
+  let v := (read T A RA X).map
+  let m := total T.sums T.base (p ◦ X.map)
+  refine ⟨⟨m, Sums.Reflection.point T.products T.sums T.universal ?_⟩, RX⟩
+  calc
+    _ =₁ W.map X.map ◦ T.sums.flatten m := by exact T.sums.flattenPost _ _
+    _ =₁ W.map X.map ◦ inclusion T.sums T.base (p ◦ X.map) := by exact W.map X.map ◁ (totalBeta T.sums T.base _) ⁻¹
+    _ =₁ T.sums.pair A ◦ v := by exact (readImage T A RA X) ⁻¹
+    _ =₁ _ := by exact T.sums.mapBeta _
+
+variable {V : CategoryOverBase A} (E : EquivalenceOver (write T A V) X)
+local notation "F" => E.functor_over_base
+local notation "old" => T.map V.map
+
+def source : FunctorOverBase (T.object V.category) overK :=
+  ⟨(F).functor, (old).cell ∙ ((p ◁ (F).cell) ∙ comp_assoc (F).functor X.map p)⟩
+
+def triangle : IdentificationOver (A := One) (comp_over (straight T A X) (source T A X E)) old := by
+  let h := (F).functor
+  let z := (old).cell
+  let n := p ◁ (F).cell
+  let m := comp_assoc h X.map p
+  refine ⟨(F).cell, compatible_to_over ?_⟩
+  calc
+    _ =₂ z ∙ n := by exact id₂ _
+    _ =₂ ((z ∙ n) ∙ m) ∙ m ⁻¹ := by exact (comp_inv_right _ _) ⁻¹
+    _ =₂ (z ∙ (n ∙ m)) ∙ m ⁻¹ := by exact comp₂_cong (comp₂_assoc _ _ _) (id₂ _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)) ⁻¹)
+
+variable (O : FamilyOperations.Finite W) (RV : IsEquiv (localRecovery T.sums T.base V.category))
+local notation "pv" => LocalComparisons.presentation T.sums T.base V.category RV
+/-- If X already represents the twice-total category of V over ΣA, taking
+its generic fiber and map to the native A recovers V as a category over A. -/
+def readWrite : EquivalenceOver V (read T A RA X) := by
+  let F' := source T A X E
+  let K' := BaseChange.mapEquivalence pv px
+    (⟨wa F', Substitution.mapEquivalence W E.isEquiv⟩ : EquivalenceOver _ _)
+  have oldImage := LocalComparisons.mapImage T.products T.sums T.universal T.base RV RA V.map
+  have compared := RelativeIdentification.Parameter.restrict W.back (RelativeFamilies.family O (triangle T A X E))
+  have square := comp_identification_over compared (RelativeFamilies.composition O (straight T A X) F').symm
+  refine ⟨⟨K'.functor_over_base.functor, ?_⟩, K'.isEquiv⟩
+  exact (comp_identification_over oldImage.symm
+    (comp_identification_over (BaseChange.mapComparison pv pa square)
+      (BaseChange.mapComposition pv px pa _ _))).identification
+
+end SCT.Contexts.Substitution.Iterated
+end

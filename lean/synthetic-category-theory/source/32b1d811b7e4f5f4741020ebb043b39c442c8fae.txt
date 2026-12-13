@@ -1,0 +1,123 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.EvaluatedMappingCocones
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.CurriedCocones.CurriedCocones
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.CoreCocones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.PullbackConstructions.PullbackConstructions
+
+/-! # Universality in parametrized form
+
+Suppose the mapping cone `Map(s, D)` is a pullback. Then for every anima `P` a
+cocone under `P × u`, `P × v` with vertex `D` extends along `P × s` to a functor
+`P × T → D`, and two functors `P × T → D` that are identified on `P × s` are
+identified. Second, when `A`, `B`, `C` and `T` are animae, it suffices to know that
+`Map(s, core D)` is a pullback: then `Map(s, D)` is a pullback as well.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+set_option maxHeartbeats 20000
+noncomputable section
+namespace SCT.Pushout.EvaluatedUniversal
+open SCT SCT.Operations SCT.Cocone SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Product.Constructions SCT.Ident.Coherence SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B C T D P : CAT Γ} {u : MAP A B} {v : MAP A C}
+variable (s : Cocone u v T) (universal : IsPullback (mappingCone s D))
+
+/-- The extension of a cocone `test` under `P × u`, `P × v`: the curried family
+`P → Map(T, D)` given by the universal property of the mapping cone. -/
+def factor (pAn : isAn P) (test : Cocone (productMap (id₁ P) u) (productMap (id₁ P) v) D) :=
+  UniversalCone.factor (s := mappingCone s D) (e := universal) (CurriedCocones.Curry.cone pAn test)
+
+/-- The uncurried extension, postcomposed with `P × s`, is the cocone `test`. -/
+def image (pAn : isAn P) (test : Cocone (productMap (id₁ P) u) (productMap (id₁ P) v) D) :
+    CoconeIdentification₁ (cocone_postcompose (uncurry (factor s universal pAn test)) (Product.value P s)) test :=
+  compare_compose (CurriedCocones.Curry.image pAn test)
+    (compare_compose (CurriedCocones.compare (UniversalCone.β (s := mappingCone s D) (e := universal) _))
+      (compare_inverse (EvaluatedMappingCocones.evaluation s (factor s universal pAn test))))
+
+/-- Two functors `P × T → D` identified on `P × s` are identified. -/
+def reflect (pAn : isAn P) (f g : MAP (P ×ₛ T) D)
+    (given : CoconeIdentification₁ (cocone_postcompose f (Product.value P s))
+      (cocone_postcompose g (Product.value P s))) : f =₁ g := by
+  let h := mapCurry pAn f
+  let k := mapCurry pAn g
+  have comparison : cone_restrict h (mappingCone s D) ≅ᶜ cone_restrict k (mappingCone s D) := by
+    apply CurriedCocones.reflect pAn
+    exact compare_compose (compare_inverse (EvaluatedMappingCocones.evaluation s k))
+      (compare_compose (compare_inverse (post_action (Product.value P s) (mapCurry_β pAn g)))
+        (compare_compose given (compare_compose (post_action (Product.value P s) (mapCurry_β pAn f))
+          (EvaluatedMappingCocones.evaluation s h))))
+  exact mapCurry_β pAn g ∙
+    (Evaluation.action (UniversalCone.reflect (s := mappingCone s D) (e := universal) h k comparison) ∙
+      (mapCurry_β pAn f) ⁻¹)
+end SCT.Pushout.EvaluatedUniversal
+
+namespace SCT.Pushout.CoreDetection
+open SCT SCT.Operations SCT.Cocone SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Product.Constructions SCT.Ident.Coherence SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B C T D P : CAT Γ} {u : MAP A B} {v : MAP A C}
+variable (s : Cocone u v T) (aAn : isAn A) (bAn : isAn B) (cAn : isAn C) (tAn : isAn T)
+  (universal : IsPullback (mappingCone s (SCT.MappingAnima.Core.Core D)))
+
+/-- A cone over `u^*`, `v^*` uncurries to a cocone of animae, which lifts to the core of `D`. -/
+def lifted (pAn : isAn P) (test : Cone (mapPre (D := D) u) (mapPre v) P) :=
+  Cocone.Core.Lift.cocone (product_isAn pAn aAn) (product_isAn pAn bAn) (product_isAn pAn cAn)
+    (CurriedCocones.uncurry test)
+
+/-- The extension of the lifted cocone, given by the universal property for `core D`. -/
+def coreFamily (pAn : isAn P) (test : Cone (mapPre (D := D) u) (mapPre v) P) :=
+  EvaluatedUniversal.factor s universal pAn (lifted aAn bAn cAn pAn test)
+
+/-- The factorization of a cone through the mapping cone for `D`: the extension into
+the core, followed by the inclusion and curried. -/
+def factor (pAn : isAn P) (test : Cone (mapPre (D := D) u) (mapPre v) P) :=
+  mapCurry pAn (coreInclusion D ◦ uncurry (coreFamily s aAn bAn cAn universal pAn test))
+
+/-- The factorization restricts the mapping cone to the given cone. -/
+def image (pAn : isAn P) (test : Cone (mapPre (D := D) u) (mapPre v) P) :
+    cone_restrict (factor s aAn bAn cAn universal pAn test) (mappingCone s D) ≅ᶜ test := by
+  apply CurriedCocones.reflect pAn
+  let family := coreFamily s aAn bAn cAn universal pAn test
+  let native := EvaluatedMappingCocones.evaluation s (factor s aAn bAn cAn universal pAn test)
+  let beta := post_action (Product.value P s) (mapCurry_β pAn (coreInclusion D ◦ uncurry family))
+  let associated := post_associativity (uncurry family) (coreInclusion D) (Product.value P s)
+  let solved := post_compare (coreInclusion D)
+    (EvaluatedUniversal.image s universal pAn (lifted aAn bAn cAn pAn test))
+  let liftedImage := Cocone.Core.Lift.image (product_isAn pAn aAn) (product_isAn pAn bAn)
+    (product_isAn pAn cAn) (CurriedCocones.uncurry test)
+  exact compare_compose liftedImage (compare_compose solved
+    (compare_compose associated (compare_compose beta native)))
+
+/-- Two families whose restricted mapping cones are identified are identified: both
+uncurried families factor through the core, where the universal property applies. -/
+def reflect (pAn : isAn P) (h k : MAP P (Map T D))
+    (given : cone_restrict h (mappingCone s D) ≅ᶜ cone_restrict k (mappingCone s D)) : h =₁ k := by
+  let left := factor_through_core (product_isAn pAn tAn) (uncurry h)
+  let right := factor_through_core (product_isAn pAn tAn) (uncurry k)
+  have evaluated : CoconeIdentification₁ (cocone_postcompose (uncurry h) (Product.value P s))
+      (cocone_postcompose (uncurry k) (Product.value P s)) :=
+    compare_compose (EvaluatedMappingCocones.evaluation s k)
+      (compare_compose (CurriedCocones.compare given) (compare_inverse (EvaluatedMappingCocones.evaluation s h)))
+  have coreComparison : CoconeIdentification₁ (cocone_postcompose (SCT.Over.Factorization.factor left) (Product.value P s))
+      (cocone_postcompose (SCT.Over.Factorization.factor right) (Product.value P s)) := by
+    apply Cocone.Core.reflect (product_isAn pAn aAn) (product_isAn pAn bAn) (product_isAn pAn cAn)
+    exact compare_compose (post_associativity (SCT.Over.Factorization.factor right) (coreInclusion D) (Product.value P s))
+      (compare_compose (compare_inverse (post_action (Product.value P s) (triangle right)))
+        (compare_compose evaluated (compare_compose (post_action (Product.value P s) (triangle left))
+          (compare_inverse (post_associativity (SCT.Over.Factorization.factor left) (coreInclusion D) (Product.value P s))))))
+  apply Evaluation.reflect pAn
+  exact triangle right ∙ ((coreInclusion D ◁ EvaluatedUniversal.reflect s universal pAn _ _ coreComparison) ∙
+    (triangle left) ⁻¹)
+
+/-- For a cocone of animae, the square for `core D` being a pullback implies that the
+square for `D` is a pullback. -/
+def detects : IsPullback (mappingCone s D) := by
+  have testAn := pullback_isAn (mapPre (D := D) u) (mapPre v)
+    (map_isAn B D) (map_isAn C D) (map_isAn A D)
+  exact isPullback_from_factor_and_reflection (mappingCone s D)
+    (factor s aAn bAn cAn universal testAn (pullback_cone _ _))
+    (image s aAn bAn cAn universal testAn _)
+    (reflect s aAn bAn cAn tAn universal (map_isAn T D))
+end SCT.Pushout.CoreDetection

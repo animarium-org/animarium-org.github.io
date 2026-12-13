@@ -1,0 +1,71 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkConsequences
+
+/-! The four groupoid characterizations. Contextual invertibility is expressed
+by lifting every arrow family, rather than only absolute arrows.
+
+Manuscript: Section 2.4. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Groupoid
+open SCT SCT.Operations SCT.Morphism SCT.Isomorphism SCT.Equivalence
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C : CAT Γ}
+
+def IsGroupoid (C : CAT Γ) : Type := IsEquiv (identityArrow (C := C))
+
+structure InvertibleFamily {P : CAT Γ} (arrow : MAP P (Ar C)) where
+  lift : MAP P (Iso C)
+  image : (projection ◦ lift) =₁ arrow
+
+def AllInvertible (C : CAT Γ) : Type :=
+  {P : CAT Γ} → (arrow : MAP P (Ar C)) → InvertibleFamily arrow
+
+def sectionOfAll (given : AllInvertible C) : Section (projection (C := C)) where
+  «section» := (given (id₁ (Ar C))).lift
+  section_law := (given (id₁ (Ar C))).image ⁻¹
+
+def allOfSection (given : Section (projection (C := C))) : AllInvertible C :=
+  fun arrow => {
+    lift := given.«section» ◦ arrow
+    image := by
+      calc
+        _ =₁ (projection ◦ given.«section») ◦ arrow := by exact (comp_assoc _ _ _) ⁻¹
+        _ =₁ id₁ (Ar C) ◦ arrow := by exact given.section_law ⁻¹ ▷ arrow
+        _ =₁ arrow := by exact comp_unitL arrow }
+
+def identitySectionOfIsoSection (rezk : RezkCondition C)
+    (given : Section (projection (C := C))) : Section (identityArrow (C := C)) where
+  «section» := rezk.inverse ◦ given.«section»
+  section_law := by
+    calc
+      _ =₁ projection ◦ given.«section» := by exact given.section_law
+      _ =₁ projection ◦ (id₁ (Iso C) ◦ given.«section») := by exact projection ◁ (comp_unitL _) ⁻¹
+      _ =₁ projection ◦ ((identityIso C ◦ rezk.inverse) ◦ given.«section») := by
+        exact projection ◁ (rezk.right_inverse_law ▷ _)
+      _ =₁ projection ◦ (identityIso C ◦ (rezk.inverse ◦ given.«section»)) := by
+        exact projection ◁ comp_assoc _ _ _
+      _ =₁ (projection ◦ identityIso C) ◦ (rezk.inverse ◦ given.«section») := by
+        exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ _ := by exact identityIsoArrow C ▷ _
+
+def isoSectionOfIdentitySection (given : Section (identityArrow (C := C))) :
+    Section (projection (C := C)) where
+  «section» := identityIso C ◦ given.«section»
+  section_law := by
+    calc
+      _ =₁ identityArrow ◦ given.«section» := by exact given.section_law
+      _ =₁ (projection ◦ identityIso C) ◦ given.«section» := by exact (identityIsoArrow C) ⁻¹ ▷ _
+      _ =₁ _ := by exact comp_assoc _ _ _
+
+def ofIdentitySection (given : Section (identityArrow (C := C))) : IsGroupoid C :=
+  section_retraction_isEquiv given ⟨ev₀, identity_source ⁻¹⟩
+
+def ofAllInvertible (rezk : RezkCondition C) (given : AllInvertible C) : IsGroupoid C :=
+  ofIdentitySection (identitySectionOfIsoSection rezk (sectionOfAll given))
+
+def allInvertible (given : IsGroupoid C) : AllInvertible C :=
+  allOfSection (isoSectionOfIdentitySection (equiv_section given))
+
+end SCT.Groupoid

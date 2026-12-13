@@ -1,0 +1,100 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.OrdinaryUniversality
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.EvaluatedRecovery
+
+/-! # Recovering an identification out of a pushout, with its legs
+
+For a pushout square `s`, an identification of the cocones `h ∘ s` and `k ∘ s`
+gives an identification `h = k` (as in `OrdinaryUniversality.lean`). The
+identification constructed here also restricts to the given identifications on
+the two legs. It is obtained from `EvaluatedRecovery.lean` with the point as
+parameter and descends along the projection `* × T → T`, an equivalence.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+set_option maxHeartbeats 20000
+noncomputable section
+namespace SCT.Pushout.OrdinaryUniversal.Recovery
+open SCT SCT.Operations SCT.Cocone SCT.Product.Constructions SCT.Product.ProductRestriction
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.Triangle
+open SCT.Over.Factorization SCT.Equivalence SCT.Equivalence.Whiskering
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C T D : CAT Γ} {u : MAP A B} {v : MAP A C}
+  (square : Cocone u v T) (universal : IsPushout square)
+local notation "J" => product_restriction (P := (One : CAT Γ))
+local notation "restrict" => Product.Projection.restricted (P := (One : CAT Γ))
+
+/-- The cocone `(h ∘ pr₂) ∘ (* × s)` is the cocone `h ∘ s` restricted along the projections. -/
+def bridge (h : MAP T D) : CoconeIdentification₁
+    (cocone_postcompose (h ◦ pr₂) (Product.value One square))
+    (restrict (cocone_postcompose h square)) :=
+  compare_compose (compare_inverse (Restriction.post (J u) (J v) u v pr₂ pr₂ pr₂
+    ((Product.Projection.edge u) ⁻¹) ((Product.Projection.edge v) ⁻¹) h square))
+    (compare_compose (post_compare h (Product.Projection.comparison square))
+      (post_associativity pr₂ h (Product.value One square)))
+
+variable (h k : MAP T D)
+  (given : CoconeIdentification₁ (cocone_postcompose h square) (cocone_postcompose k square))
+
+/-- The given identification of `h ∘ s` and `k ∘ s`, moved to the product cocones. -/
+def liftedComparison : CoconeIdentification₁
+    (cocone_postcompose (h ◦ pr₂) (Product.value One square))
+    (cocone_postcompose (k ◦ pr₂) (Product.value One square)) :=
+  compare_compose (compare_inverse (bridge square k))
+    (compare_compose (Restriction.compare (J u) (J v) u v pr₂ pr₂ pr₂
+      ((Product.Projection.edge u) ⁻¹) ((Product.Projection.edge v) ⁻¹) given)
+      (bridge square h))
+
+/-- The identification `h ∘ pr₂ = k ∘ pr₂` recovered with the point as parameter. -/
+def evaluatedIdentification : (h ◦ (pr₂ : MAP (One ×ₛ T) T)) =₁ (k ◦ pr₂) :=
+  EvaluatedUniversal.Recovery.identification square (universal D) one_isAn _ _
+    (liftedComparison square h k given)
+
+/-- Since `pr₂ : * × T → T` is an equivalence, that identification comes from one of `h` and `k`. -/
+def reflected : Factorization (preWhisker (pr₂ : MAP (One ×ₛ T) T))
+    (evaluatedIdentification square universal h k given) :=
+  factor_through_preWhisker pr₂ (product_unitL_isEquiv T)
+    (evaluatedIdentification square universal h k given)
+
+/-- The recovered identification `h = k`. -/
+def identification : h =₁ k := SCT.Over.Factorization.factor (reflected square universal h k given)
+
+/-- Whiskered with `pr₂`, it is the identification recovered with the point as parameter. -/
+def identificationImage : (identification square universal h k given ▷ pr₂) =₂
+    evaluatedIdentification square universal h k given :=
+  triangle (reflected square universal h k given)
+
+/-- On a leg, the recovered identification is the expected one, given the
+corresponding statement after whiskering with `pr₂`. -/
+private def recoverLeg {X : CAT Γ} (leg : MAP X T)
+    (expected : (h ◦ leg) =₁ (k ◦ leg))
+    (image : (evaluatedIdentification square universal h k given ▷ J leg) =₂
+      ((post_square_cell k pr₂ leg pr₂ (J leg) (Product.Projection.edge leg)) ⁻¹ ∙
+        ((expected ▷ pr₂) ∙ post_square_cell h pr₂ leg pr₂ (J leg) (Product.Projection.edge leg)))) :
+    (identification square universal h k given ▷ leg) =₂ expected := by
+  apply equiv_reflect (preWhisker_isEquiv pr₂ (product_unitL_isEquiv X) _ _)
+  apply cancel_right (post_square_cell h pr₂ leg pr₂ (J leg) (Product.Projection.edge leg))
+  calc
+    _ =₂ post_square_cell k pr₂ leg pr₂ (J leg) (Product.Projection.edge leg) ∙
+        ((identification square universal h k given ▷ pr₂) ▷ J leg) := by
+      exact (unconst_sides₂ (post_square_cell_outer pr₂ leg pr₂ (J leg)
+        (Product.Projection.edge leg) (identification square universal h k given))) ⁻¹
+    _ =₂ post_square_cell k pr₂ leg pr₂ (J leg) (Product.Projection.edge leg) ∙
+        (evaluatedIdentification square universal h k given ▷ J leg) := by
+      exact comp₂_cong (id₂ _) (preWhisker (J leg) ◁ identificationImage square universal h k given)
+    _ =₂ _ := by exact comp_inv_left _ _ ∙ comp₂_cong (id₂ _) image
+
+/-- On the left leg the recovered identification is the given one. -/
+def leftImage : (identification square universal h k given ▷ square.left) =₂ given.left := by
+  apply recoverLeg square universal h k given square.left given.left
+  exact EvaluatedUniversal.Recovery.leftImage square (universal D) one_isAn _ _
+    (liftedComparison square h k given)
+
+/-- On the right leg the recovered identification is the given one. -/
+def rightImage : (identification square universal h k given ▷ square.right) =₂ given.right := by
+  apply recoverLeg square universal h k given square.right given.right
+  exact EvaluatedUniversal.Recovery.rightImage square (universal D) one_isAn _ _
+    (liftedComparison square h k given)
+
+end SCT.Pushout.OrdinaryUniversal.Recovery

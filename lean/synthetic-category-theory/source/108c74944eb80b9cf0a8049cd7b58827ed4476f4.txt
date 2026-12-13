@@ -1,0 +1,111 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS03_HomOfPullbacks.EndpointPullbackLeftMap
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS09_Evaluation.UniversalObjectHoms
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.PointShapes
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.RightFibers.ProjectedFibers
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.PullbackProjectionEquivalences
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS02_UniversalLifts.FramedHomLifts
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS02_UniversalLifts.CocartesianLiftFibers
+
+/-! Terminality in an absolute fiber gives unique vertical lifts, with the
+endpoint adapters supplied by that fiber's actual cone matching. This does
+not identify generalized fibers with absolute fibers after context extension.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.TerminalFiberLifts
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B K T : CAT Γ} {f : MAP A B} {b : MAP One B}
+  (s : Cone f b K) (given : IsPullback s) (x z : MAP One K)
+
+/-- The original base triangle determines both endpoint adapters. -/
+def framedMap := Functoriality.map f (s.left ◦ x) (s.left ◦ z)
+  (b ◦ (s.right ◦ x)) (b ◦ (s.right ◦ z))
+  (cone_restrict x s).match (cone_restrict z s).match
+
+def baseMap := Functoriality.map b (s.right ◦ x) (s.right ◦ z)
+  (b ◦ (s.right ◦ x)) (b ◦ (s.right ◦ z)) (id₂ _) (id₂ _)
+
+/-- The Hom pullback square, transported to the actual framed functor maps.
+The leg changes use the already proved full native cone comparisons. -/
+def square : Cone (framedMap s x z) (baseMap s x z) (Hom K x z) :=
+  cone_change_right (Pullbacks.rightMapComparison s x z)
+    (cone_change_left (Pullbacks.leftMapComparison s given x z) (Pullbacks.cone s given x z))
+
+def squareUniversal : IsPullback (square s given x z) :=
+  RightArrowChange.isPullback (δ := Pullbacks.rightMapComparison s x z)
+    (e := isPullback_change_left (Pullbacks.leftMapComparison s given x z) _
+      (Pullbacks.isPullback s given x z))
+
+def terminalHom : IsContractible (Hom One (s.right ◦ x) (s.right ◦ z)) :=
+  equiv_transport (terminal_identification _ _)
+    (pullback₂_isEquiv _ _ SCT.DirectedPullback.PointShapes.terminalEndpoints)
+
+/-- Both source and target are contractible, so the actual right leg is an
+equivalence; no independently chosen replacement leg is introduced. -/
+def rightIsEquiv (terminal : IsTerminal z) : IsEquiv (square s given x z).right :=
+  equiv_cancel_left _ _ (terminalHom s x z)
+    (equiv_transport (terminal_identification _ _)
+      (SCT.Adjunction.UniversalObjects.Terminal.hom z terminal x))
+
+variable (beta : MAP T (Hom One (s.right ◦ x) (s.right ◦ z)))
+
+def liftCone : Cone (framedMap s x z) (baseMap s x z ◦ beta)
+    (Pullback (square s given x z).right beta) :=
+  Projected.Fibers.fiber (square s given x z) beta
+    (pullback_cone (square s given x z).right beta)
+
+def liftConeUniversal : IsPullback (liftCone s given x z beta) :=
+  SwappedCone.isPullback (e := Pasting.pasteIsPullback beta _
+    (cone_swap (square s given x z)) (SwappedCone.isPullback (e := squareUniversal s given x z))
+    _ (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)))
+
+def comparison := pullback_factor (liftCone s given x z beta)
+
+/-- The complete image includes the original Hom-square matching and both
+parameter projections. -/
+def image : cone_restrict (comparison s given x z beta) (pullback_cone _ _) ≅ᶜ
+    liftCone s given x z beta := pullback_factor_β _
+
+/-- A terminal object of the actual fiber supplies a unique framed lift of
+every family of base arrows coming from its terminal coordinate. -/
+def uniqueLifts (terminal : IsTerminal z) :
+    IsEquiv (pullback_cone (framedMap s x z) (baseMap s x z ◦ beta)).right :=
+  ProjectionEquivalences.second (liftCone s given x z beta) (liftConeUniversal s given x z beta)
+    (pullback₂_isEquiv _ _ (rightIsEquiv s given x z terminal))
+
+/-- The base arrow with the fiber endpoint adapters removed through the
+same endpoint-change equivalence used for the lift comparison. -/
+def rawBase := SCT.Over.Factorization.factor
+  (FramedHomLifts.baseLift (cone_restrict x s).match (cone_restrict z s).match
+    (baseMap s x z ◦ beta))
+
+def uniqueRawLifts (terminal : IsTerminal z) :
+    IsEquiv (pullback_cone (CompositionFunctoriality.map f (s.left ◦ x) (s.left ◦ z))
+      (rawBase s x z beta)).right :=
+  FramedHomLifts.uniqueRawLifts f (s.left ◦ x) (s.left ◦ z)
+    (b ◦ (s.right ◦ x)) (b ◦ (s.right ◦ z))
+    (cone_restrict x s).match (cone_restrict z s).match (baseMap s x z ◦ beta)
+    (uniqueLifts s given x z beta terminal)
+
+/-- A supplied cocartesian Hom-square transfers the derived vertical
+uniqueness to its actual composite base-arrow family. No chosen lift of a
+fibration is asserted cocartesian here. -/
+def uniqueCompositeLifts
+    (segalA : IsEquiv (SCT.Triangle.short_edges A))
+    (segalB : IsEquiv (SCT.Triangle.short_edges B))
+    (d : MAP One A) (alpha : MorphismFamily d (s.left ◦ x))
+    (cocartesian : IsPullback (SCT.Fibration.CocartesianMorphism.square f segalA segalB
+      d (s.left ◦ x) (s.left ◦ z) alpha)) (terminal : IsTerminal z) :
+    IsEquiv (pullback_cone (CompositionFunctoriality.map f d (s.left ◦ z))
+      (Composition.Precompose.map segalB (f ◦ d) (f ◦ (s.left ◦ x)) (f ◦ (s.left ◦ z))
+        (SCT.Morphism.Family.Postcomposition.map f alpha) ◦ rawBase s x z beta)).right :=
+  CocartesianLiftFibers.uniqueTargetLifts f segalA segalB d (s.left ◦ x) (s.left ◦ z)
+    alpha (rawBase s x z beta) cocartesian (uniqueRawLifts s given x z beta terminal)
+
+end SCT.FunctorialityUniversals.TerminalFiberLifts

@@ -1,0 +1,109 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS05_CurryingTransformations.CurryingPresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationRestriction.PresentationRestriction
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationRestriction.PresentationSquares
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS07_ExchangeCubes.ExchangeParameterCube.ExchangeParameterDiagrams
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS06_RepresentedDiagrams.RepresentationPostcomparison.RepresentationRestrictionSquares
+
+/-! Parameter restriction of argument currying, with both represented endpoint
+frames and the actual parameter-insertion square retained.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.CurryingRestriction
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family.Operations
+open SCT.Product.Constructions SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.PointEvaluation
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.PointEvaluation.Parameters
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P Q B D : CAT Γ} (r : MAP Q P)
+local notation "R" => productMap r (id₁ B)
+local notation "S" => productMap r (id₁ «[1]»)
+local notation "V" => productMap S (id₁ B)
+
+def vertex (v : MAP (P ×ₛ B) D) : funCurry (v ◦ R) =₁ (funCurry v ◦ r) :=
+  RepresentedSquares.comparison (funCurry_β (v ◦ R))
+    (Representations.restrict (funCurry v) v (funCurry_β v) r) (id₂ _)
+
+variable {x y : MAP (P ×ₛ B) D} (given : DiagramFamily x y)
+
+def argument : Currying.argumentCurry (restrictDiagram given R) =₁ (Currying.argumentCurry given ◦ S) :=
+  RepresentedSquares.comparison (funCurry_β (Currying.exchanged (restrictDiagram given R)))
+    (Representations.restrict (Currying.argumentCurry given) (Currying.exchanged given)
+      (funCurry_β (Currying.exchanged given)) S)
+    (ExchangeParameter.diagramComparison given.diagram r)
+
+def output (a : MAP One «[1]») {v : MAP (P ×ₛ B) D} (frame : given.diagram ◦ insert a =₁ v) :=
+  frame ∙ post_triangle given.diagram (CurryingCoordinates.exchange P B)
+    (CurryingCoordinates.insertInterval P B a) (CurryingCoordinates.endpoint P B a)
+
+def restrictedOutput (a : MAP One «[1]») {v : MAP (P ×ₛ B) D} (frame : given.diagram ◦ insert a =₁ v) :=
+  (output given a frame ▷ R) ∙
+    post_square_cell (Currying.exchanged given) R (CurryingCoordinates.insertInterval P B a)
+      V (CurryingCoordinates.insertInterval Q B a) (ExchangeParameter.insertionProduct a r)
+
+def diagramEndpoint (a : MAP One «[1]») {v : MAP (P ×ₛ B) D}
+    (frame : given.diagram ◦ insert a =₁ v) :
+    (restrictedOutput r given a frame ∙
+      (ExchangeParameter.diagramComparison given.diagram r ▷ CurryingCoordinates.insertInterval Q B a)) =₂
+    output (restrictDiagram given R) a ((frame ▷ R) ∙ (Representations.parameterSquare a given.diagram R) ⁻¹) := by
+  let b := Representations.parameterSquare a given.diagram R
+  let old := post_triangle given.diagram (CurryingCoordinates.exchange P B)
+    (CurryingCoordinates.insertInterval P B a) (CurryingCoordinates.endpoint P B a)
+  let new := post_triangle (given.diagram ◦ productMap R (id₁ «[1]»)) (CurryingCoordinates.exchange Q B)
+    (CurryingCoordinates.insertInterval Q B a) (CurryingCoordinates.endpoint Q B a)
+  let z := post_square_cell (Currying.exchanged given) R (CurryingCoordinates.insertInterval P B a)
+    V (CurryingCoordinates.insertInterval Q B a) (ExchangeParameter.insertionProduct a r)
+  let p := ExchangeParameter.diagramComparison given.diagram r ▷ CurryingCoordinates.insertInterval Q B a
+  have image : ((old ▷ R) ∙ (z ∙ p)) =₂ ((b ⁻¹) ∙ new) :=
+    comp₂_cong (id₂ (b ⁻¹)) (ExchangeParameter.diagramCompatibility given.diagram r a) ∙
+      ((inv_comp_left b _) ⁻¹)
+  calc
+    _ =₂ (((frame ▷ R) ∙ (old ▷ R)) ∙ z) ∙ p := by
+      exact comp₂_cong (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ z)) (id₂ p)
+    _ =₂ (frame ▷ R) ∙ ((old ▷ R) ∙ (z ∙ p)) := by
+      exact comp₂_assoc _ _ _ ∙ comp₂_assoc _ _ _
+    _ =₂ (frame ▷ R) ∙ ((b ⁻¹) ∙ new) := by exact comp₂_cong (id₂ _) image
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+def argumentEndpoint (a : MAP One «[1]») {v : MAP (P ×ₛ B) D}
+    (frame : given.diagram ◦ insert a =₁ v) :
+    SquareCell₂ (argument r given ▷ insert a) (vertex r v)
+      (Currying.argumentFrame (restrictDiagram given R) a
+        ((frame ▷ R) ∙ (Representations.parameterSquare a given.diagram R) ⁻¹))
+      ((Currying.argumentFrame given a frame ▷ r) ∙
+        (Representations.parameterSquare a (Currying.argumentCurry given) r) ⁻¹) := by
+  let h := Currying.argumentCurry given
+  let h' := Currying.argumentCurry (restrictDiagram given R)
+  let E := Currying.exchanged given
+  let E' := Currying.exchanged (restrictDiagram given R)
+  let beta := Representations.restrict h E (funCurry_β E) S
+  let ba := Representations.restrict h' E' (funCurry_β E') (insert a)
+  let bb := Representations.restrict (h ◦ S) (E ◦ V) beta (insert a)
+  let bc := funCurry_β (v ◦ R)
+  let bd := Representations.restrict (funCurry v) v (funCurry_β v) r
+  let change := ExchangeParameter.diagramComparison given.diagram r
+  let newFrame := (frame ▷ R) ∙ (Representations.parameterSquare a given.diagram R) ⁻¹
+  apply RepresentedSquares.square ba bb bc bd
+    (argument r given ▷ insert a) (vertex r v)
+    (Currying.argumentFrame (restrictDiagram given R) a newFrame)
+    ((Currying.argumentFrame given a frame ▷ r) ∙ (Representations.parameterSquare a h r) ⁻¹)
+    (change ▷ CurryingCoordinates.insertInterval Q B a) (id₂ (v ◦ R))
+    (output (restrictDiagram given R) a newFrame) (restrictedOutput r given a frame)
+  · exact Representations.restrictionSquare (funCurry_β E') beta (argument r given) change
+      (RepresentedSquares.image (funCurry_β E') beta change) (insert a)
+  · exact RepresentedSquares.image bc bd (id₂ _)
+  · exact Currying.argumentFrameImage (restrictDiagram given R) a newFrame
+  · exact Representations.restrictionFrame h E (funCurry_β E) (insert a) r S (insert a)
+      (ParameterInsertion.value (a := a) r) (funCurry_β v) (Currying.argumentFrame given a frame)
+      (output given a frame) (Currying.argumentFrameImage given a frame)
+  · exact ((Single.comp₂_unitL _) ⁻¹) ∙ diagramEndpoint r given a frame
+
+def square : FamilySquare (Currying.family (restrictDiagram given R))
+    (restrict_family (Currying.family given) r) (vertex r x) (vertex r y) :=
+  Presentation.square (Currying.presentation (restrictDiagram given R)) ((Currying.presentation given).restrict r)
+    (argument r given) (vertex r x) (vertex r y)
+    (argumentEndpoint r given zero given.source_frame) (argumentEndpoint r given one given.target_frame)
+
+end SCT.Morphism.Family.CurryingRestriction

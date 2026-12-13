@@ -1,0 +1,146 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.ProductCocones
+
+/-! # Products with a parameter and maps of spans
+
+A map of spans `i`, `j`, `k` from `u`, `v` to `u'`, `v'` gives, after multiplying with
+`P`, a map of spans from `P × u`, `P × v` to `P × u'`, `P × v'`; its two squares are
+the matchings of the product cocones `P × e` of the faces `e` of the map of spans.
+Restricting a cocone along the map of spans and then multiplying with `P` agrees
+with multiplying with `P` and then restricting.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cocone.Product.Span
+open SCT SCT.Operations SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductRestriction
+open SCT.Product.ProductFunctorCoherence
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C A' B' C' T P : CAT Γ}
+  (u : MAP A B) (v : MAP A C) (u' : MAP A' B') (v' : MAP A' C')
+  (i : MAP A A') (j : MAP B B') (k : MAP C C')
+  (upper : (u' ◦ i) =₁ (j ◦ u)) (lower : (v' ◦ i) =₁ (k ◦ v))
+
+/-- The upper face of the map of spans, as a cocone under `u` and `i`. -/
+def edge : Cocone u i B' := ⟨j, u', upper ⁻¹⟩
+
+/-- The product cocone `P × s`, restricted along the product map of spans. -/
+def restricted (s : Cocone u' v' T) :=
+  Restriction.value (product_restriction (P := P) u) (product_restriction v)
+    (product_restriction u') (product_restriction v')
+    (product_restriction i) (product_restriction j) (product_restriction k)
+    ((value P (edge u u' i j upper)).match ⁻¹)
+    ((value P (edge v v' i k lower)).match ⁻¹) (value P s)
+
+/-- `P × −` on identifications commutes with inverses. -/
+private def actionInverse {X Y : CAT Γ} {f g : MAP X Y} (a : f =₁ g) :
+    productMap_cong (id₂ (id₁ P)) (a ⁻¹) =₂ (productMap_cong (id₂ (id₁ P)) a) ⁻¹ := by
+  apply cancel_right (productMap_cong (id₂ (id₁ P)) a)
+  exact (Single.comp₂_inverseL _) ⁻¹ ∙ (productMap_cong_id_One _ _ ∙
+    (productMap_cong₂ (id₂ _) (Single.comp₂_inverseL a) ∙
+      (restriction_action_composition _ _) ⁻¹))
+
+/-- `P × −` on identifications commutes with changing the source and target. -/
+private def actionEndpoints {X Y : CAT Γ} {f g f' g' : MAP X Y}
+    (p : f =₁ f') (q : g =₁ g') (a : f =₁ g) :
+    productMap_cong (id₂ (id₁ P)) (changeEndpoints p q a) =₂
+      changeEndpoints (productMap_cong (id₂ (id₁ P)) p)
+        (productMap_cong (id₂ (id₁ P)) q) (productMap_cong (id₂ (id₁ P)) a) := by
+  exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (actionInverse p) ∙
+    restriction_action_composition _ _) ∙ restriction_action_composition _ _
+
+/-- On one leg, the compositors of `P × −` are compatible with the two restriction identifications. -/
+private def legSquare (leg : MAP B' T) :
+    SquareCell₂ ((restriction_compositor (P := P) i (leg ◦ u')) ⁻¹)
+      ((restriction_compositor (P := P) j leg) ⁻¹ ▷ product_restriction u)
+      ((restriction_compositor (P := P) u (leg ◦ j)) ⁻¹ ∙
+        productMap_cong (id₂ (id₁ P)) ((Restriction.frame u u' i j upper leg) ⁻¹))
+      ((Restriction.frame (product_restriction u) (product_restriction u')
+          (product_restriction i) (product_restriction j)
+          ((value P (edge u u' i j upper)).match ⁻¹) (product_restriction leg)) ⁻¹ ∙
+        ((restriction_compositor (P := P) u' leg) ⁻¹ ▷ product_restriction i)) := by
+  let face := edge u u' i j upper
+  let source := (value P (cocone_postcompose leg face)).match
+  let target := (cocone_postcompose (product_restriction (P := P) leg) (value P face)).match
+  let input := (restriction_compositor (P := P) j leg) ⁻¹ ▷ product_restriction u
+  let output := (restriction_compositor (P := P) u' leg) ⁻¹ ▷ product_restriction i
+  let vertex := (restriction_compositor (P := P) i (leg ◦ u')) ⁻¹
+  have square : SquareCell₂ output input (source ⁻¹) (target ⁻¹) :=
+    inverse_square₂ (Postcomposition.comparison (P := P) leg face).compatible
+  have sourceNormal : (source ⁻¹ ∙ vertex) =₂
+      ((restriction_compositor (P := P) u (leg ◦ j)) ⁻¹ ∙
+        productMap_cong (id₂ (id₁ P)) ((Restriction.frame u u' i j upper leg) ⁻¹)) := by
+    calc
+      _ =₂ (((productMap_cong (id₂ (id₁ P)) (Restriction.frame u u' i j upper leg) ∙
+          restriction_compositor u (leg ◦ j)) ⁻¹ ∙ vertex ⁻¹) ∙ vertex) := by
+        exact comp₂_cong (inverse_composite _ _) (id₂ _)
+      _ =₂ (productMap_cong (id₂ (id₁ P)) (Restriction.frame u u' i j upper leg) ∙
+          restriction_compositor u (leg ◦ j)) ⁻¹ := by exact inv_comp_right _ _
+      _ =₂ _ := by
+        exact comp₂_cong (id₂ _) ((actionInverse _) ⁻¹) ∙ inverse_composite _ _
+  have targetNormal : Restriction.frame (product_restriction (P := P) u) (product_restriction u')
+      (product_restriction i) (product_restriction j) ((value P face).match ⁻¹)
+      (product_restriction leg) =₂ target := by
+    exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker _ ◁ inverse_inverse _) (id₂ _))
+  calc
+    _ =₂ ((target ⁻¹ ∙ output) ∙ vertex) := by
+      exact comp₂_cong (comp₂_cong (inv₂ ◁ targetNormal) (id₂ _)) (id₂ _)
+    _ =₂ (input ∙ source ⁻¹) ∙ vertex := by exact comp₂_cong square (id₂ _)
+    _ =₂ input ∙ (source ⁻¹ ∙ vertex) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) sourceNormal
+
+/-- `P × (s restricted)` is `(P × s)` restricted along the product map of spans. -/
+def comparison (s : Cocone u' v' T) :
+    CoconeIdentification₁ (value P (Restriction.value u v u' v' i j k upper lower s))
+      (restricted u v u' v' i j k upper lower s) := by
+  let act := fun {X Y : CAT Γ} {f g : MAP X Y} (a : f =₁ g) => productMap_cong (id₂ (id₁ P)) a
+  let sourceLeft := (restriction_compositor (P := P) u (s.left ◦ j)) ⁻¹ ∙
+    act ((Restriction.frame u u' i j upper s.left) ⁻¹)
+  let sourceRight := (restriction_compositor (P := P) v (s.right ◦ k)) ⁻¹ ∙
+    act ((Restriction.frame v v' i k lower s.right) ⁻¹)
+  let targetLeft := (Restriction.frame (product_restriction (P := P) u) (product_restriction u')
+    (product_restriction i) (product_restriction j) ((value P (edge u u' i j upper)).match ⁻¹)
+    (product_restriction s.left)) ⁻¹ ∙ ((restriction_compositor u' s.left) ⁻¹ ▷ product_restriction i)
+  let targetRight := (Restriction.frame (product_restriction (P := P) v) (product_restriction v')
+    (product_restriction i) (product_restriction k) ((value P (edge v v' i k lower)).match ⁻¹)
+    (product_restriction s.right)) ⁻¹ ∙ ((restriction_compositor v' s.right) ⁻¹ ▷ product_restriction i)
+  have sourceNormal : (value P (Restriction.value u v u' v' i j k upper lower s)).match =₂
+      changeEndpoints sourceLeft sourceRight (act (s.match ▷ i)) := by
+    calc
+      _ =₂ changeEndpoints ((restriction_compositor (P := P) u (s.left ◦ j)) ⁻¹)
+          ((restriction_compositor (P := P) v (s.right ◦ k)) ⁻¹)
+          (act (Restriction.value u v u' v' i j k upper lower s).match) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))
+      _ =₂ changeEndpoints ((restriction_compositor (P := P) u (s.left ◦ j)) ⁻¹)
+          ((restriction_compositor (P := P) v (s.right ◦ k)) ⁻¹)
+          (changeEndpoints (act ((Restriction.frame u u' i j upper s.left) ⁻¹))
+            (act ((Restriction.frame v v' i k lower s.right) ⁻¹)) (act (s.match ▷ i))) := by
+        apply changeEndpoints_cong
+        exact actionEndpoints _ _ _ ∙ productMap_cong₂ (id₂ _)
+          (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹)))
+      _ =₂ _ := by exact changeEndpoints_iterated _ _ _ _ _
+  have targetNormal : (restricted (P := P) u v u' v' i j k upper lower s).match =₂
+      changeEndpoints targetLeft targetRight (act s.match ▷ product_restriction i) := by
+    calc
+      _ =₂ changeEndpoints
+          ((Restriction.frame (product_restriction (P := P) u) (product_restriction u')
+            (product_restriction i) (product_restriction j) ((value P (edge u u' i j upper)).match ⁻¹)
+            (product_restriction s.left)) ⁻¹)
+          ((Restriction.frame (product_restriction (P := P) v) (product_restriction v')
+            (product_restriction i) (product_restriction k) ((value P (edge v v' i k lower)).match ⁻¹)
+            (product_restriction s.right)) ⁻¹)
+          ((value P s).match ▷ product_restriction i) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))
+      _ =₂ _ := by
+        exact changeEndpoints_iterated _ _ _ _ _ ∙ changeEndpoints_cong _ _
+          (restrictEndpoints _ _ _ _ ∙ (preWhisker _ ◁ comp₂_cong (id₂ _)
+            (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))))
+  refine ⟨(restriction_compositor j s.left) ⁻¹, (restriction_compositor k s.right) ⁻¹, ?_⟩
+  have middle := inverse_square₂ (restriction_compositor_outer_natural (P := P) i s.match)
+  have transported := transport_square sourceLeft targetLeft sourceRight targetRight _ _ _ _ _ _
+    (legSquare u u' i j upper s.left) (legSquare v v' i k lower s.right)
+    (transpose_square₂ middle)
+  exact replace_sides₂ (sourceNormal ⁻¹) (targetNormal ⁻¹) transported
+end SCT.Cocone.Product.Span

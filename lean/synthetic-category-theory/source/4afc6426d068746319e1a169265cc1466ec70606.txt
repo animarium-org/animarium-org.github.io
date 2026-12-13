@@ -1,0 +1,79 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS02_SquareCoordinates.SquareRecovery.SquareRecovery
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS03_GeometricSquares.GeometricSquares.GeometricSquares
+
+/-! Recover all four native corners from the full endpoint equations of a framed square.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Square.Recovery
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family.Operations
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.PointEvaluation
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P C : CAT Γ}
+
+def corner (diagram : MAP P (Fun («[1]» ×ₛ «[1]») C)) (a b : MAP One «[1]»)
+    {h k : MAP P (Ar C)} {vertex : MAP P C}
+    (p : (evAt b ◦ h) =₁ vertex) (q : (evAt a ◦ k) =₁ vertex)
+    (horizontal : Currying.Horizontal.evaluated diagram a =₁ h)
+    (vertical : (evAt b ◦ Currying.nested diagram) =₁ k)
+    (endpoint : (p ∙ (evAt b ◁ horizontal)) =₂
+      (q ∙ ((evAt a ◁ vertical) ∙ Postcomposition.point (evAt a) (Currying.nested diagram) b))) :
+    SquareCell₂
+      (evAt b ◁ (horizontal ∙ (Currying.Horizontal.comparison diagram a) ⁻¹))
+      (evAt a ◁ (vertical ∙ (Currying.Vertical.boundary diagram b) ⁻¹))
+      (CornerNativeImage.corner diagram a b) (q ⁻¹ ∙ p) := by
+  apply CornerEndpoints.backward
+  calc
+    _ =₂ p ∙ (evAt b ◁ horizontal) :=
+      comp₂_cong (id₂ _) (postWhisker (evAt b) ◁ inv_comp_right horizontal (Currying.Horizontal.comparison diagram a))
+    _ =₂ q ∙ ((evAt a ◁ vertical) ∙ Postcomposition.point (evAt a) (Currying.nested diagram) b) := endpoint
+    _ =₂ _ := comp₂_cong (id₂ _) (comp₂_cong
+      (postWhisker (evAt a) ◁ (inv_comp_right vertical (Currying.Vertical.boundary diagram b)) ⁻¹) (id₂ _))
+
+variable {x y z w : MAP P C} {top : MorphismFamily x y} {right : MorphismFamily y z}
+  {left : MorphismFamily x w} {bottom : MorphismFamily w z}
+  (given : FramedSquare top right left bottom)
+local notation "sigma" => square given.vertical.arrow
+local notation "rho" => comparison given.vertical.arrow
+
+def vertical : MorphismFamily left.arrow right.arrow where
+  arrow := Currying.nested sigma
+  source_frame := given.vertical.source_frame ∙ (ev₀ ◁ rho)
+  target_frame := given.vertical.target_frame ∙ (ev₁ ◁ rho)
+
+def verticalComparison : MorphismFamilyIdentification One (vertical given) given.vertical :=
+  family_comparison _ _ rho (id₂ _) (id₂ _)
+
+def topComparison : MorphismFamilyIdentification One
+    (framedImage ev₀ (vertical given) left.source_frame right.source_frame) top := SCT.Triangle.Segal.familyTrans
+  (retarget_family_comparison left.source_frame right.source_frame
+    (SCT.Morphism.Family.Postcomposition.comparison ev₀ (verticalComparison given))) given.topEdge
+def bottomComparison : MorphismFamilyIdentification One
+    (framedImage ev₁ (vertical given) left.target_frame right.target_frame) bottom := SCT.Triangle.Segal.familyTrans
+  (retarget_family_comparison left.target_frame right.target_frame
+    (SCT.Morphism.Family.Postcomposition.comparison ev₁ (verticalComparison given))) given.bottomEdge
+
+private def endpoint {D : CAT Γ} (F : MAP (Ar C) D) (a : MAP One «[1]»)
+    {l r : MAP P (Ar C)} (arrow : MorphismFamily l r) {v : MAP P (Ar C)}
+    (frame : (evAt a ◦ arrow.arrow) =₁ v) {z : MAP P D} (finish : (F ◦ v) =₁ z) :
+    (finish ∙ SCT.Morphism.Family.Postcomposition.frame F a arrow.arrow frame) =₂
+      (finish ∙ ((F ◁ frame) ∙ Postcomposition.point F arrow.arrow a)) :=
+  comp₂_cong (id₂ _) (Postcomposition.frameNormalization F arrow.arrow a frame)
+
+def geometric : GeometricSquare top right left bottom where
+  diagram := sigma
+  topEdge := (topComparison given).identification ∙ (Currying.Horizontal.comparison sigma zero) ⁻¹
+  rightEdge := (vertical given).target_frame ∙ (Currying.Vertical.boundary sigma one) ⁻¹
+  leftEdge := (vertical given).source_frame ∙ (Currying.Vertical.boundary sigma zero) ⁻¹
+  bottomEdge := (bottomComparison given).identification ∙ (Currying.Horizontal.comparison sigma one) ⁻¹
+  sourceCorner := corner sigma zero zero _ _ _ _
+    (endpoint ev₀ zero (vertical given) _ _ ∙ FamilyComparison.source (given := topComparison given))
+  upperCorner := corner sigma zero one _ _ _ _
+    (endpoint ev₀ one (vertical given) _ _ ∙ FamilyComparison.target (given := topComparison given))
+  lowerCorner := corner sigma one zero _ _ _ _
+    (endpoint ev₁ zero (vertical given) _ _ ∙ FamilyComparison.source (given := bottomComparison given))
+  targetCorner := corner sigma one one _ _ _ _
+    (endpoint ev₁ one (vertical given) _ _ ∙ FamilyComparison.target (given := bottomComparison given))
+end SCT.Square.Recovery

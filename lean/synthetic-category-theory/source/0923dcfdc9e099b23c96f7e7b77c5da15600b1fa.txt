@@ -1,0 +1,103 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS02_UniversalLifts.TerminalFiberLifts
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS04_InitialTerminalInterval.UniversalObjectComparisons
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentificationPresentations.IdentificationPostcomposition
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS05_Unitality.FamilyUnitTriangles.FamilyUnitPresentations
+
+/-! Full images of the existing inverse endpoint change and vertical base
+family. These retain the parameter comparison and both endpoint adapters;
+they do not yet identify the composite base arrow with prescribed gamma.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.TerminalBaseImages
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Over.Factorization
+open SCT.Product.UniversalProperty.Calculus SCT.Ident.Coherence SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+section InverseImage
+variable {Γ : Context} {P B T : CAT Γ} {u v u' v' : MAP P B}
+  (source : u =₁ u') (target : v =₁ v')
+  (beta : MAP T (category (f := u') (g := v')))
+local notation "chosen" => FramedHomLifts.baseLift source target beta
+local notation "k" => factor chosen
+local notation "oldCone" => universal (f := u) (g := v)
+local notation "newCone" => universal (f := u') (g := v')
+
+/-- The factorization triangle determines the full image of the actual
+chosen inverse, including its original parameter projection. -/
+def baseLiftConeImage :
+    cone_change_right (pair_eq source target) (cone_restrict k oldCone) ≅ᶜ
+      cone_restrict beta newCone := by
+  calc
+    _ ≅ᶜ cone_restrict k (Changes.cone source target) := by
+      exact cone_inverse (cone_change_right_restrict _ _ _)
+    _ ≅ᶜ cone_restrict k (cone_restrict (Changes.map source target) newCone) := by
+      exact cone_inverse (cone_identification_restrict_One k (Changes.image source target))
+    _ ≅ᶜ cone_restrict (Changes.map source target ◦ k) newCone := by
+      exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ _ := by exact cone_action_One newCone (triangle chosen)
+end InverseImage
+
+section Vertical
+variable {Γ : Context} {A B K T : CAT Γ} {f : MAP A B} {b : MAP One B}
+  (s : Cone f b K) (x z : MAP One K)
+  (beta : MAP T (Hom One (s.right ◦ x) (s.right ◦ z)))
+local notation "qx" => Cone.right s ◦ x
+local notation "qz" => Cone.right s ◦ z
+local notation "out" => universal (f := b ◦ qx) (g := b ◦ qz)
+local notation "oneCone" => universal (f := qx) (g := qz)
+
+/-- Read the raw vertical base family through its whole endpoint cone.
+The right-leg identification in this image must be retained when decoding. -/
+def verticalImage :
+    cone_change_right (pair_eq (cone_restrict x s).match (cone_restrict z s).match)
+      (cone_restrict (TerminalFiberLifts.rawBase s x z beta)
+        (universal (f := f ◦ (s.left ◦ x)) (g := f ◦ (s.left ◦ z)))) ≅ᶜ
+      Functoriality.onCone b qx qz (b ◦ qx) (b ◦ qz) (id₂ _) (id₂ _)
+        (cone_restrict beta oneCone) := by
+  calc
+    _ ≅ᶜ cone_restrict (TerminalFiberLifts.baseMap s x z ◦ beta) out := by
+      exact baseLiftConeImage _ _ _
+    _ ≅ᶜ cone_restrict beta (cone_restrict (TerminalFiberLifts.baseMap s x z) out) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict beta
+        (Functoriality.onCone b qx qz (b ◦ qx) (b ◦ qz) (id₂ _) (id₂ _) oneCone) := by
+      exact cone_identification_restrict_One beta (Functoriality.image _ _ _ _ _ _ _)
+    _ ≅ᶜ _ := by exact Functoriality.onRestriction _ _ _ _ _ _ _ _ _
+end Vertical
+
+/-- A family in the terminal category becomes an identity after the
+specified endpoint changes, with both endpoint equations preserved. -/
+def terminalFamilyImage {Γ : Context} {P B : CAT Γ} (b : MAP One B)
+    {u v w : MAP P One} (alpha : MorphismFamily u v)
+    (source : u =₁ w) (target : v =₁ w) :
+    FamilySquare (Postcomposition.map b alpha) (identity_family (b ◦ w))
+      (b ◁ source) (b ◁ target) := by
+  let terminalSquare : FamilySquare alpha (identity_family w) source target :=
+    FamilySquare.ofComparison (UniversalObjects.intoTerminal
+      (retarget_family alpha source target) (identity_family w))
+  exact (FamilySquare.compose
+    (FamilySquare.ofIdentification (IdentificationConversion.postIdentity b w))
+    (terminalSquare.postcompose b)).adjust (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+
+/-- The family-level target-unit calculation with arbitrary specified
+terminal endpoint changes. The projection input includes both frame laws. -/
+def compositeImage {Γ : Context} {P B : CAT Γ} (b : MAP One B)
+    (segal : IsEquiv (SCT.Triangle.short_edges B))
+    {u v w : MAP P One} (vertical : MorphismFamily u v)
+    (middle : u =₁ w) (target : v =₁ w)
+    {d d' : MAP P B} (alpha : MorphismFamily d (b ◦ u))
+    (gamma : MorphismFamily d' (b ◦ w)) (source : d =₁ d')
+    (projection : FamilySquare alpha gamma source (b ◁ middle)) :
+    FamilySquare (SCT.Triangle.Segal.compose segal alpha (Postcomposition.map b vertical))
+      gamma source (b ◁ target) := by
+  let composed := SCT.Triangle.Segal.compositionSquare segal projection
+    (terminalFamilyImage b vertical middle target)
+  exact (FamilySquare.compose
+    (FamilySquare.ofIdentification (SCT.Triangle.Unit.FamilyPresentations.targetUnit gamma segal))
+    composed).adjust (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+
+end SCT.FunctorialityUniversals.TerminalBaseImages

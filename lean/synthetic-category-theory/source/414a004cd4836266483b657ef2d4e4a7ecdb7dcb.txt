@@ -1,0 +1,114 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS04_PushoutAxiom.Cocones
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Triangles
+
+/-! # Cocones presented at a vertex
+
+A cocone can be presented by its two legs together with identifications of
+`left ∘ u` and `right ∘ v` with a common functor `A → T`. The matching is then the
+composite of the first with the inverse of the second. To identify a postcomposed
+cocone `h ∘ s` with such a presentation, it suffices to identify the legs and check
+one equation at the common vertex.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+-- The optional Lean-equality injectivity lemmas use propext; no consumer needs them.
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Cocone
+open SCT SCT.Operations
+open SCT.Ident.Coherence (id₂ comp_assoc)
+open SCT.Ident.Coherence.Composition
+open SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {A B C T R : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+/-- Two legs together with identifications of `left ∘ u` and `right ∘ v` with a
+common functor `vertex : A → T`. -/
+structure VertexPresentation (u : MAP A B) (v : MAP A C) (T : CAT Γ) where
+  left : MAP B T
+  right : MAP C T
+  vertex : MAP A T
+  left_frame : (left ◦ u) =₁ vertex
+  right_frame : (right ◦ v) =₁ vertex
+
+namespace VertexPresentation
+
+/-- The cocone presented: its matching runs through the common vertex. -/
+def cocone (vertex : VertexPresentation u v T) : Cocone u v T where
+  left := vertex.left
+  right := vertex.right
+  «match» := vertex.right_frame ⁻¹ ∙ vertex.left_frame
+
+/-- Identifications `h ∘ left = left′` and `h ∘ right = right′` of the legs identify
+the postcomposed cocone `h ∘ source` with a presented cocone, provided the two legs,
+restricted to `A`, agree at the common vertex (`vertex_square`). -/
+def compare_postcompose (source : Cocone u v T) (h : MAP T R)
+    (target : VertexPresentation u v R)
+    (left : (h ◦ source.left) =₁ target.left)
+    (right : (h ◦ source.right) =₁ target.right)
+    (vertex_square :
+      ((target.right_frame ∙ restrict_triangle h source.right right v) ∙ (h ◁ source.match)) =₂
+        (target.left_frame ∙ restrict_triangle h source.left left u)) :
+    CoconeIdentification₁ (cocone_postcompose h source) target.cocone where
+  left := left
+  right := right
+  compatible := by
+    let leftAssociator := comp_assoc u source.left h
+    let rightAssociator := comp_assoc v source.right h
+    let leftAtVertex := left ▷ u
+    let rightAtVertex := right ▷ v
+    let face := h ◁ source.match
+    have recoverVertex :
+        target.right_frame ∙ (rightAtVertex ∙ (rightAssociator ⁻¹ ∙ (face ∙ leftAssociator)))
+          =₂ target.left_frame ∙ leftAtVertex := by
+      calc
+        _ =₂ (target.right_frame ∙ (rightAtVertex ∙ rightAssociator ⁻¹)) ∙
+            (face ∙ leftAssociator) := by
+          exact (comp₂_assoc _ _ _) ⁻¹ ∙
+            comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+        _ =₂ ((target.right_frame ∙ restrict_triangle h source.right right v) ∙ face) ∙
+            leftAssociator := by
+          exact (comp₂_assoc _ _ _) ⁻¹
+        _ =₂ (target.left_frame ∙ restrict_triangle h source.left left u) ∙ leftAssociator := by
+          exact comp₂_cong vertex_square (id₂ _)
+        _ =₂ ((target.left_frame ∙ leftAtVertex) ∙ leftAssociator ⁻¹) ∙ leftAssociator := by
+          exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+        _ =₂ target.left_frame ∙ leftAtVertex := by
+          exact inv_comp_right (target.left_frame ∙ leftAtVertex) leftAssociator
+    apply cancel_left target.right_frame
+    calc
+      target.right_frame ∙ (target.cocone.match ∙ leftAtVertex)
+          =₂ (target.right_frame ∙ (target.right_frame ⁻¹ ∙ target.left_frame)) ∙ leftAtVertex := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ target.left_frame ∙ leftAtVertex := by
+        exact comp₂_cong (comp_inv_left target.right_frame target.left_frame) (id₂ _)
+      _ =₂ target.right_frame ∙ (rightAtVertex ∙ (cocone_postcompose h source).match) := by
+        exact recoverVertex ⁻¹
+
+/-- The same construction for a cocone whose matching is given as the inverse of
+a face `right ∘ v = left ∘ u`; the vertex equation is then stated with that face. -/
+def compare_postcompose_reverse (leftLeg : MAP B T) (rightLeg : MAP C T)
+    (face : (rightLeg ◦ v) =₁ (leftLeg ◦ u)) (h : MAP T R)
+    (target : VertexPresentation u v R)
+    (left : (h ◦ leftLeg) =₁ target.left)
+    (right : (h ◦ rightLeg) =₁ target.right)
+    (vertex_square :
+      ((target.left_frame ∙ restrict_triangle h leftLeg left u) ∙ (h ◁ face)) =₂
+        (target.right_frame ∙ restrict_triangle h rightLeg right v)) :
+    CoconeIdentification₁
+      (cocone_postcompose h { left := leftLeg, right := rightLeg, «match» := face ⁻¹ }) target.cocone :=
+  compare_postcompose _ h target left right (by
+    calc
+      (target.right_frame ∙ restrict_triangle h rightLeg right v) ∙ (h ◁ face ⁻¹)
+          =₂ (target.right_frame ∙ restrict_triangle h rightLeg right v) ∙ ((h ◁ face) ⁻¹) := by
+        exact comp₂_cong (id₂ _) (postWhisker_inverse h face)
+      _ =₂ ((target.left_frame ∙ restrict_triangle h leftLeg left u) ∙ (h ◁ face)) ∙
+          ((h ◁ face) ⁻¹) := by
+        exact comp₂_cong (vertex_square ⁻¹) (id₂ _)
+      _ =₂ target.left_frame ∙ restrict_triangle h leftLeg left u := by
+        exact comp_inv_right _ _)
+
+end VertexPresentation
+end SCT.Cocone

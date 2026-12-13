@@ -1,0 +1,158 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.TriangleEdgePresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.CornerRestriction.CornerRestriction
+
+/-! Pasting corners through a shared framed edge retains its actual comparison.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Square.CornerPasting
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.PointEvaluation
+open SCT.PointEvaluation.CornerRestriction SCT.Triangle.Segal
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B D P T : CAT Γ} {f : MAP A D} {g : MAP B D}
+
+/-- Replace only a derived presentation of the matching; both legs are unchanged. -/
+def reframe (s : Cone f g P) {vertex : MAP P D}
+    (left : (f ◦ s.left) =₁ vertex) (right : (g ◦ s.right) =₁ vertex)
+    (matching : s.match =₂ (right ⁻¹ ∙ left)) :
+    ConeIdentification₁ s (framedCone f g s.left s.right left right) where
+  left := id₂ s.left
+  right := id₂ s.right
+  compatible := by
+    calc
+      _ =₂ right ⁻¹ ∙ left := Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+      _ =₂ s.match := matching ⁻¹
+      _ =₂ _ := (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) ⁻¹
+
+/-- Normalize a target matching without introducing identity comparisons on its legs. -/
+def reframeTarget {s t : Cone f g P} (given : ConeIdentification₁ s t) {vertex : MAP P D}
+    (left : (f ◦ t.left) =₁ vertex) (right : (g ◦ t.right) =₁ vertex)
+    (matching : t.match =₂ (right ⁻¹ ∙ left)) :
+    ConeIdentification₁ s (framedCone f g t.left t.right left right) where
+  left := given.left
+  right := given.right
+  compatible := given.compatible ∙ comp₂_cong (matching ⁻¹) (id₂ _)
+
+/-- Restore the actual source matching, retaining the chosen leg comparisons. -/
+def unframeSource (s : Cone f g P) {vertex : MAP P D}
+    (left : (f ◦ s.left) =₁ vertex) (right : (g ◦ s.right) =₁ vertex)
+    (matching : s.match =₂ (right ⁻¹ ∙ left)) {t : Cone f g P}
+    (given : ConeIdentification₁ (framedCone f g s.left s.right left right) t) :
+    ConeIdentification₁ s t where
+  left := given.left
+  right := given.right
+  compatible := comp₂_cong (id₂ _) (matching ⁻¹) ∙ given.compatible
+
+def frameSource {s t : Cone f g P} (given : ConeIdentification₁ s t) {vertex : MAP P D}
+    (left : (f ◦ s.left) =₁ vertex) (right : (g ◦ s.right) =₁ vertex)
+    (matching : s.match =₂ (right ⁻¹ ∙ left)) :
+    ConeIdentification₁ (framedCone f g s.left s.right left right) t where
+  left := given.left
+  right := given.right
+  compatible := comp₂_cong (id₂ _) matching ∙ given.compatible
+
+def restrictFrames {vertex : MAP T D} {left : MAP T A} {right : MAP T B}
+    (p : (f ◦ left) =₁ vertex) (q : (g ◦ right) =₁ vertex) (parameters : MAP P T) :
+    ConeIdentification₁ (cone_restrict parameters (framedCone f g left right p q))
+      (framedCone f g (left ◦ parameters) (right ◦ parameters)
+        (restrict_triangle f left p parameters) (restrict_triangle g right q parameters)) :=
+  reframe _ _ _ (VertexFrames.quotient _ _ _
+    (VertexFrames.restrict (framedCone f g left right p q) p q (comp_inv_left q p) parameters))
+
+section VertexChange
+variable {l l' : MAP P A} {r r' : MAP P B} {x y : MAP P D}
+  (p : (f ◦ l) =₁ x) (q : (g ◦ r) =₁ x)
+  (p' : (f ◦ l') =₁ y) (q' : (g ◦ r') =₁ y)
+
+def vertexChange (given : ConeIdentification₁ (framedCone f g l r p q) (framedCone f g l' r' p' q')) :
+    ((p' ∙ (f ◁ given.left)) ∙ p ⁻¹) =₂ ((q' ∙ (g ◁ given.right)) ∙ q ⁻¹) := by
+  apply cancel_right p
+  calc
+    _ =₂ p' ∙ (f ◁ given.left) := inv_comp_right _ _
+    _ =₂ (q' ∙ (g ◁ given.right)) ∙ (q ⁻¹ ∙ p) :=
+      (cornerFrames (s := framedCone f g l r p q) p' q' given.left given.right given.compatible) ⁻¹
+    _ =₂ _ := (comp₂_assoc _ _ _) ⁻¹
+
+def fromVertexChange (left : l =₁ l') (right : r =₁ r')
+    (given : ((p' ∙ (f ◁ left)) ∙ p ⁻¹) =₂ ((q' ∙ (g ◁ right)) ∙ q ⁻¹)) :
+    ConeIdentification₁ (framedCone f g l r p q) (framedCone f g l' r' p' q') where
+  left := left
+  right := right
+  compatible := by
+    apply cancel_left q'
+    calc
+      _ =₂ (q' ∙ (q' ⁻¹ ∙ p')) ∙ (f ◁ left) := (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ p' ∙ (f ◁ left) := comp₂_cong (comp_inv_left _ _) (id₂ _)
+      _ =₂ ((p' ∙ (f ◁ left)) ∙ p ⁻¹) ∙ p := (inv_comp_right _ _) ⁻¹
+      _ =₂ ((q' ∙ (g ◁ right)) ∙ q ⁻¹) ∙ p := comp₂_cong given (id₂ _)
+      _ =₂ (q' ∙ (g ◁ right)) ∙ (q ⁻¹ ∙ p) := comp₂_assoc _ _ _
+      _ =₂ _ := comp₂_assoc _ _ _
+
+def swap (given : ConeIdentification₁ (framedCone f g l r p q) (framedCone f g l' r' p' q')) :
+    ConeIdentification₁ (framedCone g f r l q p) (framedCone g f r' l' q' p') :=
+  fromVertexChange q p q' p' given.right given.left ((vertexChange p q p' q' given) ⁻¹)
+end VertexChange
+
+/-- Extend a prescribed vertex transport to one more incident edge. -/
+def extendVertex {l : MAP P A} {r r' : MAP P B} {x y : MAP P D}
+    (commonFrame : (f ◦ l) =₁ x) (sideFrame : (g ◦ r) =₁ x)
+    (sideTarget : (g ◦ r') =₁ y) (side : r =₁ r') :
+    ConeIdentification₁ (framedCone f g l r commonFrame sideFrame)
+      (framedCone f g l r' (((sideTarget ∙ (g ◁ side)) ∙ sideFrame ⁻¹) ∙ commonFrame) sideTarget) :=
+  fromVertexChange _ _ _ _ (id₂ l) side (by
+    calc
+      _ =₂ ((((sideTarget ∙ (g ◁ side)) ∙ sideFrame ⁻¹) ∙ commonFrame) ∙ id₂ _) ∙ commonFrame ⁻¹ :=
+        comp₂_cong (comp₂_cong (id₂ _) (postWhisker_id₂ _ _)) (id₂ _)
+      _ =₂ (((sideTarget ∙ (g ◁ side)) ∙ sideFrame ⁻¹) ∙ commonFrame) ∙ commonFrame ⁻¹ :=
+        comp₂_cong (Single.comp₂_unitR _) (id₂ _)
+      _ =₂ _ := comp_inv_right _ _)
+
+/-- Compare the two routes from a common restricted edge to a presented edge. -/
+def sharedRestriction {Q E : CAT Γ} {e : MAP E D}
+    {l r : MAP Q E} {diagonal : MAP Q D}
+    (upper : (e ◦ l) =₁ diagonal) (lower : (e ◦ r) =₁ diagonal)
+    (parameters : MAP P Q) {l' r' : MAP P E} {result : MAP P D}
+    (upperTarget : (e ◦ l') =₁ result) (lowerTarget : (e ◦ r') =₁ result)
+    (given : ConeIdentification₁ (cone_restrict parameters (framedCone e e l r upper lower))
+      (framedCone e e l' r' upperTarget lowerTarget)) :
+    (upperTarget ∙ ((e ◁ given.left) ∙ (comp_assoc parameters l e ∙ (upper ▷ parameters) ⁻¹))) =₂
+      (lowerTarget ∙ ((e ◁ given.right) ∙ (comp_assoc parameters r e ∙ (lower ▷ parameters) ⁻¹))) := by
+  let sourceLeft := restrict_triangle e l upper parameters
+  let sourceRight := restrict_triangle e r lower parameters
+  have matching := VertexFrames.quotient _ _ _
+    (VertexFrames.restrict (framedCone e e l r upper lower) upper lower (comp_inv_left lower upper) parameters)
+  let framed : ConeIdentification₁
+      (framedCone e e (l ◦ parameters) (r ◦ parameters) sourceLeft sourceRight)
+      (framedCone e e l' r' upperTarget lowerTarget) :=
+    { left := given.left
+      right := given.right
+      compatible := comp₂_cong (id₂ _) matching ∙ given.compatible }
+  have normalize (leg : MAP Q E) (frame : (e ◦ leg) =₁ diagonal) :
+      (restrict_triangle e leg frame parameters) ⁻¹ =₂
+        (comp_assoc parameters leg e ∙ (frame ▷ parameters) ⁻¹) :=
+    comp₂_cong (inverse_inverse _) (id₂ _) ∙ inverse_composite _ _
+  calc
+    _ =₂ (upperTarget ∙ (e ◁ given.left)) ∙ sourceLeft ⁻¹ :=
+      comp₂_cong (id₂ _) ((normalize l upper) ⁻¹) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (lowerTarget ∙ (e ◁ given.right)) ∙ sourceRight ⁻¹ :=
+      vertexChange sourceLeft sourceRight upperTarget lowerTarget framed
+    _ =₂ _ := comp₂_assoc _ _ _ ∙ comp₂_cong (id₂ _) (normalize r lower)
+
+/-- The same diagonal leg transports the vertex in both adjacent corners. -/
+def throughCommon {E : CAT Γ} {e : MAP E D}
+    {common common' : MAP P E} {l l' : MAP P A} {r r' : MAP P B} {x y : MAP P D}
+    (commonFrame : (e ◦ common) =₁ x) (leftFrame : (f ◦ l) =₁ x) (rightFrame : (g ◦ r) =₁ x)
+    (commonTarget : (e ◦ common') =₁ y) (leftTarget : (f ◦ l') =₁ y) (rightTarget : (g ◦ r') =₁ y)
+    (first : ConeIdentification₁ (framedCone e f common l commonFrame leftFrame)
+      (framedCone e f common' l' commonTarget leftTarget))
+    (second : ConeIdentification₁ (framedCone e g common r commonFrame rightFrame)
+      (framedCone e g common' r' commonTarget rightTarget))
+    (sameCommon : first.left =₂ second.left) :
+    ConeIdentification₁ (framedCone f g l r leftFrame rightFrame) (framedCone f g l' r' leftTarget rightTarget) :=
+  fromVertexChange leftFrame rightFrame leftTarget rightTarget first.right second.right
+    (vertexChange commonFrame rightFrame commonTarget rightTarget second ∙
+      (comp₂_cong (comp₂_cong (id₂ commonTarget) (postWhisker e ◁ sameCommon)) (id₂ (commonFrame ⁻¹)) ∙
+        (vertexChange commonFrame leftFrame commonTarget leftTarget first) ⁻¹))
+end SCT.Square.CornerPasting

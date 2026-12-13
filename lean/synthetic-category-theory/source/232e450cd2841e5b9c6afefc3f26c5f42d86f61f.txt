@@ -1,0 +1,129 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS03_SubstitutionPullback.TotalExtension
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS03_SubstitutionPullback.RestrictedSquare
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS03_SubstitutionPullback.SectionImage
+
+/-! Substitution and pullback. The natural total projection is universal, and substitution of a term gives the lifted section.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.TotalExtension
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.EndpointTransport
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Contexts.Recovery
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Identifications SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {A B : AN Γ} {WA : Core Γ (extend Γ A)} {WB : Core Γ (extend Γ B)}
+  {G : Core (extend Γ A) (extend Γ B)}
+  (L : Constants WA WB G) (O : FamilyOperations.Finite G) (SA : Sums.Data WA) (SB : Sums.Data WB)
+  (eA : Equiv (SA.total (One : CAT (extend Γ A))) A.category)
+  (eB : Equiv (SB.total (One : CAT (extend Γ B))) B.category)
+  (g : MAP B.category A.category)
+  (pointImage : (L.component A.category).functor ◦ (G.map (generic SA eA) ◦ G.back) =₁
+    WB.map g ◦ generic SB eB)
+  (P : Products.Data WB) (PU : Products.Universal WB P)
+  (U : Sums.Universal WB P SB) (OB : FamilyOperations.Finite WB) (C : CAT (extend Γ A))
+local notation "proj" => projection L O SA SB eA eB g pointImage P PU U OB C
+local notation "p" => Recovery.projection SA eA C
+local notation "q" => Recovery.projection SB eB (G.obj C)
+local notation "b" => generic SB eB
+local notation "v" => WB.map g
+local notation "nativePair" => NormalizedGenericPoint.pair L O SA SB eA eB g pointImage C
+local notation "contextual" => RestrictedSquare.localCone L SA SB eA eB g pointImage C
+local notation "native" => cone_swap (BaseChange.liftingCone proj)
+local notation "upper" => TotalNaturality.restriction L SA SB eA eB g pointImage P PU U OB C
+local notation "left" => FunctorOverBase.cell (RelativeRestriction.pair SB eB (G.obj C))
+local notation "newBase" => FunctorOverBase.cell (basePair SB eB g (G.obj C))
+local notation "top" => TotalNaturality.top L SA SB eA eB g pointImage P PU U OB C
+
+def localImage : Sums.ConeExtension.read SB native ≅ᶜ contextual := by
+  let s := Sums.ConeExtension.read SB native
+  let a := SB.flattenPost g q
+  let d := SB.flattenPost p top
+  let c := (nativePair).cell
+  let l := v ◁ left
+  let r := WB.map p ◁ upper
+  have baseImage : newBase =₂ l ∙ a := comp₂_assoc _ _ _
+  have triangle : Sums.Restriction.action SB (proj).cell =₂ (l ∙ a) ⁻¹ ∙ (c ∙ (r ∙ d)) := by
+    let x := Sums.RelativeExtension.triangleImage P SB U (g ◦ q) (v ◦ (b ◦ terminate (G.obj C)))
+      newBase p nativePair top (upper ⁻¹)
+    calc
+      _ =₂ Sums.RelativeExtension.triangleRoute SB (g ◦ q) (v ◦ (b ◦ terminate (G.obj C)))
+          newBase p nativePair top (upper ⁻¹) := by exact x
+      _ =₂ newBase ⁻¹ ∙ (c ∙ (r ∙ d)) := by
+        dsimp only [Sums.RelativeExtension.triangleRoute, Trans.trans, r, d, c]
+        normalize_ident_whiskering
+      _ =₂ _ := by exact comp₂_cong (inv₂ ◁ baseImage) (id₂ _)
+  have inverseImage : Sums.Restriction.action SB ((proj).cell ⁻¹) =₂ (Sums.Restriction.action SB (proj).cell) ⁻¹ :=
+    preWhisker_inverse _ _ ∙ (preWhisker (SB.pair _) ◁ OB.scalarInstances.inverse (proj).cell)
+  have source : s.match =₂ d ∙ (((l ∙ a) ⁻¹ ∙ (c ∙ (r ∙ d))) ⁻¹ ∙ a ⁻¹) := by
+    exact comp₂_cong (id₂ _) (comp₂_cong ((inv₂ ◁ triangle) ∙ inverseImage) (id₂ _)) ∙
+      Sums.ConeExtension.matching SB native
+  have target : (contextual).match =₂ c ⁻¹ := by
+    let β := NormalizedGenericPoint.matching L O SA SB eA eB g pointImage C
+    exact (inv₂ ◁ β ⁻¹) ∙ (inverse_composite _ _) ⁻¹
+  refine ⟨left, upper, ?_⟩
+  calc
+    _ =₂ c ⁻¹ ∙ l := by exact comp₂_cong target (id₂ _)
+    _ =₂ r ∙ (d ∙ (((l ∙ a) ⁻¹ ∙ (c ∙ (r ∙ d))) ⁻¹ ∙ a ⁻¹)) := by normalize_ident
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (source ⁻¹)
+
+variable (RA : IsEquiv (localRecovery SA eA C))
+  (preserves : IsPullback (ConeTransport.cone G
+    (pullback_cone (WA.map (Recovery.projection SA eA C)) (generic SA eA))))
+  (RQ : IsEquiv (total SB eB
+    (pullback₁ : MAP (Pullback g (Recovery.projection SA eA C)) B.category)))
+
+/-- The jointly selected full naturality square presents the required pullback.
+The original pullback witness enters only via its geometric comparison and
+the full restricted identification. -/
+def universal : IsPullback (BaseChange.liftingCone proj) := by
+  let E := Substitution.equivalence L SA SB eA eB g pointImage C O RA preserves P PU U OB RQ
+  let old := cone_restrict E.functor_over_base.functor (pullback_cone g p)
+  have e : IsPullback old := restrictIsPullback _ _
+    (SCT.Pullback.Constructions.pullback_cone_isPullback g p) E.isEquiv
+  have comparison : old ≅ᶜ native := Sums.ConeExtension.reflect P PU SB U OB
+    (cone_compose (cone_inverse (localImage L O SA SB eA eB g pointImage P PU U OB C))
+      (RestrictedSquare.image L SA SB eA eB g pointImage C P PU U OB))
+  have eqv : IsPullback native := isPullback_cone_identification comparison e
+  exact isPullback_cone_identification (cone_swap_twice (BaseChange.liftingCone proj))
+    (SwappedCone.isPullback (s := native) (e := eqv))
+
+end SCT.Contexts.Substitution.TotalExtension
+
+namespace SCT.Contexts.Substitution.TotalExtension
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Contexts.Recovery SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : AN Γ} {WA : Core Γ (extend Γ A)} {WB : Core Γ (extend Γ B)}
+  {G : Core (extend Γ A) (extend Γ B)}
+  (L : Constants WA WB G) (H : ConstantComparison.Cells L) (O : FamilyOperations.Finite G)
+  (PA : Products.Data WA) (SA : Sums.Data WA) (UA : Sums.Universal WA PA SA) (SB : Sums.Data WB)
+  (eA : Equiv (SA.total (One : CAT (extend Γ A))) A.category)
+  (eB : Equiv (SB.total (One : CAT (extend Γ B))) B.category)
+  (g : MAP B.category A.category)
+  (pointImage : (L.component A.category).functor ◦ (G.map (generic SA eA) ◦ G.back) =₁
+    WB.map g ◦ generic SB eB)
+  (P : Products.Data WB) (PU : Products.Universal WB P)
+  (U : Sums.Universal WB P SB) (OB : FamilyOperations.Finite WB)
+  {C : CAT (extend Γ A)} (t : MAP One C)
+  (RA : IsEquiv (localRecovery SA eA C))
+  (preserves : IsPullback (ConeTransport.cone G
+    (pullback_cone (WA.map (Recovery.projection SA eA C)) (generic SA eA))))
+  (RQ : IsEquiv (total SB eB
+    (pullback₁ : MAP (Pullback g (Recovery.projection SA eA C)) B.category)))
+local notation "pAt" => projection L O SA SB eA eB g pointImage P PU U OB
+local notation "universalAt" => universal L O SA SB eA eB g pointImage P PU U OB C RA preserves RQ
+local notation "pb" => Sections.presentation SA eA SB eB g ((pAt) C) universalAt
+
+/-- The substituted term gives the pullback of the original section with the
+identification over B, in the presentation furnished by the full naturality proof. -/
+def sectionImage : IdentificationOver (A := One)
+    (Recovery.Sections.fromTerm P SB U eB (G.map t ◦ G.back))
+    (BaseChange.lift pb (comp_over (Recovery.Sections.fromTerm PA SA UA eA t)
+      (BaseChange.Section.base (v := g)))) :=
+  Sections.sectionImage PA SA UA eA P PU SB U OB eB g t ((pAt) One) ((pAt) C) universalAt
+    (naturality L O PA SA UA SB eA eB g pointImage P PU U OB One t H).symm
+
+end SCT.Contexts.Substitution.TotalExtension
+end

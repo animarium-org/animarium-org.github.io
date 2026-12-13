@@ -1,0 +1,287 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS01_DependentProducts.DependentProducts
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeMappingPaths.RelativeMappingPathDecoding
+
+/-! Lift a relative identification through represented uncurrying while keeping
+its complete evaluation image. The matching is chosen by native path lifting;
+no agreement with an independently chosen external uncurrying action is assumed.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DependentProduct
+open SCT SCT.Operations SCT.Over SCT.Ident.Coherence SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T P : CAT Γ} {f : MAP S T} {C : CategoryOverBase S}
+
+/-- At the name of an actual relative functor, the family frame becomes the
+one-point family of its actual uncurrying. -/
+def Evaluation.pointFamilyImage (D : Evaluation f C) {E : CategoryOverBase T}
+    (a : FunctorOverBase E D.product) :
+    IdentificationOver (A := One)
+      (RelativeMapping.evaluate (BaseChange.object f E) C (D.uncurryMap E ◦ RelativeMapping.name a))
+      (comp_over (uncurry D a) (RelativeMapping.unitProjection (BaseChange.object f E))) := by
+  let B := BaseChange.canonical f E
+  let product := BaseChange.canonical f D.product
+  calc
+    IdentificationOver (A := One) _
+        (D.uncurryFamily E (RelativeMapping.evaluate E D.product (RelativeMapping.name a))) :=
+      D.familyImage E (RelativeMapping.name a)
+    IdentificationOver (A := One) _
+        (comp_over D.evaluation (BaseChange.familyMap B product
+          (comp_over a (RelativeMapping.unitProjection E)))) :=
+      (BaseChange.familyMapComparison B product (RelativeMapping.beta SCT.one_isAn
+        (comp_over a (RelativeMapping.unitProjection E)))).postcompose D.evaluation
+    IdentificationOver (A := One) _
+        (comp_over D.evaluation (comp_over (BaseChange.map B product a)
+          (RelativeMapping.unitProjection B.over))) :=
+      (BaseChange.familyMapPoint B product a).postcompose D.evaluation
+    IdentificationOver (A := One) _ _ := (IdentificationOver.associator _ _ _).symm
+
+/-- Decode the evaluated one-point family at the actual uncurried map.
+The frame includes cancellation of the unit equivalence over the base. -/
+def Evaluation.pointDecodeImage (D : Evaluation f C) {E : CategoryOverBase T}
+    (a : FunctorOverBase E D.product) : IdentificationOver (A := One)
+      (RelativeMapping.decode (D.uncurryMap E ◦ RelativeMapping.name a)) (uncurry D a) := by
+  let B := BaseChange.object f E
+  let inverse := InverseLaws.RelativeInverse.right_law
+    (F := RelativeMapping.unitProjection B)
+    (e := SCT.Product.Constructions.product_unitL_isEquiv B.category)
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (uncurry D a) (RelativeMapping.unitProjection B))
+          (RelativeMapping.unitInverse B)) :=
+      (D.pointFamilyImage a).precompose (RelativeMapping.unitInverse B)
+    IdentificationOver (A := One) _
+        (comp_over (uncurry D a) (comp_over (RelativeMapping.unitProjection B) (RelativeMapping.unitInverse B))) :=
+      IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over (uncurry D a) (id_over B)) :=
+      inverse.postcompose (uncurry D a)
+    IdentificationOver (A := One) _ _ :=
+      ⟨comp_unitR _, identification_over_unitR _⟩
+
+end SCT.DependentProduct
+
+namespace SCT.DependentProduct.EvaluationPaths
+open SCT SCT.Operations SCT.Over SCT.Cone SCT.Cone.Identifications
+open SCT.Equivalence.Whiskering SCT.Over.Factorization
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T P A : CAT Γ} {f : MAP S T}
+  {C : CategoryOverBase S} (D : Presentation f C) (E : CategoryOverBase T)
+  (h k : MAP P (RelativeMapping.object E D.product))
+local notation "U" => D.toEvaluation.uncurryMap E
+local notation "B" => BaseChange.object f E
+local notation "evaluated" => RelativeMapping.Paths.evaluatedPathCone B C (U ◦ h) (U ◦ k)
+
+/-- The represented action is evaluated as a full relative path cone. -/
+def action (comparison : MAP A (Ident h k)) :
+    IdentificationOver (A := A) (RelativeMapping.evaluate B C (U ◦ h))
+      (RelativeMapping.evaluate B C (U ◦ k)) :=
+  RelativeMapping.Paths.action B C (U ◦ h) (U ◦ k) (U ◁ comparison)
+
+variable (pAn : isAn P)
+  (given : IdentificationOver (A := A)
+    (RelativeMapping.evaluate (BaseChange.object f E) C (D.toEvaluation.uncurryMap E ◦ h))
+    (RelativeMapping.evaluate (BaseChange.object f E) C (D.toEvaluation.uncurryMap E ◦ k)))
+
+def lifting : Factorization (postWhisker U)
+    (RelativeMapping.Paths.recover B C (U ◦ h) (U ◦ k) pAn given) :=
+  factor_through_postWhisker U (D.universal E)
+    (RelativeMapping.Paths.recover B C (U ◦ h) (U ◦ k) pAn given)
+
+def lift : MAP A (Ident h k) := factor (lifting D E h k pAn given)
+
+/-- Both coordinates and the matching of the relative identification survive
+the two lifts: first through relative evaluation, then through uncurrying. -/
+def imageCone : ConeIdentification₁
+    (cone_restrict (U ◁ lift D E h k pAn given) evaluated)
+    (RelativeIdentification.encode _ _ given) :=
+  cone_compose (RelativeMapping.Paths.recoveryCertificate B C (U ◦ h) (U ◦ k) pAn given)
+    (cone_action_One evaluated (triangle (lifting D E h k pAn given)))
+
+def image : IdentificationOverEquality (action D E h k (lift D E h k pAn given)) given :=
+  RelativeIdentification.decodeInto _ _ _ given (imageCone D E h k pAn given)
+
+/-- Lifting the represented action of a native path recovers that path. -/
+def liftAction (α : MAP A (Ident h k)) :
+    lift D E h k pAn (action D E h k α) =₁ α :=
+  SCT.Equivalence.equiv_reflect (postWhisker_isEquiv U (D.universal E) h k) _ α
+    (RelativeMapping.Paths.recoveryInverse B C (U ◦ h) (U ◦ k) pAn (U ◁ α) ∙
+      triangle (lifting D E h k pAn (action D E h k α)))
+
+/-- A full relative evaluation equality detects equality of native paths. -/
+def actionFaithful (α β : MAP A (Ident h k))
+    (comparison : IdentificationOverEquality (action D E h k α) (action D E h k β)) : α =₁ β :=
+  SCT.Equivalence.equiv_reflect (postWhisker_isEquiv U (D.universal E) h k) α β
+    (RelativeMapping.Paths.actionFaithful B C (U ◦ h) (U ◦ k) pAn (U ◁ α) (U ◁ β) comparison)
+
+/-- Choose the action on relative identifications through the same represented
+map as uncurrying. This is a derived choice, not an agreement assertion about
+the earlier action assembled from separate pullback lifts. -/
+def onRelative
+    (comparison : IdentificationOver (A := A)
+      (RelativeMapping.evaluate E D.product h) (RelativeMapping.evaluate E D.product k)) :
+    IdentificationOver (A := A) (RelativeMapping.evaluate B C (U ◦ h))
+      (RelativeMapping.evaluate B C (U ◦ k)) :=
+  action D E h k (RelativeMapping.Paths.recover E D.product h k pAn comparison)
+
+/-- Reading a native path before or after uncurrying now agrees with its full
+relative triangle. The source recovery law supplies the comparison of labels. -/
+def onRelativeAction (α : MAP A (Ident h k)) :
+    IdentificationOverEquality
+      (onRelative D E h k pAn (RelativeMapping.Paths.action E D.product h k α))
+      (action D E h k α) :=
+  RelativeIdentification.decodeComparison _ _
+    (cone_action_One evaluated
+      (postWhisker U ◁ RelativeMapping.Paths.recoveryInverse E D.product h k pAn α))
+
+/-- The relative matching obtained from the lift has the prescribed image
+under the coordinated action, with its full over-triangle. -/
+def liftRelativeImage : IdentificationOverEquality
+    (onRelative D E h k pAn
+      (RelativeMapping.Paths.action E D.product h k (lift D E h k pAn given))) given := by
+  let recovered := RelativeMapping.Paths.recoveryInverse E D.product h k pAn
+    (lift D E h k pAn given)
+  apply RelativeIdentification.decodeInto _ _ _ given
+  exact cone_compose (imageCone D E h k pAn given)
+    (cone_action_One evaluated (postWhisker U ◁ recovered))
+
+/-- Parameter substitution for a path presented by a native label retains the
+entire target cone. The varying parameter indexes identifications; the relative
+test category E and the family parameter P are fixed. -/
+def onRelativeRestriction {R : CAT Γ} (α : MAP A (Ident h k)) (r : MAP R A) :
+    ConeIdentification₁
+      (cone_restrict (U ◁ RelativeMapping.Paths.recover E D.product h k pAn
+        (RelativeMapping.Paths.action E D.product h k (α ◦ r))) evaluated)
+      (cone_restrict r (cone_restrict
+        (U ◁ RelativeMapping.Paths.recover E D.product h k pAn
+          (RelativeMapping.Paths.action E D.product h k α)) evaluated)) := by
+  let before := RelativeMapping.Paths.recoveryInverse E D.product h k pAn (α ◦ r)
+  let after := RelativeMapping.Paths.recoveryInverse E D.product h k pAn α
+  let label : (U ◁ RelativeMapping.Paths.recover E D.product h k pAn
+        (RelativeMapping.Paths.action E D.product h k (α ◦ r))) =₁
+      ((U ◁ RelativeMapping.Paths.recover E D.product h k pAn
+        (RelativeMapping.Paths.action E D.product h k α)) ◦ r) := by
+    calc
+      _ =₁ U ◁ (α ◦ r) := by exact postWhisker U ◁ before
+      _ =₁ (U ◁ α) ◦ r := by exact (SCT.Ident.Coherence.comp_assoc _ _ _) ⁻¹
+      _ =₁ _ := by exact (postWhisker U ◁ after) ⁻¹ ▷ r
+  exact cone_compose (cone_inverse (cone_restrict_assoc r _ evaluated))
+    (cone_action_One evaluated label)
+
+end SCT.DependentProduct.EvaluationPaths
+
+namespace SCT.DependentProduct.FamilyMatching
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T P : CAT Γ} {f : MAP S T} {C : CategoryOverBase S}
+  (D : Presentation f C) (E : CategoryOverBase T)
+  (h k : MAP P (RelativeMapping.object E D.product))
+  (given : IdentificationOver (A := One)
+    (D.toEvaluation.uncurryFamily E (RelativeMapping.evaluate E D.product h))
+    (D.toEvaluation.uncurryFamily E (RelativeMapping.evaluate E D.product k)))
+
+/-- Move the two evaluation frames to the boundary before lifting a matching. -/
+def represented : IdentificationOver (A := One)
+    (RelativeMapping.evaluate (BaseChange.object f E) C (D.toEvaluation.uncurryMap E ◦ h))
+    (RelativeMapping.evaluate (BaseChange.object f E) C (D.toEvaluation.uncurryMap E ◦ k)) :=
+  comp_identification_over (D.toEvaluation.familyImage E k).symm
+    (comp_identification_over given (D.toEvaluation.familyImage E h))
+
+/-- A chosen matching includes its full represented evaluation image. This
+certificate is part of the constructed result, not a new universality input. -/
+structure Lift where
+  identification : h =₁ k
+  evaluationImage : IdentificationOverEquality (EvaluationPaths.action D E h k identification)
+    (represented D E h k given)
+
+def lift (pAn : isAn P) : Lift D E h k given :=
+  ⟨EvaluationPaths.lift D E h k pAn (represented D E h k given),
+    EvaluationPaths.image D E h k pAn (represented D E h k given)⟩
+
+/-- Read the lifted native path as a relative comparison. `liftForwardImage`
+computes its image for the coordinated action. Agreement with the earlier
+external pullback-lifting action is not asserted. -/
+def Lift.relative (chosen : Lift D E h k given) : IdentificationOver (A := One)
+    (RelativeMapping.evaluate E D.product h) (RelativeMapping.evaluate E D.product k) :=
+  RelativeMapping.Paths.action E D.product h k chosen.identification
+
+/-- The actual lifted relative matching recovers the supplied matching under
+the coordinated action. Both the native label and its over-triangle survive.
+The endpoint frames are those in `represented`; substitution in the relative
+test category remains a separate obligation. -/
+def liftForwardImage (pAn : isAn P) : IdentificationOverEquality
+    (EvaluationPaths.onRelative D E h k pAn (lift D E h k given pAn).relative)
+    (represented D E h k given) :=
+  EvaluationPaths.liftRelativeImage D E h k pAn (represented D E h k given)
+
+end SCT.DependentProduct.FamilyMatching
+
+namespace SCT.DependentProduct.PointMatching
+open SCT SCT.Operations SCT.Over SCT.Cone SCT.Cone.Identifications
+open SCT.Over.Identifications.OverBase SCT.Over.Factorization SCT.Equivalence.Whiskering
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T A : CAT Γ} {f : MAP S T} {C : CategoryOverBase S}
+  (D : Presentation f C) {E : CategoryOverBase T} (a b : FunctorOverBase E D.product)
+
+local notation "sourceFrame" => RelativeMapping.decodeName a
+local notation "targetFrame" => RelativeMapping.decodeName b
+local notation "evaluatedSource" => D.toEvaluation.pointDecodeImage a
+local notation "evaluatedTarget" => D.toEvaluation.pointDecodeImage b
+local notation "U" => D.toEvaluation.uncurryMap E
+local notation "targetCone" => RelativeMapping.Paths.Decoding.cone evaluatedSource evaluatedTarget
+
+/-- Uncurrying acts on relative paths through the native represented map.
+Both decoding operations retain their full endpoint and base triangles. -/
+def action (given : IdentificationOver (A := A) a b) : IdentificationOver (A := A)
+    (uncurry D.toEvaluation a) (uncurry D.toEvaluation b) :=
+  RelativeMapping.Paths.Decoding.action evaluatedSource evaluatedTarget
+    (U ◁ RelativeMapping.Paths.Decoding.recover sourceFrame targetFrame given)
+
+variable (given : IdentificationOver (A := A) (uncurry D.toEvaluation a) (uncurry D.toEvaluation b))
+
+/-- Lift at the actual external endpoints, retaining the native image certificate. -/
+def lifting : Factorization (postWhisker U)
+    (RelativeMapping.Paths.Decoding.recover evaluatedSource evaluatedTarget given) :=
+  factor_through_postWhisker U (D.universal E)
+    (RelativeMapping.Paths.Decoding.recover evaluatedSource evaluatedTarget given)
+
+def native : MAP A (Ident (RelativeMapping.name a) (RelativeMapping.name b)) :=
+  factor (lifting D a b given)
+
+def comparison : IdentificationOver (A := A) a b :=
+  RelativeMapping.Paths.Decoding.action sourceFrame targetFrame (native D a b given)
+
+/-- The native lifted label has its prescribed image after decoding at the
+original uncurried endpoints, with equality of the base triangles. -/
+def image : IdentificationOverEquality
+    (RelativeMapping.Paths.Decoding.action evaluatedSource evaluatedTarget (U ◁ native D a b given)) given :=
+  RelativeIdentification.decodeInto _ _ _ given
+    (cone_compose (RelativeMapping.Paths.Decoding.recoveryCertificate evaluatedSource evaluatedTarget given)
+      (cone_action_One targetCone (triangle (lifting D a b given))))
+
+/-- The actual returned relative comparison computes under the coordinated
+uncurrying action. No agreement with the older external action is assumed. -/
+def comparisonImage : IdentificationOverEquality (action D a b (comparison D a b given)) given := by
+  let recovered := RelativeMapping.Paths.Decoding.recoveryInverse sourceFrame targetFrame (native D a b given)
+  apply RelativeIdentification.decodeInto _ _ _ given
+  exact cone_compose
+    (RelativeMapping.Paths.Decoding.recoveryCertificate evaluatedSource evaluatedTarget given)
+    (cone_action_One targetCone
+      (triangle (lifting D a b given) ∙ (postWhisker U ◁ recovered)))
+
+/-- Lifting the coordinated action returns the original relative identification,
+including its structural triangle. Thus decoding has not weakened either
+inverse law of the represented path correspondence. -/
+def inverseImage (original : IdentificationOver (A := A) a b) :
+    IdentificationOverEquality (comparison D a b (action D a b original)) original := by
+  let label := RelativeMapping.Paths.Decoding.recover sourceFrame targetFrame original
+  have nativeImage : native D a b (action D a b original) =₁ label :=
+    SCT.Equivalence.equiv_reflect (postWhisker_isEquiv U (D.universal E) _ _) _ label
+      (RelativeMapping.Paths.Decoding.recoveryInverse evaluatedSource evaluatedTarget (U ◁ label) ∙
+        triangle (lifting D a b (action D a b original)))
+  apply RelativeIdentification.decodeInto _ _ _ original
+  exact cone_compose (RelativeMapping.Paths.Decoding.recoveryCertificate sourceFrame targetFrame original)
+    (cone_action_One (RelativeMapping.Paths.Decoding.cone sourceFrame targetFrame) nativeImage)
+
+end SCT.DependentProduct.PointMatching

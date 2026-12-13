@@ -1,0 +1,140 @@
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS01_FunctorsIntoSlices.TriangleComparisons
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS03_SquareCorners.CornerCompatibility.SquareUncurryingCorners
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS06_Associativity.SquareFaceCorners
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS02_EndpointSquares.GeometricEndpointSquares
+
+/-! The fixed triangle comparisons carry complete exchanged arrow corners to
+the native short-edge cones. Comparison of these exchanged corners with the
+slice projections' native endpoint squares remains a separate obligation.
+
+Manuscript: Section 4.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.TriangleCornerImages
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices SCT.Triangle SCT.Triangle.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Ident.Coherence
+open SCT.FunctorCategory.ArgumentExchange
+open SCT.Square SCT.Square.Gluing SCT.Pullback
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C : CAT Γ} (x : MAP One C)
+
+section ExchangedLegs
+variable {R : CAT Γ} (a : MAP One («[1]» (Γ := Γ))) (u : MAP R (Ar C))
+  (h : MAP (Ar R) (Ar (Ar C)))
+  (arrow : h =₁ (exchange «[1]» «[1]» C ◦ funPost (C := «[1]») u))
+
+/-- The base side after exchange is the original postcomposition side. -/
+def baseFrame : (evAt a ◦ h) =₁ funPost (C := «[1]») (evAt a ◦ u) := by
+  calc
+    _ =₁ evAt a ◦ (exchange «[1]» «[1]» C ◦ funPost u) := by exact evAt a ◁ arrow
+    _ =₁ (evAt a ◦ exchange «[1]» «[1]» C) ◦ funPost u := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ funPost (evAt a) ◦ funPost u := by
+      exact FunctorEndpointFibers.exchangeEndpoint a ▷ funPost u
+    _ =₁ _ := by exact funPost_comp u (evAt a)
+
+/-- The other side retains the native endpoint evaluation of the arrow leg. -/
+def objectFrame : (funPost (C := «[1]») (evAt a) ◦ h) =₁ (u ◦ evAt a) := by
+  calc
+    _ =₁ funPost (evAt a) ◦ (exchange «[1]» «[1]» C ◦ funPost u) := by exact _ ◁ arrow
+    _ =₁ (funPost (evAt a) ◦ exchange «[1]» «[1]» C) ◦ funPost u := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ evAt a ◦ funPost u := by exact FunctorExchangeEndpoints.endpoint a «[1]» C ▷ funPost u
+    _ =₁ _ := by exact Family.Postcomposition.evaluation a u
+end ExchangedLegs
+
+def sliceCorner : Cone (ev₁ (C := C)) ev₀ (Ar (Slice C x)) :=
+  cone_swap (cone_restrict (ArrowEndpointFibers.slice x).left
+    (UncurryingCorners.native one zero))
+
+def cosliceCorner : Cone (ev₀ (C := C)) ev₁ (Ar (Coslice C x)) :=
+  cone_swap (cone_restrict (ArrowEndpointFibers.coslice x).left
+    (UncurryingCorners.native zero one))
+
+variable (geometry : SquareCondition («[2]» (Γ := Γ)))
+
+def sliceImage :
+    cone_restrict (SliceTriangleComparisons.sliceComparison x geometry) (sliceCorner x) ≅ᶜ
+      cone_restrict (pullback_cone (evAt vertex₂) x).left (triangle_cone C) := by
+  let k := SliceTriangleComparisons.sliceComparison x geometry
+  let h := (ArrowEndpointFibers.slice x).left
+  let u := (pullback_cone (evAt vertex₂) x).left
+  let collapse := funPre (D := C) (TargetCollapse.projection geometry)
+  let corner := UncurryingCorners.geometric (C := C) one zero
+  calc
+    _ ≅ᶜ cone_swap (cone_restrict k (cone_restrict h (UncurryingCorners.native one zero))) := by
+      exact cone_swap_restrict _ _
+    _ ≅ᶜ cone_swap (cone_restrict k (cone_restrict (Uncurrying.comparison C ◦ h) corner)) := by
+      exact cone_swap_identification (cone_identification_restrict_One k (UncurryingCorners.restricted one zero h))
+    _ ≅ᶜ cone_swap (cone_restrict ((Uncurrying.comparison C ◦ h) ◦ k) corner) := by
+      exact cone_swap_identification (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_swap (cone_restrict (collapse ◦ u) corner) := by
+      exact cone_swap_identification (cone_action_One _ (SliceTriangleComparisons.sliceImage x geometry).left)
+    _ ≅ᶜ cone_swap (cone_restrict u (cone_restrict collapse corner)) := by
+      exact cone_swap_identification (cone_inverse (cone_restrict_assoc _ _ _))
+    _ ≅ᶜ cone_restrict u (cone_swap (cone_restrict collapse corner)) := by
+      exact cone_inverse (cone_swap_restrict _ _)
+    _ ≅ᶜ _ := by exact cone_identification_restrict_One u (FaceCorners.targetCollapse geometry)
+
+def cosliceImage :
+    cone_restrict (SliceTriangleComparisons.cosliceComparison x geometry) (cosliceCorner x) ≅ᶜ
+      cone_restrict (pullback_cone (evAt vertex₀) x).left (cone_swap (triangle_cone C)) := by
+  let k := SliceTriangleComparisons.cosliceComparison x geometry
+  let h := (ArrowEndpointFibers.coslice x).left
+  let u := (pullback_cone (evAt vertex₀) x).left
+  let collapse := funPre (D := C) (Retract.projection geometry)
+  let corner := UncurryingCorners.geometric (C := C) zero one
+  calc
+    _ ≅ᶜ cone_swap (cone_restrict k (cone_restrict h (UncurryingCorners.native zero one))) := by
+      exact cone_swap_restrict _ _
+    _ ≅ᶜ cone_swap (cone_restrict k (cone_restrict (Uncurrying.comparison C ◦ h) corner)) := by
+      exact cone_swap_identification (cone_identification_restrict_One k (UncurryingCorners.restricted zero one h))
+    _ ≅ᶜ cone_swap (cone_restrict ((Uncurrying.comparison C ◦ h) ◦ k) corner) := by
+      exact cone_swap_identification (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_swap (cone_restrict (collapse ◦ u) corner) := by
+      exact cone_swap_identification (cone_action_One _ (SliceTriangleComparisons.cosliceImage x geometry).left)
+    _ ≅ᶜ cone_swap (cone_restrict u (cone_restrict collapse corner)) := by
+      exact cone_swap_identification (cone_inverse (cone_restrict_assoc _ _ _))
+    _ ≅ᶜ cone_swap (cone_restrict u (triangle_cone C)) := by
+      exact cone_swap_identification (cone_identification_restrict_One u (FaceCorners.sourceCollapse geometry))
+    _ ≅ᶜ _ := by exact cone_inverse (cone_swap_restrict _ _)
+
+/-- Actual postcomposition by the slice projection has the short base edge. -/
+def sliceBaseImage :
+    (funPost (slice_projection x) ◦ SliceTriangleComparisons.sliceComparison x geometry) =₁
+      (edge₂ ◦ (pullback_cone (evAt vertex₂) x).left) := by
+  let frame := funPost_cong (C := «[1]») (GeometricEndpointSquares.sliceProjection x) ∙
+    baseFrame zero (SliceEndpointFibers.slice x).left _ (ArrowEndpointFibers.sliceArrow x)
+  exact (sliceImage x geometry).left ∙ (frame ⁻¹ ▷ _)
+
+def cosliceBaseImage :
+    (funPost (coslice_projection x) ◦ SliceTriangleComparisons.cosliceComparison x geometry) =₁
+      (edge₀ ◦ (pullback_cone (evAt vertex₀) x).left) := by
+  let frame := funPost_cong (C := «[1]») (GeometricEndpointSquares.cosliceProjection x) ∙
+    baseFrame one (SliceEndpointFibers.coslice x).left _ (ArrowEndpointFibers.cosliceArrow x)
+  exact (cosliceImage x geometry).left ∙ (frame ⁻¹ ▷ _)
+
+/-- The underlying arrow of the endpoint slice object is the remaining short edge.
+This is not yet the complete image in the endpoint fiber. -/
+def sliceObjectArrowImage :
+    ((SliceEndpointFibers.slice x).left ◦
+      (ev₁ ◦ SliceTriangleComparisons.sliceComparison x geometry)) =₁
+      (edge₀ ◦ (pullback_cone (evAt vertex₂) x).left) := by
+  let frame := objectFrame one (SliceEndpointFibers.slice x).left _ (ArrowEndpointFibers.sliceArrow x)
+  calc
+    _ =₁ ((SliceEndpointFibers.slice x).left ◦ ev₁) ◦ SliceTriangleComparisons.sliceComparison x geometry := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (sliceCorner x).right ◦ SliceTriangleComparisons.sliceComparison x geometry := by exact frame ⁻¹ ▷ _
+    _ =₁ _ := by exact (sliceImage x geometry).right
+
+def cosliceObjectArrowImage :
+    ((SliceEndpointFibers.coslice x).left ◦
+      (ev₀ ◦ SliceTriangleComparisons.cosliceComparison x geometry)) =₁
+      (edge₂ ◦ (pullback_cone (evAt vertex₀) x).left) := by
+  let frame := objectFrame zero (SliceEndpointFibers.coslice x).left _ (ArrowEndpointFibers.cosliceArrow x)
+  calc
+    _ =₁ ((SliceEndpointFibers.coslice x).left ◦ ev₀) ◦ SliceTriangleComparisons.cosliceComparison x geometry := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (cosliceCorner x).right ◦ SliceTriangleComparisons.cosliceComparison x geometry := by exact frame ⁻¹ ▷ _
+    _ =₁ _ := by exact (cosliceImage x geometry).right
+
+end SCT.Fibration.TriangleCornerImages

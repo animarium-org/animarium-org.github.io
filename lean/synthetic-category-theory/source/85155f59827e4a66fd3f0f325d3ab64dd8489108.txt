@@ -1,0 +1,107 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.ConeExtensions.ConeRightExtensions
+
+/-! # Cones from a triangle
+
+A triangle `b : f ◦ s = base` with `s : X → C` gives, for every `q : P → X`, a
+cone over `f, base` with legs `s ◦ q` and `q`. These cones are restrictions of
+one cone on `X` with right leg the identity, and they are compatible with
+restriction and with extending along a further triangle `base ◦ r = v`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.TriangleDiagram
+open SCT SCT.Operations SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Triangle SCT.Ident.Coherence.Boundaries SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {X C D P Q T : CAT Γ} (f : MAP C D) (s : MAP X C)
+  (base : MAP X D) (b : f ◦ s =₁ base)
+
+/-- The cone with legs `s ◦ q` and `q`. -/
+def cone (q : MAP P X) : Cone f base P := ⟨s ◦ q, q, restrict_triangle f s b q⟩
+
+/-- Restricting it along `r` gives the cone for any `q'` identified with `q ◦ r`. -/
+def restrictComparison (q : MAP P X) (r : MAP Q P) (q' : MAP Q X) (frame : q ◦ r =₁ q') :
+    ConeIdentification₁ (cone_restrict r (cone f s base b q)) (cone f s base b q') where
+  left := (s ◁ frame) ∙ comp_assoc r q s
+  right := frame
+  compatible := by
+    calc
+      _ =₂ restrict_triangle f s b q' ∙ ((f ◁ (s ◁ frame)) ∙ (f ◁ comp_assoc r q s)) := by
+        exact comp₂_cong (id₂ _) (postWhisker_comp₂ _ _ _)
+      _ =₂ (restrict_triangle f s b q' ∙ (f ◁ (s ◁ frame))) ∙ (f ◁ comp_assoc r q s) := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((base ◁ frame) ∙ restrict_triangle f s b (q ◦ r)) ∙ (f ◁ comp_assoc r q s) := by
+        exact comp₂_cong (Single.restrict_change_square f s base b frame) (id₂ _)
+      _ =₂ (base ◁ frame) ∙ (restrict_triangle f s b (q ◦ r) ∙ (f ◁ comp_assoc r q s)) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ _ := by exact comp₂_cong (id₂ _) (restrict_triangle_assoc f s b q r)
+
+/-- The cone on `X`, with legs `s` and the identity. -/
+def vertex : Cone f base X := ⟨s, id₁ X, (comp_unitR base) ⁻¹ ∙ b⟩
+
+/-- Every cone from the triangle is a restriction of it. -/
+def vertexRestriction (q : MAP P X) : ConeIdentification₁
+    (cone_restrict q (vertex f s base b)) (cone f s base b q) where
+  left := id₂ _
+  right := comp_unitL q
+  compatible := by
+    apply (fun normal => normal ⁻¹ ∙ (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))
+    calc
+      _ =₂ ((base ◁ comp_unitL q) ∙ comp_assoc q (id₁ X) base) ∙
+          ((((comp_unitR base) ⁻¹ ∙ b) ▷ q) ∙ (comp_assoc q s f) ⁻¹) := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (comp_unitR base ▷ q) ∙
+          ((((comp_unitR base) ⁻¹ ▷ q) ∙ (b ▷ q)) ∙ (comp_assoc q s f) ⁻¹) := by
+        exact comp₂_cong ((Whiskered.triangle q base) ⁻¹)
+          (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _))
+      _ =₂ (comp_unitR base ▷ q) ∙
+          (((comp_unitR base ▷ q) ⁻¹ ∙ (b ▷ q)) ∙ (comp_assoc q s f) ⁻¹) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (comp₂_cong (preWhisker_inverse _ _) (id₂ _)) (id₂ _))
+      _ =₂ (comp_unitR base ▷ q) ∙
+          ((comp_unitR base ▷ q) ⁻¹ ∙ ((b ▷ q) ∙ (comp_assoc q s f) ⁻¹)) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+      _ =₂ restrict_triangle f s b q := by exact comp_inv_left _ _
+
+variable (r : MAP T X) (v : MAP T D) (change : base ◦ r =₁ v)
+
+/-- The cone from the composite triangle for `s ◦ r` is the extension, along
+`base ◦ r = v`, of the cone for `r ◦ q`. -/
+def factoredComparison (q : MAP Q T) : ConeIdentification₁
+    (cone f (s ◦ r) v (change ∙ restrict_triangle f s b r) q)
+    (RightExtension.cone (cone f s base b (r ◦ q)) q
+      (RightExtension.factorMatching (cone f s base b (r ◦ q)) q r (id₂ _) change)) where
+  left := comp_assoc q r s
+  right := id₂ q
+  compatible := by
+    apply (fun normal => ((Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) ⁻¹) ∙ normal)
+    calc
+      _ =₂ (restrict_triangle base r change q ∙ restrict_triangle f s b (r ◦ q)) ∙
+          (f ◁ comp_assoc q r s) := by
+        exact comp₂_cong (comp₂_cong (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)) (id₂ _)) (id₂ _)
+      _ =₂ restrict_triangle base r change q ∙
+          (restrict_triangle f s b (r ◦ q) ∙ (f ◁ comp_assoc q r s)) := by exact comp₂_assoc _ _ _
+      _ =₂ restrict_triangle base r change q ∙
+          (comp_assoc q r base ∙ restrict_triangle f (s ◦ r) (restrict_triangle f s b r) q) := by
+        exact comp₂_cong (id₂ _) (restrict_triangle_assoc f s b r q)
+      _ =₂ (change ▷ q) ∙ restrict_triangle f (s ◦ r) (restrict_triangle f s b r) q := by
+        exact comp₂_cong (id₂ _) (inv_comp_left _ _) ∙ comp₂_assoc _ _ _
+      _ =₂ ((change ▷ q) ∙ (restrict_triangle f s b r ▷ q)) ∙ (comp_assoc q (s ◦ r) f) ⁻¹ := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ restrict_triangle f (s ◦ r) (change ∙ restrict_triangle f s b r) q := by
+        exact comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+
+/-- Restrict first, then factor the right leg through the new base. -/
+def changedRestriction (q : MAP P X) (parameters : MAP Q P) (q' : MAP Q T)
+    (factor : q ◦ parameters =₁ r ◦ q') : ConeIdentification₁
+    (RightExtension.cone (cone_restrict parameters (cone f s base b q)) q'
+      (RightExtension.factorMatching (cone_restrict parameters (cone f s base b q)) q' r factor change))
+    (cone f (s ◦ r) v (change ∙ restrict_triangle f s b r) q') := by
+  let image := restrictComparison f s base b q parameters (r ◦ q') factor
+  have square : (id₂ (r ◦ q') ∙ image.right) =₂ (r ◁ id₂ q') ∙ factor := by
+    exact comp₂_cong ((postWhisker_id₂ r q') ⁻¹) (id₂ factor)
+  exact cone_compose (cone_inverse (factoredComparison f s base b r v change q'))
+    (RightExtension.compare image (id₂ q')
+      (RightExtension.factorSquare image r factor (id₂ _) change (id₂ q') square))
+end SCT.Cone.TriangleDiagram

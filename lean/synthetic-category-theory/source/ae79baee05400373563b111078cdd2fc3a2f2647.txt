@@ -1,0 +1,62 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS06_ExponentialsAndExchange.ExponentialCocones
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.OrdinaryUniversality
+
+/-! # Extending cocones with a parameter on the right
+
+Let `s` be a pushout square and `P` any category. A cocone under `u × P`, `v × P`
+with vertex `D` extends to a functor `T × P → D`, and two functors `T × P → D` with
+identified boundaries are identified. The proof curries the cocone into a cocone with
+vertex `Fun(P, D)`, extends it along `s`, and uncurries the result.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pushout.ParameterizedExtension
+open SCT SCT.Operations SCT.Cocone SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.Product.Constructions SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C T P D : CAT Γ} {u : MAP A B} {v : MAP A C}
+  (square : Cocone u v T) (universal : IsPushout square)
+
+/-- The boundary of `h : T × P → D`: the cocone under `u × P`, `v × P` obtained by
+evaluating the curried `s`-cocone `curry h ∘ s`. -/
+def boundary (h : MAP (T ×ₛ P) D) :
+    Cocone (productMap u (id₁ P)) (productMap v (id₁ P)) D :=
+  Exponential.evaluate funEval (cocone_postcompose (funCurry h) square)
+
+variable (test : Cocone (productMap u (id₁ P)) (productMap v (id₁ P)) D)
+
+/-- The extension of the curried cocone along `s`, a functor `T → Fun(P, D)`. -/
+def transpose : MAP T (Fun P D) :=
+  OrdinaryUniversal.factor square universal (Exponential.Curry.value funEval (funUniversal P D) test)
+
+/-- The extension `T × P → D` of the cocone `test`. -/
+def factor : MAP (T ×ₛ P) D := funUncurry (transpose square universal test)
+
+/-- Evaluating `transpose ∘ s` gives back `test`. -/
+def transposeImage : CoconeIdentification₁
+    (Exponential.evaluate funEval (cocone_postcompose (transpose square universal test) square)) test :=
+  compare_compose (Exponential.Curry.image funEval (funUniversal P D) test)
+    (Exponential.compare funEval (OrdinaryUniversal.image square universal _))
+
+/-- The boundary of the extension is `test`. -/
+def image : CoconeIdentification₁ (boundary square (factor square universal test)) test :=
+  compare_compose (transposeImage square universal test)
+    (Exponential.compare funEval (post_action square (funCurry_η _)))
+
+/-- The extension restricted along `left × P` is the left leg of `test`. -/
+def leftImage : (factor square universal test ◦ productMap square.left (id₁ P)) =₁ test.left :=
+  (transposeImage square universal test).left ∙ (evaluate_restrict funEval _ square.left) ⁻¹
+
+/-- The extension restricted along `right × P` is the right leg of `test`. -/
+def rightImage : (factor square universal test ◦ productMap square.right (id₁ P)) =₁ test.right :=
+  (transposeImage square universal test).right ∙ (evaluate_restrict funEval _ square.right) ⁻¹
+
+/-- Two functors `T × P → D` with identified boundaries are identified. -/
+def reflect (h k : MAP (T ×ₛ P) D)
+    (given : CoconeIdentification₁ (boundary square h) (boundary square k)) : h =₁ k :=
+  funCurry_β k ∙ (evaluate_eq funEval
+    (OrdinaryUniversal.reflect square universal _ _ (Exponential.reflect funEval (funUniversal P D) given)) ∙
+      (funCurry_β h) ⁻¹)
+
+end SCT.Pushout.ParameterizedExtension

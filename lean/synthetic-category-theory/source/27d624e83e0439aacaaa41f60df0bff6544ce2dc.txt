@@ -1,0 +1,73 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS02_CocartesianFunctors.CartesianLocalCriterion
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS02_CocartesianFunctors.EvaluationDiagramLifts
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS03_TransportFunctors.FiberInput
+
+/-! The four cartesian functor tests of Proposition 6.5.10 on the actual
+induced functor between pullbacks. The cylinder is written with the anima
+parameter first, as in the repository's evaluation functor.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.CartesianFunctor.LocalTests
+open SCT.Equivalence SCT.Cone.Universality
+open SCT SCT.Operations SCT.Cone SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory SCT.MappingAnima SCT.MappingAnima.Core
+open SCT.DirectedPullback SCT.DirectedEvaluation.Naturality SCT.Ident.Coherence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D S T : CAT Γ} (U : UnivalentTheory)
+  (p : MAP C S) (q : MAP D S) (a : MAP C D) (h : (id₁ S ◦ p) =₁ (q ◦ a))
+  (first : IsCartesianFibration p) (second : IsCartesianFibration q)
+local notation "I" => «[1]» (Γ := Γ)
+local notation "eval" => mapEval (C := I) (D := S)
+local notation "orig" => IsCartesian p q a h U first second
+section Test
+variable (t : MAP T S)
+local notation "B" => pullback_cone p t
+local notation "E" => pullback_cone q t
+local notation "aT" => CocartesianFunctor.FiberInput.fiberMap p q a h t
+local notation "im" => CocartesianFunctor.FiberInput.fiberMapImage p q a h t
+local notation "hT" => ((im).right) ⁻¹ ∙ comp_unitL (B).right
+local notation "pbP" => SwappedCone.isPullback (e := pullback_cone_isPullback p t)
+local notation "pbQ" => SwappedCone.isPullback (e := pullback_cone_isPullback q t)
+
+abbrev atBase := IsCartesian (B).right (E).right aT hT U
+  (U.cartesianBaseChange (B).right p (B).left t ((B).match ⁻¹) pbP first)
+  (U.cartesianBaseChange (E).right q (E).left t ((E).match ⁻¹) pbQ second)
+
+def baseChange (given : orig) : atBase U p q a h first second t :=
+  LocalCriterion.baseChange U p q a h (B).right (E).right aT hT t (B).left (E).left
+    ((B).match ⁻¹) pbP ((E).match ⁻¹) pbQ (im).left first second given
+end Test
+
+variable (L : LocalizationTheory)
+local notation "test" => atBase U p q a h first second
+local notation "X" => category (id₁ S) p
+
+include L in
+def ofEvaluation (given : test eval) : orig := by
+  let t : MAP (Map I S ×ₛ I) S := eval
+  let B := pullback_cone p t
+  let E := pullback_cone q t
+  let im := CocartesianFunctor.FiberInput.fiberMapImage p q a h t
+  let pbP := SwappedCone.isPullback (e := pullback_cone_isPullback p t)
+  let pbQ := SwappedCone.isPullback (e := pullback_cone_isPullback q t)
+  let trivial : Cone t (id₁ S) (Map I S ×ₛ I) := ⟨id₁ _, t, unitCell t⟩
+  let pbId := isPullback_from_left_isEquiv (id_isEquiv S) trivial (id_isEquiv _)
+  apply LocalCriterion.reflect U p q a h B.right E.right (CocartesianFunctor.FiberInput.fiberMap p q a h t)
+    (im.right ⁻¹ ∙ comp_unitL B.right) t B.left E.left (B.match ⁻¹) pbP
+    (E.match ⁻¹) pbQ im.left first second L
+    (EvaluationDiagramLifts.lift (core_isAn X) (id₁ S) p (id₁ _) B.right t B.left
+      (unitCell t) (B.match ⁻¹) pbId pbP (coreInclusion X))
+  · exact EvaluationDiagramLifts.liftCell (core_isAn X) (id₁ S) p (id₁ _) B.right t B.left
+      (unitCell t) (B.match ⁻¹) pbId pbP (coreInclusion X)
+  · exact given
+
+def ofCylinders (given : (P : CAT Γ) → isAn P → (t : MAP (P ×ₛ I) S) → test t) : orig :=
+  ofEvaluation U p q a h first second L (given (Map I S) (map_isAn I S) eval)
+
+def ofAllBaseChanges (given : (T : CAT Γ) → (t : MAP T S) → test t) : orig :=
+  ofEvaluation U p q a h first second L (given _ eval)
+
+end SCT.Fibration.CartesianFunctor.LocalTests

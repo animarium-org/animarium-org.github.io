@@ -1,0 +1,96 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS01_CommutativeTriangles.FramedTriangles
+
+/-! Complete a pair using one global Segal inverse, then take its long edge.
+Manuscript: cons:Composition_Functor and con:Composition_Of_Morphism_Expressions.
+Segal is an explicit hypothesis; this module declares no primitive axiom.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle.Segal
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Framed
+open SCT.Cone.Framed.Universal SCT.Pullback SCT.Morphism SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Product.UniversalProperty SCT.Product.UniversalProperty.Calculus SCT.Product.Pairing
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C P : CAT Γ} {x y z : MAP P C}
+
+/-- One inverse triangle over the entire category of composable pairs. -/
+def inverseTriangle (segal : IsEquiv (short_edges C)) :
+    FramedTriangle (C := C) (ev₀ ◦ (pullback₁ (f := ev₁) (g := ev₀)))
+      (ev₁ ◦ (pullback₁ (f := ev₁) (g := ev₀)))
+      (ev₁ ◦ (pullback₂ (f := ev₁) (g := ev₀))) where
+  map := segal.inverse
+  first := ev₀ ◁ (inverseImage (triangle_cone C) segal).left
+  middle := ev₁ ◁ (inverseImage (triangle_cone C) segal).left
+  last := ev₁ ◁ (inverseImage (triangle_cone C) segal).right
+
+/-- The global composition family, with its endpoints fixed by the inverse cone. -/
+def compositionFamily (segal : IsEquiv (short_edges C)) :
+    MorphismFamily (C := C) (ev₀ ◦ (pullback₁ (f := ev₁) (g := ev₀))) (ev₁ ◦ pullback₂) :=
+  (inverseTriangle segal).long
+
+def composition (segal : IsEquiv (short_edges C)) : MAP (Composable C) (Ar C) :=
+  edge₁ ◦ segal.inverse
+
+/-- The single composition functor over its first and last vertices. -/
+def compositionOver (segal : IsEquiv (short_edges C)) : FunctorOverBase
+    (CategoryOverBase.category_over (Composable C)
+      (pair (ev₀ ◦ (pullback₁ (f := ev₁) (g := ev₀))) (ev₁ ◦ pullback₂)))
+    (arrows_over C) :=
+  FunctorOverBase.functor_over (composition segal)
+    (pair_eq (compositionFamily segal).source_frame (compositionFamily segal).target_frame ∙
+      pair_pre ev₀ ev₁ (composition segal))
+
+/-- Restrict that one global inverse triangle, then use the pair's vertex frames. -/
+def completion (segal : IsEquiv (short_edges C)) (pair : FramedCone ev₀ ev₁ x y z) :
+    FramedTriangle x y z :=
+  ((inverseTriangle segal).restrict pair.factor.map).retarget
+    pair.factor.first pair.factor.middle pair.factor.last
+
+/-- The beta comparison for the same restricted global inverse. -/
+def completionCone (segal : IsEquiv (short_edges C)) (pair : FramedCone ev₀ ev₁ x y z) :
+    ConeIdentification₁ (completion segal pair).boundary.cone pair.cone :=
+  cone_compose pair.factor.image
+    (cone_restrict_image pair.factor.map (inverseImage (triangle_cone C) segal))
+
+def completionImage (segal : IsEquiv (short_edges C)) (pair : FramedCone ev₀ ev₁ x y z) :
+    SCT.Cone.Framed.Comparison (completion segal pair).boundary pair where
+  cone := completionCone segal pair
+  first := (completionFrame ev₀ (inverseImage (triangle_cone C) segal).left pair.factor.map
+    pair.factor.image.left pair.first (comp_assoc pair.factor.map segal.inverse edge₂)) ⁻¹
+  middle := (completionFrame ev₁ (inverseImage (triangle_cone C) segal).left pair.factor.map
+    pair.factor.image.left pair.middle (comp_assoc pair.factor.map segal.inverse edge₂)) ⁻¹
+  last := (completionFrame ev₁ (inverseImage (triangle_cone C) segal).right pair.factor.map
+    pair.factor.image.right pair.last (comp_assoc pair.factor.map segal.inverse edge₀)) ⁻¹
+
+/-- Restriction of the single global composition family along the presented pair. -/
+def composite (segal : IsEquiv (short_edges C)) (pair : FramedCone ev₀ ev₁ x y z) :
+    MorphismFamily x z :=
+  retarget_family (restrict_family (compositionFamily segal) pair.factor.map)
+    pair.factor.first pair.factor.last
+
+/-- This presentation comparison includes the two endpoint squares, not only association. -/
+def compositePresentation (segal : IsEquiv (short_edges C)) (pair : FramedCone ev₀ ev₁ x y z) :
+    MorphismFamilyIdentification One (composite segal pair) (completion segal pair).long :=
+  familyTrans
+    (retarget_family_comparison pair.factor.first pair.factor.last
+      ((inverseTriangle segal).longRestriction pair.factor.map))
+    (((inverseTriangle segal).restrict pair.factor.map).longRetarget
+      pair.factor.first pair.factor.middle pair.factor.last)
+
+/-- Two morphism families determine their framed composable pair. -/
+def composable (first : MorphismFamily x y) (second : MorphismFamily y z) :
+    FramedCone ev₀ ev₁ x y z where
+  cone := { left := first.arrow, right := second.arrow
+            «match» := second.source_frame ⁻¹ ∙ first.target_frame }
+  first := first.source_frame
+  middle := first.target_frame
+  last := second.target_frame
+
+def compose (segal : IsEquiv (short_edges C))
+    (first : MorphismFamily x y) (second : MorphismFamily y z) : MorphismFamily x z :=
+  composite segal (composable first second)
+
+end SCT.Triangle.Segal

@@ -1,0 +1,80 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS02_IsomorphismEmbedding.CompositionActions.CompositionActions
+
+/-! The dual action: precomposition changes the source of an arrow family.
+Endpoint squares are retained in both comparison and restriction laws.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.CompositionAtSource
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Triangle SCT.Triangle.Segal
+open SCT.Ident.Coherence SCT.Ident.Coherence.Composition SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation SCT.Cone.Calculation
+variable {Γ : Context} {B C P Q : CAT Γ} {x y : MAP B C}
+
+def input (cone : Cone (ev₀ (C := C)) y P) :
+    MorphismFamily (y ◦ cone.right) (ev₁ ◦ cone.left) where
+  arrow := cone.left
+  source_frame := cone.match
+  target_frame := id₂ _
+
+variable (segal : IsEquiv (short_edges C)) (arrow : MorphismFamily x y)
+
+def composite (cone : Cone ev₀ y P) :=
+  compose segal (restrict_family arrow cone.right) (input cone)
+
+def act (cone : Cone ev₀ y P) : Cone ev₀ x P where
+  left := (composite segal arrow cone).arrow
+  right := cone.right
+  «match» := (composite segal arrow cone).source_frame
+
+def compare {s t : Cone ev₀ y P} (given : s ≅ᶜ t) :
+    act segal arrow s ≅ᶜ act segal arrow t := by
+  let inputSquare : FamilySquare (input s) (input t)
+      (y ◁ given.right) (ev₁ ◁ given.left) := {
+    arrow := given.left
+    sourceSquare := given.compatible
+    targetSquare := (Single.comp₂_unitR _) ⁻¹ ∙ Single.comp₂_unitL _ }
+  let output := compositionSquare segal (FamilySquare.parameter arrow given.right) inputSquare
+  exact { left := output.arrow, right := given.right, compatible := output.sourceSquare }
+
+def inputRestriction (cone : Cone (ev₀ (C := C)) y P) (parameters : MAP Q P) :
+    FamilySquare (restrict_family (input cone) parameters) (input (cone_restrict parameters cone))
+      (comp_assoc parameters cone.right y) (comp_assoc parameters cone.left ev₁) where
+  arrow := id₂ (cone.left ◦ parameters)
+  sourceSquare := Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+  targetSquare := by
+    let associator := comp_assoc parameters cone.left ev₁
+    calc
+      _ =₂ id₂ _ := by exact postWhisker_id₂ _ _ ∙ Single.comp₂_unitL _
+      _ =₂ associator ∙ associator ⁻¹ := by exact (Single.comp₂_inverseR _) ⁻¹
+      _ =₂ associator ∙ ((id₂ (ev₁ ◦ cone.left) ▷ parameters) ∙ associator ⁻¹) := by
+        exact comp₂_cong (id₂ _) ((Single.comp₂_unitL _ ∙
+          comp₂_cong (preWhisker_id₂ _ _) (id₂ _)) ⁻¹)
+
+def restrict (cone : Cone ev₀ y P) (parameters : MAP Q P) :
+    cone_restrict parameters (act segal arrow cone) ≅ᶜ
+      act segal arrow (cone_restrict parameters cone) := by
+  let source := comp_assoc parameters cone.right x
+  let target := comp_assoc parameters cone.left ev₁
+  let output : FamilySquare (restrict_family (composite segal arrow cone) parameters)
+      (composite segal arrow (cone_restrict parameters cone)) source target :=
+    FamilySquare.ofComparison (by
+      calc
+        _ ≅ₘ retarget_family
+            (compose segal (restrict_family (restrict_family arrow cone.right) parameters)
+              (restrict_family (input cone) parameters)) source target := by
+          exact retarget_family_comparison _ _ (familyInverse (restrictComposition _ _ _ _))
+        _ ≅ₘ _ := by exact (compositionSquare segal
+          (FamilySquare.restrictTwice arrow cone.right parameters)
+          (inputRestriction cone parameters)).comparison)
+  refine { left := output.arrow, right := id₂ (cone.right ◦ parameters), compatible := ?_ }
+  exact (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ x _) (id₂ _)) ⁻¹ ∙
+    output.sourceSquare
+
+def operation : ConeOperation ev₀ y ev₀ x where
+  act := act segal arrow
+  compare := compare segal arrow
+  restrict := restrict segal arrow
+end SCT.Isomorphism.CompositionAtSource

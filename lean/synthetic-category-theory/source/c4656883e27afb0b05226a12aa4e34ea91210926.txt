@@ -1,0 +1,240 @@
+import SCT.VolumeI.Chapter06_Functoriality.S05_Subcategories.SS04_Conservative.ConservativityTheory
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS06_FiberwiseEquivalences.FibrationCoreSquare
+import SCT.VolumeI.Chapter03_Constructions.S02_Localizations.SS02_Localizations.InvertedArrows
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS04_InverseData.InverseDataTransport.InverseDataTransport
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappingPullbacks
+
+/-! `prop:Characterization_Conservative_Functors`.
+The arrow test uses an arbitrary anima parameter and the supplied target
+isomorphism. The embedding criterion recovers its entire cone matching.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.ConservativeCharacterization
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Isomorphism
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun SCT.FunctorCategory.Functoriality
+open SCT.MappingAnima.InternalPostcomposition
+open SCT.InvertingFunctors SCT.Over SCT.Over.Factorization SCT.Equivalence
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D P : CAT Γ}
+
+/-- Condition (i), with the object quantifier interpreted in every anima parameter. -/
+abbrev ReflectsIsomorphisms (f : MAP C D) :=
+  {P : CAT Γ} → isAn P → (a : MAP P (Ar C)) →
+    Factorization (projection (C := D)) (funPost f ◦ a) → Factorization projection a
+
+/-- Post a pair of inverse triangles and take its genuine Iso-valued lift. -/
+def isoAction (f : MAP C D) : Factorization (projection (C := D)) (funPost f ◦ projection) :=
+  ((universalInverseData C).postcompose f).lift
+
+def arrowSquare (f : MAP C D) : Cone (funPost (C := «[1]») f) projection (Iso C) :=
+  ⟨projection, factor (isoAction f), (triangle (isoAction f)) ⁻¹⟩
+
+/-- For the original parameter, both Iso lifts and their identification over
+the prescribed target arrow are retained. -/
+def reflectedMatching (T : SegalTheory) (f : MAP C D) (reflects : ReflectsIsomorphisms f)
+    (an : isAn P) (a : MAP P (Ar C)) (h : Factorization projection (funPost f ◦ a)) :
+    cone_restrict (factor (reflects an a h)) (arrowSquare f) ≅ᶜ
+      (⟨a, factor h, (triangle h) ⁻¹⟩ : Cone (funPost f) projection P) :=
+  Embedding.compareCones (T.isoEmbedding D) _ _ (triangle (reflects an a h))
+
+abbrev constants (C : CAT Γ) := mapPre (D := C) (terminate «[1]»)
+
+/-- The horizontal maps and the commutation cell of (iii). -/
+def constantSquare (f : MAP C D) : Cone (mapPost (C := «[1]») f) (constants D) (Core C) :=
+  ⟨constants C, mapPost f, (prePost _ _) ⁻¹⟩
+
+/-- The horizontal maps of (ii) forget the inverse triangles. -/
+def isoSquare (f : MAP C D) : Cone (mapPost (C := «[1]») f) (isoArrow D) (Core (Iso C)) where
+  left := isoArrow C
+  right := mapPost (factor (isoAction f))
+  «match» := by
+    calc
+      _ =₁ (mapPost f ◦ coreFunUncurrying) ◦ mapPost projection := (comp_assoc _ _ _) ⁻¹
+      _ =₁ (coreFunUncurrying ◦ mapPost (funPost f)) ◦ mapPost projection := (CoreOfFun.post f) ⁻¹ ▷ _
+      _ =₁ coreFunUncurrying ◦ (mapPost (funPost f) ◦ mapPost projection) := comp_assoc _ _ _
+      _ =₁ coreFunUncurrying ◦ mapPost (funPost f ◦ projection) := _ ◁ mapPost_comp _ _
+      _ =₁ coreFunUncurrying ◦ mapPost (projection ◦ factor (isoAction f)) :=
+        _ ◁ mapPost_eq ((triangle (isoAction f)) ⁻¹)
+      _ =₁ coreFunUncurrying ◦ (mapPost projection ◦ mapPost (factor (isoAction f))) :=
+        _ ◁ (mapPost_comp _ _) ⁻¹
+      _ =₁ _ := (comp_assoc _ _ _) ⁻¹
+
+private def isoInclusion (C : CAT Γ) :
+    (mappingInclusion «[1]» C ◦ isoArrow C) =₁ (projection ◦ coreInclusion (Iso C)) :=
+  coreNatural projection ∙ ((mappingInclusion_coreUncurrying ▷ _) ∙ (comp_assoc _ _ _) ⁻¹)
+
+/-- Take the left leg of the universal cone comparison for the supplied triangle. -/
+private def liftLeft {A B Z S : CAT Γ} {f : MAP A Z} {g : MAP B Z}
+    (s : Cone f g S) (pb : IsPullback s) (a : MAP P A) (h : Factorization g (f ◦ a)) :
+    Factorization s.left a :=
+  let t : Cone f g P := ⟨a, factor h, (triangle h) ⁻¹⟩
+  FunctorOverBase.functor_over (UniversalCone.factor (e := pb) t) (UniversalCone.β (e := pb) t).left
+
+private def isoOfConstant (C : CAT Γ) : Factorization (isoArrow C) (constants C) :=
+  FunctorOverBase.functor_over (mapPost (identityIso C)) (identityBoundary C)
+
+private def constantOfIso (T : UnivalentTheory) (C : CAT Γ) : Factorization (constants C) (isoArrow C) :=
+  factorization_from_equivalent_source _ _ (mapPost (identityIso C)) (id₁ _)
+      (mapPost_isEquiv (A := One) _ (T.rezk C)) ((comp_unitR _) ⁻¹ ∙ identityBoundary C)
+
+private def isoEmbedding (T : SegalTheory) (C : CAT Γ) : Embedding.IsEmbedding (isoArrow C) :=
+  (isoCollection C (T.isoEmbedding C)).embedding
+
+private def constantEmbedding (T : UnivalentTheory) (C : CAT Γ) : Embedding.IsEmbedding (constants C) :=
+  Embedding.congr (identityBoundary C) (Embedding.composition _ _
+    (Embedding.ofEquivalence _ (mapPost_isEquiv (A := One) _ (T.rezk C))) (isoEmbedding T.toSegalTheory C))
+
+/-- Transfer a pullback along factorizations of its horizontal maps. The
+target embedding recovers the other leg and matching of the new cone. -/
+def changePresentations {A B X Y X' Y' : CAT Γ} {f : MAP A B} {g : MAP Y B} {g' : MAP Y' B}
+    (s : Cone f g X) (s' : Cone f g' X') (pb : IsPullback s)
+    (source : Factorization s'.left s.left) (target : Factorization g g')
+    (left : Embedding.IsEmbedding s'.left) (right : Embedding.IsEmbedding g') : IsPullback s' :=
+  Embedding.pullbackCriterion s' right left
+    (comp_over source (liftLeft s pb pullback₁ (comp_over target
+      (FunctorOverBase.functor_over pullback₂ (pullback_match ⁻¹)))))
+
+def constantOfIsoSquare (T : UnivalentTheory) (f : MAP C D) (pb : IsPullback (isoSquare f)) :
+    IsPullback (constantSquare f) :=
+  changePresentations _ _ pb (constantOfIso T C) (isoOfConstant D)
+    (constantEmbedding T C) (constantEmbedding T D)
+
+def isoOfConstantSquare (T : UnivalentTheory) (f : MAP C D) (pb : IsPullback (constantSquare f)) :
+    IsPullback (isoSquare f) :=
+  changePresentations _ _ pb (isoOfConstant C) (constantOfIso T D)
+    (isoEmbedding T.toSegalTheory C) (isoEmbedding T.toSegalTheory D)
+
+/-- Apply (i) to the generic arrow whose image is equipped with an isomorphism. -/
+def isoSquareOfReflection (T : UnivalentTheory) (f : MAP C D) (reflects : ReflectsIsomorphisms f) :
+    IsPullback (isoSquare f) := by
+  let s := isoSquare f
+  let t := pullback_cone (mapPost (C := «[1]») f) (isoArrow D)
+  let an := pullback_isAn (mapPost (C := «[1]») f) (isoArrow D) (map_isAn «[1]» C) (core_isAn (Iso D)) (map_isAn «[1]» D)
+  let h : Factorization (isoArrow D) (mapPost f ◦ t.left) :=
+    FunctorOverBase.functor_over t.right (t.match ⁻¹)
+  have change : (mappingInclusion «[1]» D ◦ (mapPost f ◦ t.left)) =₁
+      (funPost f ◦ (mappingInclusion «[1]» C ◦ t.left)) :=
+    comp_assoc _ _ _ ∙ ((mappingInclusion_post ⁻¹ ▷ _) ∙ (comp_assoc _ _ _) ⁻¹)
+  let source := reflects an (mappingInclusion «[1]» C ◦ t.left)
+    (factorization_retarget change (factorization_along_square (isoInclusion D) h))
+  let point := factor_through_core an (factor source)
+  have emb := Embedding.congr (coreFunComparison_inclusion (C := «[1]») (D := C))
+    (Embedding.composition _ _ (Embedding.ofEquivalence _ coreFunComparison_isEquiv)
+      (Anima.coreIsEmbedding (T.recognition Γ) (Ar C) (T.identityEmbedding (Ar C))))
+  apply Embedding.pullbackCriterion s (isoEmbedding T.toSegalTheory D) (isoEmbedding T.toSegalTheory C)
+  refine FunctorOverBase.functor_over (factor point) (Embedding.liftIdentification emb ?_).identification
+  calc
+    _ =₁ (mappingInclusion «[1]» C ◦ isoArrow C) ◦ factor point := (comp_assoc _ _ _) ⁻¹
+    _ =₁ (projection ◦ coreInclusion (Iso C)) ◦ factor point := isoInclusion C ▷ _
+    _ =₁ projection ◦ (coreInclusion (Iso C) ◦ factor point) := comp_assoc _ _ _
+    _ =₁ projection ◦ factor source := _ ◁ triangle point
+    _ =₁ _ := triangle source
+
+/-- At the core of an arbitrary parameter the Iso square supplies all
+components. The objectwise criterion then lifts the whole arrow family. -/
+def reflectsConstantsOfIsoSquare (T : LocalizationTheory) (f : MAP C D) (pb : IsPullback (isoSquare f)) :
+    Conservativity.ReflectsConstants f := by
+  intro P a h
+  let given : Factorization (projection (C := D)) (funPost f ◦ a) := comp_over (FunctorOverBase.functor_over (identityIso D) (identityIsoArrow D)) h
+  let lifted := liftLeft (isoSquare f) pb _ (Localization.InvertedArrows.familyCoreInversion f a given)
+  have components : Realization.Objectwise.IsoComponents a :=
+    FunctorOverBase.functor_over (factor lifted)
+      (factor (Whiskering.factor_through_postWhisker coreFunUncurrying coreFunUncurrying_isEquiv
+        (triangle lifted ∙ (comp_assoc _ _ _) ⁻¹)))
+  exact Realization.Objectwise.constantFactorization (T.intervalRealization Γ) a
+    (comp_over (Subcategory.Factorizations.onArrows (Realization.isoComparison C (T.toUnivalentTheory.rezk C)))
+      components)
+
+def reflectionOfConstantSquare (T : LocalizationTheory) (f : MAP C D) (pb : IsPullback (constantSquare f)) :
+    ReflectsIsomorphisms f := by
+  intro P _ a h
+  let lifted := reflectsConstantsOfIsoSquare T f (isoOfConstantSquare T.toUnivalentTheory f pb) a
+    (comp_over (Realization.isoComparison D (T.toUnivalentTheory.rezk D)) h)
+  exact comp_over (FunctorOverBase.functor_over (identityIso C) (identityIsoArrow C)) lifted
+
+def constantSquareOfReflection (T : UnivalentTheory) (f : MAP C D) (reflects : ReflectsIsomorphisms f) :
+    IsPullback (constantSquare f) :=
+  constantOfIsoSquare T f (isoSquareOfReflection T f reflects)
+
+/-- Apply Map([1],-) to (vii). On each core the constant-arrow map is an
+equivalence, so its image in the ambient arrow anima consists of constants. -/
+def constantSquareOfCoreSquare (T : UnivalentTheory) (f : MAP C D)
+    (pb : IsPullback (Realization.Conservative.square f)) : IsPullback (constantSquare f) := by
+  let s := Realization.Conservative.square f
+  let mapped := MappingAnima.Pullbacks.mappedCone «[1]» s
+  apply changePresentations mapped (constantSquare f) (MappingAnima.Pullbacks.preserves «[1]» s pb)
+    _ _ (constantEmbedding T C) (constantEmbedding T D)
+  · exact factorization_from_equivalent_source _ _ (constants (Core C)) (mapPost (coreInclusion C))
+      (Realization.constantArrowsIsEquiv ((T.recognition Γ).toGroupoid (core_isAn C))) ((prePost _ _) ⁻¹)
+  · exact factorization_from_equivalent_source _ _ (mapPost (coreInclusion D)) (constants (Core D))
+      (core_universal One D one_isAn) (prePost _ _)
+
+/-- Condition (iv), for every base change with anima source. -/
+abbrev AnimaBaseChanges (f : MAP C D) :=
+  {Y : CAT Γ} → isAn Y → (g : MAP Y D) → isAn (Pullback f g)
+
+/-- Condition (vi). Taking the core of the supplied cone keeps its matching.
+The canonical core inclusions for X and Y are equivalences. -/
+abbrev DetectsCoreSquares (f : MAP C D) :=
+  {X Y : CAT Γ} → isAn X → isAn Y → (g : MAP Y D) → (s : Cone f g X) →
+    IsPullback (MappingAnima.Pullbacks.mappedCone One s) → IsPullback s
+
+def animaBaseChangesOfConstantSquare (T : LocalizationTheory) (f : MAP C D)
+    (pb : IsPullback (constantSquare f)) : AnimaBaseChanges f := by
+  intro Y an g
+  let U := T.toUnivalentTheory
+  exact (U.recognition Γ).toAnima (U.conservativePullbackGroupoid (pullback_cone f g)
+    (Pullback.Constructions.pullback_cone_isPullback f g)
+    (fun {_} => reflectsConstantsOfIsoSquare T f (isoOfConstantSquare U f pb)) ((U.recognition Γ).toGroupoid an))
+
+def animaOverCore (f : MAP C D) (all : AnimaBaseChanges f) : isAn (Pullback f (coreInclusion D)) :=
+  all (core_isAn D) (coreInclusion D)
+
+def coreSquareOfConstantSquare (T : LocalizationTheory) (f : MAP C D) (pb : IsPullback (constantSquare f)) :
+    IsPullback (Realization.Conservative.square f) :=
+  Fibration.CoreSquare.ofAnima f (animaOverCore f (animaBaseChangesOfConstantSquare T f pb))
+
+def detectsOfAnimaBaseChanges (f : MAP C D) (baseChange : AnimaBaseChanges f) : DetectsCoreSquares f := by
+  intro X Y xAn yAn g s e
+  let k := pullback_factor s
+  have mapped : IsEquiv (mapPost (C := One) k) :=
+    equiv_cancel_left _ _ (MappingAnima.Pullbacks.comparisonIsEquiv One f g)
+      (equiv_transport (MappingAnima.Pullbacks.factorComparison One s) e)
+  exact equiv_cancel_right (coreInclusion X) k (core_of_anima X xAn)
+    (equiv_transport (coreNatural k) (equiv_compose _ _ mapped (core_of_anima _ (baseChange yAn g))))
+
+def coreSquareOfDetection (f : MAP C D) (detect : DetectsCoreSquares f) :
+    IsPullback (Realization.Conservative.square f) := by
+  apply detect (core_isAn C) (core_isAn D) (coreInclusion D) (Realization.Conservative.square f)
+  exact Pullback.Constructions.isPullback_from_left_isEquiv (core_universal One D one_isAn) _
+    (core_universal One C one_isAn)
+
+/-- The core-square criterion in both directions, through the constant-arrow square. -/
+def coreSquareCriterion (T : LocalizationTheory) (f : MAP C D) :
+    (ReflectsIsomorphisms f → IsPullback (Realization.Conservative.square f)) ×
+      (IsPullback (Realization.Conservative.square f) → ReflectsIsomorphisms f) :=
+  ⟨fun h => coreSquareOfConstantSquare T f (constantSquareOfReflection T.toUnivalentTheory f h),
+   fun h => reflectionOfConstantSquare T f (constantSquareOfCoreSquare T.toUnivalentTheory f h)⟩
+
+/-- All seven conditions, as a cycle of implications in Type. -/
+def characterization (T : LocalizationTheory) (f : MAP C D) :
+    let i := ReflectsIsomorphisms f
+    let ii := IsPullback (isoSquare f)
+    let iii := IsPullback (constantSquare f)
+    let iv := AnimaBaseChanges f
+    let v := isAn (Pullback f (coreInclusion D))
+    let vi := DetectsCoreSquares f
+    let vii := IsPullback (Realization.Conservative.square f)
+    (i → ii) × (ii → iii) × (iii → iv) × (iv → v) × (v → vi) × (vi → vii) × (vii → i) :=
+  ⟨isoSquareOfReflection T.toUnivalentTheory f, constantOfIsoSquare T.toUnivalentTheory f,
+    animaBaseChangesOfConstantSquare T f, animaOverCore f,
+    fun h => detectsOfAnimaBaseChanges f (animaBaseChangesOfConstantSquare T f
+      (constantSquareOfCoreSquare T.toUnivalentTheory f (Fibration.CoreSquare.ofAnima f h))),
+    coreSquareOfDetection f, (coreSquareCriterion T f).2⟩
+
+end SCT.FunctorialityUniversals.ConservativeCharacterization

@@ -1,0 +1,75 @@
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS03_RecoveryNaturality.LocalRecoveryNaturality
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS04_RelativeFamilies.RelativeFamilies
+
+/-! The selected generic-fiber map acts on whole relative identification
+families. Recovery retains both legs and the matching image.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Recovery
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.Triangle
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares SCT.Over
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+namespace TriangleCone
+variable {Γ : Context} {X Y Z T P R : CAT Γ}
+variable {p : MAP X Z} {q : MAP Y Z} {a : MAP T Z}
+
+def constant {s t : Cone p a P} (d : s ≅ᶜ t) : ConeIdentification R s t where
+  left := const d.left
+  right := const d.right
+  compatible := by
+    calc
+      _ =₁ const t.match ∙ const (p ◁ d.left) := by exact comp₂_cong (id₂ _) (post_constant _ _)
+      _ =₁ const (t.match ∙ (p ◁ d.left)) := by exact const_comp _ _
+      _ =₁ const ((a ◁ d.right) ∙ s.match) := by exact const_cong d.compatible
+      _ =₁ const (a ◁ d.right) ∙ const s.match := by exact (const_comp _ _) ⁻¹
+      _ =₁ _ := by exact comp₂_cong ((post_constant _ _) ⁻¹) (id₂ _)
+
+def family {F G : FunctorOverBase ⟨X, p⟩ ⟨Y, q⟩}
+    (d : IdentificationOver (A := R) F G) (s : Cone p a P) :
+    ConeIdentification R (act p q a F.functor F.cell s) (act p q a G.functor G.cell s) where
+  left := d.identification ▷ s.left
+  right := const (id₂ s.right)
+  compatible := by
+    let H : FunctorOverBase ⟨P, a ◦ s.right⟩ ⟨X, p⟩ := ⟨s.left, s.match⟩
+    exact replace_edges₂ (id₂ _) ((post_constant _ _) ⁻¹ ∙ (const_cong (postWhisker_id₂ a s.right)) ⁻¹)
+      (identification_over_pre H d.over)
+
+end TriangleCone
+
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+variable (K : FamilyOperations.Finite W) (S : Sums.Data W)
+variable (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+namespace FiberFunctor
+variable {R : CAT Γ} {X Y : CategoryOverBase A.category} {F G : FunctorOverBase X Y}
+variable (d : IdentificationOver (A := R) F G)
+
+def familyCone : ConeIdentification (W.obj R)
+    (cone_restrict (map S e F) (pullback_cone (W.map Y.map) (generic S e)))
+    (cone_restrict (map S e G) (pullback_cone (W.map Y.map) (generic S e))) :=
+  cone_identification_compose
+    (TriangleCone.constant (cone_inverse (cone_compose (coneImage S e G) (beta S e G))))
+    (cone_identification_compose
+      (TriangleCone.family (RelativeFamilies.family K d) (pullback_cone (W.map X.map) (generic S e)))
+      (TriangleCone.constant (cone_compose (coneImage S e F) (beta S e F))))
+
+def family : MAP (W.obj R) (map S e F ＝ map S e G) :=
+  PullbackRecovery.identification (Φ := familyCone K S e d)
+
+def familyImage : ConeIdentificationEquality
+    (cone_action (pullback_cone (W.map Y.map) (generic S e)) (family K S e d))
+    (familyCone K S e d) := PullbackRecovery.recovery_law
+
+/-- The scalar construction evaluates this same W(One)-family. -/
+def scalar (d : IdentificationOver (A := One) F G) : map S e F =₁ map S e G :=
+  family K S e d ◦ W.back
+
+end FiberFunctor
+end SCT.Contexts.Recovery
+end

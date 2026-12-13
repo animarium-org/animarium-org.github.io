@@ -1,0 +1,95 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.RelativeCounitHom
+
+/-! The original forward Hom comparison, with the base cell read directly from the relative unit.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.RelativeAdjunctions.RelativeUnitHom
+open SCT SCT.Operations SCT.Over SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.WhiskeringFrames SCT.Morphism.HomAndSlices SCT.Cone SCT.Cone.Identifications
+open SCT.Product.Constructions SCT.DirectedPullback SCT.Adjunction SCT.Adjunction.HomComparison
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Triangle SCT.Square.Gluing SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {S P : CAT Γ} {X Y : CategoryOverBase S}
+  (L : FunctorOverBase X Y) (R : FunctorOverBase Y X)
+  (given : Adjunction.Relative.CounitPresentation L R)
+  (baseSegal : IsEquiv (short_edges S)) (segal : IsEquiv (short_edges X.category))
+local notation "p" => X.map
+local notation "q" => Y.map
+local notation "tgt" => DirectedPullback.cone L.functor (id₁ Y.category)
+local notation "src" => DirectedPullback.cone (id₁ X.category) R.functor
+local notation "ops" => Change.operation (id₁ X.category) R.functor p q (id₁ X.category) (id₁ Y.category)
+  p (id₂ _) (DirectedMateProjection.cell R.cell)
+local notation "opt" => Change.operation L.functor (id₁ Y.category) p q (id₁ X.category) (id₁ Y.category)
+  q (DirectedMateProjection.cell L.cell) (id₂ _)
+variable (t : Cone (endpoints Y.category) (productMap L.functor (id₁ Y.category)) P)
+local notation "x" => pr₁ ◦ t.right
+local notation "y" => pr₂ ◦ t.right
+local notation "alpha" => ConeFrames.leftInput t
+local notation "mate" => toRight given.adjunction segal alpha
+local notation "out" => Forward.act given.adjunction segal t
+
+private def input : FamilySquare (ArrowConeFamilies.family L.functor (id₁ Y.category) t) alpha
+    (id₂ _) (comp_unitL y) := by
+  let a := EndpointFiber.familyOfCone t
+  let u := FamilySquare.retarget a (comp_assoc t.right pr₁ L.functor) (comp_assoc t.right pr₂ (id₁ Y.category))
+  let v := FamilySquare.retarget a (comp_assoc t.right pr₁ L.functor) (unitCoordinate pr₂ t.right)
+  exact (FamilySquare.compose v u.inverse).adjust (by normalize_ident) (by dsimp only [unitCoordinate]; normalize_ident)
+
+private def output : FamilySquare (ArrowConeFamilies.family (id₁ X.category) R.functor out) mate
+    (comp_unitL x) (id₂ _) := by
+  let decoded := FamilySquare.ofIdentification (EndpointFiber.boundaryImage t.right (Forward.coneOutput given.adjunction segal t))
+  let a := FamilySquare.retarget (EndpointFiber.familyOfCone out) (comp_assoc t.right pr₁ (id₁ X.category))
+    (comp_assoc t.right pr₂ R.functor)
+  let b := FamilySquare.retarget mate ((unitCoordinate pr₁ t.right) ⁻¹) ((comp_assoc t.right pr₂ R.functor) ⁻¹)
+  exact (FamilySquare.compose b.inverse (FamilySquare.compose decoded a.inverse)).adjust
+    (by change _ =₂ comp_unitL x; dsimp only [unitCoordinate]; normalize_ident)
+    (by change _ =₂ id₂ (R.functor ◦ y); normalize_ident)
+
+local notation "ox" => DirectedMateProjection.point (A := X) x
+local notation "oy" => DirectedMateProjection.point (A := Y) y
+local notation "h" => retarget_family (Postcomposition.map q alpha) (comp_over L ox).cell (oy).cell
+
+def cone : (ops).act out ≅ᶜ (opt).act t := by
+  let frame := FamilySquare.retarget (Postcomposition.map q alpha) (comp_over L ox).cell (oy).cell
+  let original := FamilySquare.compose frame ((input L t).postcompose q)
+  let formula := Adjunction.Relative.Mates.unitSquare L R given baseSegal ox oy segal alpha h frame
+  let transformed := FamilySquare.compose formula ((output L R given segal t).postcompose p)
+  let first := DirectedMateProjection.image p q q (DirectedMateProjection.cell L.cell) (id₂ _) t h original
+    (by apply (fun k => k ∙ DirectedMateProjection.relativeFrame q L.cell x); dsimp only [comp_over, DirectedMateProjection.point, restrict_triangle]; normalize_ident_whiskering)
+    (by apply (fun k => k ∙ DirectedMateProjection.identityFrame q y); dsimp only [DirectedMateProjection.point]; normalize_ident)
+  let second := DirectedMateProjection.image p q p (id₂ _) (DirectedMateProjection.cell R.cell) out h transformed
+    (by apply (fun k => k ∙ DirectedMateProjection.identityFrame p x); dsimp only [DirectedMateProjection.point]; normalize_ident)
+    (by apply (fun k => k ∙ DirectedMateProjection.relativeFrame p R.cell y); dsimp only [comp_over, DirectedMateProjection.point, restrict_triangle]; normalize_ident_whiskering)
+  exact cone_compose (cone_inverse first) second
+
+open RelativeCounitHom in
+def projectionCone :
+    cone_restrict ((source R).map ◦ Forward.map given.adjunction segal) (DirectedPullback.cone p q) ≅ᶜ
+      cone_restrict (target L).map (DirectedPullback.cone p q) := by
+  calc
+    _ ≅ᶜ (ops).act (Forward.act given.adjunction segal tgt) := (ops).computation _
+    _ ≅ᶜ (opt).act tgt := RelativeUnitHom.cone L R given baseSegal segal tgt
+    _ ≅ᶜ _ := cone_inverse (SCT.Pullback.pullback_factor_β _)
+
+def forward : FunctorOverBase (RelativeCounitHom.target L) (RelativeCounitHom.source R) :=
+  ⟨Forward.map given.adjunction segal, DirectedPullback.compare p q
+    (cone_identification (projectionCone L R given baseSegal segal))⟩
+
+def forwardImage : ConeIdentificationEquality
+    (cone_action (DirectedPullback.cone p q) (forward L R given baseSegal segal).cell)
+    (cone_identification (projectionCone L R given baseSegal segal)) :=
+  DirectedPullback.compareImage p q _
+
+variable (segalY : IsEquiv (short_edges Y.category))
+  (arrowX : IsEquiv (short_edges (Ar X.category))) (arrowY : IsEquiv (short_edges (Ar Y.category)))
+  (sqX : SquareCondition X.category) (sqY : SquareCondition Y.category)
+
+/-- The literal forward Hom map with the base matching of the unit formula. -/
+def equivalence : EquivalenceOver (RelativeCounitHom.target L) (RelativeCounitHom.source R) :=
+  ⟨forward L R given baseSegal segal,
+    (HomComparison.equivalenceOver given.adjunction segal segalY arrowX arrowY sqX sqY).isEquiv⟩
+end SCT.RelativeAdjunctions.RelativeUnitHom

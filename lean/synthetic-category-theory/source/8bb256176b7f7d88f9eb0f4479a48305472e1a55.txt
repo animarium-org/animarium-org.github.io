@@ -1,0 +1,90 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.IdentityIsomorphisms
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS01_Isomorphisms.InverseTrianglePresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentificationConversion
+
+/-! Recover a primitive identification from an Iso lift and recover the
+original morphism family with both endpoint frames. This argument uses Rezk
+directly, without choosing a representation of the identification anima.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.Recovery
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P C : CAT Γ} {x y : MAP P C}
+
+namespace FromConstant
+variable (family : MorphismFamily x y) (center : MAP P C)
+  (constant : (identity_family center).arrow =₁ family.arrow)
+
+def source : center =₁ x :=
+  (family.source_frame ∙ (ev₀ ◁ constant)) ∙ (identity_family center).source_frame ⁻¹
+
+def target : center =₁ y :=
+  (family.target_frame ∙ (ev₁ ◁ constant)) ∙ (identity_family center).target_frame ⁻¹
+
+def identification : x =₁ y := target family center constant ∙ (source family center constant) ⁻¹
+
+local notation "sigma" => source family center constant
+local notation "tau" => target family center constant
+
+def arrow : (identification_family (identification family center constant)).arrow =₁ family.arrow :=
+  constant ∙ IdentityTransport.changeArrow (sigma ⁻¹)
+
+/-- Move the constant center to the source. The same calculation carries
+either endpoint frame, so source cancellation and the target composite remain visible. -/
+def endpoint (a : MAP One SCT.Morphism.Walking.«[1]») {vertex : MAP P C}
+    (finish : (evAt a ◦ family.arrow) =₁ vertex) :
+    (finish ∙ (evAt a ◁ arrow family center constant)) =₂
+      ((((finish ∙ (evAt a ◁ constant)) ∙ (IdentityTransport.frame center a) ⁻¹) ∙ sigma ⁻¹) ∙
+        IdentityTransport.frame x a) := by
+  let vertexChange := (finish ∙ (evAt a ◁ constant)) ∙ (IdentityTransport.frame center a) ⁻¹
+  calc
+    _ =₂ finish ∙ ((evAt a ◁ constant) ∙ (evAt a ◁ IdentityTransport.changeArrow (sigma ⁻¹))) := by
+      exact comp₂_cong (id₂ _) (postWhisker_comp₂ _ _ _)
+    _ =₂ (finish ∙ (evAt a ◁ constant)) ∙ (evAt a ◁ IdentityTransport.changeArrow (sigma ⁻¹)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (vertexChange ∙ IdentityTransport.frame center a) ∙
+        (evAt a ◁ IdentityTransport.changeArrow (sigma ⁻¹)) := by
+      exact comp₂_cong ((inv_comp_right (finish ∙ (evAt a ◁ constant)) (IdentityTransport.frame center a)) ⁻¹) (id₂ _)
+    _ =₂ vertexChange ∙ (IdentityTransport.frame center a ∙
+        (evAt a ◁ IdentityTransport.changeArrow (sigma ⁻¹))) := by exact comp₂_assoc _ _ _
+    _ =₂ vertexChange ∙ (sigma ⁻¹ ∙ IdentityTransport.frame x a) := by
+      exact comp₂_cong (id₂ _) (IdentityTransport.changeFrame (sigma ⁻¹) a)
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+def recovery : identification_family (identification family center constant) ≅ₘ family :=
+  family_comparison _ _ (arrow family center constant)
+    (by
+      calc
+        _ =₂ (sigma ∙ sigma ⁻¹) ∙ (identity_family x).source_frame := by
+          exact endpoint family center constant SCT.Morphism.Walking.zero family.source_frame
+        _ =₂ id₂ x ∙ (identity_family x).source_frame := by
+          exact comp₂_cong (Single.comp₂_inverseR sigma) (id₂ _)
+        _ =₂ _ := by exact Single.comp₂_unitL _)
+    (endpoint family center constant SCT.Morphism.Walking.one family.target_frame)
+end FromConstant
+
+variable (rezk : RezkCondition C) (family : MorphismFamily x y)
+  (lift : Factorization (projection (C := C)) family.arrow)
+
+def center : MAP P C := factor (factor_through_equiv rezk (factor lift))
+
+def constantComparison : (identity_family (center rezk family lift)).arrow =₁ family.arrow := by
+  calc
+    _ =₁ identityArrow ◦ center rezk family lift := by exact (InverseTriangle.constantComparison _) ⁻¹
+    _ =₁ (projection ◦ identityIso C) ◦ center rezk family lift := by exact (identityIsoArrow C) ⁻¹ ▷ _
+    _ =₁ projection ◦ (identityIso C ◦ center rezk family lift) := by exact comp_assoc _ _ _
+    _ =₁ projection ◦ factor lift := by exact projection ◁ triangle (factor_through_equiv rezk (factor lift))
+    _ =₁ _ := by exact triangle lift
+
+def identification : x =₁ y :=
+  FromConstant.identification family (center rezk family lift) (constantComparison rezk family lift)
+
+def recovery : identification_family (identification rezk family lift) ≅ₘ family :=
+  FromConstant.recovery family (center rezk family lift) (constantComparison rezk family lift)
+end SCT.Isomorphism.Recovery
+

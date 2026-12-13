@@ -1,0 +1,190 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.RelativeMappingAnimae.RelativeMappingAnima
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.EvaluatedConeFamilies
+
+/-! # Families of identifications in relative mapping animae
+
+An `A`-family of identifications `h = k` between maps `P → Map_S(X, Y)` gives an
+`A`-family of identifications over `S` between the evaluated families. When `P` is
+an anima, every such family over `S` comes from one of identifications `h = k`,
+and evaluating it returns the given family (`image`).
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping.Families
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Whiskering SCT.Ident.Inverses
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Points SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.FunctorCategory.PostcompositionRestriction SCT.Cone.Identifications
+open SCT.Terminal SCT.Terminal.Constructions SCT.Pullback SCT.Pullback.Squares SCT.Cone
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S P A : CAT Γ}
+
+/-- The family version of `RelativeMapping.representedLeg`. -/
+def representedLeg {F G I C D : CAT Γ}
+    (e : MAP (F ×ₛ I) C) (e' : MAP (G ×ₛ I) D) (f : MAP C D)
+    (post : MAP F G) (beta : FunctorCategory.Evaluation.evaluate e' post =₁ (f ◦ e)) :
+    Cone.Evaluation.FamilyLeg e e' post f P where
+  frame := frame e e' f post beta
+  naturality α :=
+    FixedSides.followedBy (FixedSides.followedBy
+      (evaluate_restrict_substitution e' post α)
+      (interchange_fixedOuter beta (productMap_cong α (const (id₂ (id₁ I))))))
+      (postWhisker_comp (productMap_cong α (const (id₂ (id₁ I)))) e f)
+
+/-- The family evaluation leg of postcomposition with `q`. -/
+def postLeg (X Y : CategoryOverBase S) :
+    Cone.Evaluation.FamilyLeg (I := X.category) mapEval mapEval (mapPost Y.map) Y.map P :=
+  representedLeg mapEval mapEval Y.map (mapPost Y.map) (mapPost_β Y.map)
+
+/-- The family evaluation leg of the name of `p`. -/
+def namedLeg (X : CategoryOverBase S) :
+    Cone.Evaluation.FamilyLeg pr₂ mapEval (name X.map) X.map P :=
+  representedLeg pr₂ mapEval X.map (name X.map) (name_representation X.map).evaluation
+
+/-- `sourceProjection` is natural in families of maps to the terminal category. -/
+def sourceProjectionSquare {C : CAT Γ} {z w : MAP P One} (α : MAP A (Ident z w)) :
+    FixedSides.Square (evaluate_eq (pr₂ : MAP (One ×ₛ C) C) α)
+      (const (id₂ pr₂)) (sourceProjection z) (sourceProjection w) := by
+  have coordinate := replace_edges₂ (id₂ _)
+    (const_cong (preWhisker_id₂ (id₁ C) pr₂) ∙ pre_constant (id₂ (id₁ C)) pr₂)
+    (productMap_cong_triangle₂ α (const (id₂ (id₁ C))))
+  have unit : FixedSides.Square (const (P := A) (id₂ (id₁ C ◦ (pr₂ : MAP (P ×ₛ C) C))))
+      (const (id₂ pr₂)) (comp_unitL pr₂) (comp_unitL pr₂) :=
+    (comp₂_unitL _) ⁻¹ ∙ comp₂_unitR _
+  exact FixedSides.followedBy coordinate unit
+
+/-- An `A`-family of identifications of cones gives an `A`-family of identifications
+over `S` of their families. -/
+def coneCompare (X Y : CategoryOverBase S)
+    {s t : Cone (mapPost Y.map) (name X.map) P} (given : ConeIdentification A s t) :
+    IdentificationOver (A := A) (coneFamily X Y s) (coneFamily X Y t) := by
+  let image := Cone.Evaluation.compareFamily (postLeg X Y) (namedLeg X) given
+  refine ⟨image.left, ?_⟩
+  exact replace_edges₂ (id₂ _)
+    (const_cong (postWhisker_id₂ X.map pr₂) ∙ post_constant X.map (id₂ pr₂))
+    (FixedSides.followedBy image.compatible
+      (FixedSides.post X.map (sourceProjectionSquare given.right)))
+
+/-- An `A`-family of identifications `h = k` gives one over `S` between the evaluated
+families. -/
+def action {X Y : CategoryOverBase S} {h k : MAP P (object X Y)} (α : MAP A (Ident h k)) :
+    IdentificationOver (A := A) (RelativeMapping.evaluate X Y h) (RelativeMapping.evaluate X Y k) :=
+  coneCompare X Y (cone_action (pullback_cone _ _) α)
+
+/-- Evaluating the family reflected by `uncurry_reflect` returns the given one. -/
+def evaluationImage (pAn : isAn P) {C D : CAT Γ}
+    {h k : MAP P (Map C D)} (α : MAP A (Ident (uncurry h) (uncurry k))) :
+    evaluate_eq mapEval (uncurry_reflect pAn h k α) =₁ α :=
+  uncurry_reflect_β pAn h k α ∙ (uncurry_eq_evaluate _) ⁻¹
+
+/-- Identifications of families with identified evaluations, factored through
+uncurrying. -/
+def evaluationEqualityReflection (pAn : isAn P) {C D : CAT Γ} {h k : MAP P (Map C D)}
+    (α β : MAP A (Ident h k)) (given : evaluate_eq mapEval α =₁ evaluate_eq mapEval β) :
+    Over.Factorization.Factorization (postWhisker (uncurry_eq_functor h k))
+      ((uncurry_eq_evaluate β) ⁻¹ ∙ (given ∙ uncurry_eq_evaluate α)) :=
+  uncurry_eq_reflection pAn α β ((uncurry_eq_evaluate β) ⁻¹ ∙ (given ∙ uncurry_eq_evaluate α))
+
+/-- For an anima `P`, families of identifications with identified evaluations are
+identified. -/
+def evaluationFaithful (pAn : isAn P) {C D : CAT Γ} {h k : MAP P (Map C D)}
+    (α β : MAP A (Ident h k)) (given : evaluate_eq mapEval α =₁ evaluate_eq mapEval β) : α =₁ β :=
+  Over.Factorization.factor (evaluationEqualityReflection pAn α β given)
+
+/-- Uncurrying the identification of `evaluationFaithful` gives the given one. -/
+def evaluationFaithfulImage (pAn : isAn P) {C D : CAT Γ} {h k : MAP P (Map C D)}
+    (α β : MAP A (Ident h k)) (given : evaluate_eq mapEval α =₁ evaluate_eq mapEval β) :
+    (uncurry_eq_functor h k ◁ evaluationFaithful pAn α β given) =₂
+      ((uncurry_eq_evaluate β) ⁻¹ ∙ (given ∙ uncurry_eq_evaluate α)) :=
+  Over.Factorization.triangle (evaluationEqualityReflection pAn α β given)
+
+/-- A family over `S` of identifications of cone families gives a family of
+identifications of the evaluated cones. -/
+def sourceFramedComparison {X Y : CategoryOverBase S}
+    {s t : Cone (mapPost Y.map) (name X.map) P}
+    (given : IdentificationOver (A := A) (coneFamily X Y s) (coneFamily X Y t)) :
+    ConeIdentification A (evaluatedCone X Y s) (evaluatedCone X Y t) := by
+  let terminal : MAP A (Ident s.right t.right) := const (terminal_identification s.right t.right)
+  let source := const (P := A) (X.map ◁ sourceProjection (C := X.category) t.right)
+  have sourceSquare := replace_edges₂ (id₂ _)
+    (const_cong (postWhisker_id₂ X.map pr₂) ∙ post_constant X.map (id₂ pr₂))
+    (FixedSides.post X.map (sourceProjectionSquare terminal))
+  have rightImage : (source ∙ (X.map ◁ evaluate_eq pr₂ terminal)) =₁
+      const (X.map ◁ sourceProjection s.right) := comp₂_unitL _ ∙ sourceSquare
+  let evaluated : ConeIdentification A (evaluatedCone X Y s) (evaluatedCone X Y t) := {
+    left := given.identification
+    right := evaluate_eq pr₂ terminal
+    compatible := cancel_left source (by
+      calc
+        _ =₁ (source ∙ const (evaluatedCone X Y t).match) ∙ (Y.map ◁ given.identification) := by
+          exact (comp₂_assoc _ _ _) ⁻¹
+        _ =₁ const (coneFamily X Y t).cell ∙ (Y.map ◁ given.identification) := by
+          exact comp₂_cong (const_comp _ _) (id₂ _)
+        _ =₁ const (coneFamily X Y s).cell := by exact comp₂_unitL _ ∙ given.over
+        _ =₁ const (X.map ◁ sourceProjection s.right) ∙ const (evaluatedCone X Y s).match := by
+          exact (const_comp _ _) ⁻¹
+        _ =₁ (source ∙ (X.map ◁ evaluate_eq pr₂ terminal)) ∙ const (evaluatedCone X Y s).match := by
+          exact comp₂_cong (rightImage ⁻¹) (id₂ _)
+        _ =₁ _ := by exact comp₂_assoc _ _ _) }
+  exact evaluated
+
+/-- For an anima `P`, a family over `S` of identifications of cone families comes
+from a family of identifications of cones. -/
+def reflectCone (pAn : isAn P) {X Y : CategoryOverBase S}
+    {s t : Cone (mapPost Y.map) (name X.map) P}
+    (given : IdentificationOver (A := A) (coneFamily X Y s) (coneFamily X Y t)) :
+    ConeIdentification A s t :=
+  Cone.Evaluation.reflectFamily (postLeg X Y) (namedLeg X)
+    (evaluationFaithful pAn) (sourceFramedComparison given)
+    (uncurry_reflect pAn _ _ given.identification) (const (terminal_identification s.right t.right))
+    (evaluationImage pAn given.identification) (id₂ _)
+
+/-- The evaluated matching square of `reflectCone`. -/
+def reflectionSquare (pAn : isAn P) {X Y : CategoryOverBase S}
+    {s t : Cone (mapPost Y.map) (name X.map) P}
+    (given : IdentificationOver (A := A) (coneFamily X Y s) (coneFamily X Y t)) :
+    evaluate_eq mapEval (const t.match ∙ (mapPost Y.map ◁ (reflectCone pAn given).left)) =₁
+      evaluate_eq mapEval ((name X.map ◁ (reflectCone pAn given).right) ∙ const s.match) :=
+  Cone.Evaluation.reflectionSquare (postLeg X Y) (namedLeg X) (sourceFramedComparison given)
+    (uncurry_reflect pAn _ _ given.identification) (const (terminal_identification s.right t.right))
+    (evaluationImage pAn given.identification) (id₂ _)
+
+/-- The matching of `reflectCone` evaluates to the matching of
+`sourceFramedComparison`. -/
+def nativeMatchingImage (pAn : isAn P) {X Y : CategoryOverBase S}
+    {s t : Cone (mapPost Y.map) (name X.map) P}
+    (given : IdentificationOver (A := A) (coneFamily X Y s) (coneFamily X Y t)) :
+    let native := reflectCone pAn given
+    let left := const t.match ∙ (mapPost Y.map ◁ native.left)
+    let right := (name X.map ◁ native.right) ∙ const s.match
+    (uncurry_eq_functor (mapPost Y.map ◦ s.left) (name X.map ◦ t.right) ◁ native.compatible) =₂
+      ((uncurry_eq_evaluate right) ⁻¹ ∙ (reflectionSquare pAn given ∙ uncurry_eq_evaluate left)) :=
+  evaluationFaithfulImage pAn _ _ (reflectionSquare pAn given)
+
+/-- For an anima `P`, a family over `S` of identifications between evaluated families
+comes from a family of identifications `h = k`. -/
+def reflect (pAn : isAn P) {X Y : CategoryOverBase S} {h k : MAP P (object X Y)}
+    (given : IdentificationOver (A := A) (RelativeMapping.evaluate X Y h) (RelativeMapping.evaluate X Y k)) :
+    MAP A (Ident h k) :=
+  PullbackRecovery.identification (Φ := reflectCone pAn given)
+
+/-- The family of identifications `h = k` acts on the pullback cone as `reflectCone`. -/
+def recovery (pAn : isAn P) {X Y : CategoryOverBase S} {h k : MAP P (object X Y)}
+    (given : IdentificationOver (A := A) (RelativeMapping.evaluate X Y h) (RelativeMapping.evaluate X Y k)) :
+    ConeIdentificationEquality (cone_action (pullback_cone _ _) (reflect pAn given))
+      (reflectCone pAn given) :=
+  PullbackRecovery.recovery_law (Φ := reflectCone pAn given)
+
+/-- Evaluating the reflected family returns the given family over `S`. -/
+def image (pAn : isAn P) {X Y : CategoryOverBase S} {h k : MAP P (object X Y)}
+    (given : IdentificationOver (A := A) (RelativeMapping.evaluate X Y h) (RelativeMapping.evaluate X Y k)) :
+    (action (reflect pAn given)).identification =₁ given.identification :=
+  evaluationImage pAn given.identification ∙ evaluate_eq_cong mapEval (recovery pAn given).left
+
+end SCT.Over.RelativeMapping.Families
+

@@ -1,0 +1,56 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.RelativeSliceHomSquares
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS04_DirectedCriteria.DirectedCriteriaHom
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS09_Evaluation.EvaluationNativeHom
+import SCT.Theory.CategoryStructure
+
+/-! The long edge of a compositional triangle induces an equivalence on
+native Homs into a constant triangle. The proof restricts the actual Segal
+pullback to the two triangle families. Its first short edge ends in an
+identity, so projection to the second short edge is an equivalence.
+Evaluating the common terminal vertex detects the long-edge map.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.TriangleHoms
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction.Evaluation
+open SCT.Isomorphism SCT.Triangle SCT.Triangle.Walking SCT.PointEvaluation.Action SCT.UniversalArrows.RelativeSliceHom
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Cone SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Equivalence SCT.Ident.Coherence SCT.Ident.Specialization SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C P : CAT Γ} (S : SegalTheory)
+
+def targetEvaluation (a b : MAP P (Ar C)) (z : MAP P C) (constant : b =₁ identityArrow ◦ z) :
+    IsEquiv (CompositionFunctoriality.map ev₁ a b) := by
+  let arrow : MorphismFamily (ev₀ ◦ a) (ev₁ ◦ a) := ⟨a, id₂ _, id₂ _⟩
+  apply Functoriality.inputIsEquiv ev₁ (id₂ a) constant
+  exact Functoriality.unframeIsEquiv ev₁ a (identityArrow ◦ z) (ev₁ ◦ a) z
+    arrow.target_frame (ConstantFamily.native z).target_frame
+    (NativeHom.Target.isEquiv arrow z (S.segal _) (S.segal _) (S.segal _) (S.segal _)
+      (S.squares _) (S.segal _) (S.squares _) (S.squares _))
+
+variable (source target : MAP P (Triangles C)) (z : MAP P C)
+  (first : (edge₂ ◦ target) =₁ identityArrow ◦ z)
+  (last : (edge₀ ◦ target) =₁ identityArrow ◦ z)
+  (long : (edge₁ ◦ target) =₁ identityArrow ◦ z)
+local notation "s" => triangle_cone C
+local notation "H" => NativeSquare.square s (S.segal C) source target
+
+def lastEdge : IsEquiv (CompositionFunctoriality.map edge₀ source target) := by
+  have firstHom := targetEvaluation S (edge₂ ◦ source) (edge₂ ◦ target) z first
+  have left := Functoriality.retargetIsEquiv ev₁ (edge₂ ◦ source) (edge₂ ◦ target) _ _
+    (cone_restrict source s).match (cone_restrict target s).match firstHom
+  exact left_isEquiv_from_isPullback left (cone_swap H)
+    (SwappedCone.isPullback (e := NativeSquare.universal s (S.segal C) source target))
+
+def longEdge : IsEquiv (CompositionFunctoriality.map edge₁ source target) := by
+  have current := Functoriality.composeIsEquiv edge₀ ev₁ source target (lastEdge S source target z first)
+    (targetEvaluation S (edge₀ ◦ source) (edge₀ ◦ target) z last)
+  have shared : (ev₁ ◦ (edge₀ : MAP (Triangles C) (Ar C))) =₁ (ev₁ ◦ edge₁) :=
+    (evAt_cong d₁_one ∙ evAt_pre one d₁) ⁻¹ ∙ (evAt_cong d₀_one ∙ evAt_pre one d₀)
+  exact Functoriality.cancelPost edge₁ ev₁ source target
+    (targetEvaluation S (edge₁ ◦ source) (edge₁ ◦ target) z long)
+    (Functoriality.Identified.isEquiv shared source target current)
+
+end SCT.Fibration.Cocartesian.TriangleHoms

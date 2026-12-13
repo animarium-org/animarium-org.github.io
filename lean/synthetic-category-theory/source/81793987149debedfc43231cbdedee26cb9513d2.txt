@@ -1,0 +1,105 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS06_TerminalExponentiability.EquivalentDomainSources.EquivalentDomainFrames
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFunctoriality.BaseChangeCalculus
+
+/-! Parameterized projections and lifts use the same domain frame as the
+transported pullback cone. Their comparison is assembled over the projection.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DependentProduct.EquivalentDomain
+open SCT SCT.Operations SCT.Over SCT.Ident.Coherence SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {U S T P : CAT Γ} {f : MAP S T} {k : MAP U T}
+  (e : EquivalenceOver (⟨U, k⟩ : CategoryOverBase T) ⟨S, f⟩)
+
+def familyRebase {Y : CategoryOverBase U} {X : CategoryOverBase T}
+    (K : FunctorOverMap k Y X) (P : CAT Γ) :
+    FunctorOverMap f (RelativeMapping.familySource P (postcompose_base e.functor_over_base.functor Y))
+      (RelativeMapping.familySource P X) :=
+  SourceTransport.transport (f ◁ ((comp_assoc pr₂ Y.map e.functor_over_base.functor) ⁻¹))
+    (rebase e (ParameterExtension.extension K P))
+
+def familyRebaseProjection {Y : CategoryOverBase U} {X : CategoryOverBase T}
+    (K : FunctorOverMap k Y X) (P : CAT Γ) :
+    IdentificationOver (A := One)
+      (comp_over (RelativeMapping.parameterProjection P X) (familyRebase e K P))
+      (comp_over_map f (rebase e K)
+        (RelativeMapping.parameterProjection P (postcompose_base e.functor_over_base.functor Y))) := by
+  let v := e.functor_over_base.functor
+  let sourceFrame := (comp_assoc (pr₂ : MAP (P ×ₛ Y.category) Y.category) Y.map v) ⁻¹
+  let projection := RelativeMapping.parameterProjection P X
+  apply comp_identification_over (ChangeOfBase.postAlong f (rebase e K) (ChangeOfBase.familyProjection v Y P))
+  apply comp_identification_over (ChangeOfBase.transportSource f sourceFrame (rebase e K)
+    (postcompose_over v (RelativeMapping.parameterProjection P Y)))
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (f ◁ sourceFrame)
+          (comp_over projection (rebase e (ParameterExtension.extension K P)))) := by
+      exact (SourceTransport.postcompose _ _ projection).symm
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (f ◁ sourceFrame)
+          (rebase e (comp_over projection (ParameterExtension.extension K P)))) := by
+      exact SourceTransport.compare _ (SourceTransport.postcompose _ _ projection).symm
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (f ◁ sourceFrame)
+          (rebase e (comp_over_map k K (RelativeMapping.parameterProjection P Y)))) := by
+      exact SourceTransport.compare _ (rebaseComparison e (ParameterExtension.parameterProjection K P))
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (f ◁ sourceFrame)
+          (comp_over_map f (rebase e K) (postcompose_over v (RelativeMapping.parameterProjection P Y)))) := by
+      exact SourceTransport.compare _ (rebaseSubstitution e K _)
+
+def familyRebaseComparison {Y : CategoryOverBase U} {X : CategoryOverBase T}
+    (K : FunctorOverMap k Y X) (P : CAT Γ) :
+    IdentificationOver (A := One) (familyRebase e K P) (ParameterExtension.extension (rebase e K) P) :=
+  RelativeMapping.familyComparison (id₂ _)
+    (comp_identification_over (ParameterExtension.parameterProjection (rebase e K) P).symm
+      (familyRebaseProjection e K P))
+
+def sourceFamilyProjection (X : CategoryOverBase T) (P : CAT Γ) :
+    IdentificationOver (A := One) (familyRebase e (BaseChange.canonical k X).projection P)
+      (BaseChange.familyProjection (sourcePresentation e X) P) :=
+  comp_identification_over (ParameterExtension.compare (sourceProjection e X).symm P)
+    (familyRebaseComparison e (BaseChange.canonical k X).projection P)
+
+def familyLiftProjection {X Y : CategoryOverBase T}
+    (a : FunctorOverBase (RelativeMapping.familySource P X) Y) :
+    IdentificationOver (A := One)
+      (comp_over_map f (sourcePresentation e Y).projection
+        (ChangeOfBase.family e.functor_over_base.functor
+          (BaseChange.familyMap (BaseChange.canonical k X) (BaseChange.canonical k Y) a)))
+      (comp_over a (BaseChange.familyProjection (sourcePresentation e X) P)) := by
+  let v := e.functor_over_base.functor
+  let lifted := BaseChange.familyMap (BaseChange.canonical k X) (BaseChange.canonical k Y) a
+  let sourceFrame := (comp_assoc (pr₂ : MAP (P ×ₛ (BaseChange.object k X).category) _)
+    (BaseChange.object k X).map v) ⁻¹
+  apply comp_identification_over ?_ (ChangeOfBase.preAlong f (sourceProjection e Y)
+    (ChangeOfBase.family v lifted))
+  apply comp_identification_over ?_ (ChangeOfBase.transportSource f sourceFrame
+    (rebase e (BaseChange.canonical k Y).projection) (postcompose_over v lifted)).symm
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (f ◁ sourceFrame)
+          (rebase e (comp_over_map k (BaseChange.canonical k Y).projection lifted))) := by
+      exact SourceTransport.compare _ (rebaseSubstitution e _ lifted).symm
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (f ◁ sourceFrame)
+          (rebase e (comp_over a (BaseChange.familyProjection (BaseChange.canonical k X) P)))) := by
+      exact SourceTransport.compare _ (rebaseComparison e (BaseChange.projectionLift (BaseChange.canonical k Y) _))
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (f ◁ sourceFrame)
+          (comp_over a (rebase e (BaseChange.familyProjection (BaseChange.canonical k X) P)))) := by
+      exact SourceTransport.compare _ (SourceTransport.postcompose _ _ a)
+    IdentificationOver (A := One) _ (comp_over a (familyRebase e (BaseChange.canonical k X).projection P)) := by
+      exact SourceTransport.postcompose _ _ a
+    IdentificationOver (A := One) _ _ := by exact (sourceFamilyProjection e X P).postcompose a
+
+def familyLift {X Y : CategoryOverBase T}
+    (a : FunctorOverBase (RelativeMapping.familySource P X) Y) :
+    IdentificationOver (A := One)
+      (ChangeOfBase.family e.functor_over_base.functor
+        (BaseChange.familyMap (BaseChange.canonical k X) (BaseChange.canonical k Y) a))
+      (BaseChange.familyMap (sourcePresentation e X) (sourcePresentation e Y) a) :=
+  BaseChange.liftFromProjection (sourcePresentation e Y) _ _ (familyLiftProjection e a)
+end SCT.DependentProduct.EquivalentDomain

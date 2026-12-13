@@ -1,0 +1,108 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.Currying
+/-! # Internal currying
+
+The functor `Fun(C, Fun(D, E)) → Fun(C × D, E)` that uncurries twice and regroups the
+product is an equivalence (`lem:Internal_Adjunction_Product_Fun`). Its inverse curries
+twice.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.InternalCurrying
+open SCT SCT.Operations SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.Product.Constructions SCT.Product.FirstFactorSubstitution
+open SCT.Equivalence SCT.Equivalence.Whiskering SCT.Over.Factorization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D E P Q : CAT Γ}
+
+/-- Uncurry a family `P → Fun(C, Fun(D, E))` twice, to `(P × C) × D → E`. -/
+def doubleUncurry (h : MAP P (Fun C (Fun D E))) : MAP ((P ×ₛ C) ×ₛ D) E := funUncurry (funUncurry h)
+
+/-- Double uncurrying is compatible with restricting the family along `r`. -/
+def doubleRestriction (h : MAP P (Fun C (Fun D E))) (r : MAP Q P) :
+    doubleUncurry (h ◦ r) =₁ (doubleUncurry h ◦ productMap (productMap r (id₁ C)) (id₁ D)) :=
+  evaluate_restrict funEval (funUncurry h) _ ∙
+    evaluate_cong funEval (evaluate_restrict funEval h r)
+
+/-- Uncurry twice and regroup to `P × (C × D) → E`. -/
+def flatten (h : MAP P (Fun C (Fun D E))) : MAP (P ×ₛ (C ×ₛ D)) E :=
+  doubleUncurry h ◦ Associativity.backward
+
+/-- Flattening is compatible with restricting the family along `r`. -/
+def flattenRestriction (h : MAP P (Fun C (Fun D E))) (r : MAP Q P) :
+    flatten (h ◦ r) =₁ (flatten h ◦ productMap r (id₁ (C ×ₛ D))) := by
+  calc
+    _ =₁ (doubleUncurry h ◦ productMap (productMap r (id₁ C)) (id₁ D)) ◦ Associativity.backward := by
+      exact doubleRestriction h r ▷ _
+    _ =₁ doubleUncurry h ◦ (productMap (productMap r (id₁ C)) (id₁ D) ◦ Associativity.backward) := by
+      exact comp_assoc _ _ _
+    _ =₁ doubleUncurry h ◦ (Associativity.backward ◦ productMap r (id₁ (C ×ₛ D))) := by
+      exact doubleUncurry h ◁ (backward_natural r) ⁻¹
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+/-- Flattening the identity family is iterated evaluation, regrouped. -/
+def identityEvaluation (C D E : CAT Γ) :
+    flatten (id₁ (Fun C (Fun D E))) =₁
+      (funUncurry (funEval (C := C) (D := Fun D E)) ◦ Associativity.backward) :=
+  evaluate_cong funEval (evaluate_id funEval) ▷ _
+
+/-- The preferred functor `Fun(C, Fun(D, E)) → Fun(C × D, E)`: the curried form of the
+flattened identity family, that is of iterated evaluation. -/
+def comparison (C D E : CAT Γ) : MAP (Fun C (Fun D E)) (Fun (C ×ₛ D) E) :=
+  funCurry (flatten (id₁ (Fun C (Fun D E))))
+
+/-- Composing a family with the comparison and uncurrying is flattening the family. -/
+def comparisonImage (h : MAP P (Fun C (Fun D E))) :
+    funUncurry (comparison C D E ◦ h) =₁ flatten h := by
+  calc
+    _ =₁ funUncurry (comparison C D E) ◦ productMap h (id₁ (C ×ₛ D)) := by exact evaluate_restrict _ _ _
+    _ =₁ flatten (id₁ _) ◦ productMap h (id₁ (C ×ₛ D)) := by exact funCurry_β _ ▷ _
+    _ =₁ flatten (id₁ _ ◦ h) := by exact (flattenRestriction (id₁ _) h) ⁻¹
+    _ =₁ _ := by exact evaluate_cong funEval (evaluate_cong funEval (comp_unitL h)) ▷ _
+
+/-- The inverse functor `Fun(C × D, E) → Fun(C, Fun(D, E))`: regroup evaluation and
+curry twice. -/
+def inverse (C D E : CAT Γ) : MAP (Fun (C ×ₛ D) E) (Fun C (Fun D E)) :=
+  funCurry (funCurry (funUncurry (id₁ (Fun (C ×ₛ D) E)) ◦ Associativity.forward))
+
+/-- Flattening the inverse gives evaluation. -/
+def inverseImage (C D E : CAT Γ) :
+    flatten (inverse C D E) =₁ funUncurry (id₁ (Fun (C ×ₛ D) E)) := by
+  calc
+    _ =₁ (funUncurry (id₁ _) ◦ Associativity.forward) ◦ Associativity.backward := by
+      exact (funCurry_β _ ∙ evaluate_cong funEval (funCurry_β _)) ▷ _
+    _ =₁ funUncurry (id₁ _) ◦ (Associativity.forward ◦ Associativity.backward) := by exact comp_assoc _ _ _
+    _ =₁ funUncurry (id₁ _) ◦ id₁ _ := by exact funUncurry (id₁ _) ◁ Associativity.forward_backward
+    _ =₁ _ := by exact comp_unitR _
+
+/-- `comparison ◦ inverse = id`. -/
+def comparisonInverse (C D E : CAT Γ) : (comparison C D E ◦ inverse C D E) =₁ id₁ _ :=
+  SCT.FunctorCategory.Currying.reflect funEval (funUniversal (C ×ₛ D) E) _ _
+    (inverseImage C D E ∙ comparisonImage (inverse C D E))
+
+/-- Two families are identified once their composites with the comparison are: uncurry
+twice and cancel the regrouping. -/
+def reflect (h k : MAP P (Fun C (Fun D E)))
+    (given : (comparison C D E ◦ h) =₁ (comparison C D E ◦ k)) : h =₁ k := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal C (Fun D E))
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal D E)
+  exact factor (factor_through_preWhisker Associativity.backward
+    (equiv_inverse (Associativity.forward_isEquiv (C := P) (D := C) (E := D)))
+    (comparisonImage k ∙ (evaluate_cong funEval given ∙ (comparisonImage h) ⁻¹)))
+
+/-- `inverse ◦ comparison = id`. -/
+def inverseComparison (C D E : CAT Γ) : (inverse C D E ◦ comparison C D E) =₁ id₁ _ := by
+  apply reflect
+  calc
+    _ =₁ (comparison C D E ◦ inverse C D E) ◦ comparison C D E := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ comparison C D E := by exact comparisonInverse C D E ▷ _
+    _ =₁ comparison C D E := by exact comp_unitL _
+    _ =₁ _ := by exact (comp_unitR _) ⁻¹
+
+/-- Internal currying `Fun(C, Fun(D, E)) → Fun(C × D, E)` is an equivalence
+(`lem:Internal_Adjunction_Product_Fun`). -/
+def comparisonIsEquiv (C D E : CAT Γ) : IsEquiv (comparison C D E) where
+  inverse := inverse C D E
+  left_inverse_law := (inverseComparison C D E) ⁻¹
+  right_inverse_law := (comparisonInverse C D E) ⁻¹
+end SCT.FunctorCategory.InternalCurrying

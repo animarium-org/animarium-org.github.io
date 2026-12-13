@@ -1,0 +1,136 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.CosliceDirectedTarget
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.CosliceFamilyAction
+
+/-! The geometric comparison, represented on its native source and directed
+Hom target, carries the complete pasted matching. The total directed action
+recovers the two geometric coslice coordinates at the variable object, and
+its external parameter is the one of the source arrow Hom.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.CosliceInducedHom
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction.Evaluation
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Over SCT.Over.BaseChange SCT.Equivalence SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Specialization
+open SCT.Ident.Coherence SCT.Triangle SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P A B : CAT Γ} (F : MAP A B) {x y : MAP One A}
+  (alpha : MorphismFamily x y) (S : SegalTheory)
+local notation "E" => DirectedEvaluation.source F
+local notation "aA" => restrict_family alpha (terminate A)
+local notation "E_A" => CompositionFunctoriality.map E (MorphismFamily.arrow aA) (identityArrow ◦ id₁ A)
+local notation "eval_A" => NativeHom.Target.map aA (id₁ A)
+local notation "total" => CosliceDirectedTarget.totalCone F alpha (S.segal B)
+local notation "sq" => CosliceComparison.square F (S.segal A) (S.segal B) alpha
+
+/-- The first coordinate of the directed action in the actual total target. -/
+def totalLeft : ((total).left ◦ E_A) =₁ ((sq).left ◦ eval_A) :=
+  CosliceDirectedAction.precomposeProjection F aA (id₁ A) (S.segal B) (S.segal A)
+
+/-- The second coordinate uses the true map of coslices, including endpoint
+normalization and the reindexing along F. -/
+def totalRight : ((total).right ◦ E_A) =₁ ((sq).right ◦ eval_A) := by
+  let vertex := (NativeCosliceSquare.TargetVertex.square F y).left
+  let directed := CosliceDirectedHom.cone F aA (id₁ A) (S.segal B)
+  let after := CompositionFunctoriality.map F (const y) (id₁ A)
+  calc
+    _ =₁ vertex ◦ (directed.right ◦ E_A) := by exact comp_assoc _ _ _
+    _ =₁ vertex ◦ (after ◦ eval_A) := by
+      exact vertex ◁ CosliceDirectedAction.baseProjection F aA (id₁ A) (S.segal B)
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+variable (z : MAP P A)
+local notation "aP" => restrict_family alpha (terminate P)
+local notation "arrowHom" => category (f := MorphismFamily.arrow aP) (g := identityArrow ◦ z)
+local notation "targetHom" => category (f := E ◦ MorphismFamily.arrow aP) (g := E ◦ (identityArrow ◦ z))
+local notation "native" => ArrowFibers.cosliceFamilyFiber alpha z
+local notation "actual" => CosliceComparison.familyMap F (S.segal B) alpha z (S.segal A) ◦ pullback_factor native
+local notation "canonicalTarget" => canonical z (CosliceComparison.target F (S.segal B) alpha)
+local notation "directedTarget" => CosliceDirectedTarget.familyCone F alpha (S.segal B) z
+local notation "targetEquiv" => CosliceDirectedTarget.familyMap F alpha (S.segal B) z
+local notation "universalTarget" => CosliceDirectedTarget.familyUniversal F alpha z (S.atContext Γ)
+local notation "actualCone" => cone_restrict actual (Presentation.cone canonicalTarget)
+
+/-- The actual map between the displayed Hom objects, using the specified
+family base change of the geometric comparison and both presentations. -/
+def map : MAP arrowHom targetHom :=
+  UniversalCone.factor (e := universalTarget) actualCone
+
+def image : cone_restrict (map F alpha S z) directedTarget ≅ᶜ actualCone :=
+  UniversalCone.β (e := universalTarget) actualCone
+
+private def sourceParameter :
+    (native).right =₁ base (f := MorphismFamily.arrow aP) (g := identityArrow ◦ z) := by
+  let change := Changes.map ((const_pre y z) ⁻¹) ((comp_unitL z) ⁻¹)
+  let eval := NativeHom.Target.map aP z
+  calc
+    _ =₁ (base (f := const y ◦ z) (g := id₁ A ◦ z) ◦ change) ◦ eval := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ base (f := const y) (g := z) ◦ eval := by exact (Changes.image _ _).right ▷ _
+    _ =₁ _ := (NativeHom.Target.image aP z).right
+
+/-- The induced geometric map lies over the native Hom base, through the
+parameter components of the two presentations and the actual family map. -/
+def parameter :
+    (base (f := E ◦ MorphismFamily.arrow aP) (g := E ◦ (identityArrow ◦ z)) ◦ map F alpha S z) =₁
+      base (f := MorphismFamily.arrow aP) (g := identityArrow ◦ z) := by
+  calc
+    _ =₁ (directedTarget).right ◦ map F alpha S z := by
+      exact (CosliceDirectedTarget.familyParameter F alpha (S.segal B) z) ⁻¹ ▷ _
+    _ =₁ (canonicalTarget).cone.right ◦ actual := (image F alpha S z).right
+    _ =₁ (native).right := CosliceFamilyAction.parameterImage F alpha z (S.segal A) (S.segal B)
+    _ =₁ _ := sourceParameter alpha z
+
+/-- The right projection needed to compare the literal directed action and
+the geometric base-change map, computed on the same target fiber cone. -/
+def directedParameter :
+    ((directedTarget).right ◦ CompositionFunctoriality.map E (MorphismFamily.arrow aP) (identityArrow ◦ z)) =₁
+      (canonicalTarget).cone.right ◦ actual := by
+  calc
+    _ =₁ base (f := E ◦ MorphismFamily.arrow aP) (g := E ◦ (identityArrow ◦ z)) ◦
+        CompositionFunctoriality.map E (MorphismFamily.arrow aP) (identityArrow ◦ z) := by
+      exact CosliceDirectedTarget.familyParameter F alpha (S.segal B) z ▷ _
+    _ =₁ base (f := MorphismFamily.arrow aP) (g := identityArrow ◦ z) := by
+      exact Functoriality.baseImage E _ _ _ _ (id₂ _) (id₂ _)
+    _ =₁ (native).right := (sourceParameter alpha z) ⁻¹
+    _ =₁ _ := (CosliceFamilyAction.parameterImage F alpha z (S.segal A) (S.segal B)) ⁻¹
+
+def comparison : (targetEquiv ◦ map F alpha S z) =₁ actual := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ cone_restrict (map F alpha S z) (cone_restrict targetEquiv (canonicalTarget).cone) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (map F alpha S z) directedTarget := by
+      exact cone_identification_restrict_One _ (CosliceDirectedTarget.familyImage F alpha (S.segal B) z)
+    _ ≅ᶜ _ := image F alpha S z
+
+/-- Detection on the represented native map uses the original source and
+target equivalences; the formula compares literal maps of categories. -/
+def isEquivOfGeometric (h : IsPullback sq) : IsEquiv (map F alpha S z) := by
+  apply equiv_cancel_left _ _ (CosliceDirectedTarget.familyIsEquiv F alpha z (S.atContext Γ))
+  apply equiv_transport ((comparison F alpha S z) ⁻¹)
+  exact equiv_compose _ _ (S.cosliceArrowFamilyFiber alpha z)
+    (CosliceComparison.familyMapOfPullback F (S.segal B) alpha z (S.segal A) h)
+
+def familyIsEquivOfMap (h : IsEquiv (map F alpha S z)) :
+    IsEquiv (CosliceComparison.familyMap F (S.segal B) alpha z (S.segal A)) := by
+  apply equiv_cancel_right _ _ (S.cosliceArrowFamilyFiber alpha z)
+  exact equiv_transport (comparison F alpha S z) (equiv_compose _ _ h
+    (CosliceDirectedTarget.familyIsEquiv F alpha z (S.atContext Γ)))
+
+end SCT.Fibration.Pointwise.CosliceInducedHom
+
+namespace SCT.Theory.FunctorialityTheory
+open SCT SCT.Operations SCT.Fibration.Pointwise SCT.Morphism SCT.Cone SCT.Pullback.Squares
+open scoped SCT SCT.Operations
+variable (theory : FunctorialityTheory) {Γ : Context} {A B : CAT Γ} (F : MAP A B) {x y : MAP One A}
+  (alpha : MorphismFamily x y)
+local notation "S" => theory.toUnivalentTheory.toSegalTheory
+
+def coslicePullbackOfInducedHoms (tests : (P : CAT Γ) → isAn P → (z : MAP P A) →
+    IsEquiv (CosliceInducedHom.map F alpha S z)) :
+    IsPullback (CosliceComparison.square F ((S).segal A) ((S).segal B) alpha) :=
+  theory.coslicePullbackOfFamilyMaps F alpha fun P hP z =>
+    CosliceInducedHom.familyIsEquivOfMap F alpha S z (tests P hP z)
+end SCT.Theory.FunctorialityTheory

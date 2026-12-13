@@ -1,0 +1,63 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS01_AdjointSections.AdjointSectionRecovery
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS06_HomCharacterization.HomNativeEndpointCancellation
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS07_NativeFullFaithfulness.FullyFaithfulComposition.FullyFaithfulEquivalences
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS07_NativeFullFaithfulness.FullyFaithfulComposition.FullyFaithfulComposition
+
+/-! Adjoint sections are natively fully faithful: implication (i) -> (ii) of
+`lem:Left_Adjoint_Section_Fully_Faithful`, in both directions of adjunction.
+Recover the actual composite identification from the invertible unit/counit,
+then cancel the native retraction map between section images.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.AdjointSectionFullFaithfulness
+open SCT SCT.Operations SCT.Morphism SCT.Triangle SCT.Square.Gluing
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction SCT.Isomorphism
+open SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D P : CAT Γ} {f : MAP C D}
+
+/-- Both adjunction directions give the same native retraction map. -/
+private def cancelRetraction (s : MAP D C) (x y : MAP P D)
+    (composite : IsEquiv (f ◦ s))
+    (retraction : IsEquiv (CompositionFunctoriality.map f (s ◦ x) (s ◦ y))) :
+    IsEquiv (CompositionFunctoriality.map s x y) := by
+  have second : IsEquiv (Functoriality.Composite.secondMap s f x y) :=
+    Functoriality.retargetIsEquiv f (s ◦ x) (s ◦ y)
+      ((f ◦ s) ◦ x) ((f ◦ s) ◦ y)
+      ((comp_assoc x s f) ⁻¹) ((comp_assoc y s f) ⁻¹) retraction
+  exact equiv_cancel_left _ _ second
+    (equiv_transport ((Functoriality.Composite.mapComparison s f x y) ⁻¹)
+      (Functoriality.Equivalences.native (f ◦ s) composite x y))
+
+variable (rezk : RezkCondition D)
+  (segalC : IsEquiv (short_edges C)) (segalD : IsEquiv (short_edges D))
+  (arrowSegalC : IsEquiv (short_edges (Ar C))) (arrowSegalD : IsEquiv (short_edges (Ar D)))
+  (squaresC : SquareCondition C) (squaresD : SquareCondition D)
+
+/-- A left adjoint section induces equivalences on the actual native Homs. -/
+def leftNative (given : LeftAdjointSection f) (x y : MAP P D) :
+    IsEquiv (CompositionFunctoriality.map given.sectionFunctor x y) :=
+  cancelRetraction given.sectionFunctor x y
+    (equiv_transport (given.unitIdentification rezk) (id_isEquiv D))
+    (HomComparison.NativeEndpoints.rightMapIsEquiv x (given.sectionFunctor ◦ y)
+      given.adjunction segalD segalC arrowSegalD arrowSegalC squaresD squaresC
+      (HomComparison.NativeEndpoints.unitInverseAt x given.adjunction given.unitInverse))
+
+/-- A right adjoint section induces equivalences on the actual native Homs. -/
+def rightNative (given : RightAdjointSection f) (x y : MAP P D) :
+    IsEquiv (CompositionFunctoriality.map given.sectionFunctor x y) :=
+  cancelRetraction given.sectionFunctor x y
+    (equiv_transport ((given.counitIdentification rezk) ⁻¹) (id_isEquiv D))
+    (HomComparison.NativeEndpoints.leftMapIsEquiv (given.sectionFunctor ◦ x) y
+      given.adjunction segalC segalD arrowSegalC arrowSegalD squaresC squaresD
+      (HomComparison.NativeEndpoints.counitInverseAt y given.adjunction given.counitInverse))
+
+def leftFullyFaithful (given : LeftAdjointSection f) : FullyFaithful.Condition given.sectionFunctor :=
+  fun x y => leftNative rezk segalC segalD arrowSegalC arrowSegalD squaresC squaresD given x y
+
+def rightFullyFaithful (given : RightAdjointSection f) : FullyFaithful.Condition given.sectionFunctor :=
+  fun x y => rightNative rezk segalC segalD arrowSegalC arrowSegalD squaresC squaresD given x y
+
+end SCT.FunctorialityUniversals.AdjointSectionFullFaithfulness

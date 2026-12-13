@@ -1,0 +1,80 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS04_RelativeFamilies.RelativeComposition
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS05_WeakeningPullbacks.WeakeningPullback
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS03_PullbacksOverBase.RelativePullbacks
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS06_FiberwiseEquivalences.CocartesianFiberwiseCriterion
+import SCT.Tactics.IdentificationNormalization
+
+/-! Weaken relative squares with the prescribed compositor at every corner,
+and compare the weakened relative functor to the fiber maps of Chapter 4.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.Fiberwise.RelativeSquareWeakening
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Fibration.CocartesianFunctor SCT.Over SCT.Over.Identifications.OverBase SCT.Contexts
+open SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Specialization SCT.Pullback.Squares SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Tactics.IdentificationNormalization SCT.Cone.Calculation
+variable {Γ Δ : Context} {W : Contexts.Core Γ Δ} (O : FamilyOperations.Finite W)
+  {S : CAT Γ} {X Y Z U : CategoryOverBase S}
+local notation "M" => RelativeFamilies.functor (W := W)
+
+def point {F G : FunctorOverBase X Y} (d : IdentificationOver (A := One) F G) :
+    IdentificationOver (A := One) (M F) (M G) :=
+  RelativeIdentification.Parameter.restrict W.back (RelativeFamilies.family O d)
+
+def composite {a : FunctorOverBase X Y} {b : FunctorOverBase Y Z} {c : FunctorOverBase X Z}
+    (d : IdentificationOver (A := One) (comp_over b a) c) :
+    IdentificationOver (A := One) (comp_over (M b) (M a)) (M c) :=
+  comp_identification_over (point O d) (RelativeFamilies.composition O b a).symm
+
+variable {a : FunctorOverBase X Z} {b : FunctorOverBase Y Z} (s : RelativePullback.Cone a b U)
+
+def cone : RelativePullback.Cone (M a) (M b) (RelativeFamilies.object (W := W) U) where
+  left := M s.left
+  right := M s.right
+  matching := comp_identification_over (RelativeFamilies.composition O b s.right) (composite O s.matching)
+
+def image : ConeTransport.cone W s.underlying ≅ᶜ (cone O s).underlying := by
+  apply cone_retarget_match_identification
+  exact id₂ _
+
+variable {A B : CAT Γ} (r : MAP A S) (q : MAP B S) (v : MAP A B) (h : (id₁ S ◦ r) =₁ (q ◦ v))
+local notation "over" => FiberInput.overBase r q v h
+local notation "wk" => StrongSurjectivity.weakenedTriangle r q v h W
+
+def fiberStructure :
+    IdentificationOver (A := One) (FiberInput.overBase (W.map r) (W.map q) (W.map v) wk) (M over) := by
+  refine ⟨id₂ _, compatible_to_over ?_⟩
+  let c := comp_unitL r ∙ h ⁻¹
+  have inv : (h ∙ (comp_unitL r) ⁻¹) =₂ c ⁻¹ := by
+    dsimp only [c]
+    normalize_ident_whiskering
+  have eq := O.scalarInstances.inverse c ∙ (W.cell inv)
+  change ((W.point c ∙ (W.comp q v) ⁻¹) ∙ (W.map q ◁ id₂ (W.map v))) =₂
+    (comp_unitL (W.map r) ∙ (StrongSurjectivity.weakenedTriangle r q v h W) ⁻¹)
+  dsimp only [StrongSurjectivity.weakenedTriangle]
+  calc
+    _ =₂ W.point c ∙ (W.comp q v) ⁻¹ := by normalize_ident_whiskering
+    _ =₂ (comp_unitL (W.map r) ∙ (W.comp q v ∙ ((W.point c) ⁻¹ ∙ comp_unitL (W.map r))) ⁻¹) := by
+      normalize_ident_whiskering
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (inv₂ ◁ comp₂_cong (id₂ _) (comp₂_cong (eq ⁻¹) (id₂ _)))
+/-- The structural triangle in the form used by the directed functor criteria. -/
+def triangleOf {V B : CategoryOverBase S} (j : FunctorOverBase V B) :
+    (id₁ S ◦ V.map) =₁ (B.map ◦ j.functor) :=
+  j.cell ⁻¹ ∙ comp_unitL _
+
+def original {V B : CategoryOverBase S} (j : FunctorOverBase V B) :
+    IdentificationOver (A := One) (FiberInput.overBase V.map B.map j.functor (triangleOf j)) j := by
+  refine ⟨id₂ _, compatible_to_over ?_⟩
+  change (j.cell ∙ (B.map ◁ id₂ j.functor)) =₂ (comp_unitL _ ∙ (j.cell ⁻¹ ∙ comp_unitL _) ⁻¹)
+  normalize_ident_whiskering
+
+def fiberComparison {V B : CategoryOverBase S} (j : FunctorOverBase V B) :
+    IdentificationOver (A := One)
+      (FiberInput.overBase (W.map V.map) (W.map B.map) (W.map j.functor)
+        (StrongSurjectivity.weakenedTriangle V.map B.map j.functor (triangleOf j) W)) (M j) :=
+  comp_identification_over (point O (original j)) (fiberStructure O V.map B.map j.functor (triangleOf j))
+end SCT.Fibration.Fiberwise.RelativeSquareWeakening

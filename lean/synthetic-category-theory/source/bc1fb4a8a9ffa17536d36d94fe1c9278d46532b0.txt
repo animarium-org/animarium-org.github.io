@@ -1,0 +1,110 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS01_Isomorphisms.Isomorphisms
+
+/-! `con:Identity_Isomorphism_Functor`: lift two literal constant triangles
+through the two defining pullbacks of Iso(C). Both complete cone images are
+retained, including their matching cells. No Segal hypothesis is needed.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism
+open SCT SCT.Operations SCT.Cone SCT.Pullback SCT.Morphism SCT.Triangle
+open SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Product.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+namespace ConstantDiagrams
+variable {A B C : CAT Γ}
+
+def restrictionEvaluation (f : MAP A B) :
+    funUncurry (funPre f ◦ constantArrow B C) =₁ funUncurry (constantArrow A C) := by
+  calc
+    _ =₁ funUncurry (constantArrow B C) ◦ productMap (id₁ C) f := by
+      exact funPre_uncurry f _
+    _ =₁ pr₁ ◦ productMap (id₁ C) f := by exact constantArrow_image B C ▷ _
+    _ =₁ id₁ C ◦ pr₁ := by exact pair_β₁ _ _
+    _ =₁ pr₁ := by exact comp_unitL _
+    _ =₁ _ := by exact (constantArrow_image A C) ⁻¹
+
+def restriction (f : MAP A B) :
+    (funPre f ◦ constantArrow B C) =₁ constantArrow A C :=
+  reflect funEval (funUniversal A C) _ _ (restrictionEvaluation f)
+
+def restrictionImage (f : MAP A B) :
+    SCT.FunctorCategory.Evaluation.evaluate_cong funEval (restriction (C := C) f)
+      =₂ restrictionEvaluation f :=
+  reflect_cong_β funEval (funUniversal A C) _ _ (restrictionEvaluation f)
+end ConstantDiagrams
+
+namespace Identity
+variable (C : CAT Γ)
+
+def triangle : MAP C (Triangles C) := constantArrow SCT.Triangle.Walking.«[2]» C
+
+def common : Cone (edge₀ (C := C)) edge₂ C where
+  left := triangle C
+  right := triangle C
+  «match» := (ConstantDiagrams.restriction SCT.Triangle.Walking.d₂) ⁻¹ ∙
+    ConstantDiagrams.restriction SCT.Triangle.Walking.d₀
+
+def paired : MAP C (PairedTriangles C) := pullback_factor (common C)
+
+def pairedImage : ConeIdentification₁ (cone_restrict (paired C) (pullback_cone edge₀ edge₂))
+    (common C) := pullback_factor_β _
+
+def longEdge (leg : MAP (PairedTriangles C) (Triangles C))
+    (image : (leg ◦ paired C) =₁ triangle C) :
+    ((edge₁ ◦ leg) ◦ paired C) =₁ identityArrow := by
+  calc
+    _ =₁ edge₁ ◦ (leg ◦ paired C) := by exact comp_assoc _ _ _
+    _ =₁ edge₁ ◦ triangle C := by exact edge₁ ◁ image
+    _ =₁ _ := by exact ConstantDiagrams.restriction SCT.Triangle.Walking.d₁
+
+def identityPair : (identityEdges C ◦ pair (id₁ C) (id₁ C)) =₁
+    pair (identityArrow (C := C)) identityArrow := by
+  refine ?_ ∙ pair_pre _ _ _
+  apply pair_eq
+  · calc
+      _ =₁ identityArrow ◦ (pr₂ ◦ pair (id₁ C) (id₁ C)) := by exact comp_assoc _ _ _
+      _ =₁ identityArrow ◦ id₁ C := by exact identityArrow ◁ pair_β₂ _ _
+      _ =₁ _ := by exact comp_unitR _
+  · calc
+      _ =₁ identityArrow ◦ (pr₁ ◦ pair (id₁ C) (id₁ C)) := by exact comp_assoc _ _ _
+      _ =₁ identityArrow ◦ id₁ C := by exact identityArrow ◁ pair_β₁ _ _
+      _ =₁ _ := by exact comp_unitR _
+
+def cone : Cone (longEdges C) (identityEdges C) C where
+  left := paired C
+  right := pair (id₁ C) (id₁ C)
+  «match» := by
+    calc
+      _ =₁ pair ((edge₁ ◦ pullback₁) ◦ paired C) ((edge₁ ◦ pullback₂) ◦ paired C) := by
+        exact pair_pre _ _ _
+      _ =₁ pair identityArrow identityArrow := by
+        exact pair_eq (longEdge C _ (pairedImage C).left) (longEdge C _ (pairedImage C).right)
+      _ =₁ _ := by exact (identityPair C) ⁻¹
+end Identity
+
+def identityIso (C : CAT Γ) : MAP C (Iso C) := pullback_factor (Identity.cone C)
+
+def identityIsoImage (C : CAT Γ) :
+    ConeIdentification₁ (cone_restrict (identityIso C) (pullback_cone _ _)) (Identity.cone C) :=
+  pullback_factor_β _
+
+def identityIsoArrow (C : CAT Γ) : (projection ◦ identityIso C) =₁ identityArrow := by
+  calc
+    _ =₁ edge₀ ◦ ((pullback₁ ◦ triangles) ◦ identityIso C) := by exact comp_assoc _ _ _
+    _ =₁ edge₀ ◦ (pullback₁ ◦ (triangles ◦ identityIso C)) := by
+      exact edge₀ ◁ comp_assoc _ _ _
+    _ =₁ edge₀ ◦ (pullback₁ ◦ Identity.paired C) := by
+      exact edge₀ ◁ (pullback₁ ◁ (identityIsoImage C).left)
+    _ =₁ edge₀ ◦ Identity.triangle C := by exact edge₀ ◁ (Identity.pairedImage C).left
+    _ =₁ _ := by exact ConstantDiagrams.restriction SCT.Triangle.Walking.d₀
+
+/-- The explicit Rezk hypothesis concerns the constructed constant-triangle lift. -/
+def RezkCondition (C : CAT Γ) : Type := IsEquiv (identityIso C)
+end SCT.Isomorphism
+

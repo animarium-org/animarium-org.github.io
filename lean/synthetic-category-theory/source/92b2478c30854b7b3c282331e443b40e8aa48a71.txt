@@ -1,0 +1,131 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.PostcompositionComposition
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS03_InsertingPoints.PointEvaluationAction.Identity
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Squares
+
+/-! The selected endpoint squares respect identification, composition and
+identity. These full square laws are needed for coherent retracts.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+set_option maxHeartbeats 20000
+noncomputable section
+namespace SCT.Fibration.EndpointSquares
+open SCT SCT.Operations SCT.Morphism SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.Currying
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.FunctorCoherence SCT.Ident.Square SCT.Over.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I A B C : CAT Γ} (a : MAP One I)
+
+def square (f : MAP A B) : Square (evAt (C := A) a) (evAt (C := B) a) :=
+  ⟨funPost f, f, Family.Postcomposition.evaluation a f⟩
+
+def comparison {f g : MAP A B} (δ : f =₁ g) : SquareEquality (square a f) (square a g) where
+  source_identification := funPost_cong δ
+  target_identification := δ
+  compatibility := by
+    let i := insert (P := Fun I A) a
+    let e := funEval (C := I) (D := A)
+    have first := unconst_sides₂ (AtPoint.uncurry_square (a := a) (funPost_cong (C := I) δ))
+    have second := pre_square₂ i (unconst_sides₂ (funPost_eq_evaluation (C := I) δ))
+    have third := Single.preWhisker_comp δ e i
+    exact (replace_sides₂ (comp₂_assoc _ _ _) (comp₂_assoc _ _ _)
+      (paste_square₂ first (paste_square₂ second third))) ⁻¹
+
+def composition (f : MAP A B) (g : MAP B C) :
+    SquareEquality (comp_square (square a g) (square a f)) (square a (g ◦ f)) where
+  source_identification := funPost_comp f g
+  target_identification := id₂ (g ◦ f)
+  compatibility := by
+    let u := funPost (C := I) f
+    let v := funPost (C := I) g
+    let t := comp_assoc (evAt (C := A) a) f g
+    let s := comp_assoc u v (evAt (C := C) a)
+    let p := g ◁ Family.Postcomposition.evaluation a f
+    let b := comp_assoc u (evAt (C := B) a) g
+    let q := Family.Postcomposition.evaluation a g ▷ u
+    let R := p ∙ (b ∙ q)
+    let E := Family.Postcomposition.evaluation a (g ◦ f)
+    let k := evAt (C := C) a ◁ funPost_comp (A := I) f g
+    have normalization : (comp_square (square a g) (square a f)).cell =₂ (E ∙ k) := by
+      calc
+        _ =₂ t ⁻¹ ∙ (p ∙ ((b ∙ q) ∙ s ⁻¹)) := by
+          exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹))
+        _ =₂ t ⁻¹ ∙ (R ∙ s ⁻¹) := by
+          exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+        _ =₂ t ⁻¹ ∙ ((t ∙ ((E ∙ k) ∙ s)) ∙ s ⁻¹) := by
+          exact comp₂_cong (id₂ _) (comp₂_cong ((PostcompositionComposition.evaluation a f g) ⁻¹) (id₂ _))
+        _ =₂ t ⁻¹ ∙ (t ∙ (E ∙ k)) := by
+          exact comp₂_cong (id₂ (t ⁻¹)) (comp_inv_right (t ∙ (E ∙ k)) s ∙
+            comp₂_cong ((comp₂_assoc t (E ∙ k) s) ⁻¹) (id₂ (s ⁻¹)))
+        _ =₂ _ := by exact inv_comp_left _ _
+    exact normalization ∙ (Single.comp₂_unitL _ ∙
+      comp₂_cong (preWhisker_id₂ (g ◦ f) (evAt a)) (id₂ _))
+
+private def identityImage (A : CAT Γ) :
+    (evaluate_id (funEval (C := I) (D := A)) ∙
+      evaluate_eq funEval (funPost_id I A)) =₂
+    (comp_unitL (funEval (C := I) (D := A)) ∙ funPost_β (C := I) (id₁ A)) :=
+  comp_inv_left _ _ ∙ comp₂_cong (id₂ _)
+    (reflect_β funEval (funUniversal I A) _ _ _)
+
+def identity (A : CAT Γ) : SquareEquality (square a (id₁ A)) (id_square (evAt (C := A) a)) where
+  source_identification := funPost_id I A
+  target_identification := id₂ (id₁ A)
+  compatibility := by
+    let e := funEval (C := I) (D := A)
+    let i := insert (P := Fun I A) a
+    let α := funPost_id I A
+    let mu := AtPoint.uncurry_image (a := a) (funPost (C := I) (id₁ A))
+    let nu := AtPoint.uncurry_image (a := a) (id₁ (Fun I A))
+    let k := evAt (C := A) a ◁ α
+    have unitImage : (comp_unitR (evAt (C := A) a) ∙ k) =₂
+        (comp_unitL (evAt (C := A) a) ∙ Family.Postcomposition.evaluation a (id₁ A)) := by
+      calc
+        _ =₂ ((evaluate_id e ▷ i) ∙ nu) ∙ k := by
+          exact comp₂_cong ((SCT.PointEvaluation.Identity.PointEvaluationIdentity.identity_normalization (a := a)) ⁻¹) (id₂ _)
+        _ =₂ (evaluate_id e ▷ i) ∙ (nu ∙ k) := by exact comp₂_assoc _ _ _
+        _ =₂ (evaluate_id e ▷ i) ∙ ((evaluate_eq funEval α ▷ i) ∙ mu) := by
+          exact comp₂_cong (id₂ _) (unconst_sides₂ (AtPoint.uncurry_square (a := a) α))
+        _ =₂ ((evaluate_id e ∙ evaluate_eq funEval α) ▷ i) ∙ mu := by
+          exact comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+        _ =₂ ((comp_unitL e ∙ funPost_β (C := I) (id₁ A)) ▷ i) ∙ mu := by
+          exact comp₂_cong (preWhisker i ◁ identityImage A) (id₂ _)
+        _ =₂ (comp_unitL e ▷ i) ∙ ((funPost_β (C := I) (id₁ A) ▷ i) ∙ mu) := by
+          exact comp₂_assoc _ _ _ ∙ comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _)
+        _ =₂ (comp_unitL (evAt (C := A) a) ∙ comp_assoc i e (id₁ A)) ∙
+            ((funPost_β (C := I) (id₁ A) ▷ i) ∙ mu) := by
+          exact comp₂_cong ((left_unitor_comp i e) ⁻¹) (id₂ _)
+        _ =₂ _ := by exact comp₂_assoc _ _ _
+    calc
+      _ =₂ Family.Postcomposition.evaluation a (id₁ A) := by
+        exact Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)
+      _ =₂ (comp_unitL (evAt (C := A) a)) ⁻¹ ∙
+          (comp_unitL (evAt (C := A) a) ∙ Family.Postcomposition.evaluation a (id₁ A)) := by
+        exact (inv_comp_left _ _) ⁻¹
+      _ =₂ (comp_unitL (evAt (C := A) a)) ⁻¹ ∙ (comp_unitR (evAt (C := A) a) ∙ k) := by
+        exact comp₂_cong (id₂ _) (unitImage ⁻¹)
+      _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+def retraction (r : MAP B A) (i : MAP A B) (law : (r ◦ i) =₁ id₁ A) :
+    SquareEquality (comp_square (square a r) (square a i)) (id_square (evAt (C := A) a)) :=
+  square_equality_trans (composition a i r)
+    (square_equality_trans (comparison a law) (identity a A))
+
+def retractionTarget (r : MAP B A) (i : MAP A B) (law : (r ◦ i) =₁ id₁ A) :
+    (retraction a r i law).target_identification =₂ law :=
+  Single.comp₂_unitR law ∙ comp₂_cong (Single.comp₂_unitL law) (id₂ _)
+
+def naturality {A' B' : CAT Γ} {f : MAP A B} {g : MAP A' B'} (S : Square f g) :
+    SquareEquality (comp_square (square a S.target_map) (square a f))
+      (comp_square (square a g) (square a S.source_map)) :=
+  square_equality_trans (composition a f S.target_map)
+    (square_equality_trans (comparison a (S.cell ⁻¹))
+      (square_equality_sym (composition a S.source_map g)))
+
+def naturalityTarget {A' B' : CAT Γ} {f : MAP A B} {g : MAP A' B'} (S : Square f g) :
+    (naturality a S).target_identification =₂ S.cell ⁻¹ :=
+  Single.comp₂_unitR (S.cell ⁻¹) ∙ comp₂_cong
+    (Single.comp₂_unitL (S.cell ⁻¹) ∙ comp₂_cong (inverse_identity (g ◦ S.source_map)) (id₂ _)) (id₂ _)
+
+end SCT.Fibration.EndpointSquares

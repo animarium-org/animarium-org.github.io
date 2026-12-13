@@ -1,0 +1,96 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS04_PairingAndParameters.PairedShapes.DiagramPairingShapes
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS04_TrianglePresentations.RepresentedTriangles
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS04_TrianglePresentations.UncurriedTriangleFrames
+
+/-! Pair full triangle presentations. The three edges are encoded paired
+diagrams, and their endpoint equations are obtained from the two original
+edge-point calculations. Native corner matching is retained by representation.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle.Segal.Pairing
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Triangle.Walking SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.Product.UniversalProperty.Calculus SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.PointEvaluation SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P C D I : CAT Γ}
+
+private def edgePresentation (leftDiagram : MAP (P ×ₛ I) C) (rightDiagram : MAP (P ×ₛ I) D)
+    (edge : MAP «[1]» I) {a b : MAP One I}
+    (source : edge ◦ zero =₁ a) (target : edge ◦ one =₁ b)
+    {x y : MAP P C} {u v : MAP P D}
+    (first : leftDiagram ◦ insert a =₁ x) (last : leftDiagram ◦ insert b =₁ y)
+    (first' : rightDiagram ◦ insert a =₁ u) (last' : rightDiagram ◦ insert b =₁ v)
+    {left : DiagramFamily x y} {right : DiagramFamily u v}
+    (leftComparison : DiagramFamilyIdentification One
+      (Represented.Edge.diagram leftDiagram edge source target first last) left)
+    (rightComparison : DiagramFamilyIdentification One
+      (Represented.Edge.diagram rightDiagram edge source target first' last') right) :
+    Presentation (encode (DiagramPairing.family left right))
+      (Represented.Edge.diagram (pair leftDiagram rightDiagram) edge source target
+        (DiagramPairing.pointFrame leftDiagram rightDiagram a first first')
+        (DiagramPairing.pointFrame leftDiagram rightDiagram b last last')) := by
+  let change := DiagramPairing.edgeChange leftDiagram rightDiagram edge
+    leftComparison.identification rightComparison.identification
+  have sourceLeft : Representations.edgeDiagramFrame leftDiagram edge zero source first =₂
+      left.source_frame ∙ (leftComparison.identification ▷ insert zero) :=
+    (const_over_terminal _ ∙ (leftComparison.source_compatible ∙ comp₂_cong ((const_over_terminal _) ⁻¹) (id₂ _))) ⁻¹
+  have sourceRight : Representations.edgeDiagramFrame rightDiagram edge zero source first' =₂
+      right.source_frame ∙ (rightComparison.identification ▷ insert zero) :=
+    (const_over_terminal _ ∙ (rightComparison.source_compatible ∙ comp₂_cong ((const_over_terminal _) ⁻¹) (id₂ _))) ⁻¹
+  have targetLeft : Representations.edgeDiagramFrame leftDiagram edge one target last =₂
+      left.target_frame ∙ (leftComparison.identification ▷ insert one) :=
+    (const_over_terminal _ ∙ (leftComparison.target_compatible ∙ comp₂_cong ((const_over_terminal _) ⁻¹) (id₂ _))) ⁻¹
+  have targetRight : Representations.edgeDiagramFrame rightDiagram edge one target last' =₂
+      right.target_frame ∙ (rightComparison.identification ▷ insert one) :=
+    (const_over_terminal _ ∙ (rightComparison.target_compatible ∙ comp₂_cong ((const_over_terminal _) ⁻¹) (id₂ _))) ⁻¹
+  have firstImage := DiagramPairing.edgePoint leftDiagram rightDiagram edge zero source
+    leftComparison.identification rightComparison.identification first first'
+    left.source_frame right.source_frame sourceLeft sourceRight
+  have lastImage := DiagramPairing.edgePoint leftDiagram rightDiagram edge one target
+    leftComparison.identification rightComparison.identification last last'
+    left.target_frame right.target_frame targetLeft targetRight
+  apply (encodedPresentation (DiagramPairing.family left right)).changeDiagram (change ⁻¹)
+  · calc
+      _ =₂ ((DiagramPairing.family left right).source_frame ∙ (change ▷ insert zero)) ∙
+          (change ⁻¹ ▷ insert zero) := by exact comp₂_cong firstImage (id₂ _)
+      _ =₂ ((DiagramPairing.family left right).source_frame ∙ (change ▷ insert zero)) ∙
+          (change ▷ insert zero) ⁻¹ := by exact comp₂_cong (id₂ _) (preWhisker_inverse _ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  · calc
+      _ =₂ ((DiagramPairing.family left right).target_frame ∙ (change ▷ insert one)) ∙
+          (change ⁻¹ ▷ insert one) := by exact comp₂_cong lastImage (id₂ _)
+      _ =₂ ((DiagramPairing.family left right).target_frame ∙ (change ▷ insert one)) ∙
+          (change ▷ insert one) ⁻¹ := by exact comp₂_cong (id₂ _) (preWhisker_inverse _ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+
+/-- The three paired edges form a full triangle without a Segal hypothesis. -/
+def presentation {x y z : MAP P C} {u v w : MAP P D}
+    {first : MorphismFamily x y} {second : MorphismFamily y z} {result : MorphismFamily x z}
+    {first' : MorphismFamily u v} {second' : MorphismFamily v w} {result' : MorphismFamily u w}
+    (left : TrianglePresentation first second result)
+    (right : TrianglePresentation first' second' result') :
+    TrianglePresentation
+      (encode (DiagramPairing.family (decode first) (decode first')))
+      (encode (DiagramPairing.family (decode second) (decode second')))
+      (encode (DiagramPairing.family (decode result) (decode result'))) := by
+  let leftDiagram := funUncurry left.edges.diagram
+  let rightDiagram := funUncurry right.edges.diagram
+  let source := DiagramPairing.pointFrame leftDiagram rightDiagram vertex₀
+    (Uncurrying.sourceFrame left.edges) (Uncurrying.sourceFrame right.edges)
+  let middle := DiagramPairing.pointFrame leftDiagram rightDiagram vertex₁
+    (Uncurrying.middleFrame left.edges) (Uncurrying.middleFrame right.edges)
+  let target := DiagramPairing.pointFrame leftDiagram rightDiagram vertex₂
+    (Uncurrying.targetFrame left.edges) (Uncurrying.targetFrame right.edges)
+  apply Represented.presentation (funCurry (pair leftDiagram rightDiagram))
+    (pair leftDiagram rightDiagram) (funCurry_β _) source middle target
+  · exact edgePresentation leftDiagram rightDiagram d₂ d₂_zero d₂_one _ _ _ _
+      (Uncurrying.firstComparison left.edges) (Uncurrying.firstComparison right.edges)
+  · exact edgePresentation leftDiagram rightDiagram d₀ d₀_zero d₀_one _ _ _ _
+      (Uncurrying.secondComparison left.edges) (Uncurrying.secondComparison right.edges)
+  · exact edgePresentation leftDiagram rightDiagram d₁ d₁_zero d₁_one _ _ _ _
+      (Uncurrying.longComparison left.edges) (Uncurrying.longComparison right.edges)
+
+end SCT.Triangle.Segal.Pairing

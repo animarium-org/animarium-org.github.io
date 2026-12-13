@@ -1,0 +1,122 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS05_RelativeFunctorCategories.RelativeFunctors
+
+/-! Relative functors classified by total maps. The test pullback uses the
+same vertex as relative evaluation, with its legs interchanged. Changing the
+structural frame is explicit, and both computation laws remain relative.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeFunctor.Families
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} (C D E : CategoryOverBase S)
+
+/-- This is the pullback of C over the test category, with the vertex already
+used in relative evaluation. -/
+def sourcePullback : BaseChange.Presentation E.map C :=
+  ⟨(BaseChange.canonical C.map E).category,
+    SCT.Cone.Transport.cone_swap (BaseChange.canonical C.map E).cone,
+    SCT.Cone.Universality.SwappedCone.isPullback
+      (e := (BaseChange.canonical C.map E).universal)⟩
+
+def toTest (a : FunctorOverBase (source C E) D) :
+    FunctorOverMap E.map (sourcePullback C E).over D :=
+  ⟨a.functor, (BaseChange.canonical C.map E).cone.match ⁻¹ ∙ a.cell⟩
+
+def fromTest (a : FunctorOverMap E.map (sourcePullback C E).over D) :
+    FunctorOverBase (source C E) D :=
+  ⟨a.functor, (BaseChange.canonical C.map E).cone.match ∙ a.cell⟩
+
+def toTestComparison {a b : FunctorOverBase (source C E) D}
+    (given : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (toTest C D E a) (toTest C D E b) :=
+  ⟨given.identification, compatible_to_over
+    (comp₂_cong (id₂ _) (over_to_compatible given.over) ∙ comp₂_assoc _ _ _)⟩
+
+def fromTestComparison {a b : FunctorOverMap E.map (sourcePullback C E).over D}
+    (given : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (fromTest C D E a) (fromTest C D E b) :=
+  ⟨given.identification, compatible_to_over
+    (comp₂_cong (id₂ _) (over_to_compatible given.over) ∙ comp₂_assoc _ _ _)⟩
+
+def fromTo (a : FunctorOverBase (source C E) D) :
+    IdentificationOver (A := One) (fromTest C D E (toTest C D E a)) a :=
+  ⟨id₂ a.functor, compatible_to_over
+    ((comp_inv_left _ _) ⁻¹ ∙ Single.comp₂_unitR _ ∙
+      comp₂_cong (id₂ _) (postWhisker_id₂ _ _))⟩
+
+def toFrom (a : FunctorOverMap E.map (sourcePullback C E).over D) :
+    IdentificationOver (A := One) (toTest C D E (fromTest C D E a)) a :=
+  ⟨id₂ a.functor, compatible_to_over
+    ((inv_comp_left _ _) ⁻¹ ∙ Single.comp₂_unitR _ ∙
+      comp₂_cong (id₂ _) (postWhisker_id₂ _ _))⟩
+
+variable (H : Presentation C D)
+
+def uncurry (a : FunctorOverBase E H.product) :
+    FunctorOverBase (sourcePullback C E).over (BaseChange.object E.map D) :=
+  BaseChange.lift (BaseChange.canonical E.map D)
+    (toTest C D E (RelativeFunctor.uncurry C D H a))
+
+def curry (a : FunctorOverBase (sourcePullback C E).over (BaseChange.object E.map D)) :
+    FunctorOverBase E H.product :=
+  RelativeFunctor.curry C D H (fromTest C D E
+    (comp_over_map E.map (BaseChange.canonical E.map D).projection a))
+
+def beta (a : FunctorOverBase (sourcePullback C E).over (BaseChange.object E.map D)) :
+    IdentificationOver (A := One) (uncurry C D E H (curry C D E H a)) a := by
+  let projected := comp_over_map E.map (BaseChange.canonical E.map D).projection a
+  calc
+    IdentificationOver (A := One) _
+        (BaseChange.lift (BaseChange.canonical E.map D) (toTest C D E (fromTest C D E projected))) :=
+      BaseChange.liftComparison _ (toTestComparison C D E (RelativeFunctor.beta C D H _))
+    IdentificationOver (A := One) _ (BaseChange.lift (BaseChange.canonical E.map D) projected) :=
+      BaseChange.liftComparison _ (toFrom C D E projected)
+    IdentificationOver (A := One) _ _ := BaseChange.liftProjection _ a
+
+def eta (a : FunctorOverBase E H.product) :
+    IdentificationOver (A := One) (curry C D E H (uncurry C D E H a)) a := by
+  let original := RelativeFunctor.uncurry C D H a
+  have image : IdentificationOver (A := One)
+      (fromTest C D E (comp_over_map E.map (BaseChange.canonical E.map D).projection
+        (uncurry C D E H a))) original :=
+    comp_identification_over (fromTo C D E original)
+      (fromTestComparison C D E (BaseChange.projectionLift _ _))
+  exact comp_identification_over (RelativeFunctor.eta C D H a)
+    (DependentProduct.curryComparison H
+      (BaseChange.liftComparison (BaseChange.canonical C.map D) image))
+
+def curryComparison
+    {a b : FunctorOverBase (sourcePullback C E).over (BaseChange.object E.map D)}
+    (given : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (curry C D E H a) (curry C D E H b) :=
+  DependentProduct.curryComparison H (BaseChange.liftComparison (BaseChange.canonical C.map D)
+    (fromTestComparison C D E
+      (ChangeOfBase.postAlong E.map (BaseChange.canonical E.map D).projection given)))
+
+/-- A functor between the two pullbacks determines a total map into the
+relative functor category with its specified structural map and evaluation. -/
+def classify (a : FunctorOverBase (sourcePullback C E).over (BaseChange.object E.map D)) :
+    (h : FunctorOverBase E H.product) ×
+      IdentificationOver (A := One) (uncurry C D E H h) a :=
+  ⟨curry C D E H a, beta C D E H a⟩
+
+def unique {a b : FunctorOverBase E H.product}
+    (given : IdentificationOver (A := One) (uncurry C D E H a) (uncurry C D E H b)) :
+    IdentificationOver (A := One) a b :=
+  comp_identification_over (eta C D E H b)
+    (comp_identification_over (curryComparison C D E H given) (eta C D E H a).symm)
+
+variable {X : CAT Γ}
+
+/-- For an arbitrary total map, its base coordinate is its literal composite
+with the structural map of the relative functor category. -/
+def totalFamily (h : MAP X H.product.category) :
+    FunctorOverBase (sourcePullback C ⟨X, H.product.map ◦ h⟩).over
+      (BaseChange.object (H.product.map ◦ h) D) :=
+  uncurry C D ⟨X, H.product.map ◦ h⟩ H ⟨h, id₂ _⟩
+
+end SCT.RelativeFunctor.Families
+

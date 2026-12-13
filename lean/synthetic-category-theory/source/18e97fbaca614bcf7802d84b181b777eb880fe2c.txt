@@ -1,0 +1,286 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS07_InternalComposition.Evaluation
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductRestriction.ProductRestriction
+
+/-! # Precomposition and change of parameter
+
+The identification `(f^* ∘ k)^u = k^u ∘ (id × f)` is compatible with restricting the
+parameter along `h : P → Q`. The proof first treats the rectangle of products formed by
+`id × f` and changes of parameter, then any evaluation functor with such an
+identification, and finally precomposition on mapping animae.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.PrecompositionRestriction
+open SCT SCT.Operations SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.Triangle SCT.Ident.Triangle.Coherence
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence
+open SCT.Product.ProductRestriction
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q R A B E : CAT Γ}
+
+namespace ParameterRectangle
+variable (f : MAP A B) (h : MAP P Q) (k : MAP Q R)
+
+/-- Move a change of parameter across `id × f`. -/
+def crossing : ((productMap k (id₁ B) ◦ product_restriction (P := Q) f) ◦
+    productMap h (id₁ A)) =₁
+    ((productMap k (id₁ B) ◦ productMap h (id₁ B)) ◦ product_restriction (P := P) f) :=
+  (comp_assoc (product_restriction f) (productMap h (id₁ B)) (productMap k (id₁ B))) ⁻¹ ∙
+    ((productMap k (id₁ B) ◁ productMap_separate h f) ∙
+      comp_assoc (productMap h (id₁ A)) (product_restriction f) (productMap k (id₁ B)))
+
+/-- The product separation law, expressed as a commuting restriction diagram. -/
+def compatibility :
+    (productMap_separate (k ◦ h) f ∙
+      ((product_restriction (P := R) f ◁ productMap_first_comp (C := A) k h) ∙
+        comp_assoc (productMap h (id₁ A)) (productMap k (id₁ A)) (product_restriction f))) =₂
+    ((productMap_first_comp (C := B) k h ▷ product_restriction (P := P) f) ∙
+      (crossing f h k ∙ (productMap_separate k f ▷ productMap h (id₁ A)))) := by
+  let inputAssoc := comp_assoc (productMap h (id₁ A)) (productMap k (id₁ A))
+    (product_restriction (P := R) f)
+  let middleAssoc := comp_assoc (productMap h (id₁ A)) (product_restriction (P := Q) f)
+    (productMap k (id₁ B))
+  let outputAssoc := comp_assoc (product_restriction (P := P) f) (productMap h (id₁ B))
+    (productMap k (id₁ B))
+  let outer := productMap_separate k f ▷ productMap h (id₁ A)
+  let inner := productMap k (id₁ B) ◁ productMap_separate h f
+  let backward := (productMap_separate k f) ⁻¹ ▷ productMap h (id₁ A)
+  let inward := productMap k (id₁ B) ◁ (productMap_separate h f) ⁻¹
+  have reverseOuter : backward ⁻¹ =₂ outer :=
+    inverse_inverse outer ∙ (inv₂ ◁ preWhisker_inverse (productMap_separate k f) _)
+  have reverseInner : inward ⁻¹ =₂ inner :=
+    inverse_inverse inner ∙ (inv₂ ◁ postWhisker_inverse _ (productMap_separate h f))
+  have reverseTail : (backward ∙ (middleAssoc ⁻¹ ∙ (inward ∙ outputAssoc))) ⁻¹ =₂
+      (crossing f h k ∙ outer) := by
+    calc
+      _ =₂ (((inward ∙ outputAssoc) ⁻¹ ∙ (middleAssoc ⁻¹) ⁻¹) ∙ backward ⁻¹) := by
+        exact comp₂_cong (inverse_composite _ _) (id₂ _) ∙ inverse_composite _ _
+      _ =₂ (((outputAssoc ⁻¹ ∙ inner) ∙ middleAssoc) ∙ outer) := by
+        exact comp₂_cong (comp₂_cong
+          (comp₂_cong (id₂ _) reverseInner ∙ inverse_composite _ _)
+          (inverse_inverse middleAssoc)) reverseOuter
+      _ =₂ _ := by exact comp₂_cong (comp₂_assoc _ _ _) (id₂ _)
+  have removeInput : ((ParameterSeparationComposition.inverse_chain (h := h) (k := k) (f := f)) ⁻¹ ∙ inputAssoc) =₂
+      (crossing f h k ∙ outer) := by
+    calc
+      _ =₂ ((backward ∙ (middleAssoc ⁻¹ ∙ (inward ∙ outputAssoc))) ⁻¹ ∙ inputAssoc ⁻¹) ∙ inputAssoc := by
+        exact comp₂_cong (inverse_composite _ _) (id₂ _)
+      _ =₂ _ := by exact reverseTail ∙ inv_comp_right _ _
+  calc
+    _ =₂ ((productMap_separate (k ◦ h) f ∙
+        (product_restriction (P := R) f ◁ productMap_first_comp (C := A) k h)) ∙ inputAssoc) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((productMap_first_comp (C := B) k h ▷ product_restriction (P := P) f) ∙
+        (ParameterSeparationComposition.inverse_chain (h := h) (k := k) (f := f)) ⁻¹) ∙ inputAssoc := by
+      exact comp₂_cong (ParameterSeparationComposition.compatibility (h := h) (k := k) (f := f)) (id₂ _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) removeInput ∙ comp₂_assoc _ _ _
+
+/-- The rectangle stays commutative after applying an evaluation functor. -/
+def evaluated (e : MAP (R ×ₛ B) E) :=
+  post_changed_restriction e (product_restriction (P := R) f)
+    (productMap k (id₁ A)) (productMap h (id₁ A)) (productMap (k ◦ h) (id₁ A))
+    (productMap_first_comp (C := A) k h) (productMap_separate k f)
+    (crossing f h k) (productMap_separate (k ◦ h) f)
+    (productMap_first_comp (C := B) k h ▷ product_restriction (P := P) f)
+    (compatibility f h k)
+end ParameterRectangle
+
+namespace EvaluationTriangle
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationSubstitution
+open SCT.Ident.FunctorCoherence
+variable {F G I : CAT Γ} (e : MAP (F ×ₛ I) E) (H : MAP G F)
+  (V : MAP (G ×ₛ I) E) (beta : evaluate e H =₁ V)
+
+/-- Restrict an evaluation identification along `k`. -/
+def restrict (k : MAP Q G) : evaluate e (H ◦ k) =₁ evaluate V k :=
+  (beta ▷ productMap k (id₁ I)) ∙ evaluate_restrict e H k
+
+/-- Restricting along `k ∘ h` is restricting along `k` and then along `h`. -/
+def substitution (k : MAP Q G) (h : MAP P Q) :
+    (restrict e H V beta (k ◦ h) ∙ evaluate_eq e (comp_assoc h k H)) =₂
+    (((V ◁ productMap_first_comp (C := I) k h) ∙
+      comp_assoc (productMap h (id₁ I)) (productMap k (id₁ I)) V) ∙
+      ((restrict e H V beta k ▷ productMap h (id₁ I)) ∙ evaluate_restrict e (H ◦ k) h)) := by
+  let outer := productMap k (id₁ I)
+  let inner := productMap h (id₁ I)
+  let compositor := productMap_first_comp (C := I) k h
+  let tail := (evaluate_restrict e H k ▷ inner) ∙ evaluate_restrict e (H ◦ k) h
+  have frame : ((beta ▷ productMap (k ◦ h) (id₁ I)) ∙
+      ((evaluate e H ◁ compositor) ∙ comp_assoc inner outer (evaluate e H))) =₂
+      (((V ◁ compositor) ∙ comp_assoc inner outer V) ∙ ((beta ▷ outer) ▷ inner)) := by
+    calc
+      _ =₂ (((beta ▷ productMap (k ◦ h) (id₁ I)) ∙ (evaluate e H ◁ compositor)) ∙
+          comp_assoc inner outer (evaluate e H)) := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (((V ◁ compositor) ∙ (beta ▷ (outer ◦ inner))) ∙
+          comp_assoc inner outer (evaluate e H)) := by
+        exact comp₂_cong (unconst_sides₂ (interchange_fixedOuter beta compositor)) (id₂ _)
+      _ =₂ ((V ◁ compositor) ∙ (comp_assoc inner outer V ∙ ((beta ▷ outer) ▷ inner))) := by
+        exact comp₂_cong (id₂ _) ((Single.preWhisker_comp beta outer inner) ⁻¹) ∙ comp₂_assoc _ _ _
+      _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+  have iteration : (evaluate_restrict e H (k ◦ h) ∙ evaluate_eq e (comp_assoc h k H)) =₂
+      (((evaluate e H ◁ compositor) ∙ comp_assoc inner outer (evaluate e H)) ∙ tail) :=
+    (comp₂_assoc _ _ _) ⁻¹ ∙ (evaluate_restrict_assoc e H k h ∙
+      comp₂_cong (id₂ _) (evaluate_eq_absolute e _))
+  calc
+    _ =₂ (beta ▷ productMap (k ◦ h) (id₁ I)) ∙
+        (evaluate_restrict e H (k ◦ h) ∙ evaluate_eq e (comp_assoc h k H)) := by exact comp₂_assoc _ _ _
+    _ =₂ (beta ▷ productMap (k ◦ h) (id₁ I)) ∙
+        (((evaluate e H ◁ compositor) ∙ comp_assoc inner outer (evaluate e H)) ∙ tail) := by
+      exact comp₂_cong (id₂ _) iteration
+    _ =₂ (((V ◁ compositor) ∙ comp_assoc inner outer V) ∙ ((beta ▷ outer) ▷ inner)) ∙ tail := by
+      exact comp₂_cong frame (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _) ∙
+        (comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+end EvaluationTriangle
+
+namespace Represented
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationSubstitution
+open SCT.Ident.FunctorCoherence
+variable {F G : CAT Γ} (eA : MAP (F ×ₛ A) E) (eB : MAP (G ×ₛ B) E)
+  (f : MAP A B) (H : MAP G F)
+  (beta : evaluate eA H =₁ (eB ◦ product_restriction (P := G) f))
+
+/-- The comparison for a represented precomposition, before the final associator. -/
+def beforeAssociator (k : MAP Q G) : evaluate eA (H ◦ k) =₁
+    (eB ◦ (productMap k (id₁ B) ◦ product_restriction (P := Q) f)) :=
+  post_triangle eB (product_restriction f) (productMap k (id₁ A)) (productMap_separate k f) ∙
+    EvaluationTriangle.restrict eA H _ beta k
+
+/-- This comparison is compatible with restricting along `k ∘ h`. -/
+def beforeSubstitution (k : MAP Q G) (h : MAP P Q) :
+    (beforeAssociator eA eB f H beta (k ◦ h) ∙ evaluate_eq eA (comp_assoc h k H)) =₂
+    ((eB ◁ (productMap_first_comp (C := B) k h ▷ product_restriction (P := P) f)) ∙
+      (post_triangle eB (productMap k (id₁ B) ◦ product_restriction (P := Q) f)
+        (productMap h (id₁ A)) (ParameterRectangle.crossing f h k) ∙
+        ((beforeAssociator eA eB f H beta k ▷ productMap h (id₁ A)) ∙
+          evaluate_restrict eA (H ◦ k) h))) := by
+  let first := post_triangle eB (product_restriction (P := G) f) (productMap k (id₁ A))
+    (productMap_separate k f)
+  let composite := post_triangle eB (product_restriction (P := G) f) (productMap (k ◦ h) (id₁ A))
+    (productMap_separate (k ◦ h) f)
+  let input := ((eB ◦ product_restriction (P := G) f) ◁ productMap_first_comp (C := A) k h) ∙
+    comp_assoc (productMap h (id₁ A)) (productMap k (id₁ A)) (eB ◦ product_restriction f)
+  let tail := (EvaluationTriangle.restrict eA H _ beta k ▷ productMap h (id₁ A)) ∙
+    evaluate_restrict eA (H ◦ k) h
+  calc
+    _ =₂ composite ∙ (EvaluationTriangle.restrict eA H _ beta (k ◦ h) ∙
+        evaluate_eq eA (comp_assoc h k H)) := by exact comp₂_assoc _ _ _
+    _ =₂ composite ∙ (input ∙ tail) := by
+      exact comp₂_cong (id₂ _) (EvaluationTriangle.substitution eA H _ beta k h)
+    _ =₂ (composite ∙ input) ∙ tail := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((eB ◁ (productMap_first_comp (C := B) k h ▷ product_restriction (P := P) f)) ∙
+        (post_triangle eB (productMap k (id₁ B) ◦ product_restriction (P := Q) f)
+          (productMap h (id₁ A)) (ParameterRectangle.crossing f h k) ∙
+          (first ▷ productMap h (id₁ A)))) ∙ tail := by
+      exact comp₂_cong (ParameterRectangle.evaluated f h k eB) (id₂ _)
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹) ∙
+        comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+/-- The comparison `evaluate eA (H ∘ k) = evaluate eB k ∘ (id × f)`. -/
+def comparison (k : MAP Q G) : evaluate eA (H ◦ k) =₁
+    (evaluate eB k ◦ product_restriction (P := Q) f) :=
+  (comp_assoc (product_restriction f) (productMap k (id₁ B)) eB) ⁻¹ ∙
+    beforeAssociator eA eB f H beta k
+
+private def outputFrame (k : MAP Q G) (h : MAP P Q) :
+    ((evaluate_restrict eB k h ▷ product_restriction (P := P) f) ∙
+      ((comp_assoc (product_restriction f) (productMap (k ◦ h) (id₁ B)) eB) ⁻¹ ∙
+        ((eB ◁ (productMap_first_comp (C := B) k h ▷ product_restriction f)) ∙
+          post_triangle eB (productMap k (id₁ B) ◦ product_restriction (P := Q) f)
+            (productMap h (id₁ A)) (ParameterRectangle.crossing f h k)))) =₂
+    (post_square_cell (evaluate eB k) (product_restriction (P := P) f)
+      (productMap h (id₁ B)) (product_restriction (P := Q) f) (productMap h (id₁ A))
+      (productMap_separate h f) ∙
+      ((comp_assoc (product_restriction (P := Q) f) (productMap k (id₁ B)) eB) ⁻¹ ▷
+        productMap h (id₁ A))) := by
+  let shape := product_restriction (P := P) f
+  let parameter := productMap h (id₁ A)
+  let compositor := productMap_first_comp (C := B) k h
+  let image := eB ◁ compositor
+  let assoc := comp_assoc (productMap h (id₁ B)) (productMap k (id₁ B)) eB
+  let inputAssoc := comp_assoc (product_restriction (P := Q) f) (productMap k (id₁ B)) eB
+  let compositeAssoc := comp_assoc shape (productMap (k ◦ h) (id₁ B)) eB
+  let stagedAssoc := comp_assoc shape (productMap k (id₁ B) ◦ productMap h (id₁ B)) eB
+  let triangle := post_triangle eB (productMap k (id₁ B) ◦ product_restriction (P := Q) f)
+    parameter (ParameterRectangle.crossing f h k)
+  let crossing := post_square_cell (evaluate eB k) shape (productMap h (id₁ B))
+    (product_restriction (P := Q) f) parameter (productMap_separate h f)
+  have cancel : (evaluate_restrict eB k h ∙ image) =₂ assoc ⁻¹ :=
+    inv_comp_right _ _ ∙ comp₂_cong
+      (comp₂_cong (id₂ _) (postWhisker_inverse eB compositor)) (id₂ _)
+  have move : (compositeAssoc ⁻¹ ∙ (eB ◁ (compositor ▷ shape))) =₂
+      ((image ▷ shape) ∙ stagedAssoc ⁻¹) := by
+    have moved := inverse_square₂ (Single.whisker_assoc compositor shape eB)
+    exact moved
+  have compose : ((assoc ▷ shape) ⁻¹ ∙ (stagedAssoc ⁻¹ ∙ triangle)) =₂
+      (crossing ∙ (inputAssoc ⁻¹ ▷ parameter)) := by
+    have pasted := inverse_square₂ (transpose_square₂
+      (post_square_cell_comp shape (productMap h (id₁ B)) (product_restriction (P := Q) f)
+        parameter (productMap_separate h f) (productMap k (id₁ B)) eB))
+    exact comp₂_cong (id₂ _) ((preWhisker_inverse inputAssoc parameter) ⁻¹) ∙ pasted
+  calc
+    _ =₂ (evaluate_restrict eB k h ▷ shape) ∙
+        ((compositeAssoc ⁻¹ ∙ (eB ◁ (compositor ▷ shape))) ∙ triangle) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (evaluate_restrict eB k h ▷ shape) ∙ ((image ▷ shape) ∙ (stagedAssoc ⁻¹ ∙ triangle)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _ ∙ comp₂_cong move (id₂ _))
+    _ =₂ ((evaluate_restrict eB k h ∙ image) ▷ shape) ∙ (stagedAssoc ⁻¹ ∙ triangle) := by
+      exact comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by
+      exact compose ∙ comp₂_cong
+        (preWhisker_inverse assoc shape ∙ (preWhisker shape ◁ cancel)) (id₂ _)
+
+/-- The comparison is compatible with restricting along `k ∘ h`. -/
+def substitution (k : MAP Q G) (h : MAP P Q) :
+    ((evaluate_restrict eB k h ▷ product_restriction (P := P) f) ∙
+      (comparison eA eB f H beta (k ◦ h) ∙ evaluate_eq eA (comp_assoc h k H))) =₂
+    (post_square_cell (evaluate eB k) (product_restriction (P := P) f)
+      (productMap h (id₁ B)) (product_restriction (P := Q) f) (productMap h (id₁ A))
+      (productMap_separate h f) ∙
+      ((comparison eA eB f H beta k ▷ productMap h (id₁ A)) ∙
+        evaluate_restrict eA (H ◦ k) h)) := by
+  let out := evaluate_restrict eB k h ▷ product_restriction (P := P) f
+  let assoc := (comp_assoc (product_restriction (P := P) f) (productMap (k ◦ h) (id₁ B)) eB) ⁻¹
+  let change := eB ◁ (productMap_first_comp (C := B) k h ▷ product_restriction (P := P) f)
+  let triangle := post_triangle eB (productMap k (id₁ B) ◦ product_restriction (P := Q) f)
+    (productMap h (id₁ A)) (ParameterRectangle.crossing f h k)
+  let tail := (beforeAssociator eA eB f H beta k ▷ productMap h (id₁ A)) ∙
+    evaluate_restrict eA (H ◦ k) h
+  calc
+    _ =₂ out ∙ (assoc ∙ (beforeAssociator eA eB f H beta (k ◦ h) ∙
+        evaluate_eq eA (comp_assoc h k H))) := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ out ∙ (assoc ∙ (change ∙ (triangle ∙ tail))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (beforeSubstitution eA eB f H beta k h))
+    _ =₂ (out ∙ (assoc ∙ (change ∙ triangle))) ∙ tail := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _)
+        ((comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹))
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _) ∙
+        (comp₂_assoc _ _ _) ⁻¹) ∙ (comp₂_assoc _ _ _ ∙ comp₂_cong (outputFrame eB f k h) (id₂ _))
+end Represented
+
+open SCT.MappingAnima.Functoriality SCT.FunctorCategory.Evaluation
+variable {D : CAT Γ}
+private def nativeFrame (f : MAP A B) (k : MAP Q (Map B D)) :
+    Represented.comparison mapEval mapEval f (mapPre f) (mapPre_β (D := D) f) k =₂
+      mapPre_uncurry f k :=
+  comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+
+/-- For precomposition on mapping animae, `mapPre_uncurry` is compatible with
+restricting the parameter. -/
+def restrict (f : MAP A B) (k : MAP Q (Map B D)) (h : MAP P Q) :
+    ((evaluate_restrict mapEval k h ▷ product_restriction (P := P) f) ∙
+      (mapPre_uncurry f (k ◦ h) ∙ Evaluation.action (comp_assoc h k (mapPre f)))) =₂
+    (post_square_cell (uncurry k) (product_restriction (P := P) f)
+      (productMap h (id₁ B)) (product_restriction (P := Q) f) (productMap h (id₁ A))
+      (productMap_separate h f) ∙
+      ((mapPre_uncurry f k ▷ productMap h (id₁ A)) ∙
+        evaluate_restrict mapEval (mapPre f ◦ k) h)) := by
+  exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker _ ◁ nativeFrame f k) (id₂ _)) ∙
+    (Represented.substitution mapEval mapEval f (mapPre f) (mapPre_β f) k h ∙
+      comp₂_cong (id₂ _) (comp₂_cong ((nativeFrame f (k ◦ h)) ⁻¹) (id₂ _)))
+end SCT.MappingAnima.PrecompositionRestriction

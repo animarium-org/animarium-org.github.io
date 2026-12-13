@@ -1,0 +1,55 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalSection
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.LocalCocartesianBaseChange
+
+/-! A local arrow pulls back along any presented pullback of functors.
+Pasting the pullback of its interval onto the given square compares the
+two literal diagonal sections over the identity of the interval.
+
+Manuscript: Section 4.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.IntervalTest.LocalArrowBaseChange
+open SCT SCT.Terminal SCT.Terminal.Constructions SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B X S : CAT Γ} (g : MAP B S) (p : MAP X S) (square : Cone g p A)
+variable (u : MAP «[1]» A) (v : MAP «[1]» X) (frame : (square.right ◦ u) =₁ v)
+local notation "inner" => cone_swap (pullback_cone (Cone.left square) (Cone.left square ◦ u))
+local notation "diag" => LocalArrow.diagonal (Cone.left square) u
+local notation "rect" => cone_swap (SCT.Cone.Pasting.flatten (Cone.left square ◦ u) g square inner)
+local notation "dimage" => LocalArrow.image (Cone.left square) u
+
+def totalFrame : ((rect).left ◦ diag) =₁ v :=
+  frame ∙ ((square.right ◁ (dimage).left) ∙ comp_assoc _ _ _)
+
+def intervalFrame : ((rect).right ◦ diag) =₁ id₁ _ := (dimage).right
+
+def rectangleUniversal (given : IsPullback square) : IsPullback rect :=
+  SwappedCone.isPullback (e := SCT.Pullback.Pasting.pasteIsPullback _ _ square given inner
+    (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)))
+
+local notation "m" => Section.map rect diag v (totalFrame g p square u v frame) (intervalFrame g p square u)
+def diagonalImage : (m ◦ diag) =₁ LocalArrow.diagonal p v :=
+  Section.mapImage _ _ _ _ _
+
+def diagonal (given : IsPullback square) (old : IsCocartesianArrow (LocalArrow.projection p v) (funName (LocalArrow.diagonal p v))) :
+    IsCocartesianArrow (LocalArrow.projection square.left u) (funName diag) := by
+  let t := Section.square rect diag v (totalFrame g p square u v frame) (intervalFrame g p square u)
+  apply Cocartesian.LocalBaseChange.point _ _ m (id₁ _) t.match
+    (Section.universal _ _ _ _ _ (rectangleUniversal g p square u given))
+  let image := Points.nameIdentification (diagonalImage g p square u v frame) ∙ funName_post m diag
+  exact fun K an z => EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source (LocalArrow.projection p v))
+    (image ▷ terminate K) (id₂ _) (old K an z)
+
+/-- The projected arrow can be compared to any prescribed local arrow by
+an identification, with no fibration hypothesis on the original functor. -/
+def point (given : IsPullback square) (alpha : MAP One (Ar A)) (beta : MAP One (Ar X))
+    (image : (funPost square.right ◦ alpha) =₁ beta) (old : IsLocallyCocartesianArrow p beta) :
+    IsLocallyCocartesianArrow square.left alpha := by
+  apply diagonal g p square (Points.decode alpha) (Points.decode beta) _ given old
+  apply (fun h => Points.decodeIdentification h ∙ (Points.decodeName _) ⁻¹)
+  exact image ∙ ((funPost square.right ◁ Realization.Objectwise.nameDecode alpha) ∙ (funName_post _ _) ⁻¹)
+end SCT.Fibration.IntervalTest.LocalArrowBaseChange
+end

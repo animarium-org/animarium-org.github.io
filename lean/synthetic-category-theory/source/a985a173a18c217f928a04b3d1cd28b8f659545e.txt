@@ -1,0 +1,58 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS03_SubstitutionPullback.PullbackNaturality
+
+/-! A natural choice of presentations for substitution, with its construction
+from the preceding proposition. Only their projections, universality and
+functor comparison enter the successive-substitution argument.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution
+open SCT SCT.Operations SCT.Cone SCT.Pullback SCT.Pullback.Squares SCT.Over
+open SCT.Contexts.Recovery SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+/-- The data defining total categories over an anima and their total functors. -/
+structure Totals {Γ : Context} {A : AN Γ} (W : Core Γ (extend Γ A)) where
+  products : Products.Data W
+  sums : Sums.Data W
+  universal : Sums.Universal W products sums
+  base : Equiv (sums.total (One : CAT (extend Γ A))) A.category
+
+namespace Totals
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)} (T : Totals W)
+def object (C : CAT (extend Γ A)) := totalOver T.sums T.base C
+def map {C D : CAT (extend Γ A)} (u : MAP C D) := totalFunctor T.products T.sums T.universal T.base u
+end Totals
+
+variable {Γ : Context} {A B : AN Γ} {WA : Core Γ (extend Γ A)} {WB : Core Γ (extend Γ B)}
+  (TA : Totals WA) (TB : Totals WB) (g : MAP B.category A.category)
+  (G : Core (extend Γ A) (extend Γ B))
+
+structure Action where
+  projection : (C : CAT (extend Γ A)) → FunctorOverMap g (TB.object (G.obj C)) (TA.object C)
+  universal : (C : CAT (extend Γ A)) → IsPullback (BaseChange.liftingCone (projection C))
+  naturality : {C D : CAT (extend Γ A)} → (u : MAP C D) → IdentificationOver (A := One)
+    (comp_over (TA.map u) (projection C)) (comp_over_map g (projection D) (TB.map (G.map u)))
+
+/-- Assemble the preceding proposition for a specified change of theory.
+All preservation and recovery witnesses are attached to their actual cones. -/
+def Action.ofConstants (L : Constants WA WB G) (H : ConstantComparison.Cells L)
+    (O : FamilyOperations.Finite G) (PU : Products.Universal WB TB.products) (OB : FamilyOperations.Finite WB)
+    (point : (L.component A.category).functor ◦ (G.map (generic TA.sums TA.base) ◦ G.back) =₁ WB.map g ◦ generic TB.sums TB.base)
+    (RA : (C : CAT (extend Γ A)) → IsEquiv (localRecovery TA.sums TA.base C))
+    (preserves : (C : CAT (extend Γ A)) → IsPullback (ConeTransport.cone G
+      (pullback_cone (WA.map (Recovery.projection TA.sums TA.base C)) (generic TA.sums TA.base))))
+    (RB : (C : CAT (extend Γ A)) → IsEquiv (total TB.sums TB.base
+      (pullback₁ : MAP (Pullback g (Recovery.projection TA.sums TA.base C)) B.category))) :
+    Action TA TB g G where
+  projection := TotalExtension.projection L O TA.sums TB.sums TA.base TB.base g point TB.products PU TB.universal OB
+  universal C := TotalExtension.universal L O TA.sums TB.sums TA.base TB.base g point TB.products PU TB.universal OB C (RA C) (preserves C) (RB C)
+  naturality {C _} u := TotalExtension.naturality L O TA.products TA.sums TA.universal TB.sums TA.base TB.base g point TB.products PU TB.universal OB C u H
+
+variable {TA TB g G}
+def Action.presentation (s : Action TA TB g G) (C : CAT (extend Γ A)) : BaseChange.Presentation g (TA.object C) :=
+  ⟨TB.sums.total (G.obj C), BaseChange.liftingCone (s.projection C), s.universal C⟩
+
+end SCT.Contexts.Substitution
+end

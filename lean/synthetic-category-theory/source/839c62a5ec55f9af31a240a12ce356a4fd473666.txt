@@ -1,0 +1,98 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.RelativeMappingOperations.RelativeMappingRestriction
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeCalculus
+
+/-! # Postcomposition on relative mapping animae
+
+Decoding the name of a functor over `S` returns that functor, and naming a decoded
+point returns the point. Postcomposition `Map_S(X, Y) → Map_S(X, Z)` respects
+identifications over `S`, identities and composition. Each proof evaluates both
+sides and reflects the resulting identification over `S`.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} {X Y Z W : CategoryOverBase S}
+
+/-- Decoding the name of `a` returns `a`, over `S`. -/
+def decodeName (a : FunctorOverBase X Y) : IdentificationOver (A := One) (decode (name a)) a := by
+  let beta := (RelativeMapping.beta SCT.one_isAn (comp_over a (unitProjection X))).precompose (unitInverse X)
+  let associate : IdentificationOver (A := One)
+      (comp_over (comp_over a (unitProjection X)) (unitInverse X))
+      (comp_over a (comp_over (unitProjection X) (unitInverse X))) :=
+    ⟨comp_assoc _ _ _, identification_over_assoc _ _ _⟩
+  let inverse := InverseLaws.RelativeInverse.right_law
+    (F := unitProjection X) (e := SCT.Product.Constructions.product_unitL_isEquiv X.category)
+  exact comp_identification_over ⟨comp_unitR _, identification_over_unitR a⟩
+    (comp_identification_over (inverse.postcompose a) (comp_identification_over associate beta))
+
+/-- Identified points decode to functors identified over `S`. -/
+def decodeAction {A : CAT Γ} {h k : MAP One (object X Y)} (α : MAP A (Ident h k)) :
+    IdentificationOver (A := A) (decode h) (decode k) :=
+  (Families.action α).precompose (unitInverse X)
+
+/-- Naming the decoding of a point returns the point. -/
+def nameDecode (h : MAP One (object X Y)) : name (decode h) =₁ h := by
+  apply reflect SCT.one_isAn
+  let beta := RelativeMapping.beta SCT.one_isAn (comp_over (decode h) (unitProjection X))
+  let associate : IdentificationOver (A := One)
+      (comp_over (comp_over (evaluate X Y h) (unitInverse X)) (unitProjection X))
+      (comp_over (evaluate X Y h) (comp_over (unitInverse X) (unitProjection X))) :=
+    ⟨comp_assoc _ _ _, identification_over_assoc _ _ _⟩
+  let inverse := InverseLaws.RelativeInverse.left_law
+    (F := unitProjection X) (e := SCT.Product.Constructions.product_unitL_isEquiv X.category)
+  exact comp_identification_over ⟨comp_unitR _, identification_over_unitR (evaluate X Y h)⟩
+    (comp_identification_over (inverse.postcompose (evaluate X Y h))
+      (comp_identification_over associate beta))
+
+/-- Functors identified over `S` have identified names. -/
+def nameComparison {a b : FunctorOverBase X Y} (comparison : IdentificationOver (A := One) a b) :
+    name a =₁ name b := by
+  apply reflect SCT.one_isAn
+  exact comp_identification_over (RelativeMapping.beta SCT.one_isAn _).symm
+    (comp_identification_over (comparison.precompose (unitProjection X)) (RelativeMapping.beta SCT.one_isAn _))
+
+/-- Decoding `post a ∘ h` gives `a` composed with the decoding of `h`. -/
+def decodePost (a : FunctorOverBase Y Z) (h : MAP One (object X Y)) :
+    IdentificationOver (A := One) (decode (post a X ◦ h)) (comp_over a (decode h)) := by
+  calc
+    IdentificationOver (A := One) _ (comp_over (comp_over a (evaluate X Y h)) (unitInverse X)) :=
+      (Restriction.post a h).precompose (unitInverse X)
+    IdentificationOver (A := One) _ _ := IdentificationOver.associator a (evaluate X Y h) (unitInverse X)
+
+/-- Functors identified over `S` give identified postcomposition maps. -/
+def postComparison {a b : FunctorOverBase Y Z} (comparison : IdentificationOver (A := One) a b)
+    (X : CategoryOverBase S) : post a X =₁ post b X := by
+  apply reflect (anima X Y)
+  exact comp_identification_over (postBeta b X).symm
+    (comp_identification_over (comparison.precompose (universalFamily X Y)) (postBeta a X))
+
+/-- Postcomposition with the identity is the identity. -/
+def postIdentity (X Y : CategoryOverBase S) : post (id_over Y) X =₁ id₁ (object X Y) := by
+  apply reflect (anima X Y)
+  exact comp_identification_over
+    ⟨comp_unitL _, identification_over_unitL (universalFamily X Y)⟩
+    (postBeta (id_over Y) X)
+
+/-- Postcomposition with `b` after postcomposition with `a` is postcomposition with
+`b ∘ a`. -/
+def postComposition (a : FunctorOverBase Y Z) (b : FunctorOverBase Z W)
+    (X : CategoryOverBase S) : (post b X ◦ post a X) =₁ post (comp_over b a) X := by
+  apply reflect (anima X Y)
+  let first := Restriction.post b (post a X)
+  let inner := postBeta a X
+  let whiskered : IdentificationOver (A := One)
+      (comp_over b (evaluate X Z (post a X)))
+      (comp_over b (comp_over a (universalFamily X Y))) :=
+    ⟨b.functor ◁ inner.identification, identification_over_post b inner.over⟩
+  let substitute := comp_identification_over whiskered first
+  let associate : IdentificationOver (A := One)
+      (comp_over b (comp_over a (universalFamily X Y)))
+      (comp_over (comp_over b a) (universalFamily X Y)) :=
+    inverse_identification_over ⟨comp_assoc _ _ _, identification_over_assoc _ _ _⟩
+  exact comp_identification_over (inverse_identification_over (postBeta (comp_over b a) X))
+    (comp_identification_over associate substitute)
+
+end SCT.Over.RelativeMapping

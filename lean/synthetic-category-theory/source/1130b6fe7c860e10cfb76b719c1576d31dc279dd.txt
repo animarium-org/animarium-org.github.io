@@ -1,0 +1,104 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS06_FiberwiseEquivalences.FiberwisePullback
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS03_EvaluationTransport.ArrowTransport
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS01_ContextChange.PreservesWalkingInterval
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.HomAndSlices
+
+/-! The actual generic fiber of an endpoint family is equivalent to its native
+Hom in the extended context. The two endpoint images follow from the images of
+zero and one under the given weakening of the interval.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.UniversalFamilies.ContextualHom
+open SCT SCT.Operations SCT.Equivalence SCT.Contexts
+open SCT.Terminal SCT.Terminal.Constructions SCT.Product.Constructions SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus SCT.Morphism SCT.Morphism.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.Morphism.HomAndSlices SCT.Ident.Coherence SCT.Cone SCT.Pullback
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ Δ : Context} {W : Contexts.Core Γ Δ} (Q : PreservesProducts W)
+    (J : PreservesWalkingInterval W)
+
+private def weakenedConstant {R C : CAT Γ} (a : MAP One C) :
+    const (P := W.obj R) (W.map a ◦ W.back) =₁ W.map (const (P := R) a) := by
+  calc
+    _ =₁ W.map a ◦ (W.back ◦ terminate (W.obj R)) := by exact comp_assoc _ _ _
+    _ =₁ W.map a ◦ W.map (terminate R) := by
+      exact W.map a ◁ equiv_reflect W.terminal.isEquiv _ _ (terminal_identification _ _)
+    _ =₁ _ := by exact (W.comp a (terminate R)) ⁻¹
+
+private def vertex (C : CAT Γ) (a : MAP (One : CAT Γ) «[1]») (v : MAP (One : CAT Δ) «[1]»)
+    (image : J.interval.functor ◦ W.map a =₁ v ◦ W.terminal.functor) :
+    evAt v ◦ ArrowTransport.map Q J.interval C =₁ W.map (evAt (C := C) a) := by
+  let k := FunctorComparison.comparison Q «[1]» C
+  let i := J.interval.isEquiv.inverse
+  let aw := W.map a ◦ W.back
+  let e := funEval (C := «[1]») (D := C)
+  calc
+    _ =₁ (evAt v ◦ funPre i) ◦ k := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ evAt (i ◦ v) ◦ k := by exact evAt_pre v i ▷ k
+    _ =₁ evAt aw ◦ k := by exact evAt_cong (J.vertexInverse a v image) ▷ k
+    _ =₁ Q.evaluation e ◦ insert aw := by exact AtPoint.curry_image (a := aw) _
+    _ =₁ W.map e ◦ (Q.inverse (Ar C) «[1]» ◦ insert aw) := by exact comp_assoc _ _ _
+    _ =₁ W.map e ◦ (Q.inverse (Ar C) «[1]» ◦
+        pair (W.map (id₁ (Ar C))) (W.map (const a))) := by
+      exact W.map e ◁ (Q.inverse _ _ ◁ pair_eq ((W.unit _) ⁻¹) (weakenedConstant a))
+    _ =₁ W.map e ◦ W.map (insert a) := by exact W.map e ◁ Q.inversePair _ _
+    _ =₁ _ := by exact (W.comp e (insert a)) ⁻¹
+
+variable {C R : CAT Γ} (f g : MAP R C) (r : MAP One (W.obj R))
+local notation "a" => ArrowTransport.map Q J.interval C
+local notation "π" => W.productComparison C C
+
+def endpoints : π ◦ W.map (endpointMap C) =₁ endpointMap (W.obj C) ◦ a := by
+  calc
+    _ =₁ pair (W.map ev₀) (W.map ev₁) := by exact W.pairingImage _ _
+    _ =₁ pair (ev₀ ◦ a) (ev₁ ◦ a) := by
+      exact pair_eq ((vertex Q J C zero zero J.zeroImage) ⁻¹)
+        ((vertex Q J C one one J.oneImage) ⁻¹)
+    _ =₁ _ := by exact (pair_pre _ _ _) ⁻¹
+
+variable {u v : MAP One (W.obj C)} (source : W.map f ◦ r =₁ u) (target : W.map g ◦ r =₁ v)
+
+def objects : π ◦ (W.map (pair f g) ◦ r) =₁ pair u v ◦ id₁ One := by
+  calc
+    _ =₁ (π ◦ W.map (pair f g)) ◦ r := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ pair (W.map f) (W.map g) ◦ r := by exact W.pairingImage f g ▷ r
+    _ =₁ pair (W.map f ◦ r) (W.map g ◦ r) := by exact pair_pre _ _ _
+    _ =₁ pair u v := by exact pair_eq source target
+    _ =₁ _ := by exact (comp_unitR _) ⁻¹
+
+local notation "weakCone" => ConeTransport.cone W (EndpointFiber.universal (f := f) (g := g))
+local notation "nativeCone" => Projected.read (W.map (endpointMap C)) (W.map (pair f g) ◦ r)
+    (endpointMap (W.obj C)) (pair u v) a (id₁ One) π
+    (endpoints (C := C) Q J) (objects f g r source target)
+    (FiberwisePullback.atPoint weakCone r)
+
+def comparison : MAP (Pullback (W.map (EndpointFiber.base (f := f) (g := g))) r)
+    (Hom (W.obj C) u v) := pullback_factor nativeCone
+
+def comparisonImage : ConeIdentification₁
+    (cone_restrict (comparison Q J f g r source target) (EndpointFiber.universal (f := u) (g := v)))
+    nativeCone := pullback_factor_β _
+
+section Extension
+variable {A : AN Γ} {W : Contexts.Core Γ (extend Γ A)}
+    (Q : PreservesProducts W) (J : PreservesWalkingInterval W)
+    (P : Products.Data W) (PU : Products.Universal W P)
+    (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+    (arrow : IsEquiv (FunctorComparison.comparison Q «[1]» C))
+    (r : MAP One (W.obj R)) {u v : MAP One (W.obj C)}
+    (source : W.map f ◦ r =₁ u) (target : W.map g ◦ r =₁ v)
+
+def comparisonIsEquiv : IsEquiv (comparison Q J f g r source target) :=
+  EquivalentCospans.preserves (W.map (endpointMap C)) (W.map (pair f g) ◦ r)
+    (endpointMap (W.obj C)) (pair u v) (ArrowTransport.map Q J.interval C) (id₁ One)
+    (W.productComparison C C) (endpoints (C := C) Q J) (objects f g r source target)
+    (ArrowTransport.mapIsEquiv Q J.interval C arrow) (id_isEquiv One) (Q.isEquiv C C)
+    _ (FiberwisePullback.atPointOfPullback _ (Sums.WeakeningPullback.universal P PU S U O _ _) r)
+end Extension
+
+end SCT.FunctorialityUniversals.UniversalFamilies.ContextualHom

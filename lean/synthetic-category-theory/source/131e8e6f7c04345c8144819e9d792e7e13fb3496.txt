@@ -1,0 +1,112 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreComparisonNaturality.CoreRestriction
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS04_CompositionLaws.InternalPostcomposition
+
+/-! # Composing families of functors
+
+Two families `F : X → Fun(B, C)` and `G : X → Fun(A, B)` with the same parameter
+compose to `X → Fun(A, C)`. The composite is compatible with restriction of the
+parameter and with evaluation at points, and on cores it is composition of mapping
+animae.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.FamilyComposition
+open SCT SCT.Operations SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.CoreOfFun
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.Currying SCT.Product.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Product.ProductPairing
+open SCT.Ident.Coherence SCT.Morphism
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {X Y A B C : CAT Γ}
+  (F : MAP X (Fun B C)) (G : MAP X (Fun A B))
+
+/-- The uncurried composite `X × A → C`, `(x, a) ↦ F(x)(G(x)(a))`. -/
+def diagram : MAP (X ×ₛ A) C :=
+  funUncurry F ◦ pair pr₁ (funUncurry G)
+
+/-- The composite family `X → Fun(A, C)`. -/
+def compose : MAP X (Fun A C) := funCurry (diagram F G)
+
+/-- The composite uncurries to `diagram`. -/
+def image : funUncurry (compose F G) =₁ diagram F G := funCurry_β _
+
+/-- Restricting the parameter of the uncurried composite along `r` composes the
+restricted families. -/
+def diagramRestriction (r : MAP Y X) :
+    diagram F G ◦ productMap r (id₁ A) =₁ diagram (F ◦ r) (G ◦ r) := by
+  have coordinates : pair pr₁ (funUncurry G) ◦ productMap r (id₁ A) =₁
+      productMap r (id₁ B) ◦ pair pr₁ (funUncurry (G ◦ r)) := by
+    calc
+      _ =₁ pair (pr₁ ◦ productMap r (id₁ A))
+          (funUncurry G ◦ productMap r (id₁ A)) := by exact pair_pre _ _ _
+      _ =₁ pair (r ◦ pr₁) (funUncurry (G ◦ r)) := by
+        exact pair_eq (pair_β₁ _ _) ((evaluate_restrict _ _ _) ⁻¹)
+      _ =₁ pair (r ◦ pr₁) (id₁ B ◦ funUncurry (G ◦ r)) := by
+        exact pair_eq (id₂ _) ((comp_unitL _) ⁻¹)
+      _ =₁ _ := by exact (productMap_pair _ _ _ _) ⁻¹
+  calc
+    _ =₁ funUncurry F ◦ (pair pr₁ (funUncurry G) ◦ productMap r (id₁ A)) := by
+      exact comp_assoc _ _ _
+    _ =₁ funUncurry F ◦ (productMap r (id₁ B) ◦ pair pr₁ (funUncurry (G ◦ r))) := by
+      exact funUncurry F ◁ coordinates
+    _ =₁ (funUncurry F ◦ productMap r (id₁ B)) ◦ pair pr₁ (funUncurry (G ◦ r)) := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact (evaluate_restrict _ _ _) ⁻¹ ▷ _
+
+/-- Restricting the parameter of the composite along `r` composes the restricted
+families. -/
+def restriction (r : MAP Y X) : compose F G ◦ r =₁ compose (F ◦ r) (G ◦ r) := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal A C)
+  calc
+    _ =₁ funUncurry (compose F G) ◦ productMap r (id₁ A) := by
+      exact evaluate_restrict _ _ _
+    _ =₁ diagram F G ◦ productMap r (id₁ A) := by exact image F G ▷ _
+    _ =₁ diagram (F ◦ r) (G ◦ r) := by exact diagramRestriction F G r
+    _ =₁ _ := by exact (image _ _) ⁻¹
+
+/-- Evaluating the composite at a point `a` of `A` evaluates `F` at `G(-)(a)`. -/
+def point (a : MAP One A) : evAt a ◦ compose F G =₁
+    funUncurry F ◦ pair (id₁ X) (evAt a ◦ G) := by
+  calc
+    _ =₁ diagram F G ◦ insert a := by exact AtPoint.curry_image _
+    _ =₁ funUncurry F ◦ (pair pr₁ (funUncurry G) ◦ insert a) := by
+      exact comp_assoc _ _ _
+    _ =₁ funUncurry F ◦ pair (pr₁ ◦ insert a) (funUncurry G ◦ insert a) := by
+      exact funUncurry F ◁ pair_pre _ _ _
+    _ =₁ _ := by
+      exact funUncurry F ◁ pair_eq (pair_β₁ _ _) ((AtPoint.uncurry_image G) ⁻¹)
+
+/-- The core family `Core(X) → Map(B, C)` of `F`, through the comparison of
+`CoreOfFun.lean`. -/
+def coreFamily (F : MAP X (Fun B C)) : MAP (Core X) (Map B C) :=
+  coreFunUncurrying ◦ mapPost F
+
+/-- The core family uncurries to the evaluation of `F` on the core of `X`. -/
+def coreEvaluation (F : MAP X (Fun B C)) :
+    uncurry (coreFamily F) =₁ funUncurry (F ◦ coreInclusion X) :=
+  evaluate_cong funEval (coreNatural F) ∙ CoreOfFun.familyEvaluation (mapPost F)
+
+/-- The core family is compatible with restricting the parameter. -/
+def coreRestriction (F : MAP X (Fun B C)) (r : MAP Y X) :
+    coreFamily (F ◦ r) =₁ coreFamily F ◦ mapPost (C := One) r :=
+  (comp_assoc _ _ _) ⁻¹ ∙ (coreFunUncurrying ◁ (mapPost_comp r F) ⁻¹)
+
+/-- On cores, family composition is composition of mapping-anima families. -/
+def coreImage : coreFamily (compose F G) =₁
+    SCT.MappingAnima.Composition.compose (coreFamily F) (coreFamily G) := by
+  apply uncurry_reflect (core_isAn X)
+  calc
+    _ =₁ funUncurry (compose F G ◦ coreInclusion X) := by exact coreEvaluation _
+    _ =₁ funUncurry (compose F G) ◦ productMap (coreInclusion X) (id₁ A) := by
+      exact evaluate_restrict _ _ _
+    _ =₁ diagram F G ◦ productMap (coreInclusion X) (id₁ A) := by exact image F G ▷ _
+    _ =₁ diagram (F ◦ coreInclusion X) (G ◦ coreInclusion X) := by
+      exact diagramRestriction F G _
+    _ =₁ uncurry (coreFamily F) ◦ pair pr₁ (uncurry (coreFamily G)) := by
+      exact ((coreEvaluation F) ⁻¹ ▷ _) ∙
+        (funUncurry (F ◦ coreInclusion X) ◁ pair_eq (id₂ _) ((coreEvaluation G) ⁻¹))
+    _ =₁ _ := by exact (SCT.MappingAnima.RelativeEvaluation.compositionImage _ _) ⁻¹
+
+end SCT.FunctorCategory.FamilyComposition

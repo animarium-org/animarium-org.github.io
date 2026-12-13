@@ -1,0 +1,76 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.EvaluatedCones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedCones
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.EvaluationSubstitution.EvaluationTransport
+
+/-! # Evaluating a read cone
+
+Evaluate the reading of a cone through a map of cospans. Its matching is the
+evaluation of `π` applied to the original matching, with one pair of endpoint
+corrections. The middle identification may be replaced by any identification
+with matching endpoints.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Evaluation.Projected
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.FunctorCategory.Evaluation SCT.Ident.Coherence
+open SCT.Ident.Coherence.Boundaries SCT.Ident.EndpointTransport SCT.Ident.Square
+open SCT.Ident.Inverses SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B Z A' B' Z' C D E I P : CAT Γ}
+  {F : MAP A Z} {G : MAP B Z} {F' : MAP A' Z'} {G' : MAP B' Z'}
+  {p : MAP A A'} {q : MAP B B'} {π : MAP Z Z'}
+  (beta : (π ◦ F) =₁ (F' ◦ p)) (gamma : (π ◦ G) =₁ (G' ◦ q))
+  {eA : MAP (A' ×ₛ I) C} {eB : MAP (B' ×ₛ I) D} {eZ : MAP (Z' ×ₛ I) E}
+  {f : MAP C E} {g : MAP D E}
+  (leftLeg : Leg eA eZ F' f P) (rightLeg : Leg eB eZ G' g P)
+  (s : Cone F G P)
+
+/-- The combined left correction: first `β`, then the evaluation of the leg. -/
+def leftFrame := leftLeg.frame (p ◦ s.left) ∙
+  evaluate_eq eZ (Cone.Projected.leftNormal F F' p π beta s.left)
+
+/-- The combined right correction: first `γ`, then the evaluation of the leg. -/
+def rightFrame := rightLeg.frame (q ◦ s.right) ∙
+  evaluate_eq eZ (Cone.Projected.rightNormal G G' q π gamma s.right)
+
+/-- The evaluated read matching, with one pair of endpoint corrections. -/
+def matching :
+    (cone leftLeg rightLeg (Cone.Projected.read F G F' G' p q π beta gamma s)).match =₂
+      changeEndpoints (leftFrame beta leftLeg s) (rightFrame gamma rightLeg s)
+        (evaluate_eq eZ (π ◁ s.match)) := by
+  calc
+    _ =₂ changeEndpoints (leftLeg.frame (p ◦ s.left)) (rightLeg.frame (q ◦ s.right))
+        (changeEndpoints
+          (evaluate_eq eZ (Cone.Projected.leftNormal F F' p π beta s.left))
+          (evaluate_eq eZ (Cone.Projected.rightNormal G G' q π gamma s.right))
+          (evaluate_eq eZ (π ◁ s.match))) := by
+      exact changeEndpoints_cong _ _ (evaluate_eq_endpoints eZ _ _ _)
+    _ =₂ _ := by exact changeEndpoints_iterated _ _ _ _ _
+
+/-- The same with the middle identification replaced through a square. -/
+def representedMatching {u v : MAP (P ×ₛ I) E} (delta : u =₁ v)
+    (leftImage : evaluate eZ (π ◦ (F ◦ s.left)) =₁ u)
+    (rightImage : evaluate eZ (π ◦ (G ◦ s.right)) =₁ v)
+    (middle : SquareCell₂ (evaluate_eq eZ (π ◁ s.match)) delta leftImage rightImage) :
+    (cone leftLeg rightLeg (Cone.Projected.read F G F' G' p q π beta gamma s)).match =₂
+      changeEndpoints (leftFrame beta leftLeg s ∙ leftImage ⁻¹)
+        (rightFrame gamma rightLeg s ∙ rightImage ⁻¹) delta := by
+  let left := leftFrame beta leftLeg s
+  let right := rightFrame gamma rightLeg s
+  have rebase : changeEndpoints (left ∙ leftImage ⁻¹) (right ∙ rightImage ⁻¹) delta =₂
+      changeEndpoints left right (evaluate_eq eZ (π ◁ s.match)) := by
+    calc
+      _ =₂ changeEndpoints (left ∙ leftImage ⁻¹) (right ∙ rightImage ⁻¹)
+          (changeEndpoints leftImage rightImage (evaluate_eq eZ (π ◁ s.match))) := by
+        exact changeEndpoints_cong _ _ ((square_to_changeEndpoints _ _ _ _ middle) ⁻¹)
+      _ =₂ changeEndpoints ((left ∙ leftImage ⁻¹) ∙ leftImage)
+          ((right ∙ rightImage ⁻¹) ∙ rightImage) (evaluate_eq eZ (π ◁ s.match)) := by
+        exact changeEndpoints_iterated _ _ _ _ _
+      _ =₂ _ := by
+        exact comp₂_cong (inv_comp_right right rightImage)
+          (comp₂_cong (id₂ _) (inv₂ ◁ inv_comp_right left leftImage))
+  exact rebase ⁻¹ ∙ matching beta gamma leftLeg rightLeg s
+
+end SCT.Cone.Evaluation.Projected

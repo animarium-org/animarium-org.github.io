@@ -1,0 +1,76 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalCrossingChange
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS01_LeftRightFibrations.ConservativeSquare
+import SCT.Tactics.IdentificationNormalization
+
+/-! Lift an incoming Hom family through a left fibration, then place its
+target in a given pullback square. Both endpoint equations are retained.
+For the source-evaluation pullback, a target over an old identity arrow
+is itself identified with an identity by the conservative square.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.IntervalTest.IncomingHom
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Ident.Inverses
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Morphism.Family.Calculation
+open scoped SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {P A B Z D : CAT Γ} (f : MAP A D) (left : IsLeftFibration f)
+variable (x : MAP P A) (y : MAP P D) (b : MorphismFamily (f ◦ x) y)
+local notation "s" => EndpointCriterion.sourceSquare f
+local notation "lu" => EndpointCriterion.sourceIsPullback f left
+local notation "c" => (Cone.mk b.arrow x b.source_frame : Cone ev₀ f P)
+local notation "u" => UniversalCone.factor (e := lu) c
+local notation "ui" => UniversalCone.β (e := lu) c
+
+def family : MorphismFamily x (ev₁ ◦ u) := ⟨u, (ui).right, id₂ _⟩
+local notation "post" => Postcomposition.map f (family f left x y b)
+
+def targetFrame : (f ◦ (ev₁ ◦ u)) =₁ y :=
+  (b.target_frame ∙ (ev₁ ◁ (ui).left)) ∙ ((post).target_frame) ⁻¹
+
+def image : FamilySquare post b (id₂ _) (targetFrame f left x y b) where
+  arrow := (ui).left
+  sourceSquare := (Single.comp₂_unitL _) ⁻¹ ∙
+    ((SCT.PointEvaluation.Postcomposition.frameNormalization f u zero (ui).right) ⁻¹ ∙ (ui).compatible)
+  targetSquare := (inv_comp_right _ _) ⁻¹
+
+section Pullback
+variable (g : MAP B D) (sqr : Cone f g Z) (given : IsPullback sqr) (u₀ : MAP P Z) (v : MAP P B)
+variable (theta : MorphismFamily (f ◦ (sqr.left ◦ u₀)) (g ◦ v))
+local notation "b₀" => family f left (sqr.left ◦ u₀) (g ◦ v) theta
+local notation "dst" => targetFrame f left (sqr.left ◦ u₀) (g ◦ v) theta
+local notation "pt" => (Cone.mk (ev₁ ◦ MorphismFamily.arrow b₀) v dst : Cone f g P)
+
+def vertex := UniversalCone.factor (e := given) pt
+def vertexImage : cone_restrict (vertex f left g sqr given u₀ v theta) sqr ≅ᶜ pt := UniversalCone.β (e := given) _
+local notation "new" => vertex f left g sqr given u₀ v theta
+local notation "vi" => vertexImage f left g sqr given u₀ v theta
+
+def lifted : MorphismFamily (sqr.left ◦ u₀) (sqr.left ◦ new) :=
+  retarget_family b₀ (id₂ _) ((vi).left ⁻¹)
+
+def liftedImage : FamilySquare (Postcomposition.map f (lifted f left g sqr given u₀ v theta)) theta
+    (id₂ _) ((g ◁ (vi).right) ∙ (cone_restrict new sqr).match) := by
+  let adjust := ((FamilySquare.retarget b₀ (id₂ _) ((vi).left ⁻¹)).postcompose f).inverse
+  apply (FamilySquare.compose (image f left (sqr.left ◦ u₀) (g ◦ v) theta) adjust).adjust
+  · normalize_ident_whiskering
+  · calc
+      _ =₂ dst ∙ (f ◁ (vi).left) := by normalize_ident_whiskering
+      _ =₂ _ := by exact (vi).compatible
+end Pullback
+
+/-- An arrow in the upper total category that projects to an identity
+family is itself an identity family, with its specified old image. -/
+def identityVertex {H E : CAT Γ} (a : MAP H E) (cov : IsLeftFibration a)
+    (v : MAP P (Ar H)) (z : MAP P E) (frame : (funPost a ◦ v) =₁ (identityArrow ◦ z)) :=
+  UniversalCone.factor (e := ConservativeSquare.ofLeft a cov) (⟨v,z,frame⟩ : Cone (funPost a) identityArrow P)
+
+def identityImage {H E : CAT Γ} (a : MAP H E) (cov : IsLeftFibration a)
+    (v : MAP P (Ar H)) (z : MAP P E) (frame : (funPost a ◦ v) =₁ (identityArrow ◦ z)) :
+    cone_restrict (identityVertex a cov v z frame) (ConservativeSquare.square a) ≅ᶜ
+      (⟨v,z,frame⟩ : Cone (funPost a) identityArrow P) := UniversalCone.β (e := ConservativeSquare.ofLeft a cov) _
+end SCT.Fibration.IntervalTest.IncomingHom
+end

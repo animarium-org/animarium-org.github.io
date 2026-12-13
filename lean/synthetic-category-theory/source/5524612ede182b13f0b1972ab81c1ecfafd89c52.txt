@@ -1,0 +1,86 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS06_RepresentedDiagrams.RepresentedDiagrams.Representations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS03_InsertingPoints.Parameters
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS01_EvaluationAndRepresentation.EvaluationRestrictionTriangles.EvaluationRestrictionSquare
+
+/-! Parameter transport of a specified uncurried representation, including its point image.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.PointEvaluation.RepresentationParameters
+open SCT SCT.Operations SCT.Morphism SCT.Product.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I C P Q : CAT Γ} (a : MAP One I)
+  (h : MAP P (Fun I C)) (H : MAP (P ×ₛ I) C) (β : funUncurry h =₁ H) (r : MAP Q P)
+local notation "j" => insert (P := P) a
+local notation "i" => insert (P := Q) a
+local notation "S" => productMap r (id₁ I)
+local notation "delta" => Parameters.ParameterInsertion.value (a := a) r
+local notation "change" => EvaluationRestrictionSquare.change H j r S i delta
+local notation "nativeChange" => EvaluationRestrictionSquare.change (funUncurry h) j r S i delta
+local notation "A" => comp_assoc r h (evAt a)
+local notation "mu" => AtPoint.uncurry_image (a := a) h
+local notation "nu" => AtPoint.uncurry_image (a := a) (h ◦ r)
+local notation "b" => evaluate_restrict funEval h r
+
+def native : (((b ▷ i) ∙ nu) ∙ A) =₂ (nativeChange ∙ (mu ▷ r)) := by
+  calc
+    _ =₂ (b ▷ i) ∙ (nu ∙ A) := comp₂_assoc _ _ _
+    _ =₂ (b ▷ i) ∙ (((b ⁻¹) ▷ i) ∙ (nativeChange ∙ (mu ▷ r))) :=
+      comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹ ∙
+        comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)) ∙
+        Parameters.UncurryParameter.composition (a := a) (h := h) (k := r))
+    _ =₂ (b ▷ i) ∙ ((b ▷ i) ⁻¹ ∙ (nativeChange ∙ (mu ▷ r))) :=
+      comp₂_cong (id₂ _) (comp₂_cong (preWhisker_inverse _ _) (id₂ _))
+    _ =₂ _ := comp_inv_left _ _
+
+def restrictPoint :
+    ((AtPoint.represented_point (a := a) h H β ▷ r) ∙ A ⁻¹) =₂
+    (change ⁻¹ ∙ AtPoint.represented_point (a := a) (h ◦ r) (H ◦ S)
+      (Representations.restrict h H β r)) := by
+  let cp := AtPoint.represented_point (a := a) h H β ▷ r
+  let cq := AtPoint.represented_point (a := a) (h ◦ r) (H ◦ S)
+    (Representations.restrict h H β r)
+  have square := EvaluationRestrictionSquare.changeInputs (funUncurry h) j r S i delta β
+  have core : (change ∙ cp) =₂ (cq ∙ A) := by
+    calc
+      _ =₂ change ∙ (((β ▷ j) ▷ r) ∙ (mu ▷ r)) :=
+        comp₂_cong (id₂ _) (preWhisker_comp₂ _ _ _)
+      _ =₂ (change ∙ ((β ▷ j) ▷ r)) ∙ (mu ▷ r) := (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (((β ▷ S) ▷ i) ∙ nativeChange) ∙ (mu ▷ r) := comp₂_cong (square ⁻¹) (id₂ _)
+      _ =₂ ((β ▷ S) ▷ i) ∙ (nativeChange ∙ (mu ▷ r)) := comp₂_assoc _ _ _
+      _ =₂ ((β ▷ S) ▷ i) ∙ (((b ▷ i) ∙ nu) ∙ A) :=
+        comp₂_cong (id₂ _) ((native a h r) ⁻¹)
+      _ =₂ ((((β ▷ S) ▷ i) ∙ (b ▷ i)) ∙ nu) ∙ A :=
+        comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ _ := comp₂_cong (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)) (id₂ _)
+  apply cancel_left change
+  exact (comp_inv_left change cq) ⁻¹ ∙
+    (comp_inv_right cq A ∙
+      (comp₂_cong core (id₂ (A ⁻¹)) ∙ (comp₂_assoc change cp (A ⁻¹)) ⁻¹))
+
+def parameterPoint (q : MAP Q (Fun I C)) (H' : MAP (Q ×ₛ I) C)
+    (β' : funUncurry q =₁ H') (α : q =₁ (h ◦ r)) (γ : H' =₁ (H ◦ S))
+    (image : (Representations.restrict h H β r ∙ evaluate_eq funEval α) =₂ (γ ∙ β')) :
+    ((AtPoint.represented_point (a := a) h H β ▷ r) ∙
+      (A ⁻¹ ∙ (evAt a ◁ α))) =₂
+    ((change ⁻¹ ∙ (γ ▷ i)) ∙ AtPoint.represented_point (a := a) q H' β') := by
+  have points :
+      (AtPoint.represented_point (a := a) (h ◦ r) (H ◦ S)
+          (Representations.restrict h H β r) ∙ (evAt a ◁ α)) =₂
+      ((γ ▷ i) ∙ AtPoint.represented_point (a := a) q H' β') :=
+    paste_square₂ (unconst_sides₂ (AtPoint.uncurry_square (a := a) α)) (pre_square₂ i image)
+  calc
+    _ =₂ ((AtPoint.represented_point (a := a) h H β ▷ r) ∙ A ⁻¹) ∙ (evAt a ◁ α) :=
+      (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (change ⁻¹ ∙ AtPoint.represented_point (a := a) (h ◦ r) (H ◦ S)
+        (Representations.restrict h H β r)) ∙ (evAt a ◁ α) :=
+      comp₂_cong (restrictPoint a h H β r) (id₂ _)
+    _ =₂ change ⁻¹ ∙ ((γ ▷ i) ∙ AtPoint.represented_point (a := a) q H' β') :=
+      comp₂_cong (id₂ _) points ∙ comp₂_assoc _ _ _
+    _ =₂ _ := (comp₂_assoc _ _ _) ⁻¹
+
+end SCT.PointEvaluation.RepresentationParameters

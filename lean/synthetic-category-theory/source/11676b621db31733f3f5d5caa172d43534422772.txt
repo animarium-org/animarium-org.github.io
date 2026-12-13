@@ -1,0 +1,79 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS04_SumMappings.SumMappingSquare
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS04_SumMappings.SumParameterExtension
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS01_DependentProducts.ContextualDependentProducts.ProductAnimae
+
+/-! Universality of the actual sum restriction map. The extra inputs are the
+manuscript Π-anima clause and canonical functor-category preservation.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Sums.MappingUniversality
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Equivalence
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.Product.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (SCT.extend Γ A)}
+  (K : PreservesProducts W) (H : PreservesFunctorCategories K)
+  (P : Products.Data W) (UP : Products.Universal W P) (PA : Products.PreservesAnimae P)
+  (S : Sums.Data W) (US : Sums.Universal W P S)
+  (B : CAT (SCT.extend Γ A)) (D : CAT Γ)
+local notation "rho" => MappingSquare.comparison K P S B D
+local notation "Q" => P.product (Map B (W.obj D))
+
+def evaluation {X : CAT Γ} (h : MAP X (Map (S.total B) D)) :
+    uncurry (P.uncurry (rho ◦ h)) =₁ ParameterExtension.restriction K S (uncurry h) := by
+  have localComparison : P.uncurry (rho ◦ h) =₁
+      mapPre (S.pair B) ◦ (MappingComparison.comparison K (S.total B) D ◦ W.map h) := by
+    calc
+      _ =₁ P.uncurry rho ◦ W.map h := by exact Products.Functoriality.uncurryComposite P _ _
+      _ =₁ MappingSquare.localMap K S B D ◦ W.map h := by exact (P.beta _) ⁻¹ ▷ _
+      _ =₁ _ := by exact comp_assoc _ _ _
+  calc
+    _ =₁ uncurry (mapPre (S.pair B) ◦ (MappingComparison.comparison K (S.total B) D ◦ W.map h)) := by
+      exact uncurry_eq localComparison
+    _ =₁ uncurry (MappingComparison.comparison K (S.total B) D ◦ W.map h) ◦
+        productMap (id₁ (W.obj X)) (S.pair B) := by exact mapPre_uncurry _ _
+    _ =₁ _ := by exact MappingComparison.restrict K h ▷ _
+
+def lift {X : CAT Γ} (xAn : isAn X) (g : MAP X Q) : MAP X (Map (S.total B) D) :=
+  mapCurry xAn (ParameterExtension.extension K H S (uncurry (P.uncurry g)))
+
+def liftImage {X : CAT Γ} (xAn : isAn X) (g : MAP X Q) : rho ◦ lift K H P S B D xAn g =₁ g :=
+  Products.Reflection.point P UP (uncurry_reflect (W.anima xAn) _ _ (by
+    calc
+      _ =₁ ParameterExtension.restriction K S (uncurry (lift K H P S B D xAn g)) := by
+        exact evaluation K P S B D _
+      _ =₁ ParameterExtension.restriction K S (ParameterExtension.extension K H S (uncurry (P.uncurry g))) := by
+        exact ParameterExtension.restrictionCong K S (mapCurry_β xAn _)
+      _ =₁ _ := by exact ParameterExtension.beta K H S _))
+
+def reflection {X : CAT Γ} (xAn : isAn X) (h k : MAP X (Map (S.total B) D))
+    (d : rho ◦ h =₁ rho ◦ k) : h =₁ k :=
+  uncurry_reflect xAn h k (ParameterExtension.reflection K H P S US _ _ (by
+    calc
+      _ =₁ uncurry (P.uncurry (rho ◦ h)) := by exact (evaluation K P S B D h) ⁻¹
+      _ =₁ uncurry (P.uncurry (rho ◦ k)) := by exact uncurry_eq (Products.Reflection.action P d)
+      _ =₁ _ := by exact evaluation K P S B D k))
+
+def inverse : MAP Q (Map (S.total B) D) := lift K H P S B D (PA.anima (map_isAn _ _)) (id₁ Q)
+
+def rightInverse : rho ◦ inverse K H P PA S B D =₁ id₁ Q :=
+  liftImage K H P UP S B D (PA.anima (map_isAn _ _)) _
+
+def leftInverse : inverse K H P PA S B D ◦ rho =₁ id₁ (Map (S.total B) D) :=
+  reflection K H P S US B D (map_isAn _ _) _ _ (by
+    calc
+      _ =₁ (rho ◦ inverse K H P PA S B D) ◦ rho := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ id₁ Q ◦ rho := by exact rightInverse K H P UP PA S B D ▷ rho
+      _ =₁ rho := by exact comp_unitL _
+      _ =₁ _ := by exact (comp_unitR _) ⁻¹)
+
+def isEquiv : IsEquiv rho where
+  inverse := inverse K H P PA S B D
+  left_inverse_law := (leftInverse K H P UP PA S US B D) ⁻¹
+  right_inverse_law := (rightInverse K H P UP PA S B D) ⁻¹
+
+end SCT.Contexts.Sums.MappingUniversality
+end
+

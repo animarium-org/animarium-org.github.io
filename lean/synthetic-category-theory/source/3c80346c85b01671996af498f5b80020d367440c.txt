@@ -1,0 +1,238 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativePullbackTarget.RelativeMappingPullbackTarget
+
+/-! # Maps into a fiber as relative maps
+
+Let `C` be the fiber of `q : Y → Z` over a point `a` of `Z`, witnessed by a pullback
+square `s`. Then `Map(B, C)` is equivalent to the relative mapping anima from `B`
+(over `Z` through `a`) to `Y`. The equivalence identifies `Map(B, C)` with maps over
+`*` and then applies `RelativeMappingPullbackTarget`. It sends the name of
+`f : B → C` to the projection of `f` over `Z`.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping.Fiber
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Over.Identifications.OverBase
+open SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context}
+
+/-- The named terminal functor is an equivalence onto the terminal mapping anima. -/
+def terminalNameIsEquiv (B : CAT Γ) :
+    IsEquiv (MappingAnima.Points.name (terminate B)) where
+  inverse := terminate (Map B One)
+  left_inverse_law := terminal_identification _ _
+  right_inverse_law := uncurry_reflect (map_isAn B One) _ _ (terminal_identification _ _)
+
+namespace OverOne
+variable (B : CAT Γ) {C : CAT Γ} (r : MAP C One)
+
+/-- For `r : C → *`, `Map(B, C)` with the identity and the terminal functor is a cone
+for `Map_*(B, C)`. -/
+def cone : Cone (mapPost (C := B) r) (MappingAnima.Points.name (terminate B)) (Map B C) where
+  left := id₁ (Map B C)
+  right := terminate (Map B C)
+  «match» := uncurry_reflect (map_isAn B C) _ _ (terminal_identification _ _)
+
+/-- It is a pullback, since naming `B → *` is an equivalence. -/
+def universal : IsPullback (cone B r) :=
+  isPullback_from_left_isEquiv (terminalNameIsEquiv B) _ (id_isEquiv _)
+
+/-- The induced map `Map(B, C) → Map_*(B, C)`. -/
+def lift : MAP (Map B C)
+    (RelativeMapping.object (CategoryOverBase.category_over B (terminate B))
+      (CategoryOverBase.category_over C r)) := pullback_factor (cone B r)
+
+/-- The lift is an equivalence. -/
+def isEquiv : IsEquiv (lift B r) := universal B r
+
+/-- The lift restricts the pullback cone to `cone`. -/
+def image : cone_restrict (lift B r) (pullback_cone _ _) ≅ᶜ cone B r :=
+  pullback_factor_β _
+
+/-- A map `f : B → C` as a functor over `*`. -/
+def point (f : MAP B C) :
+    FunctorOverBase (CategoryOverBase.category_over B (terminate B))
+      (CategoryOverBase.category_over C r) :=
+  ⟨f, terminal_identification _ _⟩
+
+/-- At the name of `f` the family of the cone is `f`, over `*`. -/
+def pointFamilyImage (f : MAP B C) :
+    IdentificationOver (A := One)
+      (RelativeMapping.coneFamily (CategoryOverBase.category_over B (terminate B))
+        (CategoryOverBase.category_over C r)
+        (cone_restrict (MappingAnima.Points.name f) (cone B r)))
+      (comp_over (point B r f)
+        (RelativeMapping.unitProjection (CategoryOverBase.category_over B (terminate B)))) := by
+  let identification := (MappingAnima.Points.name_representation f).evaluation ∙
+    uncurry_eq (comp_unitL (MappingAnima.Points.name f))
+  exact ⟨identification, compatible_to_over (terminal_unique₂ _ _)⟩
+
+/-- The lift sends the name of `f` to `f` as a functor over `*`. -/
+def pointImage (f : MAP B C) :
+    IdentificationOver (A := One)
+      (comp_over
+        (RelativeMapping.coneFamily (CategoryOverBase.category_over B (terminate B))
+          (CategoryOverBase.category_over C r)
+          (cone_restrict (MappingAnima.Points.name f) (cone B r)))
+        (RelativeMapping.unitInverse (CategoryOverBase.category_over B (terminate B))))
+      (point B r f) := by
+  let identification := MappingAnima.Points.decode_name f ∙
+    MappingAnima.Points.decode_eq (comp_unitL (MappingAnima.Points.name f))
+  exact ⟨identification, compatible_to_over (terminal_unique₂ _ _)⟩
+end OverOne
+
+variable {Y Z C : CAT Γ} {q : MAP Y Z} {a : MAP One Z}
+  (s : Cone q a C) (e : IsPullback s) (B : CAT Γ)
+
+/-- The fiber `C` of `q` over `a` as a base change of `Y` along `a`. -/
+def presentation : BaseChange.Presentation a (CategoryOverBase.category_over Y q) := ⟨C, s, e⟩
+
+local notation "E" => CategoryOverBase.category_over B (terminate B)
+local notation "D" => CategoryOverBase.category_over Y q
+local notation "L" => CategoryOverBase.category_over B (a ◦ terminate B)
+local notation "BC" => presentation s e
+local notation "lift" => OverOne.lift B s.right
+
+/-- The equivalence `Map(B, C) ≃ Map_Z(B, Y)`: the lift to `Map_*(B, C)` followed by
+projection to `Y`. -/
+def comparison : MAP (Map B C) (RelativeMapping.object L D) :=
+  PullbackTarget.projection BC E ◦ lift
+
+/-- The comparison is an equivalence. -/
+def isEquiv : IsEquiv (comparison s e B) :=
+  equiv_compose lift (PullbackTarget.projection BC E)
+    (OverOne.isEquiv B s.right) (PullbackTarget.projectionIsEquiv BC E)
+
+private def projectComparison {R : CAT Γ}
+    {u v : Cone (mapPost (C := B) s.right) (MappingAnima.Points.name (terminate B)) R}
+    (d : u ≅ᶜ v) : PullbackTarget.projectCone BC E u ≅ᶜ PullbackTarget.projectCone BC E v :=
+  cone_change_right_identification _
+    (cone_swap_identification (Cone.Pasting.compare _ _ _ (cone_swap_identification d)))
+
+/-- The pullback cone of `Map_Z(B, Y)` restricted along the comparison: postcomposition
+with `C → Y`, the terminal functor, and the matching of `s`. -/
+def cone : Cone (mapPost (C := B) q) (MappingAnima.Points.name (a ◦ terminate B)) (Map B C) :=
+  PullbackTarget.projectCone BC E (OverOne.cone B s.right)
+
+/-- The comparison restricts the pullback cone to `cone`. -/
+def image : cone_restrict (comparison s e B) (pullback_cone _ _) ≅ᶜ cone s e B := by
+  calc
+    _ ≅ᶜ cone_restrict lift (cone_restrict (PullbackTarget.projection BC E) (pullback_cone _ _)) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict lift (PullbackTarget.projectionCone BC E) := by
+      exact cone_identification_restrict_One _ (PullbackTarget.projectionImage BC E)
+    _ ≅ᶜ PullbackTarget.projectCone BC E (cone_restrict lift (pullback_cone _ _)) := by
+      exact PullbackTarget.projectRestrict BC E _ _
+    _ ≅ᶜ _ := by exact projectComparison s e B (OverOne.image B s.right)
+
+/-- Its left leg is postcomposition with `C → Y`. -/
+def underlyingImage :
+    (pullback₁ : MAP (RelativeMapping.object L D) (Map B Y)) ◦ comparison s e B =₁
+      mapPost (C := B) s.left :=
+  comp_unitR _ ∙ (image s e B).left
+
+/-- The same for a family of maps `R → Map(B, C)`. -/
+def parameterImage {R : CAT Γ} (h : MAP R (Map B C)) :
+    cone_restrict (comparison s e B ◦ h) (pullback_cone _ _) ≅ᶜ
+      PullbackTarget.projectCone BC E (cone_restrict h (OverOne.cone B s.right)) := by
+  calc
+    _ ≅ᶜ cone_restrict h (cone_restrict (comparison s e B) (pullback_cone _ _)) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict h (cone s e B) := by
+      exact cone_identification_restrict_One _ (image s e B)
+    _ ≅ᶜ _ := by exact PullbackTarget.projectRestrict BC E _ _
+
+/-- The comparison evaluates to the projection of the lifted family to `Y`, over `Z`. -/
+def evaluationImage {R : CAT Γ} (h : MAP R (Map B C)) :
+    IdentificationOver (A := One)
+      (RelativeMapping.evaluate L D (comparison s e B ◦ h))
+      (PullbackTarget.projectFamily BC E
+        (RelativeMapping.coneFamily E (BC).over (cone_restrict h (OverOne.cone B s.right)))) := by
+  exact comp_identification_over
+    (PullbackTarget.coneFamilyProjection BC E _)
+    (RelativeMapping.coneFamilyCompare L D (parameterImage s e B h))
+
+/-- Projection commutes with the change of base from `*` along `a`. -/
+def projectUnit (F : FunctorOverBase (CategoryOverBase.category_over B (terminate B))
+    (presentation s e).over) :
+    IdentificationOver (A := One)
+      (PullbackTarget.projectFamily BC E (comp_over F (RelativeMapping.unitProjection E)))
+      (comp_over (comp_over_map a (BC).projection F) (RelativeMapping.unitProjection L)) := by
+  let U := RelativeMapping.unitProjection E
+  let V := RelativeMapping.unitProjection L
+  let G := (BC).projection
+  let F' := postcompose_over a F
+  let T := postcompose_over a U
+  let frame := comp_assoc (pr₂ : MAP (One ×ₛ B) B) (terminate B) a
+  let x := restrict_triangle (a ◦ s.right) F.functor F'.cell (pr₂ : MAP (One ×ₛ B) B)
+  let y := restrict_triangle q s.left s.match (F.functor ◦ (pr₂ : MAP (One ×ₛ B) B))
+  have terminalFrame : T.cell =₂ frame :=
+    Single.comp₂_unitL frame ∙ comp₂_cong (postWhisker_id₂ a _) (id₂ frame)
+  have rawFrame : (comp_over_map a G (comp_over F U)).cell =₂
+      frame ∙ (comp_over G (comp_over F' V)).cell := by
+    have composition : (comp_over_map a G (comp_over F U)).cell =₂
+        (comp_over G (postcompose_over a (comp_over F U))).cell :=
+      ChangeOfBase.compositionFrame a G (comp_over F U)
+    have baseChange : (comp_over G (postcompose_over a (comp_over F U))).cell =₂
+        (comp_over G (comp_over F' T)).cell :=
+      comp₂_cong ((postcompose_compose a s.right F.functor U.functor F.cell U.cell) ⁻¹) (id₂ _)
+    have normalization : (comp_over G (comp_over F' T)).cell =₂
+        frame ∙ (comp_over G (comp_over F' V)).cell := by
+      calc
+        _ =₂ (frame ∙ x) ∙ y := by
+          exact comp₂_cong (comp₂_cong terminalFrame (id₂ x)) (id₂ y)
+        _ =₂ frame ∙ (x ∙ y) := by exact comp₂_assoc _ _ _
+        _ =₂ _ := by
+          exact comp₂_cong (id₂ frame) (comp₂_cong ((Single.comp₂_unitL x) ⁻¹) (id₂ y))
+    exact normalization ∙ (baseChange ∙ composition)
+  have sourceFrame :
+      (PullbackTarget.projectFamily BC E (comp_over F U)).cell =₂
+        (comp_over G (comp_over F' V)).cell :=
+    inv_comp_left frame _ ∙ comp₂_cong (id₂ (frame ⁻¹)) rawFrame
+  have targetFrame :
+      (comp_over (comp_over_map a G F) V).cell =₂
+        (comp_over (comp_over G F') V).cell :=
+    comp₂_cong (id₂ _) (comp₂_cong
+      (preWhisker V.functor ◁ ChangeOfBase.compositionFrame a G F) (id₂ _))
+  let associate := (IdentificationOver.associator G F' V).symm
+  exact ⟨associate.identification,
+    replace_sides₂ (const_cong (sourceFrame ⁻¹)) (const_cong (targetFrame ⁻¹)) associate.over⟩
+
+/-- A map `f : B → C`, composed to `Y`, as a functor over `Z`. -/
+def projectedPoint (f : MAP B C) : FunctorOverBase L D :=
+  comp_over_map a (BC).projection (OverOne.point B s.right f)
+
+/-- The comparison sends the name of `f` to `f`, composed to `Y`, as a functor over `Z`. -/
+def pointImage (f : MAP B C) :
+    IdentificationOver (A := One)
+      (RelativeMapping.decode (comparison s e B ◦ MappingAnima.Points.name f))
+      (projectedPoint s e B f) := by
+  let U := RelativeMapping.unitInverse L
+  let V := RelativeMapping.unitProjection L
+  let F := projectedPoint s e B f
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (PullbackTarget.projectFamily BC E
+          (RelativeMapping.coneFamily E (BC).over
+            (cone_restrict (MappingAnima.Points.name f) (OverOne.cone B s.right)))) U) := by
+      exact (evaluationImage s e B (MappingAnima.Points.name f)).precompose U
+    IdentificationOver (A := One) _
+        (comp_over (PullbackTarget.projectFamily BC E
+          (comp_over (OverOne.point B s.right f) (RelativeMapping.unitProjection E))) U) := by
+      exact (PullbackTarget.projectFamilyComparison BC E (OverOne.pointFamilyImage B s.right f)).precompose U
+    IdentificationOver (A := One) _ (comp_over (comp_over F V) U) := by
+      exact (projectUnit s e B (OverOne.point B s.right f)).precompose U
+    IdentificationOver (A := One) _ (comp_over F (comp_over V U)) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over F (id_over L)) := by
+      exact (InverseLaws.RelativeInverse.right_law (F := V)
+        (e := SCT.Product.Constructions.product_unitL_isEquiv B)).postcompose F
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.rightUnit F
+
+end SCT.Over.RelativeMapping.Fiber
+end

@@ -1,0 +1,88 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.CosliceEvaluationFrames
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS01_FunctorsIntoSlices.EndpointFibers
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS06_FunctorCategories.FunctorCategoryClosure
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS05_Closure.Composition
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS05_Closure.BaseChange
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS01_LeftRightFibrations.FibrationEquivalences
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeCartesian.BaseChangeCartesian
+
+/-! Restrict postcomposition on arrows first to a specified source over the
+base and then to a specified source in the total category.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.CosliceRightFibration
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open SCT.Pullback.Constructions SCT.Over SCT.Equivalence SCT.Ident.Coherence
+open SCT.FunctorCategory.Functoriality SCT.Cone.Transport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D : CAT Γ} (f : MAP C D) (x : MAP One C)
+local notation "T" => DirectedPullback.category f (id₁ D)
+local notation "outer" => cone_swap (DirectedPullback.Endpoint.source f)
+local notation "outerPB" => SwappedCone.isPullback (e := DirectedPullback.Endpoint.sourceIsPullback f)
+local notation "arrows" => (⟨Ar C, ev₀⟩ : CategoryOverBase C)
+local notation "sources" => (⟨T, (outer).left⟩ : CategoryOverBase C)
+local notation "frame" => Pointwise.CosliceEvaluationFrames.evaluationImage f
+
+def relativeArrow : FunctorOverBase arrows sources :=
+  ⟨DirectedEvaluation.source f, (frame).right⟩
+
+private def arrowRight (right : IsRightFibration f) : IsRightFibration (relativeArrow f).functor := by
+  apply Composition.cancelRight _ (outer).right (BaseChange.right outer outerPB right)
+  let law := (frame).left
+  exact Equivalences.preservesRight (funPost (C := «[1]») f) _ (id₁ _) (id₁ _)
+    (by
+      calc
+        _ =₁ funPost f := by exact comp_unitL _
+        _ =₁ (outer).right ◦ (relativeArrow f).functor := by exact law ⁻¹
+        _ =₁ _ := by exact (comp_unitR _) ⁻¹)
+    (id_isEquiv _) (id_isEquiv _) (FunctorCategoryClosure.right f «[1]» right)
+
+private def sourceFiber : Over.BaseChange.Presentation x arrows :=
+  ⟨_, SliceEndpointFibers.coslice x, SliceEndpointFibers.cosliceUniversal x⟩
+
+private def targetFiber : Over.BaseChange.Presentation x sources := by
+  let rectangle := cone_swap (SliceEndpointFibers.coslice (f ◦ x))
+  let inner := Insertion.cone x f outer outerPB rectangle
+  exact ⟨Coslice D (f ◦ x), cone_swap inner, SwappedCone.isPullback
+    (e := Insertion.isPullback x f outer outerPB rectangle
+      (SwappedCone.isPullback (e := SliceEndpointFibers.cosliceUniversal (f ◦ x))))⟩
+
+/-- The arrow map between the actual coslices, induced by postcomposition
+with f and restriction to the prescribed source x. -/
+def map : MAP (Coslice C x) (Coslice D (f ◦ x)) :=
+  (Over.BaseChange.Cartesian.map (sourceFiber x) (targetFiber f x) (relativeArrow f)).functor
+
+/-- The full universal cone image specifies the source identification together
+with the image arrow over the chosen source. -/
+def image := Over.BaseChange.Cartesian.squareImage (sourceFiber x) (targetFiber f x) (relativeArrow f)
+
+/-- Forgetting the prescribed source gives postcomposition on the underlying arrow. -/
+def arrowImage :
+    (SliceEndpointFibers.coslice (f ◦ x)).left ◦ map f x =₁
+      funPost f ◦ (SliceEndpointFibers.coslice x).left := by
+  let inserted := Insertion.middleImage x f outer outerPB (cone_swap (SliceEndpointFibers.coslice (f ◦ x)))
+  let leg := (targetFiber f x).cone.left
+  let proj := (outer).right
+  let baseArrow := (SliceEndpointFibers.coslice x).left
+  calc
+    _ =₁ (proj ◦ leg) ◦ map f x := by exact inserted.right ⁻¹ ▷ _
+    _ =₁ proj ◦ (leg ◦ map f x) := by exact comp_assoc _ _ _
+    _ =₁ proj ◦ ((relativeArrow f).functor ◦ baseArrow) := by exact proj ◁ (image f x).left
+    _ =₁ (proj ◦ (relativeArrow f).functor) ◦ baseArrow := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact (frame).left ▷ _
+
+/-- The comparison square exhibits the action on coslices as base change of
+directed source evaluation along the fiber of the specified source. -/
+def mapSquare := Over.BaseChange.Cartesian.square (sourceFiber x) (targetFiber f x) (relativeArrow f)
+
+def mapUniversal : IsPullback (mapSquare f x) :=
+  Over.BaseChange.Cartesian.squareUniversal (sourceFiber x) (targetFiber f x) (relativeArrow f)
+
+def right (given : IsRightFibration f) : IsRightFibration (map f x) :=
+  BaseChange.right _ (mapUniversal f x) (arrowRight f given)
+
+end SCT.Fibration.CosliceRightFibration

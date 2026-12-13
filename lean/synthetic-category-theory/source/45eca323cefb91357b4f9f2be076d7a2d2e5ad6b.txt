@@ -1,0 +1,136 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS06_IteratedContexts.FlatteningCorrespondence
+
+/-! Decode the represented correspondence at an actual contextual functor.
+Encoding the result gives the specified point of that same equivalence.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.Iterated
+open SCT SCT.Operations SCT.Terminal SCT.Ident.Coherence SCT.Equivalence
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Contexts.Recovery SCT.MappingAnima
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {K : AN Γ} {W : Core Γ (extend Γ K)} (T : Totals W)
+open SCT.Terminal.Constructions SCT.MappingAnima.Points
+
+namespace Points
+variable {B : CAT (extend Γ K)} (U : Products.Universal W T.products)
+
+def pack (a : MAP One B) : MAP One (T.products.product B) :=
+  T.products.curry (a ◦ terminate (W.obj One))
+
+def unpack (h : MAP One (T.products.product B)) : MAP One B := T.products.uncurry h ◦ W.back
+
+def packCompare {a b : MAP One B} (d : a =₁ b) : pack T a =₁ pack T b :=
+  Products.Reflection.point T.products U (T.products.beta _ ∙ ((d ▷ terminate (W.obj One)) ∙ (T.products.beta _) ⁻¹))
+
+def unpackCompare {h k : MAP One (T.products.product B)} (d : h =₁ k) : unpack T h =₁ unpack T k :=
+  Products.Reflection.action T.products d ▷ W.back
+
+def unpackPack (a : MAP One B) : unpack T (pack T a) =₁ a := by
+  calc
+    _ =₁ (a ◦ terminate (W.obj One)) ◦ W.back := by exact (T.products.beta _) ⁻¹ ▷ _
+    _ =₁ a ◦ (terminate _ ◦ W.back) := by exact comp_assoc _ _ _
+    _ =₁ a ◦ id₁ One := by exact a ◁ terminal_identification _ _
+    _ =₁ _ := by exact comp_unitR _
+
+def packUnpack (h : MAP One (T.products.product B)) : pack T (unpack T h) =₁ h := by
+  have e : W.back ◦ terminate (W.obj One) =₁ id₁ (W.obj One) :=
+    equiv_reflect W.terminal.isEquiv _ _ (terminal_identification _ _)
+  apply Products.Reflection.point T.products U
+  calc
+    _ =₁ (T.products.uncurry h ◦ W.back) ◦ terminate (W.obj One) := by exact (T.products.beta _) ⁻¹
+    _ =₁ T.products.uncurry h ◦ (W.back ◦ terminate _) := by exact comp_assoc _ _ _
+    _ =₁ T.products.uncurry h ◦ id₁ _ := by exact T.products.uncurry h ◁ e
+    _ =₁ _ := by exact comp_unitR _
+
+/-- Equality after packing detects the full point identification. -/
+def reflect {a b : MAP One B} (d : pack T a =₁ pack T b) : a =₁ b :=
+  unpackPack T b ∙ (unpackCompare T d ∙ (unpackPack T a) ⁻¹)
+
+def packedPaths (M : MappingData T) (a b : MAP One B) :
+    Equiv (T.products.product (a ＝ b)) (pack T a ＝ pack T b) := by
+  let e := terminate (W.obj One)
+  have eEquiv : IsEquiv e := equiv_transport (terminal_identification W.terminal.functor e) W.terminal.isEquiv
+  let frame : Equiv (a ＝ b) (T.products.uncurry (pack T a) ＝ T.products.uncurry (pack T b)) :=
+    ⟨_, equiv_compose _ _ (SCT.Equivalence.Whiskering.preWhisker_isEquiv e eEquiv a b)
+      (SCT.Ident.EndpointTransport.changeEndpoints₂_isEquiv (T.products.beta (a ◦ e)) (T.products.beta (b ◦ e)))⟩
+  let E := (M.universal.identification (pack T a) (pack T b))
+  exact ⟨_, equiv_compose _ _ (M.product frame).isEquiv (equiv_inverse E)⟩
+
+end Points
+
+variable (A : AN (extend Γ K)) (R : Contract T.sums T.base)
+  {W' : Core (extend Γ K) (extend (extend Γ K) A)} (TA : Totals W')
+  {anima : isAn (T.sums.total A.category)}
+  {W'' : Core Γ (extend Γ (⟨T.sums.total A.category, anima⟩ : AN Γ))} (TY : Totals W'')
+variable (RA : Contract TA.sums TA.base) (RY : Contract TY.sums TY.base)
+  (M : MappingData T) (MA : MappingData TA) (MY : MappingData TY)
+  (C D : CAT (extend (extend Γ K) A))
+local notation "E" => forwardMapping T A R TA TY RA RY M MA MY C D
+local notation "F" => forward T A TA TY
+
+def encoded (f : MAP C D) := Points.pack T (Points.pack TA (name f))
+
+def moved (f : MAP C D) : MAP (F C) (F D) :=
+  decode (Points.unpack TY ((E).functor ◦ encoded T A TA C D f))
+
+def returned (g : MAP (F C) (F D)) : MAP C D :=
+  decode (Points.unpack TA (Points.unpack T ((E).isEquiv.inverse ◦ Points.pack TY (name g))))
+
+local notation "move" => moved T A R TA TY RA RY M MA MY C D
+local notation "back" => returned T A R TA TY RA RY M MA MY C D
+
+def movedImage (f : MAP C D) : Points.pack TY (name (move f)) =₁ (E).functor ◦ encoded T A TA C D f :=
+  Points.packUnpack TY MY.universal _ ∙ Points.packCompare TY MY.universal (name_decode _)
+
+def returnedImage (g : MAP (F C) (F D)) :
+    encoded T A TA C D (back g) =₁ (E).isEquiv.inverse ◦ Points.pack TY (name g) :=
+  Points.packUnpack T M.universal _ ∙ Points.packCompare T M.universal
+    (Points.packUnpack TA MA.universal _ ∙ Points.packCompare TA MA.universal (name_decode _))
+
+def returnedMoved (f : MAP C D) : back (move f) =₁ f := by
+  apply name_reflect
+  apply Points.reflect TA
+  apply Points.reflect T
+  calc
+    _ =₁ (E).isEquiv.inverse ◦ Points.pack TY (name (move f)) := by exact returnedImage T A R TA TY RA RY M MA MY C D _
+    _ =₁ (E).isEquiv.inverse ◦ ((E).functor ◦ encoded T A TA C D f) := by exact (E).isEquiv.inverse ◁ movedImage T A R TA TY RA RY M MA MY C D _
+    _ =₁ ((E).isEquiv.inverse ◦ (E).functor) ◦ encoded T A TA C D f := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ encoded T A TA C D f := by exact (E).isEquiv.left_inverse_law ⁻¹ ▷ _
+    _ =₁ _ := by exact comp_unitL _
+
+def movedReturned (g : MAP (F C) (F D)) : move (back g) =₁ g := by
+  apply name_reflect
+  apply Points.reflect TY
+  calc
+    _ =₁ (E).functor ◦ encoded T A TA C D (back g) := by exact movedImage T A R TA TY RA RY M MA MY C D _
+    _ =₁ (E).functor ◦ ((E).isEquiv.inverse ◦ Points.pack TY (name g)) := by exact (E).functor ◁ returnedImage T A R TA TY RA RY M MA MY C D _
+    _ =₁ ((E).functor ◦ (E).isEquiv.inverse) ◦ Points.pack TY (name g) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ Points.pack TY (name g) := by exact (E).isEquiv.right_inverse_law ⁻¹ ▷ _
+    _ =₁ _ := by exact comp_unitL _
+
+
+/-- Compare the dependent products of the native identity categories of
+two actual functors and their moved images. Both path directions come
+from the inverse of this very map. -/
+def movedIdentifications (u v : MAP C D) :
+    Equiv (T.products.product (TA.products.product (u ＝ v))) (TY.products.product (move u ＝ move v)) := by
+  let names : Equiv (u ＝ v) (name u ＝ name v) := ⟨_, name_eq_isEquiv u v⟩
+  let x := Points.pack TA (name u)
+  let y := Points.pack TA (name v)
+  let inner := Points.packedPaths TA MA (name u) (name v)
+  let source := Points.packedPaths T M x y
+  let geometric := identificationMapping T A R TA TY RA RY M MA MY C D (encoded T A TA C D u) (encoded T A TA C D v)
+  let matchEndpoints := SCT.Ident.EndpointTransport.changeEndpoints₂_isEquiv
+    ((movedImage T A R TA TY RA RY M MA MY C D u) ⁻¹) ((movedImage T A R TA TY RA RY M MA MY C D v) ⁻¹)
+  let target := Points.packedPaths TY MY (name (move u)) (name (move v))
+  let endNames : Equiv (move u ＝ move v) (name (move u) ＝ name (move v)) := ⟨_, name_eq_isEquiv _ _⟩
+  let first := equiv_compose _ _ (M.product (MA.product names)).isEquiv (M.product inner).isEquiv
+  let second := equiv_compose _ _ source.isEquiv geometric.isEquiv
+  let third := equiv_compose _ _ matchEndpoints (equiv_inverse target.isEquiv)
+  exact ⟨_, equiv_compose _ _ (equiv_compose _ _ (equiv_compose _ _ first second) third)
+    (equiv_inverse (MY.product endNames).isEquiv)⟩
+
+end SCT.Contexts.Substitution.Iterated
+end

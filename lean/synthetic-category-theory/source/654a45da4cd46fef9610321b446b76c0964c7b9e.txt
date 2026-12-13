@@ -1,0 +1,108 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS01_EvaluationAndRepresentation.RegroupingEvaluation.RepresentedFamilyRestriction
+
+/-! # Evaluating a triangle of parameter maps
+
+Given a triangle `κ : g ◦ r = s` of parameter maps, the restriction identification
+of `evaluate e f` along `s` is compared with restricting first along `g` and then
+along `r`. The comparison is a frame built from `κ`; a second form inverts all
+restriction identifications.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.EvaluationChangedRestriction
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence SCT.Ident.Square
+open SCT.Ident.Triangle
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence
+open SCT.MappingAnima SCT.MappingAnima.Currying
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationSubstitution
+open SCT.FunctorCategory.EvaluationRepresentation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {F C D A P Q : CAT Γ} (e : MAP (F ×ₛ C) D)
+
+/-- Evaluation preserves the inverse of a single identification. -/
+def inverse {f h : MAP A F} (α : f =₁ h) :
+    evaluate_eq e (α ⁻¹) =₂ (evaluate_eq e α) ⁻¹ := by
+  apply cancel_right (evaluate_eq e α)
+  calc
+    _ =₂ evaluate_eq e (α ⁻¹ ∙ α) := (evaluate_eq_composition e _ _) ⁻¹
+    _ =₂ evaluate_eq e (SCT.Terminal.Constructions.const (id₂ f)) := evaluate_eq_cong e (comp₂_inverseL α)
+    _ =₂ SCT.Terminal.Constructions.const (id₂ (evaluate e f)) := evaluate_eq_identity e f
+    _ =₂ _ := (comp₂_inverseL _) ⁻¹
+
+variable (f : MAP A F) (g : MAP P A) (r : MAP Q P)
+  (s : MAP Q A) (κ : (g ◦ r) =₁ s)
+local notation "G" => productMap g (id₁ C)
+local notation "R" => productMap r (id₁ C)
+local notation "S" => productMap s (id₁ C)
+
+/-- The compositor `(g × id) ◦ (r × id) = s × id` induced by `κ : g ◦ r = s`. -/
+def compositor : (G ◦ R) =₁ S :=
+  productMap_cong κ (id₂ (id₁ C)) ∙ productMap_first_comp g r
+
+/-- The frame `(evaluate e f ◦ (g × id)) ◦ (r × id) = evaluate e f ◦ (s × id)` induced
+by `κ`. -/
+def frame : ((evaluate e f ◦ G) ◦ R) =₁ (evaluate e f ◦ S) :=
+  (evaluate e f ◁ compositor g r s κ) ∙ comp_assoc R G (evaluate e f)
+
+/-- Restricting `evaluate e f` along `s` and transporting along `κ` agrees with
+restricting first along `g` and then along `r`, up to the frame. -/
+def triangle :
+    (evaluate_restrict e f s ∙ evaluate_eq e (post_triangle f g r κ)) =₂
+    (frame e f g r s κ ∙
+      ((evaluate_restrict e f g ▷ R) ∙ evaluate_restrict e (f ◦ g) r)) := by
+  let delta := productMap_cong κ (id₂ (id₁ C))
+  let k := evaluate e f ◁ delta
+  let a := evaluate_eq e (comp_assoc r g f)
+  let rest := (evaluate_restrict e f g ▷ R) ∙ evaluate_restrict e (f ◦ g) r
+  have change :
+      (evaluate_restrict e f s ∙ evaluate_eq e (f ◁ κ)) =₂
+      (k ∙ evaluate_restrict e f (g ◦ r)) :=
+    replace_edges₂ (id₂ _) (postWhisker (evaluate e f) ◁
+      productMap_cong₂ (id₂ κ) (const_over_terminal (id₂ (id₁ C))))
+      (unconst_sides₂ (evaluate_restrict_substitution e f κ))
+  calc
+    _ =₂ evaluate_restrict e f s ∙ (evaluate_eq e (f ◁ κ) ∙ a) :=
+      comp₂_cong (id₂ _) (evaluate_eq_composition e _ _)
+    _ =₂ (evaluate_restrict e f s ∙ evaluate_eq e (f ◁ κ)) ∙ a := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (k ∙ evaluate_restrict e f (g ◦ r)) ∙ a := comp₂_cong change (id₂ a)
+    _ =₂ k ∙ (evaluate_restrict e f (g ◦ r) ∙ a) := comp₂_assoc _ _ _
+    _ =₂ k ∙ ((evaluate e f ◁ productMap_first_comp g r) ∙
+        (comp_assoc R G (evaluate e f) ∙ rest)) :=
+      comp₂_cong (id₂ k) (evaluate_restrict_assoc e f g r ∙
+        comp₂_cong (id₂ _) (evaluate_eq_absolute e _))
+    _ =₂ (k ∙ (evaluate e f ◁ productMap_first_comp g r)) ∙
+        (comp_assoc R G (evaluate e f) ∙ rest) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (evaluate e f ◁ compositor g r s κ) ∙ (comp_assoc R G (evaluate e f) ∙ rest) :=
+      comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := (comp₂_assoc _ _ _) ⁻¹
+
+/-- The triangle in square form, with all restriction identifications inverted. -/
+def restriction :
+    SquareCell₂ ((evaluate_restrict e f s) ⁻¹)
+      ((evaluate_restrict e f g) ⁻¹ ▷ R)
+      ((frame e f g r s κ) ⁻¹)
+      (evaluate_restrict e (f ◦ g) r ∙ evaluate_eq e ((post_triangle f g r κ) ⁻¹)) := by
+  let u := evaluate_restrict e f s
+  let v := evaluate_restrict e f g ▷ R
+  let w := evaluate_restrict e (f ◦ g) r
+  let a := evaluate_eq e (post_triangle f g r κ)
+  let k := frame e f g r s κ
+  have equation : (u ∙ a) =₂ (k ∙ (v ∙ w)) := triangle e f g r s κ
+  apply cancel_right (k ∙ (v ∙ w))
+  calc
+    _ =₂ (w ∙ evaluate_eq e ((post_triangle f g r κ) ⁻¹)) ∙ (u ⁻¹ ∙ (k ∙ (v ∙ w))) :=
+      comp₂_assoc _ _ _
+    _ =₂ (w ∙ a ⁻¹) ∙ (u ⁻¹ ∙ (k ∙ (v ∙ w))) :=
+      comp₂_cong (comp₂_cong (id₂ w) (inverse e _)) (id₂ _)
+    _ =₂ (w ∙ a ⁻¹) ∙ (u ⁻¹ ∙ (u ∙ a)) :=
+      comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (equation ⁻¹))
+    _ =₂ (w ∙ a ⁻¹) ∙ a := comp₂_cong (id₂ _) (inv_comp_left _ _)
+    _ =₂ w := inv_comp_right _ _
+    _ =₂ v ⁻¹ ∙ (v ∙ w) := (inv_comp_left _ _) ⁻¹
+    _ =₂ v ⁻¹ ∙ (k ⁻¹ ∙ (k ∙ (v ∙ w))) :=
+      comp₂_cong (id₂ _) ((inv_comp_left _ _) ⁻¹)
+    _ =₂ (v ⁻¹ ∙ k ⁻¹) ∙ (k ∙ (v ∙ w)) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := comp₂_cong (comp₂_cong ((preWhisker_inverse _ _) ⁻¹) (id₂ _)) (id₂ _)
+end SCT.FunctorCategory.EvaluationChangedRestriction

@@ -1,0 +1,91 @@
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS01_FunctorsIntoSlices.EndpointFibers
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS03_SquareCorners.CornerCompatibility.SquareUncurryingCorners
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.EvaluatedConesAtAPoint.Cones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+
+/-! Present arrow categories of endpoint fibers directly by mapped pullbacks.
+The horizontal square representation is lifted with its full matching. Point
+evaluation of the selected lift then retains the entire endpoint-fiber image;
+no comparison through an independently selected exchange witness is used.
+
+Manuscript: Section 4.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.HorizontalEndpointFibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Cone.Transport
+open SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.PointEvaluation SCT.Ident.Coherence SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A C R P : CAT Γ} (a : MAP One («[1]» (Γ := Γ))) (x : MAP A C)
+local notation "F" => funPost (C := «[1]») (evAt (C := C) a)
+local notation "G" => funPost (C := «[1]») x
+local notation "S" => funPre (D := C) (SCT.Square.Coordinates.coinsert a)
+local notation "J" => SCT.Square.Uncurrying.comparison C
+
+def horizontal : F =₁ (S ◦ J) :=
+  (SCT.Square.UncurryingCorners.global (C := C) a zero).left
+
+local notation "beta" => horizontal a ∙ comp_unitL F
+local notation "gamma" => (comp_unitR G) ⁻¹ ∙ comp_unitL G
+
+def squareCone (s : Cone F G P) : Cone S G P :=
+  Projected.read F G S G J (id₁ _) (id₁ _) beta gamma s
+
+def squareUniversal (s : Cone F G P) (universal : IsPullback s) :
+    IsPullback (squareCone a x s) :=
+  EquivalentCospans.preserves F G S G J (id₁ _) (id₁ _) beta gamma
+    (SCT.Square.Uncurrying.comparisonIsEquiv C) (id_isEquiv _) (id_isEquiv _) s universal
+
+/-- Lift the whole geometric cone before choosing its factor in the mapped fiber. -/
+def lift (t : Cone S G P) : Cone F G P :=
+  EquivalentCospans.lift F G S G J (id₁ _) (id₁ _) beta gamma
+    (SCT.Square.Uncurrying.comparisonIsEquiv C) (id_isEquiv _) (id_isEquiv _) t
+
+def liftImage (t : Cone S G P) : squareCone a x (lift a x t) ≅ᶜ t :=
+  EquivalentCospans.image F G S G J (id₁ _) (id₁ _) beta gamma
+    (SCT.Square.Uncurrying.comparisonIsEquiv C) (id_isEquiv _) (id_isEquiv _) t
+
+def liftUniversal (t : Cone S G P) (universal : IsPullback t) : IsPullback (lift a x t) :=
+  EquivalentCospans.detects F G S G J (id₁ _) (id₁ _) beta gamma
+    (SCT.Square.Uncurrying.comparisonIsEquiv C) (id_isEquiv _) (id_isEquiv _) _
+    (isPullback_cone_identification (cone_inverse (liftImage a x t)) universal)
+
+variable (s : Cone (evAt (C := C) a) x R) (universal : IsPullback s)
+
+def comparison (t : Cone S G P) : MAP P (Ar R) :=
+  UniversalCone.factor (s := Pullbacks.mappedCone «[1]» s)
+    (e := Pullbacks.preserves «[1]» s universal) (lift a x t)
+
+def comparisonImage (t : Cone S G P) :
+    cone_restrict (comparison a x s universal t) (Pullbacks.mappedCone «[1]» s) ≅ᶜ lift a x t :=
+  UniversalCone.β (s := Pullbacks.mappedCone «[1]» s)
+    (e := Pullbacks.preserves «[1]» s universal) _
+
+def comparisonIsEquiv (t : Cone S G P) (targetUniversal : IsPullback t) :
+    IsEquiv (comparison a x s universal t) :=
+  equiv_cancel_left _ _ (Pullbacks.preserves «[1]» s universal)
+    (equiv_transport ((UniversalCone.factor_triangle (s := Pullbacks.mappedCone «[1]» s)
+      (e := Pullbacks.preserves «[1]» s universal) (lift a x t)) ⁻¹)
+      (liftUniversal a x t targetUniversal))
+
+/-- The full object image is inherited from mapped-cone evaluation, not inferred
+from its underlying arrow. The geometric target is still to be identified. -/
+def endpointImage (t : Cone S G P) (b : MAP One «[1]») :
+    Cones.cone b (lift a x t) ≅ᶜ
+      cone_restrict (evAt b ◦ comparison a x s universal t) s := by
+  let k := comparison a x s universal t
+  let mapped := Pullbacks.mappedCone «[1]» s
+  let left := Family.Postcomposition.evaluation b (evAt (C := C) a)
+  let right := Family.Postcomposition.evaluation b x
+  calc
+    _ ≅ᶜ Cones.cone b (cone_restrict k mapped) := by
+      exact cone_inverse (Projected.compare F G (evAt a) x (evAt b) (evAt b) (evAt b)
+        left right (comparisonImage a x s universal t))
+    _ ≅ᶜ cone_restrict k (Cones.cone b mapped) := by
+      exact Projected.restrict F G (evAt a) x (evAt b) (evAt b) (evAt b) left right k mapped
+    _ ≅ᶜ cone_restrict k (cone_restrict (evAt b) s) := by
+      exact cone_identification_restrict_One k (Cones.mappedComparison b s)
+    _ ≅ᶜ _ := by exact cone_restrict_assoc _ _ _
+
+end SCT.Fibration.HorizontalEndpointFibers

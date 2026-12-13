@@ -1,0 +1,155 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.OverBaseParameters.ParameterExtension
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.FramedCones.UniversalFramedCones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.PullbackConstructions.PullbackConstructions
+import SCT.Tactics.IdentificationNormalization
+
+/-! # Base change
+
+The base change of a category `X` over `T` along `f : S → T` is a pullback of
+`X → T` along `f`, regarded as a category over `S`. The file works with an
+arbitrary chosen pullback (a *presentation*), the canonical one being a special
+case. It lifts functors over `f` into the base change, defines the base change of
+functors over `T` and of families of such functors, and the induced map of
+relative mapping animae (`con:Base_Change_Of_Functor_Categories`).
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.BaseChange
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback SCT.Pullback.Squares SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Coherence.Boundaries SCT.Ident.Inverses
+open SCT.Terminal SCT.Terminal.Constructions SCT.Over.Identifications.OverBase
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Product.UniversalProperty.Coordinates
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T A : CAT Γ}
+
+/-- A chosen pullback of `X → T` along `f : S → T`: a category with a pullback cone. -/
+structure Presentation (f : MAP S T) (X : CategoryOverBase T) where
+  category : CAT Γ
+  cone : Cone X.map f category
+  universal : IsPullback cone
+
+/-- The chosen pullback, as a category over `S`. -/
+def Presentation.over {f : MAP S T} {X : CategoryOverBase T} (B : Presentation f X) :
+    CategoryOverBase S := ⟨B.category, B.cone.right⟩
+
+/-- The canonical pullback. -/
+def canonical (f : MAP S T) (X : CategoryOverBase T) : Presentation f X :=
+  ⟨Pullback X.map f, pullback_cone _ _, SCT.Pullback.Constructions.pullback_cone_isPullback _ _⟩
+
+/-- The base change of `X` along `f`, using the canonical pullback. -/
+def object (f : MAP S T) (X : CategoryOverBase T) : CategoryOverBase S :=
+  (canonical f X).over
+
+/-- The projection to `X`, a functor over `f`. -/
+def Presentation.projection {f : MAP S T} {X : CategoryOverBase T} (B : Presentation f X) :
+    FunctorOverMap f B.over X := ⟨B.cone.left, B.cone.match⟩
+
+variable {f : MAP S T} {X : CategoryOverBase T} (B : Presentation f X)
+
+/-- A functor over `f` into `X` gives a cone over `X → T` and `f`. -/
+def liftingCone {Y : CategoryOverBase S} (a : FunctorOverMap f Y X) : Cone X.map f Y.category :=
+  ⟨a.functor, Y.map, a.cell⟩
+
+/-- The lift of a functor over `f` into the base change, a functor over `S`. -/
+def lift {Y : CategoryOverBase S} (a : FunctorOverMap f Y X) : FunctorOverBase Y B.over :=
+  ⟨UniversalCone.factor (e := B.universal) (liftingCone a),
+    (UniversalCone.β (e := B.universal) (liftingCone a)).right⟩
+
+/-- The lift has the given cone as its image, with both legs and the filling. -/
+def liftImage {Y : CategoryOverBase S} (a : FunctorOverMap f Y X) :
+    ConeIdentification₁ (cone_restrict (lift B a).functor B.cone) (liftingCone a) :=
+  UniversalCone.β (e := B.universal) (liftingCone a)
+
+/-- An identification over the base between functors over `f` identifies their cones. -/
+def liftingComparison {Y : CategoryOverBase S} {a b : FunctorOverMap f Y X}
+    (given : IdentificationOver (A := One) a b) : ConeIdentification₁ (liftingCone a) (liftingCone b) :=
+  ⟨given.identification, id₂ Y.map,
+    (comp₂_cong (postWhisker_id₂ f Y.map) (id₂ a.cell)) ⁻¹ ∙
+      ((Single.comp₂_unitL a.cell) ⁻¹ ∙ over_to_compatible given.over)⟩
+
+/-- An identification over the base identifies the images of the two lifts. -/
+def liftComparisonCone {Y : CategoryOverBase S} {a b : FunctorOverMap f Y X}
+    (given : IdentificationOver (A := One) a b) :
+    ConeIdentification₁ (cone_restrict (lift B a).functor B.cone)
+      (cone_restrict (lift B b).functor B.cone) :=
+  cone_compose (cone_inverse (liftImage B b))
+    (cone_compose (liftingComparison given) (liftImage B a))
+
+/-- Lifting carries identifications over the base to identifications over the base. -/
+def liftComparison {Y : CategoryOverBase S} {a b : FunctorOverMap f Y X}
+    (given : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (lift B a) (lift B b) := by
+  let comparison := liftComparisonCone B given
+  let recovered := Cone.Framed.Universal.Recovery.identification comparison B.universal
+  have image := Cone.Framed.Universal.Recovery.rightImage comparison B.universal
+  refine ⟨recovered, compatible_to_over ?_⟩
+  calc
+    _ =₂ (lift B b).cell ∙ comparison.right := by exact comp₂_cong (id₂ _) image
+    _ =₂ (lift B b).cell ∙ ((lift B b).cell ⁻¹ ∙ (lift B a).cell) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (Single.comp₂_unitL _))
+    _ =₂ _ := by exact comp_inv_left _ _
+
+/-- Base change of a functor `a : X → Y` over `T`: the lift of `a` after the projection. -/
+def map {Y : CategoryOverBase T} (D : Presentation f Y) (a : FunctorOverBase X Y) :
+    FunctorOverBase B.over D.over :=
+  lift D (comp_over a B.projection)
+
+/-- The projection of the base change, extended by a free parameter `P`. -/
+def familyProjection (P : CAT Γ) :
+    FunctorOverMap f (RelativeMapping.familySource P B.over) (RelativeMapping.familySource P X) :=
+  ParameterExtension.extension B.projection P
+/-- Base change of a family of functors over `T` parameterized by `P`. -/
+def familyMap {P : CAT Γ} {Y : CategoryOverBase T} (D : Presentation f Y)
+    (family : FunctorOverBase (RelativeMapping.familySource P X) Y) :
+    FunctorOverBase (RelativeMapping.familySource P B.over) D.over :=
+  lift D (comp_over family (familyProjection B P))
+
+/-- The induced map of relative mapping animae
+`Map_T(X, Y) → Map_S(f*X, f*Y)`, from base change of the universal family. -/
+def mapping {Y : CategoryOverBase T} (D : Presentation f Y) :
+    MAP (RelativeMapping.object X Y) (RelativeMapping.object B.over D.over) :=
+  RelativeMapping.curry (RelativeMapping.anima X Y)
+    (familyMap B D (RelativeMapping.evaluate X Y (id₁ _)))
+
+/-- The map of relative mapping animae evaluates to base change of the universal family. -/
+def mappingBeta {Y : CategoryOverBase T} (D : Presentation f Y) :
+    IdentificationOver (A := One)
+      (RelativeMapping.evaluate B.over D.over (mapping B D))
+      (familyMap B D (RelativeMapping.evaluate X Y (id₁ _))) :=
+  RelativeMapping.beta (RelativeMapping.anima X Y) _
+
+end SCT.Over.BaseChange
+
+/-! ## The projection as a lifting cone -/
+
+namespace SCT.Over.BaseChange
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+open scoped SCT.Tactics.IdentificationNormalization
+
+/-- The cone of the projection, composed with the identity, is the pullback cone. -/
+def projectionLiftingCone {Γ : Context} {S T : CAT Γ} {f : MAP S T} {X : CategoryOverBase T}
+    (B : Presentation f X) :
+    ConeIdentification₁ (liftingCone (comp_over (id_over X) B.projection)) B.cone where
+  left := comp_unitL _
+  right := id₂ _
+  compatible := by
+    show (_ ∙ _) =₂ (_ ∙ _)
+    dsimp only [BaseChange.liftingCone, comp_over, id_over, BaseChange.Presentation.projection,
+      FunctorOverBase.functor_over, FunctorOverBase.cell, FunctorOverBase.functor]
+    let L := B.cone.left
+    let Xm := X.map
+    have tr : ((Xm ◁ comp_unitL L) ∙ comp_assoc L (id₁ _) Xm) =₂ (comp_unitR Xm ▷ L) :=
+      (Whiskered.triangle L Xm) ⁻¹
+    calc
+      _ =₂ B.cone.match ∙ (((Xm ◁ comp_unitL L) ∙ comp_assoc L (id₁ _) Xm) ∙
+          (comp_assoc L (id₁ _) Xm) ⁻¹) := by normalize_ident_whiskering
+      _ =₂ B.cone.match ∙ ((comp_unitR Xm ▷ L) ∙ (comp_assoc L (id₁ _) Xm) ⁻¹) :=
+        comp₂_cong (id₂ _) (comp₂_cong tr (id₂ _))
+      _ =₂ _ := by normalize_ident_whiskering
+
+end SCT.Over.BaseChange

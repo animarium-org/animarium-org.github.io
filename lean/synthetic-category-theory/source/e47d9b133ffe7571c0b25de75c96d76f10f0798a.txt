@@ -1,0 +1,113 @@
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS01_AdjunctionData.Data
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS04_InverseData.IdempotentCoaugmentation
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.FamilyEmbeddingLifts.EmbeddingReflection
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.WhiskeringFrames
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.CompositionParameterChanges.TrianglePresentationRestriction
+
+/-! For an embedding right adjoint candidate, a right triangle and commutation
+of the unit with its induced endofunctor give the left triangle. The proof
+restricts the actual right triangle, compares all three framed edges after
+the inclusion, and reflects the resulting full family comparison.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.CoaugmentationTriangles
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.WhiskeringFrames SCT.NaturalTransformation
+open SCT.Triangle SCT.Triangle.Segal SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C D : CAT Γ} {l : MAP C D} {i : MAP D C}
+  (eta : MorphismFamily (id₁ C) (i ◦ l)) (epsilon : MorphismFamily (l ◦ i) (id₁ D))
+
+local notation "B" => comp_assoc (i ◦ l) l i
+local notation "middle" => (i ◁ comp_assoc l i l) ∙ comp_assoc l (l ◦ i) i
+
+def componentAt : MorphismFamily (i ◦ l) (i ◦ (l ◦ (i ◦ l))) :=
+  retarget_family (restrict_family eta (i ◦ l)) (comp_unitL (i ◦ l)) B
+
+def imageAt : MorphismFamily (i ◦ l) (i ◦ (l ◦ (i ◦ l))) :=
+  retarget_family (Postcomposition.map (i ◦ l) eta) (comp_unitR (i ◦ l)) B
+
+def firstRestriction : FamilySquare (restrict_family (rightFirst l i eta) l)
+    (componentAt eta) (id₂ (i ◦ l)) middle :=
+  (FamilySquare.retargetRestrictionTwice eta i (comp_unitL i) (comp_assoc i l i) l
+    (comp_unitL (i ◦ l)) B).adjust (restrictionUnitFrame l i) (pentagonFrame l i l i)
+
+def secondRestriction : FamilySquare (restrict_family (rightSecond l i epsilon) l)
+    (Postcomposition.map i (leftSecond l i epsilon)) middle (id₂ (i ◦ l)) :=
+  (FamilySquare.postRetargetRestriction i epsilon (id₂ _) (comp_unitR i) l
+    (comp_assoc l i l) (comp_unitL l)).adjust
+      (postIdentityFrame l (l ◦ i) i _) (postUnitFrame l i)
+
+def imageSquare : FamilySquare (Postcomposition.map i (leftFirst l i eta))
+    (imageAt eta) (id₂ (i ◦ l)) (id₂ (i ◦ (l ◦ (i ◦ l)))) := by
+  let first := (FamilySquare.retarget (Postcomposition.map l eta) (comp_unitR l) (id₂ _)).postcompose i
+  let second := Postcomposition.composition l i eta
+  let last := FamilySquare.retarget (Postcomposition.map (i ◦ l) eta) (comp_unitR (i ◦ l)) B
+  refine (FamilySquare.compose last (FamilySquare.compose second first.inverse)).adjust ?_ ?_
+  · change comp_unitR (i ◦ l) ∙ ((comp_assoc (id₁ C) l i) ⁻¹ ∙ (i ◁ comp_unitR l) ⁻¹) =₂ _
+    calc
+      _ =₂ ((i ◁ comp_unitR l) ∙ comp_assoc (id₁ C) l i) ∙
+          ((comp_assoc (id₁ C) l i) ⁻¹ ∙ (i ◁ comp_unitR l) ⁻¹) := by
+        exact comp₂_cong (right_unitor_comp l i) (id₂ _)
+      _ =₂ ((i ◁ comp_unitR l) ∙ comp_assoc (id₁ C) l i) ∙
+          (((i ◁ comp_unitR l) ∙ comp_assoc (id₁ C) l i) ⁻¹) := by
+        exact comp₂_cong (id₂ _) ((inverse_composite _ _) ⁻¹)
+      _ =₂ _ := by exact Single.comp₂_inverseR _
+  · change B ∙ (B ⁻¹ ∙ (i ◁ id₂ (l ◦ (i ◦ l))) ⁻¹) =₂ _
+    calc
+      _ =₂ (i ◁ id₂ (l ◦ (i ◦ l))) ⁻¹ := by exact comp_inv_left _ _
+      _ =₂ (id₂ _) ⁻¹ := by exact inv₂ ◁ postWhisker_id₂ _ _
+      _ =₂ _ := by exact inverse_identity _
+
+def imageComparison : Postcomposition.map i (leftFirst l i eta) ≅ₘ imageAt eta :=
+  familyTrans (frameComparison _ ((Single.comp₂_unitL _) ⁻¹) ((Single.comp₂_unitL _) ⁻¹))
+    (imageSquare eta).comparison
+
+variable (commutation : Coaugmentation.component eta (i ◦ l) ≅ₘ Coaugmentation.image eta)
+
+def normalizedCommutation : componentAt eta ≅ₘ imageAt eta := by
+  calc
+    _ ≅ₘ retarget_family (Coaugmentation.component eta (i ◦ l)) (id₂ (i ◦ l)) B := by
+      exact frameComparison _ ((Single.comp₂_unitL _) ⁻¹)
+        ((comp₂_cong (id₂ _) (Single.comp₂_unitL _)) ⁻¹)
+    _ ≅ₘ retarget_family (Coaugmentation.image eta) (id₂ (i ◦ l)) B := by
+      exact retarget_family_comparison _ _ commutation
+    _ ≅ₘ _ := by
+      exact frameComparison _ (Single.comp₂_unitL _) (comp₂_cong (id₂ _) (Single.comp₂_unitL _))
+
+variable (right : TrianglePresentation (rightFirst l i eta) (rightSecond l i epsilon) (identity_family i))
+
+def postedLeftTriangle : TrianglePresentation (Postcomposition.map i (leftFirst l i eta))
+    (Postcomposition.map i (leftSecond l i epsilon)) (identity_family (i ◦ l)) := by
+  let restricted := (((right.edges.restrict l).retarget (id₂ _) middle (id₂ _)).presentation).changeEdges
+    (firstRestriction eta).comparison (secondRestriction epsilon).comparison
+    (FamilySquare.ofIdentification (IdentityTransport.restriction i l)).comparison
+  exact restricted.changeEdges
+    (familyTrans (normalizedCommutation eta commutation) (familyInverse (imageComparison eta)))
+    (Calculation.refl _) (Calculation.refl _)
+
+variable (embedding : SCT.Embedding.IsEmbedding i)
+  (sourceSegal : IsEquiv (short_edges C)) (arrowSegal : IsEquiv (short_edges (Ar C)))
+  (squares : SCT.Square.Gluing.SquareCondition C)
+  (secondInverse : SCT.Isomorphism.InverseData (leftSecond l i epsilon))
+
+def firstComparison : leftFirst l i eta ≅ₘ secondInverse.right := by
+  apply EmbeddingReflection.comparison i embedding
+  apply SCT.Isomorphism.InverseData.cancelSecond sourceSegal arrowSegal squares (secondInverse.postcompose i)
+  calc
+    _ ≅ₘ identity_family (i ◦ l) := by
+      exact (postedLeftTriangle eta epsilon commutation right).comparison sourceSegal
+    _ ≅ₘ Postcomposition.map i (identity_family l) := by
+      exact familyInverse (IdentificationConversion.postIdentity i l)
+    _ ≅ₘ _ := by
+      exact familyInverse ((secondInverse.rightTriangle.postcompose i).comparison sourceSegal)
+
+def leftTriangle : TrianglePresentation (leftFirst l i eta) (leftSecond l i epsilon) (identity_family l) :=
+  secondInverse.rightTriangle.changeEdges
+    (familyInverse (firstComparison eta epsilon commutation right embedding sourceSegal arrowSegal squares secondInverse))
+    (Calculation.refl _) (Calculation.refl _)
+
+end SCT.Adjunction.CoaugmentationTriangles

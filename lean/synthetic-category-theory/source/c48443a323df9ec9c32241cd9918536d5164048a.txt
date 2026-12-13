@@ -1,0 +1,121 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.ConeFibers.ConeRightFibers
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.RightFibers.ProjectedFibers
+
+/-! # Recognizing a cone from its corner and fiber
+
+This is a converse to `ConeRightFibers`. Let `n` be a cone over `f, g ◦ r.left`
+on `P`. Suppose its composite with `r.left` is identified with a restriction of a
+cone `c` over `f, g` (`corner`), and its right leg restricts `r` to a cone `v`
+over `h ◦ c.right, x` (`objects`), with the two identifications agreeing on the
+shared edge. If `c`, `r` and `v` are pullback squares, so is `n`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.EndpointAssembly
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B Z Q Y X R P : CAT Γ} {f : MAP A Z} {g : MAP B Z}
+  (c : Cone f g Q) (h : MAP B Y) (x : MAP X Y) (r : Cone h x R)
+  (n : Cone f (g ◦ r.left) P)
+
+/-- `n`, viewed as a cone over `f, g` with right leg `r.left ◦ n.right`. -/
+def outer : Cone f g P where
+  left := n.left
+  right := r.left ◦ n.right
+  «match» := comp_assoc n.right r.left g ∙ n.match
+
+/-- This commutes with restriction. -/
+def outerRestriction {T : CAT Γ} (k : MAP T P) :
+    outer h x r (cone_restrict k n) ≅ᶜ cone_restrict k (outer h x r n) where
+  left := id₂ _
+  right := (comp_assoc k n.right r.left) ⁻¹
+  compatible := by
+    let a := g ◁ comp_assoc k n.right r.left
+    let b := comp_assoc (n.right ◦ k) r.left g
+    let d := comp_assoc k n.right (g ◦ r.left)
+    let e := comp_assoc k (r.left ◦ n.right) g
+    let q := comp_assoc n.right r.left g ▷ k
+    let tail := (n.match ▷ k) ∙ (comp_assoc k n.left f) ⁻¹
+    have corner : (a ⁻¹ ∙ (b ∙ d)) =₂ (e ∙ q) := by
+      calc
+        _ =₂ a ⁻¹ ∙ (a ∙ (e ∙ q)) := by
+          exact comp₂_cong (id₂ _) (Whiskered.pentagon_regrouped k n.right r.left g)
+        _ =₂ _ := by exact inv_comp_left _ _
+    have matching : ((g ◁ (comp_assoc k n.right r.left) ⁻¹) ∙
+        (outer h x r (cone_restrict k n)).match) =₂ (cone_restrict k (outer h x r n)).match := by
+      calc
+        _ =₂ a ⁻¹ ∙ (b ∙ (d ∙ tail)) := by
+          exact comp₂_cong (postWhisker_inverse _ _) (id₂ _)
+        _ =₂ (a ⁻¹ ∙ (b ∙ d)) ∙ tail := by
+          exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+        _ =₂ (e ∙ q) ∙ tail := by exact comp₂_cong corner (id₂ _)
+        _ =₂ e ∙ ((q ∙ (n.match ▷ k)) ∙ (comp_assoc k n.left f) ⁻¹) := by
+          exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+        _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+    exact matching ⁻¹ ∙ (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+
+variable (v : Cone (h ◦ c.right) x P)
+  (corner : outer h x r n ≅ᶜ cone_restrict v.left c)
+  (objects : cone_restrict n.right r ≅ᶜ Composite.cone c.right h v)
+  (shared : objects.left =₂ corner.right)
+
+/-- The square over `c.right, r.left` between `v` and `n`. -/
+def inner : Cone c.right r.left P where
+  left := v.left
+  right := n.right
+  «match» := corner.right ⁻¹
+
+/-- Pasting it with `r` gives `v`. -/
+def rectangleImage : SCT.Cone.Pasting.flatten c.right h r (inner c h x r n v corner) ≅ᶜ v := by
+  let i := inner c h x r n v corner
+  let raw := cone_compose objects (SCT.Cone.Pasting.composite c.right h r i)
+  have left : raw.left =₂ (c.right ◁ id₂ v.left) := by
+    calc
+      _ =₂ corner.right ∙ corner.right ⁻¹ := by exact comp₂_cong shared (id₂ _)
+      _ =₂ id₂ _ := by exact Single.comp₂_inverseR _
+      _ =₂ _ := by exact (postWhisker_id₂ _ _) ⁻¹
+  have right : raw.right =₂ objects.right := Single.comp₂_unitR _
+  exact Composite.compatible c.right h _ _ (id₂ _) objects.right
+    (SCT.Cone.Pasting.adjust raw _ _ left right).compatible
+
+/-- If `r` and `v` are pullback squares, so is `inner`, by the pasting lemma. -/
+def innerUniversal (universal : IsPullback r) (vertexUniversal : IsPullback v) :
+    IsPullback (inner c h x r n v corner) :=
+  SCT.Pullback.Pasting.cancelIsPullback c.right h r universal _
+    (isPullback_cone_identification (cone_inverse (rectangleImage c h x r n v corner objects shared)) vertexUniversal)
+
+/-- `n` is the pasted fiber cone of `c` and `inner`. -/
+def candidateImage : n ≅ᶜ Projected.Fibers.fiber c r.left (inner c h x r n v corner) := by
+  let i := inner c h x r n v corner
+  let t := Projected.Fibers.fiber c r.left i
+  let a := comp_assoc n.right r.left g
+  let b := g ◁ corner.right
+  let m := (cone_restrict v.left c).match
+  have pasted : (a ∙ t.match) =₂ ((g ◁ corner.right ⁻¹) ∙ m) :=
+    Projected.Fibers.expandedMatching c r.left i ∙
+      (Projected.Fibers.expandedFiberMatching c r.left i) ⁻¹
+  have matching : (t.match ∙ (f ◁ corner.left)) =₂ n.match := by
+    apply cancel_left a
+    calc
+      _ =₂ (a ∙ t.match) ∙ (f ◁ corner.left) := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((g ◁ corner.right ⁻¹) ∙ m) ∙ (f ◁ corner.left) := by exact comp₂_cong pasted (id₂ _)
+      _ =₂ (g ◁ corner.right ⁻¹) ∙ (m ∙ (f ◁ corner.left)) := by exact comp₂_assoc _ _ _
+      _ =₂ (g ◁ corner.right ⁻¹) ∙ (b ∙ (a ∙ n.match)) := by exact comp₂_cong (id₂ _) corner.compatible
+      _ =₂ b ⁻¹ ∙ (b ∙ (a ∙ n.match)) := by exact comp₂_cong (postWhisker_inverse _ _) (id₂ _)
+      _ =₂ _ := by exact inv_comp_left _ _
+  exact ⟨corner.left, id₂ n.right,
+    (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) ⁻¹ ∙ matching⟩
+
+/-- If `c`, `r` and `v` are pullback squares, so is `n`. -/
+def universal (cornerUniversal : IsPullback c) (objectUniversal : IsPullback r)
+    (vertexUniversal : IsPullback v) : IsPullback n :=
+  isPullback_cone_identification (cone_inverse (candidateImage c h x r n v corner))
+    (SwappedCone.isPullback (e := SCT.Pullback.Pasting.pasteIsPullback r.left g (cone_swap c)
+      (SwappedCone.isPullback (e := cornerUniversal)) _
+      (SwappedCone.isPullback (e := innerUniversal c h x r n v corner objects shared objectUniversal vertexUniversal))))
+
+end SCT.Cone.EndpointAssembly

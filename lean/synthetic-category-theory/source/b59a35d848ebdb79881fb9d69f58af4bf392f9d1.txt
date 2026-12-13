@@ -1,0 +1,73 @@
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS01_AdjunctionData.Data
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS05_Unitality.CompositesOverABase.RelativeTriangles
+
+/-! Relative adjunctions with their actual underlying adjunction. The two
+formulation constructors derive the other base equation from the appropriate
+full triangle, retaining both relative functors' specified structure cells.
+No inverse laws between independently chosen base-square witnesses are claimed.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Adjunction.Relative
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Triangle SCT.Triangle.Segal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} {C D : CategoryOverBase S}
+  (L : FunctorOverBase C D) (R : FunctorOverBase D C)
+
+abbrev UnitOver (given : Data L.functor R.functor) :=
+  TransformationOver (F := id_over C) (G := comp_over R L) given.unit
+
+abbrev CounitOver (given : Data L.functor R.functor) :=
+  TransformationOver (F := comp_over L R) (G := id_over D) given.counit
+
+/-- Manuscript def:Relative_Adjunction, retaining the ordinary counit and both
+ordinary triangle presentations, together with the full relative counit. -/
+structure CounitPresentation where
+  adjunction : Data L.functor R.functor
+  counitOver : CounitOver L R adjunction
+
+structure UnitPresentation where
+  adjunction : Data L.functor R.functor
+  unitOver : UnitOver L R adjunction
+
+variable (segal : IsEquiv (short_edges S)) (given : Data L.functor R.functor)
+
+/-- The relative counit determines the base equation for this same unit. -/
+def unitOfCounit (counit : CounitOver L R given) : UnitOver L R given := by
+  let relativeCounit : Transformation (comp_over L R) (id_over D) := ⟨given.counit, counit⟩
+  let second := (relativeCounit.precompose L).retarget
+    (IdentificationOver.associator L R L) (IdentificationOver.leftUnit L)
+  have first : TransformationOver (F := L) (G := comp_over L (comp_over R L))
+      (leftFirst L.functor R.functor given.unit) :=
+    TransformationOver.firstOfTriangle segal given.leftTriangle second.overBase (Transformation.identity L).overBase
+  apply TransformationOver.ofPost (F := id_over C) (G := comp_over R L) L given.unit
+  exact TransformationOver.pullSquare
+    (FamilySquare.retarget (Postcomposition.map L.functor given.unit) (comp_unitR L.functor) (id₂ _))
+    (over_to_compatible (IdentificationOver.rightUnit L).over)
+    (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)) first
+
+/-- Dually, the relative unit determines the base equation for this counit. -/
+def counitOfUnit (unit : UnitOver L R given) : CounitOver L R given := by
+  let relativeUnit : Transformation (id_over C) (comp_over R L) := ⟨given.unit, unit⟩
+  let first := (relativeUnit.precompose R).retarget
+    (IdentificationOver.leftUnit R) (IdentificationOver.associator R L R)
+  have second : TransformationOver (F := comp_over R (comp_over L R)) (G := R)
+      (rightSecond L.functor R.functor given.counit) :=
+    TransformationOver.secondOfTriangle segal given.rightTriangle first.overBase (Transformation.identity R).overBase
+  apply TransformationOver.ofPost (F := comp_over L R) (G := id_over D) R given.counit
+  exact TransformationOver.pullSquare
+    (FamilySquare.retarget (Postcomposition.map R.functor given.counit) (id₂ _) (comp_unitR R.functor))
+    (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+    (over_to_compatible (IdentificationOver.rightUnit R).over) second
+
+def CounitPresentation.toUnit (given : CounitPresentation L R) : UnitPresentation L R :=
+  ⟨given.adjunction, unitOfCounit L R segal given.adjunction given.counitOver⟩
+
+def UnitPresentation.toCounit (given : UnitPresentation L R) : CounitPresentation L R :=
+  ⟨given.adjunction, counitOfUnit L R segal given.adjunction given.unitOver⟩
+
+end SCT.Adjunction.Relative

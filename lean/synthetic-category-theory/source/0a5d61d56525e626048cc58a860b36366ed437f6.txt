@@ -1,0 +1,83 @@
+import SCT.VolumeI.Chapter03_Constructions.S02_Localizations.SS01_InvertingFunctors.Restriction
+
+/-! Localization is the universal inverting functor. Existence remains explicit
+Type-valued manuscript data, rather than a new global primitive.
+
+Manuscript: Section 3.3. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Localization
+open SCT SCT.Operations SCT.Subcategory SCT.InvertingFunctors SCT.Isomorphism
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory.CoreOfFun
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Equivalence SCT.Ident.Coherence
+open SCT.Over SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} (categories : InvertingCategories Γ) {C : CAT Γ}
+
+structure InvertingMap (W : ArrowCollection SCT.Morphism.Walking.«[1]» C) where
+  category : CAT Γ
+  unit : MAP C category
+  inverts : Inverts categories W unit
+  rezk : RezkCondition category
+
+namespace InvertingMap
+variable {categories} {W : ArrowCollection SCT.Morphism.Walking.«[1]» C}
+variable (localization : InvertingMap categories W)
+
+def restriction (D : CAT Γ) :=
+  Localization.restriction categories W (D := D) localization.unit localization.inverts localization.rezk
+
+def IsLocalization : Type := (D : CAT Γ) → IsEquiv (factor (localization.restriction D))
+
+/-- The ordinary universal property is equivalence on the actual groupoid cores.
+Core(Fun) and the core of the presented full subcategory are our presentations
+of Map and Map^W. No replacement restriction map is postulated. -/
+def OrdinaryUniversal : Type :=
+  (D : CAT Γ) → IsEquiv (mapPost (C := One) (factor (localization.restriction D)))
+
+def ordinary (universal : localization.IsLocalization) : localization.OrdinaryUniversal :=
+  fun D => mapPost_isEquiv _ (universal D)
+
+variable (universal : localization.OrdinaryUniversal)
+
+def extend {D : CAT Γ} (g : MAP C D) (inverts : Inverts categories W g) : Extension localization.unit g := by
+  let member := Localization.member categories W g inverts
+  let lifted := SCT.MappingAnima.PointFactorizations.decodeFactorization
+    (factor_through_equiv (universal D) (SCT.MappingAnima.Points.name (factor member)))
+  have image : (funPre localization.unit ◦ factor lifted) =₁ funName g := by
+    calc
+      _ =₁ ((categories.full W D).inclusion ◦ factor (localization.restriction D)) ◦ factor lifted := by exact (triangle (localization.restriction D)) ⁻¹ ▷ _
+      _ =₁ (categories.full W D).inclusion ◦ (factor (localization.restriction D) ◦ factor lifted) := by exact comp_assoc _ _ _
+      _ =₁ (categories.full W D).inclusion ◦ factor member := by exact _ ◁ triangle lifted
+      _ =₁ _ := by exact triangle member
+  exact FunctorUnderBase.functor_under (SCT.FunctorCategory.Points.decode (factor lifted))
+    ((SCT.FunctorCategory.Points.restrictionImage localization.unit _ g image) ⁻¹)
+
+/-- Uniqueness is derived from the same restriction equivalence used for extension. -/
+def reflect {D : CAT Γ} (g h : MAP localization.category D)
+    (image : (g ◦ localization.unit) =₁ (h ◦ localization.unit)) : g =₁ h := by
+  have ambient : (funPre localization.unit ◦ funName g) =₁ (funPre localization.unit ◦ funName h) :=
+    (SCT.FunctorCategory.Points.preName localization.unit h) ⁻¹ ∙
+      (SCT.FunctorCategory.Points.nameIdentification image ∙ SCT.FunctorCategory.Points.preName localization.unit g)
+  have named : funName g =₁ funName h := by
+    apply SCT.MappingAnima.EquivalenceDetection.mapPost_reflect _ (universal D)
+    apply (Embedding.liftIdentification (categories.full W D).isEmbedding _).identification
+    calc
+      _ =₁ ((categories.full W D).inclusion ◦ factor (localization.restriction D)) ◦ funName g := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ funPre localization.unit ◦ funName g := by exact triangle (localization.restriction D) ▷ _
+      _ =₁ funPre localization.unit ◦ funName h := by exact ambient
+      _ =₁ ((categories.full W D).inclusion ◦ factor (localization.restriction D)) ◦ funName h := by exact (triangle (localization.restriction D)) ⁻¹ ▷ _
+      _ =₁ _ := by exact comp_assoc _ _ _
+  exact SCT.FunctorCategory.Points.decodeName h ∙
+    (SCT.FunctorCategory.Points.decodeIdentification named ∙ (SCT.FunctorCategory.Points.decodeName g) ⁻¹)
+end InvertingMap
+
+structure Presentation (W : ArrowCollection SCT.Morphism.Walking.«[1]» C)
+    extends InvertingMap categories W where
+  universal : toInvertingMap.IsLocalization
+
+/-- Manuscript axiom M, with all universal properties explicit. -/
+def Axiom : Type := {C : CAT Γ} → (W : ArrowCollection SCT.Morphism.Walking.«[1]» C) → Presentation categories W
+end SCT.Localization

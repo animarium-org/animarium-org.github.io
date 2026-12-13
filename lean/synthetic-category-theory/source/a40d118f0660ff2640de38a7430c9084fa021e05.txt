@@ -1,0 +1,67 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS03_ProductPullbacks.ProductCones
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS02_Preservation.ConeTransport
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedCones
+
+/-! Stability of the whole Π-evaluation cone under arbitrary parameter maps.
+The comparison is reduced to the existing context-change and projected-cone
+restriction laws, with the selected curry-beta frames retained.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Products.Cones
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.EndpointTransport
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Data W) (K : FamilyOperations.Finite W)
+  {C D E : CAT (extend Γ A)} (f : MAP C E) (g : MAP D E)
+local notation "F" => Functoriality.map P f
+local notation "G" => Functoriality.map P g
+local notation "epC" => P.evaluation C
+local notation "epD" => P.evaluation D
+local notation "epE" => P.evaluation E
+local notation "bf" => (P.beta (f ◦ epC)) ⁻¹
+local notation "bg" => (P.beta (g ◦ epD)) ⁻¹
+local notation "read" => Projected.read (W.map F) (W.map G) f g epC epD epE bf bg
+
+def projected {R : CAT Γ} (s : Cone F G R) : Cone f g (W.obj R) := read (ConeTransport.cone W s)
+
+def frameImage {R : CAT Γ} (h : MAP R (P.product C)) :
+    Projected.leftNormal (W.map F) f epC epE bf (W.map h) ∙ (epE ◁ W.comp F h) =₂ postFrame P f h := by
+  let a := comp_assoc (W.map h) epC f
+  let b := bf ▷ W.map h
+  let c := (comp_assoc (W.map h) (W.map F) epE) ⁻¹
+  let d := epE ◁ W.comp F h
+  change (a ∙ (b ∙ c)) ∙ d =₂ a ∙ (b ∙ (c ∙ d))
+  exact comp₂_cong (id₂ a) (comp₂_assoc b c d) ∙ comp₂_assoc a (b ∙ c) d
+
+def projectedImage {R : CAT Γ} (s : Cone F G R) : projected P f g s ≅ᶜ uncurry P f g s := by
+  let lf := Projected.leftNormal (W.map F) f epC epE bf (W.map s.left)
+  let rf := Projected.rightNormal (W.map G) g epD epE bg (W.map s.right)
+  have matching : (projected P f g s).match =₂ (uncurry P f g s).match := by
+    calc
+      _ =₂ changeEndpoints lf rf (changeEndpoints
+          (epE ◁ W.comp F s.left) (epE ◁ W.comp G s.right) (action P s.match)) := by
+        exact changeEndpoints_cong lf rf (postWhisker_changeEndpoints epE _ _ _)
+      _ =₂ changeEndpoints (lf ∙ (epE ◁ W.comp F s.left))
+          (rf ∙ (epE ◁ W.comp G s.right)) (action P s.match) := by
+        exact changeEndpoints_iterated _ _ _ _ _
+      _ =₂ _ := by
+        exact comp₂_cong (frameImage P g s.right)
+          (comp₂_cong (id₂ (action P s.match)) (inv₂ ◁ frameImage P f s.left))
+  exact cone_retarget_match_identification (projected P f g s) (uncurry P f g s).match matching
+
+def restrict {R T : CAT Γ} (r : MAP T R) (s : Cone F G R) :
+    uncurry P f g (cone_restrict r s) ≅ᶜ cone_restrict (W.map r) (uncurry P f g s) := by
+  calc
+    _ ≅ᶜ projected P f g (cone_restrict r s) := by exact cone_inverse (projectedImage P f g _)
+    _ ≅ᶜ read (cone_restrict (W.map r) (ConeTransport.cone W s)) := by
+      exact Projected.compare (W.map F) (W.map G) f g epC epD epE bf bg (ConeTransport.restrict K r s)
+    _ ≅ᶜ cone_restrict (W.map r) (projected P f g s) := by
+      exact Projected.restrict (W.map F) (W.map G) f g epC epD epE bf bg (W.map r) _
+    _ ≅ᶜ _ := by exact cone_identification_restrict_One (W.map r) (projectedImage P f g s)
+
+end SCT.Contexts.Products.Cones
+end

@@ -1,0 +1,118 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.ProductsOfPullbacks.ProductPullbacks
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctorCoherence
+
+/-! # The product square of two cones
+
+A second description of the product of two cones: its legs are the product
+functors of the legs, and its matching is the product of the two matchings.
+It is identified with the product cone of `ProductPullbacks.lean`, hence is a
+pullback when both cones are.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pullback.ProductSquares
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback.Squares SCT.Cone.Universality
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.Ident.Square SCT.Ident.Coherence.Boundaries SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context}
+
+private def coordinateMatching {P Z : CAT Γ} {x y u v a b l r a' b' : MAP P Z}
+    (m : x =₁ y) (lf : x =₁ u) (rg : y =₁ v)
+    (sl : u =₁ a) (sr : v =₁ b) (delta : a =₁ b)
+    (L : u =₁ l) (R : v =₁ r) (A : a =₁ a') (B : b =₁ b')
+    (left : l =₁ a') (right : r =₁ b')
+    (leftImage : SquareCell₂ sl left L A) (rightImage : SquareCell₂ sr right R B)
+    (raw : SquareCell₂ m (sr ⁻¹ ∙ (delta ∙ sl)) lf rg) :
+    SquareCell₂ left right (changeEndpoints (L ∙ lf) (R ∙ rg) m) (changeEndpoints A B delta) := by
+  have middle : SquareCell₂ (sl ∙ lf) (sr ∙ rg) m delta := by
+    have reverse : ((sr ∙ rg) ∙ m) =₂ (delta ∙ (sl ∙ lf)) := by
+      calc
+        _ =₂ sr ∙ (rg ∙ m) := by exact comp₂_assoc _ _ _
+        _ =₂ sr ∙ ((sr ⁻¹ ∙ (delta ∙ sl)) ∙ lf) := by exact comp₂_cong (id₂ sr) raw
+        _ =₂ (sr ∙ (sr ⁻¹ ∙ (delta ∙ sl))) ∙ lf := by exact (comp₂_assoc _ _ _) ⁻¹
+        _ =₂ (delta ∙ sl) ∙ lf := by exact comp₂_cong (comp_inv_left sr _) (id₂ lf)
+        _ =₂ delta ∙ (sl ∙ lf) := by exact comp₂_assoc _ _ _
+    exact reverse ⁻¹
+  exact transport_square (L ∙ lf) A (R ∙ rg) B m delta (sl ∙ lf) (sr ∙ rg) left right
+    (comp₂_assoc _ _ _ ∙ comp₂_cong leftImage (id₂ lf) ∙ (comp₂_assoc _ _ _) ⁻¹)
+    (comp₂_assoc _ _ _ ∙ comp₂_cong rightImage (id₂ rg) ∙ (comp₂_assoc _ _ _) ⁻¹)
+    middle
+
+variable {A₀ A₁ B₀ B₁ Z₀ Z₁ P₀ P₁ : CAT Γ}
+  {f₀ : MAP A₀ Z₀} {f₁ : MAP A₁ Z₁} {g₀ : MAP B₀ Z₀} {g₁ : MAP B₁ Z₁}
+  (s₀ : Cone f₀ g₀ P₀) (s₁ : Cone f₁ g₁ P₁)
+local notation "F" => productMap f₀ f₁
+local notation "G" => productMap g₀ g₁
+local notation "L" => productMap (Cone.left s₀) (Cone.left s₁)
+local notation "R" => productMap (Cone.right s₀) (Cone.right s₁)
+local notation "Kₗ" => productMap_comp (Cone.left s₀) f₀ (Cone.left s₁) f₁
+local notation "Kᵣ" => productMap_comp (Cone.right s₀) g₀ (Cone.right s₁) g₁
+
+/-- The product square: product legs, product matching. -/
+def cone : Cone F G (P₀ ×ₛ P₁) where
+  left := L
+  right := R
+  «match» := Kᵣ ⁻¹ ∙ (productMap_cong s₀.match s₁.match ∙ Kₗ)
+
+/-- Its first coordinate is the first cone restricted along `pr₁`. -/
+def first : Cone.Product.first f₀ f₁ g₀ g₁ (cone s₀ s₁) ≅ᶜ cone_restrict pr₁ s₀ where
+  left := pair_β₁ (s₀.left ◦ pr₁) (s₁.left ◦ pr₂)
+  right := pair_β₁ (s₀.right ◦ pr₁) (s₁.right ◦ pr₂)
+  compatible := by
+    let lf := restrict_triangle pr₁ F (pair_β₁ (f₀ ◦ pr₁) (f₁ ◦ pr₂)) L
+    let rg := restrict_triangle pr₁ G (pair_β₁ (g₀ ◦ pr₁) (g₁ ◦ pr₂)) R
+    let sl := post_square_cell f₀ pr₁ s₀.left pr₁ L (pair_β₁ (s₀.left ◦ pr₁) (s₁.left ◦ pr₂))
+    let sr := post_square_cell g₀ pr₁ s₀.right pr₁ R (pair_β₁ (s₀.right ◦ pr₁) (s₁.right ◦ pr₂))
+    have raw : SquareCell₂ (pr₁ ◁ (cone s₀ s₁).match)
+        (sr ⁻¹ ∙ ((s₀.match ▷ pr₁) ∙ sl)) lf rg :=
+      lies_over_comp pr₁
+        (lies_over_comp pr₁ (productMap_comp_triangle₁ s₀.left f₀ s₁.left f₁)
+          (unconst_sides₂ (productMap_cong_triangle₁ s₀.match s₁.match)))
+        (lies_over_inverse pr₁ (productMap_comp_triangle₁ s₀.right g₀ s₁.right g₁))
+    exact coordinateMatching _ lf rg sl sr (s₀.match ▷ pr₁)
+      (comp_assoc L pr₁ f₀) (comp_assoc R pr₁ g₀)
+      (comp_assoc pr₁ s₀.left f₀) (comp_assoc pr₁ s₀.right g₀)
+      (f₀ ◁ pair_β₁ (s₀.left ◦ pr₁) (s₁.left ◦ pr₂))
+      (g₀ ◁ pair_β₁ (s₀.right ◦ pr₁) (s₁.right ◦ pr₂))
+      (comp_inv_left _ _) (comp_inv_left _ _) raw
+
+/-- Its second coordinate is the second cone restricted along `pr₂`. -/
+def second : Cone.Product.second f₀ f₁ g₀ g₁ (cone s₀ s₁) ≅ᶜ cone_restrict pr₂ s₁ where
+  left := pair_β₂ (s₀.left ◦ pr₁) (s₁.left ◦ pr₂)
+  right := pair_β₂ (s₀.right ◦ pr₁) (s₁.right ◦ pr₂)
+  compatible := by
+    let lf := restrict_triangle pr₂ F (pair_β₂ (f₀ ◦ pr₁) (f₁ ◦ pr₂)) L
+    let rg := restrict_triangle pr₂ G (pair_β₂ (g₀ ◦ pr₁) (g₁ ◦ pr₂)) R
+    let sl := post_square_cell f₁ pr₂ s₁.left pr₂ L (pair_β₂ (s₀.left ◦ pr₁) (s₁.left ◦ pr₂))
+    let sr := post_square_cell g₁ pr₂ s₁.right pr₂ R (pair_β₂ (s₀.right ◦ pr₁) (s₁.right ◦ pr₂))
+    have raw : SquareCell₂ (pr₂ ◁ (cone s₀ s₁).match)
+        (sr ⁻¹ ∙ ((s₁.match ▷ pr₂) ∙ sl)) lf rg :=
+      lies_over_comp pr₂
+        (lies_over_comp pr₂ (productMap_comp_triangle₂ s₀.left f₀ s₁.left f₁)
+          (unconst_sides₂ (productMap_cong_triangle₂ s₀.match s₁.match)))
+        (lies_over_inverse pr₂ (productMap_comp_triangle₂ s₀.right g₀ s₁.right g₁))
+    exact coordinateMatching _ lf rg sl sr (s₁.match ▷ pr₂)
+      (comp_assoc L pr₂ f₁) (comp_assoc R pr₂ g₁)
+      (comp_assoc pr₂ s₁.left f₁) (comp_assoc pr₂ s₁.right g₁)
+      (f₁ ◁ pair_β₂ (s₀.left ◦ pr₁) (s₁.left ◦ pr₂))
+      (g₁ ◁ pair_β₂ (s₀.right ◦ pr₁) (s₁.right ◦ pr₂))
+      (comp_inv_left _ _) (comp_inv_left _ _) raw
+
+/-- The product square is the product cone of `ProductPullbacks.lean`. -/
+def comparison : cone s₀ s₁ ≅ᶜ SCT.Pullback.Product.cone s₀ s₁ :=
+  Cone.Product.reflect
+    (cone_compose (cone_inverse (Cone.Product.Paired.first _ _)) (first s₀ s₁))
+    (cone_compose (cone_inverse (Cone.Product.Paired.second _ _)) (second s₀ s₁))
+
+/-- The product square of two pullbacks is a pullback. -/
+def isPullback (e₀ : IsPullback s₀) (e₁ : IsPullback s₁) : IsPullback (cone s₀ s₁) :=
+  isPullback_cone_identification (cone_inverse (comparison s₀ s₁))
+    (SCT.Pullback.Product.isPullback s₀ s₁ e₀ e₁)
+
+end SCT.Pullback.ProductSquares
+

@@ -1,0 +1,178 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.OverBaseChangeOfBase.ChangeOfBase
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS04_CompositionLaws.EvaluationNaturality
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS07_InternalComposition.UncurryingNaturality
+
+/-! # Evaluation and change of parameter
+
+For `r : Q → P` and a family `f : P → Map(C, D)`, the evaluation of `f ∘ r` is identified
+with the evaluation of `f` restricted along `r × id`, as functors over the change of
+parameter. This comparison is natural in `f`. When `Q` is an anima, identifications over
+`r` come from unique identifications of families over `Q`.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.EvaluationRestriction
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Product.UniversalProperty SCT.Product.UniversalProperty.Calculus
+open SCT.Product.UniversalProperty.Coordinates SCT.Product.Pairing SCT.Product.PairingRestriction
+open SCT.Product.ProductPairing SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.Triangle SCT.Ident.Whiskering
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.RelativeEvaluation
+open SCT.MappingAnima.EvaluationNaturality
+open SCT.Over.ChangeOfBase
+open SCT.Over SCT.Over.ProductFamilies SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q C D X : CAT Γ}
+
+/-- The functor `r × id : Q × C → P × C` over `r`. -/
+def changeParameter (r : MAP Q P) (C : CAT Γ) :
+    FunctorOverMap r (productOver Q C) (productOver P C) :=
+  ⟨productMap r (id₁ C), pair_β₁ _ _⟩
+
+/-- The functor `r × id` commutes with the second projections. -/
+def secondProjection (r : MAP Q P) (C : CAT Γ) :
+    (pr₂ ◦ productMap r (id₁ C)) =₁ (pr₂ : MAP (Q ×ₛ C) C) :=
+  comp_unitL pr₂ ∙ pair_β₂ _ _
+
+namespace Coordinates
+variable (r : MAP Q P) (f : MAP P (Map C D))
+/-- The functor `(r ∘ pr₁, f^u ∘ (r × id))`, over `r`, that both routes reach. -/
+def common : FunctorOverBase (postcompose_base r (productOver Q C)) (productOver P D) :=
+  ⟨pair (r ◦ pr₁) (uncurry f ◦ productMap r (id₁ C)), pair_β₁ _ _⟩
+
+def inputNormalization := pair_eq (id₂ (r ◦ pr₁)) (uncurry_restrict f r ∙ comp_unitL (uncurry (f ◦ r)))
+def inputRoute := inputNormalization r f ∙ productMap_pair r (id₁ D) pr₁ (uncurry (f ◦ r))
+def outputRoute := pair_eq (pair_β₁ (r ◦ pr₁) (id₁ C ◦ pr₂)) (id₂ (uncurry f ◦ productMap r (id₁ C))) ∙
+  pair_pre pr₁ (uncurry f) (productMap r (id₁ C))
+
+/-- The evaluation of `f ∘ r`, followed by `r × id`, is the common functor, over `r`. -/
+def input : IdentificationOver (A := One)
+    (comp_over_map r (changeParameter r D) (evaluated (f ◦ r))) (common r f) := by
+  let evaluatedInput := (evaluated (f ◦ r)).functor
+  let first := post_triangle r pr₁ evaluatedInput (pair_β₁ pr₁ (uncurry (f ◦ r)))
+  let second := post_triangle (id₁ D) pr₂ evaluatedInput (pair_β₂ pr₁ (uncurry (f ◦ r)))
+  let finish := uncurry_restrict f r ∙ comp_unitL (uncurry (f ◦ r))
+  let projection := project_pair₁ (r ◦ pr₁) (id₁ D ◦ pr₂) evaluatedInput
+  have normalize : inputRoute r f =₂
+      (pair_eq (id₂ (r ◦ pr₁) ∙ first) (finish ∙ second) ∙
+        pair_pre (r ◦ pr₁) (id₁ D ◦ pr₂) evaluatedInput) :=
+    comp₂_cong ((pair_eq_comp (id₂ (r ◦ pr₁)) first finish second) ⁻¹) (id₂ _) ∙
+      (comp₂_assoc (inputNormalization r f) (pair_eq first second)
+        (pair_pre (r ◦ pr₁) (id₁ D ◦ pr₂) evaluatedInput)) ⁻¹
+  exact ⟨inputRoute r f, compatible_to_over
+    (comp₂_assoc (r ◁ pair_β₁ pr₁ (uncurry (f ◦ r))) (comp_assoc evaluatedInput pr₁ r) projection ∙
+      (comp₂_cong (Single.comp₂_unitL first) (id₂ projection) ∙
+        (pair_evaluation_over₁_One (r ◦ pr₁) (id₁ D ◦ pr₂) evaluatedInput
+          (id₂ (r ◦ pr₁) ∙ first) (finish ∙ second) ∙
+          comp₂_cong (id₂ (common r f).cell) (postWhisker pr₁ ◁ normalize))))⟩
+
+/-- The evaluation of `f`, after `r × id`, is the common functor, over `r`. -/
+def output : IdentificationOver (A := One)
+    (comp_over (evaluated f) (changeParameter r C)) (common r f) :=
+  ⟨outputRoute r f, compatible_to_over
+    (pair_evaluation_over₁_One pr₁ (uncurry f) (productMap r (id₁ C))
+      (pair_β₁ (r ◦ pr₁) (id₁ C ◦ pr₂)) (id₂ _))⟩
+section
+local infix:10 " ＝ " => Equalities.EqA X
+variable {f g : MAP P (Map C D)}
+def commonAction (α : f ＝ g) :=
+  pair_eq (const (id₂ (r ◦ pr₁))) (uncurry_eq α ▷ productMap r (id₁ C))
+
+/-- The first comparison is natural in the family. -/
+def inputNatural (α : f ＝ g) :
+    FixedSides.Square (productMap r (id₁ D) ◁ (RelativeEvaluation.action (α ▷ r)).identification)
+      (commonAction r α) (inputRoute r f) (inputRoute r g) := by
+  have normalizeParameter : (r ◁ const (P := X) (id₂ (pr₁ : MAP (Q ×ₛ C) Q))) =₁ const (id₂ (r ◦ pr₁)) :=
+    const_cong (postWhisker_id₂ r pr₁) ∙ post_constant r (id₂ pr₁)
+  let first := replace_edges₂ (normalizeParameter ⁻¹) (id₂ _)
+    (identity_square₂ (const (P := X) (id₂ (r ◦ pr₁))))
+  let second := FixedSides.followedBy (postWhisker_id (uncurry_eq (α ▷ r)))
+    (UncurryingNaturality.inputs α r)
+  exact FixedSides.followedBy
+    (productMap_pair_inner r (id₁ D) (const (id₂ pr₁)) (uncurry_eq (α ▷ r)))
+    (pairSquares first second)
+
+/-- The second comparison is natural in the family. -/
+def outputNatural (α : f ＝ g) :
+    FixedSides.Square ((RelativeEvaluation.action α).identification ▷ productMap r (id₁ C))
+      (commonAction r α) (outputRoute r f) (outputRoute r g) := by
+  let projection := pair_β₁ (r ◦ pr₁) (id₁ C ◦ pr₂)
+  have normalizeParameter : (const (P := X) (id₂ pr₁) ▷ productMap r (id₁ C)) =₁
+      const (id₂ (pr₁ ◦ productMap r (id₁ C))) :=
+    const_cong (preWhisker_id₂ pr₁ (productMap r (id₁ C))) ∙
+      pre_constant (id₂ pr₁) (productMap r (id₁ C))
+  let first := replace_edges₂ (normalizeParameter ⁻¹) (id₂ _)
+    (transpose_square₂ (identity_square₂ (const (P := X) projection)))
+  exact FixedSides.followedBy
+    (pair_pre_natural_inputs (const (id₂ pr₁)) (uncurry_eq α) (productMap r (id₁ C)))
+    (pairSquares first (identity_square₂ (uncurry_eq α ▷ productMap r (id₁ C))))
+end
+end Coordinates
+
+/-- Evaluation commutes with change of parameter, as an identification over `r`. -/
+def comparison (f : MAP P (Map C D)) (r : MAP Q P) :
+    IdentificationOver (A := One)
+      (comp_over_map r (changeParameter r D) (evaluated (f ◦ r)))
+      (comp_over (evaluated f) (changeParameter r C)) :=
+  comp_identification_over (inverse_identification_over (Coordinates.output r f)) (Coordinates.input r f)
+section
+local infix:10 " ＝ " => Equalities.EqA X
+
+/-- The comparison is natural in the family. -/
+def natural {f g : MAP P (Map C D)} (α : f ＝ g) (r : MAP Q P) :
+    FixedSides.Square (productMap r (id₁ D) ◁ (RelativeEvaluation.action (α ▷ r)).identification)
+      ((RelativeEvaluation.action α).identification ▷ productMap r (id₁ C))
+      (comparison f r).identification (comparison g r).identification :=
+  FixedSides.followedBy (Coordinates.inputNatural r α) (FixedSides.reverse (Coordinates.outputNatural r α))
+variable {u v : MAP Q (Map C D)}
+
+/-- An identification of families over `Q`, evaluated and moved along `r`. -/
+def changedAction (r : MAP Q P) (α : u ＝ v) := postAlong r (changeParameter r D) (RelativeEvaluation.action α)
+
+def secondFrame (r : MAP Q P) (u : MAP Q (Map C D)) :=
+  pair_β₂ pr₁ (uncurry u) ∙
+    restrict_triangle pr₂ (productMap r (id₁ D)) (secondProjection r D) (evaluated u).functor
+
+def changedActionSecond (r : MAP Q P) (α : u ＝ v) :
+    FixedSides.Square (pr₂ ◁ (changedAction r α).identification) (uncurry_eq α)
+      (secondFrame r u) (secondFrame r v) :=
+  FixedSides.followedBy
+    (restrict_change_square pr₂ (productMap r (id₁ D)) pr₂ (secondProjection r D)
+      (RelativeEvaluation.action α).identification)
+    (pair_eq_triangle₂ (const (id₂ pr₁)) (uncurry_eq α))
+
+def forgetChanged (r : MAP Q P)
+    (α : IdentificationOver (A := X)
+      (comp_over_map r (changeParameter r D) (evaluated u))
+      (comp_over_map r (changeParameter r D) (evaluated v))) : uncurry u ＝ uncurry v :=
+  (const (secondFrame r v) ∙ (pr₂ ◁ α.identification)) ∙ (const (secondFrame r u)) ⁻¹
+
+/-- When `Q` is an anima, an identification of evaluations over `r` gives an
+identification of families over `Q`. -/
+def recoverChanged (qAn : isAn Q) (r : MAP Q P)
+    (α : IdentificationOver (A := X)
+      (comp_over_map r (changeParameter r D) (evaluated u))
+      (comp_over_map r (changeParameter r D) (evaluated v))) : u ＝ v :=
+  uncurry_reflect qAn u v (forgetChanged r α)
+
+/-- The recovered identification evaluates to the given one. -/
+def recoverChangedImage (qAn : isAn Q) (r : MAP Q P)
+    (α : IdentificationOver (A := X)
+      (comp_over_map r (changeParameter r D) (evaluated u))
+      (comp_over_map r (changeParameter r D) (evaluated v))) :
+    (changedAction r (recoverChanged qAn r α)).identification =₁ α.identification := by
+  have second := replace_edges₂ (id₂ _)
+    (uncurry_reflect_β qAn u v (forgetChanged r α)) (changedActionSecond r (recoverChanged qAn r α))
+  exact pair₂_unique (changedAction r (recoverChanged qAn r α)).over second α.over
+    ((inv_comp_right (const (secondFrame r v) ∙ (pr₂ ◁ α.identification))
+      (const (secondFrame r u))) ⁻¹)
+/-- When `Q` is an anima, evaluation along `r` reflects equations between
+identifications. -/
+def reflectChanged (qAn : isAn Q) (r : MAP Q P) (α β : u ＝ v)
+    (image : (changedAction r α).identification =₁ (changedAction r β).identification) : α =₁ β :=
+  uncurry_eq_reflect qAn α β (cancel_right (const (secondFrame r u))
+    (changedActionSecond r β ∙
+      (comp₂_cong (id₂ (const (secondFrame r v))) (postWhisker pr₂ ◁ image) ∙ (changedActionSecond r α) ⁻¹)))
+end
+end SCT.MappingAnima.EvaluationRestriction

@@ -1,0 +1,110 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.EndpointChanges.EndpointChanges
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointConeFraming.EndpointConeFraming
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionLaws
+
+/-! Precomposition commutes with the specified changes of its three boundaries.
+The matching is recovered from an entire cone identification. This is the
+normalization step for the lower horizontal map in the pointwise criterion.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.FramedPrecomposition
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Triangle SCT.Triangle.Segal SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses
+open SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P C T : CAT Γ}
+
+section Decode
+variable {x y x' y' : MAP P C} (source : x =₁ x') (target : y =₁ y')
+  (s : Cone (endpointMap C) (pair x y) T)
+
+private def framedImage : cone_change_right (pair_eq source target) s ≅ᶜ
+    boundary_cone s.right
+      (retarget_family (familyOfCone s) (source ▷ s.right) (target ▷ s.right)) := by
+  calc
+    _ ≅ᶜ cone_change_right (pair_eq source target)
+        (boundary_cone s.right (familyOfCone s)) := by
+      exact cone_change_right_identification _ (cone_inverse (reencode s))
+    _ ≅ᶜ _ := by exact Framing.boundary source target s.right (familyOfCone s)
+
+private def framedImageRight : (framedImage source target s).right =₂ id₂ s.right :=
+  Single.comp₂_inverseR (id₂ s.right)
+
+/-- Decoding the changed cone recovers both specified frames. -/
+def familyImage : familyOfCone (cone_change_right (pair_eq source target) s) ≅ₘ
+    retarget_family (familyOfCone s) (source ▷ s.right) (target ▷ s.right) := by
+  let decoded := (EndpointFiber.image (framedImage source target s)).adjust
+    (postWhisker_id₂ x' s.right ∙ (postWhisker x' ◁ framedImageRight source target s))
+    (postWhisker_id₂ y' s.right ∙ (postWhisker y' ◁ framedImageRight source target s))
+  calc
+    _ ≅ₘ familyOfCone (boundary_cone s.right
+        (retarget_family (familyOfCone s) (source ▷ s.right) (target ▷ s.right))) := by
+      exact family_comparison _ _ decoded.arrow
+        (Single.comp₂_unitL _ ∙ decoded.sourceSquare)
+        (Single.comp₂_unitL _ ∙ decoded.targetSquare)
+    _ ≅ₘ _ := by exact boundaryImage _ _
+end Decode
+
+variable (segal : IsEquiv (short_edges C))
+  {x y z x' y' z' : MAP P C}
+  (source : x =₁ x') (middle : y =₁ y') (target : z =₁ z')
+  (alpha : MorphismFamily x y)
+local notation "changedArrow" => retarget_family alpha source middle
+
+/-- The composition law compares entire cones, including the paired matching. -/
+def coneImage (s : Cone (endpointMap C) (pair y z) T) :
+    cone_change_right (pair_eq source target)
+      (Composition.Precompose.onCone segal x y z alpha s) ≅ᶜ
+    Composition.Precompose.onCone segal x' y' z' changedArrow
+      (cone_change_right (pair_eq middle target) s) := by
+  calc
+    _ ≅ᶜ boundary_cone s.right
+        (retarget_family (compose segal (restrict_family alpha s.right) (familyOfCone s))
+          (source ▷ s.right) (target ▷ s.right)) := by
+      exact Framing.boundary source target s.right _
+    _ ≅ᶜ _ := by
+      apply boundaryComparison
+      exact (compositionSquare segal
+        (FamilySquare.restrict (FamilySquare.retarget alpha source middle) s.right)
+        (FamilySquare.ofComparison (familyInverse (familyImage middle target s)))).comparison
+
+local notation "before" => Composition.Precompose.map segal x y z alpha
+local notation "after" => Composition.Precompose.map segal x' y' z' changedArrow
+
+def matchingConeImage :
+    cone_restrict (Changes.map source target ◦ before) (universal (f := x') (g := z')) ≅ᶜ
+    cone_restrict (after ◦ Changes.map middle target) (universal (f := x') (g := z')) := by
+  calc
+    _ ≅ᶜ cone_restrict before
+        (cone_restrict (Changes.map source target) (universal (f := x') (g := z'))) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict before (Changes.cone source target) := by
+      exact cone_identification_restrict_One _ (Changes.image source target)
+    _ ≅ᶜ cone_change_right (pair_eq source target)
+        (cone_restrict before (universal (f := x) (g := z))) := by
+      exact cone_change_right_restrict _ _ _
+    _ ≅ᶜ cone_change_right (pair_eq source target)
+        (Composition.Precompose.onCone segal x y z alpha (universal (f := y) (g := z))) := by
+      exact cone_change_right_identification _ (Composition.Precompose.image segal x y z alpha)
+    _ ≅ᶜ Composition.Precompose.onCone segal x' y' z' changedArrow
+        (Changes.cone middle target) := by
+      exact coneImage segal source middle target alpha _
+    _ ≅ᶜ _ := by
+      exact cone_inverse (Composition.Precompose.computation segal x' y' z' changedArrow
+        (Changes.cone middle target))
+
+def matching : (Changes.map source target ◦ before) =₁ (after ◦ Changes.map middle target) :=
+  pullback_reflect _ _ (matchingConeImage segal source middle target alpha)
+
+/-- Full recovery of the matching, not merely its images on the two legs. -/
+def matchingImage : ConeIdentificationEquality
+    (cone_action (universal (f := x') (g := z')) (matching segal source middle target alpha))
+    (cone_identification (matchingConeImage segal source middle target alpha)) :=
+  PullbackRecovery.recovery_law
+end SCT.Fibration.Pointwise.FramedPrecomposition

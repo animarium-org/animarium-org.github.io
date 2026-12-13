@@ -1,0 +1,193 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeCalculus
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.WhiskeringEquivalence
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.PullbackSquares.PullbackSquares
+
+/-! # The anima of identifications over a base
+
+For functors `a, b : U → V` over `S`, with structural functors `p` and `q`, the
+identifications `a = b` over `S` are the points of a pullback: identifications
+`α : a = b` whose boundary `b.cell ∙ (q ◁ α)` is identified with `a.cell`. The file
+defines this pullback, translates identifications over `S` (parametrized by any
+`A`) into cones and back, and shows that the two translations are inverse.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeIdentification
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Terminal SCT.Terminal.Constructions SCT.Equivalence.Whiskering
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Equivalence
+open SCT.Ident.Coherence.Boundaries
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Product.PairingRestriction
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S A : CAT Γ} {U V : CategoryOverBase S}
+  (a b : FunctorOverBase U V)
+
+/-- The boundary of `α : a = b`: the identification `b.cell ∙ (q ◁ α) : q ∘ a = p`. -/
+def boundary : MAP (Ident a.functor b.functor) (Ident (V.map ◦ a.functor) U.map) :=
+  const b.cell ∙ postWhisker V.map
+
+/-- The anima of identifications `a = b` over `S`: the fiber of `boundary` over the
+triangle of `a`. -/
+def object : CAT Γ := Pullback (boundary a b) a.cell
+
+/-- The boundary evaluated at a family `α`. -/
+def boundaryEvaluation (α : MAP A (Ident a.functor b.functor)) :
+    (boundary a b ◦ α) =₁ (const b.cell ∙ (V.map ◁ α)) :=
+  Single.comp₂_evaluate (const b.cell) (postWhisker V.map) α
+    (const_pre b.cell α) (id₂ _)
+
+/-- The triangle of `a` restricted along a map to the terminal category is constant. -/
+def pointEvaluation (r : MAP A One) : (a.cell ◦ r) =₁ const (P := A) a.cell :=
+  a.cell ◁ terminal_identification r (terminate A)
+
+/-- An `A`-family of identifications over `S` as a cone into the defining cospan. -/
+def encode (given : IdentificationOver (A := A) a b) : Cone (boundary a b) a.cell A :=
+  ⟨given.identification, terminate A,
+    comp₂_unitL _ ∙ (given.over ∙ boundaryEvaluation a b given.identification)⟩
+
+/-- A cone into the defining cospan as an `A`-family of identifications over `S`. -/
+def decode (s : Cone (boundary a b) a.cell A) : IdentificationOver (A := A) a b :=
+  ⟨s.left, (comp₂_unitL _) ⁻¹ ∙
+    (pointEvaluation a s.right ∙ (s.match ∙ (boundaryEvaluation a b s.left) ⁻¹))⟩
+
+/-- The family of identifications over `S` classified by `h : A → object a b`. -/
+def family (h : MAP A (object a b)) : IdentificationOver (A := A) a b :=
+  decode a b (cone_restrict h (pullback_cone _ _))
+
+/-- The map to `object a b` classifying a family of identifications over `S`. -/
+def represent (given : IdentificationOver (A := A) a b) : MAP A (object a b) :=
+  pullback_factor (encode a b given)
+
+/-- The classifying map restricts the pullback cone to the encoded family. -/
+def representationImage (given : IdentificationOver (A := A) a b) :
+    ConeIdentification₁ (cone_restrict (represent a b given) (pullback_cone _ _)) (encode a b given) :=
+  pullback_factor_β (encode a b given)
+
+/-- Naturality of `boundaryEvaluation` in the family. -/
+def boundaryNaturality {α β : MAP A (Ident a.functor b.functor)} (δ : α =₁ β) :
+    SquareCell₂ (boundary a b ◁ δ)
+      (comp₂_cong (id₂ (const b.cell)) (postWhisker V.map ◁ δ))
+      (boundaryEvaluation a b α) (boundaryEvaluation a b β) :=
+  comp₂_evaluate_natural_One (const b.cell) (postWhisker V.map) δ
+    (const_pre b.cell α) (const_pre b.cell β) (id₂ _) (id₂ _)
+    (id₂ (const b.cell)) (postWhisker V.map ◁ δ)
+    (constant_restriction_square b.cell δ)
+    (unconst_sides₂ (identity_square₂ (postWhisker V.map ◁ δ)))
+
+/-- Naturality of `pointEvaluation` in the map to the terminal category. -/
+def pointNaturality {r t : MAP A One} (δ : r =₁ t) :
+    SquareCell₂ (a.cell ◁ δ) (id₂ (const (P := A) a.cell))
+      (pointEvaluation a r) (pointEvaluation a t) :=
+  (Single.comp₂_unitL _) ⁻¹ ∙ ((postWhisker a.cell ◁ terminal_unique₂ _ _) ∙
+    (postWhisker_comp₂ _ _ _) ⁻¹)
+
+/-- Identified cones decode to equal identifications over `S`. -/
+def decodeComparison {s t : Cone (boundary a b) a.cell A} (given : ConeIdentification₁ s t) :
+    IdentificationOverEquality (decode a b s) (decode a b t) := by
+  let source := changeEndpoints (boundaryEvaluation a b s.left) (pointEvaluation a s.right) s.match
+  let target := changeEndpoints (boundaryEvaluation a b t.left) (pointEvaluation a t.right) t.match
+  let delta := comp₂_cong (id₂ (const (P := A) b.cell)) (postWhisker V.map ◁ given.left)
+  have square : (target ∙ delta) =₂ source :=
+    Single.comp₂_unitL _ ∙ transport_square _ _ _ _ _ _ _ _ _ _
+      (boundaryNaturality a b given.left) (pointNaturality a given.right) given.compatible
+  refine ⟨given.left, ?_⟩
+  calc
+    _ =₂ (comp₂_unitL (const (P := A) a.cell)) ⁻¹ ∙ (target ∙ delta) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) square
+
+/-- At the chosen map to the terminal category, `pointEvaluation` is the identity. -/
+def pointIdentity : pointEvaluation a (terminate A) =₂ id₂ (const (P := A) a.cell) :=
+  postWhisker_id₂ _ _ ∙ (postWhisker a.cell ◁ terminal_unique₂ _ _)
+
+/-- Decoding after encoding returns the given witness of being over `S`. -/
+def decodeEncodeTriangle (given : IdentificationOver (A := A) a b) :
+    (decode a b (encode a b given)).over =₂ given.over := by
+  let unit : (const (P := A) (id₂ U.map) ∙ const a.cell) =₁ const a.cell := comp₂_unitL _
+  have inner : ((encode a b given).match ∙ (boundaryEvaluation a b given.identification) ⁻¹) =₂
+      unit ∙ given.over :=
+    comp₂_cong (id₂ unit) (comp_inv_right _ _) ∙ comp₂_assoc _ _ _
+  calc
+    _ =₂ unit ⁻¹ ∙ (pointEvaluation a (terminate A) ∙ (unit ∙ given.over)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) inner)
+    _ =₂ unit ⁻¹ ∙ (unit ∙ given.over) := by
+      exact comp₂_cong (id₂ _) (Single.comp₂_unitL _ ∙ comp₂_cong (pointIdentity a) (id₂ _))
+    _ =₂ _ := by exact inv_comp_left _ _
+
+/-- A cone identified with an encoded family decodes to that family. -/
+def decodeInto (s : Cone (boundary a b) a.cell A) (given : IdentificationOver (A := A) a b)
+    (image : ConeIdentification₁ s (encode a b given)) : IdentificationOverEquality (decode a b s) given := by
+  let decoded := decodeComparison a b image
+  refine ⟨decoded.identification, ?_⟩
+  exact decoded.compatible ∙ comp₂_cong ((decodeEncodeTriangle a b given) ⁻¹) (id₂ _)
+
+/-- Encoding after decoding returns the cone. -/
+def encodeDecode (s : Cone (boundary a b) a.cell A) :
+    ConeIdentification₁ (encode a b (decode a b s)) s := by
+  let unit : (const (P := A) (id₂ U.map) ∙ const a.cell) =₁ const a.cell := comp₂_unitL _
+  let frame := boundaryEvaluation a b s.left
+  let point := pointEvaluation a s.right
+  have matching : (encode a b (decode a b s)).match =₂ (point ∙ s.match) := by
+    calc
+      _ =₂ (unit ∙ (unit ⁻¹ ∙ (point ∙ (s.match ∙ frame ⁻¹)))) ∙ frame := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (point ∙ (s.match ∙ frame ⁻¹)) ∙ frame := by
+        exact comp₂_cong (comp_inv_left _ _) (id₂ _)
+      _ =₂ point ∙ ((s.match ∙ frame ⁻¹) ∙ frame) := by exact comp₂_assoc _ _ _
+      _ =₂ _ := by exact comp₂_cong (id₂ _) (inv_comp_right _ _)
+  let terminal := terminal_identification s.right (terminate A)
+  refine ⟨id₂ s.left, terminal ⁻¹, ?_⟩
+  calc
+    _ =₂ s.match := by exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+    _ =₂ point ⁻¹ ∙ (point ∙ s.match) := by exact (inv_comp_left _ _) ⁻¹
+    _ =₂ (a.cell ◁ (terminal ⁻¹)) ∙ (point ∙ s.match) := by
+      exact comp₂_cong ((postWhisker_inverse a.cell terminal) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (matching ⁻¹)
+
+/-- Equal identifications over `S` encode to identified cones. -/
+def encodeComparison {first second : IdentificationOver (A := A) a b}
+    (given : IdentificationOverEquality first second) :
+    ConeIdentification₁ (encode a b first) (encode a b second) := by
+  let unit : (const (P := A) (id₂ U.map) ∙ const a.cell) =₁ const a.cell := comp₂_unitL _
+  let source := boundaryEvaluation a b first.identification
+  let target := boundaryEvaluation a b second.identification
+  let delta := comp₂_cong (id₂ (const (P := A) b.cell)) (postWhisker V.map ◁ given.identification)
+  have normalized : ((encode a b second).match ∙ (boundary a b ◁ given.identification)) =₁
+      (encode a b first).match := by
+    calc
+      _ =₁ unit ∙ (second.over ∙ (target ∙ (boundary a b ◁ given.identification))) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+      _ =₁ unit ∙ (second.over ∙ (delta ∙ source)) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (boundaryNaturality a b given.identification))
+      _ =₁ unit ∙ ((second.over ∙ delta) ∙ source) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₁ (encode a b first).match := by
+        exact comp₂_cong (id₂ _) (comp₂_cong given.compatible (id₂ _))
+  refine ⟨given.identification, id₂ (terminate A), ?_⟩
+  exact ((Single.comp₂_unitL (encode a b first).match) ∙
+    comp₂_cong (postWhisker_id₂ a.cell (terminate A)) (id₂ _)) ⁻¹ ∙ normalized
+
+end SCT.Over.RelativeIdentification
+
+noncomputable section
+namespace SCT.Over.RelativeIdentification.Parameter
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S R T : CAT Γ} {X Y : CategoryOverBase S}
+  {a b : FunctorOverBase X Y}
+
+/-- Restriction of an `R`-family of identifications over `S` along `r : T → R`. -/
+def restrict (r : MAP T R) (given : IdentificationOver (A := R) a b) :
+    IdentificationOver (A := T) a b :=
+  decode a b (cone_restrict r (encode a b given))
+
+example (r : MAP T R) (given : IdentificationOver (A := R) a b) :
+    (restrict r given).identification = (given.identification ◦ r) := rfl
+
+end SCT.Over.RelativeIdentification.Parameter
+end

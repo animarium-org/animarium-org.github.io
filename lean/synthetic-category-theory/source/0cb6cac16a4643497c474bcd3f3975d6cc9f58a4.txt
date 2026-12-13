@@ -1,0 +1,212 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS07_InternalComposition.Evaluation
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.EvaluatedCones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.Pullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.PullbackSquares.PullbackSquares
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.RelativeFunctors
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.OverBase
+
+/-! # The relative mapping anima
+
+`Map_S(X, Y)` is the fiber of postcomposition `q_* : Map(X, Y) → Map(X, S)` over
+the name of the structural functor `p` (`def:Relative_Functor_Category_Global_Sections`).
+A map `P → Map_S(X, Y)` evaluates to a family `P × X → Y` of functors over `S`.
+For an anima `P` this file gives currying of such families, the beta and eta laws,
+and reflection of identifications over `S`.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Whiskering
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Points SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.FunctorCategory.PostcompositionRestriction
+open SCT.Terminal SCT.Terminal.Constructions SCT.Pullback SCT.Pullback.Squares SCT.Cone
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Ident.Inverses SCT.Over.Identifications.OverBase SCT.Cone.Identifications
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S P : CAT Γ}
+
+/-- `Map_S(X, Y)`: the fiber of postcomposition `q_* : Map(X, Y) → Map(X, S)` over the
+name of `p`. -/
+def object (X Y : CategoryOverBase S) : CAT Γ :=
+  Pullback (mapPost Y.map) (name X.map)
+
+/-- `Map_S(X, Y)` is an anima. -/
+def anima (X Y : CategoryOverBase S) : isAn (object X Y) :=
+  pullback_isAn _ _ (map_isAn _ _) one_isAn (map_isAn _ _)
+
+/-- A map `post : F → G` with `e' ∘ (post × I) = f ∘ e` gives a leg for evaluating cones. -/
+def representedLeg {F G I C D : CAT Γ}
+    (e : MAP (F ×ₛ I) C) (e' : MAP (G ×ₛ I) D) (f : MAP C D)
+    (post : MAP F G) (beta : evaluate e' post =₁ (f ◦ e)) :
+    Cone.Evaluation.Leg e e' post f P where
+  frame := frame e e' f post beta
+  naturality α :=
+    unconst_sides₂ (FixedSides.followedBy (FixedSides.followedBy
+      (evaluate_restrict_substitution e' post α)
+      (interchange_fixedOuter beta (productMap_cong α (const (id₂ (id₁ I))))))
+      (postWhisker_comp (productMap_cong α (const (id₂ (id₁ I)))) e f))
+
+/-- The evaluation leg of postcomposition with `q`. -/
+def postLeg (X Y : CategoryOverBase S) :
+    Cone.Evaluation.Leg (I := X.category) mapEval mapEval (mapPost Y.map) Y.map P :=
+  representedLeg mapEval mapEval Y.map (mapPost Y.map) (mapPost_β Y.map)
+
+/-- The evaluation leg of the name of `p`. -/
+def namedLeg (X : CategoryOverBase S) :
+    Cone.Evaluation.Leg pr₂ mapEval (name X.map) X.map P :=
+  representedLeg pr₂ mapEval X.map (name X.map) (name_representation X.map).evaluation
+
+/-- Evaluate a cone into the defining cospan to a cone over `q` and `p`. -/
+def evaluatedCone (X Y : CategoryOverBase S)
+    (s : Cone (mapPost Y.map) (name X.map) P) : Cone Y.map X.map (P ×ₛ X.category) :=
+  Cone.Evaluation.cone (postLeg X Y) (namedLeg X) s
+
+/-- Evaluating the projection `R × C → C` along `z × C` gives the projection. -/
+def sourceProjection {C R : CAT Γ} (z : MAP P R) :
+    evaluate (pr₂ : MAP (R ×ₛ C) C) z =₁ pr₂ :=
+  comp_unitL pr₂ ∙ pair_β₂ (z ◦ pr₁) (id₁ C ◦ pr₂)
+
+/-- `sourceProjection` is natural in `z`. -/
+def sourceProjectionNatural {C : CAT Γ} {z w : MAP P One} (α : z =₁ w) :
+    (sourceProjection (C := C) w ∙ (evaluate_eq pr₂ α)) =₂ sourceProjection z := by
+  have coordinate := unconst_sides₂
+    (productMap_cong_triangle₂ α (const (id₂ (id₁ C))))
+  have unchanged : ((const (id₂ (id₁ C))) ▷ (pr₂ : MAP (P ×ₛ C) C)) =₂ id₂ _ :=
+    preWhisker_id₂ _ _ ∙ (preWhisker pr₂ ◁ const_over_terminal (id₂ (id₁ C)))
+  calc
+    _ =₂ comp_unitL pr₂ ∙ (pair_β₂ (w ◦ pr₁) (id₁ C ◦ pr₂) ∙ evaluate_eq pr₂ α) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ comp_unitL pr₂ ∙ (((const (id₂ (id₁ C))) ▷ pr₂) ∙ pair_β₂ (z ◦ pr₁) (id₁ C ◦ pr₂)) := by
+      exact comp₂_cong (id₂ _) coordinate
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (Single.comp₂_unitL _ ∙ comp₂_cong unchanged (id₂ _))
+
+/-- The category `P × X` over `S` through the projection to `X`. -/
+def familySource (P : CAT Γ) (X : CategoryOverBase S) : CategoryOverBase S :=
+  ⟨P ×ₛ X.category, X.map ◦ pr₂⟩
+
+/-- The family `P × X → Y` over `S` of a cone into the defining cospan. -/
+def coneFamily (X Y : CategoryOverBase S)
+    (s : Cone (mapPost Y.map) (name X.map) P) :
+    FunctorOverBase (familySource P X) Y :=
+  ⟨(evaluatedCone X Y s).left,
+    (X.map ◁ sourceProjection s.right) ∙ (evaluatedCone X Y s).match⟩
+
+/-- Identified cones give families identified over `S`. -/
+def coneFamilyCompare (X Y : CategoryOverBase S)
+    {s t : Cone (mapPost Y.map) (name X.map) P} (given : ConeIdentification₁ s t) :
+    IdentificationOver (A := One) (coneFamily X Y s) (coneFamily X Y t) := by
+  let image := Cone.Evaluation.compare (postLeg X Y) (namedLeg X) given
+  refine ⟨image.left, compatible_to_over ?_⟩
+  calc
+    _ =₂ (X.map ◁ sourceProjection t.right) ∙
+        ((evaluatedCone X Y t).match ∙ (Y.map ◁ image.left)) := by exact comp₂_assoc _ _ _
+    _ =₂ (X.map ◁ sourceProjection t.right) ∙
+        ((X.map ◁ image.right) ∙ (evaluatedCone X Y s).match) := by
+      exact comp₂_cong (id₂ _) image.compatible
+    _ =₂ ((X.map ◁ sourceProjection t.right) ∙ (X.map ◁ image.right)) ∙
+        (evaluatedCone X Y s).match := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by
+      exact comp₂_cong ((postWhisker X.map ◁ sourceProjectionNatural given.right) ∙
+        (postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+
+/-- The family `P × X → Y` over `S` of a map `h : P → Map_S(X, Y)`. -/
+def evaluate (X Y : CategoryOverBase S) (h : MAP P (object X Y)) :
+    FunctorOverBase (familySource P X) Y :=
+  coneFamily X Y (cone_restrict h (pullback_cone _ _))
+
+/-- For an anima `P`, a family `P × X → Y` over `S` as a cone into the defining cospan. -/
+def curryCone (pAn : isAn P) {X Y : CategoryOverBase S}
+    (family : FunctorOverBase (familySource P X) Y) :
+    Cone (mapPost Y.map) (name X.map) P where
+  left := mapCurry pAn family.functor
+  right := terminate P
+  «match» := MappingAnima.Evaluation.reflect pAn _ _
+    (((namedLeg X).frame (terminate P)) ⁻¹ ∙
+      ((X.map ◁ sourceProjection (terminate P)) ⁻¹ ∙
+        ((family.cell ∙ (Y.map ◁ mapCurry_β pAn family.functor)) ∙
+          (postLeg X Y).frame (mapCurry pAn family.functor))))
+
+/-- For an anima `P`, the map `P → Map_S(X, Y)` of a family over `S`. -/
+def curry (pAn : isAn P) {X Y : CategoryOverBase S}
+    (family : FunctorOverBase (familySource P X) Y) : MAP P (object X Y) :=
+  pullback_factor (curryCone pAn family)
+
+/-- The family of the curried cone is the given family, over `S`. -/
+def curryConeBeta (pAn : isAn P) {X Y : CategoryOverBase S}
+    (family : FunctorOverBase (familySource P X) Y) :
+    IdentificationOver (A := One) (coneFamily X Y (curryCone pAn family)) family := by
+  let post := (postLeg X Y).frame (mapCurry pAn family.functor)
+  let named := (namedLeg X).frame (terminate P)
+  let source := X.map ◁ sourceProjection (C := X.category) (terminate P)
+  let triangle := family.cell ∙ (Y.map ◁ mapCurry_β pAn family.functor)
+  have image := MappingAnima.Evaluation.image pAn _ _
+    (named ⁻¹ ∙ (source ⁻¹ ∙ (triangle ∙ post)))
+  refine ⟨mapCurry_β pAn family.functor, compatible_to_over ?_⟩
+  refine (show (coneFamily X Y (curryCone pAn family)).cell =₂ triangle from ?_) ⁻¹
+  calc
+    _ =₂ source ∙ (named ∙ ((named ⁻¹ ∙ (source ⁻¹ ∙ (triangle ∙ post))) ∙ post ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong image (id₂ _)))
+    _ =₂ source ∙ ((named ∙ (named ⁻¹ ∙ (source ⁻¹ ∙ (triangle ∙ post)))) ∙ post ⁻¹) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ source ∙ ((source ⁻¹ ∙ (triangle ∙ post)) ∙ post ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (comp_inv_left _ _) (id₂ _))
+    _ =₂ (source ∙ (source ⁻¹ ∙ (triangle ∙ post))) ∙ post ⁻¹ := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (triangle ∙ post) ∙ post ⁻¹ := by exact comp₂_cong (comp_inv_left _ _) (id₂ _)
+    _ =₂ triangle := by exact comp_inv_right _ _
+
+/-- Beta law: evaluating the curried family returns it, over `S`. -/
+def beta (pAn : isAn P) {X Y : CategoryOverBase S}
+    (family : FunctorOverBase (familySource P X) Y) :
+    IdentificationOver (A := One) (evaluate X Y (curry pAn family)) family := by
+  let factorImage := coneFamilyCompare X Y (pullback_factor_β (curryCone pAn family))
+  let evaluationImage := curryConeBeta pAn family
+  exact ⟨evaluationImage.identification ∙ factorImage.identification,
+    identification_over_comp evaluationImage.over factorImage.over⟩
+
+/-- For an anima `P`, cones whose families are identified over `S` are identified. -/
+def reflectCone (pAn : isAn P) {X Y : CategoryOverBase S}
+    {s t : Cone (mapPost Y.map) (name X.map) P}
+    (given : IdentificationOver (A := One) (coneFamily X Y s) (coneFamily X Y t)) :
+    ConeIdentification₁ s t := by
+  let terminal := terminal_identification s.right t.right
+  let source := X.map ◁ sourceProjection (C := X.category) t.right
+  have rightImage : (source ∙ (X.map ◁ evaluate_eq pr₂ terminal)) =₂
+      (X.map ◁ sourceProjection s.right) :=
+    (postWhisker X.map ◁ sourceProjectionNatural terminal) ∙ (postWhisker_comp₂ _ _ _) ⁻¹
+  let evaluated : ConeIdentification₁ (evaluatedCone X Y s) (evaluatedCone X Y t) := {
+    left := given.identification
+    right := evaluate_eq pr₂ terminal
+    compatible := cancel_left source (by
+      calc
+        _ =₂ (source ∙ (evaluatedCone X Y t).match) ∙ (Y.map ◁ given.identification) := by
+          exact (comp₂_assoc _ _ _) ⁻¹
+        _ =₂ (X.map ◁ sourceProjection s.right) ∙ (evaluatedCone X Y s).match := by
+          exact over_to_compatible given.over
+        _ =₂ (source ∙ (X.map ◁ evaluate_eq pr₂ terminal)) ∙ (evaluatedCone X Y s).match := by
+          exact comp₂_cong (rightImage ⁻¹) (id₂ _)
+        _ =₂ _ := by exact comp₂_assoc _ _ _) }
+  exact Cone.Evaluation.reflect (postLeg X Y) (namedLeg X)
+    (MappingAnima.Evaluation.reflectEquality pAn) evaluated
+    (MappingAnima.Evaluation.reflect pAn s.left t.left given.identification) terminal
+    (MappingAnima.Evaluation.image pAn s.left t.left given.identification) (id₂ _)
+
+/-- For an anima `P`, maps `P → Map_S(X, Y)` with families identified over `S` are
+identified. -/
+def reflect (pAn : isAn P) {X Y : CategoryOverBase S}
+    (h k : MAP P (object X Y))
+    (given : IdentificationOver (A := One) (evaluate X Y h) (evaluate X Y k)) : h =₁ k :=
+  pullback_reflect h k (reflectCone pAn given)
+
+/-- Eta law: currying the evaluated family returns the map. -/
+def eta (pAn : isAn P) {X Y : CategoryOverBase S} (h : MAP P (object X Y)) :
+    curry pAn (evaluate X Y h) =₁ h :=
+  reflect pAn _ h (beta pAn (evaluate X Y h))
+
+end SCT.Over.RelativeMapping
+

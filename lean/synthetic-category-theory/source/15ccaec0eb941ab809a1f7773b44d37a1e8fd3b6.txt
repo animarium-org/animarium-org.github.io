@@ -1,0 +1,413 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.ConePasting
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.PullbackSquares.UniversalConeReflection
+
+/-! # A calculus of pasted cones
+
+`relabel` replaces the left leg of a cone along a cell; it absorbs changes of the
+cospan (`changeLeftRelabel`) and commutes with restriction and pasting
+(`relabelRestrict`, `flattenRelabel`). Pasting three squares is associative up to
+relabelling (`flattenAssoc`), and the outer square of a pasting may be replaced
+along a cone identification (`flattenOuter`) or a change of its cospan
+(`flattenChangeLeft`). Pasting with a pullback square reflects cone
+identifications, keeping the first leg (`unflatten`).
+
+Manuscript: Section 1.6. -/
+
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Pasting
+open SCT SCT.Operations SCT.Cone.Identifications SCT.Cone.Transport SCT.Ident.Coherence
+open SCT.Ident.Specialization SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization
+variable {Γ : Context}
+
+section Relabel
+variable {C C' C'' D E T S : CAT Γ} {f : MAP C E} {f' : MAP C' E} {f'' : MAP C'' E} {g : MAP D E}
+
+/-- Replace the left leg of a cone along a cell. -/
+def relabel (d : Cone f' g T) (l : MAP T C) (e : (f ◦ l) =₁ (f' ◦ d.left)) : Cone f g T :=
+  ⟨l, d.right, d.match ∙ e⟩
+
+/-- Relabelling commutes with restriction. -/
+def relabelRestrict (d : Cone f' g T) (l : MAP T C) (e : (f ◦ l) =₁ (f' ◦ d.left)) (r : MAP S T) :
+    cone_restrict r (relabel d l e) ≅ᶜ relabel (cone_restrict r d) (l ◦ r)
+      (comp_assoc r d.left f' ∙ ((e ▷ r) ∙ (comp_assoc r l f) ⁻¹)) where
+  left := id₂ _
+  right := id₂ _
+  compatible := by
+    show (_ ∙ _) =₂ (_ ∙ _)
+    dsimp only [relabel, cone_restrict]
+    normalize_ident_whiskering
+
+/-- Relabelling twice is relabelling along the composite cell. -/
+def relabelRelabel (d : Cone f' g T) (l : MAP T C) (e : (f ◦ l) =₁ (f' ◦ d.left))
+    (l' : MAP T C'') (e' : (f'' ◦ l') =₁ (f ◦ l)) :
+    relabel (relabel d l e) l' e' ≅ᶜ relabel d l' (e ∙ e') where
+  left := id₂ _
+  right := id₂ _
+  compatible := by
+    show (_ ∙ _) =₂ (_ ∙ _)
+    dsimp only [relabel]
+    normalize_ident_whiskering
+
+/-- Relabelling preserves identifications of cones. -/
+def relabelCompare {d d' : Cone f' g T} (Ψ : d ≅ᶜ d') (l : MAP T C) (e : (f ◦ l) =₁ (f' ◦ d.left)) :
+    relabel d l e ≅ᶜ relabel d' l ((f' ◁ Ψ.left) ∙ e) where
+  left := id₂ _
+  right := Ψ.right
+  compatible := by
+    have given : (d'.match ∙ (f' ◁ Ψ.left)) =₂ ((g ◁ Ψ.right) ∙ d.match) := Ψ.compatible
+    show ((d'.match ∙ ((f' ◁ Ψ.left) ∙ e)) ∙ (f ◁ id₂ l)) =₂ ((g ◁ Ψ.right) ∙ (d.match ∙ e))
+    calc
+      _ =₂ (d'.match ∙ (f' ◁ Ψ.left)) ∙ e := by normalize_ident_whiskering
+      _ =₂ ((g ◁ Ψ.right) ∙ d.match) ∙ e := comp₂_cong given (id₂ _)
+      _ =₂ _ := by normalize_ident_whiskering
+
+/-- Relabelling along identified cells gives identified cones. -/
+def relabelCell (d : Cone f' g T) (l : MAP T C) {e e' : (f ◦ l) =₁ (f' ◦ d.left)} (p : e =₂ e') :
+    relabel d l e ≅ᶜ relabel d l e' where
+  left := id₂ _
+  right := id₂ _
+  compatible := by
+    show ((d.match ∙ e') ∙ (f ◁ id₂ l)) =₂ ((g ◁ id₂ d.right) ∙ (d.match ∙ e))
+    calc
+      _ =₂ d.match ∙ e' := by normalize_ident_whiskering
+      _ =₂ d.match ∙ e := comp₂_cong (id₂ _) (p ⁻¹)
+      _ =₂ _ := by normalize_ident_whiskering
+
+/-- Moving the new left leg along a cell. -/
+def relabelLeft (d : Cone f' g T) {l l' : MAP T C} (θ : l =₁ l') (e : (f ◦ l) =₁ (f' ◦ d.left)) :
+    relabel d l e ≅ᶜ relabel d l' (e ∙ (f ◁ θ ⁻¹)) where
+  left := θ
+  right := id₂ _
+  compatible := by
+    show ((d.match ∙ (e ∙ (f ◁ θ ⁻¹))) ∙ (f ◁ θ)) =₂ ((g ◁ id₂ d.right) ∙ (d.match ∙ e))
+    normalize_ident_whiskering
+
+/-- Changing the left map of the cospan is relabelling. -/
+def changeLeftRelabel {f₀ : MAP C E} (δ : f₀ =₁ f) (s : Cone f₀ g T) :
+    cone_change_left δ s ≅ᶜ relabel s s.left (δ ⁻¹ ▷ s.left) where
+  left := id₂ _
+  right := id₂ _
+  compatible := by
+    show (_ ∙ _) =₂ (_ ∙ _)
+    dsimp only [relabel, cone_change_left, cone_change_right, cone_swap]
+    normalize_ident_whiskering
+
+/-- Relabelling along an identity cell changes nothing. -/
+def relabelId (d : Cone f g T) {e : (f ◦ d.left) =₁ (f ◦ d.left)} (p : e =₂ id₂ _) :
+    relabel d d.left e ≅ᶜ d where
+  left := id₂ _
+  right := id₂ _
+  compatible := by
+    show ((d.match ∙ (f ◁ id₂ d.left)) =₂ ((g ◁ id₂ d.right) ∙ (d.match ∙ e)))
+    calc
+      _ =₂ d.match ∙ id₂ _ := by normalize_ident_whiskering
+      _ =₂ d.match ∙ e := comp₂_cong (id₂ _) (p ⁻¹)
+      _ =₂ _ := by normalize_ident_whiskering
+
+/-- A relabelling can be moved to the other side. -/
+def relabelSwap {f₁ : MAP C E} {a : Cone f g T} {b : Cone f₁ g T} {e : (f ◦ b.left) =₁ (f₁ ◦ b.left)}
+    (Φ : a ≅ᶜ relabel b b.left e) :
+    b ≅ᶜ relabel a b.left ((f ◁ (cone_inverse Φ).left) ∙ (e ⁻¹ : (f₁ ◦ b.left) =₁ (f ◦ b.left))) :=
+  calc
+    b ≅ᶜ relabel b b.left (e ∙ e ⁻¹) := cone_inverse (relabelId b (by normalize_ident_whiskering))
+    _ ≅ᶜ relabel (relabel b b.left e) b.left (e ⁻¹ : (f₁ ◦ b.left) =₁ (f ◦ b.left)) :=
+      cone_inverse (relabelRelabel b b.left e b.left (e ⁻¹ : (f₁ ◦ b.left) =₁ (f ◦ b.left)))
+    _ ≅ᶜ _ := relabelCompare (cone_inverse Φ) b.left (e ⁻¹ : (f₁ ◦ b.left) =₁ (f ◦ b.left))
+
+/-- Changing the right map of a cone along a trivial cell changes nothing. -/
+def changeRightTrivial {g' : MAP D E} (s : Cone f g' T) {δ : g' =₁ g'} (p : δ =₂ id₂ g') :
+    cone_change_right δ s ≅ᶜ s where
+  left := id₂ _
+  right := id₂ _
+  compatible := by
+    show ((s.match ∙ (f ◁ id₂ s.left)) =₂ ((g' ◁ id₂ s.right) ∙ ((δ ▷ s.right) ∙ s.match)))
+    calc
+      _ =₂ (id₂ g' ▷ s.right) ∙ s.match := by normalize_ident_whiskering
+      _ =₂ (δ ▷ s.right) ∙ s.match := comp₂_cong (preWhisker s.right ◁ (p ⁻¹)) (id₂ _)
+      _ =₂ _ := by normalize_ident_whiskering
+
+end Relabel
+
+section Flatten
+variable {A A' B X Z P Q M : CAT Γ} (f : MAP A B) (g : MAP B Z) {h : MAP X Z} (outer : Cone g h Q)
+
+/-- Pasting commutes with relabelling the inner square. -/
+def flattenRelabel {f' : MAP A' B} (d : Cone f' outer.left P) (l : MAP P A) (e : (f ◦ l) =₁ (f' ◦ d.left)) :
+    flatten f g outer (relabel d l e) ≅ᶜ relabel (flatten f' g outer d) l
+      ((comp_assoc d.left f' g) ⁻¹ ∙ ((g ◁ e) ∙ comp_assoc l f g)) where
+  left := id₂ _
+  right := id₂ _
+  compatible := by
+    show (_ ∙ _) =₂ (_ ∙ _)
+    dsimp only [relabel, flatten, cone_restrict]
+    normalize_ident_whiskering
+
+end Flatten
+
+section Associativity
+variable {A' A B X Z P Q M : CAT Γ} (f' : MAP A' A) (f : MAP A B) (g : MAP B Z) {h : MAP X Z}
+  (outer : Cone g h Q) (mid : Cone f outer.left M) (inner : Cone f' mid.left P)
+
+/-- Pasting three squares is associative, up to the associator of the cospan. -/
+def flattenAssoc :
+    flatten (f ◦ f') g outer (flatten f' f mid inner) ≅ᶜ
+      relabel (flatten f' (g ◦ f) (flatten f g outer mid) inner) inner.left
+        ((comp_assoc f' f g) ⁻¹ ▷ inner.left) where
+  left := id₂ _
+  right := (comp_assoc inner.right mid.right outer.right) ⁻¹
+  compatible := by
+    let om := outer.match
+    let mm := mid.match
+    let im := inner.match
+    let ol := outer.left
+    let orr := outer.right
+    let ml := mid.left
+    let mr := mid.right
+    let il := inner.left
+    let ir := inner.right
+    have e1 : (comp_assoc ir mr (h ◦ orr) ∙ ((om ▷ mr) ▷ ir)) =₂ ((om ▷ (mr ◦ ir)) ∙ comp_assoc ir mr (g ◦ ol)) :=
+      Single.preWhisker_comp om mr ir
+    have e2 : (comp_assoc ir (ol ◦ mr) g ∙ ((g ◁ mm) ▷ ir)) =₂ ((g ◁ (mm ▷ ir)) ∙ comp_assoc ir (f ◦ ml) g) :=
+      Single.whisker_assoc mm ir g
+    have e3 : (comp_assoc (ml ◦ ir) f g ∙ ((g ◦ f) ◁ im)) =₂ ((g ◁ (f ◁ im)) ∙ comp_assoc (f' ◦ il) f g) :=
+      Single.postWhisker_comp im f g
+    have p1 := Whiskered.pentagon_regrouped ir mr orr h
+    have p2 := Whiskered.pentagon_regrouped ir mr ol g
+    have p3 := Whiskered.pentagon_regrouped ir ml f g
+    have p4 := Whiskered.pentagon_regrouped il f' f g
+    let X1 := (om ▷ mr) ▷ ir
+    let X2 := (g ◁ mm) ▷ ir
+    let X3 := (g ◦ f) ◁ im
+    let Y1 := om ▷ (mr ◦ ir)
+    let Y2 := g ◁ (mm ▷ ir)
+    let Y3 := g ◁ (f ◁ im)
+    have s1 : X1 =₂ (comp_assoc ir mr (h ◦ orr)) ⁻¹ ∙ (Y1 ∙ comp_assoc ir mr (g ◦ ol)) := by
+      calc
+        X1 =₂ (comp_assoc ir mr (h ◦ orr)) ⁻¹ ∙ (comp_assoc ir mr (h ◦ orr) ∙ X1) := by
+          dsimp only [X1]; normalize_ident_whiskering
+        _ =₂ _ := comp₂_cong (id₂ _) e1
+    have s2 : X2 =₂ (comp_assoc ir (ol ◦ mr) g) ⁻¹ ∙ (Y2 ∙ comp_assoc ir (f ◦ ml) g) := by
+      calc
+        X2 =₂ (comp_assoc ir (ol ◦ mr) g) ⁻¹ ∙ (comp_assoc ir (ol ◦ mr) g ∙ X2) := by
+          dsimp only [X2]; normalize_ident_whiskering
+        _ =₂ _ := comp₂_cong (id₂ _) e2
+    have s3 : X3 =₂ (comp_assoc (ml ◦ ir) f g) ⁻¹ ∙ (Y3 ∙ comp_assoc (f' ◦ il) f g) := by
+      calc
+        X3 =₂ (comp_assoc (ml ◦ ir) f g) ⁻¹ ∙ (comp_assoc (ml ◦ ir) f g ∙ X3) := by
+          dsimp only [X3]; normalize_ident_whiskering
+        _ =₂ _ := comp₂_cong (id₂ _) e3
+    let a1 := comp_assoc ir (orr ◦ mr) h ∙ (comp_assoc mr orr h ▷ ir)
+    let c1 := (comp_assoc mr ol g ▷ ir) ⁻¹
+    let d1 := (comp_assoc ml f g ▷ ir) ∙ (comp_assoc ir ml (g ◦ f)) ⁻¹
+    let k1 := comp_assoc il f' (g ◦ f) ∙ ((comp_assoc f' f g) ⁻¹ ▷ il)
+    let L1 := comp_assoc ir mr (h ◦ orr)
+    let R1 := comp_assoc ir mr (g ◦ ol)
+    let L2 := comp_assoc ir (ol ◦ mr) g
+    let R2 := comp_assoc ir (f ◦ ml) g
+    let L3 := comp_assoc (ml ◦ ir) f g
+    let R3 := comp_assoc (f' ◦ il) f g
+    have q1 : (a1 ∙ L1 ⁻¹) =₂ ((h ◁ (comp_assoc ir mr orr) ⁻¹) ∙ comp_assoc (mr ◦ ir) orr h) := by
+      calc
+        _ =₂ (h ◁ comp_assoc ir mr orr) ⁻¹ ∙ (((h ◁ comp_assoc ir mr orr) ∙
+            (comp_assoc ir (orr ◦ mr) h ∙ (comp_assoc mr orr h ▷ ir))) ∙ L1 ⁻¹) := by
+          dsimp only [a1, L1]; normalize_ident_whiskering
+        _ =₂ (h ◁ comp_assoc ir mr orr) ⁻¹ ∙ ((comp_assoc (mr ◦ ir) orr h ∙ L1) ∙ L1 ⁻¹) :=
+          comp₂_cong (id₂ _) (comp₂_cong (p1 ⁻¹) (id₂ _))
+        _ =₂ _ := by dsimp only [L1]; normalize_ident_whiskering
+    have q2 : (R1 ∙ (c1 ∙ L2 ⁻¹)) =₂ ((comp_assoc (mr ◦ ir) ol g) ⁻¹ ∙ (g ◁ comp_assoc ir mr ol)) := by
+      calc
+        _ =₂ (comp_assoc (mr ◦ ir) ol g) ⁻¹ ∙ ((comp_assoc (mr ◦ ir) ol g ∙ R1) ∙ (c1 ∙ L2 ⁻¹)) := by
+          dsimp only [R1, c1, L2]; normalize_ident_whiskering
+        _ =₂ (comp_assoc (mr ◦ ir) ol g) ⁻¹ ∙ (((g ◁ comp_assoc ir mr ol) ∙
+            (comp_assoc ir (ol ◦ mr) g ∙ (comp_assoc mr ol g ▷ ir))) ∙ (c1 ∙ L2 ⁻¹)) :=
+          comp₂_cong (id₂ _) (comp₂_cong p2 (id₂ _))
+        _ =₂ _ := by dsimp only [c1, L2]; normalize_ident_whiskering
+    have q3 : (R2 ∙ (d1 ∙ L3 ⁻¹)) =₂ (g ◁ comp_assoc ir ml f) ⁻¹ := by
+      calc
+        _ =₂ (g ◁ comp_assoc ir ml f) ⁻¹ ∙ (((g ◁ comp_assoc ir ml f) ∙
+            (comp_assoc ir (f ◦ ml) g ∙ (comp_assoc ml f g ▷ ir))) ∙
+              ((comp_assoc ir ml (g ◦ f)) ⁻¹ ∙ L3 ⁻¹)) := by
+          dsimp only [R2, d1, L3]; normalize_ident_whiskering
+        _ =₂ (g ◁ comp_assoc ir ml f) ⁻¹ ∙ ((comp_assoc (ml ◦ ir) f g ∙ comp_assoc ir ml (g ◦ f)) ∙
+              ((comp_assoc ir ml (g ◦ f)) ⁻¹ ∙ L3 ⁻¹)) :=
+          comp₂_cong (id₂ _) (comp₂_cong (p3 ⁻¹) (id₂ _))
+        _ =₂ _ := by dsimp only [L3]; normalize_ident_whiskering
+    have q4 : (R3 ∙ k1) =₂ ((g ◁ comp_assoc il f' f) ∙ comp_assoc il (f ◦ f') g) := by
+      calc
+        _ =₂ (comp_assoc (f' ◦ il) f g ∙ comp_assoc il f' (g ◦ f)) ∙ ((comp_assoc f' f g) ⁻¹ ▷ il) := by
+          dsimp only [R3, k1]; normalize_ident_whiskering
+        _ =₂ ((g ◁ comp_assoc il f' f) ∙ (comp_assoc il (f ◦ f') g ∙ (comp_assoc f' f g ▷ il))) ∙
+            ((comp_assoc f' f g) ⁻¹ ▷ il) := comp₂_cong p4 (id₂ _)
+        _ =₂ _ := by normalize_ident_whiskering
+    show (_ ∙ _) =₂ (_ ∙ _)
+    calc
+      _ =₂ a1 ∙ (X1 ∙ (c1 ∙ (X2 ∙ (d1 ∙ (X3 ∙ k1))))) := by
+        dsimp only [relabel, flatten, cone_restrict, a1, X1, c1, X2, d1, X3, k1, om, mm, im, ol, orr, ml, mr, il, ir]
+        normalize_ident_whiskering
+      _ =₂ a1 ∙ ((L1 ⁻¹ ∙ (Y1 ∙ R1)) ∙ (c1 ∙ ((L2 ⁻¹ ∙ (Y2 ∙ R2)) ∙ (d1 ∙ ((L3 ⁻¹ ∙ (Y3 ∙ R3)) ∙ k1))))) :=
+        comp₂_cong (id₂ _) (comp₂_cong s1 (comp₂_cong (id₂ _) (comp₂_cong s2
+          (comp₂_cong (id₂ _) (comp₂_cong s3 (id₂ _))))))
+      _ =₂ (a1 ∙ L1 ⁻¹) ∙ (Y1 ∙ ((R1 ∙ (c1 ∙ L2 ⁻¹)) ∙ (Y2 ∙ ((R2 ∙ (d1 ∙ L3 ⁻¹)) ∙ (Y3 ∙ (R3 ∙ k1)))))) := by
+        dsimp only [a1, L1, Y1, R1, c1, L2, Y2, R2, d1, L3, Y3, R3, k1]
+        normalize_ident_whiskering
+      _ =₂ ((h ◁ (comp_assoc ir mr orr) ⁻¹) ∙ comp_assoc (mr ◦ ir) orr h) ∙ (Y1 ∙
+          (((comp_assoc (mr ◦ ir) ol g) ⁻¹ ∙ (g ◁ comp_assoc ir mr ol)) ∙ (Y2 ∙
+            ((g ◁ comp_assoc ir ml f) ⁻¹ ∙ (Y3 ∙ ((g ◁ comp_assoc il f' f) ∙ comp_assoc il (f ◦ f') g)))))) :=
+        comp₂_cong q1 (comp₂_cong (id₂ _) (comp₂_cong q2 (comp₂_cong (id₂ _)
+          (comp₂_cong q3 (comp₂_cong (id₂ _) q4)))))
+      _ =₂ _ := by
+        dsimp only [relabel, flatten, cone_restrict, Y1, Y2, Y3, om, mm, im, ol, orr, ml, mr, il, ir]
+        normalize_ident_whiskering
+
+end Associativity
+
+section Outer
+variable {A B X Z P Q : CAT Γ} (f : MAP A B) {g₀ g : MAP B Z} {h : MAP X Z}
+
+/-- Changing the outer square of a pasting along a cone identification. -/
+def flattenOuter {outer outer' : Cone g h Q} (Ψ : outer ≅ᶜ outer') (inner : Cone f outer.left P) :
+    flatten f g outer inner ≅ᶜ flatten f g outer' (cone_change_right Ψ.left inner) where
+  left := id₂ _
+  right := Ψ.right ▷ inner.right
+  compatible := by
+    have given : ((cone_restrict inner.right outer').match ∙ (g ◁ (Ψ.left ▷ inner.right))) =₂
+        ((h ◁ (Ψ.right ▷ inner.right)) ∙ (cone_restrict inner.right outer).match) :=
+      (cone_identification_restrict_One inner.right Ψ).compatible
+    show ((((cone_restrict inner.right outer').match ∙ ((g ◁ ((Ψ.left ▷ inner.right) ∙ inner.match)) ∙
+        comp_assoc inner.left f g)) ∙ ((g ◦ f) ◁ id₂ inner.left))) =₂
+      ((h ◁ (Ψ.right ▷ inner.right)) ∙ ((cone_restrict inner.right outer).match ∙
+        ((g ◁ inner.match) ∙ comp_assoc inner.left f g)))
+    calc
+      _ =₂ ((cone_restrict inner.right outer').match ∙ (g ◁ (Ψ.left ▷ inner.right))) ∙
+          ((g ◁ inner.match) ∙ comp_assoc inner.left f g) := by normalize_ident_whiskering
+      _ =₂ ((h ◁ (Ψ.right ▷ inner.right)) ∙ (cone_restrict inner.right outer).match) ∙
+          ((g ◁ inner.match) ∙ comp_assoc inner.left f g) := comp₂_cong given (id₂ _)
+      _ =₂ _ := by normalize_ident_whiskering
+
+/-- Changing the right map of a cone along an identity cell changes nothing. -/
+def changeRightId {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} (s : Cone f g T) :
+    cone_change_right (id₂ g) s ≅ᶜ s where
+  left := id₂ _
+  right := id₂ _
+  compatible := by
+    show (_ ∙ _) =₂ (_ ∙ _)
+    dsimp only [cone_change_right]
+    normalize_ident_whiskering
+
+/-- Pasting onto a square whose cospan was changed on the left. -/
+def flattenChangeLeft (δ : g₀ =₁ g) (outer : Cone g₀ h Q) (inner : Cone f outer.left P) :
+    flatten f g (cone_change_left δ outer) inner ≅ᶜ
+      relabel (flatten f g₀ outer inner) inner.left ((δ ⁻¹ ▷ f) ▷ inner.left) where
+  left := id₂ _
+  right := id₂ _
+  compatible := by
+    let ol := outer.left
+    let orr := outer.right
+    let il := inner.left
+    let ir := inner.right
+    let im := inner.match
+    have pc1 : (comp_assoc ir ol g ∙ ((δ ▷ ol) ▷ ir)) =₂ ((δ ▷ (ol ◦ ir)) ∙ comp_assoc ir ol g₀) :=
+      Single.preWhisker_comp δ ol ir
+    have pc2 : (comp_assoc il f g ∙ ((δ ▷ f) ▷ il)) =₂ ((δ ▷ (f ◦ il)) ∙ comp_assoc il f g₀) :=
+      Single.preWhisker_comp δ f il
+    have ex : ((δ ▷ (ol ◦ ir)) ∙ (g₀ ◁ im)) =₂ ((g ◁ im) ∙ (δ ▷ (f ◦ il))) := interchange δ im
+    have t1 : ((δ ▷ ol) ▷ ir) ⁻¹ ∙ (comp_assoc ir ol g) ⁻¹ =₂
+        (comp_assoc ir ol g₀) ⁻¹ ∙ (δ ▷ (ol ◦ ir)) ⁻¹ := by
+      calc
+        _ =₂ (comp_assoc ir ol g ∙ ((δ ▷ ol) ▷ ir)) ⁻¹ := by normalize_ident_whiskering
+        _ =₂ ((δ ▷ (ol ◦ ir)) ∙ comp_assoc ir ol g₀) ⁻¹ := inv₂ ◁ pc1
+        _ =₂ _ := by normalize_ident_whiskering
+    have t2 : (δ ▷ (ol ◦ ir)) ⁻¹ ∙ (g ◁ im) =₂ (g₀ ◁ im) ∙ (δ ▷ (f ◦ il)) ⁻¹ := by
+      calc
+        _ =₂ (δ ▷ (ol ◦ ir)) ⁻¹ ∙ (((g ◁ im) ∙ (δ ▷ (f ◦ il))) ∙ (δ ▷ (f ◦ il)) ⁻¹) := by
+          normalize_ident_whiskering
+        _ =₂ (δ ▷ (ol ◦ ir)) ⁻¹ ∙ (((δ ▷ (ol ◦ ir)) ∙ (g₀ ◁ im)) ∙ (δ ▷ (f ◦ il)) ⁻¹) :=
+          comp₂_cong (id₂ _) (comp₂_cong (ex ⁻¹) (id₂ _))
+        _ =₂ _ := by normalize_ident_whiskering
+    have t3 : (δ ▷ (f ◦ il)) ⁻¹ ∙ comp_assoc il f g =₂ comp_assoc il f g₀ ∙ ((δ ▷ f) ▷ il) ⁻¹ := by
+      calc
+        _ =₂ (δ ▷ (f ◦ il)) ⁻¹ ∙ ((comp_assoc il f g ∙ ((δ ▷ f) ▷ il)) ∙ ((δ ▷ f) ▷ il) ⁻¹) := by
+          normalize_ident_whiskering
+        _ =₂ (δ ▷ (f ◦ il)) ⁻¹ ∙ (((δ ▷ (f ◦ il)) ∙ comp_assoc il f g₀) ∙ ((δ ▷ f) ▷ il) ⁻¹) :=
+          comp₂_cong (id₂ _) (comp₂_cong pc2 (id₂ _))
+        _ =₂ _ := by normalize_ident_whiskering
+    let K := comp_assoc ir orr h ∙ (outer.match ▷ ir)
+    show (_ ∙ _) =₂ (_ ∙ _)
+    calc
+      _ =₂ K ∙ ((comp_assoc ir ol g₀) ⁻¹ ∙ ((g₀ ◁ im) ∙ (comp_assoc il f g₀ ∙ ((δ ▷ f) ▷ il) ⁻¹))) := by
+        dsimp only [relabel, flatten, cone_restrict, K, ol, orr, il, ir, im]
+        normalize_ident_whiskering
+      _ =₂ K ∙ ((comp_assoc ir ol g₀) ⁻¹ ∙ ((g₀ ◁ im) ∙ ((δ ▷ (f ◦ il)) ⁻¹ ∙ comp_assoc il f g))) :=
+        comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (t3 ⁻¹)))
+      _ =₂ K ∙ ((comp_assoc ir ol g₀) ⁻¹ ∙ (((g₀ ◁ im) ∙ (δ ▷ (f ◦ il)) ⁻¹) ∙ comp_assoc il f g)) := by
+        normalize_ident_whiskering
+      _ =₂ K ∙ ((comp_assoc ir ol g₀) ⁻¹ ∙ (((δ ▷ (ol ◦ ir)) ⁻¹ ∙ (g ◁ im)) ∙ comp_assoc il f g)) :=
+        comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (t2 ⁻¹) (id₂ _)))
+      _ =₂ K ∙ (((comp_assoc ir ol g₀) ⁻¹ ∙ (δ ▷ (ol ◦ ir)) ⁻¹) ∙ ((g ◁ im) ∙ comp_assoc il f g)) := by
+        normalize_ident_whiskering
+      _ =₂ K ∙ ((((δ ▷ ol) ▷ ir) ⁻¹ ∙ (comp_assoc ir ol g) ⁻¹) ∙ ((g ◁ im) ∙ comp_assoc il f g)) :=
+        comp₂_cong (id₂ _) (comp₂_cong (t1 ⁻¹) (id₂ _))
+      _ =₂ _ := by
+        dsimp only [relabel, flatten, cone_restrict, cone_change_left, cone_change_right, cone_swap,
+          K, ol, orr, il, ir, im]
+        normalize_ident_whiskering
+
+end Outer
+
+section Insertion
+open SCT.Cone.Universality SCT.Pullback.Squares
+variable {A B X Z P Q : CAT Γ} (f : MAP A B) (g : MAP B Z) {h : MAP X Z}
+  (outer : Cone g h Q) (universal : IsPullback outer)
+
+/-- The second legs of `c` and `d`, compared in `outer`. -/
+def secondLegs {c d : Cone f outer.left P} (Θ : flatten f g outer c ≅ᶜ flatten f g outer d) :
+    cone_restrict c.right outer ≅ᶜ cone_restrict d.right outer where
+  left := d.match ∙ ((f ◁ Θ.left) ∙ c.match ⁻¹)
+  right := Θ.right
+  compatible := by
+    let crc := (cone_restrict c.right outer).match
+    let crd := (cone_restrict d.right outer).match
+    let ac := comp_assoc c.left f g
+    let ad := comp_assoc d.left f g
+    have given : ((crd ∙ ((g ◁ d.match) ∙ ad)) ∙ ((g ◦ f) ◁ Θ.left)) =₂
+        ((h ◁ Θ.right) ∙ (crc ∙ ((g ◁ c.match) ∙ ac))) := Θ.compatible
+    have pw : (ad ∙ ((g ◦ f) ◁ Θ.left)) =₂ ((g ◁ (f ◁ Θ.left)) ∙ ac) := Single.postWhisker_comp Θ.left f g
+    have pw' : (g ◁ (f ◁ Θ.left)) =₂ (ad ∙ ((g ◦ f) ◁ Θ.left)) ∙ ac ⁻¹ := by
+      calc
+        _ =₂ ((g ◁ (f ◁ Θ.left)) ∙ ac) ∙ ac ⁻¹ := by normalize_ident_whiskering
+        _ =₂ _ := comp₂_cong (pw ⁻¹) (id₂ _)
+    change (crd ∙ (g ◁ (d.match ∙ ((f ◁ Θ.left) ∙ c.match ⁻¹)))) =₂ ((h ◁ Θ.right) ∙ crc)
+    calc
+      _ =₂ crd ∙ ((g ◁ d.match) ∙ ((g ◁ (f ◁ Θ.left)) ∙ (g ◁ c.match) ⁻¹)) := by normalize_ident_whiskering
+      _ =₂ crd ∙ ((g ◁ d.match) ∙ (((ad ∙ ((g ◦ f) ◁ Θ.left)) ∙ ac ⁻¹) ∙ (g ◁ c.match) ⁻¹)) :=
+        comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong pw' (id₂ _)))
+      _ =₂ ((crd ∙ ((g ◁ d.match) ∙ ad)) ∙ ((g ◦ f) ◁ Θ.left)) ∙ (ac ⁻¹ ∙ (g ◁ c.match) ⁻¹) := by
+        normalize_ident_whiskering
+      _ =₂ ((h ◁ Θ.right) ∙ (crc ∙ ((g ◁ c.match) ∙ ac))) ∙ (ac ⁻¹ ∙ (g ◁ c.match) ⁻¹) :=
+        comp₂_cong given (id₂ _)
+      _ =₂ _ := by normalize_ident_whiskering
+
+/-- Pasting with a pullback square reflects cone identifications, keeping the first leg. -/
+def unflatten {c d : Cone f outer.left P} (Θ : flatten f g outer c ≅ᶜ flatten f g outer d) : c ≅ᶜ d where
+  left := Θ.left
+  right := UniversalCone.reflect (s := outer) (e := universal) c.right d.right (secondLegs f g outer Θ)
+  compatible := by
+    have image := UniversalCone.reflectLeft universal c.right d.right (secondLegs f g outer Θ)
+    change (outer.left ◁ UniversalCone.reflect (s := outer) (e := universal) c.right d.right
+      (secondLegs f g outer Θ)) =₂ (d.match ∙ ((f ◁ Θ.left) ∙ c.match ⁻¹)) at image
+    change (d.match ∙ (f ◁ Θ.left)) =₂
+      ((outer.left ◁ UniversalCone.reflect (s := outer) (e := universal) c.right d.right
+        (secondLegs f g outer Θ)) ∙ c.match)
+    calc
+      _ =₂ (d.match ∙ ((f ◁ Θ.left) ∙ c.match ⁻¹)) ∙ c.match := by normalize_ident_whiskering
+      _ =₂ _ := comp₂_cong (image ⁻¹) (id₂ _)
+
+/-- The left leg of the reflected identification is the given one. -/
+theorem unflatten_left {c d : Cone f outer.left P} (Θ : flatten f g outer c ≅ᶜ flatten f g outer d) :
+    (unflatten f g outer universal Θ).left = Θ.left := rfl
+
+end Insertion
+end SCT.Cone.Pasting

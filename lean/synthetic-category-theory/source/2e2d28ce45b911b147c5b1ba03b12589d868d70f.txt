@@ -1,0 +1,91 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS06_TransportCounit.TransportCounitInverse
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS06_DetectingIsomorphisms.EndpointCompositionEquivalences
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionUnits.EndpointHomComparison
+
+/-! Target evaluation on lifts of the generic core arrow has a section on
+each Hom into the prescribed counit lift. The inverse is evaluated once at
+the universal target Hom cone, so its section law includes the matching.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.FiberTransport.CounitHomSection
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Equivalence
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.Walking
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.MappingAnima.Core
+open SCT.Pullback.Squares SCT.Embedding SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.FunctorCategory.Functoriality
+open SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {E B P H : CAT Γ} (U : UnivalentTheory) (an : isAn H) (p : MAP E B)
+  (given : IsCocartesianFibration p) {s t : MAP H B} (v : MorphismFamily s t) (emb : IsEmbedding v.arrow)
+  {r : MAP (Pullback p t) (Pullback p s)} (adj : Data (Cocartesian.map p s t v (U.rezk _) given) r)
+local notation "tar" => LiftFiber.Target.evaluation p s t v
+local notation "S" => AnimaLiftAssembly.counitSection U an p given v adj
+local notation "sec" => (S).section
+variable (k : MAP P (Pullback (funPost (C := «[1]») p) v.arrow)) (y : MAP P (Pullback p t))
+local notation "w" => base (f := tar ◦ k) (g := tar ◦ (sec ◦ y))
+local notation "β" => EndpointFiber.family (f := tar ◦ k) (g := tar ◦ (sec ◦ y))
+local notation "a" => restrict_triangle tar k (id₂ _) w
+local notation "b" => restrict_triangle tar (sec ◦ y) (id₂ _) w
+local notation "z" => (comp_assoc w y sec) ⁻¹
+local notation "q" => SectionHomLifting.frame tar S (y ◦ w)
+local notation "src" => a ∙ (tar ◁ id₂ (k ◦ w))
+local notation "dst" => b ∙ (tar ◁ z)
+local notation "edge" => retarget_family β ((src) ⁻¹) (q ∙ ((dst) ⁻¹))
+local notation "δ" => CounitInverse.lift U an p given v emb adj (k ◦ w) (y ◦ w) edge
+local notation "adapted" => retarget_family δ (id₂ _) z
+local notation "F" => EndpointFiber.Functoriality.operation tar k (sec ◦ y) (tar ◦ k) (tar ◦ (sec ◦ y)) (id₂ _) (id₂ _)
+local notation "input" => boundary_cone w adapted
+local notation "target" => universal (f := tar ◦ k) (g := tar ◦ (sec ◦ y))
+
+private def coneImage : (F).act input ≅ᶜ target := by
+  let read := (FamilySquare.ofIdentification (boundaryImage w adapted)).postcompose tar
+  let adaptedImage := (FamilySquare.retarget δ (id₂ _) z).postcompose tar
+  let before := (FamilySquare.retarget (Postcomposition.map tar (familyOfCone input)) a b).inverse
+  let action := CounitInverse.evaluation U an p given v emb adj (k ◦ w) (y ◦ w) edge
+  let after := (FamilySquare.retarget β ((src) ⁻¹) (q ∙ ((dst) ⁻¹))).inverse
+  let full := FamilySquare.compose after (FamilySquare.compose action
+    (FamilySquare.compose adaptedImage.inverse (FamilySquare.compose read before)))
+  apply cone_compose (reencode target)
+  apply boundaryComparison
+  exact Calculation.followedBy (Calculation.reverse (FamilySquare.refl _).comparison)
+    ((full.adjust (sourceNew := id₂ _) (targetNew := id₂ _)
+      (by normalize_ident_whiskering) (by normalize_ident_whiskering)).comparison)
+
+/-- The literal endpoint-fiber map has a right inverse. -/
+def native : Section (CompositionFunctoriality.map tar k (sec ◦ y)) := by
+  refine ⟨pullback_factor input, ?_⟩
+  apply pullback_reflect
+  exact cone_compose (cone_inverse ((F).computation input))
+    (cone_compose (cone_inverse (coneImage U an p given v emb adj k y)) (cone_restrict_id target))
+
+local notation "epsAt(" d ")" => identification_family (SectionHomLifting.frame tar S d)
+local notation "fwd" => CompositionFunctoriality.map tar k (sec ◦ y)
+local notation "post" => Composition.Postcompose.map (U.segal _) (tar ◦ k) (tar ◦ (sec ◦ y)) y epsAt(y)
+
+/-- Target evaluation followed by the section counit, over any parameter. -/
+def withCounit : Section (post ◦ fwd) := by
+  let first := native U an p given v emb adj k y
+  let last := equiv_section (Composition.Postcompose.isEquiv (U.segal _) (U.segal _) (U.squares _)
+    (tar ◦ (sec ◦ y)) y (tar ◦ k) (SCT.Isomorphism.InverseData.identification (SectionHomLifting.frame tar S y)))
+  refine ⟨first.section ◦ last.section, ?_⟩
+  calc
+    _ =₁ post ◦ last.section := last.section_law
+    _ =₁ post ◦ (id₁ _ ◦ last.section) := post ◁ (comp_unitL _) ⁻¹
+    _ =₁ post ◦ ((fwd ◦ first.section) ◦ last.section) := post ◁ (first.section_law ▷ last.section)
+    _ =₁ post ◦ (fwd ◦ (first.section ◦ last.section)) := post ◁ comp_assoc _ _ _
+    _ =₁ _ := (comp_assoc _ _ _) ⁻¹
+
+variable (x : MAP One (Pullback (funPost (C := «[1]») p) v.arrow)) (d : MAP One (Pullback p t))
+local notation "onHom" => CompositionFunctoriality.map tar x (sec ◦ d)
+
+/-- At points this is the section of postcomposition by the prescribed
+counit after target evaluation, using the terminal-normalized Hom map. -/
+def prescribed : Section (HomComposition.postcompose (tar ◦ x) (tar ◦ (sec ◦ d)) d
+    (U.segal _) epsAt(d) ◦ onHom) := by
+  let result := withCounit U an p given v emb adj x d
+  let cmp := Composition.Postcompose.homComparison (U.segal _) (tar ◦ x) (tar ◦ (sec ◦ d)) d epsAt(d)
+  exact ⟨result.section, (((cmp ▷ onHom) ▷ result.section) ∙ result.section_law)⟩
+end SCT.Fibration.FiberTransport.CounitHomSection

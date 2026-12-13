@@ -1,0 +1,106 @@
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS02_RelativeSlices.SectionNormalization.SectionNormalization
+
+/-! At the identity source, constant diagrams are the objects themselves and
+named diagrams are the supplied sections. Their full relative triangles are
+computed by currying beta and identity pullback comparison.
+
+Manuscript: Section 3.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeDiagramSlice.SectionNormalization
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} (C : CategoryOverBase S)
+  (H : Presentations (RelativeTerminal.object S) C)
+local notation "source" => RelativeTerminal.object S
+local notation "canonical" => BaseChange.canonical (id₁ S)
+local notation "literal" => DependentProduct.Identity.source
+
+/-- Normalize a curried family by evaluation at the literal identity source. -/
+def curryImage {E : CategoryOverBase S}
+    (family : FunctorOverBase (BaseChange.object (id₁ S) E) (BaseChange.object (id₁ S) C)) :
+    IdentificationOver (A := One)
+      (comp_over (diagrams C H) (DependentProduct.curry H.diagrams family))
+      (comp_over (targetComparison C)
+        (comp_over family (BaseChange.comparison (literal E) (canonical E)))) := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (targetComparison C) (comp_over (DependentProduct.Identity.evaluation H.diagrams)
+          (DependentProduct.curry H.diagrams family))) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _
+        (comp_over (targetComparison C)
+          (H.diagrams.toEvaluation.atSource (literal E) (DependentProduct.curry H.diagrams family))) := by
+      exact (DependentProduct.Identity.evaluationImage H.diagrams _).symm.postcompose _
+    IdentificationOver (A := One) _
+        (comp_over (targetComparison C)
+          (comp_over (DependentProduct.uncurry H.diagrams.toEvaluation (DependentProduct.curry H.diagrams family))
+            (BaseChange.comparison (literal E) (canonical E)))) := by
+      exact (H.diagrams.toEvaluation.atSourceComparison (literal E) (canonical E) _).postcompose _
+    IdentificationOver (A := One) _ _ := by
+      exact ((DependentProduct.beta H.diagrams family).precompose _).postcompose _
+
+/-- A family pulled from the base normalizes back to that very relative map. -/
+def curryMapImage {E : CategoryOverBase S} (a : FunctorOverBase E C) :
+    IdentificationOver (A := One)
+      (comp_over (diagrams C H)
+        (DependentProduct.curry H.diagrams (BaseChange.map (canonical E) (canonical C) a))) a := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (targetComparison C)
+          (comp_over (BaseChange.map (canonical E) (canonical C) a)
+            (BaseChange.comparison (literal E) (canonical E)))) := by
+      exact curryImage C H _
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (targetComparison C) (BaseChange.map (canonical E) (canonical C) a))
+          (BaseChange.comparison (literal E) (canonical E))) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (BaseChange.map (literal E) (literal C) a) (targetComparison E))
+          (BaseChange.comparison (literal E) (canonical E))) := by
+      exact (BaseChange.comparisonNaturality (canonical E) (literal E) (canonical C) (literal C) a).precompose _
+    IdentificationOver (A := One) _
+        (comp_over (comp_over a (targetComparison E)) (BaseChange.comparison (literal E) (canonical E))) := by
+      exact ((DependentProduct.Identity.sourceMap a).precompose _).precompose _
+    IdentificationOver (A := One) _
+        (comp_over a (comp_over (targetComparison E) (BaseChange.comparison (literal E) (canonical E)))) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over a (id_over E)) := by
+      exact (BaseChange.comparisonTriangle (literal E) (canonical E)).postcompose a
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.rightUnit a
+
+/-- Constant diagrams normalize to the identity of C, with their base frame. -/
+def constantsImage : IdentificationOver (A := One)
+    (comp_over (diagrams C H) (constants source C H)) (id_over C) := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (diagrams C H)
+          (DependentProduct.curry H.diagrams (BaseChange.map (canonical C) (canonical C) (id_over C)))) := by
+      exact (DependentProduct.curryComparison H.diagrams
+        (BaseChange.liftComparison (canonical C) (IdentificationOver.leftUnit (canonical C).projection).symm)).postcompose _
+    IdentificationOver (A := One) _ _ := by exact curryMapImage C H (id_over C)
+
+variable (sectionMap : FunctorOverBase (RelativeTerminal.object S) C)
+
+/-- Naming a section and then normalizing recovers the supplied section. -/
+def namedImage : IdentificationOver (A := One)
+    (comp_over (diagrams C H) (named source C H sectionMap)) sectionMap := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (diagrams C H)
+          (DependentProduct.curry H.diagrams (BaseChange.map (canonical source) (canonical C) sectionMap))) := by
+      exact (DependentProduct.curryComparison H.diagrams
+        (BaseChange.liftComparison (canonical C)
+          ((RelativeTerminal.compare (sectionSource source) (canonical source).projection).postcompose sectionMap))).postcompose _
+    IdentificationOver (A := One) _ _ := by exact curryMapImage C H sectionMap
+
+/-- The fixed boundary uses the same recovered section. -/
+def fixedImage : IdentificationOver (A := One)
+    (comp_over (diagrams C H) (fixed source C H sectionMap))
+    (comp_over sectionMap (RelativeTerminal.projection C)) := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (diagrams C H) (named source C H sectionMap)) (RelativeTerminal.projection C)) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ _ := by exact (namedImage C H sectionMap).precompose _
+end SCT.RelativeDiagramSlice.SectionNormalization

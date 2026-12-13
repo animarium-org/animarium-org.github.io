@@ -1,0 +1,202 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS06_CobaseChange.AdjointSectionPushoutFamilies
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PostcompositionLaws.FunctorChanges
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PostcompositionLaws.PostcompositionLaws
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS02_IdentificationsInGroupoids.IdentityFamilyDescent.IdentityFamilyComparison
+
+/-! Project the original-leg family through the actual pushed-out retraction.
+All endpoint adapters are retained. The relative seam compatibility is a
+separate obligation from these local identity presentations.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.PushoutBaseImages
+open SCT SCT.Operations SCT.Cocone SCT.Pushout SCT.Morphism
+open SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Isomorphism SCT.Triangle SCT.Square.Gluing
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D E T : CAT Γ}
+
+section Original
+variable {x y : MAP C C} (alpha : MorphismFamily x y)
+  (f : MAP C D) (v : MAP D E) (j : MAP C T) (p : MAP T E)
+  (height : p ◦ j =₁ v ◦ f)
+
+def compositeChange : FamilySquare
+    (Postcomposition.map p (Postcomposition.map j alpha))
+    (Postcomposition.map v (Postcomposition.map f alpha))
+    (comp_assoc x f v ∙ ((height ▷ x) ∙ (comp_assoc x j p) ⁻¹))
+    (comp_assoc y f v ∙ ((height ▷ y) ∙ (comp_assoc y j p) ⁻¹)) :=
+  FamilySquare.compose
+    ((Postcomposition.composition f v alpha).inverse.adjust (inverse_inverse _) (inverse_inverse _))
+    (FamilySquare.compose (FamilySquare.postcomposeChange height alpha)
+      (Postcomposition.composition j p alpha))
+
+def originalFrame (z : MAP C C) (frame : f ◦ z =₁ f) : p ◦ (j ◦ z) =₁ v ◦ f :=
+  (v ◁ frame) ∙ (comp_assoc z f v ∙ ((height ▷ z) ∙ (comp_assoc z j p) ⁻¹))
+
+def original {a : f ◦ x =₁ f} {b : f ◦ y =₁ f}
+    (given : FamilySquare (Postcomposition.map f alpha) (identity_family f) a b) :
+    FamilySquare (Postcomposition.map p (Postcomposition.map j alpha))
+      (identity_family (v ◦ f))
+      (originalFrame f v j p height x a) (originalFrame f v j p height y b) :=
+  (FamilySquare.compose (FamilySquare.ofIdentification (IdentificationConversion.postIdentity v f))
+    (FamilySquare.compose (FamilySquare.postcompose v given)
+      (compositeChange alpha f v j p height))).adjust (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+
+end Original
+
+namespace Conjugation
+variable {A B K : CAT Γ} (u : MAP A B) (v : MAP A K) (p : MAP T E)
+  {x y : MAP B T} {x' y' : MAP K T} {k : MAP B E} {k' : MAP K E}
+  (first : MorphismFamily x y) (second : MorphismFamily x' y')
+  {source : x ◦ u =₁ x' ◦ v} {target : y ◦ u =₁ y' ◦ v}
+  (given : FamilySquare (restrict_family first u) (restrict_family second v) source target)
+  {a : p ◦ x =₁ k} {b : p ◦ y =₁ k} {a' : p ◦ x' =₁ k'} {b' : p ◦ y' =₁ k'}
+  (left : FamilySquare (Postcomposition.map p first) (identity_family k) a b)
+  (right : FamilySquare (Postcomposition.map p second) (identity_family k') a' b')
+
+def projected : FamilySquare (restrict_family (Postcomposition.map p first) u)
+    (restrict_family (Postcomposition.map p second) v)
+    ((comp_assoc v x' p) ⁻¹ ∙ ((p ◁ source) ∙ comp_assoc u x p))
+    ((comp_assoc v y' p) ⁻¹ ∙ ((p ◁ target) ∙ comp_assoc u y p)) :=
+  FamilySquare.compose (FamilySquare.postRestriction p second v).inverse
+    (FamilySquare.compose (FamilySquare.postcompose p given) (FamilySquare.postRestriction p first u))
+
+def frame {z : MAP B T} {z' : MAP K T} (edge : z ◦ u =₁ z' ◦ v)
+    (before : p ◦ z =₁ k) (after : p ◦ z' =₁ k') : k ◦ u =₁ k' ◦ v :=
+  (after ▷ v) ∙ (((comp_assoc v z' p) ⁻¹ ∙ ((p ◁ edge) ∙ comp_assoc u z p)) ∙ (before ▷ u) ⁻¹)
+
+/-- Conjugate the actual projected seam through its two complete identity
+presentations. The two endpoint routes are displayed separately. -/
+def square : FamilySquare (identity_family (k ◦ u)) (identity_family (k' ◦ v))
+    (frame u v p source a a') (frame u v p target b b') := by
+  let compared := FamilySquare.compose
+    (FamilySquare.ofIdentification (IdentityTransport.restriction k' v))
+    (FamilySquare.compose (right.restrict v)
+      (FamilySquare.compose (projected u v p first second given)
+        (FamilySquare.compose (left.restrict u).inverse
+          (FamilySquare.ofIdentification (IdentityTransport.restriction k u)).inverse)))
+  have normalize {z : MAP B T} {z' : MAP K T} (edge : z ◦ u =₁ z' ◦ v)
+      (before : p ◦ z =₁ k) (after : p ◦ z' =₁ k') :
+      (id₂ (k' ◦ v) ∙ ((after ▷ v) ∙
+        (((comp_assoc v z' p) ⁻¹ ∙ ((p ◁ edge) ∙ comp_assoc u z p)) ∙
+          ((before ▷ u) ⁻¹ ∙ (id₂ (k ◦ u)) ⁻¹)))) =₂ frame u v p edge before after := by
+    calc
+      _ =₂ (after ▷ v) ∙
+          (((comp_assoc v z' p) ⁻¹ ∙ ((p ◁ edge) ∙ comp_assoc u z p)) ∙
+            ((before ▷ u) ⁻¹ ∙ (id₂ (k ◦ u)) ⁻¹)) := by exact Single.comp₂_unitL _
+      _ =₂ _ := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+          (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (inverse_identity _)))
+  exact compared.adjust (normalize source a a') (normalize target b b')
+
+/-- The entire conjugated arrow comparison is determined by its source
+adapter. This does not identify the two endpoint-square witnesses. -/
+def image (embedding : SCT.Embedding.IsEmbedding (identityArrow (C := E))) :
+    (square u v p first second given left right).arrow =₂
+      IdentityTransport.changeArrow (frame u v p source a a') :=
+  SCT.Groupoid.IdentityFamilyDescent.squareSourceDetermines embedding
+    (square u v p first second given left right)
+    (FamilySquare.ofComparison (IdentityTransport.change (frame u v p source a a')))
+
+end Conjugation
+
+variable {f : MAP C D} (rezk : RezkCondition D)
+  (segal : IsEquiv (short_edges D)) (arrowSegal : IsEquiv (short_edges (Ar D)))
+  (squares : SquareCondition D) (v : MAP D E)
+
+namespace Right
+variable (given : RightAdjointSection f)
+  (square : Cocone given.sectionFunctor v T) (universal : IsPushout square)
+local notation "s" => given.sectionFunctor
+local notation "epsilon" => RightAdjointSection.counitIdentification rezk given
+local notation "p" => Retraction.map s f v epsilon square universal
+local notation "height" => Retraction.onOriginal s f v epsilon square universal
+
+def unitOriginal : FamilySquare
+    (Postcomposition.map p (Postcomposition.map square.left given.adjunction.unit))
+    (identity_family (v ◦ f))
+    (originalFrame f v square.left p height (id₁ C) (comp_unitR f))
+    (originalFrame f v square.left p height (s ◦ f) (RightAdjointSection.unitBaseFrame rezk given)) :=
+  original given.adjunction.unit f v square.left p height
+    (RightAdjointSection.unitOverBase rezk segal arrowSegal squares given)
+
+def unitConjugation (sourceSegal : IsEquiv (short_edges C))
+    (sourceArrowSegal : IsEquiv (short_edges (Ar C))) (sourceSquares : SquareCondition C) :
+    FamilySquare (identity_family ((v ◦ f) ◦ s)) (identity_family ((p ◦ square.right) ◦ v))
+      (Conjugation.frame s v p (PushoutFamilies.identityEndpoint square).match
+        (originalFrame f v square.left p height (id₁ C) (comp_unitR f)) (id₂ (p ◦ square.right)))
+      (Conjugation.frame s v p (Retraction.CoconeComparison.retractedCocone s f v epsilon square).match
+        (originalFrame f v square.left p height (s ◦ f) (RightAdjointSection.unitBaseFrame rezk given))
+        (id₂ (p ◦ square.right))) :=
+  Conjugation.square s v p (Postcomposition.map square.left given.adjunction.unit)
+    (identity_family square.right)
+    (PushoutFamilies.Right.unitEndpointSeam rezk sourceSegal sourceArrowSegal sourceSquares v given square)
+    (unitOriginal rezk segal arrowSegal squares v given square universal)
+    (FamilySquare.ofIdentification (IdentificationConversion.postIdentity p square.right))
+
+def unitSeamImage (sourceSegal : IsEquiv (short_edges C))
+    (sourceArrowSegal : IsEquiv (short_edges (Ar C))) (sourceSquares : SquareCondition C)
+    (embedding : SCT.Embedding.IsEmbedding (identityArrow (C := E))) :
+    (unitConjugation rezk segal arrowSegal squares v given square universal
+      sourceSegal sourceArrowSegal sourceSquares).arrow =₂
+    IdentityTransport.changeArrow
+      (Conjugation.frame s v p (PushoutFamilies.identityEndpoint square).match
+        (originalFrame f v square.left p height (id₁ C) (comp_unitR f)) (id₂ (p ◦ square.right))) :=
+  Conjugation.image s v p (Postcomposition.map square.left given.adjunction.unit)
+    (identity_family square.right)
+    (PushoutFamilies.Right.unitEndpointSeam rezk sourceSegal sourceArrowSegal sourceSquares v given square)
+    (unitOriginal rezk segal arrowSegal squares v given square universal)
+    (FamilySquare.ofIdentification (IdentificationConversion.postIdentity p square.right)) embedding
+
+end Right
+
+namespace Left
+variable (given : LeftAdjointSection f)
+  (square : Cocone given.sectionFunctor v T) (universal : IsPushout square)
+local notation "s" => given.sectionFunctor
+local notation "eta" => LeftAdjointSection.unitIdentification rezk given
+local notation "p" => Retraction.map s f v (eta ⁻¹) square universal
+local notation "height" => Retraction.onOriginal s f v (eta ⁻¹) square universal
+
+def counitOriginal : FamilySquare
+    (Postcomposition.map p (Postcomposition.map square.left given.adjunction.counit))
+    (identity_family (v ◦ f))
+    (originalFrame f v square.left p height (s ◦ f) (LeftAdjointSection.counitBaseFrame rezk given))
+    (originalFrame f v square.left p height (id₁ C) (comp_unitR f)) :=
+  original given.adjunction.counit f v square.left p height
+    (LeftAdjointSection.counitOverBase rezk segal arrowSegal squares given)
+
+def counitConjugation (sourceSegal : IsEquiv (short_edges C))
+    (sourceArrowSegal : IsEquiv (short_edges (Ar C))) (sourceSquares : SquareCondition C) :
+    FamilySquare (identity_family ((v ◦ f) ◦ s)) (identity_family ((p ◦ square.right) ◦ v))
+      (Conjugation.frame s v p (Retraction.CoconeComparison.retractedCocone s f v (eta ⁻¹) square).match
+        (originalFrame f v square.left p height (s ◦ f) (LeftAdjointSection.counitBaseFrame rezk given))
+        (id₂ (p ◦ square.right)))
+      (Conjugation.frame s v p (PushoutFamilies.identityEndpoint square).match
+        (originalFrame f v square.left p height (id₁ C) (comp_unitR f)) (id₂ (p ◦ square.right))) :=
+  Conjugation.square s v p (Postcomposition.map square.left given.adjunction.counit)
+    (identity_family square.right)
+    (PushoutFamilies.Left.counitEndpointSeam rezk sourceSegal sourceArrowSegal sourceSquares v given square)
+    (counitOriginal rezk segal arrowSegal squares v given square universal)
+    (FamilySquare.ofIdentification (IdentificationConversion.postIdentity p square.right))
+
+def counitSeamImage (sourceSegal : IsEquiv (short_edges C))
+    (sourceArrowSegal : IsEquiv (short_edges (Ar C))) (sourceSquares : SquareCondition C)
+    (embedding : SCT.Embedding.IsEmbedding (identityArrow (C := E))) :
+    (counitConjugation rezk segal arrowSegal squares v given square universal
+      sourceSegal sourceArrowSegal sourceSquares).arrow =₂
+    IdentityTransport.changeArrow
+      (Conjugation.frame s v p (Retraction.CoconeComparison.retractedCocone s f v (eta ⁻¹) square).match
+        (originalFrame f v square.left p height (s ◦ f) (LeftAdjointSection.counitBaseFrame rezk given))
+        (id₂ (p ◦ square.right))) :=
+  Conjugation.image s v p (Postcomposition.map square.left given.adjunction.counit)
+    (identity_family square.right)
+    (PushoutFamilies.Left.counitEndpointSeam rezk sourceSegal sourceArrowSegal sourceSquares v given square)
+    (counitOriginal rezk segal arrowSegal squares v given square universal)
+    (FamilySquare.ofIdentification (IdentificationConversion.postIdentity p square.right)) embedding
+
+end Left
+end SCT.Adjunction.PushoutBaseImages

@@ -1,0 +1,102 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS10_IntervalTest.IntervalCrossingPart
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS10_IntervalTest.IntervalEndpointParts
+
+/-! On each parameter part, return an actual arrow family and its image
+at the same original directed input. The crossing part restricts the
+chosen local lift. An invertible part uses the identity at the source.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.IntervalTest.PartInputs
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Isomorphism SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.DirectedPullback SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Triangle SCT.Equivalence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Morphism.Family.Calculation
+variable {Γ : Context} (U : UnivalentTheory) {A : CAT Γ} (K : AN Γ) (p : MAP A (K.category ×ₛ «[1]»))
+  (x : MAP One A) (t : MAP One (K.category ×ₛ «[1]»)) (w : MorphismFamily (p ◦ x) (id₁ _ ◦ t))
+local notation "D" => category p (id₁ _)
+local notation "E" => DirectedEvaluation.source p
+local notation "requested" => arrowCone p (id₁ _) x t w
+local notation "i" => DirectedPullback.lift p (id₁ _) requested
+local notation "src" => pr₂ ◦ (p ◦ x)
+local notation "dst" => pr₂ ◦ (id₁ _ ◦ t)
+variable {Q : CAT Γ} (j : MAP Q One)
+
+def restricted := retarget_family (restrict_family w j) (comp_assoc j x p) (comp_assoc j t (id₁ _))
+
+def sourceInput : cone_restrict i (Endpoint.source p) ≅ᶜ (⟨w.arrow,x,w.source_frame⟩ : Cone ev₀ p One) := by
+  calc
+    _ ≅ᶜ Endpoint.sourceOf p (cone_restrict i (cone p (id₁ _))) := by exact Endpoint.sourceRestrict p _ _
+    _ ≅ᶜ Endpoint.sourceOf p requested := by exact Endpoint.sourceCompare p (DirectedPullback.liftImage p (id₁ _) requested)
+    _ ≅ᶜ _ := by exact Endpoint.sourceArrowCone p _ _ _
+
+def invertible (inv : InverseData (restricted K p x t w j)) : EndpointParts.Lift p (i ◦ j) := by
+  let a := identityArrow ◦ (x ◦ j)
+  have img : (E ◦ a) =₁ (i ◦ j) := by
+    apply UniversalCone.reflect (e := Endpoint.sourceIsPullback p)
+    calc
+      _ ≅ᶜ DirectedEvaluation.IdentityInputs.Source.cone p (x ◦ j) := by exact DirectedEvaluation.IdentityInputs.Source.image p _
+      _ ≅ᶜ cone_restrict j (⟨w.arrow,x,w.source_frame⟩ : Cone ev₀ p One) := by
+        exact InvertibleInputs.endpointImage U p (x ◦ j) (t ◦ j) (restricted K p x t w j) inv
+      _ ≅ᶜ cone_restrict j (cone_restrict i (Endpoint.source p)) := by
+        exact cone_identification_restrict_One j (cone_inverse (sourceInput K p x t w))
+      _ ≅ᶜ _ := cone_restrict_assoc _ _ _
+  refine ⟨a, ?_, img⟩
+  intro R an k z
+  have fram : (a ◦ k) =₁ const (identityArrow ◦ x) := by
+    calc
+      _ =₁ ((identityArrow ◦ x) ◦ j) ◦ k := ((comp_assoc _ _ _) ⁻¹) ▷ k
+      _ =₁ (identityArrow ◦ x) ◦ (j ◦ k) := comp_assoc _ _ _
+      _ =₁ _ := (identityArrow ◦ x) ◁ terminal_identification _ _
+  exact EndpointFiber.Functoriality.inputIsEquiv E fram (id₂ _) ((U.toSegalTheory.identityCocartesianLift p x).1 R an z)
+
+private def sourcePart {e : MAP One «[1]»} (s : (src ◦ j) =₁ const e) :
+    (pr₂ ◦ (p ◦ (x ◦ j))) =₁ const e :=
+  s ∙ ((comp_assoc j (p ◦ x) pr₂) ⁻¹ ∙ (pr₂ ◁ (comp_assoc j x p) ⁻¹))
+
+private def targetPart {e : MAP One «[1]»} (s : (dst ◦ j) =₁ const e) :
+    (pr₂ ◦ (id₁ _ ◦ (t ◦ j))) =₁ const e :=
+  s ∙ ((comp_assoc j (id₁ _ ◦ t) pr₂) ⁻¹ ∙ (pr₂ ◁ (comp_assoc j t (id₁ _)) ⁻¹))
+
+def zeroZero (s : (src ◦ j) =₁ const zero) (b : (dst ◦ j) =₁ const zero) : EndpointParts.Lift p (i ◦ j) :=
+  invertible U K p x t w j (InvertibleInputs.atZero U K _ (sourcePart K p x j s) (targetPart K t j b))
+def oneOne (s : (src ◦ j) =₁ const one) (b : (dst ◦ j) =₁ const one) : EndpointParts.Lift p (i ◦ j) :=
+  invertible U K p x t w j (InvertibleInputs.atOne U K _ (sourcePart K p x j s) (targetPart K t j b))
+def oneZero (s : (src ◦ j) =₁ const one) (b : (dst ◦ j) =₁ const zero) : EndpointParts.Lift p (i ◦ j) :=
+  invertible U K p x t w j (InvertibleInputs.reverse U K _ (sourcePart K p x j s) (targetPart K t j b))
+
+section Crossing
+variable (a : MAP One (Ar A)) (localArrow : IsLocallyCocartesianArrow p a)
+  (image : cone_restrict a (DirectedEvaluation.sourceCone p) ≅ᶜ arrowCone p (id₁ _) x t w)
+local notation "b" => p ◦ Points.decode a
+private def projected : b =₁ Points.decode w.arrow := by
+  apply (fun h => Points.decodeIdentification h ∙ (Points.decodeName _) ⁻¹)
+  exact image.left ∙ ((funPost p ◁ Realization.Objectwise.nameDecode a) ∙ (funName_post _ _) ⁻¹)
+
+private def endpoint {e : MAP One «[1]»} {z : MAP One (K.category ×ₛ «[1]»)}
+    (l : (evAt e ◦ w.arrow) =₁ z) : ((pr₂ ◦ b) ◦ e) =₁ (pr₂ ◦ z) := by
+  calc
+    _ =₁ pr₂ ◦ (b ◦ e) := comp_assoc _ _ _
+    _ =₁ pr₂ ◦ (Points.decode w.arrow ◦ e) := pr₂ ◁ (projected K p x t w a image ▷ e)
+    _ =₁ pr₂ ◦ (evAt e ◦ funName (Points.decode w.arrow)) := pr₂ ◁ (Realization.Objectwise.nameEvaluation _ e) ⁻¹
+    _ =₁ _ := pr₂ ◁ (l ∙ (evAt e ◁ Realization.Objectwise.nameDecode w.arrow))
+
+def zeroOne (an : isAn Q) (s : (src ◦ j) =₁ const zero) (tgt : (dst ◦ j) =₁ const one) : EndpointParts.Lift p (i ◦ j) := by
+  let k := terminate Q
+  let change := terminal_identification k j
+  have sc := s ∙ ((src ◁ change) ∙ (endpoint K p x t w a image w.source_frame ▷ k))
+  have tc := tgt ∙ ((dst ◁ change) ∙ (endpoint K p x t w a image w.target_frame ▷ k))
+  have core := CrossingPart.onPart U K p a an sc tc localArrow
+  have eval : (E ◦ a) =₁ i := by
+    apply pullback_reflect
+    calc
+      _ ≅ᶜ cone_restrict a (cone_restrict E (cone p (id₁ _))) := by exact cone_inverse (cone_restrict_assoc _ _ _)
+      _ ≅ᶜ cone_restrict a (DirectedEvaluation.sourceCone p) := by exact cone_identification_restrict_One a (DirectedEvaluation.sourceImage p)
+      _ ≅ᶜ requested := image
+      _ ≅ᶜ _ := cone_inverse (DirectedPullback.liftImage p (id₁ _) requested)
+  exact ⟨const a, core, (i ◁ change) ∙ ((eval ▷ k) ∙ (comp_assoc k a E) ⁻¹)⟩
+end Crossing
+end SCT.Fibration.IntervalTest.PartInputs
+end

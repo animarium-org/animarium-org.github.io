@@ -1,0 +1,130 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS06_CounitRecognition.TerminalCounitRealization
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS01_DirectedSections.PrescribedCounitInvertibility
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS03_ContextChange.WeakenedAdjunction
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS01_AdjunctionData.Equivalence
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS11_RelativeAdjunctions.Theory
+
+/-! The counit comparison for a change of context at an arbitrary parameter
+point. The source cone of the comma section records the arrow and its domain
+frame together.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.UniversalArrows.WeakenedCounitRealization
+open SCT SCT.Operations SCT.Theory SCT.Contexts SCT.FunctorialityUniversals SCT.FunctorialityUniversals.UniversalFamilies
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.DirectedPullback
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence SCT.Over SCT.Fibration
+open SCT.Adjunction SCT.Adjunction.HomComparison SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+variable {Γ : Context} {C D P : CAT Γ} (f : MAP C D) (U : UnivalentTheory)
+local notation "E" => SourceEndpointPresentation.canonical f
+local notation "p" => DirectedPullback.right f (id₁ D)
+
+section Old
+variable {g : MAP D C} (adj : Data f g) (y : MAP P D)
+  (sec : RightAdjointSection (DirectedPullback.right f (id₁ D)))
+local notation "z" => sec.sectionFunctor ◦ y
+local notation "out" => cone_restrict z E
+
+private def sectionArrow : MorphismFamily (f ◦ (out).right) y where
+  arrow := (out).left
+  source_frame := (out).match
+  target_frame := (comp_unitL y ∙ restrict_triangle p sec.sectionFunctor (sec.counitIdentification (U.rezk D)) y) ∙
+    restrict_triangle ev₁ (E).left (comp_unitL p ∙ DirectedPullback.targetFrame f (id₁ D)) z
+
+/-- The arrow and source legs of any right adjoint comma section recover
+the actual counit component, using one identification of its domain. -/
+def sourceImage : cone_restrict z E ≅ᶜ SourceCoordinates.ofFamily f (g ◦ y) (counitAt adj y) := by
+  let e := sectionArrow f U y sec
+  let realized := TerminalCounitRealization.ofSourceImage f U adj sec (out).right y e (cone_retarget_match_identification _ _ (id₂ _))
+  let sq := PrescribedAdjointComponents.Counit.realizationSquare adj (U.segal D) realized
+  exact ⟨sq.arrow, realized.1, sq.sourceSquare⟩
+end Old
+
+
+section Change
+variable {I : AN Γ} (K : ContextExtension I)
+local notation "W" => ContextExtension.weakening K
+local notation "M" => Core.map W
+local notation "wf" => M f
+local notation "E'" => SourceEndpointPresentation.canonical wf
+local notation "ue'" => SourceEndpointPresentation.canonicalUniversal wf
+local notation "p'" => DirectedPullback.right wf (id₁ _)
+local notation "we" => SourceCoordinates.weaken f K E
+local notation "arMap" => ArrowTransport.map K.finite.products K.interval.interval D
+
+def comma := UniversalCone.factor (s := E') (e := ue') we
+local notation "j" => comma f K
+
+def commaImage : cone_restrict j E' ≅ᶜ we := UniversalCone.β (s := E') (e := ue') we
+
+def commaEquiv : IsEquiv j := by
+  have mapped : IsPullback (Contexts.ConeTransport.cone W E) := by
+    apply isPullback_cone_identification (Contexts.ConeTransport.factorBeta K.finite E)
+    exact restrictIsPullback _ _ (Sums.WeakeningPullback.universal K.products K.productUniversal K.sums K.sumUniversal K.finite _ _)
+      (Substitution.mapEquivalence W (SourceEndpointPresentation.canonicalUniversal f))
+  have whole : IsPullback we := LegChange.alongUniversal _ _ _
+    (ArrowTransport.mapIsEquiv K.finite.products K.interval.interval D (K.functors.isEquiv «[1]» D)) _ mapped
+  exact equiv_cancel_left _ _ ue' (equiv_transport ((UniversalCone.factor_triangle (s := E') (e := ue') we) ⁻¹) whole)
+
+def projection : (p' ◦ j) =₁ M p := by
+  let ep := comp_unitL p ∙ DirectedPullback.targetFrame f (id₁ D)
+  let ep' := comp_unitL p' ∙ DirectedPullback.targetFrame wf (id₁ _)
+  let oneEnd := Substitution.TerminalSubstitution.endpoint (C := D) K.finite.products K.interval one one K.interval.oneImage
+  calc
+    _ =₁ ev₁ ◦ ((E').left ◦ j) := by exact comp_assoc _ _ _ ∙ (ep' ⁻¹ ▷ j)
+    _ =₁ ev₁ ◦ (arMap ◦ M (E).left) := ev₁ ◁ (commaImage f K).left
+    _ =₁ (M ev₁ ◦ M (E).left) := (oneEnd ▷ _) ∙ (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := (W).point ep ∙ ((W).comp _ _) ⁻¹
+
+variable (sec : RightAdjointSection (DirectedPullback.right f (id₁ D)))
+  (other : RightAdjointSection (DirectedPullback.right (K.weakening.map f) (id₁ (K.weakening.obj D))))
+
+def sectionComparison : (j ◦ M sec.sectionFunctor) =₁ other.sectionFunctor := by
+  let h := commaEquiv f K
+  let pulled := U.toSegalTheory.composeAdjunction (FromEquivalence.ofEquivalence h) other.adjunction
+  let weakSec := WeakenedTerminalSection.terminalSection W K.finite.products K.interval p
+    (TerminalSection.ofAdjointSection (U.rezk _) sec) U
+  have r := U.rightAdjointIdentification weakSec.adjunction (pulled.changeFunctors (projection f K) (id₂ _))
+  exact comp_unitL _ ∙ ((h.right_inverse_law ⁻¹ ▷ _) ∙ ((comp_assoc _ _ _) ⁻¹ ∙ (j ◁ r)))
+
+variable (y : MAP P D) (i : MAP One (K.weakening.obj P))
+local notation "z" => sec.sectionFunctor ◦ y
+local notation "wy" => M y ◦ i
+
+private def sectionAt : (other.sectionFunctor ◦ wy) =₁ (j ◦ (M z ◦ i)) := by
+  calc
+    _ =₁ (other.sectionFunctor ◦ M y) ◦ i := (comp_assoc _ _ _) ⁻¹
+    _ =₁ ((j ◦ M sec.sectionFunctor) ◦ M y) ◦ i := ((sectionComparison f U K sec other) ⁻¹ ▷ M y) ▷ i
+    _ =₁ (j ◦ M z) ◦ i := ((j ◁ ((W).comp _ _) ⁻¹) ∙ comp_assoc _ _ _) ▷ i
+    _ =₁ _ := comp_assoc _ _ _
+
+def atPointImage (c : MAP P C) (eps : MorphismFamily (f ◦ c) y)
+    (src : cone_restrict z E ≅ᶜ SourceCoordinates.ofFamily f c eps) :
+    cone_restrict (other.sectionFunctor ◦ wy) E' ≅ᶜ SourceCoordinates.ofFamily wf (M c ◦ i)
+      (PrescribedWeakening.atPoint K f c y eps i) := by
+  calc
+    _ ≅ᶜ cone_restrict (j ◦ (M z ◦ i)) E' := cone_action_One _ (sectionAt f U K sec other y i)
+    _ ≅ᶜ cone_restrict (M z ◦ i) we := cone_restrict_image _ (commaImage f K)
+    _ ≅ᶜ cone_restrict i (cone_restrict (M z) we) := cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict i (SourceCoordinates.weaken f K (cone_restrict z E)) :=
+      cone_identification_restrict_One i (SourceCoordinates.weakenRestrict f K z E)
+    _ ≅ᶜ cone_restrict i (SourceCoordinates.weaken f K (SourceCoordinates.ofFamily f c eps)) :=
+      cone_identification_restrict_One i (SourceCoordinates.weakenCompare f K src)
+    _ ≅ᶜ _ := SourceCoordinates.atPointImage f K c y eps i
+
+/-- At every parameter of the new context, the independently weakened old
+counit component realizes the counit of any adjunction on the new functor. -/
+def realization {g : MAP D C} (adj : Data f g) {g' : MAP (Core.obj W D) (Core.obj W C)} (A' : Data wf g') :
+    PrescribedAdjointComponents.Counit.Realization A' (U.segal _)
+      (PrescribedWeakening.atPoint K f (g ◦ y) y (counitAt adj y) i) := by
+  let old := U.rightDirectedSectionOfAdjunction adj
+  let next := U.rightDirectedSectionOfAdjunction A'
+  exact TerminalCounitRealization.ofSourceImage wf U A' next _ _ _
+    (atPointImage f U K old next y i _ _ (sourceImage f U adj y old))
+end Change
+end SCT.UniversalArrows.WeakenedCounitRealization

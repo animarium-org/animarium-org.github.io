@@ -1,0 +1,111 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.CocartesianTriangleHoms
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.CosliceEvaluationFrames
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeCartesian.BaseChangeCartesian
+
+/-! The directed evaluation of a triangle is obtained in two stages. The
+second short edge supplies a cartesian base change over the middle object.
+The first short edge supplies a cartesian base change over the final base
+arrow. This factorization gives the actual Hom equivalence on triangles
+when the two short edges pass their directed tests.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.TriangleStages
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.Pointwise SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Triangle SCT.Triangle.Walking
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Over SCT.Over.BaseChange
+open SCT.UniversalArrows.RelativeSliceHom SCT.Equivalence SCT.Ident.Coherence SCT.Ident.Specialization SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B P : CAT Γ} (p : MAP A B) (S : SegalTheory)
+local notation "E" => DirectedEvaluation.source p
+local notation "D" => DirectedPullback.category p (id₁ B)
+local notation "ep" => DirectedPullback.Endpoint.source p
+local notation "up" => DirectedPullback.Endpoint.sourceIsPullback p
+local notation "evImage" => CosliceEvaluationFrames.evaluationImage p
+local notation "firstTarget" => ev₁ ◦ Cone.left ep
+
+/-- Triangle families as pairs of composable arrows, over their first arrow. -/
+def triangleSource : Presentation (ev₁ : MAP (Ar A) A) (⟨Ar A, ev₀⟩ : CategoryOverBase A) :=
+  ⟨Triangles A, cone_swap (triangle_cone A), SwappedCone.isPullback (e := S.segal A)⟩
+
+def sourceOver : FunctorOverBase (⟨Ar A, ev₀⟩ : CategoryOverBase A) (⟨D, (ep).right⟩ : CategoryOverBase A) :=
+  ⟨E, (evImage).right⟩
+
+/-- A first lifted arrow and its target's second directed input. -/
+def middle := canonical (ev₁ : MAP (Ar A) A) (CategoryOverBase.category_over D (ep).right)
+local notation "X" => triangleSource (A := A) S
+local notation "H" => middle p
+
+def secondStage := Cartesian.map X H (sourceOver p)
+
+/-- Express the intermediate vertex with its second base arrow displayed. -/
+def middleOver : Presentation (ev₀ : MAP (Ar B) B) (⟨Ar A, p ◦ ev₁⟩ : CategoryOverBase B) where
+  category := (H).category
+  cone := Cone.Pasting.flatten ev₁ p (cone_swap ep) (cone_swap (H).cone)
+  universal := Pullback.Pasting.pasteIsPullback ev₁ p (cone_swap ep) (SwappedCone.isPullback (e := up))
+    (cone_swap (H).cone) (SwappedCone.isPullback (e := (H).universal))
+
+def targetOver : FunctorOverBase (⟨Ar A, p ◦ ev₁⟩ : CategoryOverBase B)
+    (⟨D, firstTarget⟩ : CategoryOverBase B) where
+  functor := E
+  cell := Postcomposition.evaluation one p ∙ ((ev₁ ◁ (evImage).left) ∙ comp_assoc _ _ _)
+
+/-- The total target presents the input object and the base triangle,
+matched at the initial vertex of its first short edge. -/
+def targetCone := pullback_cone (ev₀ ◦ (edge₂ : MAP (Triangles B) (Ar B))) p
+local notation "tc" => targetCone p
+local notation "tcUniversal" => pullback_cone_isPullback (ev₀ ◦ (edge₂ : MAP (Triangles B) (Ar B))) p
+
+def firstSquare := Insertion.cone (edge₂ : MAP (Triangles B) (Ar B)) ev₀ ep up tc
+def firstUniversal := Insertion.isPullback (edge₂ : MAP (Triangles B) (Ar B)) ev₀ ep up tc tcUniversal
+
+/-- The same target is a base change over the second arrow in B. -/
+def targetOverLast : Presentation (ev₀ : MAP (Ar B) B) (⟨D, firstTarget⟩ : CategoryOverBase B) where
+  category := Pullback (ev₀ ◦ (edge₂ : MAP (Triangles B) (Ar B))) p
+  cone := Cone.Pasting.flatten (ep).left ev₁ (triangle_cone B) (cone_swap (firstSquare p))
+  universal := Pullback.Pasting.pasteIsPullback (ep).left ev₁ (triangle_cone B) (S.segal B)
+    (cone_swap (firstSquare p)) (SwappedCone.isPullback (e := firstUniversal p))
+
+local notation "U" => middleOver p
+local notation "V" => targetOverLast p S
+def firstStage := Cartesian.map U V (targetOver p)
+
+def evaluation := (firstStage p S).functor ◦ (secondStage p S).functor
+
+def homOfLeft {J K L H' : CAT Γ} {f : MAP J L} {g : MAP K L}
+    (s : Cone f g H') (pb : IsPullback s) (x y : MAP P H')
+    (h : IsEquiv (CompositionFunctoriality.map f (s.left ◦ x) (s.left ◦ y))) :
+    IsEquiv (CompositionFunctoriality.map s.right x y) := by
+  have left := Functoriality.retargetIsEquiv f (s.left ◦ x) (s.left ◦ y) _ _
+    (cone_restrict x s).match (cone_restrict y s).match h
+  exact left_isEquiv_from_isPullback left (cone_swap (NativeSquare.square s pb x y))
+    (SwappedCone.isPullback (e := NativeSquare.universal s pb x y))
+
+variable (tau kappa : MAP P (Triangles A))
+local notation "G" => FunctorOverBase.functor (secondStage p S)
+local notation "K" => FunctorOverBase.functor (firstStage p S)
+local notation "earlier" => CompositionFunctoriality.map E (edge₂ ◦ tau) (edge₂ ◦ kappa)
+local notation "later" => CompositionFunctoriality.map E (edge₀ ◦ tau) (edge₀ ◦ kappa)
+
+private def firstInput (t : MAP P (Triangles A)) :
+    ((U).cone.left ◦ (G ◦ t)) =₁ (edge₂ ◦ t) :=
+  ((secondStage p S).cell ▷ t) ∙ (comp_assoc _ _ _) ⁻¹
+
+/-- Each cartesian stage uses the unaltered directed evaluation on the
+corresponding edge. The middle-object triangle determines the inputs of
+the first-edge test after the second stage. -/
+def homEquivalence (alpha : IsEquiv earlier) (beta : IsEquiv later) :
+    IsEquiv (CompositionFunctoriality.map (evaluation p S) tau kappa) := by
+  have second := homOfLeft (Cartesian.square X H (sourceOver p))
+    (Cartesian.squareUniversal X H (sourceOver p)) tau kappa beta
+  have first := homOfLeft (Cartesian.square U V (targetOver p))
+    (Cartesian.squareUniversal U V (targetOver p)) (G ◦ tau) (G ◦ kappa)
+    (Functoriality.inputIsEquiv E (firstInput p S tau) (firstInput p S kappa) alpha)
+  let g : MAP (Triangles A) (H).category := (secondStage p S).functor
+  let k : MAP (H).category (V).category := (firstStage p S).functor
+  exact Functoriality.composeIsEquiv g k tau kappa second first
+
+end SCT.Fibration.Cocartesian.TriangleStages

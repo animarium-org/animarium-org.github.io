@@ -1,0 +1,103 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EmbeddingCalculus.EmbeddingCalculus
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS01_Subcategories.Subcategories
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.Functoriality
+
+/-! A functor factors through a subcategory when its induced map on arrows
+factors. The universal cone retains both the functor and arrow comparisons.
+
+Manuscript: Section 3.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Subcategory.Factorizations
+open SCT SCT.Operations SCT.Terminal SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback.Squares SCT.Over SCT.Over.Factorization
+open SCT.MappingAnima SCT.MappingAnima.Points SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.InternalPostcomposition SCT.MappingAnima.PointFactorizations
+open SCT.Ident.Coherence SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I A C D : CAT Γ} {f : MAP A C} {h : MAP D C}
+
+variable (arrows : Factorization (mapPost (C := I) f) (mapPost (C := I) h))
+
+/-- The arrow lift supplies the matching of the defining pullback cone. -/
+def cone : Cone (post I D C) (mapPost (C := Map I D) (mapPost (C := I) f)) One where
+  left := name h
+  right := name (factor arrows)
+  «match» := (mapPost_name (mapPost f) (factor arrows)) ⁻¹ ∙
+    ((name_eq (triangle arrows)) ⁻¹ ∙ atFunctor I h)
+
+variable (subcategory : Condition I f)
+
+def point : MAP One (Map D A) :=
+  UniversalCone.factor (s := square I D f) (e := subcategory.factorization D) (cone arrows)
+
+def image : ConeIdentification₁ (cone_restrict (point arrows subcategory) (square I D f)) (cone arrows) :=
+  UniversalCone.β (s := square I D f) (e := subcategory.factorization D) (cone arrows)
+
+def namedFactorization : Factorization (mapPost f) (name h) :=
+  FunctorOverBase.functor_over (point arrows subcategory) (image arrows subcategory).left
+
+def factorization : Factorization f h :=
+  decodeFactorization (namedFactorization arrows subcategory)
+
+def triangleImage : name_eq (triangle (factorization arrows subcategory)) =₂
+    namedTriangle (namedFactorization arrows subcategory) :=
+  PointFactorizations.triangleImage (namedFactorization arrows subcategory)
+
+/-- Retain the whole defining cone after decoding the chosen point. -/
+def decodedImage : ConeIdentification₁
+    (cone_restrict (name (factor (factorization arrows subcategory))) (square I D f)) (cone arrows) :=
+  cone_compose (image arrows subcategory)
+    (cone_action_One (square I D f) (name_decode (point arrows subcategory)))
+
+/-- The recovered functor induces the prescribed lift on arrows. -/
+def arrowImage : mapPost (C := I) (factor (factorization arrows subcategory)) =₁ factor arrows :=
+  name_reflect _ _ ((decodedImage arrows subcategory).right ∙
+    (atFunctor I (factor (factorization arrows subcategory))) ⁻¹)
+
+/-- The decoded triangle is the left frame of the full cone comparison. -/
+def leftFrame : (name_eq (triangle (factorization arrows subcategory)) ∙
+    mapPost_name f (factor (factorization arrows subcategory))) =₂ (decodedImage arrows subcategory).left :=
+  PointFactorizations.triangleFrame (namedFactorization arrows subcategory)
+
+/-- The arrow comparison is the right frame of the same cone comparison. -/
+def rightFrame : (name_eq (arrowImage arrows subcategory) ∙
+    atFunctor I (factor (factorization arrows subcategory))) =₂ (decodedImage arrows subcategory).right :=
+  inv_comp_right _ _ ∙ comp₂_cong (name_reflect_β _ _ _) (id₂ _)
+
+/-- A functor factorization induces the required arrow factorization. -/
+def onArrows (given : Factorization f h) :
+    Factorization (mapPost (C := I) f) (mapPost (C := I) h) :=
+  FunctorOverBase.functor_over (mapPost (factor given))
+    (mapPost_eq (triangle given) ∙ mapPost_comp (factor given) f)
+end SCT.Subcategory.Factorizations
+
+namespace SCT.Subcategory.Comparisons
+open SCT SCT.Operations SCT.Terminal SCT.Over SCT.Over.Factorization
+open SCT.Over.Identifications.OverBase SCT.MappingAnima SCT.MappingAnima.Functoriality
+open scoped SCT SCT.Operations
+variable {Γ : Context} {I A B C : CAT Γ} {f : MAP A C} {g : MAP B C}
+variable (source : Condition I f) (target : Condition I g)
+variable (forwardArrows : Factorization (mapPost (C := I) g) (mapPost (C := I) f))
+variable (backwardArrows : Factorization (mapPost (C := I) f) (mapPost (C := I) g))
+
+def forward : Factorization g f := Factorizations.factorization forwardArrows target
+
+def backward : Factorization f g := Factorizations.factorization backwardArrows source
+
+def equivalence : IsEquiv (factor (forward target forwardArrows)) :=
+  Embedding.Comparisons.equivalence (isEmbedding source) (isEmbedding target)
+    (forward target forwardArrows) (backward source backwardArrows)
+
+def leftTriangle : IdentificationOver (A := One)
+    (comp_over (backward source backwardArrows) (forward target forwardArrows))
+    (id_over (CategoryOverBase.category_over A f)) :=
+  Embedding.Comparisons.leftTriangle (isEmbedding source)
+    (forward target forwardArrows) (backward source backwardArrows)
+
+def rightTriangle : IdentificationOver (A := One)
+    (comp_over (forward target forwardArrows) (backward source backwardArrows))
+    (id_over (CategoryOverBase.category_over B g)) :=
+  Embedding.Comparisons.rightTriangle (isEmbedding target)
+    (forward target forwardArrows) (backward source backwardArrows)
+end SCT.Subcategory.Comparisons

@@ -1,0 +1,79 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.PostcomposedCorners.PostcompositionCorners
+
+/-! Transport a corner whose two edges already have specified endpoint frames.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.PointEvaluation.FramedCornerPostcomposition
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory
+open SCT.FunctorCategory.Functoriality SCT.Cone SCT.Cocone
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {J P C D : CAT Γ} (F : MAP C D) {u v : MAP One «[1]»}
+  (shape : Cocone u v J) (diagram : MAP P (Fun J C))
+  {h k : MAP P (Ar C)} {x : MAP P C}
+  (leftFrame : (evAt u ◦ h) =₁ x) (rightFrame : (evAt v ◦ k) =₁ x)
+  (left : (funPre shape.left ◦ diagram) =₁ h)
+  (right : (funPre shape.right ◦ diagram) =₁ k)
+
+def edgeImage {edge : MAP «[1]» J} {arrow : MAP P (Ar C)}
+    (given : (funPre edge ◦ diagram) =₁ arrow) :
+    (funPre edge ◦ (funPost F ◦ diagram)) =₁ (funPost F ◦ arrow) :=
+  (funPost F ◁ given) ∙ PostRestriction.comparison F edge diagram
+
+local notation "K" => funPost (C := «[1]») F
+local notation "lp" => Postcomposition.point F (funPre shape.left ◦ diagram) u
+local notation "rp" => Postcomposition.point F (funPre shape.right ◦ diagram) v
+local notation "lh" => Postcomposition.point F h u
+local notation "rk" => Postcomposition.point F k v
+local notation "leftImage" => edgeImage F diagram left
+local notation "rightImage" => edgeImage F diagram right
+local notation "ca" => evAt (C := D) u ◁ PostRestriction.comparison F shape.left diagram
+local notation "cb" => evAt (C := D) v ◁ PostRestriction.comparison F shape.right diagram
+local notation "fa" => F ◁ (evAt (C := C) u ◁ left)
+local notation "fb" => F ◁ (evAt (C := C) v ◁ right)
+local notation "newLeft" => (F ◁ leftFrame) ∙ lh
+local notation "newRight" => (F ◁ rightFrame) ∙ rk
+local notation "before" => Cone.match (cone_restrict diagram (Corner.evaluate shape))
+local notation "after" => Cone.match (cone_restrict (funPost F ◦ diagram) (Corner.evaluate shape))
+
+private def normalizeLeft : (fa ∙ (lp ∙ ca)) =₂ (lh ∙ (evAt u ◁ leftImage)) :=
+  comp₂_cong (id₂ lh) ((postWhisker_comp₂ (evAt u) (K ◁ left) (PostRestriction.comparison F shape.left diagram)) ⁻¹) ∙
+    (comp₂_assoc lh (evAt u ◁ (K ◁ left)) ca ∙
+      (comp₂_cong ((Postcomposition.inputSquare F u left) ⁻¹) (id₂ ca) ∙ (comp₂_assoc fa lp ca) ⁻¹))
+private def normalizeRight : (fb ∙ (rp ∙ cb)) =₂ (rk ∙ (evAt v ◁ rightImage)) :=
+  comp₂_cong (id₂ rk) ((postWhisker_comp₂ (evAt v) (K ◁ right) (PostRestriction.comparison F shape.right diagram)) ⁻¹) ∙
+    (comp₂_assoc rk (evAt v ◁ (K ◁ right)) cb ∙
+      (comp₂_cong ((Postcomposition.inputSquare F v right) ⁻¹) (id₂ cb) ∙ (comp₂_assoc fb rp cb) ⁻¹))
+
+private def frameSquare : SquareCell₂ (newRight ⁻¹ ∙ newLeft)
+    (F ◁ (rightFrame ⁻¹ ∙ leftFrame)) lh rk := by
+  let quotientImage := comp₂_cong (postWhisker_inverse F rightFrame) (id₂ (F ◁ leftFrame)) ∙
+    postWhisker_comp₂ F (rightFrame ⁻¹) leftFrame
+  exact replace_edges₂ (id₂ _) (quotientImage ⁻¹)
+    (inv_comp_square₂ (Single.comp₂_unitL newLeft) (Single.comp₂_unitL newRight))
+
+def normalizedCompatibility
+    (given : SquareCell₂ (evAt u ◁ left) (evAt v ◁ right) before (rightFrame ⁻¹ ∙ leftFrame)) :
+    SquareCell₂ (evAt u ◁ leftImage) (evAt v ◁ rightImage) after (newRight ⁻¹ ∙ newLeft) :=
+  transpose_square₂
+    (replace_sides₂ (inv_comp_left lh (evAt u ◁ leftImage)) (inv_comp_left rk (evAt v ◁ rightImage))
+      (paste_square₂
+        (replace_sides₂ (normalizeLeft F shape diagram left) (normalizeRight F shape diagram right)
+          (paste_square₂ (PostcompositionCorners.compatibility shape diagram F)
+            (post_square₂ F (transpose_square₂ given))))
+        (inverse_square₂ (frameSquare F leftFrame rightFrame))))
+
+/-- The conclusion uses the public postcomposition frames, not substitute frames. -/
+def compatibility
+    (given : SquareCell₂ (evAt u ◁ left) (evAt v ◁ right) before (rightFrame ⁻¹ ∙ leftFrame)) :
+    SquareCell₂ (evAt u ◁ leftImage) (evAt v ◁ rightImage) after
+      ((SCT.Morphism.Family.Postcomposition.frame F v k rightFrame) ⁻¹ ∙
+        SCT.Morphism.Family.Postcomposition.frame F u h leftFrame) :=
+  replace_sides₂ (id₂ _)
+    (comp₂_cong (inv₂ ◁ ((Postcomposition.frameNormalization F k v rightFrame) ⁻¹))
+      ((Postcomposition.frameNormalization F h u leftFrame) ⁻¹))
+    (normalizedCompatibility F shape diagram leftFrame rightFrame left right given)
+end SCT.PointEvaluation.FramedCornerPostcomposition

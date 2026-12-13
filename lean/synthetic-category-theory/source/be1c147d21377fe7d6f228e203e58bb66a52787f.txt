@@ -1,0 +1,81 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.SquareCalculus
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeIdentifications
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+
+/-! A transformation with one constant end gives an arrow family on every
+fiber cone. Cone comparisons preserve both frames, including the base matching.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.Fibers
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family.Operations SCT.Cone
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Cone.Identifications
+open SCT.Ident.Triangle.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B P Q : CAT Γ} (x : MAP One B) (F : MAP A B) (b : MAP Q B)
+
+private def restrictionFrame {R : CAT Γ} (s : Cone F b P) (r : MAP R P) :
+    ((cone_restrict r s).match ∙ comp_assoc r s.left F) =₂
+      (comp_assoc r s.right b ∙ (s.match ▷ r)) := by
+  calc
+    _ =₂ comp_assoc r s.right b ∙
+        (((s.match ▷ r) ∙ (comp_assoc r s.left F) ⁻¹) ∙ comp_assoc r s.left F) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (inv_comp_right _ _)
+
+namespace Source
+variable (alpha : MorphismFamily (const x) F)
+
+def family (s : Cone F b P) : MorphismFamily (const x) (b ◦ s.right) :=
+  retarget_family (restrict_family alpha s.left) (const_pre x s.left) s.match
+
+def image {s t : Cone F b P} (given : s ≅ᶜ t) :
+    FamilySquare (family x F b alpha s) (family x F b alpha t)
+      (id₂ (const x)) (b ◁ given.right) where
+  arrow := alpha.arrow ◁ given.left
+  sourceSquare := paste_square₂ (FamilySquare.parameter alpha given.left).sourceSquare
+    (constant_restriction_square x given.left)
+  targetSquare := paste_square₂ (FamilySquare.parameter alpha given.left).targetSquare given.compatible
+
+def restriction {R : CAT Γ} (s : Cone F b P) (r : MAP R P) :
+    FamilySquare (restrict_family (family x F b alpha s) r)
+      (family x F b alpha (cone_restrict r s))
+      (const_pre x r) (comp_assoc r s.right b) := by
+  let before := FamilySquare.restrict
+    (FamilySquare.retarget (restrict_family alpha s.left) (const_pre x s.left) s.match) r
+  let after := (FamilySquare.compose
+    (FamilySquare.retarget (restrict_family alpha (s.left ◦ r)) (const_pre x (s.left ◦ r))
+      (cone_restrict r s).match) (FamilySquare.restrictTwice alpha s.left r)).adjust
+        (const_pre_iterated x s.left r) (restrictionFrame F b s r)
+  exact (FamilySquare.compose after before.inverse).adjust (comp_inv_right _ _) (comp_inv_right _ _)
+end Source
+
+namespace Target
+variable (alpha : MorphismFamily F (const x))
+
+def family (s : Cone F b P) : MorphismFamily (b ◦ s.right) (const x) :=
+  retarget_family (restrict_family alpha s.left) s.match (const_pre x s.left)
+
+def image {s t : Cone F b P} (given : s ≅ᶜ t) :
+    FamilySquare (family x F b alpha s) (family x F b alpha t)
+      (b ◁ given.right) (id₂ (const x)) where
+  arrow := alpha.arrow ◁ given.left
+  sourceSquare := paste_square₂ (FamilySquare.parameter alpha given.left).sourceSquare given.compatible
+  targetSquare := paste_square₂ (FamilySquare.parameter alpha given.left).targetSquare
+    (constant_restriction_square x given.left)
+
+def restriction {R : CAT Γ} (s : Cone F b P) (r : MAP R P) :
+    FamilySquare (restrict_family (family x F b alpha s) r)
+      (family x F b alpha (cone_restrict r s))
+      (comp_assoc r s.right b) (const_pre x r) := by
+  let before := FamilySquare.restrict
+    (FamilySquare.retarget (restrict_family alpha s.left) s.match (const_pre x s.left)) r
+  let after := (FamilySquare.compose
+    (FamilySquare.retarget (restrict_family alpha (s.left ◦ r)) (cone_restrict r s).match
+      (const_pre x (s.left ◦ r))) (FamilySquare.restrictTwice alpha s.left r)).adjust
+        (restrictionFrame F b s r) (const_pre_iterated x s.left r)
+  exact (FamilySquare.compose after before.inverse).adjust (comp_inv_right _ _) (comp_inv_right _ _)
+end Target
+end SCT.Morphism.Family.Fibers

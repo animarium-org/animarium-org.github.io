@@ -1,0 +1,188 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Inverses
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Triangles
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.TriangleCoherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.FunctorCoherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.UniversalProperty
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.Pairing
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairingRestriction
+/-! # Evaluating along a section
+
+Let `π : K → X` have a section `i`, with `b : π ◦ i = id`. Every functor `h` out
+of `X` then satisfies `(h ◦ π) ◦ i = h`. This file shows that these
+identifications are compatible with restriction, with postcomposition, and with
+pairing of functors into a product (Section 1.3).
+
+Manuscript: Section 1.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Ident.SectionEvaluation
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context}
+open SCT.Ident.Specialization
+open SCT.Ident.Inverses
+open SCT.Ident.Triangle
+open SCT.Ident.Triangle.Coherence
+open SCT.Ident.FunctorCoherence
+open SCT.Product.UniversalProperty
+open SCT.Product.Pairing
+open SCT.Product.PairingRestriction
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+namespace SectionEvaluation
+variable {Γ : Context} {X K : CAT Γ} {pi : MAP K X} {i : MAP X K} {b : (pi ◦ i) =₁ SCT.id₁ X}
+/-- For a section `b : π ◦ i = id`, every functor `h` out of `X` satisfies
+`(h ◦ π) ◦ i = h`: the right unitor after the triangle `h ◦ b`. -/
+def image {Y : CAT Γ} (h : MAP X Y) :
+    ((h ◦ pi) ◦ i) =₁ h :=
+  comp_unitR h ∙ post_triangle h pi i b
+namespace Restriction
+variable {R Y : CAT Γ} {r : MAP R X} {h : MAP X Y}
+
+/-- Restricting `image h` along `r : R → X` gives the triangle of `h` along the
+restricted section `i ◦ r`, up to the associator. -/
+def compatibility  :
+    ((image (pi := pi) (i := i) (b := b) h ▷ r) ∙ (comp_assoc r i (h ◦ pi)) ⁻¹) =₂ post_triangle h pi (i ◦ r) (comp_unitL r ∙ restrict_triangle pi i b r) :=
+  let triangle := post_triangle h pi i b
+  let restricted_section := comp_unitL r ∙ restrict_triangle pi i b r
+  let section_associator := comp_assoc (i ◦ r) pi h
+  let outer_associator := comp_assoc r i (h ◦ pi)
+  let unit_associator := comp_assoc r (SCT.id₁ X) h
+  let restricted_triangle := post_restrict_triangle h pi i r b (comp_unitL r)
+  let normal : (post_triangle h pi (i ◦ r) restricted_section ∙ outer_associator) =₂
+      (image (pi := pi) (i := i) (b := b) h ▷ r) :=
+    (preWhisker_comp₂ (comp_unitR h) triangle r) ⁻¹ ∙
+    (comp₂_cong ((Whiskered.triangle r h) ⁻¹) (id₂ (triangle ▷ r)) ∙
+      ((comp₂_assoc (h ◁ comp_unitL r) unit_associator (triangle ▷ r)) ⁻¹ ∙
+        (restricted_triangle ∙
+          comp₂_assoc (h ◁ restricted_section) section_associator outer_associator)))
+  comp_inv_right (post_triangle h pi (i ◦ r) restricted_section) outer_associator ∙
+  comp₂_cong (normal ⁻¹) (id₂ (outer_associator ⁻¹))
+end Restriction
+
+/-- Postcomposing with `k : Y → Z`: `image (k ◦ h)` is the triangle of `k`
+along `image h`, followed by an associator. -/
+def postcompose {Y Z : CAT Γ} (h : MAP X Y) (k : MAP Y Z) :
+    image (pi := pi) (i := i) (b := b) (k ◦ h) =₂ (post_triangle k (h ◦ pi) i (image (pi := pi) (i := i) (b := b) h) ∙ (comp_assoc pi h k ▷ i)) :=
+  let triangle := post_triangle h pi i b
+  let associator := comp_assoc i (h ◦ pi) k
+  let tail := comp_assoc pi h k ▷ i
+  let unit_image := k ◁ comp_unitR h
+  let triangle_image := k ◁ triangle
+  let first := comp₂_cong (right_unitor_comp h k)
+        (id₂ (post_triangle (k ◦ h) pi i b))
+  let second := comp₂_assoc unit_image (comp_assoc (SCT.id₁ X) h k)
+        (post_triangle (k ◦ h) pi i b)
+  let third := comp₂_cong (id₂ unit_image) (post_triangle_comp k h pi i b)
+  let fourth := (comp₂_assoc unit_image triangle_image (associator ∙ tail)) ⁻¹
+  let fifth := comp₂_cong ((postWhisker_comp₂ k (comp_unitR h) triangle) ⁻¹) (id₂ (associator ∙ tail))
+  let sixth := (comp₂_assoc (k ◁ image (pi := pi) (i := i) (b := b) h) associator tail) ⁻¹
+  sixth ∙ (fifth ∙ (fourth ∙ (third ∙ (second ∙ first))))
+namespace Compared
+variable {Y Z : CAT Γ} {h : MAP X Y} {q : MAP K Y} {eta : q =₁ (h ◦ pi)} {k : MAP Y Z}
+
+/-- From `η : q = h ◦ π`, the identification `k ◦ q = (k ◦ h) ◦ π`. -/
+def comparison  :
+    (k ◦ q) =₁ ((k ◦ h) ◦ pi) :=
+  (comp_assoc pi h k) ⁻¹ ∙ (k ◁ eta)
+
+/-- For `q` identified with `h ◦ π` by `η`, the identification `image (k ◦ h)`
+after restricting the comparison along `i` is `k` whiskered with
+`image h ∙ (η ⋆ i)`, up to the associator. -/
+def compatibility  :
+    (image (pi := pi) (i := i) (b := b) (k ◦ h) ∙ (comparison (pi := pi) (h := h) (q := q) (eta := eta) (k := k) ▷ i)) =₂ ((k ◁ (image (pi := pi) (i := i) (b := b) h ∙ (eta ▷ i))) ∙ comp_assoc i q k) :=
+  let section_image := image (pi := pi) (i := i) (b := b) h
+  let associator_image := comp_assoc pi h k ▷ i
+  let eta_image := (k ◁ eta) ▷ i
+  let input_associator := comp_assoc i (h ◦ pi) k
+  let output_associator := comp_assoc i q k
+  let whiskered_image := k ◁ section_image
+  let restricted : (comparison (pi := pi) (h := h) (q := q) (eta := eta) (k := k) ▷ i) =₂
+      (associator_image ⁻¹ ∙ eta_image) :=
+    comp₂_cong (preWhisker_inverse (comp_assoc pi h k) i) (id₂ eta_image) ∙
+    preWhisker_comp₂ ((comp_assoc pi h k) ⁻¹) (k ◁ eta) i
+  let cancel : (((whiskered_image ∙ input_associator) ∙ associator_image) ∙
+      (associator_image ⁻¹ ∙ eta_image)) =₂ ((whiskered_image ∙ input_associator) ∙ eta_image) :=
+    comp₂_cong (id₂ (whiskered_image ∙ input_associator)) (comp_inv_left associator_image eta_image) ∙
+    comp₂_assoc (whiskered_image ∙ input_associator) associator_image (associator_image ⁻¹ ∙ eta_image)
+  comp₂_cong ((postWhisker_comp₂ k section_image (eta ▷ i)) ⁻¹) (id₂ output_associator) ∙
+  ((comp₂_assoc whiskered_image (k ◁ (eta ▷ i)) output_associator) ⁻¹ ∙
+    (comp₂_cong (id₂ whiskered_image) (Single.whisker_assoc eta i k) ∙
+      (comp₂_assoc whiskered_image input_associator eta_image ∙
+        (cancel ∙ comp₂_cong (postcompose (pi := pi) (i := i) (b := b) h k) restricted))))
+end Compared
+end SectionEvaluation
+namespace SectionPairing
+variable {Γ : Context} {X K A B : CAT Γ} {pi : MAP K X} {i : MAP X K} {b : (pi ◦ i) =₁ SCT.id₁ X} {u : MAP X A} {v : MAP X B}
+
+/-- For a functor `(u, v)` into a product, `image (u, v)` is the pair of
+`image u` and `image v`, up to the identifications that restrict pairs. -/
+def compatibility  :
+    (SectionEvaluation.image (pi := pi) (i := i) (b := b)) (pair u v) =₂ (pair_eq ((SectionEvaluation.image (pi := pi) (i := i) (b := b)) u) ((SectionEvaluation.image (pi := pi) (i := i) (b := b)) v) ∙ (pair_pre (u ◦ pi) (v ◦ pi) i ∙ (pair_pre u v pi ▷ i))) :=
+  let paired := pair u v
+  let units := pair_eq (comp_unitR u) (comp_unitR v)
+  let whiskered_sections := pair_eq (u ◁ b) (v ◁ b)
+  let associator := comp_assoc i pi paired
+  let associators := pair_eq (comp_assoc i pi u) (comp_assoc i pi v)
+  let restrict_along_section := pair_pre u v (pi ◦ i)
+  let restrict_along_identity := pair_pre u v (SCT.id₁ X)
+  let restrict_inner := pair_pre (u ◦ pi) (v ◦ pi) i
+  let restrict_outer := pair_pre u v pi ▷ i
+  let expand_unit := comp₂_assoc units restrict_along_identity ((paired ◁ b) ∙ associator) ∙
+    comp₂_cong ((pair_pre_id u v) ⁻¹) (id₂ ((paired ◁ b) ∙ associator))
+  let change_input := comp₂_cong (id₂ units)
+    (comp₂_assoc whiskered_sections restrict_along_section associator ∙
+      (comp₂_cong (pair_pre_natural_substitution_One u v b) (id₂ associator) ∙
+        ((comp₂_assoc restrict_along_identity (paired ◁ b) associator) ⁻¹)))
+  let compose_inputs := comp₂_cong (id₂ units)
+    (comp₂_cong (id₂ whiskered_sections) (pair_pre_iterated u v pi i))
+  let collect_coordinates :=
+    (pair_eq_comp (comp_unitR u) ((u ◁ b) ∙ comp_assoc i pi u) (comp_unitR v) ((v ◁ b) ∙ comp_assoc i pi v)) ⁻¹ ∙
+      comp₂_cong (id₂ units) ((pair_eq_comp (u ◁ b) (comp_assoc i pi u) (v ◁ b) (comp_assoc i pi v)) ⁻¹)
+  let finish := comp₂_cong collect_coordinates (id₂ (restrict_inner ∙ restrict_outer)) ∙
+    ((comp₂_assoc units (whiskered_sections ∙ associators) (restrict_inner ∙ restrict_outer)) ⁻¹ ∙
+      comp₂_cong (id₂ units) ((comp₂_assoc whiskered_sections associators (restrict_inner ∙ restrict_outer)) ⁻¹))
+  finish ∙ (compose_inputs ∙ (change_input ∙ expand_unit))
+namespace Compared
+variable {f : MAP K A} {g : MAP K B} {alpha : f =₁ (u ◦ pi)} {beta : g =₁ (v ◦ pi)}
+/-- The pair `(α, β) : (f, g) = (u ◦ π, v ◦ π)`. -/
+def input := (pair_eq alpha beta)
+/-- The identification `(f, g) = (u, v) ◦ π` obtained from `(α, β)`. -/
+def comparison := ((pair_pre u v pi) ⁻¹ ∙ (input (alpha := alpha) (beta := beta)))
+
+/-- The pairing compatibility for a pair `(f, g)` identified with
+`(u ◦ π, v ◦ π)`: evaluating along the section after the comparison is the
+pair of `image u ∙ (α ⋆ i)` and `image v ∙ (β ⋆ i)`, up to restriction of
+pairs. -/
+def evaluation  :
+    ((SectionEvaluation.image (pi := pi) (i := i) (b := b)) (pair u v) ∙ ((comparison (pi := pi) (u := u) (v := v) (alpha := alpha) (beta := beta)) ▷ i)) =₂ (pair_eq (SectionEvaluation.image (pi := pi) (i := i) (b := b) u ∙ (alpha ▷ i)) (SectionEvaluation.image (pi := pi) (i := i) (b := b) v ∙ (beta ▷ i)) ∙ pair_pre f g i) :=
+  let section_u := SectionEvaluation.image (pi := pi) (i := i) (b := b) u
+  let section_v := SectionEvaluation.image (pi := pi) (i := i) (b := b) v
+  let coordinates := pair_eq section_u section_v
+  let pair_before := pair_pre u v pi
+  let pair_after := pair_pre (u ◦ pi) (v ◦ pi) i
+  let input_image := input (alpha := alpha) (beta := beta) ▷ i
+  let restricted_pair := pair_pre f g i
+  let changed := pair_eq (alpha ▷ i) (beta ▷ i)
+  let restricted : (comparison (pi := pi) (u := u) (v := v) (alpha := alpha) (beta := beta) ▷ i) =₂
+      ((pair_before ▷ i) ⁻¹ ∙ input_image) :=
+    comp₂_cong (preWhisker_inverse pair_before i) (id₂ input_image) ∙
+    preWhisker_comp₂ (pair_before ⁻¹) (input (alpha := alpha) (beta := beta)) i
+  let cancel_comparison := comp₂_cong (id₂ coordinates)
+      (comp₂_cong (id₂ pair_after) (comp_inv_left (pair_before ▷ i) input_image) ∙
+        comp₂_assoc pair_after (pair_before ▷ i) ((pair_before ▷ i) ⁻¹ ∙ input_image)) ∙
+    comp₂_assoc coordinates (pair_after ∙ (pair_before ▷ i)) ((pair_before ▷ i) ⁻¹ ∙ input_image)
+  comp₂_cong ((pair_eq_comp section_u (alpha ▷ i) section_v (beta ▷ i)) ⁻¹) (id₂ restricted_pair) ∙
+  ((comp₂_assoc coordinates changed restricted_pair) ⁻¹ ∙
+    (comp₂_cong (id₂ coordinates) (pair_pre_natural_inputs_One alpha beta i) ∙
+      (cancel_comparison ∙
+        comp₂_cong (compatibility (X := X) (pi := pi) (i := i) (b := b) (u := u) (v := v)) restricted)))
+end Compared
+end SectionPairing
+end SCT.Ident.SectionEvaluation

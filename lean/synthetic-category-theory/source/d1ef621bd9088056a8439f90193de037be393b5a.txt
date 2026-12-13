@@ -1,0 +1,102 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS02_CovariantTransport.TransportCandidates
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationOperations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS03_InsertingPoints.SectionEvaluationFrames.SectionFrames
+
+/-! Identity transport starts with preservation of the native identity family,
+including its separately specified source and target frames.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.TransportIdentities
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Ident.SectionEvaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {A B P : CAT Γ} (f : MAP A B) (x : MAP P A)
+
+private def constantPostFrame (a : MAP One «[1]») :
+    (constantFrame (f ◦ x) a ∙ ((comp_assoc pr₁ x f) ⁻¹ ▷ insert a)) =₂
+      post_triangle f (x ◦ pr₁) (insert a) (constantFrame x a) := by
+  have normalization (y : MAP P B) : constantFrame y a =₂
+      SectionEvaluation.image (pi := pr₁) (i := insert a) (b := pair_β₁ _ _) y :=
+    id₂ _
+  have sourceNormalization : constantFrame x a =₂
+      SectionEvaluation.image (pi := pr₁) (i := insert a) (b := pair_β₁ _ _) x :=
+    id₂ _
+  calc
+    _ =₂ (SectionEvaluation.image (pi := pr₁) (i := insert a) (b := pair_β₁ _ _) (f ◦ x)) ∙
+        ((comp_assoc pr₁ x f ▷ insert a) ⁻¹) := by
+      exact comp₂_cong (normalization _) (preWhisker_inverse _ _)
+    _ =₂ (post_triangle f (x ◦ pr₁) (insert a)
+        (SectionEvaluation.image (pi := pr₁) (i := insert a) (b := pair_β₁ _ _) x) ∙
+        (comp_assoc pr₁ x f ▷ insert a)) ∙ (comp_assoc pr₁ x f ▷ insert a) ⁻¹ := by
+      exact comp₂_cong (SectionEvaluation.postcompose x f) (id₂ _)
+    _ =₂ post_triangle f (x ◦ pr₁) (insert a)
+        (SectionEvaluation.image (pi := pr₁) (i := insert a) (b := pair_β₁ _ _) x) := by
+      exact comp_inv_right _ _
+    _ =₂ _ := by
+      exact comp₂_cong (postWhisker f ◁ sourceNormalization ⁻¹) (id₂ _)
+
+def identityImage : MorphismFamilyIdentification One
+    (Postcomposition.map f (identity_family x)) (identity_family (f ◦ x)) :=
+  (((identityPresentation x).postcompose f).changeDiagram ((comp_assoc pr₁ x f) ⁻¹)
+    (constantPostFrame f x zero) (constantPostFrame f x one)).compare (identityPresentation (f ◦ x))
+
+open SCT.Cone SCT.Cone.Identifications SCT.Morphism.Family.Operations
+
+namespace Covariant
+def input : MorphismFamily (f ◦ x) (id₁ B ◦ (f ◦ x)) where
+  arrow := (identity_family (f ◦ x)).arrow
+  source_frame := (identity_family (f ◦ x)).source_frame
+  target_frame := (comp_unitL (f ◦ x)) ⁻¹ ∙ (identity_family (f ◦ x)).target_frame
+
+def candidateImage : ConeIdentification₁
+    (cone_restrict (identity_family x).arrow (EndpointCriterion.sourceSquare f))
+    (Cone.mk (input f x).arrow x (input f x).source_frame) where
+  left := (identityImage f x).identification
+  right := (identity_family x).source_frame
+  compatible := by
+    calc
+      _ =₂ (Postcomposition.map f (identity_family x)).source_frame := by
+        exact FamilyComparison.source (given := identityImage f x)
+      _ =₂ _ := by exact SCT.PointEvaluation.Postcomposition.frameNormalization f _ zero _
+
+def lift (given : IsLeftFibration f) :
+    Fibration.Covariant.lift f given x (f ◦ x) (input f x) =₁ (identity_family x).arrow :=
+  TransportCandidates.Covariant.lift f given x (f ◦ x) (input f x) _ (candidateImage f x)
+
+/-- Identity transport of the vertex. The full fiber-map identity, with its
+selected base triangle, is proved in `FiberTransportIdentities`. -/
+def vertex (given : IsLeftFibration f) :
+    Fibration.Covariant.transport f given x (f ◦ x) (input f x) =₁ x :=
+  (identity_family x).target_frame ∙ (ev₁ ◁ lift f x given)
+end Covariant
+
+namespace Contravariant
+def input : MorphismFamily (id₁ B ◦ (f ◦ x)) (f ◦ x) where
+  arrow := (identity_family (f ◦ x)).arrow
+  source_frame := (comp_unitL (f ◦ x)) ⁻¹ ∙ (identity_family (f ◦ x)).source_frame
+  target_frame := (identity_family (f ◦ x)).target_frame
+
+def candidateImage : ConeIdentification₁
+    (cone_restrict (identity_family x).arrow (EndpointCriterion.targetSquare f))
+    (Cone.mk (input f x).arrow x (input f x).target_frame) where
+  left := (identityImage f x).identification
+  right := (identity_family x).target_frame
+  compatible := by
+    calc
+      _ =₂ (Postcomposition.map f (identity_family x)).target_frame := by
+        exact FamilyComparison.target (given := identityImage f x)
+      _ =₂ _ := by exact SCT.PointEvaluation.Postcomposition.frameNormalization f _ one _
+
+def lift (given : IsRightFibration f) :
+    Fibration.Contravariant.lift f given (f ◦ x) x (input f x) =₁ (identity_family x).arrow :=
+  TransportCandidates.Contravariant.lift f given (f ◦ x) x (input f x) _ (candidateImage f x)
+
+def vertex (given : IsRightFibration f) :
+    Fibration.Contravariant.transport f given (f ◦ x) x (input f x) =₁ x :=
+  (identity_family x).source_frame ∙ (ev₀ ◁ lift f x given)
+end Contravariant
+
+end SCT.Fibration.TransportIdentities

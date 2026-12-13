@@ -1,0 +1,202 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeCalculus
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.RelativeMappingAnimae.RelativeMappingAnima
+
+/-! # Changing the structural functor of the source
+
+If `p = q` are two structural functors `P → S`, a functor over `S` out of `(P, p)` is
+also one out of `(P, q)`: compose its triangle with the identification. This
+transport respects identifications over `S`, is inverted by transport along the
+inverse, agrees with the corresponding map of relative mapping animae, and commutes
+with precomposition when the structural identifications form a commutative square.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.SourceTransport
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Coherence.Boundaries SCT.Ident.Square SCT.Ident.FunctorCoherence
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Points
+open SCT.Product.Constructions SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P S : CAT Γ} {p q : MAP P S} {Y : CategoryOverBase S}
+
+/-- Transport of a functor over `S` along an identification `p = q` of the structural
+functor of its source. -/
+def transport (frame : p =₁ q) (a : FunctorOverBase ⟨P, p⟩ Y) :
+    FunctorOverBase ⟨P, q⟩ Y := ⟨a.functor, frame ∙ a.cell⟩
+
+/-- Transport respects identifications over `S`. -/
+def compare (frame : p =₁ q) {a b : FunctorOverBase ⟨P, p⟩ Y}
+    (given : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (transport frame a) (transport frame b) :=
+  ⟨given.identification, compatible_to_over
+    (comp₂_cong (id₂ frame) (over_to_compatible given.over) ∙ comp₂_assoc _ _ _)⟩
+
+/-- Transport along `p = q` and back is the identity, over `S`. -/
+def roundtrip (frame : p =₁ q) (a : FunctorOverBase ⟨P, p⟩ Y) :
+    IdentificationOver (A := One) (transport (frame ⁻¹) (transport frame a)) a :=
+  ⟨id₂ a.functor, compatible_to_over
+    ((inv_comp_left frame a.cell) ⁻¹ ∙
+      (Single.comp₂_unitR a.cell ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))⟩
+
+/-- Transport along `q = p` and back is the identity, over `S`. -/
+def reverseRoundtrip (frame : p =₁ q) (a : FunctorOverBase ⟨P, q⟩ Y) :
+    IdentificationOver (A := One) (transport frame (transport (frame ⁻¹) a)) a :=
+  ⟨id₂ a.functor, compatible_to_over
+    ((comp_inv_left frame a.cell) ⁻¹ ∙
+      (Single.comp₂_unitR a.cell ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))⟩
+
+namespace Evaluation
+variable {W : CAT Γ} (frame : p =₁ q) (z : MAP W One)
+
+/-- Evaluating the identification of names `name p = name q` gives `p = q`. -/
+def namedFrame :
+    SquareCell₂ (evaluate_eq mapEval (name_eq frame ▷ z))
+      (frame ▷ evaluate (pr₂ : MAP (One ×ₛ P) P) z)
+      ((RelativeMapping.namedLeg ⟨P, p⟩).frame z)
+      ((RelativeMapping.namedLeg ⟨P, q⟩).frame z) := by
+  let R := productMap z (id₁ P)
+  have names := replace_edges₂ (uncurry_eq_evaluate (name_eq frame)) (id₂ _)
+    (unconst_sides₂ (name_eq_evaluation frame))
+  exact paste_square₂
+    (paste_square₂ (unconst_sides₂ (evaluate_restrict_inputs mapEval (name_eq frame) z))
+      (pre_square₂ R names))
+    (Single.preWhisker_comp frame pr₂ R)
+
+/-- The same with the projection law included. -/
+def sourceFrame :
+    SquareCell₂ (evaluate_eq mapEval (name_eq frame ▷ z)) (frame ▷ (pr₂ : MAP (W ×ₛ P) P))
+      ((p ◁ RelativeMapping.sourceProjection z) ∙ (RelativeMapping.namedLeg ⟨P, p⟩).frame z)
+      ((q ◁ RelativeMapping.sourceProjection z) ∙ (RelativeMapping.namedLeg ⟨P, q⟩).frame z) :=
+  paste_square₂ (namedFrame frame z)
+    (transpose_square₂ (unconst_sides₂
+      (interchange_fixedOuter frame (RelativeMapping.sourceProjection (C := P) z))))
+
+variable (Y : CategoryOverBase S)
+  (s : Cone (SCT.MappingAnima.Functoriality.mapPost Y.map) (name p) W)
+
+/-- Changing the name of the structural functor of a cone transports the triangle of
+its family. -/
+def triangle :
+    (RelativeMapping.coneFamily ⟨P, q⟩ Y (cone_change_right (name_eq frame) s)).cell =₂
+      ((frame ▷ pr₂) ∙ (RelativeMapping.coneFamily ⟨P, p⟩ Y s).cell) := by
+  let named := (RelativeMapping.namedLeg ⟨P, p⟩).frame s.right
+  let changed := (RelativeMapping.namedLeg ⟨P, q⟩).frame s.right
+  let post := (RelativeMapping.postLeg ⟨P, p⟩ Y).frame s.left
+  let matching := evaluate_eq mapEval s.match
+  let source := p ◁ RelativeMapping.sourceProjection s.right
+  let target := q ◁ RelativeMapping.sourceProjection s.right
+  let change := evaluate_eq mapEval (name_eq frame ▷ s.right)
+  calc
+    _ =₂ target ∙ (changed ∙ ((change ∙ matching) ∙ post ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (comp₂_cong (evaluate_eq_composition mapEval _ _) (id₂ _)))
+    _ =₂ target ∙ (changed ∙ (change ∙ (matching ∙ post ⁻¹))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_assoc _ _ _))
+    _ =₂ (target ∙ changed) ∙ (change ∙ (matching ∙ post ⁻¹)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((target ∙ changed) ∙ change) ∙ (matching ∙ post ⁻¹) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((frame ▷ pr₂) ∙ (source ∙ named)) ∙ (matching ∙ post ⁻¹) := by
+      exact comp₂_cong (sourceFrame frame s.right) (id₂ _)
+    _ =₂ (frame ▷ pr₂) ∙ ((source ∙ named) ∙ (matching ∙ post ⁻¹)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+
+/-- The family of the changed cone is the transported family, over `S`. -/
+def coneImage : IdentificationOver (A := One)
+    (RelativeMapping.coneFamily ⟨P, q⟩ Y (cone_change_right (name_eq frame) s))
+    (transport (frame ▷ pr₂) (RelativeMapping.coneFamily ⟨P, p⟩ Y s)) :=
+  ⟨id₂ _, compatible_to_over ((triangle frame Y s) ⁻¹ ∙
+    (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))⟩
+end Evaluation
+
+namespace Native
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.MappingAnima.Functoriality SCT.MappingAnima.Points
+open SCT.Pullback SCT.Pullback.Constructions
+
+/-- The pullback cone for `Map_S((P, p), Y)` as a cone for `Map_S((P, q), Y)`. -/
+def cone (frame : p =₁ q) (Y : CategoryOverBase S) :
+    Cone (mapPost Y.map) (name q) (RelativeMapping.object ⟨P, p⟩ Y) :=
+  cone_change_right (name_eq frame) (pullback_cone (mapPost Y.map) (name p))
+
+/-- The induced map `Map_S((P, p), Y) → Map_S((P, q), Y)`. -/
+def mapping (frame : p =₁ q) (Y : CategoryOverBase S) :
+    MAP (RelativeMapping.object ⟨P, p⟩ Y) (RelativeMapping.object ⟨P, q⟩ Y) :=
+  pullback_factor (cone frame Y)
+
+/-- The map restricts the pullback cone to the changed cone. -/
+def image (frame : p =₁ q) (Y : CategoryOverBase S) :
+    ConeIdentification₁ (cone_restrict (mapping frame Y) (pullback_cone (mapPost Y.map) (name q)))
+      (cone frame Y) := pullback_factor_β _
+
+/-- This map is an equivalence. -/
+def isEquiv (frame : p =₁ q) (Y : CategoryOverBase S) : IsEquiv (mapping frame Y) :=
+  RightArrowChange.isPullback (δ := name_eq frame) (e := pullback_cone_isPullback _ _)
+
+/-- The map acts on cones of families by changing the name. -/
+def familyConeImage {W : CAT Γ} (frame : p =₁ q) (Y : CategoryOverBase S)
+    (h : MAP W (RelativeMapping.object ⟨P, p⟩ Y)) :
+    ConeIdentification₁
+      (cone_restrict (mapping frame Y ◦ h) (pullback_cone (mapPost Y.map) (name q)))
+      (cone_change_right (name_eq frame) (cone_restrict h (pullback_cone (mapPost Y.map) (name p)))) := by
+  open scoped SCT.Cone.Calculation in
+  calc
+    _ ≅ᶜ cone_restrict h (cone_restrict (mapping frame Y)
+        (pullback_cone (mapPost Y.map) (name q))) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict h (cone frame Y) := by
+      exact cone_identification_restrict_One h (image frame Y)
+    _ ≅ᶜ _ := by exact cone_change_right_restrict (name_eq frame) h _
+
+/-- The map evaluates to transport of families. -/
+def familyImage {W : CAT Γ} (frame : p =₁ q) (Y : CategoryOverBase S)
+    (h : MAP W (RelativeMapping.object ⟨P, p⟩ Y)) :
+    IdentificationOver (A := One)
+      (RelativeMapping.evaluate ⟨P, q⟩ Y (mapping frame Y ◦ h))
+      (transport (frame ▷ pr₂) (RelativeMapping.evaluate ⟨P, p⟩ Y h)) := by
+  calc
+    IdentificationOver (A := One) _
+        (RelativeMapping.coneFamily ⟨P, q⟩ Y
+          (cone_change_right (name_eq frame) (cone_restrict h (pullback_cone _ _)))) :=
+      RelativeMapping.coneFamilyCompare ⟨P, q⟩ Y (familyConeImage frame Y h)
+    IdentificationOver (A := One) _ _ := Evaluation.coneImage frame Y _
+end Native
+
+end SCT.Over.SourceTransport
+
+namespace SCT.Over.SourceTransport
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q S : CAT Γ} {p p' : MAP P S} {q q' : MAP Q S}
+  (sourceFrame : p =₁ p') (targetFrame : q =₁ q')
+  (a : FunctorOverBase ⟨P, p⟩ ⟨Q, q⟩)
+  (newCell : (q' ◦ a.functor) =₁ p')
+  (square : (sourceFrame ∙ a.cell) =₂ (newCell ∙ (targetFrame ▷ a.functor)))
+
+/-- Transport commutes with precomposition by `a`, given a commutative square of the
+two structural identifications and the triangles of `a`. -/
+def substitution {Y : CategoryOverBase S} (b : FunctorOverBase ⟨Q, q⟩ Y) :
+    IdentificationOver (A := One)
+      (transport sourceFrame (comp_over b a))
+      (comp_over (transport targetFrame b) ⟨a.functor, newCell⟩) := by
+  refine ⟨id₂ _, compatible_to_over ?_⟩
+  calc
+    _ =₂ newCell ∙ (((targetFrame ∙ b.cell) ▷ a.functor) ∙
+        (comp_assoc a.functor b.functor Y.map) ⁻¹) :=
+      Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+    _ =₂ newCell ∙ (((targetFrame ▷ a.functor) ∙ (b.cell ▷ a.functor)) ∙
+        (comp_assoc a.functor b.functor Y.map) ⁻¹) :=
+      comp₂_cong (id₂ _) (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _))
+    _ =₂ (newCell ∙ (targetFrame ▷ a.functor)) ∙
+        ((b.cell ▷ a.functor) ∙ (comp_assoc a.functor b.functor Y.map) ⁻¹) :=
+      (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (sourceFrame ∙ a.cell) ∙
+        ((b.cell ▷ a.functor) ∙ (comp_assoc a.functor b.functor Y.map) ⁻¹) :=
+      comp₂_cong (square ⁻¹) (id₂ _)
+    _ =₂ _ := comp₂_assoc _ _ _
+end SCT.Over.SourceTransport

@@ -1,0 +1,138 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PastingOuterComparison
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.RightFibers.ProjectedFibers
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.PullbackSquares.PullbackSquares
+
+/-! # Comparing fibers of identified cones
+
+Let `c` and `d` be cones over `f, g` with `c` identified with `h^*(d)`. Fibers of
+their right legs along `x : P → B`, given by cones `a` and `b` with `b` a pullback
+square, are compared by a map `K → L`. The pasted fiber cones of
+`Projected.Fibers` are then identified along this map, and the left leg of the
+identification is computed explicitly.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.FiberImages
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B E Q S P K L : CAT Γ} {f : MAP A E} {g : MAP B E}
+  (c : Cone f g Q) (d : Cone f g S) (h : MAP Q S)
+  (comparison : c ≅ᶜ cone_restrict h d) (x : MAP P B)
+  (a : Cone c.right x K) (b : Cone d.right x L) (bUniversal : IsPullback b)
+
+/-- `a`, viewed as a cone over `d.right ◦ h, x`. -/
+def rectangle : Cone (d.right ◦ h) x K :=
+  ⟨a.left, a.right, a.match ∙ (comparison.right ⁻¹ ▷ a.left)⟩
+
+/-- The comparison of fibers, by factoring through `b`. -/
+def map : MAP K L := UniversalCone.factor (s := b) (e := bUniversal)
+  (Composite.cone h d.right (rectangle c d h comparison x a))
+
+/-- It restricts `b` to `rectangle`, viewed over `d.right, x`. -/
+def mapImage : cone_restrict (map c d h comparison x a b bUniversal) b ≅ᶜ
+    Composite.cone h d.right (rectangle c d h comparison x a) :=
+  UniversalCone.β (s := b) (e := bUniversal) _
+
+/-- `comparison`, swapped. -/
+private def outerImage : cone_restrict h (cone_swap d) ≅ᶜ cone_swap c := by
+  let raw : cone_restrict h (cone_swap d) ≅ᶜ cone_swap c :=
+    cone_swap_image (cone_inverse comparison)
+  exact Pasting.adjust raw (comparison.right ⁻¹) (comparison.left ⁻¹)
+    (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+
+/-- The fiber `a`, moved onto `d` as in `Pasting.Outer`, is `rectangle`. -/
+private def liftedImage :
+    cone_swap (Pasting.Outer.lifted x (cone_swap d) (cone_swap c) h
+      (outerImage c d h comparison) (cone_swap a)) ≅ᶜ
+      Composite.cone h d.right (rectangle c d h comparison x a) := by
+  let delta := comparison.right ⁻¹
+  let A := comp_assoc a.left h d.right
+  let m := a.match
+  have preInverse : (delta ⁻¹ ▷ a.left) ⁻¹ =₂ (delta ▷ a.left) :=
+    inverse_inverse _ ∙ (inv₂ ◁ preWhisker_inverse delta a.left)
+  apply cone_retarget_match_identification
+  calc
+    _ =₂ (A ∙ ((delta ⁻¹ ▷ a.left) ∙ m ⁻¹)) ⁻¹ := by
+      exact inv₂ ◁ Pasting.Outer.liftedMatching x (cone_swap d) (cone_swap c) h
+        (outerImage c d h comparison) (cone_swap a)
+    _ =₂ ((delta ⁻¹ ▷ a.left) ∙ m ⁻¹) ⁻¹ ∙ A ⁻¹ := by exact inverse_composite _ _
+    _ =₂ (m ∙ (delta ⁻¹ ▷ a.left) ⁻¹) ∙ A ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (inverse_inverse _) (id₂ _) ∙ inverse_composite _ _) (id₂ _)
+    _ =₂ _ := by exact comp₂_cong (comp₂_cong (id₂ _) preInverse) (id₂ _)
+
+/-- So it is the restriction of `b` along `map`. -/
+private def innerImage :
+    Pasting.Outer.lifted x (cone_swap d) (cone_swap c) h
+      (outerImage c d h comparison) (cone_swap a) ≅ᶜ
+      cone_restrict (map c d h comparison x a b bUniversal) (cone_swap b) := by
+  calc
+    _ ≅ᶜ cone_swap (cone_swap (Pasting.Outer.lifted x (cone_swap d) (cone_swap c) h
+        (outerImage c d h comparison) (cone_swap a))) := by exact cone_inverse (cone_swap_twice _)
+    _ ≅ᶜ cone_swap (Composite.cone h d.right (rectangle c d h comparison x a)) := by
+      exact cone_swap_identification (liftedImage c d h comparison x a)
+    _ ≅ᶜ cone_swap (cone_restrict (map c d h comparison x a b bUniversal) b) := by
+      exact cone_swap_identification (cone_inverse (mapImage c d h comparison x a b bUniversal))
+    _ ≅ᶜ _ := by exact cone_inverse (cone_swap_restrict _ _)
+
+/-- The pasted fiber cone of `a` is the restriction along `map` of the pasted
+fiber cone of `b`. -/
+def image : Projected.Fibers.fiber c x a ≅ᶜ
+    cone_restrict (map c d h comparison x a b bUniversal) (Projected.Fibers.fiber d x b) := by
+  calc
+    _ ≅ᶜ cone_swap (Pasting.flatten x g (cone_swap d)
+        (Pasting.Outer.lifted x (cone_swap d) (cone_swap c) h
+          (outerImage c d h comparison) (cone_swap a))) := by
+      exact cone_swap_identification (cone_inverse (Pasting.Outer.comparison x
+        (cone_swap d) (cone_swap c) h (outerImage c d h comparison) (cone_swap a)))
+    _ ≅ᶜ cone_swap (Pasting.flatten x g (cone_swap d)
+        (cone_restrict (map c d h comparison x a b bUniversal) (cone_swap b))) := by
+      exact cone_swap_identification (Pasting.compare _ _ _ (innerImage c d h comparison x a b bUniversal))
+    _ ≅ᶜ cone_swap (cone_restrict (map c d h comparison x a b bUniversal)
+        (Pasting.flatten x g (cone_swap d) (cone_swap b))) := by
+      exact cone_swap_identification (cone_inverse (Pasting.restrict _ _ _ _ _))
+    _ ≅ᶜ _ := by exact cone_inverse (cone_swap_restrict _ _)
+
+/-! ## The left leg of the comparison -/
+
+/-- Removing an inverse identity on the left. -/
+private def inverseUnitLeft {C D : CAT Γ} {u v : MAP C D} (alpha : u =₁ v) :
+    ((id₂ v) ⁻¹ ∙ alpha) =₂ alpha :=
+  Single.comp₂_unitL alpha ∙ comp₂_cong (inverse_identity _) (id₂ alpha)
+
+/-- Removing an inverse identity on the right. -/
+private def inverseUnitRight {C D : CAT Γ} {u v : MAP C D} (alpha : u =₁ v) :
+    (alpha ∙ (id₂ u) ⁻¹) =₂ alpha :=
+  Single.comp₂_unitR alpha ∙ comp₂_cong (id₂ alpha) (inverse_identity _)
+
+/-- The left leg identification of `image`, explicitly: associators, the left
+leg of `mapImage` and the left leg of `comparison`. -/
+def imageLeft : (image c d h comparison x a b bUniversal).left =₂
+    ((comp_assoc (map c d h comparison x a b bUniversal) b.left d.left) ⁻¹ ∙
+      ((d.left ◁ (mapImage c d h comparison x a b bUniversal).left ⁻¹) ∙
+        (comp_assoc a.left h d.left ∙ (comparison.left ▷ a.left)))) := by
+  let M := map c d h comparison x a b bUniversal
+  let beta := (mapImage c d h comparison x a b bUniversal).left
+  let sourceAssociator := comp_assoc a.left h d.left
+  let targetAssociator := comp_assoc M b.left d.left
+  let inner := (id₂ _) ⁻¹ ∙ (beta ⁻¹ ∙ (id₂ _ ∙ (id₂ _) ⁻¹))
+  let outer := (id₂ _) ⁻¹ ∙ ((comparison.left ⁻¹ ▷ a.left) ∙
+    (sourceAssociator ⁻¹ ∙ id₂ _))
+  have innerImage : inner =₂ beta ⁻¹ :=
+    Single.comp₂_unitR _ ∙
+      (comp₂_cong (id₂ _) (inverseUnitRight (id₂ _)) ∙ inverseUnitLeft _)
+  have outerImage : outer ⁻¹ =₂ (sourceAssociator ∙ (comparison.left ▷ a.left)) := by
+    calc
+      _ =₂ ((comparison.left ⁻¹ ▷ a.left) ∙ sourceAssociator ⁻¹) ⁻¹ :=
+        inv₂ ◁ (comp₂_cong (id₂ _) (Single.comp₂_unitR _) ∙ inverseUnitLeft _)
+      _ =₂ ((sourceAssociator ⁻¹) ⁻¹ ∙ (comparison.left ⁻¹ ▷ a.left) ⁻¹) :=
+        inverse_composite _ _
+      _ =₂ _ := comp₂_cong (inverse_inverse _)
+        (inverse_inverse _ ∙ (inv₂ ◁ preWhisker_inverse comparison.left a.left))
+  change ((id₂ _) ⁻¹ ∙ (targetAssociator ⁻¹ ∙ ((d.left ◁ inner) ∙ outer ⁻¹))) =₂ _
+  exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker d.left ◁ innerImage) outerImage) ∙
+    inverseUnitLeft _
+
+end SCT.Cone.FiberImages

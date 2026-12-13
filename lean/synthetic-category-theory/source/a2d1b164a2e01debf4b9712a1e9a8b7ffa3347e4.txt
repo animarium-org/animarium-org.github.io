@@ -1,0 +1,147 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeSourceTransport
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.OverBaseChangeOfBase.ChangeOfBaseCalculus
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeFamilyCalculus.RelativeFamilyCalculus
+
+/-! # Families along a change of base
+
+Let `f : S → T`. A family `P × X → Y` over `S` becomes a family over `T` by
+composing the structural functors with `f`; its source structure `f ∘ (p ∘ pr₂)`
+is transported along the associator to `(f ∘ p) ∘ pr₂`. The file shows that this
+operation respects the projection, composition and identifications, and that
+parameter extension respects identifications.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+/-- Source transport commutes with postcomposition, over `S`. -/
+def SourceTransport.postcompose {S P : CAT Γ} {p q : MAP P S} (frame : p =₁ q)
+    {X Y : CategoryOverBase S} (a : FunctorOverBase ⟨P, p⟩ X) (b : FunctorOverBase X Y) :
+    IdentificationOver (A := One) (transport frame (comp_over b a))
+      (comp_over b (transport frame a)) :=
+  ⟨id₂ _, compatible_to_over
+    (comp₂_assoc _ _ _ ∙ (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))⟩
+
+namespace ChangeOfBase
+variable {S T P : CAT Γ} (f : MAP S T)
+
+/-- Source transport commutes with precomposition by a functor over `f`. -/
+def transportSource {V : CAT Γ} {p q : MAP V S} (frame : p =₁ q)
+    {Y : CategoryOverBase S} {Z : CategoryOverBase T}
+    (b : FunctorOverMap f Y Z) (a : FunctorOverBase ⟨V, p⟩ Y) :
+    IdentificationOver (A := One)
+      (SourceTransport.transport (f ◁ frame) (comp_over_map f b a))
+      (comp_over_map f b (SourceTransport.transport frame a)) := by
+  refine ⟨id₂ _, compatible_to_over ?_⟩
+  calc
+    _ =₂ (f ◁ (frame ∙ a.cell)) ∙
+        (comp_assoc a.functor Y.map f ∙ ((b.cell ▷ a.functor) ∙ (comp_assoc a.functor b.functor Z.map) ⁻¹)) := by
+      exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+    _ =₂ ((f ◁ frame) ∙ (f ◁ a.cell)) ∙
+        (comp_assoc a.functor Y.map f ∙ ((b.cell ▷ a.functor) ∙ (comp_assoc a.functor b.functor Z.map) ⁻¹)) := by
+      exact comp₂_cong (postWhisker_comp₂ _ _ _) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+/-- Postcomposing the base with `f ∘ v` or with `v` and then `f` gives the same
+triangle, up to the associators. -/
+def associativityFrame {U : CAT Γ} (v : MAP U S) {X Y : CategoryOverBase U}
+    (a : FunctorOverBase X Y) :
+    (comp_assoc X.map v f ∙ (postcompose_over (f ◦ v) a).cell) =₂
+      ((postcompose_over f (postcompose_over v a)).cell ∙ (comp_assoc Y.map v f ▷ a.functor)) := by
+  open SCT.Ident.FunctorCoherence in
+  calc
+    _ =₂ (comp_assoc X.map v f ∙ ((f ◦ v) ◁ a.cell)) ∙ comp_assoc a.functor Y.map (f ◦ v) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((f ◁ (v ◁ a.cell)) ∙ comp_assoc (Y.map ◦ a.functor) v f) ∙
+        comp_assoc a.functor Y.map (f ◦ v) := by
+      exact comp₂_cong (Single.postWhisker_comp a.cell v f) (id₂ _)
+    _ =₂ (f ◁ (v ◁ a.cell)) ∙
+        (comp_assoc (Y.map ◦ a.functor) v f ∙ comp_assoc a.functor Y.map (f ◦ v)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (f ◁ (v ◁ a.cell)) ∙
+        ((f ◁ comp_assoc a.functor Y.map v) ∙
+          (comp_assoc a.functor (v ◦ Y.map) f ∙ (comp_assoc Y.map v f ▷ a.functor))) := by
+      exact comp₂_cong (id₂ _) (Whiskered.pentagon_regrouped _ _ _ _)
+    _ =₂ ((f ◁ (v ◁ a.cell)) ∙ (f ◁ comp_assoc a.functor Y.map v)) ∙
+        (comp_assoc a.functor (v ◦ Y.map) f ∙ (comp_assoc Y.map v f ▷ a.functor)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (f ◁ (postcompose_over v a).cell) ∙
+        (comp_assoc a.functor (v ◦ Y.map) f ∙ (comp_assoc Y.map v f ▷ a.functor)) := by
+      exact comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+/-- A functor over `f` after a functor over `S` is the same as after its image over
+`T`, over `T`. -/
+def compositionComparison {X Y : CategoryOverBase S} {Z : CategoryOverBase T}
+    (b : FunctorOverMap f Y Z) (a : FunctorOverBase X Y) :
+    IdentificationOver (A := One) (comp_over_map f b a) (comp_over b (postcompose_over f a)) :=
+  ⟨id₂ _, compatible_to_over ((compositionFrame f b a) ⁻¹ ∙
+    (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))⟩
+
+/-- A family `P × X → Y` over `S` as a family over `T`. -/
+def family {X Y : CategoryOverBase S}
+    (a : FunctorOverBase (RelativeMapping.familySource P X) Y) :
+    FunctorOverBase (RelativeMapping.familySource P (postcompose_base f X)) (postcompose_base f Y) :=
+  SourceTransport.transport ((comp_assoc pr₂ X.map f) ⁻¹) (postcompose_over f a)
+
+/-- `family` sends the projection to the projection, over `T`. -/
+def familyProjection (X : CategoryOverBase S) (P : CAT Γ) : IdentificationOver (A := One)
+    (family f (RelativeMapping.parameterProjection P X))
+    (RelativeMapping.parameterProjection P (postcompose_base f X)) := by
+  let associate := comp_assoc (pr₂ : MAP (P ×ₛ X.category) X.category) X.map f
+  have cell : (family f (RelativeMapping.parameterProjection P X)).cell =₂ id₂ _ := by
+    calc
+      _ =₂ associate ⁻¹ ∙ associate := by
+        exact comp₂_cong (id₂ _) (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _))
+      _ =₂ _ := by exact Single.comp₂_inverseL associate
+  exact ⟨id₂ _, compatible_to_over (cell ⁻¹ ∙
+    (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))⟩
+
+/-- A functor over `f` after a family over `S`, as a family over `T`. -/
+def familyPost {X Y : CategoryOverBase S} {Z : CategoryOverBase T}
+    (b : FunctorOverMap f Y Z) (a : FunctorOverBase (RelativeMapping.familySource P X) Y) :
+    FunctorOverBase (RelativeMapping.familySource P (postcompose_base f X)) Z :=
+  SourceTransport.transport ((comp_assoc pr₂ X.map f) ⁻¹) (comp_over_map f b a)
+
+/-- `familyPost f b a` is `b` after `family f a`, over `T`. -/
+def familyPostComparison {X Y : CategoryOverBase S} {Z : CategoryOverBase T}
+    (b : FunctorOverMap f Y Z) (a : FunctorOverBase (RelativeMapping.familySource P X) Y) :
+    IdentificationOver (A := One) (familyPost f b a) (comp_over b (family f a)) := by
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport ((comp_assoc pr₂ X.map f) ⁻¹) (comp_over b (postcompose_over f a))) := by
+      exact SourceTransport.compare _ (compositionComparison f b a)
+    IdentificationOver (A := One) _ _ := by exact SourceTransport.postcompose _ _ _
+
+/-- `familyPost` is compatible with composition. -/
+def familyPostComposition {X Y Z : CategoryOverBase S} {W : CategoryOverBase T}
+    (c : FunctorOverMap f Z W) (b : FunctorOverBase Y Z)
+    (a : FunctorOverBase (RelativeMapping.familySource P X) Y) :
+    IdentificationOver (A := One) (familyPost f c (comp_over b a))
+      (comp_over (comp_over_map f c b) (family f a)) := by
+  calc
+    IdentificationOver (A := One) _ (familyPost f (comp_over_map f c b) a) := by
+      exact SourceTransport.compare _ (associatorAlong f c b a).symm
+    IdentificationOver (A := One) _ _ := by exact familyPostComparison f _ _
+end ChangeOfBase
+
+namespace ParameterExtension
+variable {S T P : CAT Γ} {f : MAP S T} {Y : CategoryOverBase S} {X : CategoryOverBase T}
+  {K L : FunctorOverMap f Y X}
+
+/-- Parameter extension respects identifications over `T`. -/
+def compare (given : IdentificationOver (A := One) K L) (P : CAT Γ) :
+    IdentificationOver (A := One) (extension K P) (extension L P) := by
+  let parameter : (pr₁ ◦ (extension K P).functor) =₁ (pr₁ ◦ (extension L P).functor) :=
+    (comp_unitL pr₁ ∙ pair_β₁ _ _) ⁻¹ ∙ (comp_unitL pr₁ ∙ pair_β₁ _ _)
+  exact RelativeMapping.familyComparison parameter
+    (comp_identification_over (parameterProjection L P).symm
+      (comp_identification_over (ChangeOfBase.preAlong f given (RelativeMapping.parameterProjection P Y))
+        (parameterProjection K P)))
+end ParameterExtension
+end SCT.Over

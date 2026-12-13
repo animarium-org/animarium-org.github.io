@@ -1,0 +1,112 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS01_ContextChange.Core
+
+/-! Derived dependent-product reflection and its exact family/point image.
+The explicit inputs are the used clauses of axiom:Contexts_Dependent_Product
+in 4_Contexts.tex. The equivalence concerns the specified curry of the entire
+uncurrying identification-family functor. Reflection/image is not a field.
+No preservation comparison for Pi, chi, or their certificates is assumed.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Products
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} (W : Core Γ (extend Γ A))
+
+structure Data where
+  product : CAT (extend Γ A) → CAT Γ
+  evaluation : (B : CAT (extend Γ A)) → MAP (W.obj (product B)) B
+  curry : {X : CAT Γ} → {B : CAT (extend Γ A)} → MAP (W.obj X) B → MAP X (product B)
+  beta : {X : CAT Γ} → {B : CAT (extend Γ A)} → (f : MAP (W.obj X) B) →
+    f =₁ evaluation B ◦ W.map (curry f)
+
+namespace Data
+variable {W} (P : Data W)
+def uncurry {X : CAT Γ} {B : CAT (extend Γ A)} (h : MAP X (P.product B)) :=
+  P.evaluation B ◦ W.map h
+def uncurryFamily {X : CAT Γ} {B : CAT (extend Γ A)} (h k : MAP X (P.product B)) :=
+  postWhisker (P.evaluation B) ◦ (W.paths h k).functor
+def comparison {X : CAT Γ} {B : CAT (extend Γ A)} (h k : MAP X (P.product B)) :=
+  P.curry (P.uncurryFamily h k)
+end Data
+
+structure Universal (P : Data W) where
+  identification : {X : CAT Γ} → {B : CAT (extend Γ A)} → (h k : MAP X (P.product B)) →
+    IsEquiv (P.comparison h k)
+
+namespace Lifting
+variable {W} (P : Data W) {X R : CAT Γ} {Y : CAT (extend Γ A)}
+  (f : MAP (W.obj X) Y) (e : IsEquiv (P.curry f))
+
+def lift (g : MAP (W.obj R) Y) : MAP R X := e.inverse ◦ P.curry g
+
+def cancel (g : MAP (W.obj R) Y) : P.curry f ◦ lift P f e g =₁ P.curry g := by
+  calc
+    _ =₁ (P.curry f ◦ e.inverse) ◦ P.curry g := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ (P.product Y) ◦ P.curry g := by exact e.right_inverse_law ⁻¹ ▷ P.curry g
+    _ =₁ _ := by exact comp_unitL _
+
+/-- Image of the chosen lift on the entire weakened parameter. -/
+def image (g : MAP (W.obj R) Y) : f ◦ W.map (lift P f e g) =₁ g := by
+  calc
+    _ =₁ (P.evaluation Y ◦ W.map (P.curry f)) ◦ W.map (lift P f e g) := by
+      exact P.beta f ▷ W.map (lift P f e g)
+    _ =₁ P.evaluation Y ◦ (W.map (P.curry f) ◦ W.map (lift P f e g)) := by
+      exact comp_assoc _ _ _
+    _ =₁ P.evaluation Y ◦ W.map (P.curry f ◦ lift P f e g) := by
+      exact P.evaluation Y ◁ (W.comp _ _) ⁻¹
+    _ =₁ P.evaluation Y ◦ W.map (P.curry g) := by
+      exact P.evaluation Y ◁ W.point (cancel P f e g)
+    _ =₁ g := by exact (P.beta g) ⁻¹
+
+def point (a : MAP One Y) : MAP One X := lift P f e (a ◦ terminate (W.obj One))
+
+def pointImage (a : MAP One Y) : (f ◦ W.map (point P f e a)) ◦ W.back =₁ a := by
+  calc
+    _ =₁ (a ◦ terminate (W.obj One)) ◦ W.back := by exact image P f e _ ▷ W.back
+    _ =₁ a ◦ (terminate (W.obj One) ◦ W.back) := by exact comp_assoc _ _ _
+    _ =₁ a ◦ id₁ One := by exact a ◁ terminal_identification _ _
+    _ =₁ a := by exact comp_unitR a
+
+end Lifting
+
+namespace Reflection
+variable {W} (P : Data W) (U : Universal W P)
+variable {X : CAT Γ} {B : CAT (extend Γ A)} {h k : MAP X (P.product B)}
+
+def family {R : CAT Γ} (a : MAP (W.obj R) (P.uncurry h ＝ P.uncurry k)) : MAP R (h ＝ k) :=
+  Lifting.lift P (P.uncurryFamily h k) (U.identification h k) a
+
+def familyImage {R : CAT Γ} (a : MAP (W.obj R) (P.uncurry h ＝ P.uncurry k)) :
+    P.uncurryFamily h k ◦ W.map (family P U a) =₁ a :=
+  Lifting.image P (P.uncurryFamily h k) (U.identification h k) a
+
+def point (a : P.uncurry h =₁ P.uncurry k) : h =₁ k :=
+  Lifting.point P (P.uncurryFamily h k) (U.identification h k) a
+
+/-- This is the same whole-family action used in the universal clause. -/
+def action (d : h =₁ k) : P.uncurry h =₁ P.uncurry k :=
+  (P.uncurryFamily h k ◦ W.map d) ◦ W.back
+
+def pointImage (a : P.uncurry h =₁ P.uncurry k) : action P (point P U a) =₂ a :=
+  Lifting.pointImage P (P.uncurryFamily h k) (U.identification h k) a
+
+/-- An explicit local route is an input here. Constructing the context-change
+route zeta/T from q and lifted weakening is outside this preliminary. -/
+def curryComparison (f : MAP (W.obj X) B) (L : MAP X (P.product B)) (route : f =₁ P.uncurry L) :
+    L =₁ P.curry f := point P U (P.beta f ∙ route ⁻¹)
+
+def curryBeta (f : MAP (W.obj X) B) (L : MAP X (P.product B)) (route : f =₁ P.uncurry L) :
+    action P (curryComparison P U f L route) ∙ route =₂ P.beta f := by
+  calc
+    _ =₂ (P.beta f ∙ route ⁻¹) ∙ route := by exact comp₂_cong (pointImage P U _) (id₂ _)
+    _ =₂ P.beta f ∙ (route ⁻¹ ∙ route) := by exact comp₂_assoc _ _ _
+    _ =₂ P.beta f ∙ id₂ f := by exact comp₂_cong (id₂ _) (Single.comp₂_inverseL route)
+    _ =₂ P.beta f := by exact Single.comp₂_unitR _
+
+end Reflection
+end SCT.Contexts.Products
+end

@@ -1,0 +1,96 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.RestrictionFrames
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS02_HomMaps.HomFormulaRestriction
+
+/-! The manuscript's composite unit and counit, with their actual parameter
+components. The raw restriction squares retain the full endpoint frames.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.Composite
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Triangle SCT.Triangle.Segal
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Adjunction.HomComparison
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C D E P : CAT Γ} {l : MAP C D} {r : MAP D C}
+  {L : MAP D E} {R : MAP E D} (adj : Data l r) (adj' : Data L R)
+variable (segalC : IsEquiv (short_edges C)) (segalE : IsEquiv (short_edges E))
+local notation "F" => L ◦ l
+local notation "G" => r ◦ R
+
+def unitCore : MorphismFamily (id₁ C) (r ◦ (R ◦ F)) :=
+  compose segalC adj.unit (Postcomposition.map r (HomComparison.unitAt adj' l))
+
+def unit : MorphismFamily (id₁ C) (G ◦ F) :=
+  retarget_family (unitCore adj adj' segalC) (id₂ (id₁ C)) ((comp_assoc F R r) ⁻¹)
+
+def counitCore : MorphismFamily (L ◦ (l ◦ G)) (id₁ E) :=
+  compose segalE (Postcomposition.map L (HomComparison.counitAt adj R)) adj'.counit
+
+def counit : MorphismFamily (F ◦ G) (id₁ E) :=
+  retarget_family (counitCore adj adj' segalE) ((comp_assoc G l L) ⁻¹) (id₂ (id₁ E))
+
+def unitAt (x : MAP P C) : MorphismFamily x (G ◦ (F ◦ x)) :=
+  Components.unitAt (unit adj adj' segalC) x
+
+def counitAt (y : MAP P E) : MorphismFamily (F ◦ (G ◦ y)) y :=
+  Components.counitAt (counit adj adj' segalE) y
+
+def nestedUnit (x : MAP P C) : MorphismFamily x (r ◦ (R ◦ (L ◦ (l ◦ x)))) :=
+  compose segalC (HomComparison.unitAt adj x)
+    (Postcomposition.map r (HomComparison.unitAt adj' (l ◦ x)))
+
+def nestedCounit (y : MAP P E) : MorphismFamily (L ◦ (l ◦ (r ◦ (R ◦ y)))) y :=
+  compose segalE (Postcomposition.map L (HomComparison.counitAt adj (R ◦ y)))
+    (HomComparison.counitAt adj' y)
+
+private def identityTail {A B Q : CAT Γ} (f : MAP A B) (z : MAP P A) (x : MAP Q P) :
+    (f ◁ id₂ (z ◦ x)) ∙ comp_assoc x z f =₂ comp_assoc x z f := by
+  calc
+    _ =₂ id₂ _ ∙ comp_assoc x z f := by exact comp₂_cong (postWhisker_id₂ _ _) (id₂ _)
+    _ =₂ _ := by exact Single.comp₂_unitL _
+
+def rawUnitSquare (x : MAP P C) :
+    FamilySquare (restrict_family (unitCore adj adj' segalC) x) (nestedUnit adj adj' segalC x)
+      (comp_unitL x)
+      ((r ◁ ((R ◁ comp_assoc x l L) ∙ comp_assoc x F R)) ∙ comp_assoc x (R ◦ F) r) := by
+  let first := FamilySquare.retarget (restrict_family adj.unit x) (comp_unitL x) (comp_assoc x l r)
+  let second := (FamilySquare.compose
+    ((HomComparison.unitAtRestriction adj' l x).postcompose r)
+    (FamilySquare.postRestriction r (HomComparison.unitAt adj' l) x)).adjust
+      (identityTail r l x) (id₂ _)
+  exact (FamilySquare.compose (compositionSquare segalC first second)
+    (FamilySquare.ofIdentification (reverse (restrictComposition segalC _ _ x)))).adjust
+      (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+
+def rawCounitSquare (y : MAP P E) :
+    FamilySquare (restrict_family (counitCore adj adj' segalE) y) (nestedCounit adj adj' segalE y)
+      ((L ◁ ((l ◁ comp_assoc y R r) ∙ comp_assoc y G l)) ∙ comp_assoc y (l ◦ G) L)
+      (comp_unitL y) := by
+  let first := (FamilySquare.compose
+    ((HomComparison.counitAtRestriction adj R y).postcompose L)
+    (FamilySquare.postRestriction L (HomComparison.counitAt adj R) y)).adjust
+      (id₂ _) (identityTail L R y)
+  let second := FamilySquare.retarget (restrict_family adj'.counit y) (comp_assoc y R L) (comp_unitL y)
+  exact (FamilySquare.compose (compositionSquare segalE first second)
+    (FamilySquare.ofIdentification (reverse (restrictComposition segalE _ _ y)))).adjust
+      (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+/-- The unit comparison retains the composite associator at its target. -/
+def unitSquare (x : MAP P C) :
+    FamilySquare (unitAt adj adj' segalC x) (nestedUnit adj adj' segalC x) (id₂ x)
+      ((r ◁ (R ◁ comp_assoc x l L)) ∙ comp_assoc (F ◦ x) R r) :=
+  FamilySquare.normalizeRestriction _ x (rawUnitSquare adj adj' segalC x)
+    (id₂ (id₁ C)) ((comp_assoc F R r) ⁻¹) (comp_unitL x) (comp_assoc x F G)
+    (id₂ x) _ (WhiskeringFrames.identityRestrictionFrame _ _ _)
+    (WhiskeringFrames.changedPentagonFrame x F R r (R ◁ comp_assoc x l L))
+
+/-- The dual counit comparison retains the composite associator at its source. -/
+def counitSquare (y : MAP P E) :
+    FamilySquare (counitAt adj adj' segalE y) (nestedCounit adj adj' segalE y)
+      ((L ◁ (l ◁ comp_assoc y R r)) ∙ comp_assoc (G ◦ y) l L) (id₂ y) :=
+  FamilySquare.normalizeRestriction _ y (rawCounitSquare adj adj' segalE y)
+    ((comp_assoc G l L) ⁻¹) (id₂ (id₁ E)) (comp_assoc y G F) (comp_unitL y)
+    _ (id₂ y) (WhiskeringFrames.changedPentagonFrame y G l L (l ◁ comp_assoc y R r))
+    (WhiskeringFrames.identityRestrictionFrame _ _ _)
+end SCT.Adjunction.Composite

@@ -1,0 +1,73 @@
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.ArrowPresentations
+
+/-! Recover a functor from an arrow factorization through a universal arrow
+presentation. Both decoded comparisons remain frames of the same cone.
+
+Manuscript: Section 3.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Subcategory.ArrowPresentation.Factorizations
+open SCT SCT.Operations SCT.Terminal SCT.Cone SCT.Cone.Identifications SCT.Pullback.Squares
+open SCT.Over SCT.Over.Factorization SCT.MappingAnima SCT.MappingAnima.Points
+open SCT.MappingAnima.Functoriality SCT.MappingAnima.InternalPostcomposition
+open SCT.MappingAnima.PointFactorizations SCT.Ident.Coherence SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I C D : CAT Γ} {collection : ArrowCollection I C}
+variable (presentation : ArrowPresentation collection) {h : MAP D C}
+variable (arrows : Factorization collection.inclusion (mapPost (C := I) h))
+
+def cone : Cone (post I D C) (mapPost (C := Map I D) collection.inclusion) One where
+  left := name h
+  right := name (factor arrows)
+  «match» := (mapPost_name collection.inclusion (factor arrows)) ⁻¹ ∙
+    ((name_eq (triangle arrows)) ⁻¹ ∙ atFunctor I h)
+
+def point : MAP One (Map D presentation.category) :=
+  UniversalCone.factor (s := square presentation.inclusion collection.inclusion presentation.arrows D)
+    (e := presentation.universal D) (cone arrows)
+
+def image : ConeIdentification₁
+    (cone_restrict (point presentation arrows) (square presentation.inclusion collection.inclusion presentation.arrows D))
+    (cone arrows) :=
+  UniversalCone.β (s := square presentation.inclusion collection.inclusion presentation.arrows D)
+    (e := presentation.universal D) (cone arrows)
+
+def namedFactorization : Factorization (mapPost presentation.inclusion) (name h) :=
+  FunctorOverBase.functor_over (point presentation arrows) (image presentation arrows).left
+
+def factorization : Factorization presentation.inclusion h :=
+  decodeFactorization (namedFactorization presentation arrows)
+
+def decodedImage : ConeIdentification₁
+    (cone_restrict (name (factor (factorization presentation arrows)))
+      (square presentation.inclusion collection.inclusion presentation.arrows D)) (cone arrows) :=
+  cone_compose (image presentation arrows)
+    (cone_action_One (square presentation.inclusion collection.inclusion presentation.arrows D)
+      (name_decode (point presentation arrows)))
+
+/-- Specialize the presented arrow map at an absolute functor. -/
+def arrowEvaluation (u : MAP D presentation.category) :
+    ((mapPost (factor presentation.arrows) ◦ post I D presentation.category) ◦ name u) =₁
+      name (factor presentation.arrows ◦ mapPost (C := I) u) := by
+  calc
+    _ =₁ mapPost (factor presentation.arrows) ◦ (post I D presentation.category ◦ name u) := by
+      exact comp_assoc _ _ _
+    _ =₁ mapPost (factor presentation.arrows) ◦ name (mapPost (C := I) u) := by
+      exact mapPost (factor presentation.arrows) ◁ atFunctor I u
+    _ =₁ _ := by exact mapPost_name _ _
+
+def arrowImage : (factor presentation.arrows ◦ mapPost (C := I) (factor (factorization presentation arrows))) =₁
+    factor arrows :=
+  name_reflect _ _ ((decodedImage presentation arrows).right ∙
+    (arrowEvaluation presentation (factor (factorization presentation arrows))) ⁻¹)
+
+def leftFrame : (name_eq (triangle (factorization presentation arrows)) ∙
+    mapPost_name presentation.inclusion (factor (factorization presentation arrows))) =₂
+      (decodedImage presentation arrows).left :=
+  PointFactorizations.triangleFrame (namedFactorization presentation arrows)
+
+def rightFrame : (name_eq (arrowImage presentation arrows) ∙
+    arrowEvaluation presentation (factor (factorization presentation arrows))) =₂
+      (decodedImage presentation arrows).right :=
+  inv_comp_right _ _ ∙ comp₂_cong (name_reflect_β _ _ _) (id₂ _)
+end SCT.Subcategory.ArrowPresentation.Factorizations

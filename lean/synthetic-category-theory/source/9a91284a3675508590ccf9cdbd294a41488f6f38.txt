@@ -1,0 +1,75 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.CurriedEndpointPostcomposition
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreEmbeddings.CorePointwisePullbacks
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS06_FunctorCategories.FunctorExchangeCones
+
+/-! Compare the endpoint lifting problems at each anima-valued parameter.
+The two coordinate descriptions retain the same identification on the side.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.CurriedEndpointTests
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback.Squares SCT.MappingAnima.Pullbacks
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CurriedEndpoint
+open SCT.Morphism SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {P I E X Y : CAT Γ} (a : MAP One I) (p : MAP X Y)
+local notation "k" => CurriedEndpoint.side a E
+local notation "F" => funPost (C := E) p
+local notation "χ[" Z "]" => InternalCurrying.comparison I E Z
+local notation "G" => funPre (D := Y) k
+local notation "atY" => evAt (C := Fun E Y) a
+local notation "η[" h "]" => CurriedEndpoint.comparison a h
+local notation "native" => FunctorExchangeCones.native a F
+local notation "geo" => Presentations.squareCone (Over.Square.Square.square (funPost p) F (funPost_funPre k p))
+
+private def encode (s : Cone atY F P) : Cone G F P where
+  left := χ[Y] ◦ s.left
+  right := s.right
+  «match» := s.match ∙ η[s.left]
+
+private def compare {s t : Cone atY F P} (i : s ≅ᶜ t) : encode a p s ≅ᶜ encode a p t := by
+  let change := encodePath a i.left
+  refine ⟨change.1, i.right, ?_⟩
+  calc
+    _ =₂ t.match ∙ (η[t.left] ∙ (G ◁ change.1)) := comp₂_assoc _ _ _
+    _ =₂ t.match ∙ ((atY ◁ i.left) ∙ η[s.left]) := comp₂_cong (id₂ _) change.2
+    _ =₂ (t.match ∙ (atY ◁ i.left)) ∙ η[s.left] := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((F ◁ i.right) ∙ s.match) ∙ η[s.left] := comp₂_cong i.compatible (id₂ _)
+    _ =₂ _ := comp₂_assoc _ _ _
+
+private def reflect {s t : Cone atY F P} (i : encode a p s ≅ᶜ encode a p t) : s ≅ᶜ t := by
+  let change := decodePath (h := s.left) (l := t.left) a i.left
+  refine ⟨change.1, i.right, ?_⟩
+  apply cancel_right η[s.left]
+  calc
+    _ =₂ t.match ∙ ((atY ◁ change.1) ∙ η[s.left]) := comp₂_assoc _ _ _
+    _ =₂ t.match ∙ (η[t.left] ∙ (G ◁ i.left)) := comp₂_cong (id₂ _) (change.2 ⁻¹)
+    _ =₂ (t.match ∙ η[t.left]) ∙ (G ◁ i.left) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (F ◁ i.right) ∙ (s.match ∙ η[s.left]) := i.compatible
+    _ =₂ _ := (comp₂_assoc _ _ _) ⁻¹
+
+private def image (h : MAP P (Fun I (Fun E X))) :
+    encode a p (cone_restrict h native) ≅ᶜ cone_restrict (χ[X] ◦ h) geo := by
+  let w := χ[X] ◦ h
+  let post := InternalCurrying.Postcomposition.family p h
+  let front := (cone_restrict w geo).match
+  let r := Pushout.FunctorMapping.Postcomposition.restriction p k w
+  let old := (cone_restrict h native).match
+  let next := η[funPost F ◦ h]
+  let j := η[h]
+  have framed : (F ◁ j) ∙ (r ∙ (G ◁ post)) =₂ old ∙ next := CurriedEndpoint.matching a p h
+  have global : front =₂ r := PrePostRestriction.comparison k p w
+  refine ⟨post, j ⁻¹, ?_⟩
+  calc
+    _ =₂ r ∙ (G ◁ post) := comp₂_cong global (id₂ _)
+    _ =₂ (F ◁ j) ⁻¹ ∙ ((F ◁ j) ∙ (r ∙ (G ◁ post))) := (inv_comp_left _ _) ⁻¹
+    _ =₂ (F ◁ j) ⁻¹ ∙ (old ∙ next) := comp₂_cong (id₂ _) framed
+    _ =₂ _ := comp₂_cong ((postWhisker_inverse F j) ⁻¹) (id₂ _)
+
+def ofGeometric (given : IsPullback (mappedCone One geo)) : IsPullback (mappedCone One native) :=
+  CoreTests.ofPointwiseChange native geo χ[X] (InternalCurrying.comparisonIsEquiv I E X)
+    (encode a p) (compare a p) (reflect a p) (image a p) given
+
+end SCT.Fibration.CurriedEndpointTests

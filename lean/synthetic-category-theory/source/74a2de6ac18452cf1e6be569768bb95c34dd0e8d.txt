@@ -1,0 +1,83 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.PostcomposedEvaluation.PostcompositionImage
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.FunctorPullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedCones
+
+/-! Evaluate a complete cone of postcomposition functors at a fixed point.
+Unlike shape-corner restriction, the cospan changes by postcomposition frames.
+The projected-cone interface supplies its construction; uncurrying supplies
+the comparison, including the transported matching.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.PointEvaluation.Cones
+open SCT SCT.Operations SCT.Morphism SCT.Cone SCT.Cone.Identifications
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.Currying
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Coherence.Boundaries SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {I A B C P : CAT Γ} (a : MAP One I)
+variable {f : MAP A C} {g : MAP B C}
+
+def cone (s : Cone (funPost (C := I) f) (funPost g) P) : Cone f g P :=
+  Projected.read (funPost f) (funPost g) f g (evAt a) (evAt a) (evAt a)
+    (Family.Postcomposition.evaluation a f) (Family.Postcomposition.evaluation a g) s
+
+private def legSquare {D E : CAT Γ} (F : MAP D E) (h : MAP P (Fun I D)) :
+    SquareCell₂ (AtPoint.uncurry_image (a := a) (funPost F ◦ h))
+      (F ◁ AtPoint.uncurry_image (a := a) h)
+      (Postcomposition.point F h a)
+      (comp_assoc (insert a) (funUncurry h) F ∙ (funPost_uncurry F h ▷ insert a)) := by
+  calc
+    _ =₂ comp_assoc (insert a) (funUncurry h) F ∙
+        ((funPost_uncurry F h ▷ insert a) ∙ AtPoint.uncurry_image (a := a) (funPost F ◦ h)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact PostcompositionImage.nativeImage a F h
+
+private def restrictMatching (s : Cone (funPost (C := I) f) (funPost g) P) :
+    (cone_restrict (insert a) (CurriedCones.uncurry s)).match =₂
+      changeEndpoints
+        (comp_assoc (insert a) (funUncurry s.left) f ∙ (funPost_uncurry f s.left ▷ insert a))
+        (comp_assoc (insert a) (funUncurry s.right) g ∙ (funPost_uncurry g s.right ▷ insert a))
+        (evaluate_eq funEval s.match ▷ insert a) := by
+  let l := funPost_uncurry f s.left
+  let r := funPost_uncurry g s.right
+  let m := evaluate_eq funEval s.match
+  have restricted : (changeEndpoints l r m ▷ insert a) =₂
+      changeEndpoints (l ▷ insert a) (r ▷ insert a) (m ▷ insert a) :=
+    (square_to_changeEndpoints _ _ _ _
+      (pre_square₂ (insert a) (changeEndpoints_to_square l r m _ (id₂ _)))) ⁻¹
+  calc
+    _ =₂ changeEndpoints (comp_assoc (insert a) (funUncurry s.left) f)
+        (comp_assoc (insert a) (funUncurry s.right) g)
+        (changeEndpoints (l ▷ insert a) (r ▷ insert a) (m ▷ insert a)) := by
+      exact changeEndpoints_cong _ _ restricted
+    _ =₂ _ := by exact changeEndpoints_iterated _ _ _ _ _
+
+def uncurryComparison (s : Cone (funPost (C := I) f) (funPost g) P) :
+    ConeIdentification₁ (cone a s) (cone_restrict (insert a) (CurriedCones.uncurry s)) where
+  left := AtPoint.uncurry_image s.left
+  right := AtPoint.uncurry_image s.right
+  compatible := replace_sides₂ (id₂ _) ((restrictMatching a s) ⁻¹)
+    (transport_square _ _ _ _ _ _ _ _ _ _ (legSquare a f s.left) (legSquare a g s.right)
+      (transpose_square₂ (unconst_sides₂ (AtPoint.uncurry_square (a := a) s.match))))
+
+/-- The point-evaluation cube of a mapped cone. Its two leg comparisons are
+definitionally the chosen postcomposition evaluation cells. -/
+def mappedComparison {S : CAT Γ} (s : Cone f g S) :
+    ConeIdentification₁ (cone a (Pullbacks.mappedCone I s)) (cone_restrict (evAt a) s) := by
+  calc
+    _ ≅ᶜ cone_restrict (insert a) (CurriedCones.uncurry (Pullbacks.mappedCone I s)) := by
+      exact uncurryComparison a _
+    _ ≅ᶜ cone_restrict (insert a) (cone_restrict funEval s) := by
+      exact cone_identification_restrict_One _ (CurriedCones.Curry.image _)
+    _ ≅ᶜ _ := by exact cone_restrict_assoc _ _ _
+
+def mappedLeft {S : CAT Γ} (s : Cone f g S) :
+    (mappedComparison a s).left =₂ Family.Postcomposition.evaluation a s.left := id₂ _
+
+def mappedRight {S : CAT Γ} (s : Cone f g S) :
+    (mappedComparison a s).right =₂ Family.Postcomposition.evaluation a s.right := id₂ _
+
+end SCT.PointEvaluation.Cones

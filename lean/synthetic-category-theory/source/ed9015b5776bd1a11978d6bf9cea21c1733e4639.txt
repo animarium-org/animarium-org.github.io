@@ -1,0 +1,147 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS01_Isomorphisms.Isomorphisms
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS05_Unitality.IdentificationComposition.InverseTriangles
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.TriangleEdgePresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentityFamilies.IdentityTransport
+
+/-! A triangle with constant long edge supplies a one-sided inverse, with
+both endpoint frames. Its constant vertex is moved to the prescribed endpoint
+of the given arrow before the other edge is framed.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.InverseTriangle
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Triangle SCT.Triangle.Segal SCT.PointEvaluation
+open SCT.Triangle.Unit SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.Ident.Coherence SCT.Ident.Coherence.Composition SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P C : CAT Γ}
+
+/-- Only the underlying arrow is prescribed here. Its endpoint frames will
+be supplied by the identity family and the given triangle corners. -/
+def constantComparison (vertex : MAP P C) :
+    (identityArrow ◦ vertex) =₁ (identity_family vertex).arrow :=
+  Reflection.ReflectedEndpoint.comparison
+    (β := funCurry_β (vertex ◦ pr₁))
+    (θ := pair_β₁ (vertex ◦ pr₁) (id₁ _ ◦ pr₂) ∙
+      Representations.restrict identityArrow pr₁ (constantArrow_image _ _) vertex)
+
+namespace MoveIdentity
+variable {edge : MAP P (Ar C)} {vertex endpoint : MAP P C}
+  (long : edge =₁ (identity_family vertex).arrow) (change : vertex =₁ endpoint)
+
+def arrow : edge =₁ (identity_family endpoint).arrow := IdentityTransport.changeArrow change ∙ long
+
+def source : ((identity_family endpoint).source_frame ∙ (ev₀ ◁ arrow long change)) =₂
+    (change ∙ ((identity_family vertex).source_frame ∙ (ev₀ ◁ long))) := by
+  calc
+    _ =₂ (identity_family endpoint).source_frame ∙
+        ((ev₀ ◁ IdentityTransport.changeArrow change) ∙ (ev₀ ◁ long)) := by
+      exact comp₂_cong (id₂ _) (postWhisker_comp₂ _ _ _)
+    _ =₂ ((identity_family endpoint).source_frame ∙
+        (ev₀ ◁ IdentityTransport.changeArrow change)) ∙ (ev₀ ◁ long) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (change ∙ (identity_family vertex).source_frame) ∙ (ev₀ ◁ long) := by
+      exact comp₂_cong (IdentityTransport.changeFrame change SCT.Morphism.Walking.zero) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+def target : ((identity_family endpoint).target_frame ∙ (ev₁ ◁ arrow long change)) =₂
+    (change ∙ ((identity_family vertex).target_frame ∙ (ev₁ ◁ long))) := by
+  calc
+    _ =₂ (identity_family endpoint).target_frame ∙
+        ((ev₁ ◁ IdentityTransport.changeArrow change) ∙ (ev₁ ◁ long)) := by
+      exact comp₂_cong (id₂ _) (postWhisker_comp₂ _ _ _)
+    _ =₂ ((identity_family endpoint).target_frame ∙
+        (ev₁ ◁ IdentityTransport.changeArrow change)) ∙ (ev₁ ◁ long) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (change ∙ (identity_family vertex).target_frame) ∙ (ev₁ ◁ long) := by
+      exact comp₂_cong (IdentityTransport.changeFrame change SCT.Morphism.Walking.one) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+end MoveIdentity
+
+variable {x y vertex : MAP P C} (given : MorphismFamily x y) (diagram : MAP P (Triangles C))
+
+namespace Right
+variable (short : (edge₀ ◦ diagram) =₁ given.arrow)
+  (long : (edge₁ ◦ diagram) =₁ (identityArrow ◦ vertex))
+local notation "middleCorner" => Cone.«match» (cone_restrict diagram (triangle_cone C))
+local notation "sourceCorner" => Cone.«match» (cone_restrict diagram (Corner.evaluate triangle_source))
+local notation "targetCorner" => Cone.«match» (cone_restrict diagram (Corner.evaluate triangle_target))
+
+def identityEdge := constantComparison vertex ∙ long
+def desiredTarget := (given.target_frame ∙ (ev₁ ◁ short)) ∙ targetCorner ⁻¹
+def change := desiredTarget given diagram short ∙
+  ((identity_family vertex).target_frame ∙ (ev₁ ◁ identityEdge diagram long)) ⁻¹
+def moved := MoveIdentity.arrow (identityEdge diagram long) (change given diagram short long)
+
+local notation "identityEdge" => SCT.Isomorphism.InverseTriangle.Right.identityEdge (diagram := diagram) (long := long)
+local notation "desiredTarget" => SCT.Isomorphism.InverseTriangle.Right.desiredTarget (given := given) (diagram := diagram) (short := short)
+local notation "change" => SCT.Isomorphism.InverseTriangle.Right.change (given := given) (diagram := diagram) (short := short) (long := long)
+local notation "moved" => SCT.Isomorphism.InverseTriangle.Right.moved (given := given) (diagram := diagram) (short := short) (long := long)
+
+def inverse : MorphismFamily y x where
+  arrow := edge₂ ◦ diagram
+  source_frame := ((identity_family y).source_frame ∙ (ev₀ ◁ moved)) ∙ sourceCorner ⁻¹
+  target_frame := (given.source_frame ∙ (ev₀ ◁ short)) ∙ middleCorner
+
+local notation "inverse" => SCT.Isomorphism.InverseTriangle.Right.inverse (given := given) (diagram := diagram) (short := short) (long := long)
+
+def presentation : TrianglePresentation inverse given (identity_family y) := by
+  apply TriangleEdgePresentation.presentation
+  refine { diagram := diagram, firstEdge := id₂ _, secondEdge := short, longEdge := moved, middle := ?_, source := ?_, target := ?_ }
+  · apply cornerFromFrames (s := cone_restrict diagram (triangle_cone C))
+      (inverse).target_frame given.source_frame (id₂ _) short (id₂ _) _ (id₂ _)
+    exact (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+  · apply cornerFromFrames (s := cone_restrict diagram (Corner.evaluate triangle_source))
+      (identity_family y).source_frame (inverse).source_frame moved (id₂ _)
+      (inv_comp_right _ _) (id₂ _) ?_
+    exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+  · apply cornerFromFrames (s := cone_restrict diagram (Corner.evaluate triangle_target))
+      given.target_frame (identity_family y).target_frame short moved ?_ (id₂ _) (id₂ _)
+    calc
+      _ =₂ desiredTarget ∙ targetCorner := by
+        exact comp₂_cong (inv_comp_right _ _ ∙ MoveIdentity.target identityEdge change) (id₂ _)
+      _ =₂ _ := by exact inv_comp_right _ _
+end Right
+
+namespace Left
+variable (short : (edge₂ ◦ diagram) =₁ given.arrow)
+  (long : (edge₁ ◦ diagram) =₁ (identityArrow ◦ vertex))
+local notation "middleCorner" => Cone.«match» (cone_restrict diagram (triangle_cone C))
+local notation "sourceCorner" => Cone.«match» (cone_restrict diagram (Corner.evaluate triangle_source))
+local notation "targetCorner" => Cone.«match» (cone_restrict diagram (Corner.evaluate triangle_target))
+
+def identityEdge := constantComparison vertex ∙ long
+def desiredSource := (given.source_frame ∙ (ev₀ ◁ short)) ∙ sourceCorner
+def change := desiredSource given diagram short ∙
+  ((identity_family vertex).source_frame ∙ (ev₀ ◁ identityEdge diagram long)) ⁻¹
+def moved := MoveIdentity.arrow (identityEdge diagram long) (change given diagram short long)
+
+local notation "identityEdge" => SCT.Isomorphism.InverseTriangle.Left.identityEdge (diagram := diagram) (long := long)
+local notation "desiredSource" => SCT.Isomorphism.InverseTriangle.Left.desiredSource (given := given) (diagram := diagram) (short := short)
+local notation "change" => SCT.Isomorphism.InverseTriangle.Left.change (given := given) (diagram := diagram) (short := short) (long := long)
+local notation "moved" => SCT.Isomorphism.InverseTriangle.Left.moved (given := given) (diagram := diagram) (short := short) (long := long)
+
+def inverse : MorphismFamily y x where
+  arrow := edge₀ ◦ diagram
+  source_frame := (given.target_frame ∙ (ev₁ ◁ short)) ∙ middleCorner ⁻¹
+  target_frame := ((identity_family x).target_frame ∙ (ev₁ ◁ moved)) ∙ targetCorner
+
+local notation "inverse" => SCT.Isomorphism.InverseTriangle.Left.inverse (given := given) (diagram := diagram) (short := short) (long := long)
+
+def presentation : TrianglePresentation given inverse (identity_family x) := by
+  apply TriangleEdgePresentation.presentation
+  refine { diagram := diagram, firstEdge := short, secondEdge := id₂ _, longEdge := moved, middle := ?_, source := ?_, target := ?_ }
+  · apply cornerFromFrames (s := cone_restrict diagram (triangle_cone C))
+      given.target_frame (inverse).source_frame short (id₂ _)
+      (inv_comp_right _ _) (id₂ _) ?_
+    exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+  · apply cornerFromFrames (s := cone_restrict diagram (Corner.evaluate triangle_source))
+      (identity_family x).source_frame given.source_frame moved short ?_ (id₂ _) (id₂ _)
+    exact (inv_comp_right _ _ ∙ MoveIdentity.source identityEdge change) ⁻¹
+  · apply cornerFromFrames (s := cone_restrict diagram (Corner.evaluate triangle_target))
+      (inverse).target_frame (identity_family x).target_frame (id₂ _) moved (id₂ _) ?_ (id₂ _)
+    exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+end Left
+end SCT.Isomorphism.InverseTriangle

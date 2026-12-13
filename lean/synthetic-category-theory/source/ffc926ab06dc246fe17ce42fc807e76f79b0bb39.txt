@@ -1,0 +1,188 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.SectionBaseChange
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFunctoriality.BaseChangeCalculus
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS03_PullbacksOverBase.RelativeTerminal
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.AdjointTriangles
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativeConeOperations.RelativeConePostcomposition
+
+/-! # Cones of a pulled-back section
+
+The section `s` of `f`, viewed as a functor over `D`, gives cones over `f` and
+`v`. This file identifies them with the cones of the composites `s' ∘ p` and
+`s' ∘ (p ∘ s')`, where `s'` is the pulled-back section and `p` the projection of
+the base change to `T`.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.BaseChange.Section
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Equivalence
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D T : CAT Γ} {f : MAP C D} {v : MAP T D}
+  (given : SCT.Equivalence.Section f) (B : Presentation v ⟨C, f⟩)
+
+/-- The section `s`, as a functor over `D` from the terminal category over `D`. -/
+def over : FunctorOverBase (RelativeTerminal.object D) ⟨C, f⟩ :=
+  ⟨given.section, given.section_law ⁻¹⟩
+/-- The functor `v`, as a functor over `v` between terminal categories. -/
+def base : FunctorOverMap v (RelativeTerminal.object T) (RelativeTerminal.object D) :=
+  ⟨v, (comp_unitR v) ⁻¹ ∙ comp_unitL v⟩
+/-- The section along `v`: the composite of `over` and `base`. -/
+def along : FunctorOverMap v (RelativeTerminal.object T) ⟨C, f⟩ :=
+  comp_over (over given) (base (v := v))
+
+/-- The cone of the section along `v` is `(s ∘ v, id)`. -/
+def alongImage : ConeIdentification₁ (liftingCone (along (v := v) given)) (cone (v := v) given) where
+  left := id₂ _
+  right := id₂ _
+  compatible := by
+    have reassociate : (cone (v := v) given).match =₂ (along (v := v) given).cell :=
+      (comp₂_assoc _ _ _) ⁻¹
+    have left : (cone (v := v) given).match ∙ (f ◁ id₂ (given.section ◦ v)) =₂
+        (cone (v := v) given).match :=
+      Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ f _)
+    have right : (v ◁ id₂ (id₁ T)) ∙ (along (v := v) given).cell =₂ (along (v := v) given).cell :=
+      Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ v _) (id₂ _)
+    exact right ⁻¹ ∙ (reassociate ∙ left)
+
+/-- The projection of the base change, followed by the endomorphism `s ∘ f`. -/
+def sourceOver : FunctorOverMap v B.over ⟨C, f⟩ :=
+  comp_over (comp_over (over given) (RelativeTerminal.projection ⟨C, f⟩)) B.projection
+
+/-- It factors through the terminal category over `T`. -/
+def sourceOverComparison : IdentificationOver (A := One) (sourceOver given B)
+    (comp_over_map v (along given) (RelativeTerminal.projection B.over)) := by
+  let terminal := RelativeTerminal.compare
+    (comp_over (RelativeTerminal.projection ⟨C, f⟩) B.projection)
+    (comp_over_map v (base (v := v)) (RelativeTerminal.projection B.over))
+  let reassociate := IdentificationOver.associator (over given) (RelativeTerminal.projection ⟨C, f⟩) B.projection
+  let throughTerminal := terminal.postcompose (over given)
+  let alongBase := (ChangeOfBase.associativity v (over given) (base (v := v))
+    (RelativeTerminal.projection B.over)).symm
+  exact comp_identification_over alongBase (comp_identification_over throughTerminal reassociate)
+
+/-- The cone of this functor. -/
+def sourceCone : Cone f v B.category := liftingCone (sourceOver given B)
+
+/-- The cone of `sourceOver` is the cone of `s' ∘ p`. -/
+def sourceComparison : ConeIdentification₁ (sourceCone given B)
+    (cone_restrict (map given B ◦ B.cone.right) B.cone) :=
+  cone_compose (cone_restrict_assoc B.cone.right (map given B) B.cone)
+    (cone_compose (cone_inverse (cone_identification_restrict_One B.cone.right (image given B)))
+      (cone_compose (cone_identification_restrict_One B.cone.right (alongImage (v := v) given))
+        (cone_compose (cone_inverse (restrictLiftingCone (along given) (RelativeTerminal.projection B.over)))
+          (liftingComparison (sourceOverComparison given B)))))
+
+/-- The cone of the projection after the identity. -/
+def identityCone : Cone f v B.category := liftingCone (comp_over (id_over ⟨C, f⟩) B.projection)
+
+/-- This cone is the pullback cone. -/
+def identityComparison : ConeIdentification₁ (identityCone B) (cone_restrict (id₁ B.category) B.cone) :=
+  cone_compose (cone_inverse (cone_restrict_id B.cone))
+    (liftingComparison (IdentificationOver.leftUnit B.projection))
+
+/-- The base leg of `sourceComparison`, written out. -/
+def sourceRightImage : (sourceComparison given B).right =₂
+    comp_assoc B.cone.right (map given B) B.cone.right ∙
+      (((image given B).right ⁻¹ ▷ B.cone.right) ∙ (comp_unitL B.cone.right) ⁻¹) := by
+  let p := B.cone.right
+  let beta := (image given B).right
+  let associator := comp_assoc p (map given B) p
+  calc
+    _ =₂ associator ∙ ((beta ▷ p) ⁻¹ ∙ ((id₂ (id₁ T) ▷ p) ∙ (comp_unitL p) ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (comp₂_cong (id₂ _) (Single.comp₂_unitR _)))
+    _ =₂ associator ∙ ((beta ▷ p) ⁻¹ ∙ (comp_unitL p) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)))
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_inverse beta p) ⁻¹) (id₂ _))
+
+/-- The base leg of `identityComparison`, written out. -/
+def identityRightImage : (identityComparison B).right =₂ (comp_unitR B.cone.right) ⁻¹ :=
+  Single.comp₂_unitR _
+
+/-- The inverse of the base leg of `sourceComparison`, written out. -/
+def sourceRightInverseImage : (sourceComparison given B).right ⁻¹ =₂
+    comp_unitL B.cone.right ∙ (((image given B).right ▷ B.cone.right) ∙
+      (comp_assoc B.cone.right (map given B) B.cone.right) ⁻¹) := by
+  let p := B.cone.right
+  let beta := (image given B).right
+  let associator := comp_assoc p (map given B) p
+  have inverseRestricted : (beta ⁻¹ ▷ p) ⁻¹ =₂ beta ▷ p :=
+    inverse_inverse (beta ▷ p) ∙ (inv₂ ◁ preWhisker_inverse beta p)
+  calc
+    _ =₂ (associator ∙ ((beta ⁻¹ ▷ p) ∙ (comp_unitL p) ⁻¹)) ⁻¹ := by
+      exact inv₂ ◁ sourceRightImage given B
+    _ =₂ (((comp_unitL p) ⁻¹) ⁻¹ ∙ (beta ⁻¹ ▷ p) ⁻¹) ∙ associator ⁻¹ := by
+      exact comp₂_cong (inverse_composite _ _) (id₂ _) ∙ inverse_composite _ _
+    _ =₂ (comp_unitL p ∙ (beta ▷ p)) ∙ associator ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (inverse_inverse _) inverseRestricted) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+end SCT.Over.BaseChange.Section
+
+/-! ## Composites with the section endomorphism -/
+
+namespace SCT.Over.BaseChange.Section
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Over.Identifications.OverBase SCT.Ident.Triangle.Coherence SCT.Equivalence.Triangles
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D T : CAT Γ} {f : MAP C D} {v : MAP T D}
+  (given : SCT.Equivalence.Section f) (B : Presentation v ⟨C, f⟩)
+
+/-- The endomorphism `s ∘ f` of `C` over `D`. -/
+def endomorphism : FunctorOverBase ⟨C, f⟩ ⟨C, f⟩ :=
+  comp_over (over given) (RelativeTerminal.projection ⟨C, f⟩)
+
+/-- The cone `(s ∘ v, id)`, followed by the endomorphism. -/
+def compositeCone : Cone f v T := ConePostcomposition.cone (endomorphism given) (cone given)
+
+/-- The composite cone is the cone of `s' ∘ (p ∘ s')`. -/
+def compositeComparison : ConeIdentification₁ (compositeCone (v := v) given)
+    (cone_restrict (map given B ◦ (B.cone.right ◦ map given B)) B.cone) := by
+  let s := map given B
+  let e := endomorphism given
+  exact cone_compose (cone_action_One B.cone (comp_assoc s B.cone.right s))
+    (cone_compose (cone_restrict_assoc s (s ◦ B.cone.right) B.cone)
+      (cone_compose (cone_identification_restrict_One s (sourceComparison given B))
+        (cone_compose (cone_inverse (ConePostcomposition.restrict e B.cone s))
+          (ConePostcomposition.compare e (cone_inverse (image given B))))))
+
+/-- The composite `s ∘ (f ∘ s)` as a functor over `D`. -/
+def middleOver : FunctorOverBase (RelativeTerminal.object D) ⟨C, f⟩ :=
+  ⟨given.section ◦ (f ◦ given.section),
+    given.section_law ⁻¹ ∙ (f ◁ leftUnit given.section_law) ⁻¹⟩
+
+/-- It is the endomorphism after the section. -/
+def middleOverComparison : IdentificationOver (A := One)
+    (comp_over (endomorphism given) (over given)) (middleOver given) := by
+  let s := given.section
+  let eta := given.section_law
+  let A := f ◁ comp_assoc s f s
+  let tail := restrict_triangle f (s ◦ f) (endomorphism given).cell s
+  have insertion : (f ◁ leftUnit eta) ⁻¹ =₂ tail ∙ A ⁻¹ :=
+    (identity_normalization_pre f s (eta ⁻¹) f s) ⁻¹ ∙ leftInsertionInverse eta
+  refine ⟨comp_assoc s f s, compatible_to_over ?_⟩
+  calc
+    _ =₂ (eta ⁻¹ ∙ (tail ∙ A ⁻¹)) ∙ A := by
+      exact comp₂_cong (comp₂_cong (id₂ _) insertion) (id₂ _)
+    _ =₂ eta ⁻¹ ∙ ((tail ∙ A ⁻¹) ∙ A) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (inv_comp_right _ _)
+
+/-- The cone of `s ∘ (f ∘ s)` along `v`. -/
+def middleCone : Cone f v T := liftingCone (comp_over (middleOver given) (base (v := v)))
+
+/-- It is the composite cone. -/
+def middleConeComparison : ConeIdentification₁ (middleCone (v := v) given) (compositeCone (v := v) given) :=
+  cone_compose (ConePostcomposition.compare (endomorphism given) (alongImage (v := v) given))
+    (cone_compose (liftingComparison
+      (IdentificationOver.associator (endomorphism given) (over given) (base (v := v))))
+      (liftingComparison ((middleOverComparison given).precompose (base (v := v))).symm))
+
+/-- It is the cone of `s' ∘ (p ∘ s')`. -/
+def middleComparison : ConeIdentification₁ (middleCone (v := v) given)
+    (cone_restrict (map given B ◦ (B.cone.right ◦ map given B)) B.cone) :=
+  cone_compose (compositeComparison given B) (middleConeComparison given)
+end SCT.Over.BaseChange.Section

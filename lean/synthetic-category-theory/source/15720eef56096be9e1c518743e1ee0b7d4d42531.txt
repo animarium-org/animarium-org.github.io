@@ -1,0 +1,191 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS04_CompositionLaws.CompositionFrames
+
+/-! # Coherence of internal composition
+
+The triangle and pentagon identities for the unit and associativity laws of internal
+composition. Each identity is an equation between identifications of families over an
+anima, and evaluation reflects such equations. So it suffices to check the evaluated
+equation, which is the corresponding identity for functors, up to the comparisons of the
+evaluation of a composite with the composite of evaluations.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.CompositionCoherence
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.FunctorCoherence
+open SCT.MappingAnima SCT.MappingAnima.Composition SCT.MappingAnima.CompositionLaws
+open SCT.MappingAnima.RelativeEvaluation SCT.MappingAnima.CompositionFrames
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P A B C D E : CAT Γ}
+
+/-- The evaluation of the identity family is the identity functor. -/
+abbrev identityFrame (C : CAT Γ) := (RelativeEvaluation.identity P C).identification
+
+/-- The left unitor for evaluated functors. -/
+def leftUnitor (f : MAP P (Map A B)) :
+    (value (identityFamily B) ◦ value f) =₁ value f :=
+  comp_unitL (value f) ∙ (identityFrame B ▷ value f)
+
+/-- The right unitor for evaluated functors. -/
+def rightUnitor (f : MAP P (Map A B)) :
+    (value f ◦ value (identityFamily A)) =₁ value f :=
+  comp_unitR (value f) ∙ (value f ◁ identityFrame A)
+
+/-- The evaluation of `leftUnit` is the left unitor for functors. -/
+def leftUnitorSquare (pAn : isAn P) (f : MAP P (Map A B)) :
+    SquareCell₂ (image (leftUnit pAn f)) (leftUnitor f)
+      (binary (identityFamily B) f) (id₂ (value f)) :=
+  (comp₂_assoc (comp_unitL (value f)) (identityFrame B ▷ value f) (binary (identityFamily B) f)) ⁻¹ ∙
+    (leftUnitEvaluation pAn f ∙ Single.comp₂_unitL (image (leftUnit pAn f)))
+
+/-- The evaluation of `rightUnit` is the right unitor for functors. -/
+def rightUnitorSquare (pAn : isAn P) (g : MAP P (Map B C)) :
+    SquareCell₂ (image (rightUnit pAn g)) (rightUnitor g)
+      (binary g (identityFamily B)) (id₂ (value g)) :=
+  (comp₂_assoc (comp_unitR (value g)) (value g ◁ identityFrame B) (binary g (identityFamily B))) ⁻¹ ∙
+    (rightUnitEvaluation pAn g ∙ Single.comp₂_unitL (image (rightUnit pAn g)))
+
+/-- The triangle `(g ∘ id) ∘ f = g ∘ (id ∘ f) = g ∘ f` and its direct edge. -/
+def triangleDiagram (pAn : isAn P) (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    TriangleDiagram (X := One) (compose (compose g (identityFamily B)) f)
+      (compose g (compose (identityFamily B) f)) (compose g f) :=
+  ⟨composeAction (rightUnit pAn g) (id₂ f), associativity pAn g (identityFamily B) f,
+    composeAction (id₂ g) (leftUnit pAn f)⟩
+
+namespace Triangle
+variable (pAn : isAn P) (g : MAP P (Map B C)) (f : MAP P (Map A B))
+
+/-- The evaluation of the direct edge, `(g ∘ id) ∘ f = g ∘ f`. -/
+def directSquare :
+    SquareCell₂ (image (composeAction (rightUnit pAn g) (id₂ f))) (rightUnitor g ▷ value f)
+      (left g (identityFamily B) f) (binary g f) :=
+  replace_sides₂ (id₂ _)
+    (Single.comp₂_unitL (binary g f) ∙ comp₂_cong (preWhisker_id₂ (value g) (value f)) (id₂ _))
+    (outer (rightUnit pAn g) f (rightUnitorSquare pAn g))
+
+/-- The evaluation of the second edge, `g ∘ (id ∘ f) = g ∘ f`. -/
+def secondSquare :
+    SquareCell₂ (image (composeAction (id₂ g) (leftUnit pAn f))) (value g ◁ leftUnitor f)
+      (right g (identityFamily B) f) (binary g f) :=
+  replace_sides₂ (id₂ _)
+    (Single.comp₂_unitL (binary g f) ∙ comp₂_cong (postWhisker_id₂ (value g) (value f)) (id₂ _))
+    (inner g (leftUnit pAn f) (leftUnitorSquare pAn f))
+end Triangle
+
+/-- The triangle identity: evaluate the triangle, apply the triangle identity
+for composition of functors, and reflect the resulting equation. -/
+def triangle (pAn : isAn P) (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    TriangleCommutes (triangleDiagram pAn g f) := by
+  let direct := composeAction (rightUnit pAn g) (id₂ f)
+  let first := associativity pAn g (identityFamily B) f
+  let second := composeAction (id₂ g) (leftUnit pAn f)
+  have ambient : (rightUnitor g ▷ value f) =₂
+      ((value g ◁ leftUnitor f) ∙ comp_assoc (value f) (value (identityFamily B)) (value g)) :=
+    triangle_with_identity (value g) (value f) (value (identityFamily B)) (identityFrame B) ∙
+      preWhisker_comp₂ (comp_unitR (value g)) (value g ◁ identityFrame B) (value f)
+  have twoEdges := adjoin_square₂ (associator pAn g (identityFamily B) f) (Triangle.secondSquare pAn g f)
+  have evaluatedTriangle : image direct =₂ (image second ∙ image first) :=
+    cancel_left (binary g f) (twoEdges ⁻¹ ∙
+      (comp₂_cong ambient (id₂ (left g (identityFamily B) f)) ∙ Triangle.directSquare pAn g f))
+  exact reflect pAn direct (second ∙ first) ((actionComposition second first) ⁻¹ ∙ evaluatedTriangle)
+/-- The pentagon of associativity identifications for `k ∘ h ∘ g ∘ f`. -/
+def pentagonDiagram (pAn : isAn P) (k : MAP P (Map D E)) (h : MAP P (Map C D))
+    (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    PentagonDiagram (X := One) (compose (compose (compose k h) g) f)
+      (compose (compose k h) (compose g f)) (compose k (compose h (compose g f)))
+      (compose (compose k (compose h g)) f) (compose k (compose (compose h g) f)) :=
+  ⟨associativity pAn (compose k h) g f, associativity pAn k h (compose g f),
+    composeAction (associativity pAn k h g) (id₂ f), associativity pAn k (compose h g) f,
+    composeAction (id₂ k) (associativity pAn h g f)⟩
+
+namespace Pentagon
+variable (k : MAP P (Map D E)) (h : MAP P (Map C D)) (g : MAP P (Map B C)) (f : MAP P (Map A B))
+
+/-- One evaluation frame for each of the five parenthesizations. -/
+def sourceFrame := ((binary k h ▷ value g) ▷ value f) ∙ left (compose k h) g f
+def splitFrame := (binary k h ▷ (value g ◦ value f)) ∙ right (compose k h) g f
+def targetFrame := (value k ◁ (value h ◁ binary g f)) ∙ right k h (compose g f)
+def upperFrame := ((value k ◁ binary h g) ▷ value f) ∙ left k (compose h g) f
+def lowerFrame := (value k ◁ (binary h g ▷ value f)) ∙ right k (compose h g) f
+
+variable (pAn : isAn P)
+
+def shortFirst :
+    SquareCell₂ (image (associativity pAn (compose k h) g f))
+      (comp_assoc (value f) (value g) (value k ◦ value h))
+      (sourceFrame k h g f) (splitFrame k h g f) :=
+  paste_square₂ (associator pAn (compose k h) g f)
+    ((Single.preWhisker_comp (binary k h) (value g) (value f)) ⁻¹)
+
+def longMiddle :
+    SquareCell₂ (image (associativity pAn k (compose h g) f))
+      (comp_assoc (value f) (value h ◦ value g) (value k))
+      (upperFrame k h g f) (lowerFrame k h g f) :=
+  paste_square₂ (associator pAn k (compose h g) f)
+    ((Single.whisker_assoc (binary h g) (value f) (value k)) ⁻¹)
+
+/-- Interchange identifies the two evaluations of the split vertex. -/
+def splitFrameComparison : splitFrame k h g f =₂
+    (((value k ◦ value h) ◁ binary g f) ∙ left k h (compose g f)) :=
+  comp₂_assoc ((value k ◦ value h) ◁ binary g f)
+      (binary k h ▷ value (compose g f)) (binary (compose k h) (compose g f)) ∙
+    (comp₂_cong (interchange (binary k h) (binary g f)) (id₂ _) ∙
+      (comp₂_assoc (binary k h ▷ (value g ◦ value f))
+        (value (compose k h) ◁ binary g f) (binary (compose k h) (compose g f))) ⁻¹)
+
+def shortSecond :
+    SquareCell₂ (image (associativity pAn k h (compose g f)))
+      (comp_assoc (value g ◦ value f) (value h) (value k))
+      (splitFrame k h g f) (targetFrame k h g f) :=
+  replace_sides₂ ((splitFrameComparison k h g f) ⁻¹) (id₂ _)
+    (paste_square₂ (associator pAn k h (compose g f))
+      ((Single.postWhisker_comp (binary g f) (value h) (value k)) ⁻¹))
+
+def longFirst :
+    SquareCell₂ (image (composeAction (associativity pAn k h g) (id₂ f)))
+      (comp_assoc (value g) (value h) (value k) ▷ value f)
+      (sourceFrame k h g f) (upperFrame k h g f) :=
+  replace_sides₂
+    (prewhiskered_composite (value f) (binary k h ▷ value g) (binary (compose k h) g)
+      (binary (compose (compose k h) g) f))
+    (prewhiskered_composite (value f) (value k ◁ binary h g) (binary k (compose h g))
+      (binary (compose k (compose h g)) f))
+    (outer (associativity pAn k h g) f (associator pAn k h g))
+
+def longLast :
+    SquareCell₂ (image (composeAction (id₂ k) (associativity pAn h g f)))
+      (value k ◁ comp_assoc (value f) (value g) (value h))
+      (lowerFrame k h g f) (targetFrame k h g f) :=
+  replace_sides₂
+    (postwhiskered_composite (value k) (binary h g ▷ value f) (binary (compose h g) f)
+      (binary k (compose (compose h g) f)))
+    (postwhiskered_composite (value k) (value h ◁ binary g f) (binary h (compose g f))
+      (binary k (compose h (compose g f))))
+    (inner k (associativity pAn h g f) (associator pAn h g f))
+end Pentagon
+
+/-- The pentagon identity: the evaluations of the five edges paste to the pentagon
+identity for composition of functors, and reflecting gives the claim. -/
+def pentagon (pAn : isAn P) (k : MAP P (Map D E)) (h : MAP P (Map C D))
+    (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    PentagonCommutes (pentagonDiagram pAn k h g f) := by
+  let shortFirst := associativity pAn (compose k h) g f
+  let shortSecond := associativity pAn k h (compose g f)
+  let longFirst := composeAction (associativity pAn k h g) (id₂ f)
+  let longMiddle := associativity pAn k (compose h g) f
+  let longLast := composeAction (id₂ k) (associativity pAn h g f)
+  have shortRoute := adjoin_square₂ (Pentagon.shortFirst k h g f pAn) (Pentagon.shortSecond k h g f pAn)
+  have longRoute := adjoin_square₂ (Pentagon.longFirst k h g f pAn)
+    (adjoin_square₂ (Pentagon.longMiddle k h g f pAn) (Pentagon.longLast k h g f pAn))
+  have evaluatedPentagon : (image shortSecond ∙ image shortFirst) =₂
+      ((image longLast ∙ image longMiddle) ∙ image longFirst) :=
+    cancel_left (Pentagon.targetFrame k h g f) (longRoute ⁻¹ ∙
+      (comp₂_cong (Whiskered.pentagon (value f) (value g) (value h) (value k))
+        (id₂ (Pentagon.sourceFrame k h g f)) ∙ shortRoute))
+  have longImage := comp₂_cong (actionComposition longLast longMiddle) (id₂ (image longFirst)) ∙
+    actionComposition (longLast ∙ longMiddle) longFirst
+  exact reflect pAn (shortSecond ∙ shortFirst) ((longLast ∙ longMiddle) ∙ longFirst)
+    (longImage ⁻¹ ∙ (evaluatedPentagon ∙ actionComposition shortSecond shortFirst))
+end SCT.MappingAnima.CompositionCoherence

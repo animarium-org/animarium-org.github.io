@@ -1,0 +1,94 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.OverBase
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EmbeddingLifts.EmbeddingIdentifications
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.EndpointTransport
+
+/-! # Composites, equivalences and sections of embeddings
+
+Composites of embeddings and equivalences are embeddings, and an embedding with
+a section is an equivalence. Factorizations through an embedding are unique, so
+two embeddings that factor through each other are equivalent over their common
+target.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Embedding
+open SCT SCT.Operations SCT.Terminal SCT.Cone SCT.Pullback SCT.Pullback.Squares
+open SCT.Equivalence SCT.Pullback.Constructions SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.EndpointTransport SCT.Ident.FunctorCoherence
+open SCT.Over SCT.Over.Factorization SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C T : CAT Γ} {f : MAP A B} {g : MAP B C} {a b : MAP T A}
+
+/-- Lift through the outer embedding and then the inner embedding. -/
+def compositeLift (inner : IsEmbedding f) (outer : IsEmbedding g)
+    (given : ((g ◦ f) ◦ a) =₁ ((g ◦ f) ◦ b)) : IdentificationLift (g ◦ f) given := by
+  let sourceFrame := comp_assoc a f g
+  let targetFrame := comp_assoc b f g
+  let outside := liftIdentification outer (changeEndpoints sourceFrame targetFrame given)
+  let inside := liftIdentification inner outside.identification
+  refine ⟨inside.identification, ?_⟩
+  apply changeEndpoints_reflect sourceFrame targetFrame
+  calc
+    _ =₂ g ◁ (f ◁ inside.identification) := by
+      exact square_to_changeEndpoints _ _ _ _ (Single.postWhisker_comp _ f g)
+    _ =₂ g ◁ outside.identification := by exact postWhisker g ◁ inside.image_law
+    _ =₂ _ := by exact outside.image_law
+
+/-- Composites of embeddings are embeddings. -/
+def composition (f : MAP A B) (g : MAP B C) (inner : IsEmbedding f) (outer : IsEmbedding g) :
+    IsEmbedding (g ◦ f) :=
+  ofSelfPullbackLift (g ◦ f) (compositeLift inner outer (pullback_cone (g ◦ f) (g ◦ f)).match)
+
+/-- Equivalences are embeddings. -/
+def ofEquivalence (f : MAP A B) (given : IsEquiv f) : IsEmbedding f :=
+  ofFirstProjection f (pullback₁_isEquiv f f given)
+
+/-- An embedding `f` with a section `s` is an equivalence. The section law is one
+inverse law. For the other, `s ∘ f` and `id` agree after composing with `f`, since
+`f ∘ s ∘ f = f`; because `f` is an embedding, this identification lifts to
+`s ∘ f = id`. -/
+def withSection (embedding : IsEmbedding f) (splitting : Section f) : IsEquiv f := by
+  let s := splitting.section
+  have sameAfterF : (f ◦ (s ◦ f)) =₁ (f ◦ id₁ A) := by
+    calc
+      _ =₁ ((f ◦ s) ◦ f) := by exact (comp_assoc f s f) ⁻¹
+      _ =₁ (id₁ B ◦ f) := by exact (splitting.section_law ⁻¹) ▷ f
+      _ =₁ f := by exact comp_unitL f
+      _ =₁ _ := by exact (comp_unitR f) ⁻¹
+  let sAfterFIsIdentity := (liftIdentification embedding sameAfterF).identification
+  exact ⟨s, sAfterFIsIdentity ⁻¹, splitting.section_law⟩
+
+/-- Factorizations through an embedding are identified over their target. -/
+def factorizationComparison {h : MAP T B} (embedding : IsEmbedding f)
+    (first second : Factorization f h) : IdentificationOver (A := One) first second := by
+  let recovered := liftIdentification embedding ((triangle second) ⁻¹ ∙ triangle first)
+  refine ⟨recovered.identification, compatible_to_over ?_⟩
+  exact comp_inv_left (triangle second) (triangle first) ∙
+    comp₂_cong (id₂ (triangle second)) recovered.image_law
+end SCT.Embedding
+
+namespace SCT.Embedding.Comparisons
+open SCT SCT.Operations SCT.Terminal SCT.Over SCT.Over.Factorization
+open SCT.Over.Identifications.OverBase SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C : CAT Γ} {f : MAP A C} {g : MAP B C}
+variable (ef : IsEmbedding f) (eg : IsEmbedding g)
+variable (forward : Factorization g f) (backward : Factorization f g)
+
+/-- Factoring forward and back is the identity over `C`. -/
+def leftTriangle : IdentificationOver (A := One) (comp_over backward forward)
+    (id_over (CategoryOverBase.category_over A f)) :=
+  factorizationComparison ef (comp_over backward forward) (id_over _)
+
+/-- Factoring back and forward is the identity over `C`. -/
+def rightTriangle : IdentificationOver (A := One) (comp_over forward backward)
+    (id_over (CategoryOverBase.category_over B g)) :=
+  factorizationComparison eg (comp_over forward backward) (id_over _)
+
+/-- Embeddings that factor through each other are equivalent. -/
+def equivalence : IsEquiv (factor forward) where
+  inverse := factor backward
+  left_inverse_law := ((leftTriangle ef forward backward).identification) ⁻¹
+  right_inverse_law := ((rightTriangle eg forward backward).identification) ⁻¹
+end SCT.Embedding.Comparisons

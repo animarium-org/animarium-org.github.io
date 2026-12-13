@@ -1,0 +1,80 @@
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS03_AbsoluteSlices.TerminalBaseNaturality.TerminalBaseBoundaries
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS03_AbsoluteSlices.TerminalBaseArrows
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.ArgumentExchangeEvaluation.ArrowFamilyExchange
+
+/-! Normalize the diagram and arrow vertices of the relative slice cospan
+over the terminal base. Endpoint naturality uses the same diagram comparison.
+
+Manuscript: Section 3.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeDiagramSlice.TerminalBaseNormalization
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Morphism SCT.Morphism.Walking SCT.Equivalence SCT.Ident.Coherence
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} (Y C : CategoryOverBase (One : CAT Γ)) (H : Presentations Y C)
+
+/-- A relative presentation of diagrams of ordinary arrows. -/
+def arrowDiagrams : RelativeFunctor.Presentation Y (TerminalBaseArrows.ordinary C) :=
+  RelativeFunctor.ofExponentiable Y (TerminalBaseArrows.ordinary C)
+    (DependentProduct.TerminalMap.exponentiable Y.map)
+
+def diagrams : MAP H.diagrams.product.category (Fun Y.category C.category) :=
+  TerminalBaseDiagrams.comparison Y C H.diagrams
+
+def diagramsIsEquiv : IsEquiv (diagrams Y C H) :=
+  TerminalBaseDiagrams.isEquiv Y C H.diagrams
+
+/-- First apply the dependent product to the full vertical-arrow comparison. -/
+def arrowTransport : FunctorOverBase H.arrows.product (arrowDiagrams Y C).product :=
+  DependentProduct.map H.arrows (arrowDiagrams Y C) (TerminalBaseArrows.comparison Y C)
+
+def arrowTransportIsEquiv : IsEquiv (arrowTransport Y C H).functor :=
+  (DependentProduct.mapEquivalence H.arrows (arrowDiagrams Y C)
+    ⟨TerminalBaseArrows.comparison Y C, TerminalBaseArrows.isEquiv Y C⟩).isEquiv
+
+/-- A vertical-arrow diagram becomes an ordinary arrow between diagrams. -/
+def arrows : MAP H.arrows.product.category (Ar (Fun Y.category C.category)) :=
+  PointEvaluation.ArrowFamilyExchange.comparison Y.category C.category ◦
+    (TerminalBaseDiagrams.comparison Y (TerminalBaseArrows.ordinary C) (arrowDiagrams Y C) ◦
+      (arrowTransport Y C H).functor)
+
+def arrowsIsEquiv : IsEquiv (arrows Y C H) :=
+  equiv_compose _ _
+    (equiv_compose _ _ (arrowTransportIsEquiv Y C H)
+      (TerminalBaseDiagrams.isEquiv Y (TerminalBaseArrows.ordinary C) (arrowDiagrams Y C)))
+    (PointEvaluation.ArrowFamilyExchange.isEquiv Y.category C.category)
+
+/-- Both endpoint images retain the actual dependent-product comparison. -/
+def endpointImage (point : MAP (One : CAT Γ) «[1]») :
+    (evAt (C := Fun Y.category C.category) point ◦ arrows Y C H) =₁
+      (diagrams Y C H ◦ (endpoint Y C H point).functor) := by
+  let P := arrowDiagrams Y C
+  let ordinary := TerminalBaseArrows.ordinary C
+  let normalize := TerminalBaseDiagrams.comparison Y ordinary P
+  let transport := arrowTransport Y C H
+  let post := TerminalBaseDiagrams.postcompose Y ordinary C P H.diagrams
+    (TerminalBaseArrows.ordinaryEndpoint C point)
+  calc
+    _ =₁ (evAt point ◦ PointEvaluation.ArrowFamilyExchange.comparison Y.category C.category) ◦
+        (normalize ◦ transport.functor) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ funPost (C := Y.category) (evAt (C := C.category) point) ◦
+        (normalize ◦ transport.functor) := by
+      exact PointEvaluation.ArrowFamilyExchange.endpoint Y.category C.category point ▷ _
+    _ =₁ (funPost (C := Y.category) (evAt (C := C.category) point) ◦ normalize) ◦ transport.functor := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (diagrams Y C H ◦ post.functor) ◦ transport.functor := by
+      exact (TerminalBaseDiagrams.postcomposeNaturality Y ordinary C P H.diagrams
+        (TerminalBaseArrows.ordinaryEndpoint C point)) ⁻¹ ▷ _
+    _ =₁ diagrams Y C H ◦ (post.functor ◦ transport.functor) := by exact comp_assoc _ _ _
+    _ =₁ diagrams Y C H ◦ (DependentProduct.map H.arrows H.diagrams
+        (comp_over (TerminalBaseArrows.endpoint Y C point) (TerminalBaseArrows.comparison Y C))).functor := by
+      exact diagrams Y C H ◁ (DependentProduct.mapComposition H.arrows P H.diagrams
+        (TerminalBaseArrows.comparison Y C) (TerminalBaseArrows.endpoint Y C point)).identification
+    _ =₁ _ := by
+      exact diagrams Y C H ◁ (DependentProduct.mapComparison H.arrows H.diagrams
+        (TerminalBaseArrows.endpointImage Y C point)).identification
+
+end SCT.RelativeDiagramSlice.TerminalBaseNormalization
+

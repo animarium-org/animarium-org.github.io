@@ -1,0 +1,119 @@
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS05_AssembledSlices.RelativeDirectedEvaluation
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS06_Associativity.CollapsedSquarePullbacks
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS03_SquareCorners.CornerCompatibility.SquareUncurryingCorners
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS02_SquareCoordinates.SquareTransposeCorners
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+
+/-! Global triangle presentations of vertical arrows of the arrow category.
+Both changes of square coordinates transport complete cones, so the identity
+side remains part of the comparison. No category is used as an ambient context.
+
+Manuscript: Section 4.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.VerticalArrowTriangles
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Product.Constructions SCT.PointEvaluation SCT.Ident.Coherence
+open SCT.Triangle SCT.Triangle.Walking SCT.Square.Gluing
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C P : CAT Γ} (a : MAP One («[1]» (Γ := Γ)))
+local notation "F" => funPre (D := C) (insert (P := «[1]») a)
+local notation "H" => funPre (D := C) (SCT.Square.Coordinates.coinsert a)
+local notation "N" => funPost (C := «[1]») (evAt (C := C) a)
+local notation "G" => identityArrow (C := C)
+local notation "J" => funPre (D := C) (swap (C := «[1]») (D := «[1]»))
+local notation "U" => SCT.Square.Uncurrying.comparison C
+local notation "gamma" => (comp_unitR G) ⁻¹ ∙ comp_unitL G
+
+def transposeFrame : (id₁ (Ar C) ◦ F) =₁ (H ◦ J) :=
+  (cone_inverse (SCT.Square.TransposeCorners.comparison (C := C) a zero)).left ∙ comp_unitL F
+
+def horizontal (t : Cone F G P) : Cone H G P :=
+  Projected.read F G H G J (id₁ C) (id₁ _) (transposeFrame a) gamma t
+
+def horizontalUniversal (t : Cone F G P) (given : IsPullback t) :
+    IsPullback (horizontal a t) :=
+  EquivalentCospans.preserves F G H G J (id₁ C) (id₁ _) (transposeFrame a) gamma
+    (funPre_isEquiv swap (swap_isEquiv «[1]» «[1]»)) (id_isEquiv C) (id_isEquiv _) t given
+
+def uncurryingFrame : (id₁ (Ar C) ◦ N) =₁ (H ◦ U) :=
+  (SCT.Square.UncurryingCorners.global (C := C) a zero).left ∙ comp_unitL N
+
+def native (t : Cone H G P) : Cone N G P :=
+  EquivalentCospans.lift N G H G U (id₁ C) (id₁ _) (uncurryingFrame a) gamma
+    (SCT.Square.Uncurrying.comparisonIsEquiv C) (id_isEquiv C) (id_isEquiv _) t
+
+def nativeImage (t : Cone H G P) :
+    Projected.read N G H G U (id₁ C) (id₁ _) (uncurryingFrame a) gamma (native a t) ≅ᶜ t :=
+  EquivalentCospans.image N G H G U (id₁ C) (id₁ _) (uncurryingFrame a) gamma
+    (SCT.Square.Uncurrying.comparisonIsEquiv C) (id_isEquiv C) (id_isEquiv _) t
+
+def nativeUniversal (t : Cone H G P) (given : IsPullback t) : IsPullback (native a t) :=
+  EquivalentCospans.detects N G H G U (id₁ C) (id₁ _) (uncurryingFrame a) gamma
+    (SCT.Square.Uncurrying.comparisonIsEquiv C) (id_isEquiv C) (id_isEquiv _) _
+    (isPullback_cone_identification (cone_inverse (nativeImage a t)) given)
+
+def baseImage (t : Cone F G P) : (native a (horizontal a t)).right =₁ t.right := by
+  calc
+    _ =₁ id₁ C ◦ (native a (horizontal a t)).right := by exact (comp_unitL _) ⁻¹
+    _ =₁ id₁ C ◦ t.right := by exact (nativeImage a (horizontal a t)).right
+    _ =₁ _ := by exact comp_unitL _
+
+variable (geometry : SquareCondition («[2]» (Γ := Γ)))
+
+def source : Cone (funPost (C := «[1]») (ev₀ (C := C))) G (Triangles C) :=
+  native zero (horizontal zero (CollapsedSquares.Source.cone geometry))
+
+def target : Cone (funPost (C := «[1]») (ev₁ (C := C))) G (Triangles C) :=
+  native one (horizontal one (CollapsedSquares.Target.cone geometry))
+
+def sourceUniversal (squares : SquareCondition C) (segal : IsEquiv (short_edges C)) :
+    IsPullback (source (C := C) geometry) :=
+  nativeUniversal zero _ (horizontalUniversal zero _ (CollapsedSquares.Source.universal geometry squares segal))
+
+def targetUniversal (squares : SquareCondition C) (segal : IsEquiv (short_edges C)) :
+    IsPullback (target (C := C) geometry) :=
+  nativeUniversal one _ (horizontalUniversal one _ (CollapsedSquares.Target.universal geometry squares segal))
+
+def sourceComparison : MAP (Triangles C) (RelativeDirectedEvaluation.verticalArrows (ev₀ (C := C))).category :=
+  pullback_factor (source geometry)
+
+def targetComparison : MAP (Triangles C) (RelativeDirectedEvaluation.verticalArrows (ev₁ (C := C))).category :=
+  pullback_factor (target geometry)
+
+def sourceImage : cone_restrict (sourceComparison (C := C) geometry)
+    (pullback_cone (funPost ev₀) G) ≅ᶜ source geometry := pullback_factor_β _
+
+def targetImage : cone_restrict (targetComparison (C := C) geometry)
+    (pullback_cone (funPost ev₁) G) ≅ᶜ target geometry := pullback_factor_β _
+
+def sourceIsEquiv (squares : SquareCondition C) (segal : IsEquiv (short_edges C)) :
+    IsEquiv (sourceComparison (C := C) geometry) := sourceUniversal geometry squares segal
+
+def targetIsEquiv (squares : SquareCondition C) (segal : IsEquiv (short_edges C)) :
+    IsEquiv (targetComparison (C := C) geometry) := targetUniversal geometry squares segal
+
+def sourceOver : SCT.Over.FunctorOverBase
+    ⟨Triangles C, evAt vertex₀⟩ (RelativeDirectedEvaluation.verticalArrows (ev₀ (C := C))) :=
+  ⟨sourceComparison geometry,
+    baseImage zero (CollapsedSquares.Source.cone geometry) ∙ (sourceImage geometry).right⟩
+
+def targetOver : SCT.Over.FunctorOverBase
+    ⟨Triangles C, evAt vertex₂⟩ (RelativeDirectedEvaluation.verticalArrows (ev₁ (C := C))) :=
+  ⟨targetComparison geometry,
+    baseImage one (CollapsedSquares.Target.cone geometry) ∙ (targetImage geometry).right⟩
+
+def sourceEquivalence (squares : SquareCondition C) (segal : IsEquiv (short_edges C)) :
+    SCT.Over.EquivalenceOver ⟨Triangles C, evAt vertex₀⟩
+      (RelativeDirectedEvaluation.verticalArrows (ev₀ (C := C))) :=
+  ⟨sourceOver geometry, sourceIsEquiv geometry squares segal⟩
+
+def targetEquivalence (squares : SquareCondition C) (segal : IsEquiv (short_edges C)) :
+    SCT.Over.EquivalenceOver ⟨Triangles C, evAt vertex₂⟩
+      (RelativeDirectedEvaluation.verticalArrows (ev₁ (C := C))) :=
+  ⟨targetOver geometry, targetIsEquiv geometry squares segal⟩
+
+end SCT.Fibration.VerticalArrowTriangles
+

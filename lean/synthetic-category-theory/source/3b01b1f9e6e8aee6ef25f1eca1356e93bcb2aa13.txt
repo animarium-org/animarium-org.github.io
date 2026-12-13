@@ -1,0 +1,164 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.DiagonalPullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.ConePasting
+
+/-! # Fibers over the right leg of a cone
+
+For a cone `c` over `(F, G)`, a functor `x : X → B` and a cone `s` over
+`(c.right, x)`, pasting gives a cone `fiber` over `(F, G x)`; its matching
+combines those of `s` and `c`. When `π` is a retraction of `G` and
+`β : π F = f p`, the fiber has a coordinate cone over `(f, x)`, which is the
+reading of the fiber through the map of cospans given by `π`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Projected.Fibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Ident.Triangle SCT.Ident.Triangle.Coherence
+open SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B Z D Q X P : CAT Γ}
+  {F : MAP A Z} {G : MAP B Z} (c : Cone F G Q) (x : MAP X B)
+  (s : Cone c.right x P)
+
+/-- The fiber of `c` over `x`: paste `c` with `s`. -/
+def fiber : Cone F (G ◦ x) P :=
+  cone_swap (SCT.Cone.Pasting.flatten x G (cone_swap c) (cone_swap s))
+
+/-- The fiber with its right leg composed with `G`, a cone over `(F, G)`. -/
+def expanded : Cone F G P :=
+  cone_swap (Composite.cone x G (SCT.Cone.Pasting.flatten x G (cone_swap c) (cone_swap s)))
+
+/-- Its matching is `G` applied to the matching of `s`, then that of `c`. -/
+def expandedMatching : (expanded c x s).match =₂
+    ((G ◁ s.match) ∙ (cone_restrict s.left c).match) := by
+  calc
+    _ =₂ ((cone_restrict s.left (cone_swap c)).match ∙ (G ◁ s.match ⁻¹)) ⁻¹ := by
+      exact inv₂ ◁ SCT.Cone.Pasting.compositeMatching x G (cone_swap c) (cone_swap s)
+    _ =₂ (G ◁ s.match ⁻¹) ⁻¹ ∙ (cone_restrict s.left (cone_swap c)).match ⁻¹ := by
+      exact inverse_composite _ _
+    _ =₂ _ := by
+      exact comp₂_cong
+        (inverse_inverse _ ∙ (inv₂ ◁ postWhisker_inverse G s.match))
+        ((swappedRestrictionInverse c s.left) ⁻¹)
+
+variable (π : MAP Z B) (p : MAP A D) (f : MAP D B)
+  (beta : (π ◦ F) =₁ (f ◦ p)) (gamma : (π ◦ G) =₁ id₁ B)
+local notation "edge" => Diagonal.Coordinate.edge F G π p f beta gamma
+local notation "N" => Diagonal.Coordinate.rightNormal G π gamma
+local notation "L" => Diagonal.Coordinate.leftNormal F π p f beta
+
+/-- The coordinate cone of the fiber, over `(f, x)`. -/
+def coordinate : Cone f x P where
+  left := p ◦ (fiber c x s).left
+  right := s.right
+  «match» := edge (expanded c x s)
+
+/-- Its matching is the matching of `s` followed by the coordinate of `c`. -/
+def coordinateMatching : (coordinate c x s π p f beta gamma).match =₂
+    (s.match ∙ edge (cone_restrict s.left c)) := by
+  calc
+    _ =₂ N (x ◦ s.right) ∙
+        (((π ◁ (G ◁ s.match)) ∙ (π ◁ (cone_restrict s.left c).match)) ∙ (L (c.left ◦ s.left)) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong
+        (postWhisker_comp₂ π _ _ ∙ (postWhisker π ◁ expandedMatching c x s)) (id₂ _))
+    _ =₂ (N (x ◦ s.right) ∙ (π ◁ (G ◁ s.match))) ∙
+        ((π ◁ (cone_restrict s.left c).match) ∙ (L (c.left ◦ s.left)) ⁻¹) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (s.match ∙ N (c.right ◦ s.left)) ∙
+        ((π ◁ (cone_restrict s.left c).match) ∙ (L (c.left ◦ s.left)) ⁻¹) := by
+      exact comp₂_cong (Diagonal.Coordinate.rightNatural G π gamma s.match) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+/-- The cone `s` with its left functor changed along the coordinate of `c`. -/
+def vertex : Cone (f ◦ (p ◦ c.left)) x P :=
+  cone_change_left ((edge c) ⁻¹) s
+
+/-- The matching of `vertex`. -/
+def vertexMatching : (vertex c x s π p f beta gamma).match =₂
+    (s.match ∙ (edge c ▷ s.left)) := by
+  calc
+    _ =₂ s.match ∙ ((edge c) ⁻¹ ▷ s.left) ⁻¹ := by
+      exact cone_change_left_matching _ _
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (inverse_inverse _ ∙ (inv₂ ◁ preWhisker_inverse (edge c) s.left))
+
+/-- The coordinate cone is `vertex` with left leg composed with `p c.left`. -/
+def coordinateImage : coordinate c x s π p f beta gamma ≅ᶜ
+    Composite.cone (p ◦ c.left) f (vertex c x s π p f beta gamma) where
+  left := (comp_assoc s.left c.left p) ⁻¹
+  right := id₂ s.right
+  compatible := by
+    let a := (comp_assoc s.left (p ◦ c.left) f) ⁻¹
+    let b := f ◁ (comp_assoc s.left c.left p) ⁻¹
+    apply (fun calculation =>
+      (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ x s.right) (id₂ _)) ⁻¹ ∙ calculation)
+    calc
+      _ =₂ (s.match ∙ (edge c ▷ s.left)) ∙ (a ∙ b) := by
+        exact comp₂_assoc _ _ _ ∙ comp₂_cong (comp₂_cong (vertexMatching c x s π p f beta gamma) (id₂ _)) (id₂ _)
+      _ =₂ s.match ∙ ((edge c ▷ s.left) ∙ (a ∙ b)) := by exact comp₂_assoc _ _ _
+      _ =₂ s.match ∙ edge (cone_restrict s.left c) := by
+        exact comp₂_cong (id₂ _) ((Diagonal.Coordinate.restrict F G π p f beta gamma s.left c) ⁻¹)
+      _ =₂ (coordinate c x s π p f beta gamma).match := by
+        exact (coordinateMatching c x s π p f beta gamma) ⁻¹
+
+/-- The square `π (G x) = x id` given by the retraction `π`. -/
+def pointFrame : (π ◦ (G ◦ x)) =₁ (x ◦ id₁ X) :=
+  (comp_unitR x) ⁻¹ ∙ N x
+
+def pointRight : ((x ◁ comp_unitL s.right) ∙
+    rightNormal (G ◦ x) x (id₁ X) π (pointFrame x π gamma) s.right) =₂
+    (N (x ◦ s.right) ∙ (π ◁ comp_assoc s.right x G)) := by
+  let v := s.right
+  let a := (comp_assoc v (G ◦ x) π) ⁻¹
+  let u := comp_unitR x ▷ v
+  have restricted : ((N x ▷ v) ∙ a) =₂
+      (N (x ◦ v) ∙ (π ◁ comp_assoc v x G)) := by
+    calc
+      _ =₂ (((N x ▷ v) ∙ a) ∙ (π ◁ comp_assoc v x G) ⁻¹) ∙
+          (π ◁ comp_assoc v x G) := by exact (inv_comp_right _ _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong (identity_normalization_pre π G gamma x v) (id₂ _)
+  calc
+    _ =₂ u ∙ (((pointFrame x π gamma) ▷ v) ∙ a) := by
+      exact comp₂_cong ((Whiskered.triangle v x) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ u ∙ ((u ⁻¹ ∙ (N x ▷ v)) ∙ a) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong
+        (comp₂_cong (preWhisker_inverse _ _) (id₂ _) ∙ preWhisker_comp₂ _ _ _) (id₂ _))
+    _ =₂ u ∙ (u ⁻¹ ∙ ((N x ▷ v) ∙ a)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (N x ▷ v) ∙ a := by exact comp_inv_left _ _
+    _ =₂ _ := by exact restricted
+
+/-- The matching of `expanded` in terms of that of `fiber`. -/
+def expandedFiberMatching : (expanded c x s).match =₂
+    (comp_assoc s.right x G ∙ (fiber c x s).match) := by
+  calc
+    _ =₂ ((comp_assoc s.right x G) ⁻¹) ⁻¹ ∙ (fiber c x s).match := by
+      exact inverse_composite _ _
+    _ =₂ _ := by exact comp₂_cong (inverse_inverse _) (id₂ _)
+
+/-- Reading the fiber is its coordinate cone. -/
+def projectedImage :
+    Projected.read F (G ◦ x) f x p (id₁ X) π beta (pointFrame x π gamma) (fiber c x s) ≅ᶜ
+      coordinate c x s π p f beta gamma where
+  left := id₂ _
+  right := comp_unitL s.right
+  compatible := by
+    let m := π ◁ (fiber c x s).match
+    let l := (L (c.left ◦ s.left)) ⁻¹
+    let a := π ◁ comp_assoc s.right x G
+    calc
+      _ =₂ (coordinate c x s π p f beta gamma).match := by
+        exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+      _ =₂ N (x ◦ s.right) ∙ ((a ∙ m) ∙ l) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong
+          (postWhisker_comp₂ π _ _ ∙ (postWhisker π ◁ expandedFiberMatching c x s)) (id₂ _))
+      _ =₂ (N (x ◦ s.right) ∙ a) ∙ (m ∙ l) := by
+        exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+      _ =₂ ((x ◁ comp_unitL s.right) ∙
+          rightNormal (G ◦ x) x (id₁ X) π (pointFrame x π gamma) s.right) ∙ (m ∙ l) := by
+        exact comp₂_cong ((pointRight c x s π gamma) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+
+end SCT.Cone.Projected.Fibers

@@ -1,0 +1,103 @@
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS04_HomAndTransport.RelativeSlices
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS03_HomOfPullbacks.EndpointPullbackLeftMap
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS03_HomOfPullbacks.EndpointPullbackVertices.EndpointPullbackLeftVertex
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS03_HomOfPullbacks.EndpointPullbackVertices.EndpointPullbackRightVertex
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionFunctoriality
+
+/-! The first native Hom square in manuscript 662. All four maps are the
+actual functor-induced endpoint maps, with the original relative-slice
+matching as endpoint adapters. The entire cube-derived matching is transported,
+not inferred from the maps. This is valid over any categorical parameter;
+its specialization to One is the original Hom category.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.UniversalArrows.RelativeSliceHom
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Fibration
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context}
+
+namespace NativeSquare
+variable {A B D K P : CAT Γ} {f : MAP A D} {g : MAP B D}
+  (s : Cone f g K) (given : IsPullback s) (x y : MAP P K)
+
+def leftMap := Functoriality.map f (s.left ◦ x) (s.left ◦ y)
+  (g ◦ (s.right ◦ x)) (g ◦ (s.right ◦ y))
+  (cone_restrict x s).match (cone_restrict y s).match
+
+def rightMap := CompositionFunctoriality.map g (s.right ◦ x) (s.right ◦ y)
+
+def leftProjection := CompositionFunctoriality.map s.left x y
+
+def rightProjection := CompositionFunctoriality.map s.right x y
+
+/-- Cospan normalization uses the full native target-cone comparisons. -/
+def intermediate : Cone (leftMap s x y) (rightMap s x y)
+    (EndpointFiber.category (f := x) (g := y)) :=
+  cone_change_right (Pullbacks.rightMapComparison s x y)
+    (cone_change_left (Pullbacks.leftMapComparison s given x y)
+      (Pullbacks.cone s given x y))
+
+def intermediateUniversal : IsPullback (intermediate s given x y) :=
+  RightArrowChange.isPullback (δ := Pullbacks.rightMapComparison s x y)
+    (e := isPullback_change_left (Pullbacks.leftMapComparison s given x y) _
+      (Pullbacks.isPullback s given x y))
+
+/-- The vertex legs are also changed to the literal native maps, retaining
+both projection comparisons and their common matching compatibility. -/
+def square : Cone (leftMap s x y) (rightMap s x y)
+    (EndpointFiber.category (f := x) (g := y)) :=
+  cone_change_legs (intermediate s given x y)
+    (leftProjection s x y) (rightProjection s x y)
+    (Pullbacks.leftVertexComparison s given x y)
+    (Pullbacks.rightVertexComparison s given x y)
+
+def image : intermediate s given x y ≅ᶜ square s given x y :=
+  cone_change_legs_β (intermediate s given x y)
+    (leftProjection s x y) (rightProjection s x y)
+    (Pullbacks.leftVertexComparison s given x y)
+    (Pullbacks.rightVertexComparison s given x y)
+
+def universal : IsPullback (square s given x y) :=
+  isPullback_cone_identification (image s given x y)
+    (intermediateUniversal s given x y)
+end NativeSquare
+
+variable {C D P : CAT Γ} (f : MAP C D) (d : MAP One D)
+
+namespace Slice
+variable (x y : MAP P (RelativeSlices.slice f d))
+
+/-- The base map is literally f on native Homs. The left cospan map is
+slice projection with the two adapters from the original relative slice. -/
+def square := NativeSquare.square (RelativeSlices.sliceCone f d)
+  (pullback_cone_isPullback _ _) x y
+
+def universal : IsPullback (square f d x y) :=
+  NativeSquare.universal (RelativeSlices.sliceCone f d)
+    (pullback_cone_isPullback _ _) x y
+
+/-- The actual forgetful map on native Homs is the right projection. -/
+def projection : (square f d x y).right =₁
+    CompositionFunctoriality.map (RelativeSlices.sliceProjection f d) x y := id₂ _
+end Slice
+
+namespace Coslice
+variable (x y : MAP P (RelativeSlices.coslice f d))
+
+def square := NativeSquare.square (RelativeSlices.cosliceCone f d)
+  (pullback_cone_isPullback _ _) x y
+
+def universal : IsPullback (square f d x y) :=
+  NativeSquare.universal (RelativeSlices.cosliceCone f d)
+    (pullback_cone_isPullback _ _) x y
+
+def projection : (square f d x y).right =₁
+    CompositionFunctoriality.map (RelativeSlices.cosliceProjection f d) x y := id₂ _
+end Coslice
+end SCT.UniversalArrows.RelativeSliceHom

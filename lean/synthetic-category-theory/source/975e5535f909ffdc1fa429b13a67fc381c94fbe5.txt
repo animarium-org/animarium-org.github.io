@@ -1,0 +1,74 @@
+import SCT.VolumeI.Chapter05_Contexts.S04_SectionsAndTotals.SS01_ContextualSections.ContextualSectionFunctoriality
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.SectionBaseChangeEndpoints
+
+/-! A relative naturality square for a term determines the full comparison
+of sections in prop:Substitution_And_Total_Categories. Relative terminality
+compares the two maps into the total category of the terminal family.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.Sections
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Contexts.Recovery SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : AN Γ}
+  {WA : Core Γ (extend Γ A)} {WB : Core Γ (extend Γ B)}
+  {G : Core (extend Γ A) (extend Γ B)}
+  (PA : Products.Data WA) (SA : Sums.Data WA) (UA : Sums.Universal WA PA SA)
+  (eA : Equiv (SA.total (One : CAT (extend Γ A))) A.category)
+  (PB : Products.Data WB) (PU : Products.Universal WB PB)
+  (SB : Sums.Data WB) (UB : Sums.Universal WB PB SB) (OB : FamilyOperations.Finite WB)
+  (eB : Equiv (SB.total (One : CAT (extend Γ B))) B.category)
+  (g : MAP B.category A.category) {C : CAT (extend Γ A)} (t : MAP One C)
+
+local notation "sA" => Recovery.Sections.fromTerm PA SA UA eA t
+local notation "b" => BaseChange.Section.base (v := g)
+local notation "jA" => Recovery.Sections.terminalInverse PA SA UA eA
+local notation "jB" => Recovery.Sections.fromTerm PB SB UB eB G.back
+local notation "termA" => totalFunctor PA SA UA eA t
+local notation "termB" => totalFunctor PB SB UB eB (G.map t)
+
+variable (source : FunctorOverMap g (totalOver SB eB (G.obj One)) (totalOver SA eA One))
+  (target : FunctorOverMap g (totalOver SB eB (G.obj C)) (totalOver SA eA C))
+  (universal : IsPullback (BaseChange.liftingCone target))
+
+/-- The pullback presentation has its literal total projection to B. -/
+def presentation : BaseChange.Presentation g (totalOver SA eA C) :=
+  ⟨SB.total (G.obj C), BaseChange.liftingCone target, universal⟩
+
+/-- Restricting the terminal-family square along the new generic section
+recovers the original terminal inverse along g, including the triangle. -/
+def terminalImage : IdentificationOver (A := One)
+    (comp_over_map g source jB) (comp_over jA b) := by
+  let e := Recovery.Sections.terminalTotal PA SA UA eA
+  exact InverseLaws.RelativeCancellation.value (F := e.functor_over_base) (e := e.isEquiv)
+    (β := RelativeTerminal.compare _ _)
+
+variable (naturality : IdentificationOver (A := One)
+  (comp_over_map g target (totalFunctor PB SB UB eB (G.map t)))
+  (comp_over (totalFunctor PA SA UA eA t) source))
+
+/-- Application to a term requires only its full relative naturality square.
+The change of source One uses the actual inverse of the terminal comparison. -/
+def sectionImage : IdentificationOver (A := One)
+    (Recovery.Sections.fromTerm PB SB UB eB (G.map t ◦ G.back))
+    (BaseChange.lift (presentation SA eA SB eB g target universal) (comp_over sA b)) := by
+  let D := presentation SA eA SB eB g target universal
+  have projected : IdentificationOver (A := One)
+      (comp_over_map g target (comp_over termB jB)) (comp_over sA b) := by
+    exact comp_identification_over (IdentificationOver.associator termA jA b).symm
+      (comp_identification_over
+        ((terminalImage PA SA UA eA PB SB UB eB g source).postcompose termA)
+        (comp_identification_over (ChangeOfBase.associativity g termA source jB)
+          (comp_identification_over (ChangeOfBase.preAlong g naturality jB)
+            (ChangeOfBase.associatorAlong g target termB jB).symm)))
+  calc
+    IdentificationOver (A := One) _ (comp_over termB jB) := by
+      exact Recovery.Sections.application PB PU SB UB OB eB (G.map t) G.back
+    IdentificationOver (A := One) _ (BaseChange.lift D (comp_over_map g target (comp_over termB jB))) := by
+      exact (BaseChange.liftProjection D (comp_over termB jB)).symm
+    IdentificationOver (A := One) _ _ := by exact BaseChange.liftComparison D projected
+
+end SCT.Contexts.Substitution.Sections
+end

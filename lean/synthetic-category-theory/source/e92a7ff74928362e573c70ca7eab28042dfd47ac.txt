@@ -1,0 +1,183 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.Functoriality
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS01_EvaluationAndRepresentation.EvaluationUnits
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.PostcompositionFrames.EvaluationPostcomposition
+/-! # Evaluating the identity and composition identifications of postcomposition
+
+The identifications `id_* = id` and `g_* ◦ f_* = (g ◦ f)_*` of postcomposition
+functors are obtained by reflection along evaluation. This file computes their
+evaluations, first for the universal family and then for an arbitrary family
+`h : P → Fun(B, C)`, together with the evaluation of the right unitor of `f_*`.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.FunctorialityImages
+open SCT SCT.Operations SCT.Product.Constructions SCT.FunctorCategory
+open SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.EvaluationRepresentation SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.FunctorCoherence SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {B C D E P : CAT Γ}
+
+/-- The evaluation of `id_* = id`: after `evaluate_id`, it is the left unitor followed
+by the evaluation square of `id_*`. -/
+def identity (B C : CAT Γ) :
+    (evaluate_id (funEval (C := B) (D := C)) ∙ evaluate_eq funEval (funPost_id B C)) =₂
+      (comp_unitL funEval ∙ funPost_β (id₁ C)) := by
+  calc
+    _ =₂ evaluate_id funEval ∙ ((evaluate_id funEval) ⁻¹ ∙
+        (comp_unitL funEval ∙ funPost_β (id₁ C))) := by
+      exact comp₂_cong (id₂ _) (reflect_β funEval (funUniversal B C) _ _ _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+/-- The evaluation of `g_* ◦ f_* = (g ◦ f)_*`, in terms of the evaluation squares of
+`f_*`, `g_*` and `(g ◦ f)_*`. -/
+def composition (f : MAP C D) (g : MAP D E) :
+    (funPost_β (C := B) (g ◦ f) ∙ evaluate_eq funEval (funPost_comp f g)) =₂
+      ((comp_assoc funEval f g) ⁻¹ ∙ ((g ◁ funPost_β f) ∙ funPost_uncurry g (funPost f))) := by
+  calc
+    _ =₂ funPost_β (g ◦ f) ∙ ((funPost_β (g ◦ f)) ⁻¹ ∙
+        ((comp_assoc funEval f g) ⁻¹ ∙ ((g ◁ funPost_β f) ∙ funPost_uncurry g (funPost f)))) := by
+      exact comp₂_cong (id₂ _) (reflect_β funEval (funUniversal B E) _ _ _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+/-- The evaluation of `id_* = id`, restricted to a family `h : P → Fun(B, C)`. -/
+def identityAction (h : MAP P (Fun B C)) :
+    (evaluate_eq funEval (comp_unitL h) ∙ evaluate_eq funEval (funPost_id B C ▷ h)) =₂
+      (comp_unitL (funUncurry h) ∙ funPost_uncurry (id₁ C) h) := by
+  let R := productMap h (id₁ B)
+  let e := funEval (C := B) (D := C)
+  let i := funPost (C := B) (id₁ C)
+  let tail := evaluate_restrict e i h
+  calc
+    _ =₂ ((evaluate_id e ▷ R) ∙ evaluate_restrict e (id₁ (Fun B C)) h) ∙
+        evaluate_eq e (funPost_id B C ▷ h) := by
+      exact comp₂_cong (EvaluationUnits.leftImage e h ∙ evaluate_eq_absolute e (comp_unitL h)) (id₂ _)
+    _ =₂ (evaluate_id e ▷ R) ∙ (evaluate_restrict e (id₁ (Fun B C)) h ∙
+        evaluate_eq e (funPost_id B C ▷ h)) := by exact comp₂_assoc _ _ _
+    _ =₂ (evaluate_id e ▷ R) ∙ ((evaluate_eq e (funPost_id B C) ▷ R) ∙ tail) := by
+      exact comp₂_cong (id₂ _) (unconst_sides₂ (evaluate_restrict_inputs e (funPost_id B C) h))
+    _ =₂ ((evaluate_id e ∙ evaluate_eq e (funPost_id B C)) ▷ R) ∙ tail := by
+      exact comp₂_cong ((preWhisker_comp₂ _ _ R) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((comp_unitL e ∙ funPost_β (id₁ C)) ▷ R) ∙ tail := by
+      exact comp₂_cong (preWhisker R ◁ identity B C) (id₂ _)
+    _ =₂ (comp_unitL e ▷ R) ∙ ((funPost_β (id₁ C) ▷ R) ∙ tail) := by
+      exact comp₂_assoc _ _ _ ∙ comp₂_cong (preWhisker_comp₂ _ _ R) (id₂ _)
+    _ =₂ (comp_unitL (e ◦ R) ∙ comp_assoc R e (id₁ C)) ∙
+        ((funPost_β (id₁ C) ▷ R) ∙ tail) := by
+      exact comp₂_cong ((left_unitor_comp R e) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+/-- The evaluation of the right unitor `f_* ◦ id = f_*`. -/
+def rightUnitAction (f : MAP C D) :
+    (funPost_β (C := B) f ∙ evaluate_eq funEval (comp_unitR (funPost f))) =₂
+      ((f ◁ evaluate_id (funEval (C := B) (D := C))) ∙
+        funPost_uncurry f (id₁ (Fun B C))) := by
+  let e := funEval (C := B) (D := C)
+  let d := funEval (C := B) (D := D)
+  let h := funPost (C := B) f
+  let beta := funPost_β (C := B) f
+  let M := productMap (id₁ (Fun B C)) (id₁ B)
+  let v := productMap_id (Fun B C) B
+  let tail := evaluate_restrict d h (id₁ (Fun B C))
+  calc
+    _ =₂ beta ∙ ((comp_unitR (funUncurry h) ∙ (funUncurry h ◁ v)) ∙ tail) := by
+      exact comp₂_cong (id₂ _)
+        (EvaluationSections.unitImage d h ∙ evaluate_eq_absolute d (comp_unitR h))
+    _ =₂ ((beta ∙ comp_unitR (funUncurry h)) ∙ (funUncurry h ◁ v)) ∙ tail := by
+      exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((comp_unitR (f ◦ e) ∙ (beta ▷ id₁ _)) ∙ (funUncurry h ◁ v)) ∙ tail := by
+      exact comp₂_cong (comp₂_cong ((Single.preWhisker_id beta) ⁻¹) (id₂ _)) (id₂ _)
+    _ =₂ (comp_unitR (f ◦ e) ∙ ((beta ▷ id₁ _) ∙ (funUncurry h ◁ v))) ∙ tail := by
+      exact comp₂_cong (comp₂_assoc _ _ _) (id₂ _)
+    _ =₂ (comp_unitR (f ◦ e) ∙ (((f ◦ e) ◁ v) ∙ (beta ▷ M))) ∙ tail := by
+      exact comp₂_cong (comp₂_cong (id₂ _) (unconst_sides₂ (interchange_fixedOuter beta v))) (id₂ _)
+    _ =₂ ((comp_unitR (f ◦ e) ∙ ((f ◦ e) ◁ v)) ∙ (beta ▷ M)) ∙ tail := by
+      exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₂ ((((f ◁ comp_unitR e) ∙ comp_assoc (id₁ _) e f) ∙ ((f ◦ e) ◁ v)) ∙ (beta ▷ M)) ∙ tail := by
+      exact comp₂_cong (comp₂_cong (comp₂_cong (right_unitor_comp e f) (id₂ _)) (id₂ _)) (id₂ _)
+    _ =₂ (((f ◁ comp_unitR e) ∙ (comp_assoc (id₁ _) e f ∙ ((f ◦ e) ◁ v))) ∙ (beta ▷ M)) ∙ tail := by
+      exact comp₂_cong (comp₂_cong (comp₂_assoc _ _ _) (id₂ _)) (id₂ _)
+    _ =₂ (((f ◁ comp_unitR e) ∙ ((f ◁ (e ◁ v)) ∙ comp_assoc M e f)) ∙ (beta ▷ M)) ∙ tail := by
+      exact comp₂_cong (comp₂_cong (comp₂_cong (id₂ _) (Single.postWhisker_comp v e f)) (id₂ _)) (id₂ _)
+    _ =₂ ((((f ◁ comp_unitR e) ∙ (f ◁ (e ◁ v))) ∙ comp_assoc M e f) ∙ (beta ▷ M)) ∙ tail := by
+      exact comp₂_cong (comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)) (id₂ _)
+    _ =₂ (((f ◁ evaluate_id e) ∙ comp_assoc M e f) ∙ (beta ▷ M)) ∙ tail := by
+      exact comp₂_cong (comp₂_cong (comp₂_cong ((postWhisker_comp₂ f _ _) ⁻¹) (id₂ _)) (id₂ _)) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _ ∙ comp₂_assoc _ _ _
+
+end SCT.FunctorCategory.FunctorialityImages
+
+/-! ## The composition identification on families -/
+namespace SCT.FunctorCategory.FunctorialityImages
+open SCT SCT.Operations SCT.Product.Constructions SCT.FunctorCategory
+open SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.EvaluationRepresentation SCT.FunctorCategory.PostcompositionRestriction
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {B C D E P : CAT Γ}
+  (f : MAP C D) (g : MAP D E) (h : MAP P (Fun B C))
+
+/-- The evaluation of `funPost_comp f g` restricted to a family `h` is the composite of
+the evaluation frames. -/
+private def restrictedCompositeImage :
+    (funPost_uncurry (g ◦ f) h ∙ evaluate_eq funEval (funPost_comp f g ▷ h)) =₂
+      (EvaluationFrame.frame funEval (g ◦ f) (funUncurry (funPost g ◦ funPost (C := B) f))
+        ((comp_assoc funEval f g) ⁻¹ ∙ ((g ◁ funPost_β f) ∙ funPost_uncurry g (funPost f)))
+        (productMap h (id₁ B)) ∙ evaluate_restrict funEval (funPost g ◦ funPost f) h) := by
+  let R := productMap h (id₁ B)
+  let a := comp_assoc R (funEval (C := B) (D := C)) (g ◦ f)
+  let beta := funPost_β (C := B) (g ◦ f)
+  let mu := funPost_comp (A := B) f g
+  let tail := evaluate_restrict funEval (funPost g ◦ funPost (C := B) f) h
+  calc
+    _ =₂ a ∙ ((beta ▷ R) ∙ (evaluate_restrict funEval (funPost (g ◦ f)) h ∙
+        evaluate_eq funEval (mu ▷ h))) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ a ∙ ((beta ▷ R) ∙ ((evaluate_eq funEval mu ▷ R) ∙ tail)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (unconst_sides₂ (evaluate_restrict_inputs funEval mu h)))
+    _ =₂ a ∙ (((beta ∙ evaluate_eq funEval mu) ▷ R) ∙ tail) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ R) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ a ∙ ((((comp_assoc funEval f g) ⁻¹ ∙
+        ((g ◁ funPost_β (C := B) f) ∙ funPost_uncurry g (funPost f))) ▷ R) ∙ tail) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker R ◁ composition (B := B) f g) (id₂ _))
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+/-- The evaluation of `g_* ◦ f_* = (g ◦ f)_*`, restricted to a family
+`h : P → Fun(B, C)`. -/
+def compositionAction :
+    (funPost_uncurry (g ◦ f) h ∙ evaluate_eq funEval (funPost_comp f g ▷ h)) =₂
+      ((comp_assoc (funUncurry h) f g) ⁻¹ ∙
+        ((g ◁ funPost_uncurry f h) ∙ (funPost_uncurry g (funPost f ◦ h) ∙
+          evaluate_eq funEval (comp_assoc h (funPost f) (funPost g))))) := by
+  let R := productMap h (id₁ B)
+  let e := funEval (C := B) (D := C)
+  let d := funEval (C := B) (D := D)
+  let z := funEval (C := B) (D := E)
+  let first := EvaluationFrame.frame e f (funUncurry (funPost (C := B) f)) (funPost_β f) R
+  let second := EvaluationFrame.frame (funUncurry (funPost (C := B) f)) g
+    (funUncurry (funPost g ◦ funPost (C := B) f)) (funPost_uncurry g (funPost f)) R
+  let tail := evaluate_restrict z (funPost g ◦ funPost (C := B) f) h
+  let a := (comp_assoc (funUncurry h) f g) ⁻¹
+  let native := funPost_uncurry g (funPost f ◦ h) ∙
+    evaluate_eq funEval (comp_assoc h (funPost f) (funPost g))
+  have secondImage : (second ∙ tail) =₂ ((g ◁ evaluate_restrict d (funPost f) h) ∙ native) := by
+    exact (restrictEvaluation d z g (funPost g) (funPost_β g) (funPost f) h) ⁻¹ ∙ comp₂_assoc _ _ _
+  have firstImage : ((g ◁ first) ∙ (g ◁ evaluate_restrict d (funPost f) h)) =₂
+      (g ◁ funPost_uncurry f h) := by
+    exact (postWhisker g ◁ comp₂_assoc _ _ _) ∙ (postWhisker_comp₂ g _ _) ⁻¹
+  calc
+    _ =₂ EvaluationFrame.frame e (g ◦ f) (funUncurry (funPost g ◦ funPost (C := B) f))
+        ((comp_assoc e f g) ⁻¹ ∙ ((g ◁ funPost_β f) ∙ funPost_uncurry g (funPost f))) R ∙ tail := by
+      exact restrictedCompositeImage f g h
+    _ =₂ (a ∙ ((g ◁ first) ∙ second)) ∙ tail := by
+      exact comp₂_cong (EvaluationFrame.composite e f g _ _ (funPost_β f) (funPost_uncurry g (funPost f)) R) (id₂ _)
+    _ =₂ a ∙ ((g ◁ first) ∙ (second ∙ tail)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ a ∙ ((g ◁ first) ∙ ((g ◁ evaluate_restrict d (funPost f) h) ∙ native)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) secondImage)
+    _ =₂ a ∙ (((g ◁ first) ∙ (g ◁ evaluate_restrict d (funPost f) h)) ∙ native) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong firstImage (id₂ _))
+
+end SCT.FunctorCategory.FunctorialityImages

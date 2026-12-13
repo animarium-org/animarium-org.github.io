@@ -1,0 +1,124 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS08_RelativePushoutsAndGluing.PushoutRetractions.Retractions
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.SectionEvaluation
+
+/-! # The pushout square, restricted through the retraction
+
+In the setting of `Retractions.lean`, with `f` the retraction of `s` and `ε` the
+identification `f ∘ s = id`, consider the cocone with legs `j ∘ (s ∘ f)` and `t`
+(where `j`, `t` are the legs of the square), whose matching uses `ε`. It is
+identified with the boundary cocone `(v ∘ f, id)` postcomposed with `t`.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pushout.Retraction.CoconeComparison
+open SCT SCT.Operations SCT.Cocone SCT.Ident.Coherence
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Ident.Coherence.Boundaries SCT.Ident.Square
+open SCT.Ident.Triangle.Coherence SCT.Ident.FunctorCoherence SCT.Ident.SectionEvaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B E T : CAT Γ}
+  (s : MAP A B) (f : MAP B A) (v : MAP A E) (epsilon : f ◦ s =₁ id₁ A)
+  (square : Cocone s v T)
+local notation "j" => Cocone.left square
+local notation "t" => Cocone.right square
+local notation "m" => Cocone.«match» square
+local notation "qS" => SectionEvaluation.image (pi := f) (i := s) (b := epsilon) s
+local notation "qV" => SectionEvaluation.image (pi := f) (i := s) (b := epsilon) v
+local notation "oldAssoc" => comp_assoc f s j
+local notation "newAssoc" => comp_assoc f v t
+local notation "targetCocone" => cocone_postcompose t (Retraction.boundary s f v epsilon)
+
+/-- The cocone with legs `j ∘ (s ∘ f)` and `t`; its matching first uses `ε` to identify
+`(j ∘ (s ∘ f)) ∘ s` with `j ∘ s` and then applies the matching of the square. -/
+def retractedCocone : Cocone s v T where
+  left := j ◦ (s ◦ f)
+  right := t
+  «match» := m ∙ post_triangle j (s ◦ f) s qS
+
+/-- The left legs agree: `j ∘ (s ∘ f) = t ∘ (v ∘ f)`, from the matching of the square. -/
+def leftAdapter : (retractedCocone s f v epsilon square).left =₁ Cocone.left targetCocone :=
+  newAssoc ∙ ((m ▷ f) ∙ oldAssoc ⁻¹)
+
+/-- The right legs agree: `t = t ∘ id`. -/
+def rightAdapter : (retractedCocone s f v epsilon square).right =₁ Cocone.right targetCocone :=
+  (comp_unitR t) ⁻¹
+
+/-- The identification `h ∘ (f ∘ s) = h` from `ε` is natural in `h`. -/
+private def imageNatural {X : CAT Γ} {h k : MAP A X} (change : h =₁ k) :
+    (SectionEvaluation.image (pi := f) (i := s) (b := epsilon) k ∙ ((change ▷ f) ▷ s)) =₂
+      (change ∙ SectionEvaluation.image (pi := f) (i := s) (b := epsilon) h) := by
+  calc
+    _ =₂ comp_unitR k ∙ (post_triangle k f s epsilon ∙ ((change ▷ f) ▷ s)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ comp_unitR k ∙ ((change ▷ id₁ A) ∙ post_triangle h f s epsilon) := by
+      exact comp₂_cong (id₂ _) (unconst_sides₂ (post_triangle_outer change f s epsilon))
+    _ =₂ (comp_unitR k ∙ (change ▷ id₁ A)) ∙ post_triangle h f s epsilon := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (change ∙ comp_unitR h) ∙ post_triangle h f s epsilon := by
+      exact comp₂_cong (Single.preWhisker_id change) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+/-- The matching of `t ∘ boundary`, after the right leg identification, is `t` applied
+to the identification `(v ∘ f) ∘ s = v`. -/
+private def boundaryImage :
+    ((comp_unitR t ▷ v) ∙ Cocone.«match» targetCocone) =₂ post_triangle t (v ◦ f) s qV := by
+  let a := comp_assoc v (id₁ E) t
+  let w := comp_unitL v
+  let c := comp_assoc s (v ◦ f) t
+  have corner : ((comp_unitR t ▷ v) ∙ a ⁻¹) =₂ (t ◁ w) :=
+    comp_inv_right _ a ∙ comp₂_cong (Whiskered.triangle v t) (id₂ (a ⁻¹))
+  calc
+    _ =₂ ((comp_unitR t ▷ v) ∙ a ⁻¹) ∙ ((t ◁ (w ⁻¹ ∙ qV)) ∙ c) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (t ◁ w) ∙ ((t ◁ (w ⁻¹ ∙ qV)) ∙ c) := by exact comp₂_cong corner (id₂ _)
+    _ =₂ ((t ◁ w) ∙ (t ◁ (w ⁻¹ ∙ qV))) ∙ c := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (t ◁ (w ∙ (w ⁻¹ ∙ qV))) ∙ c := by exact comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ c)
+    _ =₂ _ := by exact comp₂_cong (postWhisker t ◁ comp_inv_left w qV) (id₂ c)
+
+/-- That identification, followed by the left leg identification, is the matching of `retractedCocone`. -/
+private def coreMatching :
+    (post_triangle t (v ◦ f) s qV ∙ (leftAdapter s f v epsilon square ▷ s)) =₂
+      (retractedCocone s f v epsilon square).match := by
+  let core := post_triangle t (v ◦ f) s qV
+  let a := oldAssoc ▷ s
+  let b := newAssoc ▷ s
+  let change := (m ▷ f) ▷ s
+  let before := post_triangle j (s ◦ f) s qS
+  have adapter : (leftAdapter s f v epsilon square ▷ s) =₂ (b ∙ (change ∙ a ⁻¹)) :=
+    comp₂_cong (id₂ b)
+      (comp₂_cong (id₂ change) (preWhisker_inverse oldAssoc s) ∙ preWhisker_comp₂ _ _ _) ∙
+        preWhisker_comp₂ _ _ _
+  calc
+    _ =₂ core ∙ (b ∙ (change ∙ a ⁻¹)) := by exact comp₂_cong (id₂ core) adapter
+    _ =₂ (core ∙ b) ∙ (change ∙ a ⁻¹) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ SectionEvaluation.image (pi := f) (i := s) (b := epsilon) (t ◦ v) ∙ (change ∙ a ⁻¹) := by
+      exact comp₂_cong ((SectionEvaluation.postcompose (b := epsilon) v t) ⁻¹) (id₂ _)
+    _ =₂ (SectionEvaluation.image (pi := f) (i := s) (b := epsilon) (t ◦ v) ∙ change) ∙ a ⁻¹ := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (m ∙ SectionEvaluation.image (pi := f) (i := s) (b := epsilon) (j ◦ s)) ∙ a ⁻¹ := by
+      exact comp₂_cong (imageNatural s f epsilon m) (id₂ _)
+    _ =₂ m ∙ (SectionEvaluation.image (pi := f) (i := s) (b := epsilon) (j ◦ s) ∙ a ⁻¹) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ m ∙ ((before ∙ a) ∙ a ⁻¹) := by
+      exact comp₂_cong (id₂ m) (comp₂_cong (SectionEvaluation.postcompose (b := epsilon) s j) (id₂ _))
+    _ =₂ _ := by exact comp₂_cong (id₂ m) (comp_inv_right before a)
+
+/-- The cocone `retractedCocone` is identified with `t` postcomposed with the boundary cocone. -/
+def comparison : CoconeIdentification₁ (retractedCocone s f v epsilon square) targetCocone := by
+  refine ⟨leftAdapter s f v epsilon square, rightAdapter s f v epsilon square, ?_⟩
+  let q := comp_unitR t ▷ v
+  have cancelRight : (q ∙ ((rightAdapter s f v epsilon square ▷ v) ∙ (retractedCocone s f v epsilon square).match)) =₂
+      (retractedCocone s f v epsilon square).match :=
+    comp_inv_left q _ ∙ comp₂_cong (id₂ q) (comp₂_cong (preWhisker_inverse (comp_unitR t) v) (id₂ _))
+  have leftImage : (q ∙ (Cocone.«match» targetCocone ∙ (leftAdapter s f v epsilon square ▷ s))) =₂
+      (retractedCocone s f v epsilon square).match := by
+    calc
+      _ =₂ (q ∙ Cocone.«match» targetCocone) ∙ (leftAdapter s f v epsilon square ▷ s) := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ post_triangle t (v ◦ f) s qV ∙ (leftAdapter s f v epsilon square ▷ s) := by
+        exact comp₂_cong (boundaryImage s f v epsilon square) (id₂ _)
+      _ =₂ _ := by exact coreMatching s f v epsilon square
+  exact cancel_left q ((cancelRight ⁻¹) ∙ leftImage)
+
+end SCT.Pushout.Retraction.CoconeComparison

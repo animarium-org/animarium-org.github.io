@@ -1,0 +1,96 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.Functoriality
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.BaseChangeCube
+
+/-! The diagram square of the literal directed-cospan change is a pullback
+when its product base square is universal. The original image is a full cube.
+
+Manuscript: Section 4.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DirectedPullback.Change.PullbackSquares
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Fibration SCT.DirectedPullback
+open SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Product.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context}
+private def inverseTransport {P Z : CAT Γ} {x x' y y' : MAP P Z}
+    (l : x =₁ x') (r : y =₁ y') (m : x =₁ y) :
+    (changeEndpoints l r m) ⁻¹ =₂ changeEndpoints r l (m ⁻¹) := by
+  calc
+    _ =₂ (m ∙ l ⁻¹) ⁻¹ ∙ r ⁻¹ := by exact inverse_composite _ _
+    _ =₂ ((l ⁻¹) ⁻¹ ∙ m ⁻¹) ∙ r ⁻¹ := by exact comp₂_cong (inverse_composite _ _) (id₂ _)
+    _ =₂ (l ∙ m ⁻¹) ∙ r ⁻¹ := by exact comp₂_cong (comp₂_cong (inverse_inverse l) (id₂ _)) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+private def readSwap {A B Z A' B' Z' P : CAT Γ}
+    (F : MAP A Z) (G : MAP B Z) (f : MAP A' Z') (g : MAP B' Z')
+    (p : MAP A A') (q : MAP B B') (k : MAP Z Z')
+    (beta : (k ◦ F) =₁ (f ◦ p)) (gamma : (k ◦ G) =₁ (g ◦ q)) (t : Cone F G P) :
+    Projected.read G F g f q p k gamma beta (cone_swap t) ≅ᶜ
+      cone_swap (Projected.read F G f g p q k beta gamma t) := by
+  apply cone_retarget_match_identification
+  calc
+    _ =₂ changeEndpoints (Projected.rightNormal G g q k gamma t.right)
+        (Projected.leftNormal F f p k beta t.left) ((k ◁ t.match) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker_inverse k t.match) (id₂ _))
+    _ =₂ _ := by exact (inverseTransport _ _ _) ⁻¹
+
+private def clearLeg {P Z : CAT Γ} {x y : MAP P Z} (alpha : x =₁ y) :
+    ((id₂ y) ⁻¹ ∙ (alpha ∙ id₂ x)) =₂ alpha :=
+  Single.comp₂_unitR alpha ∙ Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity y) (id₂ _)
+
+variable {A B Z A' B' Z' : CAT Γ}
+  (f : MAP A Z) (g : MAP B Z) (f' : MAP A' Z') (g' : MAP B' Z')
+  (a : MAP A A') (b : MAP B B') (c : MAP Z Z')
+  (first : (c ◦ f) =₁ (f' ◦ a)) (second : (c ◦ g) =₁ (g' ◦ b))
+local notation "t₀" => DirectedPullback.cone f g
+local notation "t₁" => DirectedPullback.cone f' g'
+local notation "M₀" => productMap f g
+local notation "M₁" => productMap f' g'
+local notation "vertexMap" => productMap a b
+local notation "u" => funPost (C := «[1]») c
+local notation "k" => productMap c c
+local notation "baseCell" => Change.baseSquare f g f' g' a b c first second
+local notation "arrowCell" => Change.arrowSquare c
+local notation "h" => Change.map f g f' g' a b c first second
+local notation "I" => Change.image f g f' g' a b c first second
+local notation "β" => ConeIdentification₁.left I
+local notation "θ" => ConeIdentification₁.right I
+local notation "d₀" => DirectedPullback.diagram f g
+local notation "d₁" => DirectedPullback.diagram f' g'
+
+def baseCone : Cone k M₁ (A ×ₛ B) := ⟨M₀, vertexMap, baseCell⟩
+
+private def rawCube :
+    Projected.read M₀ (endpoints Z) M₁ (endpoints Z') vertexMap u k baseCell arrowCell (cone_swap t₀) ≅ᶜ
+      cone_restrict h (cone_swap t₁) := by
+  calc
+    _ ≅ᶜ cone_swap (Projected.read (endpoints Z) M₀ (endpoints Z') M₁ u vertexMap k arrowCell baseCell t₀) := by
+      exact readSwap _ _ _ _ _ _ _ _ _ t₀
+    _ ≅ᶜ cone_swap (cone_restrict h t₁) := by exact cone_swap_identification (cone_inverse I)
+    _ ≅ᶜ _ := by exact cone_inverse (cone_swap_restrict h t₁)
+
+def cube :
+    Projected.read M₀ (endpoints Z) M₁ (endpoints Z') vertexMap u k baseCell arrowCell (cone_swap t₀) ≅ᶜ
+      cone_restrict h (cone_swap t₁) :=
+  Pasting.adjust (rawCube f g f' g' a b c first second) (θ ⁻¹) (β ⁻¹) (clearLeg _) (clearLeg _)
+
+example : (cube f g f' g' a b c first second).right = (β ⁻¹ : (u ◦ d₀) =₁ (d₁ ◦ h)) := rfl
+example : (cube f g f' g' a b c first second).left = (θ ⁻¹ : (vertexMap ◦ (t₀).right) =₁ ((t₁).right ◦ h)) := rfl
+
+def diagramCone : Cone u d₁ (category f g) := ⟨d₀, h, β ⁻¹⟩
+
+def diagramIsPullback (given : IsPullback (baseCone f g f' g' a b c first second)) :
+    IsPullback (diagramCone f g f' g' a b c first second) :=
+  BaseChangeCube.rightIsPullback
+    (F := M₀) (G := endpoints Z) (f := M₁) (g := endpoints Z')
+    (p := vertexMap) (q := u) (π := k) (beta := baseCell) (gamma := arrowCell)
+    (t := cone_swap t₀) (s := cone_swap t₁) (e := h) (cube := cube f g f' g' a b c first second)
+    (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))
+    (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))
+    given
+
+
+end SCT.DirectedPullback.Change.PullbackSquares

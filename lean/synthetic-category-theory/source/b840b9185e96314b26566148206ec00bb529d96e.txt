@@ -1,0 +1,133 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.NativeLiftHistoricalPrecomposition
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.ChosenLiftHomInputChange
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS03_HomOfPullbacks.EndpointPullbackVertices.EndpointPullbackRightVertex
+
+/-! Actual object projection before cancelling target evaluation. The endpoint
+adapters use the original chosen family's source frame. Whole native cone
+images are retained; historical square matching is a separate obligation.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.NativeLiftHistoricalObjectProjection
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.HomAndSlices
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.DirectedPullback SCT.Isomorphism
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Equivalence SCT.Product.UniversalProperty.Calculus
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B P : CAT Γ} (f : MAP A B)
+  (rezk : RezkCondition (DirectedPullback.category f (id₁ B)))
+  (given : IsCocartesianFibration f) (d : MAP P A) (b : MAP P B)
+  (gamma : MorphismFamily (f ◦ d) b) (z : MAP P A)
+local notation "raw" => Cocartesian.framedInputOf f d gamma (id₂ _)
+local notation "input" => DirectedPullback.lift f (id₁ B) (arrowCone f (id₁ B) d b raw)
+local notation "a" => Cocartesian.Context.lift f given input
+local notation "w" => identityArrow ◦ z
+local notation "E" => DirectedEvaluation.source f
+local notation "R" => Cone.right (Endpoint.source f)
+local notation "alpha" => Cocartesian.framedFamilyOf f rezk given d gamma (id₂ _)
+local notation "sf" => MorphismFamily.source_frame alpha
+local notation "tf" => MorphismFamily.source_frame (ConstantFamily.native z)
+local notation "U" => HomPullbackCorners.Source.cone f z (E ◦ a)
+local notation "Q" => EndpointFiber.universal (f := a) (g := w)
+local notation "V" => EndpointFiber.universal (f := E ◦ a) (g := E ◦ w)
+local notation "W" => EndpointFiber.universal (f := R ◦ (E ◦ a)) (g := R ◦ (E ◦ w))
+local notation "O" => EndpointFiber.universal (f := d) (g := z)
+local notation "e" => ChosenLiftNativeHom.toEvaluation f given input z
+
+/-- Full native endpoint image of directed evaluation, including its matching.
+The right field is the A-coordinate; the original paired image targets A×B. -/
+def evaluationImage : cone_restrict E (Endpoint.source f) ≅ᶜ
+    Cone.mk (funPost f) ev₀ (SCT.Morphism.Family.Postcomposition.evaluation SCT.Morphism.Walking.zero f) := by
+  calc
+    _ ≅ᶜ Endpoint.sourceOf f (cone_restrict E (DirectedPullback.cone f (id₁ B))) := by
+      exact Endpoint.sourceRestrict f _ _
+    _ ≅ᶜ Endpoint.sourceOf f (DirectedEvaluation.sourceCone f) := by
+      exact Endpoint.sourceCompare f (DirectedEvaluation.sourceImage f)
+    _ ≅ᶜ _ := by exact Endpoint.sourceArrowCone f _ _ _
+
+local notation "h" => ConeIdentification₁.right (evaluationImage f)
+
+def endpointFrame (v : MAP P (Ar A)) (x : MAP P A) (frame : (ev₀ ◦ v) =₁ x) :
+    (R ◦ (E ◦ v)) =₁ x :=
+  (frame ∙ (h ▷ v)) ∙ (post_triangle R E v (id₂ _)) ⁻¹
+
+private def frameNormalization (v : MAP P (Ar A)) (x : MAP P A) (frame : (ev₀ ◦ v) =₁ x) :
+    ((endpointFrame f v x frame ∙ id₂ _) ∙ post_triangle R E v (id₂ _)) =₂
+      (frame ∙ (h ▷ v)) := by
+  calc
+    _ =₂ endpointFrame f v x frame ∙ post_triangle R E v (id₂ _) := by
+      exact comp₂_cong (Single.comp₂_unitR _) (id₂ _)
+    _ =₂ _ := by exact inv_comp_right _ _
+
+local notation "sx" => endpointFrame f a d sf
+local notation "sy" => endpointFrame f w z tf
+
+def objectCorner := Changes.map sx sy
+
+def objectCornerIsEquiv : IsEquiv (objectCorner f rezk given d b gamma z) :=
+  Changes.isEquiv sx sy
+
+local notation "corner" => objectCorner f rezk given d b gamma z
+local notation "native" => Functoriality.map R (E ◦ a) (E ◦ w)
+  (R ◦ (E ◦ a)) (R ◦ (E ◦ w)) (id₂ _) (id₂ _)
+local notation "framed" => Functoriality.map R (E ◦ a) (E ◦ w) d z (sx ∙ id₂ _) (sy ∙ id₂ _)
+local notation "operation" => Functoriality.onCone R (E ◦ a) (E ◦ w) d z (sx ∙ id₂ _) (sy ∙ id₂ _)
+
+private def cornerImage : cone_restrict (corner ◦ (U).right) O ≅ᶜ cone_restrict framed O := by
+  calc
+    _ ≅ᶜ cone_restrict (U).right (cone_restrict corner O) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (U).right (Changes.cone sx sy) := by
+      exact cone_identification_restrict_One _ (Changes.image sx sy)
+    _ ≅ᶜ cone_change_right (pair_eq sx sy) (cone_restrict (U).right W) := by
+      exact cone_change_right_restrict _ _ _
+    _ ≅ᶜ cone_change_right (pair_eq sx sy) (cone_restrict native W) := by
+      exact cone_change_right_identification _
+        (Pullbacks.rightVertexNativeConeComparison (Endpoint.source f) (Endpoint.sourceIsPullback f) (E ◦ a) (E ◦ w))
+    _ ≅ᶜ cone_change_right (pair_eq sx sy)
+        (Functoriality.onCone R (E ◦ a) (E ◦ w) (R ◦ (E ◦ a)) (R ◦ (E ◦ w)) (id₂ _) (id₂ _) V) := by
+      exact cone_change_right_identification _ (Functoriality.image R _ _ _ _ (id₂ _) (id₂ _))
+    _ ≅ᶜ operation V := by
+      exact Functoriality.OutputChange.coneComparison R (E ◦ a) (E ◦ w) (id₂ _) (id₂ _) sx sy V
+    _ ≅ᶜ _ := by exact cone_inverse (Functoriality.image R _ _ d z (sx ∙ id₂ _) (sy ∙ id₂ _))
+
+/-- The actual object projection, before restriction along inverse target evaluation. -/
+def beforeCancellation := corner ◦ ((U).right ◦ e)
+
+def coneImage : cone_restrict (beforeCancellation f rezk given d b gamma z) O ≅ᶜ
+    cone_restrict (NativeLiftHistoricalPrecomposition.sourceEvaluation f rezk given d b gamma z) O := by
+  calc
+    _ ≅ᶜ cone_restrict ((corner ◦ (U).right) ◦ e) O := by
+      exact cone_action_One O ((comp_assoc _ _ _) ⁻¹)
+    _ ≅ᶜ cone_restrict e (cone_restrict (corner ◦ (U).right) O) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict e (cone_restrict framed O) := by
+      exact cone_identification_restrict_One _ (cornerImage f rezk given d b gamma z)
+    _ ≅ᶜ cone_restrict e (operation V) := by
+      exact cone_identification_restrict_One _ (Functoriality.image R _ _ d z (sx ∙ id₂ _) (sy ∙ id₂ _))
+    _ ≅ᶜ operation (cone_restrict e V) := by
+      exact Functoriality.onRestriction _ _ _ _ _ _ _ _ _
+    _ ≅ᶜ operation (Functoriality.onCone E a w (E ◦ a) (E ◦ w) (id₂ _) (id₂ _) Q) := by
+      exact Functoriality.onComparison _ _ _ _ _ _ _ (ChosenLiftNativeHom.toEvaluationImage f given input z)
+    _ ≅ᶜ Functoriality.onCone (R ◦ E) a w d z
+        ((sx ∙ id₂ _) ∙ post_triangle R E a (id₂ _))
+        ((sy ∙ id₂ _) ∙ post_triangle R E w (id₂ _)) Q := by
+      exact ChosenLiftNativeHom.framedComposition E R a w (E ◦ a) (E ◦ w) d z
+        (id₂ _) (id₂ _) (sx ∙ id₂ _) (sy ∙ id₂ _) Q
+    _ ≅ᶜ Functoriality.onCone ev₀ a w d z sf tf Q := by
+      exact ChosenLiftNativeHom.framedFunctorChange h a w d z _ _ sf tf
+        (frameNormalization f a d sf) (frameNormalization f w z tf) Q
+    _ ≅ᶜ _ := by exact cone_inverse (Functoriality.image ev₀ a w d z sf tf)
+
+def mapImage : beforeCancellation f rezk given d b gamma z =₁
+    NativeLiftHistoricalPrecomposition.sourceEvaluation f rezk given d b gamma z :=
+  pullback_reflect _ _ (coneImage f rezk given d b gamma z)
+
+def recovery : ConeIdentificationEquality
+    (cone_action O (mapImage f rezk given d b gamma z))
+    (cone_identification (coneImage f rezk given d b gamma z)) := PullbackRecovery.recovery_law
+
+end SCT.Fibration.NativeLiftHistoricalObjectProjection

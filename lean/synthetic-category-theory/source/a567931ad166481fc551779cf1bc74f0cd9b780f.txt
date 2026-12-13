@@ -1,0 +1,95 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.OverBase
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairingRestriction
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.FixedSideSquares
+
+/-! # Families as functors over the parameter
+
+A functor `f : P × C → D` gives the functor `(pr₁, f) : P × C → P × D` over `P`.
+This file records how identifications, composites and the identity act on these
+functors over `P`, and identifies two functors into `P × C` over `P` through their
+second coordinates.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.ProductFamilies
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.UniversalProperty SCT.Product.UniversalProperty.Calculus
+open SCT.Product.UniversalProperty.Coordinates SCT.Product.Pairing
+open SCT.Product.PairingRestriction SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Over SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P C D E X : CAT Γ}
+
+/-- The product `P × C`, as a category over `P`. -/
+def productOver (P C : CAT Γ) : CategoryOverBase P := ⟨P ×ₛ C, pr₁⟩
+
+/-- A family `f : P × C → D` as the functor `(pr₁, f)` over `P`. -/
+def lift (f : MAP (P ×ₛ C) D) : FunctorOverBase (productOver P C) (productOver P D) :=
+  ⟨pair pr₁ f, pair_β₁ pr₁ f⟩
+
+/-- Identifications of families give identifications over `P`. -/
+def action {f g : MAP (P ×ₛ C) D} (α : MAP X (Ident f g)) :
+    IdentificationOver (A := X) (lift f) (lift g) :=
+  ⟨pair_eq (const (id₂ pr₁)) α, pair_eq_triangle₁ (const (id₂ pr₁)) α⟩
+
+/-- A single identification of families gives an identification over `P`. -/
+def Single.action {f g : MAP (P ×ₛ C) D} (α : f =₁ g) :
+    IdentificationOver (A := One) (lift f) (lift g) :=
+  ⟨pair_eq (id₂ pr₁) α,
+    compatible_to_over (Single.comp₂_unitL (pair_β₁ pr₁ f) ∙ pair_eq_triangle₁_One (id₂ pr₁) α)⟩
+
+/-- The family `pr₂` gives the identity over `P`. -/
+def identity : IdentificationOver (A := One) (lift (pr₂ : MAP (P ×ₛ C) C))
+    (id_over (productOver P C)) :=
+  ⟨pair_projections, compatible_to_over pair_projections_triangle₁⟩
+
+/-- Composition changes only the second coordinate; the first-coordinate
+triangle is the first projection of the same pairing calculation. -/
+def composition (g : MAP (P ×ₛ D) E) (f : MAP (P ×ₛ C) D) :
+    IdentificationOver (A := One) (comp_over (lift g) (lift f))
+      (lift (g ◦ pair pr₁ f)) :=
+  ⟨pair_eq (pair_β₁ pr₁ f) (id₂ _) ∙ pair_pre pr₁ g (pair pr₁ f),
+    compatible_to_over (pair_evaluation_over₁_One pr₁ g (pair pr₁ f)
+      (pair_β₁ pr₁ f) (id₂ _))⟩
+/-- The second coordinate of an identification between two such functors. -/
+def variableCoordinate {f g : MAP (P ×ₛ C) D}
+    (α : MAP X (Ident (lift f).functor (lift g).functor)) : MAP X (Ident f g) :=
+  (const (pair_β₂ pr₁ g) ∙ (pr₂ ◁ α)) ∙ (const (pair_β₂ pr₁ f)) ⁻¹
+/-- Naturality of family composition: distribute pairing over composition,
+then normalize the unchanged parameter and the variable second coordinate. -/
+def compositionNatural {g g' : MAP (P ×ₛ D) E} {f f' : MAP (P ×ₛ C) D}
+    (α : MAP X (Ident g g')) (β : MAP X (Ident f f')) :
+    FixedSides.Square ((action α).identification ⋆ (action β).identification)
+      (action (α ⋆ (action β).identification)).identification
+      (composition g f).identification (composition g' f').identification := by
+  let changed := (action β).identification
+  have parameter := replace_edges₂ ((hcomp_id_outer pr₁ changed) ⁻¹) (id₂ _)
+    (pair_eq_triangle₁ (const (id₂ pr₁)) β)
+  let normalize := replace_sides₂
+    (pair_eq_constant (pair_β₁ pr₁ f) (id₂ (g ◦ (lift f).functor)))
+    (pair_eq_constant (pair_β₁ pr₁ f') (id₂ (g' ◦ (lift f').functor)))
+    (pair_eq_square parameter (identity_square₂ (α ⋆ changed)))
+  exact FixedSides.followedBy (pair_pre_natural (const (id₂ pr₁)) α changed) normalize
+end SCT.Over.ProductFamilies
+
+/-! ## Comparing functors into a product over the parameter -/
+
+namespace SCT.Over.ProductFamilies
+open SCT SCT.Operations SCT.Over.Identifications.OverBase
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S C : CAT Γ} {E : CategoryOverBase S}
+
+/-- The variable coordinate determines a relative comparison. Its base
+coordinate is supplied by the two structural triangles. -/
+def compare {a b : FunctorOverBase E (productOver S C)}
+    (coordinate : (pr₂ ◦ a.functor) =₁ (pr₂ ◦ b.functor)) :
+    IdentificationOver (A := One) a b := by
+  let base := b.cell ⁻¹ ∙ a.cell
+  refine ⟨pair₂ base coordinate, compatible_to_over ?_⟩
+  exact comp_inv_left b.cell a.cell ∙ comp₂_cong (id₂ b.cell) (pair₂_β₁ base coordinate)
+
+end SCT.Over.ProductFamilies

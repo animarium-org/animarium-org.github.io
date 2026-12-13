@@ -1,0 +1,94 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.EvaluatedUniversality
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.FramedCones.UniversalFramedCones
+
+/-! # Recovering an identification together with its legs
+
+In the setting of `EvaluatedUniversality.lean`, an identification of the cocones
+`h ∘ (P × s)` and `k ∘ (P × s)` gives an identification `h = k`. This file shows that
+the identification so obtained restricts, on the legs `P × left` and `P × right`, to
+the given leg identifications.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+set_option maxHeartbeats 20000
+noncomputable section
+namespace SCT.Pushout.EvaluatedUniversal.Recovery
+open SCT SCT.Operations SCT.Cocone SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback.Squares SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.PrecompositionEvaluation SCT.FunctorCategory.Evaluation
+open SCT.Product.Constructions SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B C T D P : CAT Γ} {u : MAP A B} {v : MAP A C}
+  (square : Cocone u v T) (universal : IsPullback (mappingCone square D)) (pAn : isAn P)
+  (h k : MAP (P ×ₛ T) D)
+  (given : CoconeIdentification₁ (cocone_postcompose h (Product.value P square))
+    (cocone_postcompose k (Product.value P square)))
+
+/-- The restriction of the mapping cone along the curried form of `a` uncurries to `a ∘ (P × s)`. -/
+private def framed (a : MAP (P ×ₛ T) D) : CoconeIdentification₁
+    (CurriedCocones.uncurry (cone_restrict (mapCurry pAn a) (mappingCone square D)))
+    (cocone_postcompose a (Product.value P square)) :=
+  compare_compose (post_action (Product.value P square) (mapCurry_β pAn a))
+    (EvaluatedMappingCocones.evaluation square (mapCurry pAn a))
+
+/-- The given identification, transported to the restricted mapping cones. -/
+def mappingConeComparison : cone_restrict (mapCurry pAn h) (mappingCone square D) ≅ᶜ
+    cone_restrict (mapCurry pAn k) (mappingCone square D) :=
+  CurriedCocones.reflect pAn (compare_compose (compare_inverse (framed square pAn k))
+    (compare_compose given (framed square pAn h)))
+
+/-- The identification of curried families given by the universal property of pullbacks. -/
+def curriedIdentification : mapCurry pAn h =₁ mapCurry pAn k :=
+  SCT.Cone.Framed.Universal.Recovery.identification (mappingConeComparison square pAn h k given) universal
+
+/-- The recovered identification `h = k`. -/
+def identification : h =₁ k :=
+  mapCurry_β pAn k ∙ (Evaluation.action (curriedIdentification square universal pAn h k given) ∙
+    (mapCurry_β pAn h) ⁻¹)
+
+/-- On a leg, the recovered identification is the expected one, given the image of
+the curried identification under restriction to that leg. -/
+private def recoverLeg {X : CAT Γ} (leg : MAP X T)
+    (expected : (h ◦ productMap (id₁ P) leg) =₁ (k ◦ productMap (id₁ P) leg))
+    (image : Evaluation.action (mapPre leg ◁ curriedIdentification square universal pAn h k given) =₂
+      (((mapCurry_β pAn k ▷ productMap (id₁ P) leg) ∙ mapPre_uncurry leg (mapCurry pAn k)) ⁻¹ ∙
+        (expected ∙ ((mapCurry_β pAn h ▷ productMap (id₁ P) leg) ∙ mapPre_uncurry leg (mapCurry pAn h))))) :
+    (identification square universal pAn h k given ▷ productMap (id₁ P) leg) =₂ expected := by
+  let r := productMap (id₁ P) leg
+  let before := mapCurry_β pAn h ▷ r
+  let after := mapCurry_β pAn k ▷ r
+  let delta := curriedIdentification square universal pAn h k given
+  have middle : (after ∙ (Evaluation.action delta ▷ r)) =₂ (expected ∙ before) := by
+    apply cancel_right (mapPre_uncurry leg (mapCurry pAn h))
+    calc
+      _ =₂ after ∙ ((Evaluation.action delta ▷ r) ∙ mapPre_uncurry leg (mapCurry pAn h)) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ after ∙ (mapPre_uncurry leg (mapCurry pAn k) ∙ Evaluation.action (mapPre leg ◁ delta)) := by
+        exact comp₂_cong (id₂ _) ((inputs leg delta) ⁻¹)
+      _ =₂ (after ∙ mapPre_uncurry leg (mapCurry pAn k)) ∙ Evaluation.action (mapPre leg ◁ delta) := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ expected ∙ (before ∙ mapPre_uncurry leg (mapCurry pAn h)) := by
+        exact comp_inv_left _ _ ∙ comp₂_cong (id₂ _) image
+      _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+  calc
+    _ =₂ after ∙ ((Evaluation.action delta ▷ r) ∙ before ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (preWhisker_inverse _ _) ∙
+        preWhisker_comp₂ _ _ _) ∙ preWhisker_comp₂ _ _ _
+    _ =₂ (after ∙ (Evaluation.action delta ▷ r)) ∙ before ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (expected ∙ before) ∙ before ⁻¹ := by exact comp₂_cong middle (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+/-- On the left leg the recovered identification is the given one. -/
+def leftImage : (identification square universal pAn h k given ▷ productMap (id₁ P) square.left) =₂ given.left := by
+  apply recoverLeg square universal pAn h k given square.left given.left
+  exact Evaluation.image pAn _ _ _ ∙ evaluate_eq_cong mapEval
+    (SCT.Cone.Framed.Universal.Recovery.leftImage (mappingConeComparison square pAn h k given) universal)
+
+/-- On the right leg the recovered identification is the given one. -/
+def rightImage : (identification square universal pAn h k given ▷ productMap (id₁ P) square.right) =₂ given.right := by
+  apply recoverLeg square universal pAn h k given square.right given.right
+  exact Evaluation.image pAn _ _ _ ∙ evaluate_eq_cong mapEval
+    (SCT.Cone.Framed.Universal.Recovery.rightImage (mappingConeComparison square pAn h k given) universal)
+
+end SCT.Pushout.EvaluatedUniversal.Recovery

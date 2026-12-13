@@ -1,0 +1,89 @@
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS02_Recovery.RecoveryFunctors
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS02_Recovery.RecoveryCones
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS02_DependentSums.SumRestriction
+
+/-! Manuscript: Section 5.3. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Recovery
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.Ident.Square SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Over
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+variable (P : Products.Data W) (S : Sums.Data W) (U : Sums.Universal W P S)
+variable (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+
+namespace FiberFunctor
+variable {X Y : CategoryOverBase A.category} (F : FunctorOverBase X Y)
+
+def triangle : W.map Y.map ◦ W.map F.functor =₁ W.map X.map :=
+  W.point F.cell ∙ (W.comp Y.map F.functor) ⁻¹
+
+def operation : ConeOperation (W.map X.map) (generic S e) (W.map Y.map) (generic S e) :=
+  TriangleCone.operation _ _ _ (W.map F.functor) (triangle F)
+
+/-- Normalize only for use by the cone operation; the selected fiber map stays unchanged. -/
+def coneImage : cone S e F ≅ᶜ (operation S e F).act (pullback_cone (W.map X.map) (generic S e)) := by
+  apply cone_retarget_match_identification
+  calc
+    _ =₂ pullback_match ∙ (((W.point F.cell ▷ inclusion S e X.map) ∙
+        ((W.comp Y.map F.functor) ⁻¹ ▷ inclusion S e X.map)) ∙
+          (comp_assoc (inclusion S e X.map) (W.map F.functor) (W.map Y.map)) ⁻¹) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+
+def computation {T : CAT (extend Γ A)} (s : Cone (W.map X.map) (generic S e) T) :
+    cone_restrict (map S e F ◦ pullback_factor s)
+      (pullback_cone (W.map Y.map) (generic S e)) ≅ᶜ (operation S e F).act s := by
+  calc
+    _ ≅ᶜ cone_restrict (pullback_factor s)
+        (cone_restrict (map S e F) (pullback_cone (W.map Y.map) (generic S e))) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (pullback_factor s) ((operation S e F).act (pullback_cone (W.map X.map) (generic S e))) := by
+      exact cone_identification_restrict_One _ (cone_compose (coneImage S e F) (beta S e F))
+    _ ≅ᶜ (operation S e F).act (cone_restrict (pullback_factor s) (pullback_cone (W.map X.map) (generic S e))) := by
+      exact (operation S e F).restrict _ _
+    _ ≅ᶜ _ := by exact (operation S e F).compare (pullback_factor_β s)
+
+end FiberFunctor
+
+namespace LocalNaturality
+variable {B C : CAT (extend Γ A)} (f : MAP B C)
+local notation "F" => totalFunctor P S U e f
+local notation "pC" => projection S e C
+local notation "a" => generic S e
+local notation "op" => FiberFunctor.operation S e F
+
+def triangleImage : restrict_triangle (W.map pC) (W.map (S.map f))
+    (FiberFunctor.triangle F) (S.pair B) =₂
+    Sums.Restriction.action S (F).cell ∙ (S.flattenPost pC (S.map f)) ⁻¹ := Sums.Restriction.triangleImage S pC (S.map f) (F).cell
+
+def coneComparison : (op).act (recoveryCone S e B) ≅ᶜ cone_restrict f (recoveryCone S e C) :=
+  PairConeExtension.image P S U (projection S e B) (generic S e)
+    (projectionBeta S e B) (projection S e C)
+    (cone_restrict f (recoveryCone S e C)) (S.map f) (S.mapBeta f)
+
+def fullCone :
+    cone_restrict (FiberFunctor.map S e F ◦ localRecovery S e B)
+      (pullback_cone (W.map pC) a) ≅ᶜ
+    cone_restrict (localRecovery S e C ◦ f) (pullback_cone (W.map pC) a) := by
+  calc
+    _ ≅ᶜ (op).act (recoveryCone S e B) := by exact FiberFunctor.computation S e F _
+    _ ≅ᶜ cone_restrict f (recoveryCone S e C) := by exact coneComparison P S U e f
+    _ ≅ᶜ cone_restrict f (cone_restrict (localRecovery S e C) (pullback_cone (W.map pC) a)) := by
+      exact cone_inverse (cone_identification_restrict_One f (localBeta S e C))
+    _ ≅ᶜ _ := by exact cone_restrict_assoc _ _ _
+
+def comparison : FiberFunctor.map S e F ◦ localRecovery S e B =₁ localRecovery S e C ◦ f :=
+  PullbackRecovery.identification (Φ := cone_identification (fullCone P S U e f))
+
+def image : ConeIdentificationEquality
+    (cone_action (pullback_cone (W.map pC) a) (comparison P S U e f))
+    (cone_identification (fullCone P S U e f)) := PullbackRecovery.recovery_law
+
+end LocalNaturality
+end SCT.Contexts.Recovery
+end

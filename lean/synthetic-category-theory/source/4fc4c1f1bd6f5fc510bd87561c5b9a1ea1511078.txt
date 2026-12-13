@@ -1,0 +1,99 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS05_RelativeFunctorCategories.GlobalRelativeFunctorComparison
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS05_RelativeFunctorCategories.RelativeFunctorPullbackNative
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativePrecomposition.RelativeMappingPrecomposition
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS05_CoreAndInitialCategory.Core
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS06_TerminalExponentiability.TerminalMapsExponentiable.TerminalExponentiable
+
+/-! Passing to cores uses the existing native relative mapping fiber. It is
+identified with the core of the global functor category by relative currying,
+not by changing the definition of relative mapping animae.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping.TerminalSource
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Equivalence
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Pullback SCT.Pullback.Constructions SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations
+variable {Γ : Context}
+
+def test : CategoryOverBase (One : CAT Γ) := ⟨One, id₁ One⟩
+
+def coreProjection (Y : CategoryOverBase (One : CAT Γ)) : MAP (object test Y) (Core Y.category) :=
+  pullback₁
+
+def coreProjectionIsEquiv (Y : CategoryOverBase (One : CAT Γ)) : IsEquiv (coreProjection Y) := by
+  have point : IsEquiv (MappingAnima.Points.name (id₁ (One : CAT Γ))) :=
+    equiv_cancel_left _ (coreInclusion One) (core_of_anima One one_isAn)
+      (equiv_transport (terminal_identification _ _) (id_isEquiv One))
+  exact pullback₁_isEquiv (mapPost Y.map) (MappingAnima.Points.name (id₁ One)) point
+
+end SCT.Over.RelativeMapping.TerminalSource
+
+namespace SCT.GlobalRelativeFunctor
+open SCT SCT.Operations SCT.Over SCT.Ident.Coherence SCT.Equivalence
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Product.Constructions SCT.Over.RelativeMapping.TerminalSource
+open scoped SCT SCT.Operations
+variable {Γ : Context} {S : CAT Γ} (C D : CategoryOverBase S) (G : Presentation C D)
+
+/-- Evaluate a relative point of the global category, then remove One × C. -/
+def nativeSections : MAP (RelativeMapping.object test G.over) (RelativeMapping.object C D) :=
+  RelativeMapping.pre (RelativeMapping.unitInverse C) D ◦
+    (SourceTransport.Native.mapping (sourceFrame C test) D ◦
+      RelativeFunctorPullback.Native.mapping (classifyingMap C) D G test)
+
+def nativeSectionsIsEquiv : IsEquiv (nativeSections C D G) :=
+  equiv_compose _ _
+    (equiv_compose _ _ (RelativeFunctorPullback.Native.isEquiv (classifyingMap C) D G test)
+      (SourceTransport.Native.isEquiv (sourceFrame C test) D))
+    (RelativeMapping.preIsEquiv (RelativeMapping.unitInverse C)
+      (equiv_inverse (product_unitL_isEquiv C.category)) D)
+
+/-- The native relative mapping anima is the core of the global category. -/
+def mappingToCore : MAP (RelativeMapping.object C D) (Core G.over.category) :=
+  coreProjection G.over ◦ (nativeSectionsIsEquiv C D G).inverse
+
+def mappingToCoreIsEquiv : IsEquiv (mappingToCore C D G) :=
+  equiv_compose _ _ (equiv_inverse (nativeSectionsIsEquiv C D G)) (coreProjectionIsEquiv G.over)
+
+variable (t : MAP S One) (H : RelativeFunctor.Presentation C D)
+  (P : DependentProduct.Presentation t H.product)
+
+/-- Manuscript corollary: relative maps are the core of the terminal dependent
+product of the internal relative functor category. -/
+def mappingToGlobalSectionsCore : MAP (RelativeMapping.object C D) (Core P.product.category) :=
+  mapPost (Comparison.forward t C D G H P).functor ◦ mappingToCore C D G
+
+def mappingToGlobalSectionsCoreIsEquiv : IsEquiv (mappingToGlobalSectionsCore C D G t H P) :=
+  equiv_compose _ _ (mappingToCoreIsEquiv C D G)
+    (mapPost_isEquiv _ (Comparison.isEquiv t C D G H P))
+
+end SCT.GlobalRelativeFunctor
+
+namespace SCT.GlobalRelativeFunctor.Canonical
+open SCT SCT.Operations SCT.Over SCT.Terminal SCT.Terminal.Constructions SCT.MappingAnima.Core
+open scoped SCT SCT.Operations
+variable {Γ : Context} {S : CAT Γ} (C D : CategoryOverBase S)
+  (exponentiable : DependentProduct.Exponentiable C.map)
+
+def sections : DependentProduct.Presentation (terminate S)
+    (RelativeFunctor.ofExponentiable C D exponentiable).product :=
+  (DependentProduct.TerminalMap.exponentiable (terminate S)).product _
+
+/-- The manuscript comparison, requiring only exponentiability of C → S. -/
+def equivalence : EquivalenceOver (canonical C D).over (sections C D exponentiable).product :=
+  Comparison.equivalence (terminate S) C D (canonical C D)
+    (RelativeFunctor.ofExponentiable C D exponentiable) (sections C D exponentiable)
+
+def coreComparison : MAP (RelativeMapping.object C D) (Core (sections C D exponentiable).product.category) :=
+  mappingToGlobalSectionsCore C D (canonical C D) (terminate S)
+    (RelativeFunctor.ofExponentiable C D exponentiable) (sections C D exponentiable)
+
+def coreComparisonIsEquiv : IsEquiv (coreComparison C D exponentiable) :=
+  mappingToGlobalSectionsCoreIsEquiv C D (canonical C D) (terminate S)
+    (RelativeFunctor.ofExponentiable C D exponentiable) (sections C D exponentiable)
+
+end SCT.GlobalRelativeFunctor.Canonical
+

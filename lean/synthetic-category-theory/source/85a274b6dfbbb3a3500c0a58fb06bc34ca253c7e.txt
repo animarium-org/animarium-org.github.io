@@ -1,0 +1,222 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+
+/-! # Cancelling a pullback square with prescribed edges
+
+Consider a square `η : h ◦ E₀ = E₁ ◦ r` stacked on a square
+`β : d₁ ◦ h = u ◦ d₀`, and an outer square `κ : u ◦ v₀ = v₁ ◦ r` whose vertical
+edges are identified with the composites, `d₀ ◦ E₀ = v₀` and `d₁ ◦ E₁ = v₁`.
+Suppose `recovery` says that `κ` is the pasting of `η` and `β` under these
+identifications. If the lower square and the outer square are pullback squares,
+so is the upper square. This is the pasting lemma with the rectangle replaced
+by an identified square.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pullback.FramedCancellation
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {X₀ X₁ D₀ D₁ Y₀ Y₁ : CAT Γ}
+  (d₀ : MAP D₀ Y₀) (d₁ : MAP D₁ Y₁) (h : MAP D₀ D₁) (u : MAP Y₀ Y₁)
+  (E₀ : MAP X₀ D₀) (E₁ : MAP X₁ D₁) (r : MAP X₀ X₁)
+  (v₀ : MAP X₀ Y₀) (v₁ : MAP X₁ Y₁)
+  (β : (d₁ ◦ h) =₁ (u ◦ d₀)) (lambda0 : (d₀ ◦ E₀) =₁ v₀) (lambda1 : (d₁ ◦ E₁) =₁ v₁)
+  (η : (h ◦ E₀) =₁ (E₁ ◦ r)) (κ : (u ◦ v₀) =₁ (v₁ ◦ r))
+  (recovery : (d₁ ◁ η) =₂
+    (comp_assoc r E₁ d₁ ∙ ((lambda1 ⁻¹ ▷ r) ∙
+      ((id₂ (v₁ ◦ r)) ⁻¹ ∙ (κ ∙ (id₂ (u ◦ v₀) ∙
+        ((u ◁ lambda0) ∙ (((comp_assoc E₀ d₀ u) ⁻¹) ⁻¹ ∙ ((β ▷ E₀) ∙ (comp_assoc E₀ h d₁) ⁻¹)))))))))
+
+local notation "A₀" => comp_assoc E₀ d₀ u
+local notation "A₁" => comp_assoc r E₁ d₁
+local notation "C" => comp_assoc E₀ h d₁
+local notation "L" => u ◁ lambda0
+local notation "R" => lambda1 ▷ r
+local notation "b" => β ▷ E₀
+
+/-- The pasted identification `d₁ ◦ h ◦ E₀ = u ◦ v₀`. -/
+def computationPrefix : (d₁ ◦ (h ◦ E₀)) =₁ (u ◦ v₀) :=
+  L ∙ (A₀ ∙ (b ∙ C ⁻¹))
+local notation "p" => computationPrefix (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (E₀ := E₀) (v₀ := v₀) (β := β) (lambda0 := lambda0)
+
+private def computationLeg :
+    (L ∙ (((A₀ ⁻¹) ⁻¹) ∙ (b ∙ C ⁻¹))) =₂ p :=
+  comp₂_cong (id₂ L) (comp₂_cong (inverse_inverse A₀) (id₂ _))
+
+local notation "computationLegHere" => computationLeg (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (E₀ := E₀) (v₀ := v₀) (β := β) (lambda0 := lambda0)
+
+private def coneLeg : ((id₂ (v₁ ◦ r)) ⁻¹ ∙ (κ ∙ (id₂ (u ◦ v₀) ∙ (L ∙ (((A₀ ⁻¹) ⁻¹) ∙ (b ∙ C ⁻¹)))))) =₂ (κ ∙ p) := by
+  calc
+    _ =₂ id₂ (v₁ ◦ r) ∙ (κ ∙ (id₂ (u ◦ v₀) ∙ p)) := by
+      exact comp₂_cong (inverse_identity _) (comp₂_cong (id₂ κ)
+        (comp₂_cong (id₂ _) (computationLegHere)))
+    _ =₂ κ ∙ (id₂ (u ◦ v₀) ∙ p) := by exact Single.comp₂_unitL _
+    _ =₂ κ ∙ p := by exact comp₂_cong (id₂ κ) (Single.comp₂_unitL p)
+
+local notation "coneLegHere" => coneLeg (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (E₀ := E₀) (v₀ := v₀) (β := β) (lambda0 := lambda0) (r := r) (v₁ := v₁) (κ := κ)
+
+/-- `recovery`, with its identity cells removed. -/
+def recoveredLeg : (d₁ ◁ η) =₂ (A₁ ∙ (R ⁻¹ ∙ (κ ∙ p))) := by
+  calc
+    _ =₂ (A₁ ∙ ((lambda1 ⁻¹ ▷ r) ∙ ((id₂ (v₁ ◦ r)) ⁻¹ ∙ (κ ∙ (id₂ (u ◦ v₀) ∙ (L ∙ (((A₀ ⁻¹) ⁻¹) ∙ (b ∙ C ⁻¹)))))))) := by exact recovery
+    _ =₂ A₁ ∙ (R ⁻¹ ∙ (κ ∙ p)) := by
+      exact comp₂_cong (id₂ A₁)
+        (comp₂_cong (preWhisker_inverse lambda1 r) (coneLegHere))
+
+local notation "recoveredLegHere" => recoveredLeg (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (E₀ := E₀) (v₀ := v₀) (β := β) (lambda0 := lambda0) (E₁ := E₁) (lambda1 := lambda1) (η := η) (r := r) (v₁ := v₁) (κ := κ) (recovery := recovery)
+
+private def framedLeg : (R ∙ (A₁ ⁻¹ ∙ (d₁ ◁ η))) =₂ (κ ∙ p) := by
+  calc
+    _ =₂ R ∙ (A₁ ⁻¹ ∙ (A₁ ∙ (R ⁻¹ ∙ (κ ∙ p)))) := by
+      exact comp₂_cong (id₂ R) (comp₂_cong (id₂ (A₁ ⁻¹)) (recoveredLegHere))
+    _ =₂ R ∙ (R ⁻¹ ∙ (κ ∙ p)) := by exact comp₂_cong (id₂ R) (inv_comp_left A₁ _)
+    _ =₂ κ ∙ p := by exact comp_inv_left R _
+
+local notation "framedLegHere" => framedLeg (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (E₀ := E₀) (v₀ := v₀) (β := β) (lambda0 := lambda0) (E₁ := E₁) (lambda1 := lambda1) (η := η) (r := r) (v₁ := v₁) (κ := κ) (recovery := recovery)
+
+/-- The outer cell obtained by pasting `η` and `β`. -/
+def outerCell : (u ◦ v₀) =₁ (v₁ ◦ r) :=
+  R ∙ (A₁ ⁻¹ ∙ ((d₁ ◁ η) ∙ (C ∙ (b ⁻¹ ∙ (A₀ ⁻¹ ∙ L ⁻¹)))))
+
+local notation "outerCellHere" => outerCell (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (E₀ := E₀) (v₀ := v₀) (β := β) (lambda0 := lambda0) (E₁ := E₁) (lambda1 := lambda1) (η := η) (r := r) (v₁ := v₁)
+
+private def reversePrefix :
+    p ⁻¹ =₂ (C ∙ (b ⁻¹ ∙ (A₀ ⁻¹ ∙ L ⁻¹))) := by
+  calc
+    _ =₂ ((b ∙ C ⁻¹) ⁻¹ ∙ A₀ ⁻¹) ∙ L ⁻¹ := by
+      exact comp₂_cong (inverse_composite A₀ _) (id₂ _) ∙ inverse_composite L _
+    _ =₂ (((C ⁻¹) ⁻¹ ∙ b ⁻¹) ∙ A₀ ⁻¹) ∙ L ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (inverse_composite b _) (id₂ _)) (id₂ _)
+    _ =₂ ((C ∙ b ⁻¹) ∙ A₀ ⁻¹) ∙ L ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (comp₂_cong (inverse_inverse C) (id₂ _)) (id₂ _)) (id₂ _)
+    _ =₂ C ∙ (b ⁻¹ ∙ (A₀ ⁻¹ ∙ L ⁻¹)) := by
+      exact comp₂_assoc _ _ _ ∙ comp₂_assoc _ _ _
+
+local notation "reversePrefixHere" => reversePrefix (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (E₀ := E₀) (v₀ := v₀) (β := β) (lambda0 := lambda0)
+
+/-- It is `κ`. -/
+def outerMatching : outerCellHere =₂ κ := by
+  let q := C ∙ (b ⁻¹ ∙ (A₀ ⁻¹ ∙ L ⁻¹))
+  calc
+    _ =₂ (R ∙ (A₁ ⁻¹ ∙ (d₁ ◁ η))) ∙ q := by exact comp₂_prefix_assoc _ _ _ _
+    _ =₂ (κ ∙ p) ∙ q := by exact comp₂_cong (framedLegHere) (id₂ q)
+    _ =₂ (κ ∙ p) ∙ p ⁻¹ := by exact comp₂_cong (id₂ _) ((reversePrefixHere) ⁻¹)
+    _ =₂ κ := by exact comp_inv_right κ p
+
+local notation "outerMatchingHere" => outerMatching (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (E₀ := E₀) (v₀ := v₀) (β := β) (lambda0 := lambda0) (E₁ := E₁) (lambda1 := lambda1) (η := η) (r := r) (v₁ := v₁) (κ := κ) (recovery := recovery)
+
+private def lowerCone : Cone u d₁ D₀ := ⟨d₀, h, β ⁻¹⟩
+local notation "lowerConeHere" => lowerCone (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (β := β)
+
+private def outerCone : Cone u v₁ X₀ := ⟨v₀, r, κ⟩
+
+local notation "outerConeHere" => outerCone (u := u) (r := r) (v₀ := v₀) (v₁ := v₁) (κ := κ)
+
+private def lowerSwap : Cone d₁ u D₀ := ⟨h, d₀, β⟩
+local notation "lowerSwapHere" => lowerSwap (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (β := β)
+
+private def lowerSwapComparison : cone_swap (lowerConeHere) ≅ᶜ lowerSwapHere :=
+  cone_retarget_match_identification _ _ (inverse_inverse β)
+
+local notation "lowerSwapComparisonHere" => lowerSwapComparison (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (β := β)
+
+private def lowerSwapUniversal (givenLower : IsPullback (lowerConeHere)) :
+    IsPullback (lowerSwapHere) :=
+  isPullback_cone_identification (lowerSwapComparisonHere)
+    (SwappedCone.isPullback (e := givenLower))
+
+/-- The upper square, as a cone over `h, E₁`. -/
+def evaluationCone : Cone h E₁ X₀ := ⟨E₀, r, η⟩
+local notation "evaluationConeHere" => evaluationCone (h := h) (E₀ := E₀) (E₁ := E₁) (r := r) (η := η)
+
+/-- The pasting of the swapped upper and lower squares. -/
+def rectangle : Cone (d₁ ◦ E₁) u X₀ :=
+  Pasting.flatten E₁ d₁ (lowerSwapHere) (cone_swap (evaluationConeHere))
+/-- The swapped outer square, with its left map changed to `d₁ ◦ E₁`. -/
+def model : Cone (d₁ ◦ E₁) u X₀ :=
+  cone_change_left (lambda1 ⁻¹) (cone_swap (outerConeHere))
+local notation "W" => rectangle (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (β := β) (E₀ := E₀) (E₁ := E₁) (r := r) (η := η)
+local notation "T" => model (d₁ := d₁) (u := u) (E₁ := E₁) (r := r) (v₀ := v₀) (v₁ := v₁) (lambda1 := lambda1) (κ := κ)
+local notation "z" => d₁ ◁ η
+local notation "zi" => d₁ ◁ η ⁻¹
+
+private def rectangleInverse : (W).match ⁻¹ =₂ (A₁ ⁻¹ ∙ (z ∙ (C ∙ (b ⁻¹ ∙ A₀ ⁻¹)))) := by
+  have edge : zi ⁻¹ =₂ z := inverse_inverse z ∙ (inv₂ ◁ postWhisker_inverse d₁ η)
+  calc
+    _ =₂ (zi ∙ A₁) ⁻¹ ∙ (A₀ ∙ (b ∙ C ⁻¹)) ⁻¹ := by exact inverse_composite _ _
+    _ =₂ (A₁ ⁻¹ ∙ zi ⁻¹) ∙ ((b ∙ C ⁻¹) ⁻¹ ∙ A₀ ⁻¹) := by
+      exact comp₂_cong (inverse_composite _ _) (inverse_composite _ _)
+    _ =₂ (A₁ ⁻¹ ∙ z) ∙ ((((C ⁻¹) ⁻¹) ∙ b ⁻¹) ∙ A₀ ⁻¹) := by
+      exact comp₂_cong (comp₂_cong (id₂ _) edge) (comp₂_cong (inverse_composite _ _) (id₂ _))
+    _ =₂ (A₁ ⁻¹ ∙ z) ∙ ((C ∙ b ⁻¹) ∙ A₀ ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (comp₂_cong (inverse_inverse C) (id₂ _)) (id₂ _))
+    _ =₂ A₁ ⁻¹ ∙ (z ∙ ((C ∙ b ⁻¹) ∙ A₀ ⁻¹)) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_assoc _ _ _))
+
+local notation "rectangleInverseHere" => rectangleInverse (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (β := β) (E₀ := E₀) (E₁ := E₁) (r := r) (η := η)
+
+private def outerTransport : changeEndpoints L R ((W).match ⁻¹) =₂
+    outerCellHere := by
+  calc
+    _ =₂ R ∙ ((A₁ ⁻¹ ∙ (z ∙ (C ∙ (b ⁻¹ ∙ A₀ ⁻¹)))) ∙ L ⁻¹) := by
+      exact comp₂_cong (id₂ R) (comp₂_cong (rectangleInverseHere) (id₂ _))
+    _ =₂ R ∙ (A₁ ⁻¹ ∙ ((z ∙ (C ∙ (b ⁻¹ ∙ A₀ ⁻¹))) ∙ L ⁻¹)) := by
+      exact comp₂_cong (id₂ R) (comp₂_assoc _ _ _)
+    _ =₂ R ∙ (A₁ ⁻¹ ∙ (z ∙ ((C ∙ (b ⁻¹ ∙ A₀ ⁻¹)) ∙ L ⁻¹))) := by
+      exact comp₂_cong (id₂ R) (comp₂_cong (id₂ _) (comp₂_assoc _ _ _))
+    _ =₂ R ∙ (A₁ ⁻¹ ∙ (z ∙ (C ∙ ((b ⁻¹ ∙ A₀ ⁻¹) ∙ L ⁻¹)))) := by
+      exact comp₂_cong (id₂ R) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_assoc _ _ _)))
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ R) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (comp₂_cong (id₂ _) (comp₂_assoc _ _ _))))
+
+local notation "outerTransportHere" => outerTransport (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (E₀ := E₀) (v₀ := v₀) (β := β) (lambda0 := lambda0) (E₁ := E₁) (lambda1 := lambda1) (η := η) (r := r) (v₁ := v₁)
+
+private def rectangleMatching : (L ∙ (W).match) =₂ (κ ⁻¹ ∙ R) := by
+  have square : (R ∙ (W).match ⁻¹) =₂ (κ ∙ L) :=
+    changeEndpoints_to_square L R ((W).match ⁻¹) κ
+      (outerMatchingHere ∙ outerTransportHere)
+  calc
+    _ =₂ κ ⁻¹ ∙ (κ ∙ (L ∙ (W).match)) := by exact (inv_comp_left κ _) ⁻¹
+    _ =₂ κ ⁻¹ ∙ ((κ ∙ L) ∙ (W).match) := by exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ κ ⁻¹ ∙ ((R ∙ (W).match ⁻¹) ∙ (W).match) := by exact comp₂_cong (id₂ _) (comp₂_cong (square ⁻¹) (id₂ _))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (inv_comp_right R (W).match)
+
+local notation "rectangleMatchingHere" => rectangleMatching (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (E₀ := E₀) (v₀ := v₀) (β := β) (lambda0 := lambda0) (E₁ := E₁) (lambda1 := lambda1) (η := η) (r := r) (v₁ := v₁) (κ := κ) (recovery := recovery)
+
+private def modelMatching : (T).match =₂ (κ ⁻¹ ∙ R) :=
+  comp₂_cong (id₂ (κ ⁻¹)) (inverse_inverse R ∙ (inv₂ ◁ preWhisker_inverse lambda1 r)) ∙
+    cone_change_left_matching (lambda1 ⁻¹) (cone_swap (outerConeHere))
+
+local notation "modelMatchingHere" => modelMatching (d₁ := d₁) (u := u) (E₁ := E₁) (r := r) (v₀ := v₀) (v₁ := v₁) (lambda1 := lambda1) (κ := κ)
+
+/-- The two are identified. -/
+def rectangleComparison : W ≅ᶜ T where
+  left := id₂ r
+  right := lambda0
+  compatible := by
+    calc
+      _ =₂ (T).match := by exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+      _ =₂ κ ⁻¹ ∙ R := by exact modelMatchingHere
+      _ =₂ _ := by exact (rectangleMatchingHere) ⁻¹
+
+local notation "rectangleComparisonHere" => rectangleComparison (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (E₀ := E₀) (v₀ := v₀) (β := β) (lambda0 := lambda0) (E₁ := E₁) (lambda1 := lambda1) (η := η) (r := r) (v₁ := v₁) (κ := κ) (recovery := recovery)
+
+/-- If the lower and the outer squares are pullback squares, so is the upper
+square. -/
+def isPullback (givenLower : IsPullback (lowerConeHere))
+    (givenOuter : IsPullback (outerConeHere)) :
+    IsPullback (evaluationConeHere) := by
+  have modelUniversal : IsPullback T :=
+    isPullback_change_left (lambda1 ⁻¹) _
+      (SwappedCone.isPullback (e := givenOuter))
+  have rectangleUniversal : IsPullback W :=
+    isPullback_cone_identification (cone_inverse (rectangleComparisonHere)) modelUniversal
+  exact swapReflectsPullback (evaluationConeHere)
+    (SCT.Pullback.Pasting.cancelIsPullback E₁ d₁ (lowerSwapHere)
+      (lowerSwapUniversal (d₀ := d₀) (d₁ := d₁) (h := h) (u := u) (β := β) (givenLower := givenLower)) (cone_swap (evaluationConeHere)) rectangleUniversal)
+
+end SCT.Pullback.FramedCancellation

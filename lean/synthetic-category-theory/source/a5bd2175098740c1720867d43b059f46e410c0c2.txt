@@ -1,0 +1,98 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.HomCompositionLaws
+
+/-! Points of the existing Hom categories represent framed arrows with their
+original endpoints. The terminal normalization is explicit in both directions;
+composition is read using the existing fixed Hom composition maps.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomComposition.Points
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.Family.Calculation
+open SCT.Cone SCT.Cone.Identifications SCT.Terminal SCT.Terminal.Constructions
+open SCT.Triangle SCT.Triangle.Segal SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C : CAT Γ} (x y : MAP One C)
+
+def point (alpha : MorphismFamily x y) : MAP One (Hom C x y) :=
+  realize x y (retarget_family alpha ((const_over_terminal x) ⁻¹) ((const_over_terminal y) ⁻¹))
+
+def family (value : MAP One (Hom C x y)) : MorphismFamily x y :=
+  retarget_family (read x y value) (const_over_terminal x) (const_over_terminal y)
+
+def pointComparison {alpha beta : MorphismFamily x y} (given : alpha ≅ₘ beta) :
+    point x y alpha =₁ point x y beta :=
+  comparison x y (retarget_family_comparison _ _ given)
+
+def familyComparison {value other : MAP One (Hom C x y)} (given : value =₁ other) :
+    family x y value ≅ₘ family x y other :=
+  retarget_family_comparison _ _ (familyImage x y value (read x y other)
+    (cone_compose (readImage x y other)
+      (cone_action_One (EndpointFiber.universal (f := x) (g := y)) given)))
+
+def familyPoint (alpha : MorphismFamily x y) : family x y (point x y alpha) ≅ₘ alpha := by
+  calc
+    _ ≅ₘ retarget_family (retarget_family alpha ((const_over_terminal x) ⁻¹) ((const_over_terminal y) ⁻¹))
+        (const_over_terminal x) (const_over_terminal y) :=
+      retarget_family_comparison _ _ (realizeFamily x y _)
+    _ ≅ₘ alpha := family_comparison _ alpha (id₂ alpha.arrow)
+      ((comp_inv_left (const_over_terminal x) alpha.source_frame) ⁻¹ ∙
+        (Single.comp₂_unitR alpha.source_frame ∙ comp₂_cong (id₂ alpha.source_frame) (postWhisker_id₂ ev₀ alpha.arrow)))
+      ((comp_inv_left (const_over_terminal y) alpha.target_frame) ⁻¹ ∙
+        (Single.comp₂_unitR alpha.target_frame ∙ comp₂_cong (id₂ alpha.target_frame) (postWhisker_id₂ ev₁ alpha.arrow)))
+
+def pointFamily (value : MAP One (Hom C x y)) : point x y (family x y value) =₁ value := by
+  apply (fun change => realizeRead x y value ∙ comparison x y change)
+  exact family_comparison _ _ (id₂ _)
+    ((inv_comp_left (const_over_terminal x) (read x y value).source_frame) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))
+    ((inv_comp_left (const_over_terminal y) (read x y value).target_frame) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))
+
+private def terminalRestriction (alpha : MorphismFamily x y) :
+    retarget_family (restrict_family alpha (terminate One)) (const_over_terminal x) (const_over_terminal y) ≅ₘ alpha :=
+  (FamilySquare.compose (FamilySquare.ofComparison (restrict_family_id alpha))
+    (FamilySquare.parameter alpha (terminal_identification (terminate One) (id₁ One)))).comparison
+
+variable (z : MAP One C) (segal : IsEquiv (short_edges C))
+
+def precompose (alpha : MorphismFamily x y) (value : MAP One (Hom C y z)) :
+    family x z (HomComposition.precompose x y z segal alpha ◦ value) ≅ₘ
+      compose segal alpha (family y z value) := by
+  calc
+    _ ≅ₘ retarget_family (compose segal (restrict_family alpha (terminate One)) (read y z value))
+        (const_over_terminal x) (const_over_terminal z) :=
+      retarget_family_comparison _ _ (readPrecompose x y segal z alpha value)
+    _ ≅ₘ compose segal
+        (retarget_family (restrict_family alpha (terminate One)) (const_over_terminal x) (const_over_terminal y))
+        (family y z value) := retargetComposition segal _ _ _ _ _
+    _ ≅ₘ _ := composeComparison segal (terminalRestriction x y alpha) (refl _)
+
+def postcompose (alpha : MorphismFamily y z) (value : MAP One (Hom C x y)) :
+    family x z (HomComposition.postcompose x y z segal alpha ◦ value) ≅ₘ
+      compose segal (family x y value) alpha := by
+  calc
+    _ ≅ₘ retarget_family (compose segal (read x y value) (restrict_family alpha (terminate One)))
+        (const_over_terminal x) (const_over_terminal z) :=
+      retarget_family_comparison _ _ (readPostcompose x y segal z alpha value)
+    _ ≅ₘ compose segal (family x y value)
+        (retarget_family (restrict_family alpha (terminate One)) (const_over_terminal y) (const_over_terminal z)) :=
+      retargetComposition segal _ _ _ _ _
+    _ ≅ₘ _ := composeComparison segal (refl _) (terminalRestriction y z alpha)
+
+def precomposePoint (alpha : MorphismFamily x y) (beta : MorphismFamily y z) :
+    (HomComposition.precompose x y z segal alpha ◦ point y z beta) =₁
+      point x z (compose segal alpha beta) :=
+  pointComparison x z (followedBy (precompose x y z segal alpha (point y z beta))
+    (composeComparison segal (refl _) (familyPoint y z beta))) ∙
+      (pointFamily x z _) ⁻¹
+
+def postcomposePoint (alpha : MorphismFamily y z) (beta : MorphismFamily x y) :
+    (HomComposition.postcompose x y z segal alpha ◦ point x y beta) =₁
+      point x z (compose segal beta alpha) :=
+  pointComparison x z (followedBy (postcompose x y z segal alpha (point x y beta))
+    (composeComparison segal (familyPoint x y beta) (refl _))) ∙
+      (pointFamily x z _) ⁻¹
+
+end SCT.Morphism.HomComposition.Points

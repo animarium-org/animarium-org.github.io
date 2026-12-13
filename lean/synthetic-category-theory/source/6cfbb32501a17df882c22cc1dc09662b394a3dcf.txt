@@ -1,0 +1,123 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS06_FiberwiseEquivalences.FiberwiseEquivalence
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.ProjectedFiberOperations
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+
+/-! The fiberwise pullback criterion, `cor:Homotopy_Pullback_Of_Left_Fibrations_Fiberwise`.
+At x the map A_x → B_{g(x)} is the canonical factor of the pasted fiber cone.
+Its matching uses the entire supplied square.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.UniversalFamilies.FiberwisePullback
+open SCT SCT.Operations SCT.Equivalence SCT.Over SCT.Contexts SCT.Contexts.Recovery
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.MappingAnima.Core SCT.Fibration
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Isomorphism
+open SCT.Triangle SCT.Square.Gluing SCT.Morphism
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+section Local
+variable {Γ : Context} {A B C D T : CAT Γ} {q : MAP B D} {g : MAP C D}
+    (s : Cone q g A) (t : Cone q g T) (j : MAP A T)
+    (image : cone_restrict j t ≅ᶜ s) (b : MAP One T)
+
+
+def atPoint {R : CAT Γ} (x : MAP R C) : Cone q (g ◦ x) (Pullback s.right x) :=
+  Projected.Fibers.fiber s x (pullback_cone s.right x)
+
+def atPointOfPullback (given : IsPullback s) {R : CAT Γ} (x : MAP R C) :
+    IsPullback (atPoint s x) :=
+  SwappedCone.isPullback (e := SCT.Pullback.Pasting.pasteIsPullback x g (cone_swap s)
+    (SwappedCone.isPullback (e := given)) (cone_swap (pullback_cone s.right x))
+    (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)))
+
+local notation "x" => t.right ◦ b
+local notation "fiber" => pullback_cone s.right x
+
+private def relative : FunctorOverBase (⟨A, s.right⟩ : CategoryOverBase C) ⟨T, t.right⟩ :=
+  ⟨j, image.right⟩
+
+local notation "F" => relative s t j image
+local notation "src" => Over.BaseChange.canonical x (CategoryOverBase.category_over A s.right)
+local notation "dst" => Over.BaseChange.canonical x (CategoryOverBase.category_over T t.right)
+local notation "whole" => Over.BaseChange.Cartesian.rectangle src F
+local notation "middle" => Composite.cone j t.right whole
+
+private def rectangleImage : cone_change_left (image.right ⁻¹) fiber ≅ᶜ whole := by
+  apply cone_retarget_match_identification
+  exact comp₂_cong (id₂ _) (inverse_inverse _ ∙ (inv₂ ◁ preWhisker_inverse image.right (fiber).left)) ∙
+    cone_change_left_matching (image.right ⁻¹) fiber
+
+/-- Pasting the middle square gives back the actual fiber at x. -/
+private def fiberImage : Projected.Fibers.fiber t x middle ≅ᶜ atPoint s x := by
+  calc
+    _ ≅ᶜ Projected.Fibers.fiber (cone_restrict j t) x whole :=
+      Projected.Fibers.composite t x j whole
+    _ ≅ᶜ Projected.Fibers.fiber (cone_restrict j t) x (cone_change_left (image.right ⁻¹) fiber) :=
+      Projected.Fibers.compare (cone_restrict j t) x (cone_inverse (rectangleImage s t j image b))
+    _ ≅ᶜ _ := Projected.Fibers.changeCone (cone_restrict j t) x image fiber
+
+def contractible (targetUniversal : IsPullback t) (fiberUniversal : IsPullback (atPoint s x)) :
+    IsContractible (Pullback j b) := by
+  have pasted := isPullback_cone_identification (cone_inverse (fiberImage s t j image b)) fiberUniversal
+  have inner := SCT.Pullback.Pasting.cancelIsPullback x g (cone_swap t)
+    (SwappedCone.isPullback (e := targetUniversal)) (cone_swap middle)
+    (swapReflectsPullback _ pasted)
+  have mapped : IsEquiv (FiberwiseEquivalence.map F b) :=
+    restrictionIsEquiv (dst).cone _ (dst).universal (isPullback_cone_identification
+      (cone_inverse (Over.BaseChange.Cartesian.squareImage src dst F)) (swapReflectsPullback _ inner))
+  exact FiberwiseEquivalence.contractible F b mapped
+end Local
+
+variable {Γ : Context} {A B C D : CAT Γ} {q : MAP B D} {g : MAP C D} (s : Cone q g A)
+/-- A universal square gives its fiber rectangle after extension by any anima.
+The factor of the original square retains its entire weakened cone image. -/
+def contextualAtPoint {I : AN Γ} {W : Contexts.Core Γ (extend Γ I)}
+    (P : Products.Data W) (PU : Products.Universal W P)
+    (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+    (given : IsPullback s) {R : CAT (extend Γ I)} (point : MAP R (W.obj C)) :
+    IsPullback (atPoint (ConeTransport.cone W s) point) := by
+  let j := pullback_factor s
+  have mapped : IsEquiv (W.map j) :=
+    ⟨W.map given.inverse, W.comp _ _ ∙ (W.point given.left_inverse_law ∙ (W.unit _) ⁻¹),
+      W.comp _ _ ∙ (W.point given.right_inverse_law ∙ (W.unit _) ⁻¹)⟩
+  exact atPointOfPullback _ (isPullback_cone_identification (ConeTransport.factorBeta O s)
+    (restrictIsPullback _ _ (Sums.WeakeningPullback.universal P PU S U O q g) mapped)) point
+
+local notation "T" => Pullback q g
+local notation "j" => pullback_factor s
+variable {W : Contexts.Core Γ (extend Γ (coreAnima (Pullback q g)))}
+    (P : Products.Data W) (PU : Products.Universal W P)
+    (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+    (e : Equiv (S.total (One : CAT (extend Γ (coreAnima (Pullback q g))))) (MappingAnima.Core.Core (Pullback q g)))
+    (recovery : IsEquiv (Contexts.Recovery.total S e (coreProjection (pullback_factor s))))
+    (rezk : RezkCondition (Pullback q g)) (segal : IsEquiv (short_edges (Pullback q g)))
+    (arrowSegal : IsEquiv (short_edges (Ar (Pullback q g)))) (squares : SquareCondition (Pullback q g))
+    (principle : Principle Γ)
+local notation "b" => W.map (coreInclusion T) ◦ generic S e
+local notation "base" => ConeTransport.cone W (pullback_cone q g)
+local notation "test" => ConeTransport.cone W s
+variable (fibers : IsPullback (atPoint (ConeTransport.cone W s) (W.map (pullback_cone q g).right ◦ (W.map (coreInclusion (Pullback q g)) ◦ generic S e))))
+
+private def comparisonOver : FunctorOverBase (⟨A, s.right⟩ : CategoryOverBase C) ⟨T, pullback₂⟩ :=
+  ⟨j, (pullback_factor_β s).right⟩
+
+private def genericContraction : IsContractible (Pullback (W.map j) b) :=
+  contractible test base (W.map j) (ConeTransport.factorBeta O s) b
+    (Sums.WeakeningPullback.universal P PU S U O q g) fibers
+
+def left (vertical : IsLeftFibration s.right) (right : IsLeftFibration q) : IsPullback s :=
+  leftOfContractibleFibers rezk segal arrowSegal squares principle P PU S U O e recovery
+    (genericContraction s P PU S U O e fibers)
+    (FiberwiseEquivalence.leftFibration (comparisonOver s) vertical
+      (Fibration.BaseChange.leftPullback q g right))
+
+def right (vertical : IsRightFibration s.right) (right : IsRightFibration q) : IsPullback s :=
+  rightOfContractibleFibers rezk segal arrowSegal squares principle P PU S U O e recovery
+    (genericContraction s P PU S U O e fibers)
+    (FiberwiseEquivalence.rightFibration (comparisonOver s) vertical
+      (Fibration.BaseChange.rightPullback q g right))
+
+end SCT.FunctorialityUniversals.UniversalFamilies.FiberwisePullback

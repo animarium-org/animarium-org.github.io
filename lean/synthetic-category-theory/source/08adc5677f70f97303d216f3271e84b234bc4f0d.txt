@@ -1,0 +1,85 @@
+import SCT.VolumeI.Chapter03_Constructions.S02_Localizations.SS01_InvertingFunctors.InvertingFunctors.InvertingFunctors
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS01_Substitution.PostcompositionRestriction
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.PresentedFunctoriality
+
+/-! Precomposition along a collection-preserving functor. The map of
+object collections retains its entire pullback cone; the categorical
+restriction retains its triangle over the ambient functor category.
+
+Manuscript: Section 3.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.InvertingFunctors.Precomposition
+open SCT SCT.Operations SCT.Subcategory SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.InternalPostcomposition SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun
+open SCT.FunctorCategory.Functoriality SCT.Morphism SCT.Morphism.Walking SCT.Isomorphism
+open SCT.Over SCT.Over.Factorization SCT.Over.Identifications.OverBase
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D : CAT Γ}
+variable {W : ArrowCollection «[1]» A} {V : ArrowCollection «[1]» B} {f : MAP A B}
+variable (preserves : ArrowCollection.Preserves W V f)
+
+def actionImage : (objectAction W ◦ mapPost (funPre (D := D) f)) =₁
+    (mapPre (factor preserves) ◦ objectAction V) := by
+  calc
+    _ =₁ action W ◦ (coreFunUncurrying ◦ mapPost (funPre f)) := by exact comp_assoc _ _ _
+    _ =₁ action W ◦ (mapPre f ◦ coreFunUncurrying) := by exact action W ◁ CoreOfFun.pre f
+    _ =₁ mapPre W.inclusion ◦ (post «[1]» A D ◦ (mapPre f ◦ coreFunUncurrying)) := by exact comp_assoc _ _ _
+    _ =₁ mapPre W.inclusion ◦ (mapPre (mapPost f) ◦ (post «[1]» B D ◦ coreFunUncurrying)) := by
+      exact mapPre W.inclusion ◁ precomposition (core_isAn (Fun B D)) f coreFunUncurrying
+    _ =₁ (mapPre W.inclusion ◦ mapPre (mapPost f)) ◦ (post «[1]» B D ◦ coreFunUncurrying) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ mapPre (mapPost f ◦ W.inclusion) ◦ (post «[1]» B D ◦ coreFunUncurrying) := by exact mapPre_comp _ _ ▷ _
+    _ =₁ mapPre (V.inclusion ◦ factor preserves) ◦ (post «[1]» B D ◦ coreFunUncurrying) := by exact mapPre_eq ((triangle preserves) ⁻¹) ▷ _
+    _ =₁ (mapPre (factor preserves) ◦ mapPre V.inclusion) ◦ (post «[1]» B D ◦ coreFunUncurrying) := by exact (mapPre_comp _ _) ⁻¹ ▷ _
+    _ =₁ mapPre (factor preserves) ◦ (mapPre V.inclusion ◦ (post «[1]» B D ◦ coreFunUncurrying)) := by exact comp_assoc _ _ _
+    _ =₁ _ := by exact mapPre (factor preserves) ◁ (comp_assoc _ _ _) ⁻¹
+
+variable (embedding : Embedding.IsEmbedding (projection (C := D)))
+
+def objectCone : Cone (objectAction W) (mapPost (isoArrow D)) (objects V embedding).category where
+  left := mapPost (funPre f) ◦ (objects V embedding).inclusion
+  right := mapPre (factor preserves) ◦ pullback₂
+  «match» := by
+    calc
+      _ =₁ (objectAction W ◦ mapPost (funPre f)) ◦ (objects V embedding).inclusion := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (mapPre (factor preserves) ◦ objectAction V) ◦ (objects V embedding).inclusion := by exact actionImage preserves ▷ _
+      _ =₁ mapPre (factor preserves) ◦ (objectAction V ◦ (objects V embedding).inclusion) := by exact comp_assoc _ _ _
+      _ =₁ mapPre (factor preserves) ◦ (mapPost (isoArrow D) ◦ pullback₂) := by exact mapPre (factor preserves) ◁ pullback_match
+      _ =₁ (mapPre (factor preserves) ◦ mapPost (isoArrow D)) ◦ pullback₂ := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (mapPost (isoArrow D) ◦ mapPre (factor preserves)) ◦ pullback₂ := by exact prePost _ _ ▷ _
+      _ =₁ _ := by exact comp_assoc _ _ _
+
+def onObjects : ArrowCollection.Preserves (objects V embedding) (objects W embedding) (funPre f) :=
+  FunctorOverBase.functor_over (pullback_factor (objectCone preserves embedding)) (pullback_factor_β _).left
+
+def objectImage : ConeIdentification₁
+    (cone_restrict (factor (onObjects preserves embedding)) (pullback_cone _ _)) (objectCone preserves embedding) :=
+  pullback_factor_β _
+
+variable (source : ObjectPresentation (objects V embedding)) (target : ObjectPresentation (objects W embedding))
+
+def restriction : Factorization target.inclusion (funPre f ◦ source.inclusion) :=
+  ArrowPresentation.Functoriality.restriction source target (onObjects preserves embedding)
+
+def coreImage : (factor target.arrows ◦ mapPost (C := One) (factor (restriction preserves embedding source target))) =₁
+    (factor (onObjects preserves embedding) ◦ factor source.arrows) :=
+  ArrowPresentation.Functoriality.arrowImage source target (onObjects preserves embedding)
+
+/-- Identity comparison, with the ambient precomposition unitor included. -/
+def identityComparison (W : ArrowCollection «[1]» A) (given : ObjectPresentation (objects W embedding)) :
+    IdentificationOver (A := One)
+      (factorization_retarget (comp_unitL given.inclusion ∙ (funPre_id A D ▷ given.inclusion))
+        (restriction (ArrowCollection.identity W) embedding given given))
+      (id_over (CategoryOverBase.category_over given.category given.inclusion)) :=
+  Embedding.factorizationComparison given.isEmbedding _ _
+
+variable {U : ArrowCollection «[1]» C} {g : MAP B C} (next : ArrowCollection.Preserves V U g)
+variable (third : ObjectPresentation (objects U embedding))
+
+def compositionComparison : IdentificationOver (A := One)
+    (restriction (ArrowCollection.composite preserves next) embedding third target)
+    (factorization_retarget (funPre_comp f g ▷ third.inclusion)
+      (Restrictions.composite (restriction next embedding third source) (restriction preserves embedding source target))) :=
+  Embedding.factorizationComparison target.isEmbedding _ _
+end SCT.InvertingFunctors.Precomposition

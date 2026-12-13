@@ -1,0 +1,78 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS08_LocalArrows.LocalCocartesianTriangleTerminal
+
+/-! A locally cocartesian edge ending at the last vertex of a base
+triangle gives an equivalence on Homs into objects over that vertex in
+the pullback over the entire triangle.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.IncomingFace
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Equivalence SCT.Theory SCT.UniversalArrows.RelativeSliceHom
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+
+open SCT.Triangle SCT.Triangle.Walking SCT.FunctorCategory.CoreOfFun SCT.Isomorphism
+open SCT.Adjunction.Evaluation SCT.DirectedPullback
+variable {Γ : Context} {A B H P : CAT Γ} (S : SegalTheory)
+
+def changePrecompose {x y x' y' : MAP P H} (alpha : MorphismFamily x y) (alpha' : MorphismFamily x' y')
+    (z z' : MAP P H) (arrow : alpha'.arrow =₁ alpha.arrow) (target : z' =₁ z)
+    (given : IsEquiv (Composition.Precompose.map (S.segal H) x y z alpha)) :
+    IsEquiv (Composition.Precompose.map (S.segal H) x' y' z' alpha') := by
+  have first := Functoriality.unframeIsEquiv ev₀ alpha.arrow (identityArrow ◦ z) x z
+    alpha.source_frame (ConstantFamily.native z).source_frame
+    (equiv_transport (HomIdentityComposition.Target.mapComparison z alpha (S.segal H))
+      (equiv_compose _ _ (NativeHom.Target.isEquiv alpha z (S.segal _) (S.segal _) (S.segal _)
+        (S.segal _) (S.squares _) (S.segal _) (S.squares _) (S.squares _)) given))
+  exact DirectedCriteriaHom.precomposeIsEquiv (S.segal _) (S.segal _) (S.squares _) (S.segal _)
+    (S.squares _) (S.segal _) (S.segal _) (S.squares _) alpha' z'
+    (Functoriality.inputIsEquiv ev₀ arrow (identityArrow ◁ target) first)
+
+variable {p : MAP A B} {baseTriangle : MAP «[2]» B}
+  (s : Cone p baseTriangle H) (us : IsPullback s) (face : MAP «[1]» («[2]» (Γ := Γ)))
+  (endAt : (face ◦ one) =₁ vertex₂) (alpha : MAP One (Ar A)) (lifted : MAP «[1]» H)
+  (above : (s.left ◦ lifted) =₁ Points.decode alpha) (below : (s.right ◦ lifted) =₁ face)
+local notation "j" => FaceInsertion.inclusion s us face (Points.decode alpha) lifted above below
+local notation "fs" => FaceInsertion.square s us face (Points.decode alpha) lifted above below
+local notation "uf" => FaceInsertion.universal s us face (Points.decode alpha) lifted above below
+local notation "loc" => LocalArrow.category p (Points.decode alpha)
+local notation "q" => LocalArrow.projection p (Points.decode alpha)
+local notation "diag" => LocalArrow.diagonal p (Points.decode alpha)
+local notation "a" => restrict_family (LocalFactorization.diagonalFamily p alpha) (terminate P)
+variable (z : MAP P H) (over : (s.right ◦ z) =₁ const vertex₂)
+
+private def targetCone : Cone face s.right P :=
+  ⟨const one, z, over ⁻¹ ∙ ((endAt ▷ terminate P) ∙ (comp_assoc (terminate P) one face) ⁻¹)⟩
+local notation "dst" => UniversalCone.factor (s := fs) (e := uf) (targetCone s face endAt z over)
+local notation "frame" => UniversalCone.β (s := fs) (e := uf) (targetCone s face endAt z over)
+
+private def hom (x : MAP P loc) : IsEquiv (CompositionFunctoriality.map j x dst) :=
+  FaceInsertion.onHoms s us face (Points.decode alpha) lifted above below x dst
+    (TriangleTerminal.incoming S face endAt (q ◦ x) (q ◦ dst) (frame).left)
+
+/-- In the total triangle, the prescribed lifted edge gives the true
+precomposition equivalence on every external anima family ending over 2. -/
+def precompose (an : isAn P) (localArrow : IsLocallyCocartesianArrow p alpha)
+    {x y : MAP P H} (actual : MorphismFamily x y)
+    (arrow : actual.arrow =₁ const (funName lifted)) :
+    IsEquiv (Composition.Precompose.map (S.segal H) x y z actual) := by
+  have source := LocalFactorization.diagonalPrecompose p S alpha localArrow an dst (frame).left
+  have first := hom S s us face endAt alpha lifted above below z over (const (ev₀ ◦ funName diag))
+  have last := hom S s us face endAt alpha lifted above below z over (const (ev₁ ◦ funName diag))
+  let mapped := Postcomposition.map j a
+  have transferred : IsEquiv (Composition.Precompose.map (S.segal H) _ _ (j ◦ dst) mapped) :=
+    equiv_cancel_right _ _ last (equiv_transport
+      (CompositionFunctoriality.Precompose.matching j (S.segal loc) (S.segal H) _ _ _ a)
+      (equiv_compose _ _ source first))
+  have edge : (funPost j ◦ funName diag) =₁ funName lifted :=
+    Points.nameIdentification (FaceInsertion.pointImage s us face (Points.decode alpha) lifted above below) ∙
+      funName_post j diag
+  have useEdge : actual.arrow =₁ mapped.arrow :=
+    comp_assoc (terminate P) (funName diag) (funPost j) ∙ ((edge ⁻¹ ▷ terminate P) ∙ arrow)
+  exact changePrecompose S mapped actual (j ◦ dst) z useEdge ((frame).right ⁻¹) transferred
+
+end SCT.Fibration.Cocartesian.IncomingFace

@@ -1,0 +1,142 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.SlicePostcomposition
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS02_CocartesianMorphisms.MorphismHomSquares
+import SCT.Theory.CategoryStructure
+
+/-! The slice square dual to manuscript 1327. Its horizontal functors
+postcompose in the endpoint fibers. Its vertical functors apply F and reindex
+the variable source. The specified matching pastes their native cone laws.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.SliceComparison
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Over SCT.Triangle SCT.Triangle.Segal
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {A B : CAT Γ} (F : MAP A B) {x y : MAP One A}
+
+namespace Postcompose
+variable (segal : IsEquiv (short_edges A)) (alpha : MorphismFamily x y)
+
+def map : MAP (Slice A x) (Slice A y) :=
+  Composition.Postcompose.map segal (id₁ A) (const x) (const y) (restrict_family alpha (terminate A))
+
+def image : cone_restrict (map segal alpha) (universal (f := id₁ A) (g := const y)) ≅ᶜ
+    boundary_cone (slice_projection x)
+      (Composition.Postcompose.family segal (id₁ A) (const x) (const y) (restrict_family alpha (terminate A))) :=
+  Composition.Postcompose.image segal _ _ _ _
+
+def projection : (slice_projection y ◦ map segal alpha) =₁ slice_projection x := (image segal alpha).right
+end Postcompose
+
+namespace Vertex
+variable (a : MAP One A)
+
+private def variableFrame : (F ◦ id₁ A) =₁ (id₁ B ◦ F) := (comp_unitL F) ⁻¹ ∙ comp_unitR F
+private def constantFrame : (F ◦ const (P := A) a) =₁ (const (F ◦ a) ◦ F) :=
+  (const_pre (F ◦ a) F) ⁻¹ ∙ (comp_assoc (terminate A) a F) ⁻¹
+
+local notation "normal" => Changes.map (variableFrame F) (constantFrame F a)
+local notation "raw" => EndpointReindexing.square (id₁ B) (const (F ◦ a)) F
+local notation "restricted" => cone_restrict normal raw
+local notation "oldBase" => base (f := F ◦ id₁ A) (g := F ◦ const (P := A) a)
+
+def square : Cone (slice_projection (F ◦ a)) F (category (f := F ◦ id₁ A) (g := F ◦ const (P := A) a)) :=
+  cone_change_legs restricted (restricted).left oldBase (id₂ _) (Changes.image (variableFrame F) (constantFrame F a)).right
+
+def image : restricted ≅ᶜ square F a :=
+  cone_change_legs_β restricted (restricted).left oldBase (id₂ _) (Changes.image (variableFrame F) (constantFrame F a)).right
+
+def universal : IsPullback (square F a) :=
+  isPullback_cone_identification (image F a) (restrictIsPullback raw normal
+    (EndpointReindexing.isPullback (id₁ B) (const (F ◦ a)) F) (Changes.isEquiv (variableFrame F) (constantFrame F a)))
+
+variable (segalB : IsEquiv (short_edges B)) (alpha : MorphismFamily x y)
+local notation "constantArrow" => restrict_family alpha (terminate A)
+local notation "normalized" => retarget_family (Postcomposition.map F constantArrow) (constantFrame F x) (constantFrame F y)
+local notation "supplied" => restrict_family (restrict_family (Postcomposition.map F alpha) (terminate B)) F
+local notation "source" => id₁ B ◦ F
+local notation "middle" => const (F ◦ x) ◦ F
+local notation "target" => const (F ◦ y) ◦ F
+
+def arrowImage : normalized ≅ₘ supplied :=
+  (FamilySquare.compose (FamilySquare.constantRestriction (Postcomposition.map F alpha) F).inverse
+    (FamilySquare.postRestriction F alpha (terminate A)).inverse).comparison
+
+def normalizedMap :
+    Composition.Postcompose.map segalB source middle target normalized =₁
+      Composition.Postcompose.map segalB source middle target supplied := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ boundary_cone base (Composition.Postcompose.family segalB source middle target normalized) := by
+      exact Composition.Postcompose.image _ _ _ _ _
+    _ ≅ᶜ boundary_cone base (Composition.Postcompose.family segalB source middle target supplied) := by
+      exact boundaryComparison _ (composeComparison segalB (Family.Calculation.refl _)
+        (restrict_family_comparison _ (arrowImage F alpha)))
+    _ ≅ᶜ _ := by exact cone_inverse (Composition.Postcompose.image _ _ _ _ _)
+
+def lowerMatching :=
+  FramedPostcomposition.matching segalB (variableFrame F) (constantFrame F x) (constantFrame F y)
+    (Postcomposition.map F constantArrow)
+end Vertex
+
+/-- Apply the endpoint functor and project the variable source from the
+base-change presentation of the target slice. -/
+def map (a : MAP One A) : MAP (Slice A a) (Slice B (F ◦ a)) :=
+  (Vertex.square F a).left ◦ CompositionFunctoriality.map F (id₁ A) (const a)
+
+def projection (a : MAP One A) :
+    (slice_projection (F ◦ a) ◦ map F a) =₁ (F ◦ slice_projection a) := by
+  let vertex := Vertex.square F a
+  let act := CompositionFunctoriality.map F (id₁ A) (const a)
+  calc
+    _ =₁ (slice_projection (F ◦ a) ◦ vertex.left) ◦ act := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (F ◦ vertex.right) ◦ act := by exact vertex.match ▷ act
+    _ =₁ F ◦ (vertex.right ◦ act) := by exact comp_assoc _ _ _
+    _ =₁ _ := by exact F ◁ EndpointFiber.Functoriality.baseImage F _ _ _ _ (id₂ _) (id₂ _)
+
+private def paste {P Q P' Q' P'' Q'' : CAT Γ}
+    {t : MAP P Q} {m : MAP P' Q'} {b : MAP P'' Q''}
+    {l : MAP P P'} {r : MAP Q Q'} {l' : MAP P' P''} {r' : MAP Q' Q''}
+    (upper : (r ◦ t) =₁ (m ◦ l)) (lower : (r' ◦ m) =₁ (b ◦ l')) :
+    ((r' ◦ r) ◦ t) =₁ (b ◦ (l' ◦ l)) :=
+  ((Over.Square.comp_square
+    (⟨l', r', lower ⁻¹⟩ : Over.Square.Square m b)
+    (⟨l, r, upper ⁻¹⟩ : Over.Square.Square t m)).cell) ⁻¹
+
+variable (segalA : IsEquiv (short_edges A)) (segalB : IsEquiv (short_edges B)) (alpha : MorphismFamily x y)
+local notation "top" => Postcompose.map segalA alpha
+local notation "bottom" => Postcompose.map segalB (Postcomposition.map F alpha)
+local notation "reindex" => EndpointReindexing.map (id₁ B) (const (F ◦ y)) F
+
+def square : Cone (map F y) bottom (Slice A x) where
+  left := top
+  right := map F x
+  «match» := by
+    apply paste (CartesianMorphism.square F segalA segalB (const x) (const y) (id₁ A)
+      (restrict_family alpha (terminate A))).match
+    apply paste (Vertex.lowerMatching F segalB alpha)
+    exact ReindexingPostcomposition.matching segalB (id₁ B) (const (F ◦ x)) (const (F ◦ y)) F
+      (restrict_family (Postcomposition.map F alpha) (terminate B)) ∙
+      (reindex ◁ Vertex.normalizedMap F segalB alpha)
+
+def target : CategoryOverBase A := ⟨Pullback (map F y) bottom, slice_projection y ◦ pullback₁⟩
+
+def comparison : FunctorOverBase
+    (⟨Slice A x, slice_projection x⟩ : CategoryOverBase A) (target F segalB alpha) where
+  functor := pullback_factor (square F segalA segalB alpha)
+  cell := by
+    calc
+      _ =₁ slice_projection y ◦ (pullback₁ ◦ pullback_factor (square F segalA segalB alpha)) := by exact comp_assoc _ _ _
+      _ =₁ slice_projection y ◦ top := by exact _ ◁ pullback_factor_β₁ _
+      _ =₁ _ := by exact Postcompose.projection segalA alpha
+
+def image : cone_restrict (comparison F segalA segalB alpha).functor (pullback_cone (map F y) bottom) ≅ᶜ
+    square F segalA segalB alpha := pullback_factor_β _
+
+end SCT.Fibration.Pointwise.SliceComparison
+end

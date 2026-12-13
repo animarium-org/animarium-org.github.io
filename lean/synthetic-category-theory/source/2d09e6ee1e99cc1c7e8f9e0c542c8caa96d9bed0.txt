@@ -1,0 +1,122 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS04_CompositionLaws.InternalPostcomposition
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS04_CompositionLaws.CompositionLaws
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS03_FunctorsOfTwoVariables.ArgumentSubstitution.ArgumentSubstitution
+
+/-! # Internal postcomposition and restriction of the test category
+
+Restricting the test category along `v : J → I` commutes with internal postcomposition.
+This is associativity of internal composition with a named functor on the right.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.InternalPostcomposition
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.MappingAnima
+open SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality SCT.MappingAnima.Composition
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductPairing
+open SCT.Ident.Coherence
+open SCT.Ident.Specialization SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I J A B P : CAT Γ}
+
+/-- Precomposition and postcomposition commute: `v^* ∘ f_* = f_* ∘ v^*`. -/
+def prePost (v : MAP J I) (f : MAP A B) :
+    (mapPre v ◦ mapPost (C := I) f) =₁ (mapPost (C := J) f ◦ mapPre v) := by
+  apply uncurry_reflect (map_isAn I A)
+  calc
+    _ =₁ uncurry (mapPost f) ◦ productMap (id₁ (Map I A)) v := by exact mapPre_uncurry _ _
+    _ =₁ (f ◦ mapEval) ◦ productMap (id₁ (Map I A)) v := by exact mapPost_β f ▷ _
+    _ =₁ f ◦ (mapEval ◦ productMap (id₁ (Map I A)) v) := by exact comp_assoc _ _ _
+    _ =₁ f ◦ uncurry (mapPre v) := by exact f ◁ (mapPre_β v) ⁻¹
+    _ =₁ _ := by exact (mapPost_uncurry _ _) ⁻¹
+
+/-- Precomposition commutes with internal composition: `v^* ∘ (g ∘ f) = g ∘ (v^* ∘ f)`. -/
+def composePre (pAn : isAn P) (v : MAP J I) (g : MAP P (Map A B)) (f : MAP P (Map I A)) :
+    (mapPre v ◦ compose g f) =₁ compose g (mapPre v ◦ f) := by
+  calc
+    _ =₁ compose (compose g f) (Points.name v ◦ terminate P) := by
+      exact (InternalPrecomposition.composeNamed pAn _ v _) ⁻¹
+    _ =₁ compose g (compose f (Points.name v ◦ terminate P)) := by
+      exact CompositionLaws.associativity pAn _ _ _
+    _ =₁ _ := by exact composeAction (id₂ _) (InternalPrecomposition.composeNamed pAn _ v _)
+
+/-- Evaluate a parameterized functor at a varying family of arguments. -/
+def argumentEvaluation {K : CAT Γ} (h : MAP P (Map A B)) (k : MAP K (Map I A)) :
+    MAP (P ×ₛ K) (Map I B) :=
+  compose (h ◦ pr₁) (k ◦ pr₂)
+
+/-- Evaluating `post ∘ h` at a family of arguments `k` is `argumentEvaluation h k`. -/
+def argumentEvaluationImage {K : CAT Γ} (h : MAP P (Map A B)) (k : MAP K (Map I A)) :
+    (uncurry (post I A B ◦ h) ◦ productMap (id₁ P) k) =₁ argumentEvaluation h k :=
+  SCT.Construction.ArgumentSubstitution.binaryRestriction composition h k ∙
+    (familyEvaluation h ▷ productMap (id₁ P) k)
+
+/-- This identification is natural in `k`. -/
+def argumentEvaluationImageNatural {K X : CAT Γ} (h : MAP P (Map A B))
+    {k k' : MAP K (Map I A)} (κ : MAP X (Ident k k')) :
+    FixedSides.Square
+      (uncurry (post I A B ◦ h) ◁ SCT.Construction.ArgumentSubstitution.argumentChange (P := P) κ)
+      (composeAction (const (id₂ (h ◦ pr₁))) (κ ▷ pr₂))
+      (argumentEvaluationImage h k) (argumentEvaluationImage h k') :=
+  FixedSides.followedBy
+    (interchange_fixedOuter (familyEvaluation h)
+      (SCT.Construction.ArgumentSubstitution.argumentChange (P := P) κ))
+    (SCT.Construction.ArgumentSubstitution.binaryRestrictionNatural composition h κ)
+
+/-- Evaluating the restricted argument is restriction of the evaluated composite. -/
+def restrictArgument (pAn : isAn P) (v : MAP J I) (h : MAP P (Map A B)) :
+    (mapPre v ◦ uncurry (post I A B ◦ h)) =₁
+      (uncurry (post J A B ◦ h) ◦ productMap (id₁ P) (mapPre (D := A) v)) := by
+  calc
+    _ =₁ mapPre v ◦ compose (h ◦ pr₁) pr₂ := by exact mapPre v ◁ familyEvaluation h
+    _ =₁ compose (h ◦ pr₁) (mapPre v ◦ pr₂) := by
+      exact composePre (product_isAn pAn (map_isAn I A)) v _ _
+    _ =₁ _ := by exact (argumentEvaluationImage h (mapPre v)) ⁻¹
+end SCT.MappingAnima.InternalPostcomposition
+
+/-! ## Precomposing families
+
+Precomposing a family with `f` is postcomposing its argument with `f`. This is
+associativity with a named functor in the middle. -/
+namespace SCT.MappingAnima.InternalPostcomposition
+open SCT SCT.Operations SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.Composition SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I A B D P : CAT Γ}
+
+/-- Precomposing a family is postcomposing its argument: `(f^* ∘ g) ∘ h = g ∘ (f_* ∘
+h)`. -/
+def precomposeFamily (pAn : isAn P) (f : MAP A B) (g : MAP P (Map B D)) (h : MAP P (Map I A)) :
+    compose (mapPre f ◦ g) h =₁ compose g (mapPost f ◦ h) := by
+  calc
+    _ =₁ compose (compose g (Points.name f ◦ terminate P)) h := by
+      exact composeAction ((InternalPrecomposition.composeNamed pAn g f _) ⁻¹) (id₂ _)
+    _ =₁ compose g (compose (Points.name f ◦ terminate P) h) := by exact CompositionLaws.associativity pAn _ _ _
+    _ =₁ _ := by exact composeAction (id₂ _) (composeNamed pAn f _ h)
+
+/-- Internal postcomposition commutes with precomposition. -/
+def precomposition (pAn : isAn P) (f : MAP A B) (h : MAP P (Map B D)) :
+    (post I A D ◦ (mapPre f ◦ h)) =₁
+      (mapPre (mapPost (C := I) f) ◦ (post I B D ◦ h)) := by
+  apply uncurry_reflect pAn
+  calc
+    _ =₁ compose ((mapPre f ◦ h) ◦ pr₁) pr₂ := by exact familyEvaluation _
+    _ =₁ compose (mapPre f ◦ (h ◦ pr₁)) pr₂ := by exact composeAction (comp_assoc _ _ _) (id₂ _)
+    _ =₁ compose (h ◦ pr₁) (mapPost f ◦ pr₂) := by
+      exact precomposeFamily (product_isAn pAn (map_isAn I A)) f _ _
+    _ =₁ uncurry (post I B D ◦ h) ◦ productMap (id₁ P) (mapPost f) := by
+      exact (argumentEvaluationImage h (mapPost f)) ⁻¹
+    _ =₁ _ := by exact (mapPre_uncurry _ _) ⁻¹
+/-- Restricting the test category commutes with internal postcomposition, in curried
+form. -/
+def testRestriction {J : CAT Γ} (pAn : isAn P) (v : MAP J I) (h : MAP P (Map A B)) :
+    (mapPost (mapPre (D := B) v) ◦ (post I A B ◦ h)) =₁
+      (mapPre (mapPre (D := A) v) ◦ (post J A B ◦ h)) := by
+  apply uncurry_reflect pAn
+  calc
+    _ =₁ mapPre v ◦ uncurry (post I A B ◦ h) := by exact mapPost_uncurry _ _
+    _ =₁ uncurry (post J A B ◦ h) ◦ productMap (id₁ P) (mapPre v) := by exact restrictArgument pAn v h
+    _ =₁ _ := by exact (mapPre_uncurry _ _) ⁻¹
+end SCT.MappingAnima.InternalPostcomposition

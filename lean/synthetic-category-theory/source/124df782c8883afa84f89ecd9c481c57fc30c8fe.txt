@@ -1,0 +1,102 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS01_CommutativeTriangles.UnitTriangles
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.TriangleEdgePresentations
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedCones
+
+/-! Full triangle boundaries are represented by a pullback category. Its
+composable pair retains the middle matching, and its outer matching retains
+both endpoint identifications of the long edge.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Triangle.Unit
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.PointEvaluation
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square
+open SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Inverses SCT.Ident.Triangle SCT.Product.PairingRestriction
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+def outerEndpoints (T : CAT Γ) : MAP (Composable T) (T ×ₛ T) :=
+  pair (ev₀ ◦ pullback₁) (ev₁ ◦ pullback₂)
+
+def arrowEndpoints (T : CAT Γ) : MAP (Ar T) (T ×ₛ T) := pair ev₀ ev₁
+
+/-- Three edges with their middle, source, and target vertex matchings. -/
+def Boundary (T : CAT Γ) : CAT Γ := Pullback (outerEndpoints T) (arrowEndpoints T)
+
+namespace Boundary
+variable (T : CAT Γ)
+
+/-- The source route uses the native source corner and the actual first-edge
+image of the composable-pair presentation. -/
+def sourceRoute : ((ev₀ ◦ (pullback₁ : MAP (Composable T) (Ar T))) ◦ short_edges T) =₁
+    (ev₀ ◦ (edge₁ : MAP (Triangles T) (Ar T))) :=
+  (Corner.evaluate (C := T) triangle_source).match ⁻¹ ∙
+    ((ev₀ ◁ (short_edges_image T).left) ∙ comp_assoc _ _ _)
+
+def targetRoute : ((ev₁ ◦ (pullback₂ : MAP (Composable T) (Ar T))) ◦ short_edges T) =₁
+    (ev₁ ◦ (edge₁ : MAP (Triangles T) (Ar T))) :=
+  (Corner.evaluate (C := T) triangle_target).match ∙
+    ((ev₁ ◁ (short_edges_image T).right) ∙ comp_assoc _ _ _)
+
+/-- The native triangle boundary, before representing its outer matching. -/
+def native : Cone (outerEndpoints T) (arrowEndpoints T) (Triangles T) where
+  left := short_edges T
+  right := edge₁
+  «match» := (pair_pre ev₀ ev₁ edge₁) ⁻¹ ∙
+    (pair_eq (sourceRoute T) (targetRoute T) ∙ pair_pre _ _ (short_edges T))
+
+/-- The first coordinate of the chosen matching computes to the actual source
+route, including the native source corner and the chosen short-edge image. -/
+def sourceMatchingImage : SquareCell₂ (pr₁ ◁ (native T).match) (sourceRoute T)
+    (project_pair₁ (ev₀ ◦ (pullback₁ : MAP (Composable T) (Ar T)))
+      (ev₁ ◦ pullback₂) (short_edges T)) (project_pair₁ ev₀ ev₁ edge₁) :=
+  replace_edges₂ (id₂ _)
+    (Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _))
+    (lies_over_comp pr₁
+      (pair_evaluation_over₁_One _ _ (short_edges T) (sourceRoute T) (targetRoute T))
+      (lies_over_inverse pr₁ (pair_pre_over₁_One ev₀ ev₁ edge₁)))
+
+def targetMatchingImage : SquareCell₂ (pr₂ ◁ (native T).match) (targetRoute T)
+    (project_pair₂ (ev₀ ◦ (pullback₁ : MAP (Composable T) (Ar T)))
+      (ev₁ ◦ pullback₂) (short_edges T)) (project_pair₂ ev₀ ev₁ edge₁) :=
+  replace_edges₂ (id₂ _)
+    (Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _))
+    (lies_over_comp pr₂
+      (pair_evaluation_over₂_One _ _ (short_edges T) (sourceRoute T) (targetRoute T))
+      (lies_over_inverse pr₂ (pair_pre_over₂_One ev₀ ev₁ edge₁)))
+
+def map : MAP (Triangles T) (Boundary T) := pullback_factor (native T)
+
+def image : ConeIdentification₁
+    (cone_restrict (map T) (pullback_cone (outerEndpoints T) (arrowEndpoints T))) (native T) :=
+  pullback_factor_β (native T)
+
+/-- The represented boundary still has the actual full middle matching. -/
+def middleImage : ConeIdentification₁
+    (cone_restrict ((pullback₁ : MAP (Boundary T) (Composable T)) ◦ map T)
+      (pullback_cone (ev₁ (C := T)) ev₀)) (triangle_cone T) :=
+  cone_compose (short_edges_image T)
+    (cone_action_One (pullback_cone (ev₁ (C := T)) ev₀) (image T).left)
+
+def firstImage : ((pullback₁ : MAP (Composable T) (Ar T)) ◦
+    ((pullback₁ : MAP (Boundary T) (Composable T)) ◦ map T)) =₁ edge₂ :=
+  (middleImage T).left
+
+def secondImage : ((pullback₂ : MAP (Composable T) (Ar T)) ◦
+    ((pullback₁ : MAP (Boundary T) (Composable T)) ◦ map T)) =₁ edge₀ :=
+  (middleImage T).right
+
+def longImage : ((pullback₂ : MAP (Boundary T) (Ar T)) ◦ map T) =₁ edge₁ :=
+  (image T).right
+
+/-- Reading either product coordinate preserves the corresponding full outer
+square. Normalization to the native source/target corner is separate. -/
+def sourceSquare := post_square₂ (pr₁ (C := T) (D := T)) (image T).compatible
+def targetSquare := post_square₂ (pr₂ (C := T) (D := T)) (image T).compatible
+
+end Boundary
+end SCT.Triangle

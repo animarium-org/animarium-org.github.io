@@ -1,0 +1,108 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS08_CurryingRestriction.ShapeCurryingFrames.ShapeCurryingPointChanges
+
+/-! Specified vertex frames for shape currying, with their full evaluation
+images. The interval instance uses the existing family construction.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.ShapeCurrying
+open SCT SCT.Operations SCT.Morphism SCT.Product.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.PointEvaluation SCT.PointEvaluation.Parameters SCT.PointEvaluation.Composition
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P B D I J : CAT Γ}
+
+/-- Curry a specified frame at a shape vertex. -/
+def vertexFrame (diagram : MAP ((P ×ₛ B) ×ₛ I) D) (a : MAP One I)
+    {vertex : MAP (P ×ₛ B) D} (frame : diagram ◦ insert a =₁ vertex) :
+    evAt a ◦ family diagram =₁ funCurry vertex :=
+  RepresentedSquares.comparison (endpointDiagram diagram a) (funCurry_β vertex) frame ∙
+    AtPoint.curry_image (argument diagram)
+
+/-- Evaluation recovers the specified vertex frame and the chosen point image. -/
+def vertexFrameImage (diagram : MAP ((P ×ₛ B) ×ₛ I) D) (a : MAP One I)
+    {vertex : MAP (P ×ₛ B) D} (frame : diagram ◦ insert a =₁ vertex) :
+    (funCurry_β vertex ∙ evaluate_eq funEval (vertexFrame diagram a frame)) =₂
+      (frame ∙ pointImage diagram a) := by
+  let reflected := RepresentedSquares.comparison (endpointDiagram diagram a) (funCurry_β vertex) frame
+  let point := AtPoint.curry_image (a := a) (argument diagram)
+  calc
+    _ =₂ funCurry_β vertex ∙ (evaluate_eq funEval reflected ∙ evaluate_eq funEval point) := by
+      exact comp₂_cong (id₂ _) (evaluate_eq_composition funEval _ _)
+    _ =₂ (funCurry_β vertex ∙ evaluate_eq funEval reflected) ∙ evaluate_eq funEval point := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (frame ∙ endpointDiagram diagram a) ∙ evaluate_eq funEval point := by
+      exact comp₂_cong (RepresentedSquares.image (endpointDiagram diagram a) (funCurry_β vertex) frame) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+/-- No second choice of interval source or target frame is introduced. -/
+def intervalFrameWitness {F G : MAP (P ×ₛ B) D} (given : DiagramFamily F G)
+    (a : MAP One SCT.Morphism.Walking.«[1]») {vertex : MAP (P ×ₛ B) D}
+    (frame : given.diagram ◦ insert a =₁ vertex) :
+    vertexFrame given.diagram a frame = Family.Currying.endpointFrame given a frame := rfl
+
+/-- Change a specified vertex identification, including its chosen frame. -/
+def vertexFramePointChange (diagram : MAP ((P ×ₛ B) ×ₛ I) D)
+    {a b : MAP One I} (change : a =₁ b) {vertex : MAP (P ×ₛ B) D}
+    (left : diagram ◦ insert a =₁ vertex) (right : diagram ◦ insert b =₁ vertex)
+    (matching : (right ∙ (diagram ◁ PointNaturality.insertion_action change)) =₂ left) :
+    (vertexFrame diagram b right ∙ (evAt_cong change ▷ family diagram)) =₂
+      vertexFrame diagram a left := by
+  apply evaluation_reflect₂ funEval (funUniversal B D)
+  apply cancel_left (funCurry_β vertex)
+  calc
+    _ =₂ funCurry_β vertex ∙ (evaluate_eq funEval (vertexFrame diagram b right) ∙
+        evaluate_eq funEval (evAt_cong change ▷ family diagram)) := by
+      exact comp₂_cong (id₂ _) (evaluate_eq_composition funEval _ _)
+    _ =₂ (funCurry_β vertex ∙ evaluate_eq funEval (vertexFrame diagram b right)) ∙
+        evaluate_eq funEval (evAt_cong change ▷ family diagram) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (right ∙ pointImage diagram b) ∙ evaluate_eq funEval (evAt_cong change ▷ family diagram) := by
+      exact comp₂_cong (vertexFrameImage diagram b right) (id₂ _)
+    _ =₂ right ∙ (pointImage diagram b ∙ evaluate_eq funEval (evAt_cong change ▷ family diagram)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ right ∙ ((diagram ◁ PointNaturality.insertion_action change) ∙ pointImage diagram a) := by
+      exact comp₂_cong (id₂ _) (pointImageChange diagram change)
+    _ =₂ (right ∙ (diagram ◁ PointNaturality.insertion_action change)) ∙ pointImage diagram a := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ left ∙ pointImage diagram a := by exact comp₂_cong matching (id₂ _)
+    _ =₂ _ := by exact (vertexFrameImage diagram a left) ⁻¹
+
+/-- Restriction transports a vertex frame through its specified insertion triangle. -/
+def vertexFrameRestriction (diagram : MAP ((P ×ₛ B) ×ₛ I) D) (k : MAP J I) (a : MAP One J)
+    {vertex : MAP (P ×ₛ B) D}
+    (source : restrictedDiagram diagram k ◦ insert a =₁ vertex)
+    (target : diagram ◦ insert (k ◦ a) =₁ vertex)
+    (matching : (target ∙ post_triangle diagram (productMap (id₁ (P ×ₛ B)) k) (insert a)
+      (InsertionComposition.χ k a)) =₂ source) :
+    (vertexFrame (restrictedDiagram diagram k) a source ∙ (evAt a ◁ restriction diagram k)) =₂
+      (vertexFrame diagram (k ◦ a) target ∙ Representations.precompositionPoint (family diagram) k a) := by
+  let outer := post_triangle diagram (productMap (id₁ (P ×ₛ B)) k) (insert a) (InsertionComposition.χ k a)
+  let input := evAt a ◁ restriction diagram k
+  let native := Representations.precompositionPoint (family diagram) k a
+  apply evaluation_reflect₂ funEval (funUniversal B D)
+  apply cancel_left (funCurry_β vertex)
+  calc
+    _ =₂ funCurry_β vertex ∙ (evaluate_eq funEval (vertexFrame (restrictedDiagram diagram k) a source) ∙
+        evaluate_eq funEval input) := by exact comp₂_cong (id₂ _) (evaluate_eq_composition funEval _ _)
+    _ =₂ (funCurry_β vertex ∙ evaluate_eq funEval (vertexFrame (restrictedDiagram diagram k) a source)) ∙
+        evaluate_eq funEval input := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (source ∙ pointImage (restrictedDiagram diagram k) a) ∙ evaluate_eq funEval input := by
+      exact comp₂_cong (vertexFrameImage (restrictedDiagram diagram k) a source) (id₂ _)
+    _ =₂ ((target ∙ outer) ∙ pointImage (restrictedDiagram diagram k) a) ∙ evaluate_eq funEval input := by
+      exact comp₂_cong (comp₂_cong (matching ⁻¹) (id₂ _)) (id₂ _)
+    _ =₂ target ∙ (outer ∙ (pointImage (restrictedDiagram diagram k) a ∙ evaluate_eq funEval input)) := by
+      exact comp₂_assoc _ _ _ ∙ comp₂_assoc _ _ _
+    _ =₂ target ∙ (pointImage diagram (k ◦ a) ∙ evaluate_eq funEval native) := by
+      exact comp₂_cong (id₂ _) (restrictionEndpoint diagram k a)
+    _ =₂ (target ∙ pointImage diagram (k ◦ a)) ∙ evaluate_eq funEval native := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (funCurry_β vertex ∙ evaluate_eq funEval (vertexFrame diagram (k ◦ a) target)) ∙
+        evaluate_eq funEval native := by exact comp₂_cong ((vertexFrameImage diagram (k ◦ a) target) ⁻¹) (id₂ _)
+    _ =₂ funCurry_β vertex ∙ (evaluate_eq funEval (vertexFrame diagram (k ◦ a) target) ∙
+        evaluate_eq funEval native) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((evaluate_eq_composition funEval _ _) ⁻¹)
+
+end SCT.Morphism.Family.ShapeCurrying

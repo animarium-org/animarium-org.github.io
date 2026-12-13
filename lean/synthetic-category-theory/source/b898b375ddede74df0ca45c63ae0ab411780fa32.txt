@@ -1,0 +1,108 @@
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS05_TotalFunctors.TotalMappingCorrespondence
+
+/-! The inverse computation for the actual total mapping correspondence.
+The conjugate below is a geometric formula, not a second chosen inverse.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Recovery.MappingCorrespondence
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Over
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Equivalence SCT.Over.Identifications.OverBase
+open SCT.Cone SCT.Cone.Identifications SCT.MappingAnima SCT.Ident.Inverses SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (PU : Products.Universal W P)
+  (S : Sums.Data W) (U : Sums.Universal W P S)
+  (K : FamilyOperations.Finite W) (H : PreservesFunctorCategories K.products)
+  (PA : Products.PreservesAnimae P)
+  (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+  (B C : CAT (extend Γ A)) (RC : IsPullback (recoveryCone S e C))
+  (F : FunctorOverBase (totalOver S e B) (totalOver S e C))
+local notation "a" => generic S e
+local notation "rC" => localRecovery S e C
+local notation "M" => comparison P PU S U K H PA e B C RC
+local notation "eqM" => isEquiv P PU S U K H PA e B C RC
+local notation "E" => Sums.RelativeRepresentation.comparison K.products P S
+  (projection S e B) (a ◦ terminate B) (FunctorOverBase.cell (RelativeRestriction.pair S e B)) (projection S e C)
+local notation "eqE" => Sums.RelativeRepresentation.isEquiv K.products H K P PU PA S U
+  (projection S e B) (a ◦ terminate B) (FunctorOverBase.cell (RelativeRestriction.pair S e B)) (projection S e C)
+
+def fiberConjugate : MAP B C :=
+  RC.inverse ◦ (FiberFunctor.map S e F ◦ localRecovery S e B)
+
+/-- The inverse formula carries the complete generic-fiber cone image. -/
+def inverseCone :
+    (FiberFunctor.operation S e F).act (recoveryCone S e B) ≅ᶜ
+      cone_restrict (fiberConjugate S e B C RC F) (recoveryCone S e C) := by
+  let h := FiberFunctor.map S e F ◦ localRecovery S e B
+  let g := fiberConjugate S e B C RC F
+  let t := pullback_cone (W.map (projection S e C)) a
+  have cancel : h =₁ rC ◦ g := by
+    calc
+      _ =₁ id₁ _ ◦ h := by exact (comp_unitL h) ⁻¹
+      _ =₁ (rC ◦ RC.inverse) ◦ h := by exact RC.right_inverse_law ▷ h
+      _ =₁ _ := by exact comp_assoc _ _ _
+  calc
+    _ ≅ᶜ cone_restrict h t := by
+      exact cone_inverse (FiberFunctor.computation S e F (recoveryCone S e B))
+    _ ≅ᶜ cone_restrict (rC ◦ g) t := by exact cone_action_One t cancel
+    _ ≅ᶜ cone_restrict g (cone_restrict rC t) := by exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ _ := by exact cone_identification_restrict_One g (localBeta S e C)
+
+/-- The same cone computation, viewed as a relative map, retains the base cell. -/
+def inverseRestriction :
+    IdentificationOver (A := One) (RelativeRestriction.restrict S e F)
+      (comp_over (RelativeRestriction.pair S e C)
+        (TerminalCone.localMap a (fiberConjugate S e B C RC F))) := by
+  let d := TerminalCone.compare a (inverseCone S e B C RC F)
+  refine ⟨d.identification, compatible_to_over ?_⟩
+  calc
+    _ =₂ (TerminalCone.coneMap a
+        (cone_restrict (fiberConjugate S e B C RC F) (recoveryCone S e C))).cell ∙
+          (W.map (projection S e C) ◁ d.identification) := by
+      exact comp₂_cong (TerminalCone.restrictionCell a _ _) (id₂ _)
+    _ =₂ _ := by exact over_to_compatible d.over
+    _ =₂ _ := by exact (TerminalCone.operationCell a (RelativeFamilies.functor F) _) ⁻¹
+
+/-- The actual correspondence sends the computed inverse formula to F. -/
+def conjugateImage :
+    M ◦ sectionOf P B C (fiberConjugate S e B C RC F) =₁ RelativeMapping.name F := by
+  apply equiv_reflect eqE
+  calc
+    _ =₁ (E ◦ M) ◦ sectionOf P B C (fiberConjugate S e B C RC F) := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ Products.Functoriality.map P (localComparison S e B C RC) ◦
+        sectionOf P B C (fiberConjugate S e B C RC F) := by
+      exact image P PU S U K H PA e B C RC ▷ _
+    _ =₁ _ := by
+      exact (namedImageOfRestriction P PU S K e B C RC _ F (inverseRestriction S e B C RC F)) ⁻¹
+
+/-- The computed inverse recovers the entire relative functor, including its
+specified base triangle. -/
+def totalConjugateImage :
+    IdentificationOver (A := One)
+      (totalFunctor P S U e (fiberConjugate S e B C RC F)) F := by
+  calc
+    IdentificationOver (A := One) _
+        (RelativeMapping.decode (M ◦ sectionOf P B C (fiberConjugate S e B C RC F))) := by
+      exact (totalFunctorImage P PU S U K H PA e B C RC _).symm
+    IdentificationOver (A := One) _ (RelativeMapping.decode (RelativeMapping.name F)) := by
+      exact RelativeMapping.decodeAction (conjugateImage P PU S U K H PA e B C RC F)
+    IdentificationOver (A := One) _ _ := by exact RelativeMapping.decodeName F
+
+/-- This is the inverse selected by the integrated correspondence's own witness. -/
+def inversePointImage :
+    (eqM).inverse ◦ RelativeMapping.name F =₁
+      sectionOf P B C (fiberConjugate S e B C RC F) := by
+  calc
+    _ =₁ (eqM).inverse ◦ (M ◦ sectionOf P B C (fiberConjugate S e B C RC F)) := by
+      exact (eqM).inverse ◁ (conjugateImage P PU S U K H PA e B C RC F) ⁻¹
+    _ =₁ ((eqM).inverse ◦ M) ◦ sectionOf P B C (fiberConjugate S e B C RC F) := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ sectionOf P B C (fiberConjugate S e B C RC F) := by
+      exact (eqM).left_inverse_law ⁻¹ ▷ _
+    _ =₁ _ := by exact comp_unitL _
+
+end SCT.Contexts.Recovery.MappingCorrespondence
+end

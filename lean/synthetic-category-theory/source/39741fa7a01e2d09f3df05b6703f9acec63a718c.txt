@@ -1,0 +1,176 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS02_Relaxation.AdjointSectionUnitCorrection
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentityFamilies.IdentityPresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.ConvertedIdentificationSquares.IdentificationSquares
+
+/-! An identity presentation of the projected opposite component need not have
+the prescribed section-law frames. Correct its derived endpoint frame by the
+resulting automorphism of the base functor. The underlying arrow, both functors,
+and the specified section law remain unchanged. No agreement with the original
+framed component is asserted; the full correction square records the change.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.SectionBaseCorrection
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.FunctorCoherence SCT.Equivalence.Triangles
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C D : CAT Γ} {s : MAP D C} {p : MAP C D}
+
+/-- The prescribed contraction is natural in an automorphism of the base
+functor. This is ordinary naturality of the section law, with its associator. -/
+def contractionNaturality (sectionLaw : p ◦ s =₁ id₁ D) (change : p =₁ p) :
+    (leftCounit sectionLaw ∙ (p ◁ (s ◁ change))) =₂
+      (change ∙ leftCounit sectionLaw) :=
+  left_unit_route_natural p p (p ◦ s) sectionLaw change
+    ((comp_assoc p s p) ⁻¹) ((comp_assoc p s p) ⁻¹) (p ◁ (s ◁ change))
+    (inverse_square₂ (Single.postWhisker_comp change s p))
+
+private def unchangedBaseFrame {y : MAP C D} (frame : (p ◦ id₁ C) =₁ y) :
+    (frame ∙ (p ◁ id₂ (id₁ C)) ⁻¹) =₂ frame := by
+  calc
+    _ =₂ frame ∙ id₂ (p ◦ id₁ C) := by
+      exact comp₂_cong (id₂ _) (inverse_identity _ ∙ (inv₂ ◁ postWhisker_id₂ p _))
+    _ =₂ frame := by exact Single.comp₂_unitR _
+
+namespace Unit
+variable (sectionLaw : p ◦ s =₁ id₁ D)
+  (given : MorphismFamily (id₁ C) (s ◦ p)) {vertex : MAP C D}
+  (presentation : (identity_family vertex).arrow =₁ (Postcomposition.map p given).arrow)
+
+local notation "base" => Postcomposition.map p given
+local notation "first" => IdentityPresentation.source base presentation
+local notation "last" => IdentityPresentation.target base presentation
+local notation "constantChange" => comp_unitR p ∙ first
+local notation "contraction" => leftCounit sectionLaw
+
+/-- The target frame supplied by the identity presentation after fixing its
+source to the prescribed right unitor. -/
+def targetFrame : (p ◦ (s ◦ p)) =₁ p := constantChange ∙ last ⁻¹
+
+local notation "target" => targetFrame given presentation
+
+def presentedSquare : FamilySquare base (identity_family p) (comp_unitR p) target :=
+  (FamilySquare.compose (FamilySquare.ofComparison (IdentityTransport.change constantChange))
+    (FamilySquare.ofComparison (IdentityPresentation.framed base presentation)).inverse).adjust
+      (comp_inv_right _ _) (id₂ _)
+
+/-- The error compares the induced target frame with the specified section
+contraction. It is derived from the same identity presentation as the square. -/
+def error : p =₁ p := contraction ∙ target ⁻¹
+
+local notation "defect" => error sectionLaw given presentation
+local notation "adapter" => s ◁ defect ⁻¹
+
+def unit : MorphismFamily (id₁ C) (s ◦ p) :=
+  retarget_family given (id₂ (id₁ C)) adapter
+
+local notation "corrected" => unit sectionLaw given presentation
+
+def correction : FamilySquare given corrected (id₂ (id₁ C)) adapter :=
+  FamilySquare.retarget given (id₂ (id₁ C)) adapter
+
+theorem arrow_eq : (corrected).arrow = given.arrow := rfl
+
+private def correctionImage : (contraction ∙ (p ◁ adapter)) =₂ target := by
+  calc
+    _ =₂ defect ⁻¹ ∙ contraction := by
+      exact contractionNaturality sectionLaw (defect ⁻¹)
+    _ =₂ ((target ⁻¹) ⁻¹ ∙ contraction ⁻¹) ∙ contraction := by
+      exact comp₂_cong (inverse_composite _ _) (id₂ _)
+    _ =₂ (target ∙ contraction ⁻¹) ∙ contraction := by
+      exact comp₂_cong (comp₂_cong (inverse_inverse _) (id₂ _)) (id₂ _)
+    _ =₂ target := by exact inv_comp_right _ _
+
+/-- The corrected component lies over the literal section law, including
+both endpoint equations, not merely an unframed identity-arrow comparison. -/
+def overBase : FamilySquare (Postcomposition.map p corrected) (identity_family p)
+    (comp_unitR p) contraction := by
+  refine (FamilySquare.compose (presentedSquare given presentation)
+    ((correction sectionLaw given presentation).postcompose p).inverse).adjust ?_ ?_
+  · exact unchangedBaseFrame (comp_unitR p)
+  · calc
+      _ =₂ (contraction ∙ (p ◁ adapter)) ∙ (p ◁ adapter) ⁻¹ := by
+        exact comp₂_cong ((correctionImage sectionLaw given presentation) ⁻¹) (id₂ _)
+      _ =₂ contraction := by exact comp_inv_right _ _
+
+def normal : leftFirst p s corrected ≅ₘ identification_family (contraction ⁻¹) :=
+  IdentificationConversion.fromIdentitySquareAtTarget (overBase sectionLaw given presentation)
+
+end Unit
+
+namespace Counit
+variable (sectionLaw : p ◦ s =₁ id₁ D)
+  (given : MorphismFamily (s ◦ p) (id₁ C)) {vertex : MAP C D}
+  (presentation : (identity_family vertex).arrow =₁ (Postcomposition.map p given).arrow)
+
+local notation "base" => Postcomposition.map p given
+local notation "first" => IdentityPresentation.source base presentation
+local notation "last" => IdentityPresentation.target base presentation
+local notation "constantChange" => comp_unitR p ∙ last
+local notation "contraction" => leftCounit sectionLaw
+
+/-- The dual presentation fixes the target to the prescribed right unitor. -/
+def sourceFrame : (p ◦ (s ◦ p)) =₁ p := constantChange ∙ first ⁻¹
+
+local notation "source" => sourceFrame given presentation
+
+def presentedSquare : FamilySquare base (identity_family p) source (comp_unitR p) :=
+  (FamilySquare.compose (FamilySquare.ofComparison (IdentityTransport.change constantChange))
+    (FamilySquare.ofComparison (IdentityPresentation.framed base presentation)).inverse).adjust
+      (id₂ _) (comp_inv_right _ _)
+
+def error : p =₁ p := source ∙ contraction ⁻¹
+
+local notation "defect" => error sectionLaw given presentation
+local notation "adapter" => s ◁ defect
+
+def counit : MorphismFamily (s ◦ p) (id₁ C) :=
+  retarget_family given adapter (id₂ (id₁ C))
+
+local notation "corrected" => counit sectionLaw given presentation
+
+def correction : FamilySquare given corrected adapter (id₂ (id₁ C)) :=
+  FamilySquare.retarget given adapter (id₂ (id₁ C))
+
+theorem arrow_eq : (corrected).arrow = given.arrow := rfl
+
+private def correctionImage : (contraction ∙ (p ◁ adapter)) =₂ source := by
+  calc
+    _ =₂ defect ∙ contraction := by exact contractionNaturality sectionLaw defect
+    _ =₂ source := by exact inv_comp_right _ _
+
+def overBase : FamilySquare (Postcomposition.map p corrected) (identity_family p)
+    contraction (comp_unitR p) := by
+  refine (FamilySquare.compose (presentedSquare given presentation)
+    ((correction sectionLaw given presentation).postcompose p).inverse).adjust ?_ ?_
+  · calc
+      _ =₂ (contraction ∙ (p ◁ adapter)) ∙ (p ◁ adapter) ⁻¹ := by
+        exact comp₂_cong ((correctionImage sectionLaw given presentation) ⁻¹) (id₂ _)
+      _ =₂ contraction := by exact comp_inv_right _ _
+  · exact unchangedBaseFrame (comp_unitR p)
+
+def contractionNormal : rightSecond s p corrected ≅ₘ identification_family contraction :=
+  IdentificationConversion.fromIdentitySquare (overBase sectionLaw given presentation)
+
+/-- The contraction is expressed with the exact opposite orientation consumed
+by left adjoint-section relaxation. -/
+def normal : rightSecond s p corrected ≅ₘ
+    identification_family ((rightUnit (l := s) (r := p) (sectionLaw ⁻¹)) ⁻¹) := by
+  apply Calculation.followedBy (contractionNormal sectionLaw given presentation)
+  apply IdentificationConversion.congruence
+  calc
+    _ =₂ (contraction ⁻¹) ⁻¹ := by exact (inverse_inverse _) ⁻¹
+    _ =₂ _ := by exact inv₂ ◁ SectionUnitCorrection.Base.leftCounitInverse sectionLaw
+
+/-- Normalization at a prescribed unit, keeping that particular section law. -/
+def normalAtUnit (eta : id₁ D =₁ p ◦ s) :
+    rightSecond s p (counit (eta ⁻¹) given presentation) ≅ₘ
+      identification_family ((rightUnit eta) ⁻¹) := by
+  apply Family.Calculation.followedBy (normal (eta ⁻¹) given presentation)
+  apply IdentificationConversion.congruence
+  exact inv₂ ◁ comp₂_cong (id₂ _) (comp₂_cong (preWhisker p ◁ inverse_inverse eta) (id₂ _))
+
+end Counit
+end SCT.Adjunction.SectionBaseCorrection

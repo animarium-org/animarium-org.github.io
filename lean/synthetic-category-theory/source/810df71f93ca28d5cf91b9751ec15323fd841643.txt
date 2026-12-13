@@ -1,0 +1,159 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Terminal
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Whiskering
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.IdentificationSquares
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Inverses
+/-! # Cones over a cospan
+
+A cone over a cospan `f : C → E ← D : g` with vertex `T` is a commutative
+square: two legs `T → C` and `T → D` and an identification
+`f ◦ left = g ◦ right` (`def:Cone_Diagram_On`). This file defines cones,
+identifications of cones (single ones, and families parametrized by a category),
+identifications between identifications of cones, restriction of a cone along a
+functor `S → T`, and composition and inversion of cone identifications.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E K P Q R T W X Y Z : CAT Γ}
+open SCT.Ident.Specialization
+open SCT.Ident.Whiskering
+open SCT.Ident.Square
+open SCT.Ident.Inverses
+/-- A cone over `f : C → E ← D : g` with vertex `T`: legs `left : T → C` and
+`right : T → D` with an identification `f ◦ left = g ◦ right`. -/
+structure Cone {C D E : CAT Γ} (f : MAP C E) (g : MAP D E) (T : CAT Γ) where
+  left : MAP T C
+  right : MAP T D
+  «match» : (f ◦ left) =₁ (g ◦ right)
+/-- A family of identifications of cones `s = t`, parametrized by `X`: families
+of identifications of the left legs and of the right legs, and a commutative
+square relating them to the two matchings. -/
+structure ConeIdentification (X : CAT Γ) {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} (s t : Cone f g T) where
+  left : Equalities.EqA X (Cone.left s) (Cone.left t)
+  right : Equalities.EqA X (Cone.right s) (Cone.right t)
+  compatible : SquareCell₂ (f ◁ left) (g ◁ right)
+      (const (Cone.«match» s)) (const (Cone.«match» t))
+/-- An identification between two families of cone identifications `Φ = Ψ`:
+identifications of their left and right families under which the two
+compatibility squares agree. -/
+structure ConeIdentificationEquality {X C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} {s t : Cone f g T} (Φ Ψ : ConeIdentification X s t) where
+  left : ConeIdentification.left Φ =₁ ConeIdentification.left Ψ
+  right : ConeIdentification.right Φ =₁ ConeIdentification.right Ψ
+  compatible : (ConeIdentification.compatible Ψ ∙ (comp₂_cong (id₂ (const (Cone.«match» t))) (postWhisker f ◁ left))) =₂
+    ((comp₂_cong (postWhisker g ◁ right) (id₂ (const (Cone.«match» s)))) ∙ ConeIdentification.compatible Φ)
+namespace ConeIdentificationEquality
+variable {X C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} {s t : Cone f g T} {Φ Ψ : ConeIdentification X s t}
+/-- The left side of the equation `ε.compatible`, whiskered from `ε.left`. -/
+def left_boundary (ε : ConeIdentificationEquality Φ Ψ) := comp₂_cong (id₂ (const (Cone.«match» t))) (postWhisker f ◁ ε.left)
+/-- The right side of the equation `ε.compatible`, whiskered from `ε.right`. -/
+def right_boundary (ε : ConeIdentificationEquality Φ Ψ) := comp₂_cong (postWhisker g ◁ ε.right) (id₂ (const (Cone.«match» s)))
+end ConeIdentificationEquality
+/-- A single identification of cones `s = t` (`def:Cone_Diagram_On`): identifications
+`φ_C` and `φ_D` of the legs and an identification
+`match t ∘ (f ⋆ φ_C) = (g ⋆ φ_D) ∘ match s`. Later files write `s ≅ᶜ t`. -/
+structure ConeIdentification₁ {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} (s t : Cone f g T) where
+  left : Cone.left s =₁ Cone.left t
+  right : Cone.right s =₁ Cone.right t
+  compatible : SquareCell₂ (f ◁ left) (g ◁ right) (Cone.«match» s) (Cone.«match» t)
+/-- A single identification of cones, viewed as a family over the point. -/
+def cone_identification {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} {s t : Cone f g T} (Φ : ConeIdentification₁ s t) :
+    ConeIdentification One s t :=
+  { left := ConeIdentification₁.left Φ
+  , right := ConeIdentification₁.right Φ
+  , compatible := const_sides₂ (ConeIdentification₁.compatible Φ) }
+
+/-- A family of cone identifications over the point, viewed as a single one. -/
+def cone_identification_One {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} {s t : Cone f g T} (Φ : ConeIdentification One s t) :
+    ConeIdentification₁ s t :=
+  { left := ConeIdentification.left Φ
+  , right := ConeIdentification.right Φ
+  , compatible := unconst_sides₂ (ConeIdentification.compatible Φ) }
+/-- An identification between two single identifications of cones. -/
+structure ConeIdentification₂ {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} {s t : Cone f g T} (Φ Ψ : ConeIdentification₁ s t) where
+  left : ConeIdentification₁.left Φ =₂ ConeIdentification₁.left Ψ
+  right : ConeIdentification₁.right Φ =₂ ConeIdentification₁.right Ψ
+  compatible : (ConeIdentification₁.compatible Ψ ∙ (comp₂_cong (id₂ (Cone.«match» t)) (postWhisker f ◁ left))) =₃
+    ((comp₂_cong (postWhisker g ◁ right) (id₂ (Cone.«match» s))) ∙ ConeIdentification₁.compatible Φ)
+namespace ConeIdentification₂
+variable {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} {s t : Cone f g T} {Φ Ψ : ConeIdentification₁ s t}
+/-- The left side of the equation `ε.compatible`, whiskered from `ε.left`. -/
+def left_boundary (ε : ConeIdentification₂ Φ Ψ) := comp₂_cong (id₂ (Cone.«match» t)) (postWhisker f ◁ ε.left)
+/-- The right side of the equation `ε.compatible`, whiskered from `ε.right`. -/
+def right_boundary (ε : ConeIdentification₂ Φ Ψ) := comp₂_cong (postWhisker g ◁ ε.right) (id₂ (Cone.«match» s))
+end ConeIdentification₂
+/-- The restriction `r^*(s)` of a cone `s` on `T` along `r : S → T`: the legs
+are precomposed with `r` and the matching is whiskered by `r`, between
+associators. -/
+def cone_restrict {C D E S T : CAT Γ} {f : MAP C E} {g : MAP D E} (r : MAP S T) (s : Cone f g T) :
+    Cone f g S :=
+  { left := Cone.left s ◦ r
+  , right := Cone.right s ◦ r
+  , «match» := comp_assoc r (Cone.right s) g ∙
+      ((Cone.«match» s ▷ r) ∙ (comp_assoc r (Cone.left s) f) ⁻¹) }
+
+section
+local infix:10 " ＝ " => Equalities.EqA X
+private opaque cone_action_square_impl {C D E S T : CAT Γ} {f : MAP C E} {g : MAP D E} (s : Cone f g T) {h k : MAP S T} (δ : h ＝ k) :
+    SquareCell₂ (f ◁ (Cone.left s ◁ δ)) (g ◁ (Cone.right s ◁ δ)) (const (Cone.«match» (cone_restrict h s))) (const (Cone.«match» (cone_restrict k s))) :=
+  let p : MAP T C := Cone.left s
+  let q : MAP T D := Cone.right s
+  let ah := comp_assoc h p f
+  let ak := comp_assoc k p f
+  let bh := comp_assoc h q g
+  let bk := comp_assoc k q g
+  let th := Cone.«match» s ▷ h
+  let tk := Cone.«match» s ▷ k
+  let normalize : {A B : CAT Γ} → {a b c d : MAP A B} →
+    (β : c =₁ d) → (τ : b =₁ c) → (α : b =₁ a) → (const (P := X) β ∙ (const τ ∙ (const α) ⁻¹)) =₁
+      const (β ∙ (τ ∙ α ⁻¹))
+    := fun β τ α => const_comp β (τ ∙ α ⁻¹) ∙
+    comp₂_cong (id₂ (const β))
+      (const_comp τ (α ⁻¹) ∙ comp₂_cong (id₂ (const τ)) ((const_inv α) ⁻¹))
+  
+  let matching_square : SquareCell₂ (f ◁ (p ◁ δ)) (g ◁ (q ◁ δ))
+      (const (Cone.«match» (cone_restrict h s))) (const (Cone.«match» (cone_restrict k s))) := replace_sides₂ (normalize bh th ah) (normalize bk tk ak)
+      (paste_square₂
+        (paste_square₂ (inverse_square₂ (postWhisker_comp δ p f))
+          (interchange_fixedOuter (Cone.«match» s) δ))
+        (postWhisker_comp δ q g))
+  matching_square
+
+/-- An identification `δ : h = k` of functors `S → T` gives a commutative square
+between the matchings of the restrictions `h^*(s)` and `k^*(s)`: the
+compatibility square of the induced cone identification. -/
+def cone_action_square {C D E S T : CAT Γ} {f : MAP C E} {g : MAP D E} (s : Cone f g T) {h k : MAP S T} (δ : h ＝ k) :
+    SquareCell₂ (f ◁ (Cone.left s ◁ δ)) (g ◁ (Cone.right s ◁ δ)) (const (Cone.«match» (cone_restrict h s))) (const (Cone.«match» (cone_restrict k s))) :=
+  cone_action_square_impl s δ
+
+/-- Composition of families of cone identifications: compose the leg
+identifications and paste the two compatibility squares. -/
+def cone_identification_compose {X C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} {s t u : Cone f g T} (Ψ : ConeIdentification X t u) (Φ : ConeIdentification X s t) :
+    ConeIdentification X s u :=
+  { left := ConeIdentification.left Ψ ∙ ConeIdentification.left Φ
+  , right := ConeIdentification.right Ψ ∙ ConeIdentification.right Φ
+  , compatible := replace_edges₂
+      ((postWhisker_comp₂ f (ConeIdentification.left Ψ) (ConeIdentification.left Φ)) ⁻¹)
+      ((postWhisker_comp₂ g (ConeIdentification.right Ψ) (ConeIdentification.right Φ)) ⁻¹)
+      (adjoin_square₂ (ConeIdentification.compatible Φ) (ConeIdentification.compatible Ψ)) }
+
+/-- The inverse of a family of cone identifications: invert the leg
+identifications and the compatibility square. -/
+def cone_identification_inverse {X C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} {s t : Cone f g T} (Φ : ConeIdentification X s t) :
+    ConeIdentification X t s :=
+  { left := (ConeIdentification.left Φ) ⁻¹
+  , right := (ConeIdentification.right Φ) ⁻¹
+  , compatible := replace_edges₂
+      ((postWhisker_inverse f (ConeIdentification.left Φ)) ⁻¹)
+      ((postWhisker_inverse g (ConeIdentification.right Φ)) ⁻¹)
+      (transpose_square₂ (inverse_square₂ (transpose_square₂ (ConeIdentification.compatible Φ)))) }
+end
+end SCT.Cone

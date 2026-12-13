@@ -1,0 +1,229 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS06_Associativity.NativeCollapsedSquares
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS03_SquareCorners.SquareNativeFramedCorners
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.EndpointNormalization
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.EndpointFamilyFibers
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.BaseChangeEquivalences
+
+/-! The native surviving edge identifies squares into identity arrows with
+arrows out of their source arrows' targets. Both universal presentations retain
+their complete cones, and the comparison lies over the original endpoint pair.
+
+Manuscript: Section 4.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DirectedPullback.HomIdentityComparisons
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices SCT.Morphism.Family
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.PointEvaluation
+open SCT.Triangle SCT.Triangle.Walking SCT.Square.Gluing SCT.Ident.Coherence SCT.Ident.Triangle
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Over
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C P : CAT Γ}
+namespace Target
+local notation "I" => identityArrow (C := C)
+local notation "D" => category (id₁ (Ar C)) I
+local notation "N" => diagram (id₁ (Ar C)) I
+local notation "x" => left (id₁ (Ar C)) I
+local notation "z" => right (id₁ (Ar C)) I
+local notation "B" => base (id₁ (Ar C)) I
+local notation "native" => SCT.Square.UncurryingCorners.native (C := C) one zero
+
+def input : MorphismFamily x (I ◦ z) where
+  arrow := N
+  source_frame := comp_unitL x ∙ sourceFrame (id₁ (Ar C)) I
+  target_frame := targetFrame (id₁ (Ar C)) I
+
+def identityEndpoint (vertex : MAP P C) : (ev₁ ◦ (I ◦ vertex)) =₁ (id₁ C ◦ vertex) :=
+  (identity_target ▷ vertex) ∙ (comp_assoc vertex I ev₁) ⁻¹
+
+def family : MorphismFamily (ev₁ ◦ x) (id₁ C ◦ z) where
+  arrow := (Postcomposition.map ev₁ (input (C := C))).arrow
+  source_frame := (Postcomposition.map ev₁ (input (C := C))).source_frame
+  target_frame := identityEndpoint z ∙ (Postcomposition.map ev₁ (input (C := C))).target_frame
+
+def cone : Cone (endpoints C) (SCT.Product.Constructions.productMap ev₁ (id₁ C)) D :=
+  arrowCone ev₁ (id₁ C) x z family
+
+def cornerImage : cone_restrict N native ≅ᶜ
+    SCT.Square.NativeFramedCorners.framed one zero N x (input (C := C)).source_frame :=
+  SCT.Square.NativeFramedCorners.image one zero N x (input (C := C)).source_frame
+
+variable (geometry : SquareCondition («[2]» (Γ := Γ)))
+  (squares : SquareCondition C) (segal : IsEquiv (short_edges C))
+local notation "collapsed" => CollapsedSquares.Native.Target.cone (C := C) geometry
+local notation "collapsedUniversal" => CollapsedSquares.Native.Target.universal geometry squares segal
+
+def triangle : MAP D (Triangles C) :=
+  UniversalCone.factor (s := collapsed) (e := collapsedUniversal) (Endpoint.target I)
+
+def triangleImage : cone_restrict (triangle geometry squares segal) collapsed ≅ᶜ Endpoint.target I :=
+  UniversalCone.β (s := collapsed) (e := collapsedUniversal) (Endpoint.target I)
+
+def triangleIsEquiv : IsEquiv (triangle (C := C) geometry squares segal) :=
+  equiv_cancel_left _ _ collapsedUniversal
+    (equiv_transport ((UniversalCone.factor_triangle (s := collapsed) (e := collapsedUniversal)
+      (Endpoint.target I)) ⁻¹) (Endpoint.targetIsPullback I))
+
+def nativeImage : cone_restrict (triangle geometry squares segal)
+    (cone_restrict (collapsed).left native) ≅ᶜ cone_restrict N native := by
+  calc
+    _ ≅ᶜ cone_restrict ((collapsed).left ◦ triangle geometry squares segal) native := by
+      exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ _ := by exact cone_action_One native (triangleImage geometry squares segal).left
+
+def nativeUniversal : IsPullback (cone_restrict N native) :=
+  isPullback_cone_identification (nativeImage geometry squares segal)
+    (restrictIsPullback _ _ (CollapsedSquares.Native.Target.cornerUniversal geometry segal)
+      (triangleIsEquiv geometry squares segal))
+
+def universal : IsPullback (cone (C := C)) :=
+  Endpoint.sourceReflectsPullback ev₁ _
+    (isPullback_cone_identification (cone_inverse (Endpoint.sourceArrowCone ev₁ x z family))
+      (isPullback_cone_identification cornerImage (nativeUniversal geometry squares segal)))
+
+def map : MAP D (category (ev₁ (C := C)) (id₁ C)) := lift ev₁ (id₁ C) cone
+
+def image : cone_restrict (map (C := C)) (DirectedPullback.cone ev₁ (id₁ C)) ≅ᶜ cone :=
+  liftImage ev₁ (id₁ C) cone
+
+def over : FunctorOverBase ⟨D, B⟩ ⟨category (ev₁ (C := C)) (id₁ C), base ev₁ (id₁ C)⟩ :=
+  ⟨map, pair_η B ∙ (image (C := C)).right⟩
+
+def equivalenceOver : EquivalenceOver ⟨D, B⟩
+    ⟨category (ev₁ (C := C)) (id₁ C), base ev₁ (id₁ C)⟩ :=
+  ⟨over, universal geometry squares segal⟩
+namespace Endpoints
+variable (alpha : MAP P (Ar C)) (vertex : MAP P C)
+
+def sourcePresentation : BaseChange.Presentation (pair alpha vertex)
+    ⟨D, B⟩ :=
+  EndpointFamilyFibers.presentation (id₁ (Ar C)) I alpha vertex (comp_unitL alpha) (id₂ _)
+
+def targetPresentation : BaseChange.Presentation (pair alpha vertex)
+    ⟨category (ev₁ (C := C)) (id₁ C), base ev₁ (id₁ C)⟩ :=
+  EndpointFamilyFibers.presentation ev₁ (id₁ C) alpha vertex (id₂ _) (comp_unitL vertex)
+
+def forward : FunctorOverBase
+    ⟨EndpointFiber.category (f := alpha) (g := I ◦ vertex), EndpointFiber.base⟩
+    ⟨EndpointFiber.category (f := ev₁ ◦ alpha) (g := vertex), EndpointFiber.base⟩ :=
+  BaseChange.map (sourcePresentation alpha vertex) (targetPresentation alpha vertex) over
+
+def forwardImage : cone_restrict (forward alpha vertex).functor
+    (targetPresentation alpha vertex).cone ≅ᶜ
+      BaseChange.liftingCone (comp_over over (sourcePresentation alpha vertex).projection) :=
+  BaseChange.liftImage (targetPresentation alpha vertex)
+    (comp_over over (sourcePresentation alpha vertex).projection)
+
+def equivalenceOver : EquivalenceOver
+    ⟨EndpointFiber.category (f := alpha) (g := I ◦ vertex), EndpointFiber.base⟩
+    ⟨EndpointFiber.category (f := ev₁ ◦ alpha) (g := vertex), EndpointFiber.base⟩ :=
+  BaseChange.mapEquivalence (sourcePresentation alpha vertex) (targetPresentation alpha vertex)
+    (Target.equivalenceOver geometry squares segal)
+end Endpoints
+end Target
+namespace Source
+local notation "I" => identityArrow (C := C)
+local notation "D" => category I (id₁ (Ar C))
+local notation "N" => diagram I (id₁ (Ar C))
+local notation "x" => left I (id₁ (Ar C))
+local notation "z" => right I (id₁ (Ar C))
+local notation "B" => base I (id₁ (Ar C))
+local notation "native" => SCT.Square.UncurryingCorners.native (C := C) zero one
+
+def input : MorphismFamily (I ◦ x) z where
+  arrow := N
+  source_frame := sourceFrame I (id₁ (Ar C))
+  target_frame := comp_unitL z ∙ targetFrame I (id₁ (Ar C))
+
+def identityEndpoint (vertex : MAP P C) : (ev₀ ◦ (I ◦ vertex)) =₁ (id₁ C ◦ vertex) :=
+  (identity_source ▷ vertex) ∙ (comp_assoc vertex I ev₀) ⁻¹
+
+def family : MorphismFamily (id₁ C ◦ x) (ev₀ ◦ z) where
+  arrow := (Postcomposition.map ev₀ (input (C := C))).arrow
+  source_frame := identityEndpoint x ∙ (Postcomposition.map ev₀ (input (C := C))).source_frame
+  target_frame := (Postcomposition.map ev₀ (input (C := C))).target_frame
+
+def cone : Cone (endpoints C) (SCT.Product.Constructions.productMap (id₁ C) ev₀) D :=
+  arrowCone (id₁ C) ev₀ x z family
+
+def cornerImage : cone_restrict N native ≅ᶜ
+    SCT.Square.NativeFramedCorners.framed zero one N z (input (C := C)).target_frame :=
+  SCT.Square.NativeFramedCorners.image zero one N z (input (C := C)).target_frame
+
+variable (geometry : SquareCondition («[2]» (Γ := Γ)))
+  (squares : SquareCondition C) (segal : IsEquiv (short_edges C))
+local notation "collapsed" => CollapsedSquares.Native.Source.cone (C := C) geometry
+local notation "collapsedUniversal" => CollapsedSquares.Native.Source.universal geometry squares segal
+
+def triangle : MAP D (Triangles C) :=
+  UniversalCone.factor (s := collapsed) (e := collapsedUniversal) (Endpoint.source I)
+
+def triangleImage : cone_restrict (triangle geometry squares segal) collapsed ≅ᶜ Endpoint.source I :=
+  UniversalCone.β (s := collapsed) (e := collapsedUniversal) (Endpoint.source I)
+
+def triangleIsEquiv : IsEquiv (triangle (C := C) geometry squares segal) :=
+  equiv_cancel_left _ _ collapsedUniversal
+    (equiv_transport ((UniversalCone.factor_triangle (s := collapsed) (e := collapsedUniversal)
+      (Endpoint.source I)) ⁻¹) (Endpoint.sourceIsPullback I))
+
+def nativeImage : cone_restrict (triangle geometry squares segal)
+    (cone_restrict (collapsed).left native) ≅ᶜ cone_restrict N native := by
+  calc
+    _ ≅ᶜ cone_restrict ((collapsed).left ◦ triangle geometry squares segal) native := by
+      exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ _ := by exact cone_action_One native (triangleImage geometry squares segal).left
+
+def nativeUniversal : IsPullback (cone_restrict N native) :=
+  isPullback_cone_identification (nativeImage geometry squares segal)
+    (restrictIsPullback _ _ (CollapsedSquares.Native.Source.cornerUniversal geometry segal)
+      (triangleIsEquiv geometry squares segal))
+
+def universal : IsPullback (cone (C := C)) :=
+  Endpoint.targetReflectsPullback ev₀ _
+    (isPullback_cone_identification (cone_inverse (Endpoint.targetArrowCone ev₀ x z family))
+      (isPullback_cone_identification cornerImage (nativeUniversal geometry squares segal)))
+
+def map : MAP D (category (id₁ C) (ev₀ (C := C))) := lift (id₁ C) ev₀ cone
+
+def image : cone_restrict (map (C := C)) (DirectedPullback.cone (id₁ C) ev₀) ≅ᶜ cone :=
+  liftImage (id₁ C) ev₀ cone
+
+def over : FunctorOverBase ⟨D, B⟩ ⟨category (id₁ C) (ev₀ (C := C)), base (id₁ C) ev₀⟩ :=
+  ⟨map, pair_η B ∙ (image (C := C)).right⟩
+
+def equivalenceOver : EquivalenceOver ⟨D, B⟩
+    ⟨category (id₁ C) (ev₀ (C := C)), base (id₁ C) ev₀⟩ :=
+  ⟨over, universal geometry squares segal⟩
+
+namespace Endpoints
+variable (vertex : MAP P C) (alpha : MAP P (Ar C))
+
+def sourcePresentation : BaseChange.Presentation (pair vertex alpha)
+    ⟨D, B⟩ :=
+  EndpointFamilyFibers.presentation I (id₁ (Ar C)) vertex alpha (id₂ _) (comp_unitL alpha)
+
+def targetPresentation : BaseChange.Presentation (pair vertex alpha)
+    ⟨category (id₁ C) (ev₀ (C := C)), base (id₁ C) ev₀⟩ :=
+  EndpointFamilyFibers.presentation (id₁ C) ev₀ vertex alpha (comp_unitL vertex) (id₂ _)
+
+def forward : FunctorOverBase
+    ⟨EndpointFiber.category (f := I ◦ vertex) (g := alpha), EndpointFiber.base⟩
+    ⟨EndpointFiber.category (f := vertex) (g := ev₀ ◦ alpha), EndpointFiber.base⟩ :=
+  BaseChange.map (sourcePresentation vertex alpha) (targetPresentation vertex alpha) over
+
+def forwardImage : cone_restrict (forward vertex alpha).functor
+    (targetPresentation vertex alpha).cone ≅ᶜ
+      BaseChange.liftingCone (comp_over over (sourcePresentation vertex alpha).projection) :=
+  BaseChange.liftImage (targetPresentation vertex alpha)
+    (comp_over over (sourcePresentation vertex alpha).projection)
+
+def equivalenceOver : EquivalenceOver
+    ⟨EndpointFiber.category (f := I ◦ vertex) (g := alpha), EndpointFiber.base⟩
+    ⟨EndpointFiber.category (f := vertex) (g := ev₀ ◦ alpha), EndpointFiber.base⟩ :=
+  BaseChange.mapEquivalence (sourcePresentation vertex alpha) (targetPresentation vertex alpha)
+    (Source.equivalenceOver geometry squares segal)
+end Endpoints
+end Source
+end SCT.DirectedPullback.HomIdentityComparisons

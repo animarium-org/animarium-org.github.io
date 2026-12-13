@@ -1,0 +1,124 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS11_RelativeAdjunctions.RelativeAdjunctions
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS01_VerticalArrows.RelativeCylinderDecoding
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFunctoriality.BaseChangeCalculus
+
+/-! Pull back the relative cylinder of a transformation, including its two
+specified faces. The induced unit and counit use the identity and composition
+comparisons of the chosen pullback presentations.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.Relative.BaseChange
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Over.InverseLaws SCT.Product.Constructions SCT.Morphism SCT.Morphism.Walking
+open SCT.Triangle SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {S T : CAT Γ} {v : MAP T S}
+  {X Y : CategoryOverBase S} {F G : FunctorOverBase X Y}
+
+private def leftFamily (α : Transformation F G) :
+    FunctorOverBase (RelativeMapping.familySource «[1]» X) Y :=
+  comp_over (RelativeTransformation.cylinder α)
+    (inverse_over (RelativeCylinderSwap.swapOver X) (swap_isEquiv X.category «[1]»))
+
+private def leftFamilyFace (α : Transformation F G) (a : MAP (One : CAT Γ) «[1]»)
+    (H : FunctorOverBase X Y)
+    (face : IdentificationOver (A := One)
+      (comp_over (RelativeTransformation.cylinder α) (RelativeArrows.insert X a)) H) :
+    IdentificationOver (A := One)
+      (comp_over (leftFamily α) (RelativeMapping.Restriction.sourceMap a X))
+      (comp_over H (RelativeMapping.unitProjection X)) := by
+  let U := RelativeTransformation.cylinder α
+  let p := RelativeMapping.unitProjection X
+  let i := RelativeMapping.unitInverse X
+  let r := RelativeMapping.Restriction.sourceMap a X
+  let s := RelativeCylinderSwap.swapOver X
+  let t := inverse_over s (swap_isEquiv X.category «[1]»)
+  let vertex := RelativeArrows.insert X a
+  have atPoint : IdentificationOver (A := One)
+      (comp_over (comp_over (leftFamily α) r) i) H := by
+    calc
+      IdentificationOver (A := One) _ (comp_over (leftFamily α) (comp_over r i)) := by
+        exact IdentificationOver.associator _ _ _
+      IdentificationOver (A := One) _ (comp_over (leftFamily α) (comp_over s vertex)) := by
+        exact (RelativeCylinderSwap.swapInsert X a).symm.postcompose _
+      IdentificationOver (A := One) _ (comp_over (comp_over (comp_over U t) s) vertex) := by
+        exact (IdentificationOver.associator _ _ _).symm
+      IdentificationOver (A := One) _ (comp_over (comp_over U (comp_over t s)) vertex) := by
+        exact (IdentificationOver.associator U t s).precompose vertex
+      IdentificationOver (A := One) _ (comp_over (comp_over U (id_over _)) vertex) := by
+        exact ((RelativeInverse.left_law (F := s) (e := swap_isEquiv X.category «[1]»)).postcompose U).precompose vertex
+      IdentificationOver (A := One) _ (comp_over U vertex) := by
+        exact (IdentificationOver.rightUnit U).precompose vertex
+      IdentificationOver (A := One) _ _ := by exact face
+  let h := comp_over (leftFamily α) r
+  calc
+    IdentificationOver (A := One) h (comp_over h (id_over _)) := by
+      exact (IdentificationOver.rightUnit h).symm
+    IdentificationOver (A := One) _ (comp_over h (comp_over i p)) := by
+      exact (RelativeInverse.left_law (F := p) (e := product_unitL_isEquiv X.category)).symm.postcompose h
+    IdentificationOver (A := One) _ (comp_over (comp_over h i) p) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ _ := by exact atPoint.precompose p
+
+variable (B : Over.BaseChange.Presentation v X) (D : Over.BaseChange.Presentation v Y)
+local notation "familyMap" => Over.BaseChange.familyMap B D
+local notation "mapOver" => Over.BaseChange.map B D
+
+def cylinder (α : Transformation F G) : FunctorOverBase (RelativeArrows.cylinder B.over) D.over :=
+  comp_over (familyMap (leftFamily α)) (RelativeCylinderSwap.swapOver B.over)
+
+def face (α : Transformation F G) (a : MAP (One : CAT Γ) «[1]»)
+    (H : FunctorOverBase X Y)
+    (oldFace : IdentificationOver (A := One)
+      (comp_over (RelativeTransformation.cylinder α) (RelativeArrows.insert X a)) H) :
+    IdentificationOver (A := One)
+      (comp_over (cylinder B D α) (RelativeArrows.insert B.over a)) (mapOver H) := by
+  let newFamily := familyMap (leftFamily α)
+  let r := RelativeMapping.Restriction.sourceMap a B.over
+  let i := RelativeMapping.unitInverse B.over
+  let p := RelativeMapping.unitProjection B.over
+  calc
+    IdentificationOver (A := One) _ (comp_over newFamily
+        (comp_over (RelativeCylinderSwap.swapOver B.over) (RelativeArrows.insert B.over a))) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over newFamily (comp_over r i)) := by
+      exact (RelativeCylinderSwap.swapInsert B.over a).postcompose newFamily
+    IdentificationOver (A := One) _ (comp_over (comp_over newFamily r) i) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ (comp_over (familyMap
+        (comp_over (leftFamily α) (RelativeMapping.Restriction.sourceMap a X))) i) := by
+      exact (Over.BaseChange.familyMapRestrict B D (leftFamily α) a).precompose i
+    IdentificationOver (A := One) _ (comp_over
+        (familyMap (comp_over H (RelativeMapping.unitProjection X))) i) := by
+      exact (Over.BaseChange.familyMapComparison B D (leftFamilyFace α a H oldFace)).precompose i
+    IdentificationOver (A := One) _ (comp_over (comp_over (mapOver H) p) i) := by
+      exact (Over.BaseChange.familyMapPoint B D H).precompose i
+    IdentificationOver (A := One) _ (comp_over (mapOver H) (comp_over p i)) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over (mapOver H) (id_over _)) := by
+      exact (RelativeInverse.right_law (F := p) (e := product_unitL_isEquiv B.category)).postcompose _
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.rightUnit _
+
+def transformation (α : Transformation F G) : Transformation (mapOver F) (mapOver G) :=
+  RelativeTransformation.Cylinder.toTransformation (cylinder B D α)
+    (face B D α zero F (RelativeTransformation.source α))
+    (face B D α one G (RelativeTransformation.target α))
+
+variable (L : FunctorOverBase X Y) (R : FunctorOverBase Y X)
+
+def unit (segal : IsEquiv (short_edges S)) (given : CounitPresentation L R) :
+    Transformation (id_over B.over) (comp_over (Over.BaseChange.map D B R) (mapOver L)) :=
+  let α : Transformation (id_over X) (comp_over R L) :=
+    ⟨given.adjunction.unit, (given.toUnit L R segal).unitOver⟩
+  (transformation B B α).retarget (Over.BaseChange.mapIdentity B)
+    (Over.BaseChange.mapComposition B D B L R).symm
+
+def counit (given : CounitPresentation L R) :
+    Transformation (comp_over (mapOver L) (Over.BaseChange.map D B R)) (id_over D.over) :=
+  let ε : Transformation (comp_over L R) (id_over Y) := ⟨given.adjunction.counit, given.counitOver⟩
+  (transformation D D ε).retarget (Over.BaseChange.mapComposition D B D R L).symm
+    (Over.BaseChange.mapIdentity D)
+
+end SCT.Adjunction.Relative.BaseChange

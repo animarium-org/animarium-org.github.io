@@ -1,0 +1,88 @@
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.ArrowFactorizations.ArrowFactorizations
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.PresentedSubcategories
+
+/-! Maps of prescribed collections induce functors between their universal
+presentations. The arrow image and comparisons over the ambient target remain
+part of the interface.
+
+Manuscript: Section 3.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Subcategory
+open SCT SCT.Operations SCT.Terminal SCT.Over SCT.Over.Factorization
+open SCT.Over.Identifications.OverBase SCT.MappingAnima SCT.MappingAnima.Functoriality
+open SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I C D E : CAT Γ}
+
+namespace ArrowCollection
+/-- A map of collections over postcomposition by the ambient functor. -/
+abbrev Preserves (source : ArrowCollection I C) (target : ArrowCollection I D) (f : MAP C D) :=
+  Factorization target.inclusion (mapPost (C := I) f ◦ source.inclusion)
+
+variable {source : ArrowCollection I C} {middle : ArrowCollection I D} {target : ArrowCollection I E}
+variable {f : MAP C D} {g : MAP D E}
+
+def identity (source : ArrowCollection I C) : Preserves source source (id₁ C) :=
+  factorization_retarget ((comp_unitL _ ∙ (mapPost_id I C ▷ source.inclusion)) ⁻¹)
+    (id_over (CategoryOverBase.category_over source.category source.inclusion))
+
+/-- Compose the actual collection maps and paste their two triangles. -/
+def composite (first : Preserves source middle f) (second : Preserves middle target g) :
+    Preserves source target (g ◦ f) :=
+  factorization_retarget ((mapPost_comp f g ▷ source.inclusion) ∙
+    (comp_assoc source.inclusion (mapPost f) (mapPost g)) ⁻¹)
+    (factorization_along_square ((triangle second) ⁻¹) first)
+end ArrowCollection
+
+namespace ArrowPresentation.Functoriality
+variable {sourceCollection : ArrowCollection I C} {targetCollection : ArrowCollection I D}
+variable (source : ArrowPresentation sourceCollection) (target : ArrowPresentation targetCollection)
+variable {f : MAP C D} (preservation : ArrowCollection.Preserves sourceCollection targetCollection f)
+
+/-- Combine the prescribed map of collections with the source presentation. -/
+def onSourceArrows : Factorization targetCollection.inclusion (mapPost (C := I) (f ◦ source.inclusion)) :=
+  factorization_retarget (mapPost_comp source.inclusion f)
+    (factorization_along_square ((triangle preservation) ⁻¹) source.arrows)
+
+def restriction : Factorization target.inclusion (f ◦ source.inclusion) :=
+  Factorizations.factorization target (onSourceArrows source preservation)
+
+def arrowImage : (factor target.arrows ◦ mapPost (C := I) (factor (restriction source target preservation))) =₁
+    (factor preservation ◦ factor source.arrows) :=
+  Factorizations.arrowImage target (onSourceArrows source preservation)
+
+/-- Equivalence of the prescribed collection map detects equivalence of the lift. -/
+def restrictionIsEquiv (ambient : IsEquiv f)
+    (sourceArrows : IsEquiv (factor source.arrows)) (targetArrows : IsEquiv (factor target.arrows))
+    (collections : IsEquiv (factor preservation)) : IsEquiv (factor (restriction source target preservation)) := by
+  have restrictedArrows : IsEquiv (mapPost (C := I) (factor (restriction source target preservation))) :=
+    equiv_cancel_left _ _ targetArrows
+      (equiv_transport ((arrowImage source target preservation) ⁻¹)
+        (equiv_compose _ _ sourceArrows collections))
+  exact Restrictions.Equivalences.equivalence ambient (restriction source target preservation)
+    (source.asSubcategory sourceArrows) (target.asSubcategory targetArrows) restrictedArrows
+
+variable {thirdCollection : ArrowCollection I E} (third : ArrowPresentation thirdCollection)
+variable {g : MAP D E} (second : ArrowCollection.Preserves targetCollection thirdCollection g)
+
+def identityComparison (collection : ArrowCollection I C) (presentation : ArrowPresentation collection)
+    (preservation : ArrowCollection.Preserves collection collection (id₁ C)) :
+    IdentificationOver (A := One) (restriction presentation presentation preservation)
+      (Restrictions.identityFactorization presentation.inclusion) :=
+  Embedding.factorizationComparison presentation.isEmbedding _ _
+
+def compositionComparison :
+    IdentificationOver (A := One)
+      (restriction source third (ArrowCollection.composite preservation second))
+      (Restrictions.composite (restriction source target preservation) (restriction target third second)) :=
+  Embedding.factorizationComparison third.isEmbedding _ _
+
+def identificationComparison {f' : MAP C D} (change : f =₁ f')
+    (other : ArrowCollection.Preserves sourceCollection targetCollection f') :
+    IdentificationOver (A := One)
+      (factorization_retarget (change ▷ source.inclusion) (restriction source target preservation))
+      (restriction source target other) :=
+  Embedding.factorizationComparison target.isEmbedding _ _
+end ArrowPresentation.Functoriality
+end SCT.Subcategory

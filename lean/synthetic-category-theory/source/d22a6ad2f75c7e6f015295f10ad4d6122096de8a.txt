@@ -1,0 +1,407 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFunctoriality.BaseChangeCalculus
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappingPullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.PostcompositionFrames.EvaluationPostcomposition
+
+/-! # Mapping into a base change
+
+Let `p : S → T`, let `B` be a pullback of `D → T` along `p`, and let `E` be over `S`.
+Projection is an equivalence `Map_S(E, B) ≃ Map_T(E, D)`, where `E` lies over `T`
+through `p`. It is obtained by pasting the mapped pullback square with the fiber
+square that defines `Map_S(E, B)`. The file also shows that the equivalence
+evaluates to projection of families to `D`.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping.PullbackTarget
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.MappingAnima SCT.MappingAnima.Functoriality SCT.Ident.Coherence
+open SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {S T : CAT Γ} {p : MAP S T} {D : CategoryOverBase T}
+  (B : BaseChange.Presentation p D) (E : CategoryOverBase S)
+
+/-- The pullback square of `B` mapped out of `E`. -/
+def mappedSquare : Cone (mapPost (C := E.category) p) (mapPost D.map)
+    (Map E.category B.category) :=
+  cone_swap (MappingAnima.Pullbacks.mappedCone E.category B.cone)
+
+/-- The mapped square is a pullback. -/
+def mappedUniversal : IsPullback (mappedSquare B E) :=
+  SwappedCone.isPullback (e := MappingAnima.Pullbacks.preserves E.category B.cone B.universal)
+
+/-- A cone for `Map_S(E, B)`, pasted with the mapped square, is a cone for
+`Map_T(E, D)`. -/
+def projectCone {P : CAT Γ}
+    (s : Cone (mapPost B.over.map) (MappingAnima.Points.name E.map) P) :
+    Cone (mapPost D.map) (MappingAnima.Points.name (p ◦ E.map)) P :=
+  cone_change_right (mapPost_name p E.map)
+    (cone_swap (Cone.Pasting.flatten (MappingAnima.Points.name E.map) (mapPost p)
+      (mappedSquare B E) (cone_swap s)))
+
+/-- The pullback cone of `Map_S(E, B)` pasted with the mapped square. -/
+def projectionCone : Cone (mapPost D.map) (MappingAnima.Points.name (p ◦ E.map))
+    (RelativeMapping.object E B.over) := projectCone B E (pullback_cone _ _)
+
+/-- Pasting the fiber of `Map(E, B) → Map(E, S)` onto the mapped pullback square gives
+a pullback: the fiber of `Map(E, D) → Map(E, T)` over `p ∘ e`, where `e : E → S`. -/
+def projectionUniversal : IsPullback (projectionCone B E) :=
+  let pastedIsPullback := Pullback.Pasting.pasteIsPullback
+      (MappingAnima.Points.name E.map) (mapPost p) (mappedSquare B E) (mappedUniversal B E)
+      (cone_swap (pullback_cone _ _)) (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))
+  RightArrowChange.isPullback (δ := mapPost_name p E.map)
+    (e := SwappedCone.isPullback (e := pastedIsPullback))
+
+/-- Projection `Map_S(E, B) → Map_T(E, D)`. -/
+def projection : MAP (RelativeMapping.object E B.over)
+    (RelativeMapping.object (postcompose_base p E) D) :=
+  pullback_factor (projectionCone B E)
+
+/-- Projection is an equivalence. -/
+def projectionIsEquiv : IsEquiv (projection B E) := projectionUniversal B E
+
+/-- Projection restricts the pullback cone to the pasted cone. -/
+def projectionImage : cone_restrict (projection B E) (pullback_cone _ _)
+    ≅ᶜ projectionCone B E := pullback_factor_β _
+
+/-- The matching of the pasted cone, written out. -/
+def projectMatching {P : CAT Γ}
+    (s : Cone (mapPost B.over.map) (MappingAnima.Points.name E.map) P) :
+    (projectCone B E s).match =₂
+      ((mapPost_name p E.map ▷ s.right) ∙
+        ((comp_assoc s.right (MappingAnima.Points.name E.map) (mapPost p)) ⁻¹ ∙
+          ((mapPost p ◁ s.match) ∙
+            (cone_restrict s.left (MappingAnima.Pullbacks.mappedCone E.category B.cone)).match))) := by
+  let outer := (cone_restrict s.left (mappedSquare B E)).match
+  let edge := mapPost p ◁ s.match ⁻¹
+  let frame := comp_assoc s.right (MappingAnima.Points.name E.map) (mapPost p)
+  have cancel : edge ⁻¹ =₂ (mapPost p ◁ s.match) :=
+    inverse_inverse _ ∙ (inv₂ ◁ postWhisker_inverse _ _)
+  calc
+    _ =₂ (mapPost_name p E.map ▷ s.right) ∙ ((edge ∙ frame) ⁻¹ ∙ outer ⁻¹) := by
+      exact comp₂_cong (id₂ _) (inverse_composite _ _)
+    _ =₂ (mapPost_name p E.map ▷ s.right) ∙ ((frame ⁻¹ ∙ edge ⁻¹) ∙ outer ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (inverse_composite _ _) (id₂ _))
+    _ =₂ (mapPost_name p E.map ▷ s.right) ∙ (frame ⁻¹ ∙ (edge ⁻¹ ∙ outer ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong cancel
+        ((swappedRestrictionInverse (MappingAnima.Pullbacks.mappedCone E.category B.cone) s.left) ⁻¹)))
+
+end SCT.Over.RelativeMapping.PullbackTarget
+
+namespace SCT.Over.RelativeMapping.PullbackTarget.NamedFrame
+open SCT SCT.Operations SCT.MappingAnima SCT.MappingAnima.Currying
+open SCT.MappingAnima.Functoriality SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Square SCT.Product.Constructions
+open SCT.Ident.Coherence.Boundaries SCT.FunctorCategory.EvaluationRepresentation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I S T P : CAT Γ} (p : MAP S T) (t : MAP I S)
+
+/-- Evaluating `p_*` after the name of `t` gives `(p ∘ t) ∘ pr₂`. -/
+def compositeFrame : uncurry (mapPost p ◦ MappingAnima.Points.name t) =₁ ((p ◦ t) ◦ pr₂) :=
+  (comp_assoc pr₂ t p) ⁻¹ ∙
+    ((p ◁ mapCurry_β SCT.one_isAn (t ◦ pr₂)) ∙ mapPost_uncurry p (MappingAnima.Points.name t))
+
+/-- The identification of names `p_* ∘ name t = name (p ∘ t)` evaluates to
+`compositeFrame`. -/
+def image :
+    (mapCurry_β SCT.one_isAn ((p ◦ t) ◦ pr₂) ∙ evaluate_eq mapEval (mapPost_name p t)) =₂
+      compositeFrame p t :=
+  comp_inv_left _ _ ∙ comp₂_cong (id₂ _)
+    (MappingAnima.Evaluation.image SCT.one_isAn _ _ _)
+
+/-- `compositeFrame` restricted along `r`. -/
+def restriction (r : MAP P One) :
+    SquareCell₂ (evaluate_eq mapEval (mapPost_name p t ▷ r))
+      (id₂ (((p ◦ t) ◦ pr₂) ◦ productMap r (id₁ I)))
+      ((compositeFrame p t ▷ productMap r (id₁ I)) ∙
+        evaluate_restrict mapEval (mapPost p ◦ MappingAnima.Points.name t) r)
+      ((mapCurry_β SCT.one_isAn ((p ◦ t) ◦ pr₂) ▷ productMap r (id₁ I)) ∙
+        evaluate_restrict mapEval (MappingAnima.Points.name (p ◦ t)) r) := by
+  have square : SquareCell₂ (evaluate_eq mapEval (mapPost_name p t))
+      (id₂ ((p ◦ t) ◦ pr₂)) (compositeFrame p t) (mapCurry_β SCT.one_isAn ((p ◦ t) ◦ pr₂)) :=
+    (Single.comp₂_unitL _) ⁻¹ ∙ image p t
+  exact replace_edges₂ (id₂ _) (preWhisker_id₂ _ _)
+    (paste_square₂ (unconst_sides₂ (evaluate_restrict_inputs mapEval (mapPost_name p t) r))
+      (pre_square₂ (productMap r (id₁ I)) square))
+
+/-- `compositeFrame` restricted along `r`, normalized. -/
+def compositeRestriction (r : MAP P One) :
+    (comp_assoc (productMap r (id₁ I)) pr₂ (p ◦ t) ∙
+      ((compositeFrame p t ▷ productMap r (id₁ I)) ∙
+        evaluate_restrict mapEval (mapPost p ◦ MappingAnima.Points.name t) r)) =₂
+    ((comp_assoc (SCT.FunctorCategory.Evaluation.evaluate (pr₂ : MAP (One ×ₛ I) I) r) t p) ⁻¹ ∙
+      (((p ◁ (namedLeg (CategoryOverBase.category_over I t)).frame r) ∙
+        mapPost_uncurry p (MappingAnima.Points.name t ◦ r)) ∙
+          evaluate_eq mapEval (comp_assoc r (MappingAnima.Points.name t) (mapPost p)))) := by
+  let R := productMap r (id₁ I)
+  let first := PostcompositionRestriction.EvaluationFrame.frame pr₂ t
+    (uncurry (MappingAnima.Points.name t)) (mapCurry_β SCT.one_isAn (t ◦ pr₂)) R
+  let second := PostcompositionRestriction.EvaluationFrame.frame
+    (uncurry (MappingAnima.Points.name t)) p (uncurry (mapPost p ◦ MappingAnima.Points.name t))
+    (mapPost_uncurry p (MappingAnima.Points.name t)) R
+  let tail := evaluate_restrict mapEval (mapPost p ◦ MappingAnima.Points.name t) r
+  let associator := (comp_assoc (SCT.FunctorCategory.Evaluation.evaluate (pr₂ : MAP (One ×ₛ I) I) r) t p) ⁻¹
+  have composite := PostcompositionRestriction.EvaluationFrame.composite pr₂ t p
+    (uncurry (MappingAnima.Points.name t)) (uncurry (mapPost p ◦ MappingAnima.Points.name t))
+    (mapCurry_β SCT.one_isAn (t ◦ pr₂)) (mapPost_uncurry p (MappingAnima.Points.name t)) R
+  calc
+    _ =₂ (associator ∙ ((p ◁ first) ∙ second)) ∙ tail := by
+      exact comp₂_cong composite (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ associator ∙ ((p ◁ first) ∙ (second ∙ tail)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ associator ∙ ((p ◁ first) ∙
+        ((p ◁ evaluate_restrict mapEval (MappingAnima.Points.name t) r) ∙
+          (mapPost_uncurry p (MappingAnima.Points.name t ◦ r) ∙
+            evaluate_eq mapEval (comp_assoc r (MappingAnima.Points.name t) (mapPost p))))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        ((MappingAnima.Evaluation.restrict p (MappingAnima.Points.name t) r) ⁻¹ ∙ comp₂_assoc _ _ _))
+    _ =₂ associator ∙ (((p ◁ first) ∙ (p ◁ evaluate_restrict mapEval (MappingAnima.Points.name t) r)) ∙
+        (mapPost_uncurry p (MappingAnima.Points.name t ◦ r) ∙
+          evaluate_eq mapEval (comp_assoc r (MappingAnima.Points.name t) (mapPost p)))) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ associator ∙ ((p ◁ (namedLeg (CategoryOverBase.category_over I t)).frame r) ∙
+        (mapPost_uncurry p (MappingAnima.Points.name t ◦ r) ∙
+          evaluate_eq mapEval (comp_assoc r (MappingAnima.Points.name t) (mapPost p)))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong
+        ((postWhisker p ◁ comp₂_assoc _ _ _) ∙ (postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+
+/-- The identification of names at a family evaluates to the composite frame. -/
+def familyImage (r : MAP P One) :
+    ((namedLeg (CategoryOverBase.category_over I (p ◦ t))).frame r ∙
+      evaluate_eq mapEval (mapPost_name p t ▷ r)) =₂
+    ((comp_assoc (SCT.FunctorCategory.Evaluation.evaluate (pr₂ : MAP (One ×ₛ I) I) r) t p) ⁻¹ ∙
+      (((p ◁ (namedLeg (CategoryOverBase.category_over I t)).frame r) ∙
+        mapPost_uncurry p (MappingAnima.Points.name t ◦ r)) ∙
+          evaluate_eq mapEval (comp_assoc r (MappingAnima.Points.name t) (mapPost p)))) := by
+  calc
+    _ =₂ comp_assoc (productMap r (id₁ I)) pr₂ (p ◦ t) ∙
+        (((mapCurry_β SCT.one_isAn ((p ◦ t) ◦ pr₂) ▷ productMap r (id₁ I)) ∙
+          evaluate_restrict mapEval (MappingAnima.Points.name (p ◦ t)) r) ∙
+            evaluate_eq mapEval (mapPost_name p t ▷ r)) := by exact comp₂_assoc _ _ _
+    _ =₂ comp_assoc (productMap r (id₁ I)) pr₂ (p ◦ t) ∙
+        ((compositeFrame p t ▷ productMap r (id₁ I)) ∙
+          evaluate_restrict mapEval (mapPost p ◦ MappingAnima.Points.name t) r) := by
+      exact comp₂_cong (id₂ _) (Single.comp₂_unitL _ ∙ restriction p t r)
+    _ =₂ _ := by exact compositeRestriction p t r
+
+end SCT.Over.RelativeMapping.PullbackTarget.NamedFrame
+
+namespace SCT.Over.RelativeMapping.PullbackTarget
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.MappingAnima SCT.MappingAnima.Functoriality SCT.FunctorCategory.Evaluation
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T P : CAT Γ} {p : MAP S T} {D : CategoryOverBase T}
+  (B : BaseChange.Presentation p D) (E : CategoryOverBase S)
+
+/-- The mapped pullback square, evaluated at a family `l`. -/
+def mappedEvaluation (l : MAP P (Map E.category B.category)) :
+    SCT.Ident.Coherence.Boundaries.SquareCell₂
+      (D.map ◁ mapPost_uncurry B.cone.left l)
+      (p ◁ mapPost_uncurry B.cone.right l)
+      (CurriedCones.uncurry
+        (cone_restrict l (MappingAnima.Pullbacks.mappedCone E.category B.cone))).match
+      (cone_restrict (uncurry l) B.cone).match :=
+  (MappingAnima.Pullbacks.evaluation B.cone l).compatible
+
+/-- The triangle of the projected cone, before normalizing frames. -/
+def projectedTriangle
+    (s : Cone (mapPost B.over.map) (MappingAnima.Points.name E.map) P) :
+    ((namedLeg (postcompose_base p E)).frame s.right ∙
+      evaluate_eq mapEval (projectCone B E s).match) =₂
+    ((comp_assoc (SCT.FunctorCategory.Evaluation.evaluate
+        (pr₂ : MAP (One ×ₛ E.category) E.category) s.right) E.map p) ⁻¹ ∙
+      ((p ◁ ((namedLeg E).frame s.right ∙ evaluate_eq mapEval s.match)) ∙
+        (mapPost_uncurry p (mapPost B.over.map ◦ s.left) ∙
+          evaluate_eq mapEval
+            (cone_restrict s.left (MappingAnima.Pullbacks.mappedCone E.category B.cone)).match))) := by
+  let named := (namedLeg E).frame s.right
+  let frame := mapPost_uncurry p (MappingAnima.Points.name E.map ◦ s.right)
+  let reassociation := comp_assoc s.right (MappingAnima.Points.name E.map) (mapPost p)
+  let associator := (comp_assoc (SCT.FunctorCategory.Evaluation.evaluate
+    (pr₂ : MAP (One ×ₛ E.category) E.category) s.right) E.map p) ⁻¹
+  let square := evaluate_eq mapEval
+    (cone_restrict s.left (MappingAnima.Pullbacks.mappedCone E.category B.cone)).match
+  let triangle := evaluate_eq mapEval (mapPost p ◁ s.match)
+  let base := mapPost_uncurry p (mapPost B.over.map ◦ s.left)
+  have expanded : evaluate_eq mapEval (projectCone B E s).match =₂
+      (evaluate_eq mapEval (mapPost_name p E.map ▷ s.right) ∙
+        ((evaluate_eq mapEval reassociation) ⁻¹ ∙ (triangle ∙ square))) := by
+    calc
+      _ =₂ evaluate_eq mapEval ((mapPost_name p E.map ▷ s.right) ∙
+          (reassociation ⁻¹ ∙ ((mapPost p ◁ s.match) ∙
+            (cone_restrict s.left (MappingAnima.Pullbacks.mappedCone E.category B.cone)).match))) := by
+        exact evaluate_eq_cong mapEval (projectMatching B E s)
+      _ =₂ _ := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (evaluate_eq_inverse mapEval reassociation)
+          (evaluate_eq_composition mapEval _ _) ∙ evaluate_eq_composition mapEval _ _) ∙
+          evaluate_eq_composition mapEval _ _
+  calc
+    _ =₂ ((namedLeg (postcompose_base p E)).frame s.right ∙
+        evaluate_eq mapEval (mapPost_name p E.map ▷ s.right)) ∙
+          ((evaluate_eq mapEval reassociation) ⁻¹ ∙ (triangle ∙ square)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) expanded
+    _ =₂ (associator ∙ (((p ◁ named) ∙ frame) ∙ evaluate_eq mapEval reassociation)) ∙
+        ((evaluate_eq mapEval reassociation) ⁻¹ ∙ (triangle ∙ square)) := by
+      exact comp₂_cong (NamedFrame.familyImage p E.map s.right) (id₂ _)
+    _ =₂ associator ∙ (((p ◁ named) ∙ frame) ∙ (triangle ∙ square)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp_inv_left _ _) ∙
+        comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ associator ∙ ((p ◁ named) ∙ ((frame ∙ triangle) ∙ square)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _)
+    _ =₂ associator ∙ ((p ◁ named) ∙ (((p ◁ evaluate_eq mapEval s.match) ∙ base) ∙ square)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (comp₂_cong (MappingAnima.Evaluation.postInputs p s.match) (id₂ _)))
+    _ =₂ associator ∙ (((p ◁ named) ∙ (p ◁ evaluate_eq mapEval s.match)) ∙ (base ∙ square)) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _))
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+
+/-- The evaluated matching of the projected cone. -/
+def evaluatedMatching
+    (s : Cone (mapPost B.over.map) (MappingAnima.Points.name E.map) P) :
+    (evaluatedCone (postcompose_base p E) D (projectCone B E s)).match =₂
+    ((comp_assoc (SCT.FunctorCategory.Evaluation.evaluate
+        (pr₂ : MAP (One ×ₛ E.category) E.category) s.right) E.map p) ⁻¹ ∙
+      ((p ◁ (evaluatedCone E B.over s).match) ∙
+        ((cone_restrict (uncurry s.left) B.cone).match ∙
+          (D.map ◁ mapPost_uncurry B.cone.left s.left)))) := by
+  let named := (namedLeg E).frame s.right ∙ evaluate_eq mapEval s.match
+  let frame := mapPost_uncurry B.over.map s.left
+  let mapped := (CurriedCones.uncurry
+    (cone_restrict s.left (MappingAnima.Pullbacks.mappedCone E.category B.cone))).match
+  let associator := (comp_assoc (SCT.FunctorCategory.Evaluation.evaluate
+    (pr₂ : MAP (One ×ₛ E.category) E.category) s.right) E.map p) ⁻¹
+  have cancel : ((p ◁ (named ∙ frame ⁻¹)) ∙ ((p ◁ frame) ∙ mapped)) =₂
+      ((p ◁ named) ∙ mapped) := by
+    calc
+      _ =₂ ((p ◁ named) ∙ (p ◁ frame ⁻¹)) ∙ ((p ◁ frame) ∙ mapped) := by
+        exact comp₂_cong (postWhisker_comp₂ _ _ _) (id₂ _)
+      _ =₂ (p ◁ named) ∙ ((p ◁ frame) ⁻¹ ∙ ((p ◁ frame) ∙ mapped)) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker_inverse _ _) (id₂ _)) ∙
+          comp₂_assoc _ _ _
+      _ =₂ _ := by exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+  have target :
+      ((p ◁ (evaluatedCone E B.over s).match) ∙
+        ((cone_restrict (uncurry s.left) B.cone).match ∙
+          (D.map ◁ mapPost_uncurry B.cone.left s.left))) =₂ ((p ◁ named) ∙ mapped) := by
+    exact cancel ∙ comp₂_cong (postWhisker p ◁ (comp₂_assoc _ _ _) ⁻¹)
+      (mappedEvaluation B E s.left)
+  calc
+    _ =₂ (((namedLeg (postcompose_base p E)).frame s.right ∙
+        evaluate_eq mapEval (projectCone B E s).match) ∙
+          (mapPost_uncurry D.map (mapPost B.cone.left ◦ s.left)) ⁻¹) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (associator ∙ ((p ◁ named) ∙
+        (mapPost_uncurry p (mapPost B.over.map ◦ s.left) ∙
+          evaluate_eq mapEval (cone_restrict s.left
+            (MappingAnima.Pullbacks.mappedCone E.category B.cone)).match))) ∙
+              (mapPost_uncurry D.map (mapPost B.cone.left ◦ s.left)) ⁻¹ := by
+      exact comp₂_cong (projectedTriangle B E s) (id₂ _)
+    _ =₂ associator ∙ ((p ◁ named) ∙ mapped) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙
+        comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (target ⁻¹)
+
+/-- Projection of a family `P × E → B` over `S` to a family `P × E → D` over `T`. -/
+def projectFamily (a : FunctorOverBase (familySource P E) B.over) :
+    FunctorOverBase (familySource P (postcompose_base p E)) D :=
+  ⟨B.cone.left ◦ a.functor,
+    (comp_assoc pr₂ E.map p) ⁻¹ ∙ (comp_over_map p B.projection a).cell⟩
+
+/-- Projection of families respects identifications over the base. -/
+def projectFamilyComparison {a b : FunctorOverBase (familySource P E) B.over}
+    (given : SCT.Over.Identifications.OverBase.IdentificationOver (A := One) a b) :
+    SCT.Over.Identifications.OverBase.IdentificationOver (A := One)
+      (projectFamily B E a) (projectFamily B E b) := by
+  let image := ChangeOfBase.postAlong p B.projection given
+  refine ⟨image.identification, SCT.Over.Identifications.OverBase.compatible_to_over ?_⟩
+  exact comp₂_cong (id₂ _) (SCT.Over.Identifications.OverBase.over_to_compatible image.over) ∙
+    comp₂_assoc _ _ _
+
+/-- The family of the pasted cone is the projected family. -/
+def coneFamilyProjection
+    (s : Cone (mapPost B.over.map) (MappingAnima.Points.name E.map) P) :
+    SCT.Over.Identifications.OverBase.IdentificationOver (A := One)
+      (coneFamily (postcompose_base p E) D (projectCone B E s))
+      (projectFamily B E (coneFamily E B.over s)) := by
+  let source := sourceProjection (C := E.category) s.right
+  let triangle := (evaluatedCone E B.over s).match
+  let matching := (cone_restrict (uncurry s.left) B.cone).match
+  let comparison := D.map ◁ mapPost_uncurry B.cone.left s.left
+  let associator := (comp_assoc (pr₂ : MAP (P ×ₛ E.category) E.category) E.map p) ⁻¹
+  have sourceFrame :
+      (((p ◦ E.map) ◁ source) ∙
+        (comp_assoc (SCT.FunctorCategory.Evaluation.evaluate
+          (pr₂ : MAP (One ×ₛ E.category) E.category) s.right) E.map p) ⁻¹) =₂
+      (associator ∙ (p ◁ (E.map ◁ source))) :=
+    (SCT.Ident.Square.inverse_square₂
+      (SCT.Ident.FunctorCoherence.Single.postWhisker_comp source E.map p)) ⁻¹
+  refine ⟨mapPost_uncurry B.cone.left s.left,
+    SCT.Over.Identifications.OverBase.compatible_to_over ?_⟩
+  refine (show (coneFamily (postcompose_base p E) D (projectCone B E s)).cell =₂
+    ((projectFamily B E (coneFamily E B.over s)).cell ∙ comparison) from ?_) ⁻¹
+  calc
+    _ =₂ ((p ◦ E.map) ◁ source) ∙
+        ((comp_assoc (SCT.FunctorCategory.Evaluation.evaluate
+          (pr₂ : MAP (One ×ₛ E.category) E.category) s.right) E.map p) ⁻¹ ∙
+          ((p ◁ triangle) ∙ (matching ∙ comparison))) := by
+      exact comp₂_cong (id₂ _) (evaluatedMatching B E s)
+    _ =₂ (associator ∙ (p ◁ (E.map ◁ source))) ∙
+        ((p ◁ triangle) ∙ (matching ∙ comparison)) := by
+      exact comp₂_cong sourceFrame (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ associator ∙ (((p ◁ (E.map ◁ source)) ∙ (p ◁ triangle)) ∙
+        (matching ∙ comparison)) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ associator ∙ ((p ◁ (coneFamily E B.over s).cell) ∙ (matching ∙ comparison)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+    _ =₂ _ := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+
+open SCT.Cone.Transport SCT.Pullback
+open scoped SCT.Cone.Calculation
+
+/-- Projection of cones commutes with restriction. -/
+def projectRestrict {Q : CAT Γ} (r : MAP Q P)
+    (s : Cone (mapPost B.over.map) (MappingAnima.Points.name E.map) P) :
+    cone_restrict r (projectCone B E s) ≅ᶜ projectCone B E (cone_restrict r s) := by
+  let pasted := Cone.Pasting.flatten (MappingAnima.Points.name E.map) (mapPost p)
+    (mappedSquare B E) (cone_swap s)
+  have middle : cone_restrict r (cone_swap pasted) ≅ᶜ
+      cone_swap (Cone.Pasting.flatten (MappingAnima.Points.name E.map) (mapPost p)
+        (mappedSquare B E) (cone_swap (cone_restrict r s))) := by
+    calc
+      _ ≅ᶜ cone_swap (cone_restrict r pasted) := by exact cone_swap_restrict r pasted
+      _ ≅ᶜ cone_swap (Cone.Pasting.flatten (MappingAnima.Points.name E.map) (mapPost p)
+          (mappedSquare B E) (cone_restrict r (cone_swap s))) := by
+        exact cone_swap_identification (Cone.Pasting.restrict _ _ _ _ r)
+      _ ≅ᶜ _ := by
+        exact cone_swap_identification (Cone.Pasting.compare _ _ _ (cone_swap_restrict r s))
+  exact cone_compose (cone_change_right_identification (mapPost_name p E.map) middle)
+    (cone_change_right_restrict (mapPost_name p E.map) r (cone_swap pasted))
+
+/-- Projection `Map_S(E, B) → Map_T(E, D)` evaluates to projection of families. -/
+def projectionEvaluation (h : MAP P (RelativeMapping.object E B.over)) :
+    SCT.Over.Identifications.OverBase.IdentificationOver (A := One)
+      (RelativeMapping.evaluate (postcompose_base p E) D (projection B E ◦ h))
+      (projectFamily B E (RelativeMapping.evaluate E B.over h)) := by
+  have image : cone_restrict (projection B E ◦ h) (pullback_cone _ _) ≅ᶜ
+      projectCone B E (cone_restrict h (pullback_cone _ _)) := by
+    calc
+      _ ≅ᶜ cone_restrict h (cone_restrict (projection B E) (pullback_cone _ _)) := by
+        exact cone_inverse (cone_restrict_assoc _ _ _)
+      _ ≅ᶜ cone_restrict h (projectionCone B E) := by
+        exact cone_identification_restrict_One h (projectionImage B E)
+      _ ≅ᶜ _ := by exact projectRestrict B E h _
+  exact SCT.Over.Identifications.OverBase.comp_identification_over
+    (coneFamilyProjection B E _)
+    (coneFamilyCompare (postcompose_base p E) D image)
+
+end SCT.Over.RelativeMapping.PullbackTarget
+

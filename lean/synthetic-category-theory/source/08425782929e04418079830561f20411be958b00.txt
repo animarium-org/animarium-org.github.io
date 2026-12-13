@@ -1,0 +1,382 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS03_ProductPullbacks.ProductFiberEvaluation
+
+/-! The full local image of the selected external Π-fiber cone. The terminal
+point calculation retains its chosen paths and transported source unitors;
+the final comparison retains both leg images and the whole matching.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Products.Fibers
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.FunctorCoherence SCT.Ident.Triangle SCT.Ident.Square SCT.Cone
+open SCT.Ident.Triangle.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {X Y Z R : CAT Γ}
+  (G : MAP X Z) (c : MAP Y Z) (t : MAP X Y)
+  (gamma : (id₁ Z ◦ G) =₁ (c ◦ t)) (r : MAP R X)
+
+/-- Normalize the source unitor before evaluation. This is an equation of
+the original specified source triangles, not preservation of a chosen unitor. -/
+private def rightNormalTriangle :
+    restrict_triangle c t (comp_unitL G ∙ gamma ⁻¹) r =₂
+    comp_unitL (G ◦ r) ∙ (Projected.rightNormal G c t (id₁ Z) gamma r) ⁻¹ := by
+  let A := comp_assoc r t c
+  let B := comp_assoc r G (id₁ Z)
+  let beta := comp_unitL G ∙ gamma ⁻¹
+  let n := Projected.rightNormal G c t (id₁ Z) gamma r
+  have base : (beta ▷ r) ∙ (gamma ▷ r) =₂ comp_unitL G ▷ r := by
+    calc
+      _ =₂ (beta ∙ gamma) ▷ r := by exact (preWhisker_comp₂ _ _ _) ⁻¹
+      _ =₂ _ := by exact preWhisker r ◁ inv_comp_right (comp_unitL G) gamma
+  have composite : restrict_triangle c t beta r ∙ n =₂ comp_unitL (G ◦ r) := by
+    change ((beta ▷ r) ∙ A ⁻¹) ∙ (A ∙ ((gamma ▷ r) ∙ B ⁻¹)) =₂ _
+    calc
+      _ =₂ (beta ▷ r) ∙ (A ⁻¹ ∙ (A ∙ ((gamma ▷ r) ∙ B ⁻¹))) := by exact comp₂_assoc _ _ _
+      _ =₂ (beta ▷ r) ∙ ((gamma ▷ r) ∙ B ⁻¹) := by exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+      _ =₂ ((beta ▷ r) ∙ (gamma ▷ r)) ∙ B ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (comp_unitL G ▷ r) ∙ B ⁻¹ := by exact comp₂_cong base (id₂ _)
+      _ =₂ _ := by exact unit_corner r G
+  apply cancel_right n
+  exact (inv_comp_right (comp_unitL (G ◦ r)) n) ⁻¹ ∙ composite
+
+end SCT.Contexts.Products.Fibers
+
+namespace SCT.Contexts.Products.Fibers
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.FunctorCoherence SCT.Ident.Triangle SCT.Ident.Square
+open SCT.Ident.Triangle.Coherence
+open SCT.Cone
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)} (P : Data W)
+local notation "t" => terminate (P.product One)
+local notation "term" => terminate (W.obj One)
+local notation "ep" => P.evaluation One
+
+/-- These are the same two terminal paths used in `pointRoute`. -/
+private def terminalFrame : ep =₁ term ◦ W.map t :=
+  terminal_identification (terminate (W.obj (P.product One))) (term ◦ W.map t) ∙
+    terminal_identification ep (terminate (W.obj (P.product One)))
+
+def rightLeg {R : CAT Γ} (r : MAP R (P.product One)) :
+    term ◦ W.map (t ◦ r) =₁ P.uncurry r :=
+  restrict_triangle term (W.map t) ((terminalFrame P) ⁻¹) (W.map r) ∙
+    (term ◁ W.comp t r)
+
+private def rightLegSquare {R : CAT Γ} (r : MAP R (P.product One)) :
+    SquareCell₂ (term ◁ (W.comp t r) ⁻¹) (id₂ (P.uncurry r))
+      (restrict_triangle term (W.map t) ((terminalFrame P) ⁻¹) (W.map r)) (rightLeg P r) := by
+  let d := term ◁ W.comp t r
+  let v := restrict_triangle term (W.map t) ((terminalFrame P) ⁻¹) (W.map r)
+  calc
+    _ =₂ (v ∙ d) ∙ d ⁻¹ := by exact comp₂_cong (id₂ _) (postWhisker_inverse _ _)
+    _ =₂ v := by exact comp_inv_right _ _
+    _ =₂ _ := by exact (Single.comp₂_unitL v) ⁻¹
+
+/-- Postcomposition transports the entire selected terminal triangle,
+including the changed context-composition parameter. -/
+private def rightLegPost {D : CAT (extend Γ A)} (b : MAP One D)
+    {R : CAT Γ} (r : MAP R (P.product One)) :=
+  post_triangle_change b term (W.map t) (W.map r) (W.map (t ◦ r))
+    ((W.comp t r) ⁻¹) ((terminalFrame P) ⁻¹) (rightLeg P r)
+    (id₂ (P.uncurry r)) (rightLegSquare P r)
+
+variable (K : FamilyOperations.Finite W) (U : Universal W P)
+  {D : CAT (extend Γ A)} (b : MAP One D)
+local notation "G" => Functoriality.map P b
+local notation "c" => P.curry (b ◦ term)
+
+private def pointForward : P.uncurry G =₁ P.uncurry c ◦ W.map t :=
+  (P.beta (b ◦ term) ▷ W.map t) ∙
+    ((comp_assoc (W.map t) term b) ⁻¹ ∙
+      ((b ◁ terminalFrame P) ∙ (P.beta (b ◦ ep)) ⁻¹))
+
+private def pointRouteGrouped : pointRoute P b =₂
+    (Functoriality.uncurryComposite P c t) ⁻¹ ∙
+      (pointForward P b ∙ Cones.action P (comp_unitL G)) := by
+  let h := Cones.action P (comp_unitL G)
+  let v := (P.beta (b ◦ ep)) ⁻¹
+  let z₁ := terminal_identification ep (terminate (W.obj (P.product One)))
+  let z₂ := terminal_identification (terminate (W.obj (P.product One))) (term ◦ W.map t)
+  have terminal : (b ◁ z₂) ∙ ((b ◁ z₁) ∙ (v ∙ h)) =₂
+      ((b ◁ terminalFrame P) ∙ v) ∙ h := by
+    calc
+      _ =₂ ((b ◁ z₂) ∙ (b ◁ z₁)) ∙ (v ∙ h) := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (b ◁ terminalFrame P) ∙ (v ∙ h) := by
+        exact comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+  calc
+    _ =₂ (Functoriality.uncurryComposite P c t) ⁻¹ ∙
+        ((P.beta (b ◦ term) ▷ W.map t) ∙
+          ((comp_assoc (W.map t) term b) ⁻¹ ∙ (((b ◁ terminalFrame P) ∙ v) ∙ h))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) terminal))
+    _ =₂ (Functoriality.uncurryComposite P c t) ⁻¹ ∙
+        ((P.beta (b ◦ term) ▷ W.map t) ∙
+          (((comp_assoc (W.map t) term b) ⁻¹ ∙ ((b ◁ terminalFrame P) ∙ v)) ∙ h)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+
+private def pointTriangleImage :
+    Cones.action P (comp_unitL G ∙ (pointFrame P U b) ⁻¹) ∙ pointRoute P b =₂
+      Cones.action P (comp_unitL G) := by
+  calc
+    _ =₂ Cones.action P (comp_unitL G ∙ (pointFrame P U b) ⁻¹) ∙
+        Cones.action P (pointFrame P U b) := by
+      exact comp₂_cong (id₂ _) ((pointFrameImage P U b) ⁻¹)
+    _ =₂ Cones.action P ((comp_unitL G ∙ (pointFrame P U b) ⁻¹) ∙ pointFrame P U b) := by
+      exact (Cones.vertical P K _ _) ⁻¹
+    _ =₂ _ := by
+      exact postWhisker (P.evaluation D) ◁ W.cell (inv_comp_right (comp_unitL G) (pointFrame P U b))
+
+private def pointTriangleNormalized :
+    Cones.action P (comp_unitL G ∙ (pointFrame P U b) ⁻¹) ∙
+        (Functoriality.uncurryComposite P c t) ⁻¹ =₂ (pointForward P b) ⁻¹ := by
+  let j := Cones.action P (comp_unitL G ∙ (pointFrame P U b) ⁻¹)
+  let u := Functoriality.uncurryComposite P c t
+  let f := pointForward P b
+  let h := Cones.action P (comp_unitL G)
+  have image : (((j ∙ u ⁻¹) ∙ f) ∙ h) =₂ h := by
+    calc
+      _ =₂ (j ∙ u ⁻¹) ∙ (f ∙ h) := by exact comp₂_assoc _ _ _
+      _ =₂ j ∙ (u ⁻¹ ∙ (f ∙ h)) := by exact comp₂_assoc _ _ _
+      _ =₂ j ∙ pointRoute P b := by exact comp₂_cong (id₂ _) ((pointRouteGrouped P b) ⁻¹)
+      _ =₂ h := by exact pointTriangleImage P K U b
+  apply cancel_right f
+  apply cancel_right h
+  calc
+    _ =₂ h := by exact image
+    _ =₂ f ⁻¹ ∙ (f ∙ h) := by exact (inv_comp_left _ _) ⁻¹
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+private def pointTriangleRestriction {R : CAT Γ} (r : MAP R (P.product One)) :
+    Functoriality.uncurryComposite P G r ∙
+        Cones.action P (restrict_triangle c t (comp_unitL G ∙ (pointFrame P U b) ⁻¹) r) =₂
+    restrict_triangle (P.uncurry c) (W.map t) ((pointForward P b) ⁻¹) (W.map r) ∙
+      ((P.uncurry c ◁ W.comp t r) ∙ Functoriality.uncurryComposite P c (t ◦ r)) := by
+  calc
+    _ =₂ restrict_triangle (P.uncurry c) (W.map t)
+        (Cones.action P (comp_unitL G ∙ (pointFrame P U b) ⁻¹) ∙
+          (Functoriality.uncurryComposite P c t) ⁻¹) (W.map r) ∙
+        ((P.uncurry c ◁ W.comp t r) ∙ Functoriality.uncurryComposite P c (t ◦ r)) := by
+      exact Cones.evaluateRestrictedTriangle P K c t G _ r
+    _ =₂ _ := by
+      exact comp₂_cong (comp₂_cong (preWhisker (W.map r) ◁ pointTriangleNormalized P K U b) (id₂ _)) (id₂ _)
+
+private def pointForwardCancel :
+    (P.beta (b ◦ ep)) ⁻¹ ∙ (pointForward P b) ⁻¹ =₂
+    post_triangle b term (W.map t) ((terminalFrame P) ⁻¹) ∙
+      ((P.beta (b ◦ term)) ⁻¹ ▷ W.map t) := by
+  let p := P.beta (b ◦ term) ▷ W.map t
+  let a := comp_assoc (W.map t) term b
+  let d := b ◁ terminalFrame P
+  let v := (P.beta (b ◦ ep)) ⁻¹
+  have cancellation : (d ⁻¹ ∙ (a ∙ p ⁻¹)) ∙ pointForward P b =₂ v := by
+    calc
+      _ =₂ d ⁻¹ ∙ ((a ∙ p ⁻¹) ∙ (p ∙ (a ⁻¹ ∙ (d ∙ v)))) := by exact comp₂_assoc _ _ _
+      _ =₂ d ⁻¹ ∙ (a ∙ (p ⁻¹ ∙ (p ∙ (a ⁻¹ ∙ (d ∙ v))))) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+      _ =₂ d ⁻¹ ∙ (a ∙ (a ⁻¹ ∙ (d ∙ v))) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (inv_comp_left _ _))
+      _ =₂ d ⁻¹ ∙ (d ∙ v) := by exact comp₂_cong (id₂ _) (comp_inv_left _ _)
+      _ =₂ v := by exact inv_comp_left _ _
+  have inverseRoute : v ∙ (pointForward P b) ⁻¹ =₂ d ⁻¹ ∙ (a ∙ p ⁻¹) := by
+    apply cancel_right (pointForward P b)
+    exact cancellation ⁻¹ ∙ inv_comp_right v (pointForward P b)
+  calc
+    _ =₂ d ⁻¹ ∙ (a ∙ p ⁻¹) := by exact inverseRoute
+    _ =₂ (d ⁻¹ ∙ a) ∙ p ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by
+      exact comp₂_cong (comp₂_cong ((postWhisker_inverse _ _) ⁻¹) (id₂ a))
+        ((preWhisker_inverse _ _) ⁻¹)
+
+private def terminalPostTransport {R : CAT Γ} (r : MAP R (P.product One)) :
+    post_triangle b term (W.map (t ◦ r)) (rightLeg P r) =₂
+    (comp_assoc (W.map r) ep b ∙
+      ((post_triangle b term (W.map t) ((terminalFrame P) ⁻¹) ▷ W.map r) ∙
+        (comp_assoc (W.map r) (W.map t) (b ◦ term)) ⁻¹)) ∙
+      ((b ◦ term) ◁ W.comp t r) := by
+  let l := post_triangle b term (W.map (t ◦ r)) (rightLeg P r)
+  let d := (b ◦ term) ◁ W.comp t r
+  let a := comp_assoc (W.map r) (W.map t) (b ◦ term)
+  let q := comp_assoc (W.map r) ep b
+  let v := post_triangle b term (W.map t) ((terminalFrame P) ⁻¹) ▷ W.map r
+  have raw : (l ∙ d ⁻¹) ∙ a =₂ q ∙ v := by
+    calc
+      _ =₂ l ∙ (d ⁻¹ ∙ a) := by exact comp₂_assoc _ _ _
+      _ =₂ l ∙ (((b ◦ term) ◁ (W.comp t r) ⁻¹) ∙ a) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong ((postWhisker_inverse _ _) ⁻¹) (id₂ a))
+      _ =₂ (b ◁ id₂ (P.uncurry r)) ∙ (q ∙ v) := by exact rightLegPost P b r
+      _ =₂ id₂ (b ◦ P.uncurry r) ∙ (q ∙ v) := by
+        exact comp₂_cong (postWhisker_id₂ _ _) (id₂ _)
+      _ =₂ _ := by exact Single.comp₂_unitL _
+  have first : l ∙ d ⁻¹ =₂ (q ∙ v) ∙ a ⁻¹ := by
+    apply cancel_right a
+    exact (inv_comp_right (q ∙ v) a) ⁻¹ ∙ raw
+  apply cancel_right (d ⁻¹)
+  calc
+    _ =₂ (q ∙ v) ∙ a ⁻¹ := by exact first
+    _ =₂ q ∙ (v ∙ a ⁻¹) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact (comp_inv_right _ d) ⁻¹
+
+private def localPointTriangle {R : CAT Γ} (r : MAP R (P.product One)) :
+    (comp_assoc (W.map r) ep b ∙ ((P.beta (b ◦ ep)) ⁻¹ ▷ W.map r)) ∙
+      (restrict_triangle (P.uncurry c) (W.map t) ((pointForward P b) ⁻¹) (W.map r) ∙
+        ((P.uncurry c ◁ W.comp t r) ∙ Functoriality.uncurryComposite P c (t ◦ r))) =₂
+    (b ◁ rightLeg P r) ∙ localRightFrame P b (t ◦ r) := by
+  let wr := W.map r
+  let wt := W.map t
+  let s := W.map (t ◦ r)
+  let e := (P.beta (b ◦ ep)) ⁻¹
+  let v := (P.beta (b ◦ term)) ⁻¹
+  let delta := (pointForward P b) ⁻¹
+  let z := post_triangle b term wt ((terminalFrame P) ⁻¹)
+  let q := comp_assoc wr ep b
+  let au := comp_assoc wr wt (P.uncurry c)
+  let ab := comp_assoc wr wt (b ◦ term)
+  let kappa := restrict_triangle (P.uncurry c) wt delta wr
+  let d := W.comp t r
+  let last := Functoriality.uncurryComposite P c (t ◦ r)
+  have cancelBeta : (e ▷ wr) ∙ (delta ▷ wr) =₂ (z ▷ wr) ∙ ((v ▷ wt) ▷ wr) := by
+    exact preWhisker_comp₂ z (v ▷ wt) wr ∙
+      ((preWhisker wr ◁ pointForwardCancel P b) ∙ (preWhisker_comp₂ e delta wr) ⁻¹)
+  have betaAssoc : ((v ▷ wt) ▷ wr) ∙ au ⁻¹ =₂ ab ⁻¹ ∙ (v ▷ (wt ◦ wr)) := by
+    apply cancel_left ab
+    calc
+      _ =₂ (ab ∙ ((v ▷ wt) ▷ wr)) ∙ au ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((v ▷ (wt ◦ wr)) ∙ au) ∙ au ⁻¹ := by
+        exact comp₂_cong (Single.preWhisker_comp v wt wr) (id₂ _)
+      _ =₂ ab ∙ (ab ⁻¹ ∙ (v ▷ (wt ◦ wr))) := by
+        exact (comp_inv_left ab _) ⁻¹ ∙ comp_inv_right _ _
+  have normalizeBeta : (q ∙ (e ▷ wr)) ∙ kappa =₂
+      (q ∙ ((z ▷ wr) ∙ ab ⁻¹)) ∙ (v ▷ (wt ◦ wr)) := by
+    calc
+      _ =₂ q ∙ ((e ▷ wr) ∙ ((delta ▷ wr) ∙ au ⁻¹)) := by exact comp₂_assoc _ _ _
+      _ =₂ q ∙ (((e ▷ wr) ∙ (delta ▷ wr)) ∙ au ⁻¹) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ q ∙ (((z ▷ wr) ∙ ((v ▷ wt) ▷ wr)) ∙ au ⁻¹) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong cancelBeta (id₂ _))
+      _ =₂ q ∙ ((z ▷ wr) ∙ (((v ▷ wt) ▷ wr) ∙ au ⁻¹)) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+      _ =₂ q ∙ ((z ▷ wr) ∙ (ab ⁻¹ ∙ (v ▷ (wt ◦ wr)))) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) betaAssoc)
+      _ =₂ q ∙ (((z ▷ wr) ∙ ab ⁻¹) ∙ (v ▷ (wt ◦ wr))) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+  have frame : ((q ∙ (e ▷ wr)) ∙ kappa) ∙ (P.uncurry c ◁ d) =₂
+      post_triangle b term s (rightLeg P r) ∙ (v ▷ s) := by
+    calc
+      _ =₂ ((q ∙ ((z ▷ wr) ∙ ab ⁻¹)) ∙ (v ▷ (wt ◦ wr))) ∙ (P.uncurry c ◁ d) := by
+        exact comp₂_cong normalizeBeta (id₂ _)
+      _ =₂ (q ∙ ((z ▷ wr) ∙ ab ⁻¹)) ∙ ((v ▷ (wt ◦ wr)) ∙ (P.uncurry c ◁ d)) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ (q ∙ ((z ▷ wr) ∙ ab ⁻¹)) ∙ (((b ◦ term) ◁ d) ∙ (v ▷ s)) := by
+        exact comp₂_cong (id₂ _) (interchange v d)
+      _ =₂ ((q ∙ ((z ▷ wr) ∙ ab ⁻¹)) ∙ ((b ◦ term) ◁ d)) ∙ (v ▷ s) := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong ((terminalPostTransport P b r) ⁻¹) (id₂ _)
+  calc
+    _ =₂ ((q ∙ (e ▷ wr)) ∙ kappa) ∙ ((P.uncurry c ◁ d) ∙ last) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (((q ∙ (e ▷ wr)) ∙ kappa) ∙ (P.uncurry c ◁ d)) ∙ last := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (post_triangle b term s (rightLeg P r) ∙ (v ▷ s)) ∙ last := by
+      exact comp₂_cong frame (id₂ last)
+    _ =₂ post_triangle b term s (rightLeg P r) ∙ ((v ▷ s) ∙ last) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+def rightBoundary {R : CAT Γ} (r : MAP R (P.product One)) :
+    (b ◁ rightLeg P r) ∙
+      (localRightFrame P b (t ◦ r) ∙
+        Cones.action P (Projected.rightNormal G c t (id₁ (P.product D)) (pointFrame P U b) r)) =₂
+    Cones.postFrame P b r ∙ Cones.action P (comp_unitL (G ◦ r)) := by
+  let n := Projected.rightNormal G c t (id₁ (P.product D)) (pointFrame P U b) r
+  let T := restrict_triangle c t (comp_unitL G ∙ (pointFrame P U b) ⁻¹) r
+  let v := comp_assoc (W.map r) ep b ∙ ((P.beta (b ◦ ep)) ⁻¹ ▷ W.map r)
+  let u := Functoriality.uncurryComposite P G r
+  have source : T ∙ n =₂ comp_unitL (G ◦ r) := by
+    calc
+      _ =₂ (comp_unitL (G ◦ r) ∙ n ⁻¹) ∙ n := by
+        exact comp₂_cong (rightNormalTriangle G c t (pointFrame P U b) r) (id₂ n)
+      _ =₂ _ := by exact inv_comp_right _ _
+  have image : Cones.postFrame P b r ∙ Cones.action P T =₂
+      (b ◁ rightLeg P r) ∙ localRightFrame P b (t ◦ r) := by
+    calc
+      _ =₂ (v ∙ u) ∙ Cones.action P T := by
+        exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+      _ =₂ v ∙ (u ∙ Cones.action P T) := by exact comp₂_assoc _ _ _
+      _ =₂ v ∙ (restrict_triangle (P.uncurry c) (W.map t) ((pointForward P b) ⁻¹) (W.map r) ∙
+          ((P.uncurry c ◁ W.comp t r) ∙ Functoriality.uncurryComposite P c (t ◦ r))) := by
+        exact comp₂_cong (id₂ _) (pointTriangleRestriction P K U b r)
+      _ =₂ _ := by exact localPointTriangle P b r
+  calc
+    _ =₂ ((b ◁ rightLeg P r) ∙ localRightFrame P b (t ◦ r)) ∙ Cones.action P n := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (Cones.postFrame P b r ∙ Cones.action P T) ∙ Cones.action P n := by
+      exact comp₂_cong (image ⁻¹) (id₂ _)
+    _ =₂ Cones.postFrame P b r ∙ (Cones.action P T ∙ Cones.action P n) := by exact comp₂_assoc _ _ _
+    _ =₂ Cones.postFrame P b r ∙ Cones.action P (T ∙ n) := by
+      exact comp₂_cong (id₂ _) ((Cones.vertical P K _ _) ⁻¹)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (postWhisker (P.evaluation D) ◁ W.cell source)
+
+open SCT.Cone.Identifications SCT.Ident.EndpointTransport SCT.Pullback SCT.Pullback.Squares
+open scoped SCT.Cone.Calculation
+variable {C : CAT (extend Γ A)} (f : MAP C D)
+local notation "F" => Functoriality.map P f
+local notation "leftFrame" => (comp_unitR F) ⁻¹ ∙ comp_unitL F
+local notation "read" => Projected.read F G F c (id₁ (P.product C)) t (id₁ (P.product D))
+  leftFrame (pointFrame P U b)
+
+/-- Evaluation compares the complete projected cone, with both leg images
+and its matching, to evaluation of the original cone. -/
+def localProjectedImage {R : CAT Γ} (s : Cone F G R) :
+    localUncurry P f b (read s) ≅ᶜ Cones.uncurry P f b s := by
+  let ln := Projected.leftNormal F F (id₁ (P.product C)) (id₁ (P.product D)) leftFrame s.left
+  let rn := Projected.rightNormal G c t (id₁ (P.product D)) (pointFrame P U b) s.right
+  let l := Cones.postFrame P f (id₁ (P.product C) ◦ s.left)
+  let r := localRightFrame P b (t ◦ s.right)
+  let m := id₁ (P.product D) ◁ s.match
+  have actionMatching : Cones.action P (read s).match =₂
+      changeEndpoints (Cones.action P ln) (Cones.action P rn) (Cones.action P m) := by
+    calc
+      _ =₂ P.evaluation D ◁ changeEndpoints (W.point ln) (W.point rn) (W.point m) := by
+        exact postWhisker (P.evaluation D) ◁ K.scalarInstances.endpoints ln rn m
+      _ =₂ _ := by exact postWhisker_changeEndpoints _ _ _ _
+  have matching : (localUncurry P f b (read s)).match =₂
+      changeEndpoints (l ∙ Cones.action P ln) (r ∙ Cones.action P rn) (Cones.action P m) := by
+    calc
+      _ =₂ changeEndpoints l r
+          (changeEndpoints (Cones.action P ln) (Cones.action P rn) (Cones.action P m)) := by
+        exact changeEndpoints_cong l r actionMatching
+      _ =₂ _ := by exact changeEndpoints_iterated _ _ _ _ _
+  refine { left := Cones.action P (comp_unitL s.left), right := rightLeg P s.right, compatible := ?_ }
+  exact replace_sides₂ (matching ⁻¹) (id₂ _)
+    (transport_square _ _ _ _ _ _ _ _ _ _
+      ((leftBoundary P K f s.left) ⁻¹) ((rightBoundary P K U b s.right) ⁻¹)
+      (Cones.square P K (transpose_square₂ (Single.postWhisker_id s.match))))
+
+def localConeImage :
+    localRead P f b (cone P U f b) ≅ᶜ Cones.uncurry P f b (PullbackComparison.cone P U f b) := by
+  calc
+    _ ≅ᶜ localUncurry P f b (cone P U f b) := by exact localReadImage P f b _
+    _ ≅ᶜ _ := by exact localProjectedImage P K U b f (PullbackComparison.cone P U f b)
+
+def localEvaluation :
+    localRead P f b (cone P U f b) ≅ᶜ
+      cone_restrict (P.evaluation (Pullback f b)) (pullback_cone f b) := by
+  calc
+    _ ≅ᶜ Cones.uncurry P f b (PullbackComparison.cone P U f b) := by exact localConeImage P K U b f
+    _ ≅ᶜ _ := by exact PullbackComparison.evaluation P U f b
+
+def localEvaluationRestrict {R : CAT Γ} (r : MAP R (P.product (Pullback f b))) :
+    localRead P f b (cone_restrict r (cone P U f b)) ≅ᶜ
+      cone_restrict (P.uncurry r) (pullback_cone f b) := by
+  calc
+    _ ≅ᶜ cone_restrict (W.map r) (localRead P f b (cone P U f b)) := by exact localRestrict P K f b r _
+    _ ≅ᶜ cone_restrict (W.map r) (cone_restrict (P.evaluation (Pullback f b)) (pullback_cone f b)) := by
+      exact cone_identification_restrict_One _ (localEvaluation P K U b f)
+    _ ≅ᶜ _ := by exact cone_restrict_assoc _ _ _
+
+end SCT.Contexts.Products.Fibers
+end
+

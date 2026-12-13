@@ -1,0 +1,87 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreOfFun
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.Morphisms
+
+/-! # The core comparison, pre- and postcomposition
+
+The comparison `Core(Fun(C, D)) → Map(C, D)` of `CoreOfFun.lean` intertwines
+pre- and postcomposition on functor categories with pre- and postcomposition on mapping
+animae, and sends the constant-functor functor to restriction along `I → *`.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.CoreOfFun
+open SCT SCT.Operations SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.Currying
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.Product.Constructions SCT.Ident.Coherence SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D P : CAT Γ}
+
+/-- The core inclusion is natural: `ι_D ◦ Core(f) = f ◦ ι_C`. -/
+def coreNatural (f : MAP C D) : (coreInclusion D ◦ mapPost f) =₁ (f ◦ coreInclusion C) := by
+  calc
+    _ =₁ uncurry (mapPost f) ◦ product_unitR_inverse (Core C) := by exact (core_evaluation _) ⁻¹
+    _ =₁ (f ◦ mapEval) ◦ product_unitR_inverse (Core C) := by exact mapPost_β f ▷ _
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+/-- For a family `h` in `Core(Fun(C, D))`, the comparison `coreFunUncurrying ◦ h`
+uncurries to the evaluation of `h` composed with the core inclusion. -/
+def familyEvaluation (h : MAP P (Core (Fun C D))) :
+    uncurry (coreFunUncurrying ◦ h) =₁ funUncurry (coreInclusion (Fun C D) ◦ h) := by
+  calc
+    _ =₁ uncurry coreFunUncurrying ◦ productMap h (id₁ C) := by exact uncurry_restrict _ _
+    _ =₁ funUncurry (coreInclusion (Fun C D)) ◦ productMap h (id₁ C) := by
+      exact coreFunUncurrying_evaluation ▷ _
+    _ =₁ _ := by exact (Evaluation.evaluate_restrict _ _ _) ⁻¹
+
+/-- The core comparison carries precomposition `f^*` on functor categories to
+precomposition `f^*` on mapping animae. -/
+def pre (f : MAP A B) :
+    (coreFunUncurrying (C := A) (D := D) ◦ mapPost (funPre (D := D) f)) =₁
+      (mapPre f ◦ coreFunUncurrying) := by
+  apply uncurry_reflect (core_isAn (Fun B D))
+  calc
+    _ =₁ funUncurry (coreInclusion (Fun A D) ◦ mapPost (funPre f)) := by exact familyEvaluation _
+    _ =₁ funUncurry (funPre f ◦ coreInclusion (Fun B D)) := by
+      exact Evaluation.evaluate_cong _ (coreNatural _)
+    _ =₁ funUncurry (coreInclusion (Fun B D)) ◦ productMap (id₁ _) f := by exact funPre_uncurry _ _
+    _ =₁ uncurry coreFunUncurrying ◦ productMap (id₁ _) f := by exact coreFunUncurrying_evaluation ⁻¹ ▷ _
+    _ =₁ _ := by exact (mapPre_uncurry _ _) ⁻¹
+
+/-- The core comparison carries the actual categorical postcomposition
+functor to the specified postcomposition on mapping animae. -/
+def post (f : MAP C D) :
+    (coreFunUncurrying (C := A) (D := D) ◦ mapPost (funPost (C := A) f)) =₁
+      (mapPost (C := A) f ◦ coreFunUncurrying) := by
+  apply uncurry_reflect (core_isAn (Fun A C))
+  calc
+    _ =₁ funUncurry (coreInclusion (Fun A D) ◦ mapPost (funPost f)) := by exact familyEvaluation _
+    _ =₁ funUncurry (funPost f ◦ coreInclusion (Fun A C)) := by
+      exact Evaluation.evaluate_cong _ (coreNatural _)
+    _ =₁ f ◦ funUncurry (coreInclusion (Fun A C)) := by exact funPost_uncurry _ _
+    _ =₁ f ◦ uncurry coreFunUncurrying := by exact f ◁ coreFunUncurrying_evaluation ⁻¹
+    _ =₁ _ := by exact (mapPost_uncurry _ _) ⁻¹
+
+/-- The core of a constant-diagram functor is restriction along the terminal map. -/
+def constant (I C : CAT Γ) :
+    (coreFunUncurrying ◦ mapPost (SCT.Morphism.constantArrow I C)) =₁
+      mapPre (D := C) (terminate I) := by
+  apply uncurry_reflect (core_isAn C)
+  calc
+    _ =₁ funUncurry (coreInclusion (Fun I C) ◦ mapPost (SCT.Morphism.constantArrow I C)) := by exact familyEvaluation _
+    _ =₁ funUncurry (SCT.Morphism.constantArrow I C ◦ coreInclusion C) := by
+      exact Evaluation.evaluate_cong _ (coreNatural _)
+    _ =₁ funUncurry (SCT.Morphism.constantArrow I C) ◦ productMap (coreInclusion C) (id₁ I) := by
+      exact Evaluation.evaluate_restrict _ _ _
+    _ =₁ pr₁ ◦ productMap (coreInclusion C) (id₁ I) := by exact SCT.Morphism.constantArrow_image I C ▷ _
+    _ =₁ coreInclusion C ◦ pr₁ := by exact pair_β₁ _ _
+    _ =₁ _ := by
+      calc
+        _ =₁ (mapEval ◦ product_unitR_inverse (Core C)) ◦ pr₁ := by exact id₂ _
+        _ =₁ mapEval ◦ (product_unitR_inverse (Core C) ◦ pr₁) := by exact comp_assoc _ _ _
+        _ =₁ mapEval ◦ productMap (id₁ (Core C)) (terminate I) := by
+          exact mapEval ◁ (pair_eq (id₂ _) (terminal_identification _ _) ∙ pair_pre _ _ _)
+        _ =₁ uncurry (mapPre (D := C) (terminate I)) := by exact (mapPre_β _) ⁻¹
+end SCT.FunctorCategory.CoreOfFun

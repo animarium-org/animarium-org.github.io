@@ -1,0 +1,81 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.CompositionParameterChanges.CompositionParameterChanges
+
+/-! Composition acts on cones of arrows ending at a specified family of
+objects. Both comparison and parameter laws retain the endpoint matching.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.CompositionAtTarget
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Triangle SCT.Triangle.Segal
+open SCT.Ident.Coherence SCT.Ident.Coherence.Composition SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation SCT.Cone.Calculation
+variable {Γ : Context} {B C P Q : CAT Γ} {x y : MAP B C}
+
+def input (cone : Cone (ev₁ (C := C)) x P) :
+    MorphismFamily (ev₀ ◦ cone.left) (x ◦ cone.right) where
+  arrow := cone.left
+  source_frame := id₂ _
+  target_frame := cone.match
+
+variable (segal : IsEquiv (short_edges C)) (arrow : MorphismFamily x y)
+
+def composite (cone : Cone ev₁ x P) :=
+  compose segal (input cone) (restrict_family arrow cone.right)
+
+def act (cone : Cone ev₁ x P) : Cone ev₁ y P where
+  left := (composite segal arrow cone).arrow
+  right := cone.right
+  «match» := (composite segal arrow cone).target_frame
+
+def compare {s t : Cone ev₁ x P} (given : s ≅ᶜ t) :
+    act segal arrow s ≅ᶜ act segal arrow t := by
+  let inputSquare : FamilySquare (input s) (input t)
+      (ev₀ ◁ given.left) (x ◁ given.right) := {
+    arrow := given.left
+    sourceSquare := (Single.comp₂_unitR _) ⁻¹ ∙ Single.comp₂_unitL _
+    targetSquare := given.compatible }
+  let output := compositionSquare segal inputSquare (FamilySquare.parameter arrow given.right)
+  exact { left := output.arrow, right := given.right, compatible := output.targetSquare }
+
+def inputRestriction (cone : Cone (ev₁ (C := C)) x P) (parameters : MAP Q P) :
+    FamilySquare (restrict_family (input cone) parameters) (input (cone_restrict parameters cone))
+      (comp_assoc parameters cone.left ev₀) (comp_assoc parameters cone.right x) where
+  arrow := id₂ (cone.left ◦ parameters)
+  sourceSquare := by
+    let associator := comp_assoc parameters cone.left ev₀
+    calc
+      _ =₂ id₂ _ := by
+        exact postWhisker_id₂ _ _ ∙ Single.comp₂_unitL _
+      _ =₂ associator ∙ associator ⁻¹ := by exact (Single.comp₂_inverseR _) ⁻¹
+      _ =₂ associator ∙ ((id₂ (ev₀ ◦ cone.left) ▷ parameters) ∙ associator ⁻¹) := by
+        exact comp₂_cong (id₂ _) ((Single.comp₂_unitL _ ∙
+          comp₂_cong (preWhisker_id₂ _ _) (id₂ _)) ⁻¹)
+  targetSquare := Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+
+def restrict (cone : Cone ev₁ x P) (parameters : MAP Q P) :
+    cone_restrict parameters (act segal arrow cone) ≅ᶜ
+      act segal arrow (cone_restrict parameters cone) := by
+  let source := comp_assoc parameters cone.left ev₀
+  let target := comp_assoc parameters cone.right y
+  let output : FamilySquare (restrict_family (composite segal arrow cone) parameters)
+      (composite segal arrow (cone_restrict parameters cone)) source target :=
+    FamilySquare.ofComparison (by
+      calc
+        _ ≅ₘ retarget_family
+            (compose segal (restrict_family (input cone) parameters)
+              (restrict_family (restrict_family arrow cone.right) parameters)) source target := by
+          exact retarget_family_comparison _ _ (familyInverse (restrictComposition _ _ _ _))
+        _ ≅ₘ _ := by exact (compositionSquare segal (inputRestriction cone parameters)
+          (FamilySquare.restrictTwice arrow cone.right parameters)).comparison)
+  refine { left := output.arrow, right := id₂ (cone.right ◦ parameters), compatible := ?_ }
+  exact (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ y _) (id₂ _)) ⁻¹ ∙
+      output.targetSquare
+
+def operation : ConeOperation ev₁ x ev₁ y where
+  act := act segal arrow
+  compare := compare segal arrow
+  restrict := restrict segal arrow
+end SCT.Isomorphism.CompositionAtTarget

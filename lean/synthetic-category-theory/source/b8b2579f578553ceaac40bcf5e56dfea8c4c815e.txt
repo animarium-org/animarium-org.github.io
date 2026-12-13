@@ -1,0 +1,126 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS01_Groupoids.GroupoidConstantDiagrams.ConstantMatching
+
+/-! Pullbacks of groupoids over an arbitrary category. Project a diagram,
+represent its two projections by constants, descend the matching through the
+base embedding, and factor the resulting cone. The complete cone image proves
+that the resulting map is a section of the actual identity-arrow functor.
+
+Manuscript: Section 2.4. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Groupoid
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Equivalence
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.EndpointTransport
+open SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {X Y C T : CAT Γ}
+
+/-- A constant presentation of an interval diagram, retaining its image. -/
+structure ConstantPresentation (H : MAP (T ×ₛ «[1]») X) where
+  vertex : MAP T X
+  image : H =₁ (vertex ◦ pr₁)
+
+def presentConstant (given : IsGroupoid X) (H : MAP (T ×ₛ «[1]») X) : ConstantPresentation H where
+  vertex := given.inverse ◦ funCurry H
+  image := by
+    calc
+      _ =₁ funUncurry (funCurry H) := by exact (funCurry_β H) ⁻¹
+      _ =₁ funUncurry (id₁ (Ar X) ◦ funCurry H) := by exact evaluate_cong funEval ((comp_unitL _) ⁻¹)
+      _ =₁ funUncurry ((identityArrow ◦ given.inverse) ◦ funCurry H) := by
+        exact evaluate_cong funEval (given.right_inverse_law ▷ _)
+      _ =₁ funUncurry (identityArrow ◦ (given.inverse ◦ funCurry H)) := by
+        exact evaluate_cong funEval (comp_assoc _ _ _)
+      _ =₁ _ := by exact Constants.restriction _
+
+namespace ConstantCone
+variable {f : MAP X C} {g : MAP Y C} (s : Cone f g (T ×ₛ «[1]»))
+  (left : ConstantPresentation s.left) (right : ConstantPresentation s.right)
+  (embedding : SCT.Embedding.IsEmbedding (identityArrow (C := C)))
+
+def leftImage : (f ◦ s.left) =₁ ((f ◦ left.vertex) ◦ pr₁) :=
+  (comp_assoc pr₁ left.vertex f) ⁻¹ ∙ (f ◁ left.image)
+def rightImage : (g ◦ s.right) =₁ ((g ◦ right.vertex) ◦ pr₁) :=
+  (comp_assoc pr₁ right.vertex g) ⁻¹ ∙ (g ◁ right.image)
+
+def transportedMatching : ((f ◦ left.vertex) ◦ pr₁ (D := «[1]»)) =₁ ((g ◦ right.vertex) ◦ pr₁) :=
+  changeEndpoints (leftImage s left) (rightImage s right) s.match
+
+def descended : Cone f g T where
+  left := left.vertex
+  right := right.vertex
+  «match» := Constants.Descent.identification embedding (transportedMatching s left right)
+
+/-- Descent compares entire cones, not just their two legs. -/
+def comparison : ConeIdentification₁ s (cone_restrict pr₁ (descended s left right embedding)) where
+  left := left.image
+  right := right.image
+  compatible := by
+    apply normalize_transported_square (comp_assoc pr₁ left.vertex f) (comp_assoc pr₁ right.vertex g)
+    exact (changeEndpoints_to_square (leftImage s left) (rightImage s right) s.match _
+      ((Constants.Descent.image embedding (transportedMatching s left right)) ⁻¹)) ⁻¹
+end ConstantCone
+
+namespace PullbackClosure
+variable (f : MAP X C) (g : MAP Y C)
+  (leftGroupoid : IsGroupoid X) (rightGroupoid : IsGroupoid Y)
+  (baseEmbedding : SCT.Embedding.IsEmbedding (identityArrow (C := C)))
+  (H : MAP (T ×ₛ «[1]») (Pullback f g))
+
+def diagramCone : Cone f g (T ×ₛ «[1]») := cone_restrict H (pullback_cone f g)
+def leftPresentation : ConstantPresentation (diagramCone f g H).left :=
+  presentConstant leftGroupoid _
+def rightPresentation : ConstantPresentation (diagramCone f g H).right :=
+  presentConstant rightGroupoid _
+def constantCone : Cone f g T :=
+  ConstantCone.descended (diagramCone f g H) (leftPresentation f g leftGroupoid H)
+    (rightPresentation f g rightGroupoid H) baseEmbedding
+
+def vertex : MAP T (Pullback f g) :=
+  pullback_factor (constantCone f g leftGroupoid rightGroupoid baseEmbedding H)
+
+def coneImage : ConeIdentification₁ (cone_restrict H (pullback_cone f g))
+    (cone_restrict (vertex f g leftGroupoid rightGroupoid baseEmbedding H ◦ pr₁) (pullback_cone f g)) := by
+  calc
+    _ ≅ᶜ cone_restrict pr₁ (constantCone f g leftGroupoid rightGroupoid baseEmbedding H) := by
+      exact ConstantCone.comparison _ _ _ _
+    _ ≅ᶜ cone_restrict pr₁ (cone_restrict (vertex f g leftGroupoid rightGroupoid baseEmbedding H) (pullback_cone f g)) := by
+      exact cone_inverse (cone_identification_restrict_One pr₁ (pullback_factor_β _))
+    _ ≅ᶜ _ := by exact cone_restrict_assoc _ _ _
+
+def diagramImage : H =₁ (vertex f g leftGroupoid rightGroupoid baseEmbedding H ◦ pr₁) :=
+  pullback_reflect _ _ (coneImage f g leftGroupoid rightGroupoid baseEmbedding H)
+
+end PullbackClosure
+
+/-- The base need only have an embedded identity-arrow map. -/
+def pullbackOfEmbedding (f : MAP X C) (g : MAP Y C)
+    (left : IsGroupoid X) (right : IsGroupoid Y)
+    (base : SCT.Embedding.IsEmbedding (identityArrow (C := C))) : IsGroupoid (Pullback f g) := by
+  let H := funUncurry (id₁ (Ar (Pullback f g)))
+  let vertex := PullbackClosure.vertex f g left right base H
+  apply ofIdentitySection
+  refine ⟨vertex, ?_⟩
+  apply reflect funEval (funUniversal «[1]» (Pullback f g))
+  calc
+    _ =₁ vertex ◦ pr₁ := by exact PullbackClosure.diagramImage f g left right base H
+    _ =₁ _ := by exact (Constants.restriction vertex) ⁻¹
+
+/-- `lem:Pullback_Of_Groupoids_Is_Groupoid`, with the manuscript conditions on
+its arbitrary base explicit. No groupoid condition on that base is used. -/
+def pullback (f : MAP X C) (g : MAP Y C) (left : IsGroupoid X) (right : IsGroupoid Y)
+    (rezk : SCT.Isomorphism.RezkCondition C)
+    (segal : IsEquiv (SCT.Triangle.short_edges C))
+    (arrowSegal : IsEquiv (SCT.Triangle.short_edges (Ar C)))
+    (squares : SCT.Square.Gluing.SquareCondition C) : IsGroupoid (Pullback f g) :=
+  pullbackOfEmbedding f g left right (SCT.Isomorphism.identityArrowIsEmbedding rezk segal arrowSegal squares)
+
+/-- Closure for any presented pullback square. -/
+def pullbackSquare {f : MAP X C} {g : MAP Y C} (s : Cone f g T) (universal : IsPullback s)
+    (left : IsGroupoid X) (right : IsGroupoid Y)
+    (base : SCT.Embedding.IsEmbedding (identityArrow (C := C))) : IsGroupoid T :=
+  ofEquivalence (pullback_factor s) universal (pullbackOfEmbedding f g left right base)
+
+end SCT.Groupoid

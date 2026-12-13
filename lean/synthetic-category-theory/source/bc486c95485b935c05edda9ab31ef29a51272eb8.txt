@@ -1,0 +1,53 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.BaseChangedHoms
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.AdjunctionFromDirectedEquivalence
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS11_RelativeAdjunctions.RelativeGlobalSourceAdapter
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS11_RelativeAdjunctions.RelativeGlobalTargetAdapter
+
+/-! Any base change of a relative adjunction has an ordinary adjunction
+on its two actual base-changed functors, in particular on each fiber.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.RelativeAdjunctions.BaseChangedHoms
+open SCT SCT.Operations SCT.Over SCT.Over.BaseChange SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction SCT.Adjunction.Relative SCT.Triangle SCT.Square.Gluing
+open SCT.Pullback.Squares SCT.Fibration.Pointwise SCT.Cone SCT.Cone.Identifications SCT.Equivalence SCT.Ident.Coherence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {S T P : CAT Γ} {v : MAP T S} {X Y : CategoryOverBase S}
+  (B : Presentation v X) (D : Presentation v Y) (L : FunctorOverBase X Y) (R : FunctorOverBase Y X)
+  (x : MAP P B.category) (y : MAP P D.category) (u : UnivalentTheory) (given : CounitPresentation L R)
+local notation "l" => BaseChange.map B D L
+local notation "r" => BaseChange.map D B R
+local notation "A" => leftPresentation B D L x y
+local notation "Z" => rightPresentation B D R x y
+local notation "e" => equivalence B D L R x y given (u.segal S) (u.segal X.category) (u.segal Y.category)
+    (u.segal (Ar X.category)) (u.segal (Ar Y.category)) (u.squares X.category) (u.squares Y.category)
+
+private def baseFrame {U V K W : CAT Γ} {a : MAP U W} {b : MAP V W} (s : Cone a b K)
+    (pb : IsPullback s) (m n : MAP P K) {c d : Cone a b P}
+    (i : cone_restrict m s ≅ᶜ c) (j : cone_restrict n s ≅ᶜ d) :
+    (EndpointFiber.base ◦ (FramedPullbackHoms.square s pb m n i j).right) =₁ EndpointFiber.base := by
+  let raw := CompositionFunctoriality.map s.right m n
+  exact Functoriality.baseImage s.right m n _ _ (id₂ _) (id₂ _) ∙
+    (((Changes.image i.right j.right).right ▷ raw) ∙ (comp_assoc _ _ _) ⁻¹)
+
+/-- Keep the unchanged parameter as well as the induced base Hom. -/
+def overParameter : EquivalenceOver
+    (⟨(A).category, EndpointFiber.base⟩ : CategoryOverBase P)
+    (⟨(Z).category, EndpointFiber.base⟩ : CategoryOverBase P) := by
+  let left := baseFrame D.cone D.universal _ _ (mapPointImage B D L x) (pointImage D y)
+  let right := baseFrame B.cone B.universal _ _ (pointImage B x) (mapPointImage D B R y)
+  exact ⟨⟨(e).functor_over_base.functor, left ∙ ((EndpointFiber.base ◁ (e).functor_over_base.cell) ∙
+    (comp_assoc _ _ _ ∙ (right ⁻¹ ▷ (e).functor_over_base.functor)))⟩, (e).isEquiv⟩
+
+/-- Apply the ordinary directed Hom criterion to the generic pair of
+endpoints, removing the two identity-functor unitors on the actual commas. -/
+def adjunction : Data (l).functor (r).functor := by
+  let left := Mates.Global.TargetAdapter.equivalence l
+  let right := Mates.Global.SourceAdapter.equivalence r
+  let middle := overParameter B D L R pr₁ pr₂ u given
+  exact DirectedEquivalence.adjunction _ _ u
+    (comp_equivalence_over (inverse_equivalence_over right) (comp_equivalence_over middle left))
+end SCT.RelativeAdjunctions.BaseChangedHoms

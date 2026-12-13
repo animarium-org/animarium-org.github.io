@@ -1,0 +1,96 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS01_UniqueArrowLifts.ArrowCriterion
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.SectionBaseChangeEndpoints
+
+/-! The implication from unique-arrow section extension to detection by the
+walking morphism in `1-detects-equivs-iff-unique-arrow-functoriality`.
+Use the presentation of Homs by fibers of the arrow anima over its paired
+boundary. Both object frames come from the specified section on cores.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.UniqueArrowSections
+open SCT SCT.Operations SCT.Equivalence SCT.Ident.Coherence
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Morphism.Walking SCT.Product.Constructions SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus SCT.Cone SCT.Pullback SCT.Pullback.Squares
+open SCT.Pullback.Constructions
+open SCT.Over SCT.Over.Identifications.OverBase
+open SCT.FunctorialityUniversals.FundamentalTheorem
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {D C P : CAT Γ} (p : MAP D C)
+local notation "objects" => mapPost (C := One) p
+local notation "arrows" => mapPost (C := «[1]») p
+
+/-- Restrict an actual section to cores, using its specified section law. -/
+def onCores (t : Section p) : Section objects where
+  «section» := mapPost t.section
+  section_law := by
+    calc
+      _ =₁ mapPost (C := One) (id₁ C) := by exact (mapPost_id One C) ⁻¹
+      _ =₁ mapPost (p ◦ t.section) := by exact mapPost_eq t.section_law
+      _ =₁ _ := by exact (mapPost_comp t.section p) ⁻¹
+
+/-- The extending section and its identification over the base core. -/
+structure Extension (s : Section objects) where
+  globalSection : Section p
+  agreement : IdentificationOver (A := One)
+    (BaseChange.Section.over (onCores p globalSection)) (BaseChange.Section.over s)
+
+variable (s : Section (mapPost (C := One) p)) (x y : MAP P (Core C))
+local notation "selected" => pair (s.section ◦ x) (s.section ◦ y)
+local notation "basePair" => pair x y
+local notation "product" => productMap objects objects
+
+private def objectFrame (z : MAP P (Core C)) : (objects ◦ (s.section ◦ z)) =₁ z := by
+  calc
+    _ =₁ (objects ◦ s.section) ◦ z := by exact (comp_assoc z s.section objects) ⁻¹
+    _ =₁ id₁ (Core C) ◦ z := by exact s.section_law ⁻¹ ▷ z
+    _ =₁ _ := by exact comp_unitL z
+
+def pairFrame : (product ◦ selected) =₁ (basePair ◦ id₁ P) := by
+  calc
+    _ =₁ pair (objects ◦ (s.section ◦ x)) (objects ◦ (s.section ◦ y)) := by
+      exact productMap_pair _ _ _ _
+    _ =₁ basePair := by exact pair_eq (objectFrame p s x) (objectFrame p s y)
+    _ =₁ _ := by exact (comp_unitR basePair) ⁻¹
+
+private def readCone : Cone (boundary C) basePair (Pullback (boundary D) selected) :=
+  Projected.read (boundary D) selected (boundary C) basePair arrows (id₁ P) product
+    ((arrowSquare p).match ⁻¹) (pairFrame p s x y) (pullback_cone (boundary D) selected)
+
+/-- Postcompose the arrow with p and move its two boundary objects along the
+section law. The pullback factor chooses its complete image. -/
+def liftMap : MAP (Pullback (boundary D) selected) (Pullback (boundary C) basePair) :=
+  pullback_factor (readCone p s x y)
+
+def liftMapImage : ConeIdentification₁
+    (cone_restrict (liftMap p s x y) (pullback_cone (boundary C) basePair))
+    (readCone p s x y) :=
+  pullback_factor_β _
+
+/-- An arrow-test equivalence induces an equivalence on the specified fibers
+over every object pair and every parameter P. -/
+def liftMapIsEquiv (e : IsEquiv arrows) : IsEquiv (liftMap p s x y) :=
+  EquivalentCospans.preserves (boundary D) selected (boundary C) basePair
+    arrows (id₁ P) product ((arrowSquare p).match ⁻¹) (pairFrame p s x y)
+    e (id_isEquiv P)
+    (SCT.Product.Equivalences.mapIsEquiv _ _
+      (ArrowDetection.coreIsEquiv p e) (ArrowDetection.coreIsEquiv p e))
+    (pullback_cone (boundary D) selected) (pullback_cone_isPullback _ _)
+
+/-- The Hom-fiber test in the universal anima context of a pair of objects. -/
+def UniqueLifts := IsEquiv (liftMap p s
+  (pr₁ (C := Core C) (D := Core C)) (pr₂ (C := Core C) (D := Core C)))
+
+def ExtensionPrinciple (Γ : Context) :=
+  {D C : CAT Γ} → (p : MAP D C) → (s : Section (mapPost (C := One) p)) →
+    UniqueLifts p s → Extension p s
+
+def detects (extendSections : ExtensionPrinciple Γ) (e : IsEquiv arrows) : IsEquiv p :=
+  ArrowDetection.detectsOfSections (fun q test =>
+    let s := ArrowDetection.objectSection q test
+    (extendSections q s (liftMapIsEquiv q s _ _ test)).globalSection) p e
+
+end SCT.FunctorialityUniversals.UniqueArrowSections

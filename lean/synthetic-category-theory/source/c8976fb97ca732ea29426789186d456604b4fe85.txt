@@ -1,0 +1,58 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.CornerRestriction.VertexFrames
+
+/-! Transfer a corner along a shape inclusion using its two face equations.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.PointEvaluation.CornerRestriction
+open SCT SCT.Operations SCT.Morphism SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Cone SCT.Cocone
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I J K L C : CAT Γ} {u : MAP One I} {v : MAP One J}
+
+/-- A corner with prescribed endpoint frames. -/
+def framedCone {A B D P : CAT Γ} (f : MAP A D) (g : MAP B D)
+    (left : MAP P A) (right : MAP P B) {vertex : MAP P D}
+    (leftFrame : (f ◦ left) =₁ vertex) (rightFrame : (g ◦ right) =₁ vertex) : Cone f g P where
+  left := left
+  right := right
+  «match» := rightFrame ⁻¹ ∙ leftFrame
+
+def pointFrame (edge : MAP I K) (point : MAP One I) {vertex : MAP One K}
+    (finish : (edge ◦ point) =₁ vertex) : (evAt (C := C) point ◦ funPre edge) =₁ evAt vertex :=
+  evAt_cong finish ∙ evAt_pre point edge
+
+variable (shape : Cocone u v K) (inclusion : MAP K L)
+  {left : MAP I L} {right : MAP J L}
+  (leftFace : (inclusion ◦ shape.left) =₁ left) (rightFace : (inclusion ◦ shape.right) =₁ right)
+  {vertex : MAP One K} {imageVertex : MAP One L}
+  (leftVertex : (shape.left ◦ u) =₁ vertex) (rightVertex : (shape.right ◦ v) =₁ vertex)
+  (vertexImage : (inclusion ◦ vertex) =₁ imageVertex)
+  (leftFinish : (left ◦ u) =₁ imageVertex) (rightFinish : (right ◦ v) =₁ imageVertex)
+  (vertexMatching : (rightVertex ∙ shape.match) =₂ leftVertex)
+  (leftSquare : (vertexImage ∙ ((inclusion ◁ leftVertex) ∙ comp_assoc u shape.left inclusion)) =₂
+    (leftFinish ∙ (leftFace ▷ u)))
+  (rightSquare : (vertexImage ∙ ((inclusion ◁ rightVertex) ∙ comp_assoc v shape.right inclusion)) =₂
+    (rightFinish ∙ (rightFace ▷ v)))
+
+/-- The comparison retains both direct face identifications and the corner matching. -/
+def comparison : ConeIdentification₁
+    (cone_restrict (funPre inclusion) (Corner.evaluate (C := C) shape))
+    (framedCone (evAt u) (evAt v) (funPre left) (funPre right)
+      (pointFrame left u leftFinish) (pointFrame right v rightFinish)) := by
+  let leftEndpoint := Corner.Endpoint.restriction (C := C) shape.left inclusion leftFace u leftFinish
+  let rightEndpoint := Corner.Endpoint.restriction (C := C) shape.right inclusion rightFace v rightFinish
+  have leftImage : leftEndpoint.vertexFrame =₂ (vertexImage ∙ (inclusion ◁ leftVertex)) :=
+    Corner.Endpoint.vertexImage shape.left inclusion leftFace u leftVertex vertexImage leftFinish leftSquare
+  have rightImage : rightEndpoint.vertexFrame =₂ (vertexImage ∙ (inclusion ◁ rightVertex)) :=
+    Corner.Endpoint.vertexImage shape.right inclusion rightFace v rightVertex vertexImage rightFinish rightSquare
+  apply Corner.Endpoint.compare shape inclusion _ leftEndpoint rightEndpoint (id₂ _)
+  calc
+    _ =₂ (vertexImage ∙ (inclusion ◁ rightVertex)) ∙ (inclusion ◁ shape.match) := comp₂_cong rightImage (id₂ _)
+    _ =₂ vertexImage ∙ ((inclusion ◁ rightVertex) ∙ (inclusion ◁ shape.match)) := comp₂_assoc _ _ _
+    _ =₂ vertexImage ∙ (inclusion ◁ (rightVertex ∙ shape.match)) := comp₂_cong (id₂ _) ((postWhisker_comp₂ _ _ _) ⁻¹)
+    _ =₂ vertexImage ∙ (inclusion ◁ leftVertex) := comp₂_cong (id₂ _) (postWhisker inclusion ◁ vertexMatching)
+    _ =₂ _ := leftImage ⁻¹
+end SCT.PointEvaluation.CornerRestriction

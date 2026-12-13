@@ -1,0 +1,72 @@
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ConservativeSquares
+
+/-! Restriction to the core detects natural isomorphisms. The square is
+stated on the actual mapping animae, with their actual inclusions.
+
+Manuscript: Section 3.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Realization.CoreRestriction
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Equivalence SCT.Over SCT.Over.Factorization SCT.Ident.Coherence SCT.Terminal
+open SCT.Pullback SCT.Pullback.Squares SCT.Cone
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D : CAT Γ} {categories : Localization.InvertingCategories Γ}
+variable (interval : Realization.Presentation categories («[1]» (Γ := Γ)))
+variable (recognition : Anima.Recognition (Γ := Γ))
+
+def inclusionPre (f : MAP A B) :
+    (funPre (D := D) f ◦ mappingInclusion B D) =₁ (mappingInclusion A D ◦ mapPre f) := by
+  apply reflect funEval (funUniversal A D)
+  calc
+    _ =₁ funUncurry (mappingInclusion B D) ◦ SCT.Product.Constructions.productMap (id₁ _) f := by exact funPre_uncurry _ _
+    _ =₁ mapEval ◦ SCT.Product.Constructions.productMap (id₁ _) f := by exact mappingInclusion_β _ _ ▷ _
+    _ =₁ SCT.MappingAnima.uncurry (mapPre f) := by exact (mapPre_β f) ⁻¹
+    _ =₁ _ := by exact (mappingInclusion_uncurry _) ⁻¹
+
+def inclusionEmbedding (C D : CAT Γ) : Embedding.IsEmbedding (mappingInclusion C D) :=
+  Embedding.congr coreFunComparison_inclusion
+    (Embedding.composition _ _ (Embedding.ofEquivalence _ coreFunComparison_isEquiv)
+      (Anima.coreIsEmbedding recognition _ (Subcategory.isEmbedding (identityFull interval _))))
+
+def square (C D : CAT Γ) : Cone (funPre (D := D) (coreInclusion C))
+    (mappingInclusion (Core C) D) (Map C D) where
+  left := mappingInclusion C D
+  right := mapPre (coreInclusion C)
+  «match» := inclusionPre (coreInclusion C)
+
+variable (source : Subcategory.IsSubcategory (coreInclusion (Fun C D)))
+
+/-- Lift the universal test cone using the parameterized objectwise criterion. -/
+def lift : Factorization (mappingInclusion C D)
+    (pullback₁ (f := funPre (D := D) (coreInclusion C)) (g := mappingInclusion (Core C) D)) := by
+  let native := pullback_cone (funPre (D := D) (coreInclusion C)) (mappingInclusion (Core C) D)
+  let test : Cone (funPre (D := D) (coreInclusion C)) (coreInclusion (Fun (Core C) D)) _ :=
+    { left := native.left
+      right := coreFunComparison ◦ native.right
+      «match» := (calc
+        _ =₁ mappingInclusion (Core C) D ◦ native.right := by exact native.match
+        _ =₁ (coreInclusion (Fun (Core C) D) ◦ coreFunComparison) ◦ native.right := by exact coreFunComparison_inclusion ⁻¹ ▷ _
+        _ =₁ _ := by exact comp_assoc _ _ _) }
+  let coreLift := Conservative.lift _ source _ (recognition.toGroupoid (core_isAn _))
+    (ObjectwiseFamilies.reflectConstants interval) test
+  refine FunctorOverBase.functor_over (coreFunUncurrying ◦ factor coreLift) ?_
+  calc
+    _ =₁ (mappingInclusion C D ◦ coreFunUncurrying) ◦ factor coreLift := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ coreInclusion (Fun C D) ◦ factor coreLift := by exact mappingInclusion_coreUncurrying ▷ _
+    _ =₁ _ := by exact triangle coreLift
+
+def isPullback : IsPullback (square C D) :=
+  Embedding.pullbackCriterion (square C D) (inclusionEmbedding interval recognition _ _)
+    (inclusionEmbedding interval recognition _ _) (lift interval recognition source)
+
+/-- Supply the source core subcategory from the generated isomorphism presentation. -/
+def universal (constructor : Subcategory.Constructor Γ)
+    (rezk : SCT.Isomorphism.RezkCondition (Fun C D))
+    (segal : IsEquiv (SCT.Triangle.short_edges (Fun C D)))
+    (coreSegal : IsEquiv (SCT.Triangle.short_edges (Core (Fun C D)))) : IsPullback (square C D) :=
+  isPullback interval recognition (coreSubcategory interval recognition constructor _ rezk segal coreSegal)
+end SCT.Realization.CoreRestriction

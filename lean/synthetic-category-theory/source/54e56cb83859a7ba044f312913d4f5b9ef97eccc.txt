@@ -1,0 +1,67 @@
+import SCT.VolumeI.Chapter03_Constructions.S02_Localizations.SS01_InvertingFunctors.InvertingFunctors.IsomorphismCollections
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS01_Substitution.PostcompositionRestriction
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.ArrowFactorizations.ArrowFactorizations
+
+/-! The functors inverting W form the full subcategory on a literal pullback
+of object animae. Membership records the entire W-family of isomorphisms.
+
+Manuscript: Section 3.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.InvertingFunctors
+open SCT SCT.Operations SCT.Subcategory SCT.MappingAnima SCT.MappingAnima.Core
+open SCT.MappingAnima.Functoriality SCT.MappingAnima.InternalPostcomposition
+open SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun SCT.Morphism SCT.Morphism.Walking SCT.Isomorphism
+open SCT.Pullback SCT.Pullback.Squares SCT.Cone SCT.Cone.Identifications SCT.Over SCT.Over.Factorization
+open SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D : CAT Γ}
+variable (W : ArrowCollection «[1]» C)
+
+def action : MAP (Map C D) (Map W.category (Map «[1]» D)) :=
+  mapPre W.inclusion ◦ post «[1]» C D
+
+def objectAction : MAP (Core (Fun C D)) (Map W.category (Map «[1]» D)) :=
+  action W ◦ coreFunUncurrying
+
+variable (embedding : Embedding.IsEmbedding (projection (C := D)))
+
+def objects : ObjectCollection (Fun C D) where
+  category := Pullback (objectAction W) (mapPost (isoArrow D))
+  anima := pullback_isAn _ _ (core_isAn _) (map_isAn _ _) (map_isAn _ _)
+  inclusion := pullback₁
+  embedding := Embedding.chosenBaseChange _ _ (Embedding.mapPreserves _ _ (isoCollection D embedding).embedding)
+
+/-- A test family together with its actual isomorphism-valued W-action. -/
+def membership {P : CAT Γ} (family : MAP P (Core (Fun C D)))
+    (inverts : Factorization (mapPost (isoArrow D)) (objectAction W ◦ family)) :
+    Factorization (objects W embedding).inclusion family :=
+  FunctorOverBase.functor_over (pullback_factor (Cone.mk family (factor inverts) ((triangle inverts) ⁻¹)))
+    (pullback_factor_β _).left
+
+def presentation (constructor : Constructor Γ) (segal : IsEquiv (SCT.Triangle.short_edges (Fun C D))) :
+    ObjectPresentation (objects W embedding) := (objects W embedding).spanned constructor segal
+
+/-- The presented family really sends all marked arrows into the Iso core. -/
+def inversion (given : ObjectPresentation (objects W embedding)) :
+    Factorization (mapPost (isoArrow D)) (objectAction W ◦ mapPost given.inclusion) := by
+  refine FunctorOverBase.functor_over (pullback₂ ◦ factor given.arrows) ?_
+  calc
+    _ =₁ (mapPost (isoArrow D) ◦ pullback₂) ◦ factor given.arrows := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (objectAction W ◦ (objects W embedding).inclusion) ◦ factor given.arrows := by exact pullback_match ⁻¹ ▷ _
+    _ =₁ objectAction W ◦ ((objects W embedding).inclusion ◦ factor given.arrows) := by exact comp_assoc _ _ _
+    _ =₁ _ := by exact objectAction W ◁ triangle given.arrows
+
+/-- Factor an inverting family through any supplied universal presentation. -/
+def factorization (given : ObjectPresentation (objects W embedding)) {E : CAT Γ} (h : MAP E (Fun C D))
+    (inverts : Factorization (mapPost (isoArrow D)) (objectAction W ◦ mapPost h)) :
+    Factorization given.inclusion h :=
+  ArrowPresentation.Factorizations.factorization given (membership W embedding (mapPost h) inverts)
+
+/-- Groupoid targets impose no restriction on functors. -/
+def groupoidObjects (groupoid : Groupoid.IsGroupoid D) : IsEquiv (objects W embedding).inclusion :=
+  Pullback.Constructions.pullback₁_isEquiv _ _ (mapPost_isEquiv _ (isoArrowIsEquiv D embedding groupoid))
+
+def groupoidTarget (given : ObjectPresentation (objects W embedding)) (groupoid : Groupoid.IsGroupoid D) :
+    IsEquiv given.inclusion := given.inclusionIsEquiv (groupoidObjects W embedding groupoid)
+end SCT.InvertingFunctors

@@ -1,0 +1,192 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS01_CommutativeTriangles.UnitCorners
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.FramedCones.FramedCones
+
+/-! Degenerate triangles as framed composable pairs. The derived base cells
+are assembled from the same endpoint frames as the long edge.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle.Unit.Presentations
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Framed SCT.Pullback
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Walking SCT.Triangle.Walking SCT.PointEvaluation
+open SCT.FunctorCategory.Functoriality SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Product.UniversalProperty SCT.Product.UniversalProperty.Calculus SCT.Product.Pairing
+open SCT.Over SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {C : CAT Γ}
+
+/-- The actual short-edge map presents a restricted triangle cone by its beta image. -/
+def shortPresentation {P : CAT Γ} {x y z : MAP P C} (triangle : MAP P (Triangles C))
+    (first : (ev₀ ◦ (triangle_cone C).left ◦ triangle) =₁ x)
+    (middle : (ev₁ ◦ (triangle_cone C).left ◦ triangle) =₁ y)
+    (last : (ev₁ ◦ (triangle_cone C).right ◦ triangle) =₁ z) :
+    SCT.Cone.Framed.Presentation
+      { cone := cone_restrict triangle (triangle_cone C)
+        first := first, middle := middle, last := last } where
+  map := short_edges C ◦ triangle
+  image := cone_restrict_image triangle (short_edges_image C)
+
+/-- An edge family as a functor over its two vertices. -/
+def familyOver {P : CAT Γ} {x y : MAP P C} (family : MorphismFamily x y) :
+    FunctorOverBase (CategoryOverBase.category_over P (pair x y)) (arrows_over C) :=
+  FunctorOverBase.functor_over family.arrow
+    (pair_eq family.source_frame family.target_frame ∙ pair_pre ev₀ ev₁ family.arrow)
+
+def familyComparisonOver {P : CAT Γ} {x y : MAP P C} {left right : MorphismFamily x y}
+    (given : MorphismFamilyIdentification One left right) :
+    IdentificationOver (A := One) (familyOver left) (familyOver right) :=
+  IdentificationOver.identification_over given.identification
+    (compatible_to_over (pair_compatible ev₀ ev₁ given.identification
+      (FamilyComparison.source (given := given)) (FamilyComparison.target (given := given))))
+
+
+
+namespace Source
+local notation "firstEdge" => (Families.ConstantEdge.family (C := C) s₀_d₂)
+local notation "secondEdge" => (Families.IdentityEdge.family (C := C) s₀_d₀)
+local notation "longEdge" => (Families.IdentityEdge.family (C := C) s₀_d₁)
+local notation "nativeFirst" => (identity_family (ev₀ (C := C)))
+local notation "nativeSecond" => (UniversalEdges.universal_arrow (C := C))
+
+def triangle : FramedCone (ev₀ (C := C)) ev₁ ev₀ ev₀ ev₁ where
+  cone := cone_restrict (funPre s₀) (triangle_cone C)
+  first := (firstEdge).source_frame
+  middle := (firstEdge).target_frame
+  last := (secondEdge).target_frame
+
+def native : FramedCone (ev₀ (C := C)) ev₁ ev₀ ev₀ ev₁ where
+  cone := Corners.sourcePair (C := C)
+  first := (nativeFirst).source_frame
+  middle := (nativeFirst).target_frame
+  last := (nativeSecond).target_frame
+
+def corner : Comparison (triangle (C := C)) native where
+  cone := Corners.source
+  first := FamilyComparison.source (given := Families.Source.first)
+  middle := FamilyComparison.target (given := Families.Source.first)
+  last := FamilyComparison.target (given := Families.Source.second)
+
+def presented : SCT.Cone.Framed.Presentation (triangle (C := C)) :=
+  shortPresentation (funPre s₀) (firstEdge).source_frame (firstEdge).target_frame (secondEdge).target_frame
+
+/-- Full cone recovery retains both projection images and the matching image. -/
+def recovery : ConeIdentificationEquality
+    (cone_action (pullback_cone ev₁ ev₀)
+      ((presented (C := C)).comparison (native (C := C)).factor corner))
+    (cone_identification ((presented (C := C)).presentedComparison
+      (native (C := C)).factor corner).cone) :=
+  (presented (C := C)).recovery (native (C := C)).factor corner
+
+/-- The pair comparison respects the left-associated triple-vertex base. -/
+def comparisonOver : IdentificationOver (A := One)
+    (presented (C := C)).over (native (C := C)).factor.over :=
+  (presented (C := C)).comparison_over (native (C := C)).factor corner
+
+/-- The very same long-edge witness respects its two endpoint frames. -/
+def longOver : IdentificationOver (A := One)
+    (familyOver (longEdge)) (familyOver (UniversalEdges.universal_arrow (C := C))) :=
+  familyComparisonOver (Families.Source.long (C := C))
+
+/-- The two short edges have the same middle vertex. -/
+def middle :
+    ((secondEdge).source_frame ∙ (cone_restrict (funPre s₀) (triangle_cone C)).match) =₂
+      (firstEdge).target_frame :=
+  matching_frame Corners.source (nativeFirst).target_frame (nativeSecond).source_frame (id₂ _)
+    (FamilyComparison.target (given := Families.Source.first))
+    (FamilyComparison.source (given := Families.Source.second))
+
+/-- The long edge and first edge have the same source, at the native bottom corner. -/
+def bottom :
+    ((firstEdge).source_frame ∙
+      (cone_restrict (funPre s₀) (Corner.evaluate (C := C) triangle_source)).match) =₂
+      (longEdge).source_frame :=
+  matching_frame Corners.sourceAtSource (comp_unitR ev₀) (nativeFirst).source_frame (id₂ _)
+    (FamilyComparison.source (given := Families.Source.long))
+    (FamilyComparison.source (given := Families.Source.first))
+
+/-- The long edge and second edge have the same target, at the native top corner. -/
+def top :
+    ((longEdge).target_frame ∙
+      (cone_restrict (funPre s₀) (Corner.evaluate (C := C) triangle_target)).match) =₂
+      (secondEdge).target_frame :=
+  matching_frame Corners.sourceAtTarget (nativeSecond).target_frame (comp_unitR ev₁) (id₂ _)
+    (FamilyComparison.target (given := Families.Source.second))
+    (FamilyComparison.target (given := Families.Source.long))
+end Source
+
+namespace Target
+local notation "firstEdge" => (Families.IdentityEdge.family (C := C) s₁_d₂)
+local notation "secondEdge" => (Families.ConstantEdge.family (C := C) s₁_d₀)
+local notation "longEdge" => (Families.IdentityEdge.family (C := C) s₁_d₁)
+local notation "nativeFirst" => (UniversalEdges.universal_arrow (C := C))
+local notation "nativeSecond" => (identity_family (ev₁ (C := C)))
+
+def triangle : FramedCone (ev₀ (C := C)) ev₁ ev₀ ev₁ ev₁ where
+  cone := cone_restrict (funPre s₁) (triangle_cone C)
+  first := (firstEdge).source_frame
+  middle := (firstEdge).target_frame
+  last := (secondEdge).target_frame
+
+def native : FramedCone (ev₀ (C := C)) ev₁ ev₀ ev₁ ev₁ where
+  cone := Corners.targetPair (C := C)
+  first := (nativeFirst).source_frame
+  middle := (nativeFirst).target_frame
+  last := (nativeSecond).target_frame
+
+def corner : Comparison (triangle (C := C)) native where
+  cone := Corners.target
+  first := FamilyComparison.source (given := Families.Target.first)
+  middle := FamilyComparison.target (given := Families.Target.first)
+  last := FamilyComparison.target (given := Families.Target.second)
+
+def presented : SCT.Cone.Framed.Presentation (triangle (C := C)) :=
+  shortPresentation (funPre s₁) (firstEdge).source_frame (firstEdge).target_frame (secondEdge).target_frame
+
+/-- Full cone recovery retains both projection images and the matching image. -/
+def recovery : ConeIdentificationEquality
+    (cone_action (pullback_cone ev₁ ev₀)
+      ((presented (C := C)).comparison (native (C := C)).factor corner))
+    (cone_identification ((presented (C := C)).presentedComparison
+      (native (C := C)).factor corner).cone) :=
+  (presented (C := C)).recovery (native (C := C)).factor corner
+
+/-- The pair comparison respects the left-associated triple-vertex base. -/
+def comparisonOver : IdentificationOver (A := One)
+    (presented (C := C)).over (native (C := C)).factor.over :=
+  (presented (C := C)).comparison_over (native (C := C)).factor corner
+
+/-- The very same long-edge witness respects its two endpoint frames. -/
+def longOver : IdentificationOver (A := One)
+    (familyOver (longEdge)) (familyOver (UniversalEdges.universal_arrow (C := C))) :=
+  familyComparisonOver (Families.Target.long (C := C))
+
+/-- The two short edges have the same middle vertex. -/
+def middle :
+    ((secondEdge).source_frame ∙ (cone_restrict (funPre s₁) (triangle_cone C)).match) =₂
+      (firstEdge).target_frame :=
+  matching_frame Corners.target (nativeFirst).target_frame (nativeSecond).source_frame (id₂ _)
+    (FamilyComparison.target (given := Families.Target.first))
+    (FamilyComparison.source (given := Families.Target.second))
+
+/-- The long edge and first edge have the same source, at the native bottom corner. -/
+def bottom :
+    ((firstEdge).source_frame ∙
+      (cone_restrict (funPre s₁) (Corner.evaluate (C := C) triangle_source)).match) =₂
+      (longEdge).source_frame :=
+  matching_frame Corners.targetAtSource (comp_unitR ev₀) (nativeFirst).source_frame (id₂ _)
+    (FamilyComparison.source (given := Families.Target.long))
+    (FamilyComparison.source (given := Families.Target.first))
+
+/-- The long edge and second edge have the same target, at the native top corner. -/
+def top :
+    ((longEdge).target_frame ∙
+      (cone_restrict (funPre s₁) (Corner.evaluate (C := C) triangle_target)).match) =₂
+      (secondEdge).target_frame :=
+  matching_frame Corners.targetAtTarget (nativeSecond).target_frame (comp_unitR ev₁) (id₂ _)
+    (FamilyComparison.target (given := Families.Target.second))
+    (FamilyComparison.target (given := Families.Target.long))
+end Target
+
+end SCT.Triangle.Unit.Presentations

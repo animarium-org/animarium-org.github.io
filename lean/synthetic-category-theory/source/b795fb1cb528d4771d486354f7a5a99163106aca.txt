@@ -1,0 +1,212 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS03_FunctorsOfTwoVariables.BinaryFunctors
+
+/-! # Recipes for functors built from variables
+
+A recipe is a formal expression built from variables by postcomposition, pairing
+and functors of two variables. Interpreting the variables as functors out of `P`
+gives a functor out of `P`. The file derives, by recursion on the recipe, the
+identification `e(σ) ∘ r = e(σ')` from identifications of the variables, the
+action on identifications, and evaluations along restriction diagrams with their
+compatibility. Recipes in a list of variables are evaluated at a tuple.
+
+Manuscript: Section 1.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Construction
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Triangle
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Product.BinaryFunctors SCT.Ident.RestrictionDiagrams
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context}
+
+/-- Recipes with variables in `V`: a variable, a functor applied to a recipe, a pair
+of recipes, or a functor of two variables applied to two recipes. -/
+inductive Expr (V : CAT Γ → Type) : CAT Γ → Type where
+  | var {A} : V A → Expr V A
+  | post {A B} : MAP A B → Expr V A → Expr V B
+  | tuple {A B} : Expr V A → Expr V B → Expr V (A ×ₛ B)
+  | binary {A B C} : MAP (A ×ₛ B) C → Expr V A → Expr V B → Expr V C
+
+/-- An interpretation of the variables as functors out of `P`. -/
+def Env (V : CAT Γ → Type) (P : CAT Γ) := ∀ {A}, V A → MAP P A
+
+variable {V : CAT Γ → Type} {P Q R A : CAT Γ}
+
+/-- The functor out of `P` described by a recipe, for an interpretation of its variables. -/
+def interpret (σ : Env V P) : {A : CAT Γ} → Expr V A → MAP P A
+  | _, .var v => σ v
+  | _, .post F e => F ◦ interpret σ e
+  | _, .tuple e f => pair (interpret σ e) (interpret σ f)
+  | _, .binary F e f => binary_apply F (interpret σ e) (interpret σ f)
+
+/-- Given identifications `σ(v) ∘ r = τ(v)` for all variables, the identification
+`e(σ) ∘ r = e(τ)`, by recursion on the recipe. -/
+def substitute (σ : Env V P) (τ : Env V Q) (r : MAP Q P)
+    (leaves : ∀ {A} (v : V A), (σ v ◦ r) =₁ τ v) :
+    {A : CAT Γ} → (e : Expr V A) → (interpret σ e ◦ r) =₁ interpret τ e
+  | _, .var v => leaves v
+  | _, .post F e => post_triangle F _ r (substitute σ τ r leaves e)
+  | _, .tuple e f => pair_eq (substitute σ τ r leaves e) (substitute σ τ r leaves f) ∙
+      pair_pre _ _ r
+  | _, .binary F e f => binary_cong F (substitute σ τ r leaves e) (substitute σ τ r leaves f) ∙
+      binary_pre F _ _ r
+
+/-- Given identifications `σ(v) = τ(v)` for all variables, the identification
+`e(σ) = e(τ)`, by recursion on the recipe. -/
+def action (σ τ : Env V P) (leaves : ∀ {A} (v : V A), σ v =₁ τ v) :
+    {A : CAT Γ} → (e : Expr V A) → interpret σ e =₁ interpret τ e
+  | _, .var v => leaves v
+  | _, .post F e => F ◁ action σ τ leaves e
+  | _, .tuple e f => pair_eq (action σ τ leaves e) (action σ τ leaves f)
+  | _, .binary F e f => binary_cong F (action σ τ leaves e) (action σ τ leaves f)
+
+variable (ρ : RestrictionDiagram (E := One) (Q := Q) R P)
+  (σ : Env V P) (τ : Env V R) (υ ω : Env V Q)
+  (leaves : ∀ {A} (v : V A), Evaluation ρ (σ v) (τ v) (υ v) (ω v))
+
+/-- Evaluations of all variables along `ρ` give an evaluation of every recipe. -/
+def evaluations (e : Expr V A) :
+    Evaluation ρ (interpret σ e) (interpret τ e) (interpret υ e) (interpret ω e) where
+  direct := substitute σ ω ρ.composite (fun v => (leaves v).direct) e
+  first_stage := substitute σ τ ρ.outer (fun v => (leaves v).first_stage) e
+  second_stage := substitute τ υ ρ.inner (fun v => (leaves v).second_stage) e
+  finish := action υ ω (fun v => (leaves v).finish) e
+
+/-- If the evaluations of the variables are compatible, so are those of every recipe. -/
+def compatible (leafCompatibility : ∀ {A} (v : V A), Single.Compatible ρ (leaves v)) :
+    {A : CAT Γ} → (e : Expr V A) → Single.Compatible ρ (evaluations ρ σ τ υ ω leaves e)
+  | _, .var v => leafCompatibility v
+  | _, .post F e => post_compatible ρ F _ (compatible leafCompatibility e)
+  | _, .tuple e f => SCT.Product.PairingSquares.pair_compatible_One ρ _ _
+      (compatible leafCompatibility e) (compatible leafCompatibility f)
+  | _, .binary F e f => binary_compatible ρ F _ _
+      (compatible leafCompatibility e) (compatible leafCompatibility f)
+
+namespace Variables
+
+/-- A nonempty list of categories, the types of the variables. -/
+inductive Bindings (Γ : Context) : Type where
+  | single : CAT Γ → Bindings Γ
+  | snoc : Bindings Γ → CAT Γ → Bindings Γ
+
+variable {Γ : Context}
+
+/-- The variables of a list: positions, each with its category. -/
+inductive Var : Bindings Γ → CAT Γ → Type where
+  | single {A : CAT Γ} : Var (.single A) A
+  | prev {b : Bindings Γ} {A B : CAT Γ} : Var b A → Var (.snoc b B) A
+  | last {b : Bindings Γ} {B : CAT Γ} : Var (.snoc b B) B
+
+/-- The product of a list of categories, associated to the left. -/
+def product : Bindings Γ → CAT Γ
+  | .single A => A
+  | .snoc b B => product b ×ₛ B
+
+/-- Values for the variables of a list: one functor out of `P` for each. -/
+inductive Values : Bindings Γ → CAT Γ → Type where
+  | single {A P : CAT Γ} : MAP P A → Values (.single A) P
+  | snoc {b : Bindings Γ} {B P : CAT Γ} : Values b P → MAP P B → Values (.snoc b B) P
+
+/-- The interpretation given by a list of values. -/
+def env {P : CAT Γ} : {b : Bindings Γ} → Values b P → Env (Var b) P
+  | _, .single a, _, .single => a
+  | _, .snoc values _, _, .prev v => env values v
+  | _, .snoc _ b, _, .last => b
+
+/-- The interpretation by the projections of the product of the list. -/
+def coordinates : (b : Bindings Γ) → Env (Var b) (product b)
+  | .single A, _, .single => id₁ A
+  | .snoc _ _, _, .last => pr₂
+  | .snoc (.single _) _, _, .prev .single => pr₁
+  | .snoc (.snoc b B) _, _, .prev v => coordinates (.snoc b B) v ◦ pr₁
+
+/-- The tuple of a list of values, a functor into the product. -/
+def tuple {P : CAT Γ} : {b : Bindings Γ} → Values b P → MAP P (product b)
+  | _, .single a => a
+  | _, .snoc values b => pair (tuple values) b
+
+/-- Each projection, applied to the tuple, is the corresponding value. -/
+def coordinateImages {P : CAT Γ} : {b : Bindings Γ} → (values : Values b P) →
+    {A : CAT Γ} → (v : Var b A) → (coordinates b v ◦ tuple values) =₁ env values v
+  | _, .single a, _, .single => comp_unitL a
+  | _, .snoc (.single a) b, _, .prev .single => pair_β₁ a b
+  | _, .snoc (.snoc values a) b, _, .prev v =>
+      coordinateImages (.snoc values a) v ∙
+        post_triangle (coordinates _ v) pr₁ (pair (tuple (.snoc values a)) b) (pair_β₁ _ _)
+  | _, .snoc (.single a) b, _, .last => pair_β₂ a b
+  | _, .snoc (.snoc values a) b, _, .last => pair_β₂ (tuple (.snoc values a)) b
+
+/-- A recipe interpreted by the projections and applied to a tuple is the recipe
+interpreted by the values. -/
+def recipeImage {b : Bindings Γ} {P A : CAT Γ}
+    (values : Values b P) (e : Expr (Var b) A) :
+    (interpret (coordinates b) e ◦ tuple values) =₁ interpret (env values) e :=
+  substitute (coordinates b) (env values) (tuple values) (coordinateImages values) e
+
+end Variables
+
+namespace Substitution
+open SCT.Ident.Specialization SCT.Ident.Inverses
+variable {V : CAT Γ → Type} {A P Q R : CAT Γ}
+
+/-- The restriction diagram `r s = r s`, with the identity. -/
+def canonicalDiagram (r : MAP Q P) (s : MAP R Q) :
+    RestrictionDiagram (E := One) (Q := R) Q P :=
+  .restriction_diagram r s (r ◦ s) (id₂ (r ◦ s))
+
+/-- The interpretation `σ(v) ∘ r`. -/
+def reindex (σ : Env V P) (r : MAP Q P) : Env V Q := fun v => σ v ◦ r
+
+/-- `e(σ) ∘ r = e(σ ∘ r)`. -/
+def restriction (σ : Env V P) (r : MAP Q P) (e : Expr V A) :
+    (interpret σ e ◦ r) =₁ interpret (reindex σ r) e :=
+  substitute σ (reindex σ r) r (fun v => id₂ (σ v ◦ r)) e
+
+/-- The evaluation of a variable along the canonical diagram, by associators. -/
+def variableEvaluation (u : MAP P A) (r : MAP Q P) (s : MAP R Q) :
+    Evaluation (canonicalDiagram r s) u (u ◦ r) ((u ◦ r) ◦ s) (u ◦ (r ◦ s)) where
+  direct := id₂ _
+  first_stage := id₂ _
+  second_stage := id₂ _
+  finish := comp_assoc s r u
+
+/-- The restriction route of the canonical diagram is the associator. -/
+def routeImage (u : MAP P A) (r : MAP Q P) (s : MAP R Q) :
+    Single.restriction_route (canonicalDiagram r s) u =₂ comp_assoc s r u :=
+  Single.comp₂_unitL (comp_assoc s r u) ∙
+    comp₂_cong (postWhisker_id₂ u (r ◦ s)) (id₂ (comp_assoc s r u))
+
+/-- The evaluation of a variable along the canonical diagram is compatible. -/
+def variableCompatible (u : MAP P A) (r : MAP Q P) (s : MAP R Q) :
+    Single.Compatible (canonicalDiagram r s) (variableEvaluation u r s) := by
+  let assoc : ((u ◦ r) ◦ s) =₁ (u ◦ (r ◦ s)) := comp_assoc s r u
+  let directRoute : ((u ◦ r) ◦ s) =₁ (u ◦ (r ◦ s)) :=
+    Single.restriction_route (canonicalDiagram r s) u
+  have tail : (id₂ ((u ◦ r) ◦ s) ∙ (id₂ (u ◦ r) ▷ s)) =₂ id₂ ((u ◦ r) ◦ s) :=
+    preWhisker_id₂ (u ◦ r) s ∙ Single.comp₂_unitL (id₂ (u ◦ r) ▷ s)
+  have collapse : (id₂ (u ◦ (r ◦ s)) ∙ directRoute) =₂ assoc :=
+    routeImage u r s ∙ Single.comp₂_unitL directRoute
+  have expand : assoc =₂ (assoc ∙ (id₂ ((u ◦ r) ◦ s) ∙ (id₂ (u ◦ r) ▷ s))) :=
+    comp₂_cong (id₂ assoc) (tail ⁻¹) ∙ (Single.comp₂_unitR assoc) ⁻¹
+  change (id₂ (u ◦ (r ◦ s)) ∙ directRoute) =₂
+    (assoc ∙ (id₂ ((u ◦ r) ◦ s) ∙ (id₂ (u ◦ r) ▷ s)))
+  calc
+    (id₂ (u ◦ (r ◦ s)) ∙ directRoute) =₂ assoc := by exact collapse
+    _ =₂ (assoc ∙ (id₂ ((u ◦ r) ◦ s) ∙ (id₂ (u ◦ r) ▷ s))) := by exact expand
+
+/-- Restricting a recipe along `r` and then `s` agrees with restricting along `r s`. -/
+def restrictionIterated (σ : Env V P) (r : MAP Q P) (s : MAP R Q) (e : Expr V A) :
+    (restriction σ (r ◦ s) e ∙ comp_assoc s r (interpret σ e)) =₂
+      (action (reindex (reindex σ r) s) (reindex σ (r ◦ s))
+        (fun v => comp_assoc s r (σ v)) e ∙
+          (restriction (reindex σ r) s e ∙ (restriction σ r e ▷ s))) := by
+  have generated := compatible (canonicalDiagram r s) σ (reindex σ r)
+    (reindex (reindex σ r) s) (reindex σ (r ◦ s))
+    (fun v => variableEvaluation (σ v) r s)
+    (fun v => variableCompatible (σ v) r s) e
+  exact generated ∙ comp₂_cong (id₂ (restriction σ (r ◦ s) e))
+    ((routeImage (interpret σ e) r s) ⁻¹)
+
+end Substitution
+end SCT.Construction

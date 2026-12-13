@@ -1,0 +1,77 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.LocalCocartesianCoreRecognition
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.LocalArrowWeakening
+
+/-! From contextual closure of the local arrows under composition to
+the cocartesian predicate. The core test only invokes closure for the
+selected anima of the actual native target datum.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.CompositionRecognition
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Equivalence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+
+open SCT.FunctorCategory.CoreOfFun
+open SCT.Contexts SCT.Triangle SCT.Triangle.Segal SCT.Fibration.Pointwise
+open SCT.FunctorialityUniversals.UniversalFamilies SCT.Over SCT.DirectedPullback
+variable {Γ : Context} (T : FunctorialityTheory) {A B : CAT Γ} (p : MAP A B)
+local notation "C" => SubstitutionTheory.toContextTheory (FunctorialityTheory.toSubstitutionTheory T)
+local notation "U" => FunctorialityTheory.toUnivalentTheory T
+
+/-- The individual weakened arrow is local by applying genuine stability
+to precisely the diagonal in its defining interval pullback. -/
+def weakenLocal (K : AN Γ) (alpha : MAP One (Ar A)) (given : IsLocallyCocartesianArrow p alpha) :
+    IsLocallyCocartesianArrow ((T.extension K).weakening.map p) (WeakenedDirectedHom.arrow C K alpha) := by
+  apply LocalArrowWeakening.ofGenuineRight C K p alpha
+  exact WeakenedDirectedHom.genuine T K (LocalArrow.projection p (Points.decode alpha))
+    (funName (LocalArrow.diagonal p (Points.decode alpha))) given
+
+variable (alpha : MAP One (Ar A))
+local notation "K" => parameter p alpha
+local notation "pw" => Contexts.Core.map (ContextExtension.weakening (FunctorialityTheory.extension T K)) p
+
+/-- The single extension actually needed for a fixed arrow. -/
+def ofClosureAtCore (lifts : LocallyCocartesianLifts pw) (closed : Closed U pw)
+    (localArrow : IsLocallyCocartesianArrow p alpha) : IsCocartesianArrow p alpha :=
+  ofCoreClosure T p alpha lifts closed (weakenLocal T p K alpha localArrow)
+
+/-- Line 1371, (3) implies (2), with closure in every selected anima
+context and the existing contextual definition of a local fibration. -/
+def ofContextualClosure (localFibration : ContextTheory.IsLocallyCocartesianFibration C p)
+    (closure : (J : AN Γ) → Closed U ((T.extension J).weakening.map p))
+    (localArrow : IsLocallyCocartesianArrow p alpha) : IsCocartesianArrow p alpha :=
+  ofClosureAtCore T p alpha (localFibration.inExtension K) (closure K) localArrow
+
+/-- The lift supplied by the given local fibration satisfies the genuine
+predicate and retains the originally prescribed source, base arrow and
+matching. This is the lift input to the cocartesian recognition principle. -/
+def liftFor (localFibration : ContextTheory.IsLocallyCocartesianFibration C p)
+    (closure : (J : AN Γ) → Closed U ((T.extension J).weakening.map p))
+    (source : MAP One A) (target : MAP One B) (edge : MorphismFamily (p ◦ source) (id₁ B ◦ target)) :
+    Sigma fun u : MAP One (Ar A) => IsCocartesianArrow p u × ConeIdentification₁
+      (cone_restrict u (DirectedEvaluation.sourceCone p)) (arrowCone p (id₁ B) source target edge) :=
+  genuineLift p localFibration.here (fun a => ofContextualClosure T p a localFibration closure) source target edge
+
+/-- Condition (2) in the selected extensions gives the same contextual
+form of (3) as the premise of the converse above. -/
+def contextualClosureOfRecognition
+    (recognize : (J : AN Γ) → (u : MAP One (Ar ((T.extension J).weakening.obj A))) →
+      IsLocallyCocartesianArrow ((T.extension J).weakening.map p) u →
+      IsCocartesianArrow ((T.extension J).weakening.map p) u) (J : AN Γ) :
+    Closed U ((T.extension J).weakening.map p) :=
+  fun a b ha hb => CompositionClosure.localOfRecognition _ (U).toSegalTheory a b (recognize J) ha hb
+
+/-- Condition (1) gives contextual condition (3) in every selected
+extension. The directed source evaluation of the weakened functor has the
+transported adjoint section. -/
+def contextualClosureOfFibration (given : IsCocartesianFibration p) (J : AN Γ) :
+    Closed U ((T.extension J).weakening.map p) :=
+  contextualClosureOfRecognition T p (fun L =>
+    (U).cocartesianOfLocallyCocartesian _ (IntervalTest.CorrectedEvaluation.fibration C L p given)) J
+
+end SCT.Fibration.Cocartesian.CompositionRecognition

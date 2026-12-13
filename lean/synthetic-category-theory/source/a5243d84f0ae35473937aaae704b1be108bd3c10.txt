@@ -1,0 +1,115 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.ProductCocones
+
+/-! # Projecting a product cocone
+
+The projections `pr₂ : P × X → X` form a map of spans from `P × u`, `P × v` to `u`,
+`v`. Postcomposing the product cocone `P × s` with `pr₂ : P × T → T` gives the
+cocone `s` restricted along these projections.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+set_option maxHeartbeats 20000
+noncomputable section
+namespace SCT.Cocone.Product.Projection
+open SCT SCT.Operations SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductRestriction
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Product.Pairing SCT.Product.PairingRestriction
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.EndpointTransport SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P A B C T : CAT Γ}
+local notation "J" => product_restriction (P := P)
+
+/-- The square `pr₂ ∘ (P × f) = f ∘ pr₂`. -/
+def edge (f : MAP A B) : (pr₂ ◦ J f) =₁ (f ◦ pr₂) :=
+  pair_β₂ (id₁ P ◦ pr₁) (f ◦ pr₂)
+
+/-- The square `pr₂ ∘ (P × f) = f ∘ pr₂`, postcomposed with `g`. -/
+private def crossing (f : MAP A B) (g : MAP B T) :=
+  post_square_cell g pr₂ f pr₂ (J f) (edge f)
+
+/-- Under `pr₂`, the identification `(P × g) ∘ (P × f) = P × (g ∘ f)` becomes the
+pasting of the squares `edge f` and `edge g`. -/
+def compositionImage (f : MAP A B) (g : MAP B T) :
+    SquareCell₂ (pr₂ ◁ restriction_compositor (P := P) f g) (crossing f g)
+      (restrict_triangle pr₂ (J g) (edge g) (J f)) (edge (g ◦ f)) := by
+  let first := post_square_cell (id₁ P) pr₁ (id₁ P) pr₁ (J f)
+    (pair_β₁ (id₁ P ◦ pr₁) (f ◦ pr₂))
+  exact replace_edges₂ (id₂ _)
+    (Single.comp₂_unitL (crossing f g) ∙
+      comp₂_cong (preWhisker_id₂ (g ◦ f) pr₂) (id₂ (crossing f g)))
+    (lies_over_comp pr₂
+      (pair_evaluation_over₂_One (id₁ P ◦ pr₁) (g ◦ pr₂) (J f) first (crossing f g))
+      (unconst_sides₂ (productMap_cong_triangle₂ (comp_unitL (id₁ P)) (id₂ (g ◦ f)))))
+
+/-- The identification `pr₂ ∘ ((P × g) ∘ (P × f)) = pr₂ ∘ (P × (g ∘ f))`, with an associator. -/
+private def projectedFrame (f : MAP A B) (g : MAP B T) :=
+  (comp_assoc (J f) (J g) pr₂) ⁻¹ ∙ (pr₂ ◁ (restriction_compositor (P := P) f g) ⁻¹)
+
+/-- On one leg, the squares `edge` are compatible with composition. -/
+private def legSquare (f : MAP A B) (g : MAP B T) :
+    SquareCell₂ (edge (g ◦ f)) (edge g ▷ J f)
+      (projectedFrame f g) ((crossing f g) ⁻¹) := by
+  have frameCancel : (projectedFrame f g ∙ (pr₂ ◁ restriction_compositor (P := P) f g)) =₂
+      (comp_assoc (J f) (J g) pr₂) ⁻¹ := by
+    exact inv_comp_right _ _ ∙
+      comp₂_cong (comp₂_cong (id₂ _) (postWhisker_inverse _ _)) (id₂ _)
+  apply cancel_right (pr₂ ◁ restriction_compositor (P := P) f g)
+  calc
+    _ =₂ (crossing f g) ⁻¹ ∙
+        (edge (g ◦ f) ∙ (pr₂ ◁ restriction_compositor (P := P) f g)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (crossing f g) ⁻¹ ∙
+        (crossing f g ∙ restrict_triangle pr₂ (J g) (edge g) (J f)) := by
+      exact comp₂_cong (id₂ _) (compositionImage f g)
+    _ =₂ restrict_triangle pr₂ (J g) (edge g) (J f) := by exact inv_comp_left _ _
+    _ =₂ (edge g ▷ J f) ∙ (projectedFrame f g ∙ (pr₂ ◁ restriction_compositor (P := P) f g)) := by
+      exact comp₂_cong (id₂ _) (frameCancel ⁻¹)
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+variable {u : MAP A B} {v : MAP A C}
+
+/-- The cocone `s`, restricted along the projections to a cocone under `P × u`, `P × v`. -/
+def restricted (s : Cocone u v T) : Cocone (J u) (J v) T :=
+  Restriction.value (J u) (J v) u v pr₂ pr₂ pr₂ ((edge u) ⁻¹) ((edge v) ⁻¹) s
+
+/-- The restriction identification of `restricted` for a leg `g`. -/
+private def restrictionFrame (f : MAP A B) (g : MAP B T) :=
+  Restriction.frame (J f) f pr₂ pr₂ ((edge f) ⁻¹) g
+
+/-- It is the square `crossing`. -/
+private def restrictionFrameImage (f : MAP A B) (g : MAP B T) :
+    restrictionFrame (P := P) f g =₂ crossing (P := P) f g :=
+  comp₂_cong (id₂ _) (comp₂_cong (postWhisker g ◁ inverse_inverse (edge f)) (id₂ _))
+
+/-- The product cocone `P × s` followed by `pr₂` is the restricted cocone. -/
+def comparison (s : Cocone u v T) :
+    CoconeIdentification₁ (cocone_postcompose pr₂ (value P s)) (restricted (P := P) s) := by
+  let act := productMap_cong (id₂ (id₁ P)) s.match
+  let leftFrame := (restrictionFrame (P := P) u s.left) ⁻¹
+  let rightFrame := (restrictionFrame (P := P) v s.right) ⁻¹
+  have sourceNormal : (cocone_postcompose pr₂ (value P s)).match =₂
+      changeEndpoints (projectedFrame u s.left) (projectedFrame v s.right) (pr₂ ◁ act) := by
+    calc
+      _ =₂ changeEndpoints ((comp_assoc (J u) (J s.left) pr₂) ⁻¹)
+          ((comp_assoc (J v) (J s.right) pr₂) ⁻¹) (pr₂ ◁ (value P s).match) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))
+      _ =₂ _ := by
+        exact changeEndpoints_iterated _ _ _ _ _ ∙ changeEndpoints_cong _ _
+          (postWhisker_changeEndpoints _ _ _ _ ∙ (postWhisker pr₂ ◁ comp₂_cong (id₂ _)
+            (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))))
+  have targetNormal : (restricted (P := P) s).match =₂
+      changeEndpoints leftFrame rightFrame (s.match ▷ pr₂) := by
+    exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))
+  have leftSquare := replace_sides₂ (id₂ (projectedFrame (P := P) u s.left))
+    ((inv₂ ◁ restrictionFrameImage (P := P) u s.left) ⁻¹) (legSquare (P := P) u s.left)
+  have rightSquare := replace_sides₂ (id₂ (projectedFrame (P := P) v s.right))
+    ((inv₂ ◁ restrictionFrameImage (P := P) v s.right) ⁻¹) (legSquare (P := P) v s.right)
+  have middle := unconst_sides₂ (productMap_cong_triangle₂ (id₂ (id₁ P)) s.match)
+  refine ⟨edge s.left, edge s.right, ?_⟩
+  exact replace_sides₂ (sourceNormal ⁻¹) (targetNormal ⁻¹)
+    (transport_square (projectedFrame u s.left) leftFrame (projectedFrame v s.right) rightFrame
+      _ _ _ _ _ _ leftSquare rightSquare (transpose_square₂ middle))
+
+end SCT.Cocone.Product.Projection

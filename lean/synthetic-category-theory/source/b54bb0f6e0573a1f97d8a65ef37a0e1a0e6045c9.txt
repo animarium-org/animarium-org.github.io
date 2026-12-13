@@ -1,0 +1,108 @@
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS03_SliceFibrations.HorizontalEndpointFibers
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS01_FunctorsIntoSlices.CollapsedTriangleFibers
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS01_Groupoids.GroupoidConstantDiagrams.ConstantDiagrams
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS02_SquareCoordinates.SquareTransposeCorners
+
+/-! Transpose the geometric collapsed-side presentation and keep its constant
+boundary in the arrow category of its parameter. This supplies the direct mapped endpoint-fiber construction,
+without passing through the exchange-based functor-slice comparison.
+
+Manuscript: Section 4.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.TransposedCollapsedFibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Equivalence SCT.Triangle SCT.Triangle.Walking
+open SCT.Square.Gluing
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+section General
+variable {Γ : Context} {A C P : CAT Γ} (a : MAP One («[1]» (Γ := Γ))) (x : MAP A C)
+
+def swappedSide : (swap ◦ SCT.Square.Coordinates.coinsert a) =₁ insert a :=
+  pair_eq (pair_β₂ _ _) (pair_β₁ _ _) ∙ pair_pre _ _ _
+
+local notation "F" => funPre (D := C) (insert (P := «[1]») a)
+local notation "S" => funPre (D := C) (SCT.Square.Coordinates.coinsert a)
+local notation "G₀" => identityArrow (C := C) ◦ x
+local notation "G" => funPost (C := «[1]») x
+local notation "swapDiagrams" => funPre (D := C) (swap (C := «[1]») (D := «[1]»))
+
+def sideFrame : (id₁ (Ar C) ◦ F) =₁ (S ◦ swapDiagrams) :=
+  (cone_inverse (SCT.Square.TransposeCorners.comparison (C := C) a zero)).left ∙ comp_unitL F
+
+def constantFrame : (id₁ (Ar C) ◦ G₀) =₁ (G ◦ identityArrow (C := A)) :=
+  (SCT.Groupoid.Constants.naturality x) ⁻¹ ∙ comp_unitL G₀
+
+def transpose (t : Cone F G₀ P) : Cone S G P :=
+  Projected.read F G₀ S G swapDiagrams identityArrow (id₁ _) (sideFrame a) (constantFrame x) t
+
+def transposeUniversalOver (groupoid : SCT.Groupoid.IsGroupoid A)
+    (t : Cone F G₀ P) (universal : IsPullback t) :
+    IsPullback (transpose a x t) :=
+  EquivalentCospans.preserves F G₀ S G swapDiagrams identityArrow (id₁ _)
+    (sideFrame a) (constantFrame x)
+    (funPre_isEquiv swap (swap_isEquiv «[1]» «[1]»)) groupoid (id_isEquiv _) t universal
+
+end General
+
+variable {Γ : Context} {C P : CAT Γ} (x : MAP One C)
+
+/-- The original fixed-object transposition is the terminal specialization. -/
+def transposeUniversal (a : MAP One («[1]» (Γ := Γ))) (x : MAP One C)
+    (t : Cone (funPre (D := C) (insert (P := «[1]») a)) (identityArrow ◦ x) P)
+    (universal : IsPullback t) : IsPullback (transpose a x t) :=
+  transposeUniversalOver a x SCT.Groupoid.terminal t universal
+
+variable (geometry : SquareCondition («[2]» (Γ := Γ)))
+
+def slice : Cone (funPre (D := C) (SCT.Square.Coordinates.coinsert one))
+    (funPost (C := «[1]») x) (Pullback (evAt vertex₂) x) :=
+  transpose one x (CollapsedTriangleFibers.target x geometry)
+
+def coslice : Cone (funPre (D := C) (SCT.Square.Coordinates.coinsert zero))
+    (funPost (C := «[1]») x) (Pullback (evAt vertex₀) x) :=
+  transpose zero x (CollapsedTriangleFibers.source x geometry)
+
+def sliceUniversal (squares : SquareCondition C) (segal : IsEquiv (short_edges C)) :
+    IsPullback (slice x geometry) :=
+  transposeUniversal one x _ (CollapsedTriangleFibers.targetUniversal x geometry squares segal)
+
+def cosliceUniversal (squares : SquareCondition C) (segal : IsEquiv (short_edges C)) :
+    IsPullback (coslice x geometry) :=
+  transposeUniversal zero x _ (CollapsedTriangleFibers.sourceUniversal x geometry squares segal)
+
+def sliceComparison : MAP (Pullback (evAt vertex₂) x) (Ar (Slice C x)) :=
+  HorizontalEndpointFibers.comparison one x (SliceEndpointFibers.slice x)
+    (SliceEndpointFibers.sliceUniversal x) (slice x geometry)
+
+def cosliceComparison : MAP (Pullback (evAt vertex₀) x) (Ar (Coslice C x)) :=
+  HorizontalEndpointFibers.comparison zero x (SliceEndpointFibers.coslice x)
+    (SliceEndpointFibers.cosliceUniversal x) (coslice x geometry)
+
+def sliceIsEquiv (squares : SquareCondition C) (segal : IsEquiv (short_edges C)) :
+    IsEquiv (sliceComparison x geometry) :=
+  HorizontalEndpointFibers.comparisonIsEquiv one x _ (SliceEndpointFibers.sliceUniversal x) _
+    (sliceUniversal x geometry squares segal)
+
+def cosliceIsEquiv (squares : SquareCondition C) (segal : IsEquiv (short_edges C)) :
+    IsEquiv (cosliceComparison x geometry) :=
+  HorizontalEndpointFibers.comparisonIsEquiv zero x _ (SliceEndpointFibers.cosliceUniversal x) _
+    (cosliceUniversal x geometry squares segal)
+
+/-- This is a complete fiber image, with the lifted geometric matching retained.
+Its further identification with the short-edge fiber is a separate obligation. -/
+def sliceObjectImage :
+    SCT.PointEvaluation.Cones.cone one (HorizontalEndpointFibers.lift one x (slice x geometry)) ≅ᶜ
+      cone_restrict (ev₁ ◦ sliceComparison x geometry) (SliceEndpointFibers.slice x) :=
+  HorizontalEndpointFibers.endpointImage one x _ (SliceEndpointFibers.sliceUniversal x) _ one
+
+def cosliceObjectImage :
+    SCT.PointEvaluation.Cones.cone zero (HorizontalEndpointFibers.lift zero x (coslice x geometry)) ≅ᶜ
+      cone_restrict (ev₀ ◦ cosliceComparison x geometry) (SliceEndpointFibers.coslice x) :=
+  HorizontalEndpointFibers.endpointImage zero x _ (SliceEndpointFibers.cosliceUniversal x) _ zero
+
+end SCT.Fibration.TransposedCollapsedFibers

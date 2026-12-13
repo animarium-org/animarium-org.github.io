@@ -1,0 +1,129 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctor
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.IdentificationSquares
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS01_EvaluationAndRepresentation.RepresentedComparisons.EvaluationParameterRestriction
+
+/-! # Families of functors with restriction frames
+
+A family assigns a functor `P × K → D` to every `g : P → A`, together with an
+identification for each restriction `g ◦ r`. A comparison of families is natural with
+respect to these identifications. Comparisons compose, and the evaluation comparison of
+`Evaluation.lean` is assembled as a composite of three comparisons, which gives its
+square for restriction of the parameter.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+
+namespace SCT.ParameterizedFamilies
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square
+open SCT.Ident.Coherence.Boundaries SCT.Product.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A K D : CAT Γ}
+
+/-- A family of functors `P × K → D`, one for each `g : P → A`, with a chosen
+identification for each restriction `g ◦ r`. No higher laws are required. -/
+structure Family (A K D : CAT Γ) where
+  atParameter : {P : CAT Γ} → MAP P A → MAP (P ×ₛ K) D
+  frame : {P Q : CAT Γ} → (g : MAP P A) → (r : MAP Q P) →
+    atParameter (g ◦ r) =₁ (atParameter g ◦ productMap r (id₁ K))
+
+/-- A comparison of families: identifications at each parameter that commute with the
+restriction identifications. -/
+structure Comparison (S T : Family A K D) where
+  atParameter : {P : CAT Γ} → (g : MAP P A) → S.atParameter g =₁ T.atParameter g
+  restriction : {P Q : CAT Γ} → (g : MAP P A) → (r : MAP Q P) →
+    SquareCell₂ (atParameter (g ◦ r)) (atParameter g ▷ productMap r (id₁ K))
+      (S.frame g r) (T.frame g r)
+
+/-- Comparisons compose by pasting their restriction squares. -/
+def compose {S T U : Family A K D} (second : Comparison T U) (first : Comparison S T) :
+    Comparison S U where
+  atParameter g := second.atParameter g ∙ first.atParameter g
+  restriction g r := replace_edges₂ (id₂ _)
+    ((preWhisker_comp₂ _ _ (productMap r (id₁ K))) ⁻¹)
+    (adjoin_square₂ (first.restriction g r) (second.restriction g r))
+
+/-- Replace the identifications of a comparison by identified ones, keeping the
+restriction squares. -/
+def replaceComparison {S T : Family A K D} (c : Comparison S T)
+    (chosen : {P : CAT Γ} → (g : MAP P A) → S.atParameter g =₁ T.atParameter g)
+    (image : {P : CAT Γ} → (g : MAP P A) → c.atParameter g =₂ chosen g) :
+    Comparison S T where
+  atParameter := chosen
+  restriction g r := replace_edges₂ (image (g ◦ r))
+    (preWhisker (productMap r (id₁ K)) ◁ image g) (c.restriction g r)
+
+end SCT.ParameterizedFamilies
+
+namespace SCT.FunctorCategory.RepresentedEvaluation
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Product.Constructions
+open SCT.MappingAnima SCT.MappingAnima.Currying
+open SCT.FunctorCategory SCT.FunctorCategory.Evaluation SCT.ParameterizedFamilies
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A K F C D : CAT Γ}
+
+/-- The family `g ↦ uncurry (forward ◦ g)` with restriction of the uncurried form. -/
+def representedSource (forward : MAP A (Map K D)) : Family A K D where
+  atParameter g := uncurry (forward ◦ g)
+  frame g r := RepresentedFamilyRestriction.sourceFrame forward g r
+
+/-- The family `g ↦ universal ◦ (g × id)` with restriction of `universal`. -/
+def universalFamily (universal : MAP (A ×ₛ K) D) : Family A K D where
+  atParameter g := universal ◦ productMap g (id₁ K)
+  frame g r := RepresentedFamilyRestriction.universalFrame universal g r
+
+/-- An identification `uncurry forward = universal` gives a comparison of the two
+families. -/
+def fromUniversal (forward : MAP A (Map K D)) (universal : MAP (A ×ₛ K) D)
+    (beta : uncurry forward =₁ universal) :
+    Comparison (representedSource forward) (universalFamily universal) where
+  atParameter g := RepresentedFamilyRestriction.comparison forward universal beta g
+  restriction g r := RepresentedFamilyRestriction.restriction forward universal beta g r
+
+variable (e : MAP (F ×ₛ C) D) (T : CAT Γ)
+
+/-- The middle family of `evaluation_represents`: the evaluated universal family,
+regrouped. -/
+def regroupedFamily : Family (Map T F) (T ×ₛ C) D where
+  atParameter {P} g :=
+    (evaluate e mapEval ◦ productMap (productMap g (id₁ T)) (id₁ C)) ◦
+      Associativity.backward (C := P) (D := T) (E := C)
+  frame g r := EvaluationParameterRestriction.middleFrame e g r
+
+/-- The target family of `evaluation_represents`: `g ↦ evaluate e (uncurry g) ◦ B`. -/
+def evaluatedFamily : Family (Map T F) (T ×ₛ C) D where
+  atParameter {P} g := evaluate e (uncurry g) ◦
+    Associativity.backward (C := P) (D := T) (E := C)
+  frame g r := EvaluationParameterRestriction.targetFrame e g r
+
+/-- The second step of `evaluation_represents` as a comparison of families. -/
+def regrouping : Comparison (universalFamily (evaluation_universal e T)) (regroupedFamily e T) where
+  atParameter g := EvaluationParameterRestriction.regroup e g
+  restriction g r := EvaluationParameterRestriction.regroupRestriction e g r
+
+/-- The third step of `evaluation_represents` as a comparison of families. -/
+def secondEvaluation : Comparison (regroupedFamily e T) (evaluatedFamily e T) where
+  atParameter g := EvaluationParameterRestriction.secondEvaluation e g
+  restriction g r := EvaluationParameterRestriction.secondRestriction e g r
+
+/-- The composite of the three steps as a comparison of families. -/
+def stagedEvaluation : Comparison (representedSource (evaluation_forward e T)) (evaluatedFamily e T) :=
+  compose (secondEvaluation e T) (compose (regrouping e T)
+    (fromUniversal (evaluation_forward e T) (evaluation_universal e T)
+      (mapCurry_β (map_isAn T F) (evaluation_universal e T))))
+
+/-- `evaluation_represents` as a comparison of families, using its formula as a
+composite of three steps. -/
+def evaluationComparison : Comparison (representedSource (evaluation_forward e T)) (evaluatedFamily e T) :=
+  replaceComparison (stagedEvaluation e T) (evaluation_represents e T)
+    (fun g => (EvaluationParameterRestriction.formula e g) ⁻¹)
+
+/-- `evaluation_represents` is compatible with restricting the parameter. -/
+def parameterSquare {P Q : CAT Γ} (g : MAP P (Map T F)) (r : MAP Q P) :
+    SCT.Ident.Coherence.Boundaries.SquareCell₂ (evaluation_represents e T (g ◦ r))
+      (evaluation_represents e T g ▷ productMap r (id₁ (T ×ₛ C)))
+      (RepresentedFamilyRestriction.sourceFrame (evaluation_forward e T) g r)
+      (EvaluationParameterRestriction.targetFrame e g r) :=
+  (evaluationComparison e T).restriction g r
+
+end SCT.FunctorCategory.RepresentedEvaluation

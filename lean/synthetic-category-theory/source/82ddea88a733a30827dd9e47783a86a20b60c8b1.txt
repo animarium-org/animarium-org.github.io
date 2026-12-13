@@ -1,0 +1,105 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS05_TransportAdjunction.TransportCounitLift
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.CocartesianComposition
+
+/-! The counit lift against an arbitrary incoming base arrow. The composite
+of the two chosen cocartesian lifts presents transport over the composite
+base arrow, so no identification of two independently chosen transports is
+needed.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FiberTransport.CounitLift.Incoming
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Cone SCT.Cone.Identifications
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.Family.Calculation
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorialityUniversals
+open SCT.Equivalence SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses SCT.RelativeAdjunctions
+open SCT.Pullback.Constructions SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Terminal SCT.Terminal.Constructions SCT.Triangle.Segal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C S Q : CAT Γ} (U : UnivalentTheory) (p : MAP C S)
+  (given : IsCocartesianFibration p) {a s t : MAP One S}
+  (w : MorphismFamily a s) (v : MorphismFamily s t)
+  {r : MAP (Pullback p t) (Pullback p s)} (adj : Data (Cocartesian.map p s t v (U.rezk _) given) r)
+local notation "A" => pullback_cone p a
+local notation "D" => pullback_cone p s
+local notation "J" => pullback_cone p t
+local notation "k" => Cone.left A
+local notation "i" => Cone.left D
+local notation "j" => Cone.left J
+local notation "W" => Cocartesian.map p a s w (U.rezk _) given
+local notation "T" => Cocartesian.map p s t v (U.rezk _) given
+local notation "vw" => compose (U.segal S) w v
+
+/-- The composite lift from any family z, with its literal iterated transport endpoint. -/
+def composite (z : MAP Q (Pullback p a)) : MorphismFamily (k ◦ z) (j ◦ (T ◦ (W ◦ z))) :=
+  compose (U.segal C) (first U p given w z) (first U p given v (W ◦ z))
+
+private def chosenOver (z : MAP Q (Pullback p s)) :
+    IsCocartesianArrowOver p (first U p given v z).arrow := by
+  intro P an h d
+  let eta := Cocartesian.liftedArrow p s t v (U.rezk _) given
+  exact Functoriality.inputIsEquiv (DirectedEvaluation.source p) (comp_assoc h z eta.arrow) (id₂ _)
+    (chosenLiftCocartesianOver p (U.segal _) (U.segal _) (U.squares _) given
+      (CocartesianFunctor.FiberInput.input p s t v) (U.segal _) (U.segal _) (U.squares _) P an (z ◦ h) d)
+
+def cocartesian (z : MAP Q (Pullback p a)) : IsCocartesianArrowOver p (composite U p given w v z).arrow :=
+  Fibration.Cocartesian.CompositionClosure.cocartesianOver p U.toSegalTheory
+    (first U p given w z) (first U p given v (W ◦ z))
+    (chosenOver U p given w z) (chosenOver U p given v (W ◦ z))
+
+variable (z : MAP One (Pullback p a)) (y : MAP One (Pullback p t))
+local notation "z0" => k ◦ z
+local notation "wz" => W ◦ z
+local notation "twz" => T ◦ wz
+local notation "src" => PrescribedBaseImages.frame A z
+local notation "dst" => PrescribedBaseImages.frame J y
+local notation "edge" => composite U p given w v z
+
+def base : FamilySquare (Postcomposition.map p edge) vw src (PrescribedBaseImages.frame J twz) := by
+  let image := preserveComposition p (U.segal C) (U.segal S) (first U p given w z) (first U p given v wz)
+  let over := compositionSquare (U.segal S) (FiberTransportHom.baseSquare U p given w z)
+    (FiberTransportHom.baseSquare U p given v wz)
+  exact (FamilySquare.compose over (FamilySquare.ofIdentification image).inverse).adjust
+    (by normalize_ident_whiskering) (by normalize_ident_whiskering)
+
+local notation "out" => RelativeAdjunctions.CocartesianHomTransport.square J
+  (pullback_cone_isPullback _ _) twz y z0 edge (U.toSegalTheory.atContext Γ) vw src (base U p given w v z)
+local notation "back" => HomComparison.NativeEndpoints.Backward.map wz y adj (U.segal _)
+
+/-- The Hom in the final fiber represents arrows over the specified composite
+with both endpoint frames and the matching of its original Hom square. -/
+def compositeEquiv : IsEquiv (pullback_factor out) := by
+  apply RelativeAdjunctions.CocartesianHomTransport.universalSquare
+  have c := cocartesian U p given w v z
+  exact (IsCocartesianArrow.atPoints p (fun P an d => c P an (terminate P) d)) (j ◦ y)
+
+/-- Source Hom fiber over w to target Hom fiber over v after w. -/
+def map := pullback_factor out ◦ (back ◦ (FiberTransportHom.isEquiv U p given w z (r ◦ y)).inverse)
+
+def isEquiv : IsEquiv (map U p given w v adj z y) :=
+  equiv_compose _ _
+    (equiv_compose _ _ (equiv_inverse (FiberTransportHom.isEquiv U p given w z (r ◦ y)))
+      (HomComparison.NativeEndpoints.backwardIsEquiv wz y adj (U.segal _) (U.segal _)
+        (U.segal _) (U.segal _) (U.squares _) (U.squares _)))
+    (compositeEquiv U p given w v z y)
+
+section Families
+variable (x : MAP Q (Pullback p a)) (d : MAP Q (Pullback p t)) (h : MorphismFamily (Cocartesian.map p a s w (U.rezk _) given ◦ x) (r ◦ d))
+
+/-- After factoring the incoming arrow by its chosen cocartesian lift, the
+map on total arrows is postcomposition with the counit lift. -/
+def action :
+    compose (U.segal C) (compose (U.segal C) (first U p given w x) (Postcomposition.map i h))
+      (liftFamily U p given v adj d) ≅ₘ
+    compose (U.segal C) (composite U p given w v x) (Postcomposition.map j (HomComparison.toLeft adj (U.segal _) h)) := by
+  calc
+    _ ≅ₘ compose (U.segal C) (first U p given w x)
+        (compose (U.segal C) (Postcomposition.map i h) (liftFamily U p given v adj d)) :=
+      associativity (U.segal _) (U.segal _) (U.squares _) _ _ _
+    _ ≅ₘ compose (U.segal C) (first U p given w x)
+        (compose (U.segal C) (first U p given v (W ◦ x)) (Postcomposition.map j (HomComparison.toLeft adj (U.segal _) h))) :=
+      composeComparison _ (refl _) (CounitLift.action U p given v adj d h)
+    _ ≅ₘ _ := reverse (associativity (U.segal _) (U.segal _) (U.squares _) _ _ _)
+end Families
+end SCT.Fibration.FiberTransport.CounitLift.Incoming

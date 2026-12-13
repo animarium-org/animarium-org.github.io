@@ -1,0 +1,203 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS04_SumMappings.SumMappingUniversality
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS04_SumMappings.SumMappingEvaluation
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS03_ProductPullbacks.ProductCones
+
+/-! Exact path lifting for parameterized sum restriction. The evaluation frame
+is assembled from the actual product-restriction image and local evaluation;
+its naturality is proved before reflection is used to select a path.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Sums.ParameterReflection
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Equivalence SCT.Ident.Coherence.Boundaries
+open SCT.Equivalence.Whiskering
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.Product.Constructions SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (K : PreservesProducts W) (O : FamilyOperations.Finite W)
+  (P : Products.Data W) (S : Data W)
+  {B : CAT (extend Γ A)} {R D : CAT Γ}
+local notation "rho" => MappingSquare.comparison K P S B D
+
+def evaluation (h : MAP R (Map (S.total B) D)) :
+    uncurry (P.uncurry (rho ◦ h)) =₁ ParameterExtension.restriction K S (uncurry h) :=
+  MappingSquare.localRestrict K S B h ∙
+    uncurry_eq (Restriction.Along.image P (MappingSquare.localMap K S B D) h)
+
+def evaluationNaturality {h k : MAP R (Map (S.total B) D)} (α : h =₁ k) :
+    SquareCell₂ (uncurry_eq (Products.Reflection.action P (rho ◁ α)))
+      (ParameterExtension.restrictionCong K S (uncurry_eq α))
+      (evaluation K P S h) (evaluation K P S k) := by
+  have first : SquareCell₂
+      (uncurry_eq (Products.Reflection.action P (rho ◁ α)))
+      (uncurry_eq (MappingSquare.localMap K S B D ◁ W.point α))
+      (uncurry_eq (Restriction.Along.image P (MappingSquare.localMap K S B D) h))
+      (uncurry_eq (Restriction.Along.image P (MappingSquare.localMap K S B D) k)) := by
+    calc
+      _ =₂ uncurry_eq ((Restriction.Along.image P (MappingSquare.localMap K S B D) k) ∙
+          Products.Reflection.action P (rho ◁ α)) := by exact (uncurry_eq_composition _ _) ⁻¹
+      _ =₂ uncurry_eq ((MappingSquare.localMap K S B D ◁ W.point α) ∙
+          Restriction.Along.image P (MappingSquare.localMap K S B D) h) := by
+        exact uncurry_eq_cong (Restriction.Along.imageNaturality P O (MappingSquare.localMap K S B D) α)
+      _ =₂ _ := by exact uncurry_eq_composition _ _
+  exact paste_square₂ first (MappingSquare.localRestrictNaturality K O S B α)
+
+private def actionComposition {f g j : MAP (R ×ₛ S.total B) D} (β : g =₁ j) (α : f =₁ g) :
+    ParameterExtension.restrictionCong K S (β ∙ α) =₂
+      ParameterExtension.restrictionCong K S β ∙ ParameterExtension.restrictionCong K S α := by
+  let shape := productMap (id₁ (W.obj R)) (S.pair B)
+  calc
+    _ =₂ ((W.point β ∙ W.point α) ▷ K.inverse R (S.total B)) ▷ shape := by
+      exact preWhisker shape ◁ (preWhisker (K.inverse R (S.total B)) ◁ O.scalarInstances.vertical β α)
+    _ =₂ ((W.point β ▷ K.inverse R (S.total B)) ∙ (W.point α ▷ K.inverse R (S.total B))) ▷ shape := by
+      exact preWhisker shape ◁ preWhisker_comp₂ _ _ _
+    _ =₂ _ := by exact preWhisker_comp₂ _ _ _
+
+private def actionInverse {f g : MAP (R ×ₛ S.total B) D} (α : f =₁ g) :
+    ParameterExtension.restrictionCong K S (α ⁻¹) =₂ (ParameterExtension.restrictionCong K S α) ⁻¹ := by
+  let shape := productMap (id₁ (W.obj R)) (S.pair B)
+  calc
+    _ =₂ ((W.point α) ⁻¹ ▷ K.inverse R (S.total B)) ▷ shape := by
+      exact preWhisker shape ◁ (preWhisker (K.inverse R (S.total B)) ◁ O.scalarInstances.inverse α)
+    _ =₂ ((W.point α ▷ K.inverse R (S.total B)) ⁻¹) ▷ shape := by
+      exact preWhisker shape ◁ preWhisker_inverse _ _
+    _ =₂ _ := by exact preWhisker_inverse _ _
+
+private def actionCong {f g : MAP (R ×ₛ S.total B) D} {α β : f =₁ g} (d : α =₂ β) :
+    ParameterExtension.restrictionCong K S α =₂ ParameterExtension.restrictionCong K S β :=
+  preWhisker (productMap (id₁ (W.obj R)) (S.pair B)) ◁ (preWhisker (K.inverse R (S.total B)) ◁ W.cell d)
+
+private def actionSquare {f g j k : MAP (R ×ₛ S.total B) D}
+    {α : f =₁ g} {β : j =₁ k} {l : f =₁ j} {r : g =₁ k} (d : SquareCell₂ α β l r) :
+    SquareCell₂ (ParameterExtension.restrictionCong K S α) (ParameterExtension.restrictionCong K S β)
+      (ParameterExtension.restrictionCong K S l) (ParameterExtension.restrictionCong K S r) :=
+  actionComposition K O S β l ∙ (actionCong K S d ∙ (actionComposition K O S r α) ⁻¹)
+
+variable (H : PreservesFunctorCategories K) (PU : Products.Universal W P)
+  (PA : Products.PreservesAnimae P) (U : Universal W P S) (rAn : isAn R)
+  {h k : MAP R (Map (S.total B) D)}
+local notation "erho" => MappingUniversality.isEquiv K H P PU PA S U B D
+
+def framed (d : ParameterExtension.restriction K S (uncurry h) =₁ ParameterExtension.restriction K S (uncurry k)) :=
+  (evaluation K P S k) ⁻¹ ∙ (d ∙ evaluation K P S h)
+
+def lift (d : ParameterExtension.restriction K S (uncurry h) =₁ ParameterExtension.restriction K S (uncurry k)) : h =₁ k :=
+  equiv_reflect erho h k (Products.Reflection.point P PU
+    (uncurry_reflect (W.anima rAn) _ _ (framed K P S d)))
+
+def liftImage (d : ParameterExtension.restriction K S (uncurry h) =₁ ParameterExtension.restriction K S (uncurry k)) :
+    ParameterExtension.restrictionCong K S (uncurry_eq (lift K P S H PU PA U rAn d)) =₂ d := by
+  let t := framed K P S d
+  let u := uncurry_reflect (W.anima rAn) _ _ t
+  let v := Products.Reflection.point P PU u
+  let α := lift K P S H PU PA U rAn d
+  have productsImage : Products.Reflection.action P (rho ◁ α) =₂ Products.Reflection.action P v :=
+    (P.uncurryFamily (rho ◦ h) (rho ◦ k) ◁ W.point (equiv_reflect_image erho v)) ▷ W.back
+  have raw : uncurry_eq (Products.Reflection.action P (rho ◁ α)) =₂ t := by
+    calc
+      _ =₂ uncurry_eq (Products.Reflection.action P v) := by exact uncurry_eq_cong productsImage
+      _ =₂ uncurry_eq u := by exact uncurry_eq_cong (Products.Reflection.pointImage P PU u)
+      _ =₂ t := by exact uncurry_reflect_β (W.anima rAn) _ _ t
+  apply cancel_right (evaluation K P S h)
+  calc
+    _ =₂ evaluation K P S k ∙ uncurry_eq (Products.Reflection.action P (rho ◁ α)) := by
+      exact (evaluationNaturality K O P S α) ⁻¹
+    _ =₂ evaluation K P S k ∙ t := by exact comp₂_cong (id₂ _) raw
+    _ =₂ _ := by exact comp_inv_left _ _
+
+def representedFaithful {α β : h =₁ k}
+    (d : ParameterExtension.restrictionCong K S (uncurry_eq α) =₂
+      ParameterExtension.restrictionCong K S (uncurry_eq β)) : α =₂ β := by
+  have raw : uncurry_eq (Products.Reflection.action P (rho ◁ α)) =₂
+      uncurry_eq (Products.Reflection.action P (rho ◁ β)) := by
+    apply cancel_left (evaluation K P S k)
+    calc
+      _ =₂ ParameterExtension.restrictionCong K S (uncurry_eq α) ∙ evaluation K P S h := by
+        exact evaluationNaturality K O P S α
+      _ =₂ ParameterExtension.restrictionCong K S (uncurry_eq β) ∙ evaluation K P S h := by
+        exact comp₂_cong d (id₂ _)
+      _ =₂ _ := by exact (evaluationNaturality K O P S β) ⁻¹
+  have v := uncurry_eq_reflect (W.anima rAn) _ _ raw
+  have w : (rho ◁ α) =₂ (rho ◁ β) := Products.Cones.actionReflect P PU
+    (Products.Cones.actionImage P _ ∙ (v ∙ (Products.Cones.actionImage P _) ⁻¹))
+  exact equiv_reflect (postWhisker_isEquiv rho erho h k) α β w
+
+def faithful {f g : MAP (R ×ₛ S.total B) D} {α β : f =₁ g}
+    (d : ParameterExtension.restrictionCong K S α =₂ ParameterExtension.restrictionCong K S β) : α =₂ β := by
+  have mapped : ParameterExtension.restrictionCong K S (uncurry_eq (curry_eq rAn α)) =₂
+      ParameterExtension.restrictionCong K S (uncurry_eq (curry_eq rAn β)) := by
+    apply cancel_left (ParameterExtension.restrictionCong K S (mapCurry_β rAn g))
+    calc
+      _ =₂ ParameterExtension.restrictionCong K S α ∙ ParameterExtension.restrictionCong K S (mapCurry_β rAn f) := by
+        exact actionSquare K O S (unconst_sides₂ (curry_eq_evaluation rAn α))
+      _ =₂ ParameterExtension.restrictionCong K S β ∙ ParameterExtension.restrictionCong K S (mapCurry_β rAn f) := by
+        exact comp₂_cong d (id₂ _)
+      _ =₂ _ := by exact (actionSquare K O S (unconst_sides₂ (curry_eq_evaluation rAn β))) ⁻¹
+  have curried := representedFaithful K O P S H PU PA U rAn mapped
+  exact equiv_reflect (curry_eq_isEquiv rAn f g) α β
+    ((curry_eq_functor_evaluate rAn β) ⁻¹ ∙ (curried ∙ curry_eq_functor_evaluate rAn α))
+
+def representedFrame (f : MAP (R ×ₛ S.total B) D) :=
+  ParameterExtension.restrictionCong K S (mapCurry_β rAn f)
+
+def reflectedRoute {f g : MAP (R ×ₛ S.total B) D}
+    (d : ParameterExtension.restriction K S f =₁ ParameterExtension.restriction K S g) :=
+  (representedFrame K S rAn g) ⁻¹ ∙ (d ∙ representedFrame K S rAn f)
+
+def reflect {f g : MAP (R ×ₛ S.total B) D}
+    (d : ParameterExtension.restriction K S f =₁ ParameterExtension.restriction K S g) : f =₁ g :=
+  mapCurry_β rAn g ∙ (uncurry_eq (lift K P S H PU PA U rAn (reflectedRoute K S rAn d)) ∙ (mapCurry_β rAn f) ⁻¹)
+
+def reflectImage {f g : MAP (R ×ₛ S.total B) D}
+    (d : ParameterExtension.restriction K S f =₁ ParameterExtension.restriction K S g) :
+    ParameterExtension.restrictionCong K S (reflect K P S H PU PA U rAn d) =₂ d := by
+  let a := mapCurry_β rAn f
+  let b := mapCurry_β rAn g
+  let c := uncurry_eq (lift K P S H PU PA U rAn (reflectedRoute K S rAn d))
+  let x := representedFrame K S rAn f
+  let y := representedFrame K S rAn g
+  calc
+    _ =₂ y ∙ (ParameterExtension.restrictionCong K S c ∙ ParameterExtension.restrictionCong K S (a ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (actionComposition K O S _ _) ∙ actionComposition K O S _ _
+    _ =₂ y ∙ ((y ⁻¹ ∙ (d ∙ x)) ∙ x ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (liftImage K O P S H PU PA U rAn _) (actionInverse K O S a))
+    _ =₂ (y ∙ (y ⁻¹ ∙ (d ∙ x))) ∙ x ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (d ∙ x) ∙ x ⁻¹ := by exact comp₂_cong (comp_inv_left _ _) (id₂ _)
+    _ =₂ d := by exact comp_inv_right _ _
+
+def source : MAP (W.obj R ×ₛ B) (W.obj (R ×ₛ S.total B)) :=
+  K.inverse R (S.total B) ◦ productMap (id₁ (W.obj R)) (S.pair B)
+
+def sourceFrame (f : MAP (R ×ₛ S.total B) D) :
+    ParameterExtension.restriction K S f =₁ W.map f ◦ source K S := comp_assoc _ _ _
+
+def sourceReflect {f g : MAP (R ×ₛ S.total B) D}
+    (d : W.map f ◦ source K S =₁ W.map g ◦ source K S) : f =₁ g :=
+  reflect K P S H PU PA U rAn ((sourceFrame K S g) ⁻¹ ∙ (d ∙ sourceFrame K S f))
+
+def sourceReflectImage {f g : MAP (R ×ₛ S.total B) D}
+    (d : W.map f ◦ source K S =₁ W.map g ◦ source K S) :
+    W.point (sourceReflect K P S H PU PA U rAn d) ▷ source K S =₂ d := by
+  let c := sourceReflect K P S H PU PA U rAn d
+  apply cancel_right (sourceFrame K S f)
+  calc
+    _ =₂ sourceFrame K S g ∙ ParameterExtension.restrictionCong K S c := by
+      exact (Single.preWhisker_comp (W.point c) (K.inverse R (S.total B)) _) ⁻¹
+    _ =₂ sourceFrame K S g ∙ ((sourceFrame K S g) ⁻¹ ∙ (d ∙ sourceFrame K S f)) := by
+      exact comp₂_cong (id₂ _) (reflectImage K O P S H PU PA U rAn _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+def sourceFaithful {f g : MAP (R ×ₛ S.total B) D} {α β : f =₁ g}
+    (d : (W.point α ▷ source K S) =₂ (W.point β ▷ source K S)) : α =₂ β := by
+  apply faithful K O P S H PU PA U rAn
+  apply cancel_left (sourceFrame K S g)
+  calc
+    _ =₂ (W.point α ▷ source K S) ∙ sourceFrame K S f := by exact Single.preWhisker_comp (W.point α) _ _
+    _ =₂ (W.point β ▷ source K S) ∙ sourceFrame K S f := by exact comp₂_cong d (id₂ _)
+    _ =₂ _ := by exact (Single.preWhisker_comp (W.point β) _ _) ⁻¹
+
+end SCT.Contexts.Sums.ParameterReflection
+end

@@ -1,0 +1,165 @@
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS01_BeckChevalley.BeckChevalley
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS06_Closure.BaseChange
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS02_IdentificationsInGroupoids.PullbackInvertibility.PullbackInvertibility
+
+/-! Cocartesian functors are closed under base change,
+manuscript prop:Cocartesian_Functors_Closed_Under_Base_Change.
+
+The manuscript argues through preservation of cocartesian morphisms. Here the
+Beck–Chevalley family of the pulled-back functor is shown invertible directly.
+The arrow category of the pulled-back target is a pullback of the old arrow
+category along the change of directed pullbacks, so invertibility is reflected
+by its two projections (`PullbackInvertibility.reflect`).
+
+* The projection to the new directed pullback is the identity family, by the
+  projected Beck–Chevalley square.
+* The projection to the old arrow category is the old Beck–Chevalley family,
+  restricted along the change of directed pullbacks. This uses only an image
+  of the new counit in the old one and an image of the new chosen section in
+  the old one.
+
+The kernel takes those two images as inputs, for arbitrary cocartesian
+structures on the pulled-back functors. `Instances` supplies them for the
+chosen base-changed structures of
+prop:Cartesian_Fibrations_Closed_Under_Base_Change.
+
+Manuscript: Section 4.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.CocartesianFunctor.BaseChange
+open SCT SCT.Operations SCT.DirectedPullback SCT.DirectedEvaluation SCT.DirectedEvaluation.Naturality
+open SCT.Adjunction SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Isomorphism SCT.FunctorCategory.Functoriality SCT.Ident.Coherence
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback.Squares
+open SCT.Triangle SCT.Square.Gluing
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D S CT DT T : CAT Γ}
+  (p : MAP C S) (q : MAP D S) (a : MAP C D) (h : (id₁ S ◦ p) =₁ (q ◦ a))
+  (pT : MAP CT T) (qT : MAP DT T) (aT : MAP CT DT) (hT : (id₁ T ◦ pT) =₁ (qT ◦ aT))
+  (t : MAP T S) (cC : MAP CT C) (cD : MAP DT D)
+  (firstD : (t ◦ qT) =₁ (q ◦ cD))
+  (k : (cD ◦ aT) =₁ (a ◦ cC))
+local notation "I" => SCT.Morphism.Walking.«[1]»
+local notation "L" => funPost (C := I) cD
+local notation "changeD" => Change.map qT (id₁ T) q (id₁ S) cD t t firstD (unitCell t)
+variable (rezkP : RezkCondition (category p (id₁ S)))
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+  (rezkPT : RezkCondition (category pT (id₁ T)))
+  (firstT : IsCocartesianFibration pT) (secondT : IsCocartesianFibration qT)
+local notation "U" => funPost (C := I) a ◦ first.sectionFunctor
+local notation "UT" => funPost (C := I) aT ◦ firstT.sectionFunctor
+
+/-- The arrow category of the new target, presented as a pullback of the old
+one along the change of directed pullbacks. Its legs are literally `funPost cD`
+and the new source evaluation. -/
+def arrowCone : Cone (DirectedEvaluation.source q) changeD (Ar DT) :=
+  cone_swap (DirectedEvaluation.BaseChange.sourceCone qT q cD t firstD)
+
+def arrowConeIsPullback (originalD : IsPullback (⟨qT, cD, firstD⟩ : Cone t q DT)) :
+    IsPullback (arrowCone (q := q) (qT := qT) (t := t) (cD := cD) firstD) :=
+  SwappedCone.isPullback (e := DirectedEvaluation.BaseChange.sourceIsPullback qT q cD t firstD originalD)
+
+variable (changeC : MAP (category pT (id₁ T)) (category p (id₁ S)))
+  (sectionImage : (funPost (C := I) cC ◦ firstT.sectionFunctor) =₁ (first.sectionFunctor ◦ changeC))
+
+include k sectionImage in
+/-- The new chosen lift, pushed to the old arrow category, is the old chosen
+lift of the changed input. -/
+def liftImage : (L ◦ UT) =₁ (U ◦ changeC) := by
+  calc
+    _ =₁ (L ◦ funPost (C := I) aT) ◦ firstT.sectionFunctor := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ funPost (C := I) (cD ◦ aT) ◦ firstT.sectionFunctor := by
+      exact funPost_comp aT cD ▷ firstT.sectionFunctor
+    _ =₁ funPost (C := I) (a ◦ cC) ◦ firstT.sectionFunctor := by
+      exact funPost_cong k ▷ firstT.sectionFunctor
+    _ =₁ (funPost (C := I) a ◦ funPost (C := I) cC) ◦ firstT.sectionFunctor := by
+      exact (funPost_comp cC a) ⁻¹ ▷ firstT.sectionFunctor
+    _ =₁ funPost (C := I) a ◦ (funPost (C := I) cC ◦ firstT.sectionFunctor) := by
+      exact comp_assoc _ _ _
+    _ =₁ funPost (C := I) a ◦ (first.sectionFunctor ◦ changeC) := by
+      exact funPost (C := I) a ◁ sectionImage
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+-- Notations are not expanded reliably in variable binders, so `L` is spelled out.
+variable {sourceFrame : (funPost (C := SCT.Morphism.Walking.«[1]») cD ◦
+      (secondT.sectionFunctor ◦ DirectedEvaluation.source qT)) =₁
+    ((second.sectionFunctor ◦ DirectedEvaluation.source q) ◦ funPost (C := SCT.Morphism.Walking.«[1]») cD)}
+  {targetFrame : (funPost (C := SCT.Morphism.Walking.«[1]») cD ◦ id₁ (Ar DT)) =₁
+    (id₁ (Ar D) ◦ funPost (C := SCT.Morphism.Walking.«[1]») cD)}
+  (counitImage : FamilySquare
+    (Postcomposition.map (funPost (C := SCT.Morphism.Walking.«[1]») cD) secondT.adjunction.counit)
+    (restrict_family second.adjunction.counit (funPost (C := SCT.Morphism.Walking.«[1]») cD))
+    sourceFrame targetFrame)
+
+include k sectionImage counitImage in
+/-- The projection to the old arrow category is invertible as soon as the old
+Beck–Chevalley family is invertible on the changed inputs. -/
+def oldProjectionOfRestricted
+    (given : InverseData (restrict_family (transformation p q a h rezkP first second) changeC)) :
+    InverseData (Postcomposition.map L (transformation pT qT aT hT rezkPT firstT secondT)) := by
+  let counit := second.adjunction.counit
+  let counitT := secondT.adjunction.counit
+  let restricted := InverseData.ofSquare
+    ((originalSquare p q a h rezkP first second).restrict changeC) given
+  let combined := InverseData.ofSquare
+    (FamilySquare.restrictTwice counit U changeC).inverse restricted
+  let changed := InverseData.ofSquare
+    (FamilySquare.parameter counit (liftImage p a pT aT cC cD k first firstT changeC sectionImage)) combined
+  let split := InverseData.ofSquare (FamilySquare.restrictTwice counit L UT) changed
+  let projected := InverseData.ofSquare (counitImage.restrict UT) split
+  let raw := InverseData.ofSquare (FamilySquare.postRestriction L counitT UT).inverse projected
+  exact InverseData.ofSquare
+    ((originalSquare pT qT aT hT rezkPT firstT secondT).postcompose L).inverse raw
+
+include k sectionImage counitImage in
+/-- The projection to the old arrow category is invertible: it is the old
+Beck–Chevalley family restricted along the change of inputs. -/
+def oldProjectionInverse (given : IsCocartesian p q a h rezkP first second) :
+    InverseData (Postcomposition.map L (transformation pT qT aT hT rezkPT firstT secondT)) :=
+  oldProjectionOfRestricted p q a h pT qT aT hT cC cD k rezkP first second rezkPT firstT secondT
+    changeC sectionImage counitImage (given.restrict changeC)
+
+variable (rezkQT : RezkCondition (category qT (id₁ T)))
+  (segalQT : IsEquiv (short_edges (category qT (id₁ T))))
+  (arrowSegalQT : IsEquiv (short_edges (Ar (category qT (id₁ T))))) (squaresQT : SquareCondition (category qT (id₁ T)))
+
+include rezkQT segalQT arrowSegalQT squaresQT in
+/-- The projection to the new directed pullback is the identity family. -/
+def newProjectionInverse :
+    InverseData (Postcomposition.map (DirectedEvaluation.source qT)
+      (transformation pT qT aT hT rezkPT firstT secondT)) := by
+  let changeT := Change.map pT (id₁ T) qT (id₁ T) aT (id₁ T) (id₁ T) hT (unitCell (id₁ T))
+  exact InverseData.ofSquare
+    (projectedSquare pT qT aT hT rezkPT firstT secondT rezkQT segalQT arrowSegalQT squaresQT)
+    ((InverseData.identification (id₂ changeT)).change (IdentificationConversion.identity changeT))
+
+variable (originalD : IsPullback (⟨qT, cD, firstD⟩ : Cone t q DT))
+  (rezkArD : RezkCondition (Ar D))
+  (baseEmbedding : SCT.Embedding.IsEmbedding (identityArrow (C := category q (id₁ S))))
+
+include k sectionImage counitImage rezkQT segalQT arrowSegalQT squaresQT originalD rezkArD
+  baseEmbedding in
+/-- The pulled-back functor is cocartesian as soon as the old Beck–Chevalley
+family is invertible on the changed inputs, for arbitrary cocartesian
+structures on the pulled-back functors, given the two images. -/
+def isCocartesianOfRestricted
+    (given : InverseData (restrict_family (transformation p q a h rezkP first second) changeC)) :
+    IsCocartesian pT qT aT hT rezkPT firstT secondT :=
+  PullbackInvertibility.reflect (arrowCone q qT t cD firstD)
+    (arrowConeIsPullback q qT t cD firstD originalD) rezkArD rezkQT baseEmbedding _
+    (oldProjectionOfRestricted p q a h pT qT aT hT cC cD k rezkP first second rezkPT firstT secondT
+      changeC sectionImage counitImage given)
+    (newProjectionInverse pT qT aT hT rezkPT firstT secondT rezkQT segalQT arrowSegalQT squaresQT)
+
+include k sectionImage counitImage rezkQT segalQT arrowSegalQT squaresQT originalD rezkArD
+  baseEmbedding in
+/-- prop:Cocartesian_Functors_Closed_Under_Base_Change, for arbitrary
+cocartesian structures on the pulled-back functors, given the two images. -/
+def isCocartesian (given : IsCocartesian p q a h rezkP first second) :
+    IsCocartesian pT qT aT hT rezkPT firstT secondT :=
+  isCocartesianOfRestricted p q a h pT qT aT hT t cC cD firstD k rezkP first second rezkPT firstT
+    secondT changeC sectionImage counitImage rezkQT segalQT arrowSegalQT squaresQT originalD rezkArD
+    baseEmbedding (given.restrict changeC)
+
+end SCT.Fibration.CocartesianFunctor.BaseChange

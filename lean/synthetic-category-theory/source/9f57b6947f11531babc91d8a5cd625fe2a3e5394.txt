@@ -1,0 +1,91 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS01_Groupoids.GroupoidConstantDiagrams.ConstantDiagrams
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS05_CurryingTransformations.CurryingCoordinates
+
+/-! Groupoid-valued diagrams are constant in the interval variable. This
+formulation passes through currying without selecting new inverse witnesses.
+
+Manuscript: Section 2.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Groupoid
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Equivalence
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Product.UniversalProperty.Coordinates SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C P T S A : CAT Γ}
+
+namespace ConstantInterval
+
+def contraction (given : IsGroupoid C) : (id₁ (Ar C)) =₁ (identityArrow ◦ ev₀) :=
+  (identityArrow ◁ section_retraction_equal (equiv_section given)
+    ⟨ev₀, identity_source ⁻¹⟩) ∙ given.right_inverse_law
+
+def diagram (given : IsGroupoid C) (H : MAP (P ×ₛ «[1]») C) :
+    H =₁ (H ◦ insert zero) ◦ pr₁ := by
+  calc
+    _ =₁ funUncurry (funCurry H) := by exact (funCurry_β H) ⁻¹
+    _ =₁ funUncurry (id₁ (Ar C) ◦ funCurry H) := by exact evaluate_cong funEval ((comp_unitL _) ⁻¹)
+    _ =₁ funUncurry ((identityArrow ◦ ev₀) ◦ funCurry H) := by
+      exact evaluate_cong funEval (contraction given ▷ _)
+    _ =₁ funUncurry (identityArrow ◦ (ev₀ ◦ funCurry H)) := by
+      exact evaluate_cong funEval (comp_assoc _ _ _)
+    _ =₁ (ev₀ ◦ funCurry H) ◦ pr₁ := by exact Constants.restriction _
+    _ =₁ _ := by exact AtPoint.curry_image H ▷ pr₁
+
+/-- Move constancy through a change of coordinates with its two images. -/
+def coordinates (given : IsGroupoid C) (H : MAP S C)
+    (e : MAP S (T ×ₛ «[1]»)) (equivalence : IsEquiv e)
+    (j : MAP T S) (q : MAP S T)
+    (endpoint : (e ◦ j) =₁ insert zero) (parameter : (pr₁ ◦ e) =₁ q) :
+    H =₁ (H ◦ j) ◦ q := by
+  have recover : (equivalence.inverse ◦ insert zero) =₁ j := by
+    calc
+      _ =₁ equivalence.inverse ◦ (e ◦ j) := by exact equivalence.inverse ◁ endpoint ⁻¹
+      _ =₁ (equivalence.inverse ◦ e) ◦ j := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ id₁ S ◦ j := by exact equivalence.left_inverse_law ⁻¹ ▷ _
+      _ =₁ j := by exact comp_unitL _
+  calc
+    _ =₁ H ◦ id₁ S := by exact (comp_unitR _) ⁻¹
+    _ =₁ H ◦ (equivalence.inverse ◦ e) := by exact H ◁ equivalence.left_inverse_law
+    _ =₁ (H ◦ equivalence.inverse) ◦ e := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (((H ◦ equivalence.inverse) ◦ insert zero) ◦ pr₁) ◦ e := by
+      exact diagram given (H ◦ equivalence.inverse) ▷ e
+    _ =₁ ((H ◦ equivalence.inverse) ◦ insert zero) ◦ (pr₁ ◦ e) := by exact comp_assoc _ _ _
+    _ =₁ (H ◦ (equivalence.inverse ◦ insert zero)) ◦ q := by
+      exact ((comp_assoc _ _ _) ▷ q) ∙ (((H ◦ equivalence.inverse) ◦ insert zero) ◁ parameter)
+    _ =₁ _ := by exact (H ◁ recover) ▷ q
+
+/-- Constancy in the interval survives an additional functor argument. -/
+def curried (given : IsGroupoid C) (H : MAP (P ×ₛ «[1]») (Fun A C)) :
+    H =₁ (H ◦ insert zero) ◦ pr₁ := by
+  apply reflect funEval (funUniversal A C)
+  let j := SCT.Morphism.Family.CurryingCoordinates.insertInterval P A zero
+  let q := productMap (pr₁ (C := P) (D := «[1]»)) (id₁ A)
+  have parameter : (pr₁ ◦ NestedSymmetry.exchange) =₁ q := by
+    calc
+      _ =₁ pair (pr₁ ◦ pr₁) pr₂ := by exact pair_β₁ _ _
+      _ =₁ q := by exact pair_eq (id₂ _) ((comp_unitL _) ⁻¹)
+  calc
+    _ =₁ (funUncurry H ◦ j) ◦ q := by
+      exact coordinates given _ NestedSymmetry.exchange (NestedSymmetry.exchange_isEquiv P «[1]» A)
+        j q (SCT.Morphism.Family.CurryingCoordinates.endpoint P A zero) parameter
+    _ =₁ funUncurry (H ◦ insert zero) ◦ q := by exact (evaluate_restrict _ _ _) ⁻¹ ▷ q
+    _ =₁ _ := by exact (evaluate_restrict _ _ _) ⁻¹
+
+end ConstantInterval
+
+/-- `lem:Functor_Category_Into_Groupoid_Is_Groupoid`. -/
+def functorCategory (A : CAT Γ) (given : IsGroupoid C) : IsGroupoid (Fun A C) := by
+  apply ofIdentitySection
+  refine ⟨ev₀, ?_⟩
+  apply reflect funEval (funUniversal «[1]» (Fun A C))
+  calc
+    _ =₁ (funUncurry (id₁ (Ar (Fun A C))) ◦ insert zero) ◦ pr₁ := by
+      exact ConstantInterval.curried given _
+    _ =₁ (ev₀ ◦ id₁ (Ar (Fun A C))) ◦ pr₁ := by exact (AtPoint.uncurry_image _) ⁻¹ ▷ pr₁
+    _ =₁ ev₀ ◦ pr₁ := by exact comp_unitR ev₀ ▷ pr₁
+    _ =₁ _ := by exact (Constants.restriction ev₀) ⁻¹
+
+end SCT.Groupoid

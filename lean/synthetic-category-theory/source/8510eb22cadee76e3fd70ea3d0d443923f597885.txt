@@ -1,0 +1,196 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionFunctoriality
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.FramedPrecomposition
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS05_Comparisons.CounitComparisons
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS04_DirectedCriteria.DirectedMorphismCriteria
+import SCT.Theory.UnivalentStructure
+
+/-! For a cocartesian fibration, the counit compares any arrow with its
+chosen lift. Applying directed evaluation to this counit gives an isomorphism.
+Precomposition with the counit and evaluation at the target of an arrow
+then detect exactly when its vertical comparison is invertible
+(lem:Cocartesian_Morphism_Iff_Counit_Isomorphism).
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.CounitCriterion
+open SCT SCT.Terminal SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Triangle SCT.Square.Gluing SCT.Isomorphism SCT.Adjunction SCT.Equivalence
+open SCT.FunctorCategory SCT.DirectedPullback SCT.Ident.Coherence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {A B P : CAT Γ} (f : MAP A B) (given : IsCocartesianFibration f)
+
+section Parameterized
+variable (a : MAP P (Ar A))
+
+local notation "E" => DirectedEvaluation.source f
+local notation "D" => DirectedPullback.category f (id₁ B)
+local notation "lifted" => given.sectionFunctor ◦ (E ◦ a)
+local notation "eps" => HomComparison.counitAt given.adjunction a
+local notation "projected" => Postcomposition.map ev₁ eps
+
+/-- Both routes here evaluate the same adjunction counit. The square relates
+its target comparison at a to the literal restriction of the global family. -/
+def comparisonSquare :=
+  let globalFrame := FamilySquare.retarget (Postcomposition.map ev₁ given.adjunction.counit)
+    (id₂ _) (comp_unitR ev₁)
+  let pointFrame := FamilySquare.retarget (restrict_family given.adjunction.counit a)
+    (comp_assoc a E given.sectionFunctor) (comp_unitL a)
+  FamilySquare.compose (FamilySquare.postcompose ev₁ pointFrame)
+    (FamilySquare.compose (FamilySquare.postRestriction ev₁ given.adjunction.counit a)
+      ((globalFrame.restrict a).inverse))
+
+private def baseInverse (str : CategoryStructure Γ)
+    (rezk : RezkCondition (DirectedPullback.category f (id₁ B))) : InverseData (Postcomposition.map E eps) := by
+  let baseSquare := LeftAdjointSection.counitOverBase rezk (str.segal D) (str.segal (Ar D)) (str.squares D) given
+  let baseInverse := InverseData.ofSquare baseSquare
+    ((InverseData.identification (id₂ E)).change (IdentificationConversion.identity E))
+  let pointFrame := FamilySquare.retarget (restrict_family given.adjunction.counit a)
+    (comp_assoc a E given.sectionFunctor) (comp_unitL a)
+  let change := FamilySquare.compose (FamilySquare.postcompose E pointFrame)
+    (FamilySquare.postRestriction E given.adjunction.counit a)
+  exact InverseData.ofSquare change.inverse (baseInverse.restrict a)
+
+local notation "w(" z ")" =>
+  identityArrow ◦ z
+local notation "top(" str "," z ")" =>
+  Composition.Precompose.map (CategoryStructure.segal str (Ar A)) lifted a w(z) eps
+local notation "Ematch(" str "," z ")" =>
+  CompositionFunctoriality.Precompose.matching E (CategoryStructure.segal str (Ar A)) (CategoryStructure.segal str D) lifted a w(z) eps
+local notation "bottomEquiv(" str "," rezk ")" =>
+  Composition.Precompose.isEquiv (CategoryStructure.segal str D) (CategoryStructure.segal str (Ar D)) (CategoryStructure.squares str D) _ _ _ (baseInverse f given a str rezk)
+local notation "rightEquiv(" str "," z ")" =>
+  ChosenLiftNativeHom.toEvaluationIsEquiv f given (E ◦ a) z
+    (CategoryStructure.segal str D) (CategoryStructure.segal str (Ar A))
+    (CategoryStructure.segal str (Ar D)) (CategoryStructure.segal str (Ar (Ar A)))
+    (CategoryStructure.squares str D) (CategoryStructure.squares str (Ar A))
+
+private def topOfDirected (str : CategoryStructure Γ)
+    (rezk : RezkCondition (DirectedPullback.category f (id₁ B))) (z : MAP P A)
+    (h : IsEquiv (CocartesianArrow.homMap f a z)) : IsEquiv top(str, z) :=
+  equiv_cancel_left _ _ rightEquiv(str, z)
+    (equiv_transport (Ematch(str, z) ⁻¹) (equiv_compose _ _ h bottomEquiv(str, rezk)))
+
+private def directedOfTop (str : CategoryStructure Γ)
+    (rezk : RezkCondition (DirectedPullback.category f (id₁ B))) (z : MAP P A)
+    (h : IsEquiv top(str, z)) : IsEquiv (CocartesianArrow.homMap f a z) :=
+  equiv_cancel_left _ _ bottomEquiv(str, rezk)
+    (equiv_transport Ematch(str, z) (equiv_compose _ _ h rightEquiv(str, z)))
+
+/-- The two vertical functors in the target-evaluation square are
+equivalences even before normalizing the output at the identity of z. -/
+private def evaluationEquiv (str : CategoryStructure Γ) (z : MAP P A) (u : MAP P (Ar A)) : IsEquiv (CompositionFunctoriality.map ev₁ u w(z)) := by
+  let alpha : MorphismFamily (ev₀ ◦ u) (ev₁ ◦ u) := ⟨u, id₂ _, id₂ _⟩
+  exact EndpointFiber.Functoriality.unframeIsEquiv ev₁ u w(z) _ _
+    alpha.target_frame (ConstantFamily.native z).target_frame
+    (Evaluation.NativeHom.Target.isEquiv alpha z (str.segal (Ar A)) (str.segal (Fun One A)) (str.segal A)
+      (str.segal (Ar (Ar A))) (str.squares (Ar A)) (str.segal (Ar (Fun One A))) (str.squares (Fun One A)) (str.squares A))
+
+local notation "pre(" str "," z ")" =>
+  Composition.Precompose.map (CategoryStructure.segal str A) (ev₁ ◦ lifted) (ev₁ ◦ a) (ev₁ ◦ w(z)) projected
+local notation "Vmatch(" str "," z ")" =>
+  CompositionFunctoriality.Precompose.matching ev₁ (CategoryStructure.segal str (Ar A)) (CategoryStructure.segal str A) lifted a w(z) eps
+
+private def preOfDirected (str : CategoryStructure Γ)
+    (rezk : RezkCondition (DirectedPullback.category f (id₁ B))) (z : MAP P A)
+    (h : IsEquiv (CocartesianArrow.homMap f a z)) : IsEquiv pre(str, z) :=
+  equiv_cancel_right _ _ (evaluationEquiv str z a)
+    (equiv_transport Vmatch(str, z) (equiv_compose _ _ (topOfDirected f given a str rezk z h)
+      (evaluationEquiv str z lifted)))
+
+def directedOfInverse (str : CategoryStructure Γ)
+    (rezk : RezkCondition (DirectedPullback.category f (id₁ B))) (z : MAP P A)
+    (h : InverseData projected) : IsEquiv (CocartesianArrow.homMap f a z) := by
+  apply directedOfTop f given a str rezk z
+  exact equiv_cancel_left _ _ (evaluationEquiv str z lifted)
+    (equiv_transport (Vmatch(str, z) ⁻¹) (equiv_compose _ _ (evaluationEquiv str z a)
+      (Composition.Precompose.isEquiv (str.segal A) (str.segal (Ar A)) (str.squares A) _ _ _ h)))
+
+/-- Move the output ev₁(id_z) to the specified test object z. -/
+def normalizedPre (str : CategoryStructure Γ)
+    (rezk : RezkCondition (DirectedPullback.category f (id₁ B))) (z : MAP P A)
+    (h : IsEquiv (CocartesianArrow.homMap f a z)) :
+    IsEquiv (Composition.Precompose.map (str.segal A) (ev₁ ◦ lifted) (ev₁ ◦ a) z
+      (retarget_family projected (id₂ _) (id₂ _))) := by
+  let frame := (ConstantFamily.native z).target_frame
+  let change := Pointwise.FramedPrecomposition.matching (str.segal A) (id₂ _) (id₂ _) frame projected
+  exact equiv_cancel_right _ _ (Changes.isEquiv (id₂ _) frame)
+    (equiv_transport change (equiv_compose _ _ (preOfDirected f given a str rezk z h)
+      (Changes.isEquiv (id₂ _) frame)))
+
+end Parameterized
+
+variable (a : MAP One (Ar A))
+local notation "projected" => Postcomposition.map ev₁ (HomComparison.counitAt given.adjunction a)
+local notation "lifted" => given.sectionFunctor ◦ (DirectedEvaluation.source f ◦ a)
+
+def inverseOfCocartesian (str : CategoryStructure Γ)
+    (rezk : RezkCondition (DirectedPullback.category f (id₁ B))) (h : IsCocartesianArrow f a) :
+    InverseData (restrict_family (CounitComparison.comparison f given) a) := by
+  let normalized := FamilySquare.retarget projected (id₂ _) (id₂ _)
+  let inverse := HomDetection.Precompose.nativeInverseData (str.segal A) (ev₁ ◦ lifted) (ev₁ ◦ a)
+    (retarget_family projected (id₂ _) (id₂ _)) (str.segal (Ar A)) (str.squares A)
+    (normalizedPre f given a str rezk _ (IsCocartesianArrow.atPoints f h _))
+    (normalizedPre f given a str rezk _ (IsCocartesianArrow.atPoints f h _))
+  exact InverseData.ofSquare (comparisonSquare f given a) (InverseData.ofSquare normalized inverse)
+
+def cocartesianOfInverse (str : CategoryStructure Γ)
+    (rezk : RezkCondition (DirectedPullback.category f (id₁ B))) (h : InverseData (restrict_family (CounitComparison.comparison f given) a)) :
+    IsCocartesianArrow f a :=
+  fun P _ z => by
+    let r := terminate P
+    have restricted : InverseData (restrict_family (CounitComparison.comparison f given) (a ◦ r)) :=
+      InverseData.ofLift (SCT.Over.Factorization.factorization_retarget
+        (comp_assoc r a (CounitComparison.comparison f given).arrow) (h.restrict r).lift)
+    exact directedOfInverse f given (a ◦ r) str rezk z
+      (InverseData.ofSquare (comparisonSquare f given (a ◦ r)).inverse restricted)
+
+end SCT.Fibration.Cocartesian.CounitCriterion
+
+namespace SCT.Theory.UnivalentTheory
+open SCT SCT.Morphism SCT.Morphism.Family.Operations SCT.Fibration SCT.DirectedPullback SCT.Isomorphism
+open scoped SCT SCT.Operations
+variable (theory : UnivalentTheory) {Γ : Context} {A B : CAT Γ} (f : MAP A B)
+  (given : IsCocartesianFibration f) (alpha : MAP One (Ar A))
+local notation "component" => restrict_family (Cocartesian.CounitComparison.comparison f given) alpha
+
+def inverseCounitOfCocartesian (h : IsCocartesianArrow f alpha) : InverseData component :=
+  Cocartesian.CounitCriterion.inverseOfCocartesian f given alpha (theory.toSegalTheory.atContext Γ) (theory.rezk _) h
+
+def cocartesianOfInverseCounit (h : InverseData component) : IsCocartesianArrow f alpha :=
+  Cocartesian.CounitCriterion.cocartesianOfInverse f given alpha (theory.toSegalTheory.atContext Γ) (theory.rezk _) h
+end SCT.Theory.UnivalentTheory
+
+namespace SCT.Fibration.Cocartesian.CounitCriterion
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Isomorphism SCT.Cone SCT.DirectedPullback SCT.Ident.Coherence SCT.Theory
+open scoped SCT SCT.Operations
+variable {Γ : Context} {A B : CAT Γ} (f : MAP A B) (x : MAP One A)
+
+/-- The identity itself can be chosen to lift the identity of f(x), with both
+legs and the matching of its directed input (prop:functoriality-of-lifts (1)). -/
+def identityLift (str : CategoryStructure Γ) :
+    IsCocartesianArrow f (identityArrow ◦ x) × ConeIdentification₁
+      (cone_restrict (DirectedEvaluation.source f ◦ (identityArrow ◦ x)) (Endpoint.source f))
+      (DirectedEvaluation.IdentityInputs.Source.cone f x) := by
+  let inverse := ((InverseData.identification (id₂ x)).change (IdentificationConversion.identity x)).change
+    (Calculation.reverse (ConstantFamily.comparison x))
+  exact ⟨CocartesianArrow.ofInverse f (str.segal B) (str.segal (Ar B)) (str.squares B)
+    (str.segal _) (str.squares _) (str.segal _) (str.segal _) (str.squares _) (ConstantFamily.native x)
+    (str.segal A) (str.segal (Ar A)) (str.squares A) (str.segal _) (str.squares _)
+    (str.segal _) (str.segal _) (str.squares _) inverse, DirectedEvaluation.IdentityInputs.Source.image f x⟩
+end SCT.Fibration.Cocartesian.CounitCriterion
+
+namespace SCT.Theory.SegalTheory
+open SCT SCT.Operations SCT.Morphism SCT.Fibration SCT.Cone SCT.DirectedPullback
+open scoped SCT SCT.Operations
+variable (theory : SegalTheory) {Γ : Context} {A B : CAT Γ} (f : MAP A B) (x : MAP One A)
+
+def identityCocartesianLift :
+    IsCocartesianArrow f (identityArrow ◦ x) × ConeIdentification₁
+      (cone_restrict (DirectedEvaluation.source f ◦ (identityArrow ◦ x)) (Endpoint.source f))
+      (DirectedEvaluation.IdentityInputs.Source.cone f x) :=
+  Cocartesian.CounitCriterion.identityLift f x (theory.atContext Γ)
+end SCT.Theory.SegalTheory

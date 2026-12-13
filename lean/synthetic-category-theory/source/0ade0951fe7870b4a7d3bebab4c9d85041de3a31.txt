@@ -1,0 +1,346 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Terminal
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Whiskering
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.IdentificationSquares
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.EndpointTransport
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.FunctorCoherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Equivalences
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Triangles
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairingRestriction
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.Cones
+/-! # Identifications of cones as cones
+
+For cones `s` and `t` on `T`, identifications `s = t` are the same as cones over
+the cospan `(left s = left t) → (f ◦ left s = g ◦ right t) ← (right s = right t)`
+of animae of identifications. This file sets up that correspondence (`encode`
+and `decode`), uses it to let identifications `h = k` of functors act on
+restricted cones, and proves the basic laws of restriction: composition,
+inversion, associativity and unitality. It closes with a way to build an
+identification of a restricted cone from prescribed legs.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Identifications
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E K P Q R T W X Y Z : CAT Γ}
+open SCT.Ident.Specialization
+open SCT.Ident.Whiskering
+open SCT.Ident.Square
+open SCT.Ident.EndpointTransport
+open SCT.Ident.FunctorCoherence
+open SCT.Equivalence
+open SCT.Ident.Triangle
+open SCT.Product.PairingRestriction
+open SCT.Cone
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+
+/-- Whiskering a constant functor by an identification `r = s` is the identity,
+up to the comparisons `const x ◦ r = const x`. -/
+def constant_restriction_square {X K C : CAT Γ} (x : AbsoluteObject C) {r s : MAP X K} (δ : r =₁ s) :
+    SquareCell₂ (const x ◁ δ) (id₂ (const (P := X) x)) (const_pre x r) (const_pre x s) :=
+  replace_edges₂ (id₂ (const x ◁ δ)) (postWhisker_id₂ x (terminate X))
+  (unconst_sides₂
+    (post_triangle_inner x (terminate K) δ (id₂ (terminate X))
+      (terminal_identification (terminate K ◦ r) (terminate X))
+      (terminal_identification (terminate K ◦ s) (terminate X))
+      (const_sides₂ (terminal_unique₂ _ _))))
+namespace IdentificationBoundary
+variable {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} {s t : Cone f g T}
+
+/-- The anima of identifications of the left legs. -/
+def Left  :
+    CAT Γ :=
+  Ident (Cone.left s) (Cone.left t)
+
+/-- The anima of identifications of the right legs. -/
+def Right  :
+    CAT Γ :=
+  Ident (Cone.right s) (Cone.right t)
+
+/-- The anima of identifications `f ◦ left s = g ◦ right t`. -/
+def Middle  :
+    CAT Γ :=
+  Ident (f ◦ Cone.left s) (g ◦ Cone.right t)
+
+/-- `α ↦ match t ∘ (f ⋆ α)`, from left-leg identifications to the middle. -/
+def left_map  :
+    MAP (Left (s := s) (t := t)) (Middle (f := f) (g := g) (s := s) (t := t)) :=
+  const (Cone.«match» t) ∙ postWhisker f
+
+/-- `β ↦ (g ⋆ β) ∘ match s`, from right-leg identifications to the middle. -/
+def right_map  :
+    MAP (Right (s := s) (t := t)) (Middle (f := f) (g := g) (s := s) (t := t)) :=
+  postWhisker g ∙ const (Cone.«match» s)
+
+/-- The value of `left_map` on a family `α`. -/
+def left_evaluation {X : CAT Γ} (α : MAP X (Left (s := s) (t := t))) :
+    ((left_map (f := f) (g := g) (s := s) (t := t)) ◦ α) =₁ (const (Cone.«match» t) ∙ (f ◁ α)) :=
+  Single.comp₂_evaluate (const (Cone.«match» t)) (postWhisker f) α
+  (const_pre (Cone.«match» t) α) (id₂ (f ◁ α))
+
+/-- The value of `right_map` on a family `β`. -/
+def right_evaluation {X : CAT Γ} (β : MAP X (Right (s := s) (t := t))) :
+    ((right_map (f := f) (g := g) (s := s) (t := t)) ◦ β) =₁ ((g ◁ β) ∙ const (Cone.«match» s)) :=
+  Single.comp₂_evaluate (postWhisker g) (const (Cone.«match» s)) β
+  (id₂ (g ◁ β)) (const_pre (Cone.«match» s) β)
+
+/-- A family of cone identifications `s = t` as a cone over the boundary cospan. -/
+def encode {X : CAT Γ} (Φ : ConeIdentification X s t) :
+    Cone (left_map (f := f) (g := g) (s := s) (t := t)) (right_map (f := f) (g := g) (s := s) (t := t)) X :=
+  { left := ConeIdentification.left Φ
+  , right := ConeIdentification.right Φ
+  , «match» := ((right_evaluation (f := f) (g := g) (s := s) (t := t)) (ConeIdentification.right Φ)) ⁻¹ ∙
+      (ConeIdentification.compatible Φ ∙ (left_evaluation (f := f) (g := g) (s := s) (t := t)) (ConeIdentification.left Φ)) }
+
+/-- A cone over the boundary cospan as a family of cone identifications `s = t`. -/
+def decode {X : CAT Γ} (z : Cone (left_map (f := f) (g := g) (s := s) (t := t)) (right_map (f := f) (g := g) (s := s) (t := t)) X) :
+    ConeIdentification X s t :=
+  { left := Cone.left z
+  , right := Cone.right z
+  , compatible := (right_evaluation (f := f) (g := g) (s := s) (t := t)) (Cone.right z) ∙
+      (Cone.«match» z ∙ ((left_evaluation (f := f) (g := g) (s := s) (t := t)) (Cone.left z)) ⁻¹) }
+
+/-- Identified cones over the boundary cospan decode to identified families. -/
+opaque decode_identification {X : CAT Γ} {z z' : Cone (left_map (f := f) (g := g) (s := s) (t := t)) (right_map (f := f) (g := g) (s := s) (t := t)) X} (Ω : ConeIdentification₁ z z') :
+    ConeIdentificationEquality ((decode (f := f) (g := g) (s := s) (t := t)) z) ((decode (f := f) (g := g) (s := s) (t := t)) z') :=
+  { left := ConeIdentification₁.left Ω
+  , right := ConeIdentification₁.right Ω
+  , compatible := transport_square
+      ((left_evaluation (f := f) (g := g) (s := s) (t := t)) (Cone.left z)) ((left_evaluation (f := f) (g := g) (s := s) (t := t)) (Cone.left z'))
+      ((right_evaluation (f := f) (g := g) (s := s) (t := t)) (Cone.right z)) ((right_evaluation (f := f) (g := g) (s := s) (t := t)) (Cone.right z'))
+      (Cone.«match» z) (Cone.«match» z')
+      ((left_map (f := f) (g := g) (s := s) (t := t)) ◁ ConeIdentification₁.left Ω) ((right_map (f := f) (g := g) (s := s) (t := t)) ◁ ConeIdentification₁.right Ω)
+      (comp₂_cong (id₂ (const (Cone.«match» t))) (postWhisker f ◁ ConeIdentification₁.left Ω))
+      (comp₂_cong (postWhisker g ◁ ConeIdentification₁.right Ω) (id₂ (const (Cone.«match» s))))
+      (comp₂_evaluate_natural_One (const (Cone.«match» t)) (postWhisker f)
+        (ConeIdentification₁.left Ω)
+        (const_pre (Cone.«match» t) (Cone.left z)) (const_pre (Cone.«match» t) (Cone.left z'))
+        (id₂ _) (id₂ _) (id₂ (const (Cone.«match» t))) (postWhisker f ◁ ConeIdentification₁.left Ω)
+        (constant_restriction_square (Cone.«match» t) (ConeIdentification₁.left Ω))
+        (unconst_sides₂ (identity_square₂ (postWhisker f ◁ ConeIdentification₁.left Ω))))
+      (comp₂_evaluate_natural_One (postWhisker g) (const (Cone.«match» s))
+        (ConeIdentification₁.right Ω) (id₂ _) (id₂ _)
+        (const_pre (Cone.«match» s) (Cone.right z)) (const_pre (Cone.«match» s) (Cone.right z'))
+        (postWhisker g ◁ ConeIdentification₁.right Ω) (id₂ (const (Cone.«match» s)))
+        (unconst_sides₂ (identity_square₂ (postWhisker g ◁ ConeIdentification₁.right Ω)))
+        (constant_restriction_square (Cone.«match» s) (ConeIdentification₁.right Ω)))
+      (ConeIdentification₁.compatible Ω) }
+
+/-- Decoding is inverse to encoding: a cone identified with `encode Φ` decodes to `Φ`. -/
+opaque decode_into {X : CAT Γ} (z : Cone (left_map (f := f) (g := g) (s := s) (t := t)) (right_map (f := f) (g := g) (s := s) (t := t)) X) (Φ : ConeIdentification X s t) (Ω : ConeIdentification₁ z ((encode (f := f) (g := g) (s := s) (t := t)) Φ)) :
+    ConeIdentificationEquality ((decode (f := f) (g := g) (s := s) (t := t)) z) Φ :=
+  let Ξ : ConeIdentificationEquality ((decode (f := f) (g := g) (s := s) (t := t)) z) ((decode (f := f) (g := g) (s := s) (t := t)) ((encode (f := f) (g := g) (s := s) (t := t)) Φ)) := (decode_identification (f := f) (g := g) (s := s) (t := t)) Ω
+  { left := ConeIdentificationEquality.left (Ψ := decode (encode Φ)) Ξ
+  , right := ConeIdentificationEquality.right (Ψ := decode (encode Φ)) Ξ
+  , compatible := ConeIdentificationEquality.compatible (Ψ := decode (encode Φ)) Ξ ∙
+      comp₂_cong ((cancel_endpoint_changes
+        ((left_evaluation (f := f) (g := g) (s := s) (t := t)) (ConeIdentification.left Φ))
+        ((right_evaluation (f := f) (g := g) (s := s) (t := t)) (ConeIdentification.right Φ)) (ConeIdentification.compatible Φ)) ⁻¹)
+        (id₂ (comp₂_cong (id₂ (const (Cone.«match» t)))
+          (postWhisker f ◁ ConeIdentificationEquality.left (Ψ := decode (encode Φ)) Ξ))) }
+
+/-- The same correspondence for single identifications. -/
+def left_evaluation_One (α : AbsoluteObject (Left (s := s) (t := t))) :
+    ((left_map (f := f) (g := g) (s := s) (t := t)) ◦ α) =₁ (Cone.«match» t ∙ (f ◁ α)) :=
+  const_comp_evaluate (Cone.«match» t) (postWhisker f) α
+
+def right_evaluation_One (β : AbsoluteObject (Right (s := s) (t := t))) :
+    ((right_map (f := f) (g := g) (s := s) (t := t)) ◦ β) =₁ ((g ◁ β) ∙ Cone.«match» s) :=
+  comp_const_evaluate (postWhisker g) (Cone.«match» s) β
+
+def encode_One (Φ : ConeIdentification₁ s t) :
+    Cone (left_map (f := f) (g := g) (s := s) (t := t)) (right_map (f := f) (g := g) (s := s) (t := t)) One :=
+  { left := ConeIdentification₁.left Φ
+  , right := ConeIdentification₁.right Φ
+  , «match» := ((right_evaluation_One (f := f) (g := g) (s := s) (t := t)) (ConeIdentification₁.right Φ)) ⁻¹ ∙
+      (ConeIdentification₁.compatible Φ ∙ (left_evaluation_One (f := f) (g := g) (s := s) (t := t)) (ConeIdentification₁.left Φ)) }
+
+def decode_One (z : Cone (left_map (f := f) (g := g) (s := s) (t := t)) (right_map (f := f) (g := g) (s := s) (t := t)) One) :
+    ConeIdentification₁ s t :=
+  { left := Cone.left z
+  , right := Cone.right z
+  , compatible := (right_evaluation_One (f := f) (g := g) (s := s) (t := t)) (Cone.right z) ∙
+      (Cone.«match» z ∙ ((left_evaluation_One (f := f) (g := g) (s := s) (t := t)) (Cone.left z)) ⁻¹) }
+
+opaque decode_identification_One {z z' : Cone (left_map (f := f) (g := g) (s := s) (t := t)) (right_map (f := f) (g := g) (s := s) (t := t)) One} (Ω : ConeIdentification₁ z z') :
+    ConeIdentification₂ ((decode_One (f := f) (g := g) (s := s) (t := t)) z) ((decode_One (f := f) (g := g) (s := s) (t := t)) z') :=
+  { left := ConeIdentification₁.left Ω
+  , right := ConeIdentification₁.right Ω
+  , compatible := transport_square
+      ((left_evaluation_One (f := f) (g := g) (s := s) (t := t)) (Cone.left z)) ((left_evaluation_One (f := f) (g := g) (s := s) (t := t)) (Cone.left z'))
+      ((right_evaluation_One (f := f) (g := g) (s := s) (t := t)) (Cone.right z)) ((right_evaluation_One (f := f) (g := g) (s := s) (t := t)) (Cone.right z'))
+      (Cone.«match» z) (Cone.«match» z')
+      ((left_map (f := f) (g := g) (s := s) (t := t)) ◁ ConeIdentification₁.left Ω) ((right_map (f := f) (g := g) (s := s) (t := t)) ◁ ConeIdentification₁.right Ω)
+      (comp₂_cong (id₂ (Cone.«match» t)) (postWhisker f ◁ ConeIdentification₁.left Ω))
+      (comp₂_cong (postWhisker g ◁ ConeIdentification₁.right Ω) (id₂ (Cone.«match» s)))
+      (const_comp_evaluate_natural (Cone.«match» t) (postWhisker f) (ConeIdentification₁.left Ω))
+      (comp_const_evaluate_natural (postWhisker g) (Cone.«match» s) (ConeIdentification₁.right Ω))
+      (ConeIdentification₁.compatible Ω) }
+
+opaque decode_into_One (z : Cone (left_map (f := f) (g := g) (s := s) (t := t)) (right_map (f := f) (g := g) (s := s) (t := t)) One) (Φ : ConeIdentification₁ s t) (Ω : ConeIdentification₁ z ((encode_One (f := f) (g := g) (s := s) (t := t)) Φ)) :
+    ConeIdentification₂ ((decode_One (f := f) (g := g) (s := s) (t := t)) z) Φ :=
+  let Ξ : ConeIdentification₂ ((decode_One (f := f) (g := g) (s := s) (t := t)) z) ((decode_One (f := f) (g := g) (s := s) (t := t)) ((encode_One (f := f) (g := g) (s := s) (t := t)) Φ)) := (decode_identification_One (f := f) (g := g) (s := s) (t := t)) Ω
+  { left := ConeIdentification₂.left (Ψ := decode_One (encode_One Φ)) Ξ
+  , right := ConeIdentification₂.right (Ψ := decode_One (encode_One Φ)) Ξ
+  , compatible := ConeIdentification₂.compatible (Ψ := decode_One (encode_One Φ)) Ξ ∙
+      comp₂_cong ((cancel_endpoint_changes
+        ((left_evaluation_One (f := f) (g := g) (s := s) (t := t)) (ConeIdentification₁.left Φ))
+        ((right_evaluation_One (f := f) (g := g) (s := s) (t := t)) (ConeIdentification₁.right Φ))
+        (ConeIdentification₁.compatible Φ)) ⁻¹)
+        (id₂ (comp₂_cong (id₂ (Cone.«match» t)) (postWhisker f ◁ ConeIdentification₂.left (Ψ := decode_One (encode_One Φ)) Ξ))) }
+end IdentificationBoundary
+namespace ConeAction
+variable {C D E S T : CAT Γ} {f : MAP C E} {g : MAP D E} {s : Cone f g T} {h k : MAP S T}
+
+/-- The legs of the cone `s` that acts. -/
+def left_leg  :
+    MAP T C :=
+  Cone.left s
+
+def right_leg  :
+    MAP T D :=
+  Cone.right s
+
+def left_evaluation  :
+    ((IdentificationBoundary.left_map (s := cone_restrict h s) (t := cone_restrict k s)) ◦ postWhisker (left_leg (C := C) (T := T) (s := s))) =₁ (const (Cone.«match» (cone_restrict k s)) ∙ (f ◁ postWhisker (left_leg (C := C) (T := T) (s := s)))) :=
+  (IdentificationBoundary.left_evaluation (s := cone_restrict h s) (t := cone_restrict k s)) (postWhisker (left_leg (C := C) (T := T) (s := s)))
+
+def right_evaluation  :
+    ((IdentificationBoundary.right_map (s := cone_restrict h s) (t := cone_restrict k s)) ◦ postWhisker (right_leg (D := D) (T := T) (s := s))) =₁ ((g ◁ postWhisker (right_leg (D := D) (T := T) (s := s))) ∙ const (Cone.«match» (cone_restrict h s))) :=
+  (IdentificationBoundary.right_evaluation (s := cone_restrict h s) (t := cone_restrict k s)) (postWhisker (right_leg (D := D) (T := T) (s := s)))
+
+def matching  :
+    ((IdentificationBoundary.left_map (s := cone_restrict h s) (t := cone_restrict k s)) ◦ postWhisker (left_leg (C := C) (T := T) (s := s))) =₁ ((IdentificationBoundary.right_map (s := cone_restrict h s) (t := cone_restrict k s)) ◦ postWhisker (right_leg (D := D) (T := T) (s := s))) :=
+  (right_evaluation (D := D) (T := T) (g := g) (s := s) (h := h)) ⁻¹ ∙
+  (comp₂_cong (postWhisker g ◁ comp_unitR (postWhisker (right_leg (D := D) (T := T) (s := s)))) (id₂ _) ∙
+  (cone_action_square s (SCT.id₁ (Ident h k)) ∙
+  ((comp₂_cong (id₂ _) (postWhisker f ◁ comp_unitR (postWhisker (left_leg (C := C) (T := T) (s := s))))) ⁻¹ ∙
+    (left_evaluation (C := C) (T := T) (f := f) (s := s) (k := k)))))
+
+/-- The cone on `h = k` over the boundary cospan of `h^*(s)` and `k^*(s)`:
+its legs are `δ ↦ left s ⋆ δ` and `δ ↦ right s ⋆ δ`. -/
+def identification_cone  :
+    Cone (IdentificationBoundary.left_map (s := cone_restrict h s) (t := cone_restrict k s)) (IdentificationBoundary.right_map (s := cone_restrict h s) (t := cone_restrict k s)) (Ident h k) :=
+  { left := postWhisker (left_leg (C := C) (T := T) (s := s)) , right := postWhisker (right_leg (D := D) (T := T) (s := s)) , «match» := (matching (C := C) (D := D) (T := T) (f := f) (g := g) (s := s) (h := h) (k := k)) }
+end ConeAction
+
+section
+local infix:10 " ＝ " => Equalities.EqA X
+/-- The action of a family `δ : h = k` on a cone: the identification
+`h^*(s) = k^*(s)` with legs `left s ⋆ δ` and `right s ⋆ δ`. -/
+def cone_action {C D E S T : CAT Γ} {f : MAP C E} {g : MAP D E} (s : Cone f g T) {h k : MAP S T} (δ : h ＝ k) :
+    ConeIdentification X (cone_restrict h s) (cone_restrict k s) :=
+  IdentificationBoundary.decode (s := cone_restrict h s) (t := cone_restrict k s)
+  (cone_restrict δ (ConeAction.identification_cone (s := s) (h := h) (k := k)))
+
+/-- The action of a single identification `δ : h = k` on a cone. -/
+def cone_action_One {C D E S T : CAT Γ} {f : MAP C E} {g : MAP D E} (s : Cone f g T) {h k : MAP S T} (δ : h =₁ k) :
+    ConeIdentification₁ (cone_restrict h s) (cone_restrict k s) :=
+  IdentificationBoundary.decode_One (s := cone_restrict h s) (t := cone_restrict k s)
+  (cone_restrict δ (ConeAction.identification_cone (s := s) (h := h) (k := k)))
+
+/-- Composition of single cone identifications. -/
+def cone_compose {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} {s t u : Cone f g T} (Ψ : ConeIdentification₁ t u) (Φ : ConeIdentification₁ s t) :
+    ConeIdentification₁ s u :=
+  cone_identification_One
+  (cone_identification_compose (cone_identification Ψ) (cone_identification Φ))
+
+/-- The inverse of a single cone identification. -/
+def cone_inverse {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} {s t : Cone f g T} (Φ : ConeIdentification₁ s t) :
+    ConeIdentification₁ t s :=
+  cone_identification_One (cone_identification_inverse (cone_identification Φ))
+
+/-- Restricting a cone identification `s = t` along `r` gives `r^*(s) = r^*(t)`. -/
+def cone_identification_restrict_One {C D E S T : CAT Γ} {f : MAP C E} {g : MAP D E} {s t : Cone f g T} (r : MAP S T) (Φ : ConeIdentification₁ s t) :
+    ConeIdentification₁ (cone_restrict r s) (cone_restrict r t) :=
+  { left := ConeIdentification₁.left Φ ▷ r
+  , right := ConeIdentification₁.right Φ ▷ r
+  , compatible := transport_square
+      (comp_assoc r (Cone.left s) f) (comp_assoc r (Cone.left t) f)
+      (comp_assoc r (Cone.right s) g) (comp_assoc r (Cone.right t) g)
+      (Cone.«match» s ▷ r) (Cone.«match» t ▷ r)
+      ((f ◁ ConeIdentification₁.left Φ) ▷ r) ((g ◁ ConeIdentification₁.right Φ) ▷ r)
+      (f ◁ (ConeIdentification₁.left Φ ▷ r)) (g ◁ (ConeIdentification₁.right Φ ▷ r))
+      (Single.whisker_assoc (ConeIdentification₁.left Φ) r f)
+      (Single.whisker_assoc (ConeIdentification₁.right Φ) r g)
+      (pre_square₂ r (ConeIdentification₁.compatible Φ)) }
+
+/-- Restricting along `u` and then along `r` is restricting along `u ◦ r`. -/
+def cone_restrict_assoc {C D E Q R T : CAT Γ} {f : MAP C E} {g : MAP D E} (r : MAP Q R) (u : MAP R T) (s : Cone f g T) :
+    ConeIdentification₁ (cone_restrict r (cone_restrict u s)) (cone_restrict (u ◦ r) s) :=
+  let outer_associator := comp_assoc u (Cone.right s) g
+  let restricted_associator := comp_assoc r (Cone.right s ◦ u) g
+  let whiskered_associator := outer_associator ▷ r
+  let whiskered_triangle := restrict_triangle f (Cone.left s) (Cone.«match» s) u ▷ r
+  let inverse_associator := (comp_assoc r (Cone.left s ◦ u) f) ⁻¹
+  let normalize : ((restricted_associator ∙ whiskered_associator) ∙ (whiskered_triangle ∙ inverse_associator)) =₂ Cone.«match» (cone_restrict r (cone_restrict u s)) := comp₂_cong (id₂ restricted_associator)
+      (comp₂_cong ((preWhisker_comp₂ outer_associator (restrict_triangle f (Cone.left s) (Cone.«match» s) u) r) ⁻¹)
+          (id₂ inverse_associator) ∙ (comp₂_assoc whiskered_associator whiskered_triangle inverse_associator) ⁻¹) ∙
+    comp₂_assoc restricted_associator whiskered_associator (whiskered_triangle ∙ inverse_associator)
+  { left := comp_assoc r u (Cone.left s)
+  , right := comp_assoc r u (Cone.right s)
+  , compatible := replace_sides₂ normalize (id₂ _)
+      (paste_square₂
+        (restrict_triangle_assoc f (Cone.left s) (Cone.«match» s) u r)
+        (Whiskered.pentagon_regrouped r u (Cone.right s) g)) }
+
+/-- Restrict a cone image along a parameter map. An image `Φ` of `s` under `u`
+gives the image of `s` under `u ◦ r`: the inverse associativity comparison,
+followed by `Φ` restricted along `r` (its two projection identifications and
+their compatibility, each restricted along `r`). -/
+def cone_restrict_image {C D E Q R T : CAT Γ} {f : MAP C E} {g : MAP D E}
+    (r : MAP Q R) {u : MAP R T} {s : Cone f g T} {t : Cone f g R}
+    (Φ : ConeIdentification₁ (cone_restrict u s) t) :
+    ConeIdentification₁ (cone_restrict (u ◦ r) s) (cone_restrict r t) :=
+  cone_compose (cone_identification_restrict_One r Φ) (cone_inverse (cone_restrict_assoc r u s))
+
+/-- Restricting along the identity changes nothing. -/
+def cone_restrict_id {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} (s : Cone f g T) :
+    ConeIdentification₁ (cone_restrict (SCT.id₁ T) s) s :=
+  let tail := restrict_triangle f (Cone.left s) (Cone.«match» s) (SCT.id₁ _)
+  { left := comp_unitR (Cone.left s)
+  , right := comp_unitR (Cone.right s)
+  , compatible := comp₂_assoc (g ◁ comp_unitR (Cone.right s))
+      (comp_assoc (SCT.id₁ _) (Cone.right s) g) tail ∙
+      (comp₂_cong (right_unitor_comp (Cone.right s) g) (id₂ tail) ∙
+        (restrict_triangle_id f (Cone.left s) (g ◦ Cone.right s) (Cone.«match» s)) ⁻¹) }
+end
+
+/-! ## Restriction with prescribed legs -/
+section RestrictionFrames
+open SCT.Ident.Coherence
+variable {f : MAP C E} {g : MAP D E}
+  (given : Cone f g P) (r : MAP Q P) (endpoint : Cone f g Q)
+  (left : given.left ◦ r =₁ endpoint.left) (right : given.right ◦ r =₁ endpoint.right)
+  (square : SquareCell₂ (given.match ▷ r) endpoint.match
+    (post_triangle f given.left r left) (post_triangle g given.right r right))
+
+/-- Given identifications `left s ◦ r = left t` and `right s ◦ r = right t` and a
+square relating the whiskered matching of `s` to the matching of `t`, the
+compatibility square of an identification `r^*(s) = t`. -/
+def restrictionFrameCompatibility :
+    SquareCell₂ (f ◁ left) (g ◁ right) (cone_restrict r given).match endpoint.match := by
+  refine (?_) ⁻¹
+  calc
+    _ =₂ ((g ◁ right) ∙ comp_assoc r given.right g) ∙
+        ((given.match ▷ r) ∙ (comp_assoc r given.left f) ⁻¹) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (((g ◁ right) ∙ comp_assoc r given.right g) ∙ (given.match ▷ r)) ∙
+        (comp_assoc r given.left f) ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (endpoint.match ∙ ((f ◁ left) ∙ comp_assoc r given.left f)) ∙
+        (comp_assoc r given.left f) ⁻¹ := by exact comp₂_cong square (id₂ _)
+    _ =₂ endpoint.match ∙ (((f ◁ left) ∙ comp_assoc r given.left f) ∙
+        (comp_assoc r given.left f) ⁻¹) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp_inv_right _ _)
+
+/-- The identification `r^*(s) = t` with the prescribed legs. -/
+def restrictionWithFrames : ConeIdentification₁ (cone_restrict r given) endpoint :=
+  ⟨left, right, restrictionFrameCompatibility given r endpoint left right square⟩
+end RestrictionFrames
+end SCT.Cone.Identifications

@@ -1,0 +1,107 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.RelativeSliceHomSquares
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS05_EvaluationNaturality.DirectedEvaluationComposition
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS04_DirectedCriteria.DirectedMorphismPredicates
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointFunctorComposition.EndpointFunctorIdentification
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointFunctorComposition.EndpointFunctorComposition
+
+/-! Cocartesian arrows over a composite functor. Source directed evaluation
+for `g ∘ f` factors through the change map `H` of directed pullbacks, and `H`
+is a base change of source directed evaluation for `g`. Its Hom action is
+therefore a pullback of the Hom action for `g`. Hence an `f`-cocartesian arrow
+whose image is `g`-cocartesian is `g ∘ f`-cocartesian. Conversely, a
+`g ∘ f`-cocartesian arrow whose image is `g`-cocartesian is `f`-cocartesian.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.CompositeArrows
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Pullback SCT.Pullback.Constructions
+open SCT.Equivalence SCT.UniversalArrows.RelativeSliceHom SCT.DirectedPullback SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C P : CAT Γ} (f : MAP A B) (g : MAP B C)
+  (u : MAP P (Ar A)) (z : MAP P A)
+local notation "H" => DirectedEvaluation.Composition.top f g
+local notation "Ef" => DirectedEvaluation.source f
+local notation "Eg" => DirectedEvaluation.source g
+local notation "E" => DirectedEvaluation.source (g ◦ f)
+local notation "d" => DirectedPullback.diagram f (id₁ B)
+local notation "w" => identityArrow ◦ z
+
+/-- The diagram of the evaluated arrow is the image arrow. -/
+def diagramSource (v : MAP P (Ar A)) : (d ◦ (Ef ◦ v)) =₁ (funPost f ◦ v) :=
+  ((DirectedEvaluation.sourceImage f).left ▷ v) ∙ (comp_assoc v Ef d) ⁻¹
+
+/-- The diagram of the evaluated identity arrow is the identity arrow. -/
+def diagramIdentity : (d ◦ (Ef ◦ w)) =₁ (identityArrow ◦ (f ◦ z)) :=
+  ((comp_assoc z f identityArrow ∙
+    (SCT.Groupoid.Constants.naturality (I := SCT.Morphism.Walking.«[1]») f ▷ z)) ∙
+      (comp_assoc z identityArrow (funPost f)) ⁻¹) ∙ diagramSource f w
+
+/-- The Hom action of `H` at evaluated objects. -/
+def middle := CompositionFunctoriality.map H (Ef ◦ u) (Ef ◦ w)
+
+/-- The Hom action of `H` is a pullback of the Hom action for `g`. -/
+def middleIsEquiv (given : IsEquiv (CocartesianArrow.homMap g (funPost f ◦ u) (f ◦ z))) :
+    IsEquiv (middle f g u z) := by
+  have outer : IsEquiv (CompositionFunctoriality.map Eg (d ◦ (Ef ◦ u)) (d ◦ (Ef ◦ w))) :=
+    Functoriality.inputIsEquiv Eg (diagramSource f u) (diagramIdentity f z) given
+  exact left_isEquiv_from_isPullback outer
+    (NativeSquare.square (DirectedEvaluation.Composition.squareCone f g)
+      (DirectedEvaluation.Composition.isPullback f g) (Ef ◦ u) (Ef ◦ w))
+    (NativeSquare.universal (DirectedEvaluation.Composition.squareCone f g)
+      (DirectedEvaluation.Composition.isPullback f g) (Ef ◦ u) (Ef ◦ w))
+
+/-- The framed second map of the composite Hom action. -/
+local notation "second" => Functoriality.Composite.secondMap Ef H u w
+
+def secondIsEquiv (given : IsEquiv (middle f g u z)) : IsEquiv second :=
+  Functoriality.retargetIsEquiv H (Ef ◦ u) (Ef ◦ w) _ _ _ _ given
+
+/-- The composite Hom action through `H ∘ Ef`, before identifying it with `E`. -/
+def throughComparison :
+    (second ◦ CocartesianArrow.homMap f u z) =₁
+      CompositionFunctoriality.map (H ◦ Ef) u w :=
+  Functoriality.Composite.mapComparison Ef H u w
+
+/-- Composite: an `f`-cocartesian arrow with `g`-cocartesian image. -/
+def compose (first : IsEquiv (CocartesianArrow.homMap f u z))
+    (image : IsEquiv (CocartesianArrow.homMap g (funPost f ◦ u) (f ◦ z))) :
+    IsEquiv (CocartesianArrow.homMap (g ◦ f) u z) := by
+  have through : IsEquiv (CompositionFunctoriality.map (H ◦ Ef) u w) :=
+    equiv_transport (throughComparison f g u z)
+      (equiv_compose _ _ first (secondIsEquiv f g u z (middleIsEquiv f g u z image)))
+  exact Functoriality.Identified.isEquiv (DirectedEvaluation.Composition.triangle f g) u w through
+
+/-- Cancellation: a `g ∘ f`-cocartesian arrow with `g`-cocartesian image. -/
+def cancel (total : IsEquiv (CocartesianArrow.homMap (g ◦ f) u z))
+    (image : IsEquiv (CocartesianArrow.homMap g (funPost f ◦ u) (f ◦ z))) :
+    IsEquiv (CocartesianArrow.homMap f u z) := by
+  have through : IsEquiv (CompositionFunctoriality.map (H ◦ Ef) u w) :=
+    Functoriality.Identified.isEquiv ((DirectedEvaluation.Composition.triangle f g) ⁻¹) u w total
+  exact equiv_cancel_left _ _ (secondIsEquiv f g u z (middleIsEquiv f g u z image))
+    (equiv_transport ((throughComparison f g u z) ⁻¹) through)
+
+section Over
+variable {Q : CAT Γ} (alpha : MAP Q (Ar A))
+
+private def imageAt (image : IsCocartesianArrowOver g (funPost f ◦ alpha))
+    (T : CAT Γ) (an : isAn T) (r : MAP T Q) (z : MAP T A) :
+    IsEquiv (CocartesianArrow.homMap g (funPost f ◦ (alpha ◦ r)) (f ◦ z)) :=
+  Functoriality.inputIsEquiv (DirectedEvaluation.source g) ((comp_assoc r alpha (funPost f)) ⁻¹) (id₂ _)
+    (image T an r (f ◦ z))
+
+/-- Composite, after every anima substitution. -/
+def composeOver (first : IsCocartesianArrowOver f alpha)
+    (image : IsCocartesianArrowOver g (funPost f ◦ alpha)) :
+    IsCocartesianArrowOver (g ◦ f) alpha :=
+  fun T an r z => compose f g (alpha ◦ r) z (first T an r z) (imageAt f g alpha image T an r z)
+
+/-- Cancellation, after every anima substitution. -/
+def cancelOver (total : IsCocartesianArrowOver (g ◦ f) alpha)
+    (image : IsCocartesianArrowOver g (funPost f ◦ alpha)) :
+    IsCocartesianArrowOver f alpha :=
+  fun T an r z => cancel f g (alpha ◦ r) z (total T an r z) (imageAt f g alpha image T an r z)
+end Over
+
+end SCT.Fibration.Cocartesian.CompositeArrows

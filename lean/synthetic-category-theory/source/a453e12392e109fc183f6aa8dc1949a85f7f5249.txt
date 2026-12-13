@@ -1,0 +1,88 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.AdjunctionFromDirectedEquivalence
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.RelativeHomReconstruction
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.RelativeCounitRealization
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.SectionBaseChange
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS06_Associativity.DegeneracyPullbacks.DegeneracyPullbacks
+
+/-! Reconstruct a relative adjunction from an arbitrary equivalence of the
+directed Hom categories over the directed pullback of the base maps. Its
+backward image of the identity is a relative counit and is universal.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.RelativeAdjunctions.RelativeHomReconstruction
+open SCT SCT.Operations SCT.Over SCT.Over.Factorization SCT.Over.Identifications.OverBase
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Adjunction SCT.UniversalArrows SCT.UniversalArrows.PrescribedInputs SCT.DirectedPullback
+open SCT.Theory SCT.RelativeAdjunctions.RelativeCospanFamilies SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S} (L : FunctorOverBase X Y) (R : FunctorOverBase Y X)
+  (T : UnivalentTheory) (e : EquivalenceOver (RelativeCounitHom.target L) (RelativeCounitHom.source R))
+local notation "back" => (inverse_equivalence_over e).functor_over_base
+local notation "H" => (RelativeCounitHom.target L).category
+local notation "K" => (RelativeCounitHom.source R).category
+local notation "proj" => DirectedPullback.right L.functor (id₁ Y.category)
+local notation "j" => (T.leftDirectedIdentitySection R.functor).sectionFunctor
+local notation "idR" => (Transformation.identity R).retarget (IdentificationOver.leftUnit R).symm (IdentificationOver.rightUnit R).symm
+local notation "s" => arrowCone (id₁ X.category) R.functor R.functor (id₁ Y.category) (idR).family
+local notation "i" => DirectedPullback.lift (id₁ X.category) R.functor s
+local notation "eps" => counit L R back
+
+private def identitySectionImage : j =₁ i := by
+  let B := DirectedSection.Left.presentation R.functor
+  let ev := T.toSegalTheory.targetEvaluation X.category
+  let sec := ev.underlyingSection (T.rezk X.category)
+  let beta := DirectedPullback.liftImage (id₁ X.category) R.functor s
+  let factorization : Factorization sec.section (B.cone.left ◦ i) :=
+    ⟨R.functor, beta.left ⁻¹ ∙ (Triangle.Unit.Pullbacks.identityRestriction R.functor ∙
+      (T.toSegalTheory.targetEvaluationSection X.category ▷ R.functor))⟩
+  let lifted := BaseChange.Section.liftFactor sec B i factorization
+  let second := ArrowConeFamilies.rightVertex (id₁ X.category) R.functor R.functor (id₁ Y.category) (idR).family i beta
+  exact triangle lifted ∙ ((j ◁ second ⁻¹) ∙ (comp_unitR j) ⁻¹)
+
+private def sectionOverTarget : RightAdjointSection proj := by
+  let abs := endpoints L R e
+  let ev := T.toSegalTheory.composeRightAdjointSection
+    (RightAdjointSection.ofEquivalence abs.isEquiv) (T.leftDirectedIdentitySection R.functor)
+  let side := (pr₂ ◁ abs.functor_over_base.cell) ∙ comp_assoc abs.functor_over_base.functor _ pr₂
+  exact ev.changeFunctors side (id₂ _)
+
+local notation "sectionMap" => (sectionOverTarget L R T e).sectionFunctor
+local notation "out" => transformation (identityVertex X) (vertex R) (vertex L) (identityVertex Y) back R (id_over Y) idR
+
+private def counitCone : cone_restrict (sectionMap ◦ id₁ Y.category) (DirectedPullback.cone L.functor (id₁ Y.category)) ≅ᶜ
+    Right.cone L.functor R.functor (id₁ Y.category) (eps).family := by
+  let framed := transformationImage (identityVertex X) (vertex R) (vertex L) (identityVertex Y) back R (id_over Y) idR
+  let u := Right.input L.functor R.functor (id₁ Y.category) (eps).family
+  let adjust : FamilySquare (out).family u (L.functor ◁ id₂ R.functor) (id₁ Y.category ◁ id₂ (id₁ Y.category)) := by
+    refine ⟨id₂ _, ?_, ?_⟩
+    · change (id₂ _ ∙ (SCT.Terminal.Constructions.const (id₂ _) ∙ (out).family.source_frame)) ∙ (ev₀ ◁ id₂ _) =₂ _
+      apply (fun k => k ∙ comp₂_cong (comp₂_cong (id₂ _) (comp₂_cong (const_over_terminal _) (id₂ _))) (id₂ _))
+      normalize_ident_whiskering
+    · change (((comp_unitL (id₁ Y.category)) ⁻¹) ∙ (comp_unitL (id₁ Y.category) ∙ (out).family.target_frame)) ∙ (ev₁ ◁ id₂ _) =₂ _
+      normalize_ident_whiskering
+  let sectionImage : (sectionMap ◦ id₁ Y.category) =₁ ((back).functor ◦ i) :=
+    ((back).functor ◁ identitySectionImage R T) ∙ comp_unitR sectionMap
+  exact cone_compose (ArrowConeComparisons.compare L.functor (id₁ Y.category) _ _ adjust.arrow
+    (id₂ R.functor) (id₂ (id₁ Y.category)) adjust.sourceSquare adjust.targetSquare)
+    (cone_compose framed (cone_action_One _ sectionImage))
+
+def adjunction : Adjunction.Relative.CounitPresentation L R := by
+  let A := ordinaryAdjunction L R e T
+  let universal := PrescribedCounit.realization T A R.functor (id₁ Y.category) (eps).family
+    (sectionOverTarget L R T e) (counitCone L R T e)
+  exact RelativeCounitRealization.adjunction L R A (T.segal Y.category) eps universal
+
+include T in
+/-- The criterion in its existence form. The reverse constructor uses the
+counit obtained by evaluating the given inverse on the identity of R. -/
+theorem criterion : Nonempty (Adjunction.Relative.CounitPresentation L R) ↔
+    Nonempty (EquivalenceOver (RelativeCounitHom.target L) (RelativeCounitHom.source R)) :=
+  ⟨fun ⟨a⟩ => ⟨RelativeUnitHom.equivalence L R a (T.segal S) (T.segal X.category) (T.segal Y.category)
+    (T.segal (Ar X.category)) (T.segal (Ar Y.category)) (T.squares X.category) (T.squares Y.category)⟩,
+   fun ⟨v⟩ => ⟨adjunction L R T v⟩⟩
+
+end SCT.RelativeAdjunctions.RelativeHomReconstruction

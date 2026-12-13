@@ -1,0 +1,102 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS01_Fibrations.CartesianCocartesianFibrations.Fibrations
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.EndpointConeOperations
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.PointShapes
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS01_LeftRightFibrations.EndpointCriterion
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS09_Evaluation.EvaluationAdjointSections
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS01_AdjointSections.AdjointSectionEquivalenceCancellation
+
+/-! The terminal-projection example in lem:Projection_Is_Cocartesian_Fibration.
+The comparison with endpoint evaluation retains its full endpoint cone image.
+The chosen lift is the identity-arrow functor after the actual directed-pullback
+projection. This composition-based transfer explicitly requires structural data
+on that directed pullback; those hypotheses are not derived here.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.TerminalProjection
+open SCT SCT.Operations SCT.Morphism SCT.Cone SCT.Cone.Identifications
+open SCT.DirectedPullback SCT.Adjunction SCT.Triangle SCT.Square.Gluing
+open SCT.Ident.Coherence SCT.FunctorCategory
+open scoped SCT SCT.Operations SCT.Cone.Calculation
+variable {Γ : Context} {C : CAT Γ} (f : MAP C One)
+
+/-- The original paired beta is carried through the endpoint presentation,
+including its matching square. -/
+def sourceImage : ConeIdentification₁
+    (cone_restrict (DirectedEvaluation.source f) (Endpoint.source f))
+    (EndpointCriterion.sourceSquare f) := by
+  calc
+    _ ≅ᶜ Endpoint.sourceOf f (cone_restrict (DirectedEvaluation.source f) (cone f (id₁ One))) := by
+      exact Endpoint.sourceRestrict f _ _
+    _ ≅ᶜ Endpoint.sourceOf f (DirectedEvaluation.sourceCone f) := by
+      exact Endpoint.sourceCompare f (DirectedEvaluation.sourceImage f)
+    _ ≅ᶜ _ := by exact EndpointCriterion.sourceComparison f
+
+def targetImage : ConeIdentification₁
+    (cone_restrict (DirectedEvaluation.target f) (Endpoint.target f))
+    (EndpointCriterion.targetSquare f) := by
+  calc
+    _ ≅ᶜ Endpoint.targetOf f (cone_restrict (DirectedEvaluation.target f) (cone (id₁ One) f)) := by
+      exact Endpoint.targetRestrict f _ _
+    _ ≅ᶜ Endpoint.targetOf f (DirectedEvaluation.targetCone f) := by
+      exact Endpoint.targetCompare f (DirectedEvaluation.targetImage f)
+    _ ≅ᶜ _ := by exact EndpointCriterion.targetComparison f
+
+def sourceTriangle : (left f (id₁ One) ◦ DirectedEvaluation.source f) =₁ ev₀ :=
+  (sourceImage f).right
+
+def targetTriangle : (right (id₁ One) f ◦ DirectedEvaluation.target f) =₁ ev₁ :=
+  (targetImage f).right
+
+variable (segalArrows : IsEquiv (short_edges (Ar C)))
+  (segalPoint : IsEquiv (short_edges (Fun One C))) (segalC : IsEquiv (short_edges C))
+  (arrowSegalArrows : IsEquiv (short_edges (Ar (Ar C))))
+  (squaresArrows : SquareCondition (Ar C))
+  (arrowSegalPoint : IsEquiv (short_edges (Ar (Fun One C))))
+  (squaresPoint : SquareCondition (Fun One C)) (squaresC : SquareCondition C)
+
+section Source
+variable (segalDirected : IsEquiv (short_edges (category f (id₁ One))))
+  (arrowSegalDirected : IsEquiv (short_edges (Ar (category f (id₁ One)))))
+  (squaresDirected : SquareCondition (category f (id₁ One)))
+
+/-- Example 4.5.2: every functor `f : C → *` is a cocartesian fibration. The
+target of directed evaluation is equivalent to `C`, remembering the starting
+object; under this equivalence directed evaluation becomes source evaluation
+`Ar(C) → C`. The identity-arrow functor `x ↦ id_x` is a left adjoint section of
+source evaluation, and it transfers back across the equivalence. -/
+def cocartesian : IsCocartesianFibration f :=
+  let rememberStart := PointShapes.terminalLeft f
+  let becomesSourceEvaluation := sourceTriangle f
+  let identitiesAreLeftAdjoint :=
+    Evaluation.source segalArrows segalPoint segalC arrowSegalArrows squaresArrows
+      arrowSegalPoint squaresPoint squaresC
+  LeftAdjointSection.cancelTargetEquivalence segalArrows segalDirected segalC
+    arrowSegalArrows squaresArrows arrowSegalDirected squaresDirected segalArrows squaresC
+    rememberStart becomesSourceEvaluation identitiesAreLeftAdjoint
+
+def cocartesianSection :
+    (cocartesian f segalArrows segalPoint segalC arrowSegalArrows squaresArrows
+      arrowSegalPoint squaresPoint squaresC segalDirected arrowSegalDirected squaresDirected).sectionFunctor
+      =₁ identityArrow ◦ left f (id₁ One) := id₂ _
+end Source
+
+section Target
+variable (segalDirected : IsEquiv (short_edges (category (id₁ One) f)))
+  (arrowSegalDirected : IsEquiv (short_edges (Ar (category (id₁ One) f))))
+  (squaresDirected : SquareCondition (category (id₁ One) f))
+
+def cartesian : IsCartesianFibration f :=
+  RightAdjointSection.cancelTargetEquivalence segalArrows segalDirected segalC
+    arrowSegalArrows squaresArrows arrowSegalDirected squaresDirected segalArrows squaresC
+    (PointShapes.terminalRight f) (targetTriangle f)
+    (Evaluation.target segalArrows segalPoint segalC arrowSegalArrows squaresArrows
+      arrowSegalPoint squaresPoint squaresC)
+
+def cartesianSection :
+    (cartesian f segalArrows segalPoint segalC arrowSegalArrows squaresArrows
+      arrowSegalPoint squaresPoint squaresC segalDirected arrowSegalDirected squaresDirected).sectionFunctor
+      =₁ identityArrow ◦ right (id₁ One) f := id₂ _
+end Target
+end SCT.Fibration.TerminalProjection

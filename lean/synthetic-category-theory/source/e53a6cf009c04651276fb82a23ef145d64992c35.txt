@@ -1,0 +1,136 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS04_TrianglePresentations.RepresentedTriangles
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.FunctorsPreserveComposites.CompositionPostcomposition
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.RepresentedShapeCorners.ShapeVertexPostcomposition
+
+/-! Vertex images of framed triangles. Native edge evaluations are transported
+to the three actual shape vertices before comparing uncurried diagrams.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle.Segal
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Triangle.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.PointEvaluation SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P C I J : CAT Γ}
+
+namespace VertexImages
+def pointFrame (h : MAP P (Fun I C)) (edge : MAP J I) (point : MAP One J)
+    {vertex : MAP One I} (finish : edge ◦ point =₁ vertex) {value : MAP P C}
+    (frame : evAt point ◦ (funPre edge ◦ h) =₁ value) : evAt vertex ◦ h =₁ value :=
+  frame ∙ (ShapeVertices.native h edge point finish) ⁻¹
+
+def pointComparison {h k : MAP P (Fun I C)} (change : h =₁ k)
+    (edge : MAP J I) (point : MAP One J) {vertex : MAP One I} (finish : edge ◦ point =₁ vertex)
+    {value : MAP P C} (before : evAt point ◦ (funPre edge ◦ h) =₁ value)
+    (after : evAt point ◦ (funPre edge ◦ k) =₁ value)
+    (image : (after ∙ (evAt point ◁ (funPre edge ◁ change))) =₂ before) :
+    (pointFrame k edge point finish after ∙ (evAt vertex ◁ change)) =₂
+      pointFrame h edge point finish before := by
+  let first := ShapeVertices.native h edge point finish
+  let second := ShapeVertices.native k edge point finish
+  have natural : (second ∙ (evAt point ◁ (funPre edge ◁ change))) =₂
+      ((evAt vertex ◁ change) ∙ first) :=
+    Single.restrict_change_square (evAt point) (funPre edge) (evAt vertex)
+      (CornerRestriction.pointFrame edge point finish) change
+  apply cancel_right first
+  calc
+    _ =₂ after ∙ (second ⁻¹ ∙ ((evAt vertex ◁ change) ∙ first)) := by
+      exact comp₂_assoc _ _ _ ∙ comp₂_assoc _ _ _
+    _ =₂ after ∙ (second ⁻¹ ∙ (second ∙ (evAt point ◁ (funPre edge ◁ change)))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (natural ⁻¹))
+    _ =₂ after ∙ (evAt point ◁ (funPre edge ◁ change)) := by
+      exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+    _ =₂ before := by exact image
+    _ =₂ _ := by exact (inv_comp_right _ _) ⁻¹
+end VertexImages
+
+namespace FramedTriangle
+variable {x y z : MAP P C} (given : FramedTriangle x y z)
+def sourcePoint : evAt vertex₀ ◦ given.map =₁ x :=
+  VertexImages.pointFrame given.map d₂ zero d₂_zero given.first
+def middlePoint : evAt vertex₁ ◦ given.map =₁ y :=
+  VertexImages.pointFrame given.map d₂ one d₂_one given.middle
+def targetPoint : evAt vertex₂ ◦ given.map =₁ z :=
+  VertexImages.pointFrame given.map d₀ one d₀_one given.last
+
+def sourceDiagram : funUncurry given.map ◦ insert vertex₀ =₁ x :=
+  given.sourcePoint ∙ (AtPoint.uncurry_image (a := vertex₀) given.map) ⁻¹
+def middleDiagram : funUncurry given.map ◦ insert vertex₁ =₁ y :=
+  given.middlePoint ∙ (AtPoint.uncurry_image (a := vertex₁) given.map) ⁻¹
+def targetDiagram : funUncurry given.map ◦ insert vertex₂ =₁ z :=
+  given.targetPoint ∙ (AtPoint.uncurry_image (a := vertex₂) given.map) ⁻¹
+
+namespace Comparison
+variable {before after : FramedTriangle x y z} (given : Comparison before after)
+def sourcePoint : (after.sourcePoint ∙ (evAt vertex₀ ◁ given.identification)) =₂ before.sourcePoint :=
+  VertexImages.pointComparison given.identification d₂ zero d₂_zero before.first after.first given.first
+def middlePoint : (after.middlePoint ∙ (evAt vertex₁ ◁ given.identification)) =₂ before.middlePoint :=
+  VertexImages.pointComparison given.identification d₂ one d₂_one before.middle after.middle given.middle
+def targetPoint : (after.targetPoint ∙ (evAt vertex₂ ◁ given.identification)) =₂ before.targetPoint :=
+  VertexImages.pointComparison given.identification d₀ one d₀_one before.last after.last given.last
+end Comparison
+end FramedTriangle
+
+namespace VertexImages
+variable {D : CAT Γ}
+def postPointFrame (F : MAP C D) (h : MAP P (Fun I C))
+    (edge : MAP «[1]» I) (point : MAP One «[1]»)
+    {vertex : MAP One I} (finish : edge ◦ point =₁ vertex)
+    {arrow : MAP P (Ar C)} (comparison : funPre edge ◦ h =₁ arrow)
+    {value : MAP P C} (frame : evAt point ◦ arrow =₁ value)
+    (nativeFrame : evAt point ◦ (funPre edge ◦ h) =₁ value)
+    (image : (frame ∙ (evAt point ◁ comparison)) =₂ nativeFrame) :
+    pointFrame (funPost F ◦ h) edge point finish
+      (SCT.Morphism.Family.Postcomposition.frame F point arrow frame ∙
+        (evAt point ◁ FramedCornerPostcomposition.edgeImage F h comparison)) =₂
+      ((F ◁ pointFrame h edge point finish nativeFrame) ∙ Postcomposition.point F h vertex) := by
+  let before := ShapeVertices.native h edge point finish
+  let after := ShapeVertices.native (funPost F ◦ h) edge point finish
+  let newFrame := SCT.Morphism.Family.Postcomposition.frame F point arrow frame ∙
+    (evAt point ◁ FramedCornerPostcomposition.edgeImage F h comparison)
+  let tail := Postcomposition.point F (funPre edge ◦ h) point ∙
+    (evAt point ◁ PostRestriction.comparison F edge h)
+  have normalized : newFrame =₂ ((F ◁ nativeFrame) ∙ tail) :=
+    comp₂_cong (postWhisker F ◁ image) (id₂ _) ∙
+      ShapeVertices.postcomposedEdgeFrame F h edge point comparison frame
+  have joined : (((F ◁ pointFrame h edge point finish nativeFrame) ∙
+      Postcomposition.point F h vertex) ∙ after) =₂ newFrame := by
+    calc
+      _ =₂ (F ◁ pointFrame h edge point finish nativeFrame) ∙
+          (Postcomposition.point F h vertex ∙ after) := by exact comp₂_assoc _ _ _
+      _ =₂ (F ◁ pointFrame h edge point finish nativeFrame) ∙ ((F ◁ before) ∙ tail) := by
+        exact comp₂_cong (id₂ _) ((ShapeVertices.postcomposition F h edge point finish) ⁻¹)
+      _ =₂ ((F ◁ pointFrame h edge point finish nativeFrame) ∙ (F ◁ before)) ∙ tail := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (F ◁ (pointFrame h edge point finish nativeFrame ∙ before)) ∙ tail := by
+        exact comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+      _ =₂ (F ◁ nativeFrame) ∙ tail := by
+        exact comp₂_cong (postWhisker F ◁ inv_comp_right _ _) (id₂ _)
+      _ =₂ _ := by exact normalized ⁻¹
+  exact cancel_right after (joined ⁻¹ ∙ inv_comp_right newFrame after)
+end VertexImages
+
+namespace TrianglePresentation
+variable {D : CAT Γ} {x y z : MAP P C}
+  {first : MorphismFamily x y} {second : MorphismFamily y z} {result : MorphismFamily x z}
+  (given : TrianglePresentation first second result) (F : MAP C D)
+
+def postcomposeSourcePoint : (given.postcompose F).triangle.sourcePoint =₂
+    ((F ◁ given.triangle.sourcePoint) ∙ Postcomposition.point F given.triangle.map vertex₀) :=
+  VertexImages.postPointFrame F given.triangle.map d₂ zero d₂_zero given.boundary.cone.left
+    first.source_frame given.triangle.first given.boundary.first
+
+def postcomposeMiddlePoint : (given.postcompose F).triangle.middlePoint =₂
+    ((F ◁ given.triangle.middlePoint) ∙ Postcomposition.point F given.triangle.map vertex₁) :=
+  VertexImages.postPointFrame F given.triangle.map d₂ one d₂_one given.boundary.cone.left
+    first.target_frame given.triangle.middle given.boundary.middle
+
+def postcomposeTargetPoint : (given.postcompose F).triangle.targetPoint =₂
+    ((F ◁ given.triangle.targetPoint) ∙ Postcomposition.point F given.triangle.map vertex₂) :=
+  VertexImages.postPointFrame F given.triangle.map d₀ one d₀_one given.boundary.cone.right
+    second.target_frame given.triangle.last given.boundary.last
+end TrianglePresentation
+end SCT.Triangle.Segal

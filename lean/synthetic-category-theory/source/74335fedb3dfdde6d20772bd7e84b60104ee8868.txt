@@ -1,0 +1,56 @@
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS01_Realizations.IsomorphismSubcategory.IsomorphismSubcategory
+
+/-! The realization unit factors through the isomorphism subcategory, hence
+through the core. Extend that factorization and reflect its triangle to obtain
+a retract of an anima. The supplied isomorphism presentation is explicit here.
+
+Manuscript: Section 3.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Realization.CoreRetraction
+open SCT SCT.Operations SCT.Subcategory SCT.Localization SCT.InvertingFunctors
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Morphism.Walking SCT.Equivalence SCT.Ident.Coherence
+open SCT.Terminal SCT.Terminal.Constructions SCT.Over SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {categories : InvertingCategories Γ} {C : CAT Γ}
+variable (interval : Realization.Presentation categories («[1]» (Γ := Γ)))
+variable (recognition : Anima.Recognition (Γ := Γ))
+variable (realization : Realization.Presentation categories C)
+variable (presented : ArrowPresentation (isoCollection realization.category (categories.isoEmbedding realization.category)))
+
+def throughSubcategory : Factorization presented.inclusion realization.unit :=
+  ArrowPresentation.Factorizations.factorization presented
+    (factorization_retarget (comp_unitR _) realization.inverts)
+
+def throughCore : Factorization (coreInclusion realization.category) realization.unit := by
+  let coreLift := IsomorphismSubcategory.coreLift recognition presented
+  let equivalence := IsomorphismSubcategory.comparisonIsEquiv interval recognition presented realization.rezk
+  let lifted := factor_through_equiv equivalence (factor (throughSubcategory realization presented))
+  refine FunctorOverBase.functor_over (factor lifted) ?_
+  calc
+    _ =₁ (presented.inclusion ◦ factor coreLift) ◦ factor lifted := by exact (triangle coreLift) ⁻¹ ▷ _
+    _ =₁ presented.inclusion ◦ (factor coreLift ◦ factor lifted) := by exact comp_assoc _ _ _
+    _ =₁ presented.inclusion ◦ factor (throughSubcategory realization presented) := by exact _ ◁ triangle lifted
+    _ =₁ _ := by exact triangle (throughSubcategory realization presented)
+
+def coreExtension : Extension realization.unit (factor (throughCore interval recognition realization presented)) :=
+  realization.extend (realization.ordinary realization.universal) _
+    (factor_through_equiv
+      (isoArrowIsEquiv _ (categories.isoEmbedding _) (recognition.toGroupoid (core_isAn _))) _)
+
+def retract : (coreInclusion realization.category ◦ extension (coreExtension interval recognition realization presented)) =₁
+    id₁ realization.category := by
+  apply realization.reflect (realization.ordinary realization.universal)
+  calc
+    _ =₁ coreInclusion realization.category ◦
+        (extension (coreExtension interval recognition realization presented) ◦ realization.unit) := by exact comp_assoc _ _ _
+    _ =₁ coreInclusion realization.category ◦ factor (throughCore interval recognition realization presented) := by exact _ ◁ extension_triangle _
+    _ =₁ realization.unit := by exact triangle (throughCore interval recognition realization presented)
+    _ =₁ _ := by exact (comp_unitL _) ⁻¹
+
+def groupoid : Groupoid.IsGroupoid realization.category :=
+  Groupoid.ofRetract (extension (coreExtension interval recognition realization presented))
+    (coreInclusion realization.category) (retract interval recognition realization presented)
+    (recognition.toGroupoid (core_isAn _))
+end SCT.Realization.CoreRetraction

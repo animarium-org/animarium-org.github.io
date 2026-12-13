@@ -1,0 +1,86 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeMappingFunctoriality.RelativeMappingFunctoriality
+
+/-! # Detecting equivalences over a base
+
+If the underlying functor of `a : Y → Z` over `S` is an equivalence, then so is
+postcomposition `Map_S(X, Y) → Map_S(X, Z)`. Conversely, if postcomposition with
+`a : X → Y` over `S` is an equivalence on `Map_S(X, -)` and on `Map_S(Y, -)`, then `a`
+is an equivalence over `S`.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Equivalence SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} {X Y Z : CategoryOverBase S}
+
+/-- If the underlying functor of `a` is an equivalence, postcomposition with `a` is an
+equivalence. -/
+def postIsEquiv (a : FunctorOverBase Y Z) (equivalence : IsEquiv a.functor)
+    (X : CategoryOverBase S) : IsEquiv (post a X) := by
+  let inverse := inverse_over a equivalence
+  have left : (post inverse X ◦ post a X) =₁ id₁ (object X Y) := by
+    calc
+      _ =₁ post (comp_over inverse a) X := by exact postComposition a inverse X
+      _ =₁ post (id_over Y) X := by
+        exact postComparison (InverseLaws.RelativeInverse.left_law (F := a) (e := equivalence)) X
+      _ =₁ _ := by exact postIdentity X Y
+  have right : (post a X ◦ post inverse X) =₁ id₁ (object X Z) := by
+    calc
+      _ =₁ post (comp_over a inverse) X := by exact postComposition inverse a X
+      _ =₁ post (id_over Z) X := by
+        exact postComparison (InverseLaws.RelativeInverse.right_law (F := a) (e := equivalence)) X
+      _ =₁ _ := by exact postIdentity X Z
+  exact ⟨post inverse X, left ⁻¹, right ⁻¹⟩
+
+/-- Functors over `S` with identified names are identified over `S`. -/
+def nameReflect {a b : FunctorOverBase X Y} (given : name a =₁ name b) :
+    IdentificationOver (A := One) a b :=
+  comp_identification_over (decodeName b) (comp_identification_over (decodeAction given) (decodeName a).symm)
+
+/-- Postcomposition with `a` sends the name of `b` to the name of `a ∘ b`. -/
+def postName (a : FunctorOverBase Y Z) (b : FunctorOverBase X Y) :
+    (post a X ◦ name b) =₁ name (comp_over a b) :=
+  nameComparison (comp_identification_over ((decodeName b).postcompose a) (decodePost a (name b))) ∙
+    (nameDecode (post a X ◦ name b)) ⁻¹
+
+/-- If postcomposition with `a` is an equivalence, `a` can be cancelled on the left
+from identifications over `S`. -/
+def postReflect (a : FunctorOverBase Y Z) (test : IsEquiv (post a X))
+    (b c : FunctorOverBase X Y) (given : IdentificationOver (A := One) (comp_over a b) (comp_over a c)) :
+    IdentificationOver (A := One) b c :=
+  nameReflect (equiv_reflect test (name b) (name c)
+    ((postName a c) ⁻¹ ∙ (nameComparison given ∙ postName a b)))
+
+/-- If postcomposition with `a : X → Y` on `Map_S(Y, -)` is an equivalence, the preimage
+of the name of the identity decodes to a functor `Y → X` over `S`. -/
+def recoveredInverse (a : FunctorOverBase X Y) (test : IsEquiv (post a Y)) : FunctorOverBase Y X :=
+  decode (Factorization.factor (Factorization.factor_through_equiv test (name (id_over Y))))
+
+/-- The recovered functor is a section of `a`, over `S`. -/
+def sectionLaw (a : FunctorOverBase X Y) (test : IsEquiv (post a Y)) :
+    IdentificationOver (A := One) (comp_over a (recoveredInverse a test)) (id_over Y) := by
+  let lift := Factorization.factor_through_equiv test (name (id_over Y))
+  exact comp_identification_over (decodeName (id_over Y))
+    (comp_identification_over (decodeAction (Factorization.triangle lift))
+      (decodePost a (Factorization.factor lift)).symm)
+
+/-- If postcomposition with `a` is an equivalence on `Map_S(X, -)` and on `Map_S(Y, -)`,
+then `a` is an equivalence over `S`. -/
+def postDetectsEquivalence (a : FunctorOverBase X Y) (sourceTest : IsEquiv (post a X))
+    (targetTest : IsEquiv (post a Y)) : EquivalenceOver X Y := by
+  let inverse := recoveredInverse a targetTest
+  let right := sectionLaw a targetTest
+  have after : IdentificationOver (A := One)
+      (comp_over a (comp_over inverse a)) (comp_over a (id_over X)) := by
+    calc
+      IdentificationOver (A := One) _ (comp_over (comp_over a inverse) a) :=
+        (IdentificationOver.associator a inverse a).symm
+      IdentificationOver (A := One) _ (comp_over (id_over Y) a) := right.precompose a
+      IdentificationOver (A := One) _ a := IdentificationOver.leftUnit a
+      IdentificationOver (A := One) _ _ := (IdentificationOver.rightUnit a).symm
+  let left := postReflect a sourceTest (comp_over inverse a) (id_over X) after
+  exact ⟨a, ⟨inverse.functor, left.identification ⁻¹, right.identification ⁻¹⟩⟩
+
+end SCT.Over.RelativeMapping

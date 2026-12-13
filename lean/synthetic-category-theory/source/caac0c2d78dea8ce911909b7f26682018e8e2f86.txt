@@ -1,0 +1,106 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS04_SumMappings.SumParameterExtension
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS02_DependentSums.SumFunctoriality
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductPairing.ProductPairing
+
+/-! Frobenius for an arbitrary categorical absolute parameter. Both inverse
+laws follow from the same two generator identifications and the existing
+sum and parameter-extension reflection principles.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Sums.Frobenius
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Equivalence SCT.Product.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Product.ProductFunctor SCT.Product.ProductPairing
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (SCT.extend Γ A)}
+  (K : PreservesProducts W) (H : PreservesFunctorCategories K)
+  (P : Products.Data W) (S : Sums.Data W) (U : Sums.Universal W P S)
+  (B : CAT (SCT.extend Γ A)) (X : CAT Γ)
+
+def forward : MAP (S.total (B ×ₛ W.obj X)) (X ×ₛ S.total B) :=
+  pair (S.extend pr₂) (S.map pr₁)
+
+def parameter : MAP (W.obj X ×ₛ B) (W.obj (X ×ₛ S.total B)) :=
+  K.inverse X (S.total B) ◦ productMap (id₁ (W.obj X)) (S.pair B)
+
+def backward : MAP (X ×ₛ S.total B) (S.total (B ×ₛ W.obj X)) :=
+  ParameterExtension.extension K H S (S.pair (B ×ₛ W.obj X) ◦ swap)
+
+local notation "Z" => B ×ₛ W.obj X
+local notation "f" => forward S B X
+local notation "g" => backward K H S B X
+local notation "k" => parameter K S B X
+local notation "j" => productMap (id₁ (W.obj X)) (S.pair B)
+local notation "i" => K.inverse X (S.total B)
+
+def forwardGenerator : S.flatten f =₁ k ◦ swap := by
+  have swapped : j ◦ (swap : MAP Z (W.obj X ×ₛ B)) =₁
+      pair pr₂ (S.pair B ◦ pr₁) := by
+    calc
+      _ =₁ pair (id₁ (W.obj X) ◦ pr₂) (S.pair B ◦ pr₁) := by
+        exact productMap_pair (id₁ (W.obj X)) (S.pair B) pr₂ pr₁
+      _ =₁ _ := by exact pair_eq (comp_unitL _) (id₂ _)
+  calc
+    _ =₁ (i ◦ pair (W.map (S.extend (pr₂ : MAP Z (W.obj X))))
+        (W.map (S.map (pr₁ : MAP Z B)))) ◦ S.pair Z := by
+      exact (K.inversePair (S.extend pr₂) (S.map pr₁)) ⁻¹ ▷ S.pair Z
+    _ =₁ i ◦ (pair (W.map (S.extend pr₂)) (W.map (S.map pr₁)) ◦ S.pair Z) := by
+      exact comp_assoc _ _ _
+    _ =₁ i ◦ pair (S.flatten (S.extend (pr₂ : MAP Z (W.obj X))))
+        (S.flatten (S.map (pr₁ : MAP Z B))) := by
+      exact i ◁ pair_pre _ _ _
+    _ =₁ i ◦ pair pr₂ (S.pair B ◦ pr₁) := by
+      exact i ◁ pair_eq ((S.beta (pr₂ : MAP Z (W.obj X))) ⁻¹)
+        ((S.mapBeta (pr₁ : MAP Z B)) ⁻¹)
+    _ =₁ i ◦ (j ◦ swap) := by exact i ◁ swapped ⁻¹
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+private def restrictionParameter {D : CAT Γ} (h : MAP (X ×ₛ S.total B) D) :
+    ParameterExtension.restriction K S h =₁ W.map h ◦ k :=
+  comp_assoc j i (W.map h)
+
+def backwardGenerator : W.map g ◦ k =₁ S.pair Z ◦ swap := by
+  calc
+    _ =₁ ParameterExtension.restriction K S g := by
+      exact (restrictionParameter K S B X g) ⁻¹
+    _ =₁ _ := by exact ParameterExtension.beta K H S _
+
+def leftLaw : g ◦ f =₁ id₁ (S.total Z) := by
+  apply Reflection.point P S U
+  calc
+    _ =₁ W.map g ◦ S.flatten f := by exact S.flattenPost g f
+    _ =₁ W.map g ◦ (k ◦ swap) := by exact W.map g ◁ forwardGenerator K S B X
+    _ =₁ (W.map g ◦ k) ◦ swap := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (S.pair Z ◦ swap) ◦ swap := by exact backwardGenerator K H S B X ▷ swap
+    _ =₁ S.pair Z ◦ (swap ◦ swap) := by exact comp_assoc _ _ _
+    _ =₁ S.pair Z ◦ id₁ Z := by exact S.pair Z ◁ swap_swap B (W.obj X)
+    _ =₁ S.pair Z := by exact comp_unitR _
+    _ =₁ id₁ (W.obj (S.total Z)) ◦ S.pair Z := by exact (comp_unitL _) ⁻¹
+    _ =₁ S.flatten (id₁ (S.total Z)) := by exact (W.unit (S.total Z)) ⁻¹ ▷ S.pair Z
+
+def rightLaw : f ◦ g =₁ id₁ (X ×ₛ S.total B) := by
+  apply ParameterExtension.reflection K H P S U
+  calc
+    _ =₁ W.map (f ◦ g) ◦ k := by exact restrictionParameter K S B X _
+    _ =₁ (W.map f ◦ W.map g) ◦ k := by exact W.comp f g ▷ k
+    _ =₁ W.map f ◦ (W.map g ◦ k) := by exact comp_assoc _ _ _
+    _ =₁ W.map f ◦ (S.pair Z ◦ swap) := by exact W.map f ◁ backwardGenerator K H S B X
+    _ =₁ S.flatten f ◦ swap := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (k ◦ swap) ◦ swap := by exact forwardGenerator K S B X ▷ swap
+    _ =₁ k ◦ (swap ◦ swap) := by exact comp_assoc _ _ _
+    _ =₁ k ◦ id₁ (W.obj X ×ₛ B) := by exact k ◁ swap_swap (W.obj X) B
+    _ =₁ k := by exact comp_unitR _
+    _ =₁ id₁ (W.obj (X ×ₛ S.total B)) ◦ k := by exact (comp_unitL _) ⁻¹
+    _ =₁ W.map (id₁ (X ×ₛ S.total B)) ◦ k := by
+      exact (W.unit (X ×ₛ S.total B)) ⁻¹ ▷ k
+    _ =₁ _ := by exact (restrictionParameter K S B X _) ⁻¹
+
+def isEquiv : IsEquiv f where
+  inverse := g
+  left_inverse_law := (leftLaw K H P S U B X) ⁻¹
+  right_inverse_law := (rightLaw K H P S U B X) ⁻¹
+
+end SCT.Contexts.Sums.Frobenius
+end

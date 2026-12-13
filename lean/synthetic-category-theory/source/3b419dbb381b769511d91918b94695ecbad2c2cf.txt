@@ -1,0 +1,95 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS09_ActionOnFunctorCategories.FunctorCategoryAction.FunctorCategoryComparisons
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS08_CurryingRestriction.CurryingRestriction
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.EvaluationSubstitution.EvaluationTransport
+
+/-! Parameter restriction of the chosen action on functor categories, with
+the prescribed funPost composition witnesses at both endpoints.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.NaturalTransformation.PrecompositionComparison
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.FunctorCategory
+open SCT.Morphism.Family.Operations SCT.Product.Constructions
+open SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality SCT.FunctorCategory.Evaluation
+open SCT.PointEvaluation SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D : CAT Γ} (H : MAP A C)
+
+def vertexDiagram (F : MAP C D) :
+    ((F ◦ funEval) ◦ productMap (funPost (C := B) H) (id₁ B)) =₁ ((F ◦ H) ◦ funEval) :=
+  (comp_assoc funEval H F) ⁻¹ ∙
+    ((F ◁ funPost_β H) ∙ comp_assoc (productMap (funPost H) (id₁ B)) funEval F)
+
+def vertexImage (F : MAP C D) :
+    (curry_eq funEval (funUniversal B D) (vertexDiagram H F) ∙
+      (CurryingRestriction.vertex (funPost H) (F ◦ funEval)) ⁻¹) =₂
+      funPost_comp (A := B) H F := by
+  let R := productMap (funPost (C := B) H) (id₁ B)
+  let beta := Representations.restrict (funPost (C := B) F) (F ◦ funEval) (funPost_β F) (funPost H)
+  let middle := funCurry_β ((F ◦ funEval) ◦ R)
+  let finish := funPost_β (C := B) (F ◦ H)
+  let kappa := CurryingRestriction.vertex (funPost (C := B) H) (F ◦ funEval)
+  let psi := curry_eq funEval (funUniversal B D) (vertexDiagram H F)
+  have inverseImage : (middle ∙ evaluate_eq funEval (kappa ⁻¹)) =₂ beta := by
+    calc
+      _ =₂ middle ∙ (evaluate_eq funEval kappa) ⁻¹ := by
+        exact comp₂_cong (id₂ _) (evaluate_eq_inverse funEval kappa)
+      _ =₂ (beta ∙ evaluate_eq funEval kappa) ∙ (evaluate_eq funEval kappa) ⁻¹ := by
+        exact comp₂_cong ((Single.comp₂_unitL middle ∙ RepresentedSquares.image middle beta (id₂ _)) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  have assembledImage : (finish ∙ evaluate_eq funEval (psi ∙ kappa ⁻¹)) =₂
+      (vertexDiagram H F ∙ beta) := by
+    calc
+      _ =₂ finish ∙ (evaluate_eq funEval psi ∙ evaluate_eq funEval (kappa ⁻¹)) := by
+        exact comp₂_cong (id₂ _) (evaluate_eq_composition funEval _ _)
+      _ =₂ (finish ∙ evaluate_eq funEval psi) ∙ evaluate_eq funEval (kappa ⁻¹) := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (vertexDiagram H F ∙ middle) ∙ evaluate_eq funEval (kappa ⁻¹) := by
+        exact comp₂_cong (unconst_sides₂ (curry_eq_evaluation funEval (funUniversal B D) (vertexDiagram H F))) (id₂ _)
+      _ =₂ vertexDiagram H F ∙ (middle ∙ evaluate_eq funEval (kappa ⁻¹)) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ _ := by exact comp₂_cong (id₂ _) inverseImage
+  have prescribedImage : (finish ∙ evaluate_eq funEval (funPost_comp (A := B) H F)) =₂
+      (vertexDiagram H F ∙ beta) := by
+    let a := (comp_assoc (funEval (C := B) (D := A)) H F) ⁻¹
+    let b := F ◁ funPost_β (C := B) H
+    let c := comp_assoc R (funEval (C := B) (D := C)) F
+    calc
+      _ =₂ finish ∙ (finish ⁻¹ ∙ (a ∙ (b ∙ (c ∙ beta)))) := by
+        exact comp₂_cong (id₂ _) (reflect_β funEval (funUniversal B D) _ _ _)
+      _ =₂ a ∙ (b ∙ (c ∙ beta)) := by exact comp_inv_left _ _
+      _ =₂ a ∙ ((b ∙ c) ∙ beta) := by exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+  apply evaluation_reflect₂ funEval (funUniversal B D)
+  apply cancel_left finish
+  exact prescribedImage ⁻¹ ∙ assembledImage
+
+def squareWithVertices {F G : MAP C D} (alpha : MorphismFamily F G) (B : CAT Γ) :
+    FamilySquare (restrict_family (onFunctorCategory alpha B) (funPost H))
+      (onFunctorCategory (restrict_family alpha H) B)
+      (curry_eq funEval (funUniversal B D) (vertexDiagram H F) ∙
+        (CurryingRestriction.vertex (funPost H) (F ◦ funEval)) ⁻¹)
+      (curry_eq funEval (funUniversal B D) (vertexDiagram H G) ∙
+        (CurryingRestriction.vertex (funPost H) (G ◦ funEval)) ⁻¹) := by
+  let R := productMap (funPost (C := B) H) (id₁ B)
+  let restricted := restrict_family alpha (funEval (C := B) (D := C))
+  let first := FamilySquare.inverse (CurryingRestriction.square (funPost H) (decode restricted))
+  let second := FamilySquare.ofIdentification (Calculation.reverse
+    (Currying.presentedComparison ((decodedPresentation restricted).restrict R)))
+  let underlying := FamilySquare.compose
+    (FamilySquare.inverse (FamilySquare.restrictTwice alpha H (funEval (C := B) (D := A))))
+    (FamilySquare.compose (FamilySquare.parameter alpha (funPost_β (C := B) H))
+      (FamilySquare.restrictTwice alpha (funEval (C := B) (D := C)) R))
+  let last := Currying.familySquare underlying
+  exact (FamilySquare.compose last (FamilySquare.compose second first)).adjust
+    (comp₂_cong (id₂ _) (Single.comp₂_unitL _))
+    (comp₂_cong (id₂ _) (Single.comp₂_unitL _))
+
+def square {F G : MAP C D} (alpha : MorphismFamily F G) (B : CAT Γ) :
+    FamilySquare (restrict_family (onFunctorCategory alpha B) (funPost H))
+      (onFunctorCategory (restrict_family alpha H) B)
+      (funPost_comp H F) (funPost_comp H G) :=
+  (squareWithVertices H alpha B).adjust (vertexImage H F) (vertexImage H G)
+
+end SCT.NaturalTransformation.PrecompositionComparison

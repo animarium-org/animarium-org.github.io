@@ -1,0 +1,118 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappingPullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedCones
+import SCT.Tactics.IdentificationNormalization
+
+/-! # Diagonal cones and mapping animae
+
+A cone `c` over `f, g` reads a cone over `c.right, c.right` as a cone over
+`f, f`, whose matching passes through `g`. This reading commutes with applying
+`Map(I, -)` and uncurrying: reading the mapped cone and uncurrying gives the
+reading of the uncurried cone.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.MappingAnima.Pullbacks.Diagonal
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Triangle SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {A B Z R P I : CAT Γ} {f : MAP A Z} {g : MAP B Z}
+  (c : Cone f g R)
+
+/-- The reading of a cone over `c.right, c.right` as a cone over `f, f`. -/
+def read (s : Cone c.right c.right P) : Cone f f P :=
+  Projected.read c.right c.right f f c.left c.left g (c.match ⁻¹) (c.match ⁻¹) s
+
+/-- The reading frame along `h` is the inverse restricted matching of `c`. -/
+private def leg {Q : CAT Γ} (h : MAP Q R) :
+    Projected.leftNormal c.right f c.left g (c.match ⁻¹) h =₂ (cone_restrict h c).match ⁻¹ := by
+  dsimp only [Projected.leftNormal, restrict_triangle, cone_restrict]
+  normalize_ident_whiskering
+
+/-- The matching of the reading. -/
+def readMatching (s : Cone c.right c.right P) :
+    (read c s).match =₂ ((cone_restrict s.right c).match ⁻¹ ∙
+      ((g ◁ s.match) ∙ (cone_restrict s.left c).match)) := by
+  exact comp₂_cong (leg c s.right) (comp₂_cong (id₂ _)
+    (inverse_inverse _ ∙ (inv₂ ◁ leg c s.left)))
+
+/-- The legs of the evaluated mapped cone. -/
+private def evalLeft (h : MAP P (Map I R)) :
+    (Pullbacks.evaluation c h).left =₂ mapPost_uncurry c.left h := by
+  exact id₂ _
+
+private def evalRight (h : MAP P (Map I R)) :
+    (Pullbacks.evaluation c h).right =₂ mapPost_uncurry c.right h := by
+  exact id₂ _
+
+local notation "mc" => mappedCone I c
+local notation "F[" h "]" => mapPost_uncurry f (mapPost c.left ◦ h)
+local notation "G[" h "]" => mapPost_uncurry g (mapPost c.right ◦ h)
+local notation "L[" h "]" => mapPost_uncurry c.left h
+local notation "R[" h "]" => mapPost_uncurry c.right h
+local notation "K[" h "]" => (cone_restrict (MappingAnima.uncurry h) c).match
+local notation "M[" h "]" => (cone_restrict h mc).match
+local notation "act" => evaluate_eq mapEval
+
+/-- A cancellation of four frames. -/
+private def cancelFrames {U V : CAT Γ} {v₀ v₁ v₂ v₃ v₄ : MAP U V}
+    (m : v₁ =₁ v₂) (a : v₂ =₁ v₃) (b : v₃ =₁ v₄) (d : v₀ =₁ v₁) :
+    m =₂ a ⁻¹ ∙ (b ⁻¹ ∙ ((b ∙ (a ∙ (m ∙ d))) ∙ d ⁻¹)) := by
+  normalize_ident
+
+/-- The evaluated matching of a restricted mapped cone. -/
+private def legImage (h : MAP P (Map I R)) :
+    act M[h] =₂ G[h] ⁻¹ ∙ ((g ◁ R[h]) ⁻¹ ∙ (K[h] ∙ ((f ◁ L[h]) ∙ F[h]))) := by
+  let old := Pullbacks.evaluation c h
+  have law : K[h] ∙ (f ◁ L[h]) =₂
+      (g ◁ R[h]) ∙ (G[h] ∙ (act M[h] ∙ F[h] ⁻¹)) :=
+    comp₂_cong (postWhisker g ◁ evalRight c h) (id₂ _) ∙
+      (old.compatible ∙ comp₂_cong (id₂ _) (postWhisker f ◁ (evalLeft c h) ⁻¹))
+  calc
+    _ =₂ G[h] ⁻¹ ∙ ((g ◁ R[h]) ⁻¹ ∙ (((g ◁ R[h]) ∙ (G[h] ∙ (act M[h] ∙ F[h] ⁻¹))) ∙ F[h])) := by
+      have cancel := cancelFrames (act M[h]) G[h] (g ◁ R[h]) (F[h] ⁻¹)
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (inverse_inverse _))) ∙ cancel
+    _ =₂ G[h] ⁻¹ ∙ ((g ◁ R[h]) ⁻¹ ∙ ((K[h] ∙ (f ◁ L[h])) ∙ F[h])) :=
+      comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (law ⁻¹) (id₂ _)))
+    _ =₂ _ := by normalize_ident_whiskering
+
+variable (s : Cone (mapPost (C := I) c.right) (mapPost (C := I) c.right) P)
+local notation "a" => s.left
+local notation "b" => s.right
+local notation "source" => CurriedCones.uncurry (read mc s)
+local notation "target" => read c (CurriedCones.uncurry s)
+
+/-- Uncurrying the reading of a mapped cone gives the reading of the uncurried
+cone. -/
+def decode : source ≅ᶜ target where
+  left := L[a]
+  right := L[b]
+  compatible := by
+    let m := evaluate_eq mapEval s.match
+    let mid := evaluate_eq mapEval (mapPost g ◁ s.match)
+    have middle : mid =₂ G[b] ⁻¹ ∙ ((g ◁ m) ∙ G[a]) := by
+      calc
+        _ =₂ G[b] ⁻¹ ∙ (G[b] ∙ mid) := (inv_comp_left _ _) ⁻¹
+        _ =₂ _ := comp₂_cong (id₂ _) (CurriedCones.postInputs g s.match)
+    have raw : act (read mc s).match =₂
+        ((act M[b]) ⁻¹ ∙ (mid ∙ act M[a])) :=
+      comp₂_cong (evaluate_eq_inverse mapEval _) (evaluate_eq_composition mapEval _ _) ∙
+        (evaluate_eq_composition mapEval _ _ ∙ evaluate_eq_cong mapEval (readMatching mc s))
+    let l := G[a] ⁻¹ ∙ ((g ◁ R[a]) ⁻¹ ∙ (K[a] ∙ ((f ◁ L[a]) ∙ F[a])))
+    let r := G[b] ⁻¹ ∙ ((g ◁ R[b]) ⁻¹ ∙ (K[b] ∙ ((f ◁ L[b]) ∙ F[b])))
+    have exp : act (read mc s).match =₂ r ⁻¹ ∙ ((G[b] ⁻¹ ∙ ((g ◁ m) ∙ G[a])) ∙ l) :=
+      comp₂_cong (show (act M[b]) ⁻¹ =₂ r ⁻¹ from inv₂ ◁ legImage c b)
+        (comp₂_cong middle (legImage c a)) ∙ raw
+    calc
+      _ =₂ (K[b] ⁻¹ ∙ ((g ◁ (R[b] ∙ (m ∙ R[a] ⁻¹))) ∙ K[a])) ∙ (f ◁ L[a]) :=
+        comp₂_cong (readMatching c _) (id₂ _)
+      _ =₂ (f ◁ L[b]) ∙ (F[b] ∙ ((r ⁻¹ ∙ ((G[b] ⁻¹ ∙ ((g ◁ m) ∙ G[a])) ∙ l)) ∙ F[a] ⁻¹)) := by
+        dsimp only [r, l]
+        normalize_ident_whiskering
+      _ =₂ _ := comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (exp ⁻¹) (id₂ _)))
+
+end SCT.MappingAnima.Pullbacks.Diagonal

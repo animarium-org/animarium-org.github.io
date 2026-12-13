@@ -1,0 +1,140 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.BaseChangeFamilyPresentations
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS05_Successive.Successive
+
+/-! Successive substitutions on actual scalar identifications. The comparison
+of the two path categories is obtained by applying the object comparison to
+the old path category and the specified path-preservation equivalences.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.Successive
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Equivalence
+open SCT.Contexts.Recovery
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B D : AN Γ} {WA : Core Γ (extend Γ A)} {WB : Core Γ (extend Γ B)}
+  {WD : Core Γ (extend Γ D)} {TA : Totals WA} {TB : Totals WB} {TD : Totals WD}
+  {g : MAP B.category A.category} {h : MAP D.category B.category}
+  {G : Core (extend Γ A) (extend Γ B)} {H : Core (extend Γ B) (extend Γ D)}
+  {J : Core (extend Γ A) (extend Γ D)}
+  (s : Action TA TB g G) (t : Action TB TD h H) (r : Action TA TD (g ◦ h) J)
+  (R : (C : CAT (extend Γ D)) → IsEquiv (localRecovery TD.sums TD.base C))
+  (O : FamilyOperations.Finite WD)
+
+def term {C : CAT (extend Γ A)} (x : MAP One C) :
+    (composite s t r R C).functor ◦ (H.map (G.map x) ◦ (H.map G.back ◦ H.back)) =₁ J.map x ◦ J.back := by
+  let k := H.map G.back ◦ H.back
+  have unit : (composite s t r R One).functor ◦ k =₁ J.back :=
+    equiv_reflect J.terminal.isEquiv _ _ (terminal_identification _ _)
+  calc
+    _ =₁ ((composite s t r R C).functor ◦ H.map (G.map x)) ◦ k := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (J.map x ◦ (composite s t r R One).functor) ◦ k := by exact naturality s t r R O x ▷ k
+    _ =₁ J.map x ◦ ((composite s t r R One).functor ◦ k) := by exact comp_assoc _ _ _
+    _ =₁ _ := by exact J.map x ◁ unit
+
+variable {C E : CAT (extend Γ A)} {u v : MAP C E}
+def doublePaths (G : Core (extend Γ A) (extend Γ B)) (H : Core (extend Γ B) (extend Γ D)) (u v : MAP C E) :
+    Equiv (H.obj (G.obj (u ＝ v))) (H.map (G.map u) ＝ H.map (G.map v)) :=
+  ⟨_, equiv_compose _ _ (Substitution.mapEquivalence H (G.paths u v).isEquiv) (H.paths (G.map u) (G.map v)).isEquiv⟩
+
+def paths (u v : MAP C E) : Equiv (H.map (G.map u) ＝ H.map (G.map v)) (J.map u ＝ J.map v) :=
+  let P := doublePaths G H u v
+  let Q := composite s t r R (u ＝ v)
+  ⟨_, equiv_compose _ _ (equiv_compose _ _ (equiv_inverse P.isEquiv) Q.isEquiv) (J.paths u v).isEquiv⟩
+
+def doublePoint (G : Core (extend Γ A) (extend Γ B)) (H : Core (extend Γ B) (extend Γ D)) (alpha : u =₁ v) :
+    H.point (G.point alpha) =₂ (doublePaths G H u v).functor ◦
+      (H.map (G.map alpha) ◦ (H.map G.back ◦ H.back)) := by
+  let l := (H.paths (G.map u) (G.map v)).functor
+  let k := H.map (G.paths u v).functor
+  let m := H.map (G.map alpha)
+  let b := H.map G.back
+  calc
+    _ =₂ l ◦ (H.map (G.point alpha) ◦ H.back) := by exact comp_assoc _ _ _
+    _ =₂ l ◦ ((H.map (G.family alpha) ◦ b) ◦ H.back) := by exact l ◁ (H.comp _ _ ▷ H.back)
+    _ =₂ l ◦ (H.map (G.family alpha) ◦ (b ◦ H.back)) := by exact l ◁ comp_assoc _ _ _
+    _ =₂ l ◦ ((k ◦ m) ◦ (b ◦ H.back)) := by exact l ◁ (H.comp _ _ ▷ (b ◦ H.back))
+    _ =₂ l ◦ (k ◦ (m ◦ (b ◦ H.back))) := by exact l ◁ comp_assoc _ _ _
+    _ =₂ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+def identification (alpha : u =₁ v) : (paths s t r R u v).functor ◦ H.point (G.point alpha) =₂ J.point alpha := by
+  let P := doublePaths G H u v
+  let q := (composite s t r R (u ＝ v)).functor
+  let j := (J.paths u v).functor
+  let a := H.map (G.map alpha) ◦ (H.map G.back ◦ H.back)
+  have cancel : P.isEquiv.inverse ◦ H.point (G.point alpha) =₁ a := by
+    calc
+      _ =₁ P.isEquiv.inverse ◦ (P.functor ◦ a) := by exact P.isEquiv.inverse ◁ doublePoint G H alpha
+      _ =₁ (P.isEquiv.inverse ◦ P.functor) ◦ a := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ id₁ _ ◦ a := by exact P.isEquiv.left_inverse_law ⁻¹ ▷ a
+      _ =₁ _ := by exact comp_unitL _
+  calc
+    _ =₂ j ◦ ((q ◦ P.isEquiv.inverse) ◦ H.point (G.point alpha)) := by exact comp_assoc _ _ _
+    _ =₂ j ◦ (q ◦ (P.isEquiv.inverse ◦ H.point (G.point alpha))) := by exact j ◁ comp_assoc _ _ _
+    _ =₂ j ◦ (q ◦ a) := by exact j ◁ (q ◁ cancel)
+    _ =₂ j ◦ (J.map alpha ◦ J.back) := by exact j ◁ term s t r R O alpha
+    _ =₂ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+
+open SCT.Over SCT.Over.Identifications.OverBase
+/-- The same pasted and direct presentations commute with a whole
+parameterized family, retaining the relative matching in the base. -/
+def family {P : CAT Γ} (F : FunctorOverBase (RelativeMapping.familySource P (TA.object C)) (TA.object E)) :
+    IdentificationOver (A := One)
+      (comp_over (total s t r E).functor_over_base (BaseChange.familyMap (pasted s t C) (pasted s t E) F))
+      (comp_over (BaseChange.familyMap (r.presentation C) (r.presentation E) F)
+        (RelativeMapping.sourceMap P (total s t r C).functor_over_base)) :=
+  BaseChange.familyComparisonNaturality _ _ _ _ F
+
+
+open SCT.Equivalence.Whiskering SCT.Over.Factorization SCT.Ident.EndpointTransport
+/-- Transport an identification along the two chosen functor squares by
+cancelling prewhiskering by the source object equivalence. -/
+def framedPath (alpha : u =₁ v) : J.map u =₁ J.map v := by
+  let x := composite s t r R C
+  let y := composite s t r R E
+  let q := changeEndpoints (naturality s t r R O u) (naturality s t r R O v) (y.functor ◁ H.point (G.point alpha))
+  exact factor (factor_through_preWhisker x.functor x.isEquiv q)
+
+def framedSquare (alpha : u =₁ v) :
+    (framedPath s t r R O alpha ▷ (composite s t r R C).functor) ∙ naturality s t r R O u =₂
+      naturality s t r R O v ∙ ((composite s t r R E).functor ◁ H.point (G.point alpha)) := by
+  let x := composite s t r R C
+  let y := composite s t r R E
+  let q := changeEndpoints (naturality s t r R O u) (naturality s t r R O v) (y.functor ◁ H.point (G.point alpha))
+  exact (changeEndpoints_to_square _ _ _ _
+    ((triangle (factor_through_preWhisker x.functor x.isEquiv q)) ⁻¹)) ⁻¹
+
+section Identity
+variable {I : Core (extend Γ A) (extend Γ A)} (i : Action TA TA (id₁ A.category) I)
+  (RA : (X : CAT (extend Γ A)) → IsEquiv (localRecovery TA.sums TA.base X))
+  (OA : FamilyOperations.Finite WA)
+
+def identityTerm {X : CAT (extend Γ A)} (x : MAP One X) :
+    (identity i RA X).functor ◦ (I.map x ◦ I.back) =₁ x := by
+  calc
+    _ =₁ ((identity i RA X).functor ◦ I.map x) ◦ I.back := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (x ◦ (identity i RA One).functor) ◦ I.back := by exact identityNaturality i RA OA x ▷ I.back
+    _ =₁ x ◦ ((identity i RA One).functor ◦ I.back) := by exact comp_assoc _ _ _
+    _ =₁ x ◦ id₁ One := by exact x ◁ terminal_identification _ _
+    _ =₁ _ := by exact comp_unitR _
+
+def identityPaths (u v : MAP C E) : Equiv (I.map u ＝ I.map v) (u ＝ v) :=
+  ⟨_, equiv_compose _ _ (equiv_inverse (I.paths u v).isEquiv) (identity i RA (u ＝ v)).isEquiv⟩
+
+def identityIdentification (alpha : u =₁ v) :
+    (identityPaths i RA u v).functor ◦ I.point alpha =₂ alpha := by
+  let p := I.paths u v
+  let q := (identity i RA (u ＝ v)).functor
+  let a := I.map alpha ◦ I.back
+  have cancel : p.isEquiv.inverse ◦ I.point alpha =₁ a := by
+    calc
+      _ =₁ p.isEquiv.inverse ◦ (p.functor ◦ a) := by exact p.isEquiv.inverse ◁ comp_assoc _ _ _
+      _ =₁ (p.isEquiv.inverse ◦ p.functor) ◦ a := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ id₁ _ ◦ a := by exact p.isEquiv.left_inverse_law ⁻¹ ▷ a
+      _ =₁ _ := by exact comp_unitL _
+  exact identityTerm i RA OA alpha ∙ ((q ◁ cancel) ∙ comp_assoc _ _ _)
+end Identity
+
+end SCT.Contexts.Substitution.Successive
+end

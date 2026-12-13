@@ -1,0 +1,91 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS02_Preservation.ConeTransport
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedCones
+
+/-! The square-comparison step in prop:Substitution_And_Total_Categories.
+Contextual data are explicit scalar instances of
+con:Reindexing_Categories_In_Context. No Sigma, recovery, pullback-preservation,
+or total-category equivalence is postulated or claimed here.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.GenericFiber
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B : AN Γ}
+variable (WA : Core Γ (extend Γ A)) (WB : Core Γ (extend Γ B))
+  (G : Core (extend Γ A) (extend Γ B))
+variable {X : CAT Γ} (p : MAP X A.category) (g : MAP B.category A.category)
+
+structure Data where
+  C : CAT (extend Γ A)
+  eta : MAP C (WA.obj X)
+  pointA : MAP One (WA.obj A.category)
+  pointB : MAP One (WB.obj B.category)
+  matching : WA.map p ◦ eta =₁ pointA ◦ terminate C
+  lambdaX : Equiv (G.obj (WA.obj X)) (WB.obj X)
+  lambdaA : Equiv (G.obj (WA.obj A.category)) (WB.obj A.category)
+  naturalityP : lambdaA.functor ◦ G.map (WA.map p) =₁ WB.map p ◦ lambdaX.functor
+  genericPoint : lambdaA.functor ◦ (G.map pointA ◦ G.back) =₁ WB.map g ◦ pointB
+
+variable {WA WB G p g} (d : Data WA WB G p g)
+
+def source : Cone (WA.map p) d.pointA d.C := ⟨d.eta, terminate d.C, d.matching⟩
+
+/-- Restore the terminal-domain comparison with its actual left inverse law.
+The generic-point clause is not silently read as a square on G(One). -/
+def genericSquare : d.lambdaA.functor ◦ G.map d.pointA =₁
+    (WB.map g ◦ d.pointB) ◦ G.terminal.functor := by
+  let e := G.terminal.functor
+  let b := G.back
+  let u := d.lambdaA.functor ◦ G.map d.pointA
+  calc
+    u =₁ u ◦ id₁ (G.obj One) := by exact (comp_unitR u) ⁻¹
+    _ =₁ u ◦ (b ◦ e) := by exact u ◁ G.terminal.isEquiv.left_inverse_law
+    _ =₁ (u ◦ b) ◦ e := by exact (comp_assoc e b u) ⁻¹
+    _ =₁ (d.lambdaA.functor ◦ (G.map d.pointA ◦ b)) ◦ e := by
+      exact comp_assoc b (G.map d.pointA) d.lambdaA.functor ▷ e
+    _ =₁ _ := by exact d.genericPoint ▷ e
+
+def read {T : CAT (extend Γ B)}
+    (s : Cone (G.map (WA.map p)) (G.map d.pointA) T) :
+    Cone (WB.map p) (WB.map g ◦ d.pointB) T :=
+  SCT.Cone.Projected.read _ _ _ _ d.lambdaX.functor G.terminal.functor d.lambdaA.functor
+    d.naturalityP (genericSquare d) s
+
+def transported := read d (Internal.ConeTransport.cone G (source d))
+
+/-- Keep the specified generic-fiber terminal leg, with its full matching
+obtained by the shared cone leg-change constructor. -/
+def square : Cone (WB.map p) (WB.map g ◦ d.pointB) (G.obj d.C) :=
+  cone_change_legs (transported d) (d.lambdaX.functor ◦ G.map d.eta)
+    (terminate (G.obj d.C)) (id₂ _) (terminal_identification _ _)
+
+def squareImage : transported d ≅ᶜ square d :=
+  cone_change_legs_β (transported d) _ _ (id₂ _) (terminal_identification _ _)
+
+def chosenFactor := pullback_factor (square d)
+def chosenFactorBeta :
+    cone_restrict (chosenFactor d) (pullback_cone (WB.map p) (WB.map g ◦ d.pointB)) ≅ᶜ square d :=
+  pullback_factor_β (square d)
+
+/-- Transport of the original chosen factor beta through the actual
+substitution cospan square. This includes the new base triangle and matching. -/
+def sourceFactorImage (F : FamilyOperations.Finite G) :
+    cone_restrict (G.map (pullback_factor (source d)))
+      (read d (Internal.ConeTransport.cone G (pullback_cone (WA.map p) d.pointA))) ≅ᶜ square d := by
+  calc
+    _ ≅ᶜ read d (cone_restrict (G.map (pullback_factor (source d)))
+        (Internal.ConeTransport.cone G (pullback_cone (WA.map p) d.pointA))) := by
+      exact cone_inverse (SCT.Cone.Projected.restrict _ _ _ _ _ _ _ d.naturalityP
+        (genericSquare d) _ _)
+    _ ≅ᶜ transported d := by
+      exact SCT.Cone.Projected.compare _ _ _ _ _ _ _ d.naturalityP (genericSquare d)
+        (Internal.ConeTransport.factorBeta F.scalarInstances (source d))
+    _ ≅ᶜ square d := by exact squareImage d
+
+end SCT.Contexts.GenericFiber
+end

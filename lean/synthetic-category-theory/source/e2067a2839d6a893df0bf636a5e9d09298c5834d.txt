@@ -1,0 +1,82 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalIncomingHom
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.EndpointReindexingCartesian
+
+/-! The section determined by an ordinary morphism family, and the
+images of that exact section under the native Hom action and reindexing.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.IntervalTest.HomSections
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Fibration.Pointwise
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Morphism.Family.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {P Q A B : CAT Γ} {x y : MAP P A}
+
+def shaped (a : MorphismFamily x y) :=
+  retarget_family a ((comp_unitR x) ⁻¹) ((comp_unitR y) ⁻¹)
+def point (a : MorphismFamily x y) := extension (id₁ _) (shaped a)
+def image (a : MorphismFamily x y) : cone_restrict (point a) (universal (f := x) (g := y)) ≅ᶜ
+    boundary_cone (id₁ _) (shaped a) := extension_image _ _
+
+variable (F : MAP A B) {x' y' : MAP P B}
+private def frame (x : MAP P A) (x' : MAP P B) (a : (F ◦ x) =₁ x') :
+    (((comp_unitR x') ⁻¹) ∙ (a ∙ ((F ◁ (comp_unitR x) ⁻¹) ⁻¹))) =₂ restrict_triangle F x a (id₁ P) := by
+  apply cancel_left (comp_unitR x')
+  calc
+    _ =₂ a ∙ (F ◁ (comp_unitR x ∙ (x ◁ id₂ (id₁ P)))) := by normalize_ident_whiskering
+    _ =₂ comp_unitR x' ∙ ((x' ◁ id₂ (id₁ P)) ∙ restrict_triangle F x a (id₁ P)) := by
+      exact restrict_triangle_right_unit F x x' a (id₁ P) (id₂ _)
+    _ =₂ _ := by normalize_ident_whiskering
+
+def action (a : MorphismFamily x y) (b : MorphismFamily x' y') (s : (F ◦ x) =₁ x') (t : (F ◦ y) =₁ y')
+    (cmp : FamilySquare (Postcomposition.map F a) b s t) :
+    (Functoriality.map F x y x' y' s t ◦ point a) =₁ point b := by
+  let enter := ((FamilySquare.retarget a ((comp_unitR x) ⁻¹) ((comp_unitR y) ⁻¹)).postcompose F).inverse
+  let leave := FamilySquare.retarget b ((comp_unitR x') ⁻¹) ((comp_unitR y') ⁻¹)
+  let sq := (FamilySquare.compose leave (FamilySquare.compose cmp enter)).adjust (frame F x x' s) (frame F y y' t)
+  let read := retarget_family_comparison (restrict_triangle F x s (id₁ P)) (restrict_triangle F y t (id₁ P))
+    (Postcomposition.comparison F (boundaryImage (id₁ P) (shaped a)))
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ Functoriality.onCone F x y x' y' s t (boundary_cone (id₁ P) (shaped a)) := by
+      exact Functoriality.computation F x y x' y' s t _
+    _ ≅ᶜ boundary_cone (id₁ P) (shaped b) := by
+      exact boundaryComparison _ (Family.Calculation.followedBy read sq.comparison)
+    _ ≅ᶜ _ := by exact cone_inverse (image b)
+
+section Reindex
+variable {X Y : MAP P A} (r : MAP Q P) (b : MorphismFamily (X ◦ r) (Y ◦ r))
+local notation "R" => EndpointReindexing.map X Y r
+private def parameterFrame (X : MAP P A) :
+    ((X ◁ comp_unitR r) ∙ comp_assoc (id₁ Q) r X) =₂ comp_unitR (X ◦ r) := by
+  exact (SCT.Ident.FunctorCoherence.right_unitor_comp r X) ⁻¹
+
+def reindexImage : cone_restrict (R ◦ point b) (universal (f := X) (g := Y)) ≅ᶜ boundary_cone r b := by
+  let e := FamilySquare.retarget (shaped b) (comp_assoc (id₁ Q) r X) (comp_assoc (id₁ Q) r Y)
+  let initial := FamilySquare.retarget b ((comp_unitR (X ◦ r)) ⁻¹) ((comp_unitR (Y ◦ r)) ⁻¹)
+  let sq := (FamilySquare.compose e initial).inverse
+  calc
+    _ ≅ᶜ ReindexingConeImage.onCone X Y r (cone_restrict (point b) (universal (f := X ◦ r) (g := Y ◦ r))) := by
+      exact ReindexingPrecomposition.imageAt X Y r _
+    _ ≅ᶜ ReindexingConeImage.onCone X Y r (boundary_cone (id₁ Q) (shaped b)) := by
+      exact ReindexingConeImage.compare X Y r (image b)
+    _ ≅ᶜ boundary_cone (r ◦ id₁ Q) (retarget_family (shaped b) (comp_assoc (id₁ Q) r X) (comp_assoc (id₁ Q) r Y)) := by
+      exact ReindexingConeImage.boundaryImage X Y r _ _
+    _ ≅ᶜ _ := by
+      apply boundarySquare (comp_unitR r)
+      apply sq.adjust
+      · calc
+          _ =₂ comp_unitR (X ◦ r) ∙ (comp_assoc (id₁ Q) r X) ⁻¹ := by normalize_ident_whiskering
+          _ =₂ _ := by exact (comp_inv_right _ _) ∙ comp₂_cong ((parameterFrame r X) ⁻¹) (id₂ _)
+      · calc
+          _ =₂ comp_unitR (Y ◦ r) ∙ (comp_assoc (id₁ Q) r Y) ⁻¹ := by normalize_ident_whiskering
+          _ =₂ _ := by exact (comp_inv_right _ _) ∙ comp₂_cong ((parameterFrame r Y) ⁻¹) (id₂ _)
+
+def reindexPoint : (R ◦ point b) =₁ extension r b :=
+  pullback_reflect _ _ (cone_compose (cone_inverse (extension_image r b)) (reindexImage r b))
+end Reindex
+end SCT.Fibration.IntervalTest.HomSections
+end

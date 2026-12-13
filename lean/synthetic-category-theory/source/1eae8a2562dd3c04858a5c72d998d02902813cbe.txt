@@ -1,0 +1,100 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS04_DirectedCriteria.DirectedMorphismPredicates
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.ChosenLiftHomInputChange
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS06_IdentitySquares.HomIdentityComposition
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS06_DetectingIsomorphisms.EndpointCompositionEquivalences
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS06_DetectingIsomorphisms.HomInverseDetection
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS03_HomOfPullbacks.EndpointPullbackLeftMap
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS03_HomOfPullbacks.EndpointPullbackVertices.EndpointPullbackRightVertex
+
+/-! Map-level equivalence calculus for the directed morphism criteria.
+Endpoint changes transport universality of the whole Hom cone. No comparison
+with the matching of the historical native morphism square is used.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomAndSlices.EndpointFiber.Functoriality
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P A B C : CAT Γ}
+
+/-- The second functor's Hom equivalence and the composite's determine the first. -/
+def cancelPost (F : MAP A B) (G : MAP B C) (x y : MAP P A)
+    (second : IsEquiv (map G (F ◦ x) (F ◦ y) (G ◦ (F ◦ x)) (G ◦ (F ◦ y)) (id₂ _) (id₂ _)))
+    (composite : IsEquiv (map (G ◦ F) x y ((G ◦ F) ◦ x) ((G ◦ F) ◦ y) (id₂ _) (id₂ _))) :
+    IsEquiv (map F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _)) :=
+  equiv_cancel_left _ _
+    (retargetIsEquiv G (F ◦ x) (F ◦ y) _ _ ((comp_assoc x F G) ⁻¹) ((comp_assoc y F G) ⁻¹) second)
+    (equiv_transport ((Composite.mapComparison F G x y) ⁻¹) composite)
+
+/-- Composition of native Hom actions, including the output associators. -/
+def composeIsEquiv (F : MAP A B) (G : MAP B C) (x y : MAP P A)
+    (first : IsEquiv (map F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _)))
+    (second : IsEquiv (map G (F ◦ x) (F ◦ y) (G ◦ (F ◦ x)) (G ◦ (F ◦ y)) (id₂ _) (id₂ _))) :
+    IsEquiv (map (G ◦ F) x y ((G ◦ F) ◦ x) ((G ◦ F) ◦ y) (id₂ _) (id₂ _)) :=
+  equiv_transport (Composite.mapComparison F G x y)
+    (equiv_compose _ _ first
+      (retargetIsEquiv G (F ◦ x) (F ◦ y) _ _ ((comp_assoc x F G) ⁻¹) ((comp_assoc y F G) ⁻¹) second))
+end SCT.Morphism.HomAndSlices.EndpointFiber.Functoriality
+
+namespace SCT.Fibration.DirectedCriteriaHom
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.HomAndSlices
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.Isomorphism SCT.Triangle SCT.Square.Gluing
+open SCT.FunctorCategory SCT.DirectedPullback SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C P : CAT Γ}
+  (segal : IsEquiv (short_edges C)) (segalAr : IsEquiv (short_edges (Ar C)))
+  (squares : SquareCondition C) (segalArAr : IsEquiv (short_edges (Ar (Ar C))))
+  (squaresAr : SquareCondition (Ar C))
+  (segalPoint : IsEquiv (short_edges (Fun One C)))
+  (segalArPoint : IsEquiv (short_edges (Ar (Fun One C))))
+  (squaresPoint : SquareCondition (Fun One C))
+  {x y : MAP P C} (alpha : MorphismFamily x y) (z : MAP P C)
+
+/-- Evaluation at the source of a square into an identity is precomposition. -/
+def sourceOfInverse (inverse : InverseData alpha) :
+    IsEquiv (Functoriality.map ev₀ alpha.arrow (identityArrow ◦ z)
+      (ev₀ ◦ alpha.arrow) (ev₀ ◦ (identityArrow ◦ z)) (id₂ _) (id₂ _)) := by
+  have last := SCT.Adjunction.Evaluation.NativeHom.Target.isEquiv alpha z
+    segalAr segalPoint segal segalArAr squaresAr segalArPoint squaresPoint squares
+  have first := equiv_transport (HomIdentityComposition.Target.mapComparison z alpha segal)
+    (equiv_compose _ _ last (Composition.Precompose.isEquiv segal segalAr squares x y z inverse))
+  exact Functoriality.unframeIsEquiv ev₀ alpha.arrow (identityArrow ◦ z) x z
+    alpha.source_frame (ConstantFamily.native z).source_frame first
+
+/-- Dual evaluation at the target of a square out of an identity. -/
+def targetOfInverse (inverse : InverseData alpha) :
+    IsEquiv (Functoriality.map ev₁ (identityArrow ◦ z) alpha.arrow
+      (ev₁ ◦ (identityArrow ◦ z)) (ev₁ ◦ alpha.arrow) (id₂ _) (id₂ _)) := by
+  have first := SCT.Adjunction.Evaluation.NativeHom.Source.isEquiv alpha z
+    segalAr segalPoint segal segalArAr squaresAr segalArPoint squaresPoint squares
+  have last := equiv_transport (HomIdentityComposition.Source.mapComparison z alpha segal)
+    (equiv_compose _ _ first (Composition.Postcompose.isEquiv segal segalAr squares x y z inverse))
+  exact Functoriality.unframeIsEquiv ev₁ (identityArrow ◦ z) alpha.arrow z y
+    (ConstantFamily.native z).target_frame alpha.target_frame last
+
+/-- Recover precomposition from the native source-evaluation action. -/
+def precomposeIsEquiv
+    (given : IsEquiv (Functoriality.map ev₀ alpha.arrow (identityArrow ◦ z)
+      (ev₀ ◦ alpha.arrow) (ev₀ ◦ (identityArrow ◦ z)) (id₂ _) (id₂ _))) :
+    IsEquiv (Composition.Precompose.map segal x y z alpha) :=
+  equiv_cancel_right _ _
+    (SCT.Adjunction.Evaluation.NativeHom.Target.isEquiv alpha z
+      segalAr segalPoint segal segalArAr squaresAr segalArPoint squaresPoint squares)
+    (equiv_transport ((HomIdentityComposition.Target.mapComparison z alpha segal) ⁻¹)
+      (Functoriality.retargetIsEquiv ev₀ alpha.arrow (identityArrow ◦ z) x z
+        alpha.source_frame (ConstantFamily.native z).source_frame given))
+
+/-- Recover postcomposition from the native target-evaluation action. -/
+def postcomposeIsEquiv
+    (given : IsEquiv (Functoriality.map ev₁ (identityArrow ◦ z) alpha.arrow
+      (ev₁ ◦ (identityArrow ◦ z)) (ev₁ ◦ alpha.arrow) (id₂ _) (id₂ _))) :
+    IsEquiv (Composition.Postcompose.map segal z x y alpha) :=
+  equiv_cancel_right _ _
+    (SCT.Adjunction.Evaluation.NativeHom.Source.isEquiv alpha z
+      segalAr segalPoint segal segalArAr squaresAr segalArPoint squaresPoint squares)
+    (equiv_transport ((HomIdentityComposition.Source.mapComparison z alpha segal) ⁻¹)
+      (Functoriality.retargetIsEquiv ev₁ (identityArrow ◦ z) alpha.arrow z y
+        (ConstantFamily.native z).target_frame alpha.target_frame given))
+end SCT.Fibration.DirectedCriteriaHom

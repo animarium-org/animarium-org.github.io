@@ -1,0 +1,152 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativePullbackTarget.RelativeMappingFiber
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS01_DependentProducts.ProductFunctoriality
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS04_RelativeSums.RelativeSumRepresentationEndpoints
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS04_RelativeSums.RelativeSumRepresentationUniversal
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS03_RecoveryNaturality.RecoveryRestriction
+
+/-! The total-category hom correspondence uses the authoritative represented
+sum comparison and the actual recovery cone. Scalar identification with the
+specified total functor is a separate full endpoint calculation below.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Recovery.MappingCorrespondence
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Over
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Equivalence SCT.Over.Identifications.OverBase
+open SCT.Cone SCT.Cone.Identifications SCT.MappingAnima SCT.Ident.Inverses SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (PU : Products.Universal W P)
+  (S : Sums.Data W) (U : Sums.Universal W P S)
+  (K : FamilyOperations.Finite W) (H : PreservesFunctorCategories K.products)
+  (PA : Products.PreservesAnimae P)
+  (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+  (B C : CAT (extend Γ A)) (RC : IsPullback (recoveryCone S e C))
+local notation "a" => generic S e
+local notation "LB" => TerminalCone.base a B
+local notation "LY" => CategoryOverBase.category_over (W.obj (S.total C)) (W.map (projection S e C))
+local notation "E" => Sums.RelativeRepresentation.comparison K.products P S
+  (projection S e B) (a ◦ terminate B) (FunctorOverBase.cell (RelativeRestriction.pair S e B)) (projection S e C)
+local notation "iE" => Sums.RelativeRepresentation.inverse K.products H P PU PA S U
+  (projection S e B) (a ◦ terminate B) (FunctorOverBase.cell (RelativeRestriction.pair S e B)) (projection S e C)
+local notation "eqE" => Sums.RelativeRepresentation.isEquiv K.products H K P PU PA S U
+  (projection S e B) (a ◦ terminate B) (FunctorOverBase.cell (RelativeRestriction.pair S e B)) (projection S e C)
+
+/-- This local map retains the full matching of the actual recovery cone. -/
+def localComparison : MAP (Map B C) (RelativeMapping.object LB LY) :=
+  RelativeMapping.Fiber.comparison (recoveryCone S e C) RC B
+
+def localIsEquiv : IsEquiv (localComparison S e B C RC) :=
+  RelativeMapping.Fiber.isEquiv (recoveryCone S e C) RC B
+
+/-- The inverse is the one proved for E itself. -/
+def comparison : MAP (P.product (Map B C))
+    (RelativeMapping.object (totalOver S e B) (totalOver S e C)) :=
+  iE ◦ Products.Functoriality.map P (localComparison S e B C RC)
+
+def isEquiv : IsEquiv (comparison P PU S U K H PA e B C RC) :=
+  equiv_compose (Products.Functoriality.map P (localComparison S e B C RC)) iE
+    (Products.Functoriality.mapIsEquiv P PU _ (localIsEquiv S e B C RC)) (equiv_inverse eqE)
+
+/-- The defining image under the same represented restriction. -/
+def image : E ◦ comparison P PU S U K H PA e B C RC =₁
+    Products.Functoriality.map P (localComparison S e B C RC) := by
+  calc
+    _ =₁ (E ◦ iE) ◦ Products.Functoriality.map P (localComparison S e B C RC) := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ Products.Functoriality.map P (localComparison S e B C RC) := by
+      exact (Sums.RelativeRepresentation.rightInverse K.products H K P PU PA S U
+        (projection S e B) (a ◦ terminate B) (FunctorOverBase.cell (RelativeRestriction.pair S e B))
+        (projection S e C)) ▷ _
+    _ =₁ _ := by exact comp_unitL _
+
+
+/-- The local equivalence sends a named map to the actual paired relative map. -/
+def localPointImage (f : MAP B C) :
+    IdentificationOver (A := One)
+      (RelativeMapping.decode (localComparison S e B C RC ◦ MappingAnima.Points.name f))
+      (comp_over (RelativeRestriction.pair S e C) (TerminalCone.localMap a f)) := by
+  let s := recoveryCone S e C
+  have endpoint : IdentificationOver (A := One)
+      (TerminalCone.coneMap a (cone_restrict f s))
+      (comp_over (TerminalCone.coneMap a s) (TerminalCone.localMap a f)) :=
+    ⟨id₂ _, compatible_to_over
+      (TerminalCone.restrictionCell a s f ∙
+        (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))⟩
+  exact comp_identification_over endpoint
+    (RelativeMapping.Fiber.pointImage s RC B f)
+
+/-- A contextual functor determines an absolute section of its dependent hom. -/
+def sectionOf (f : MAP B C) : MAP One (P.product (Map B C)) :=
+  P.curry (MappingAnima.Points.name f ◦ terminate (W.obj One))
+
+def sectionImage (f : MAP B C) :
+    P.uncurry (Products.Functoriality.map P (localComparison S e B C RC) ◦ sectionOf P B C f) =₁
+      (localComparison S e B C RC ◦ MappingAnima.Points.name f) ◦ terminate (W.obj One) := by
+  calc
+    _ =₁ localComparison S e B C RC ◦ P.uncurry (sectionOf P B C f) := by
+      exact Products.Functoriality.uncurryPost P _ _
+    _ =₁ localComparison S e B C RC ◦ (MappingAnima.Points.name f ◦ terminate (W.obj One)) := by
+      exact localComparison S e B C RC ◁ (P.beta _) ⁻¹
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+/-- A full restriction computation determines the image under E. This is shared
+by the forward and inverse scalar computations. -/
+def namedImageOfRestriction (f : MAP B C)
+    (F : FunctorOverBase (totalOver S e B) (totalOver S e C))
+    (d : IdentificationOver (A := One) (RelativeRestriction.restrict S e F)
+      (comp_over (RelativeRestriction.pair S e C) (TerminalCone.localMap a f))) :
+    E ◦ RelativeMapping.name F =₁
+      Products.Functoriality.map P (localComparison S e B C RC) ◦ sectionOf P B C f := by
+  apply Products.Reflection.point P PU
+  apply TerminalFamily.reflectMap W LB
+  calc
+    IdentificationOver (A := One) _ (RelativeRestriction.restrict S e F) := by
+      exact Sums.RelativeRepresentation.namedEndpoint K.products P S
+        (projection S e B) (a ◦ terminate B) (FunctorOverBase.cell (RelativeRestriction.pair S e B))
+        (projection S e C) K F
+    IdentificationOver (A := One) _
+        (comp_over (RelativeRestriction.pair S e C) (TerminalCone.localMap a f)) := by
+      exact d
+    IdentificationOver (A := One) _
+        (RelativeMapping.decode (localComparison S e B C RC ◦ MappingAnima.Points.name f)) := by
+      exact (localPointImage S e B C RC f).symm
+    IdentificationOver (A := One) _
+        (comp_over (RelativeMapping.evaluate LB LY
+          ((localComparison S e B C RC ◦ MappingAnima.Points.name f) ◦ terminate (W.obj One)))
+          (TerminalFamily.inverse W LB)) := by
+      exact (TerminalFamily.constantEvaluation W LB _).symm
+    IdentificationOver (A := One) _ _ := by
+      exact (RelativeMapping.Families.action ((sectionImage P S e B C RC f) ⁻¹)).precompose _
+
+/-- The represented image agrees with the specified total functor, including
+its base triangle before reflection. -/
+def namedImage (f : MAP B C) :
+    E ◦ RelativeMapping.name (totalFunctor P S U e f) =₁
+      Products.Functoriality.map P (localComparison S e B C RC) ◦ sectionOf P B C f :=
+  namedImageOfRestriction P PU S K e B C RC f (totalFunctor P S U e f)
+    (RelativeRestriction.pairBeta P S U e f)
+
+/-- The chosen global hom map recovers the actual named total functor. -/
+def pointImage (f : MAP B C) :
+    comparison P PU S U K H PA e B C RC ◦ sectionOf P B C f =₁
+      RelativeMapping.name (totalFunctor P S U e f) := by
+  apply equiv_reflect eqE
+  calc
+    _ =₁ (E ◦ comparison P PU S U K H PA e B C RC) ◦ sectionOf P B C f := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ Products.Functoriality.map P (localComparison S e B C RC) ◦ sectionOf P B C f := by
+      exact image P PU S U K H PA e B C RC ▷ _
+    _ =₁ _ := by exact (namedImage P PU S U K e B C RC f) ⁻¹
+
+/-- This endpoint concerns the existing total functor, not merely its map. -/
+def totalFunctorImage (f : MAP B C) :
+    IdentificationOver (A := One)
+      (RelativeMapping.decode (comparison P PU S U K H PA e B C RC ◦ sectionOf P B C f))
+      (totalFunctor P S U e f) :=
+  comp_identification_over (RelativeMapping.decodeName (totalFunctor P S U e f))
+    (RelativeMapping.decodeAction (pointImage P PU S U K H PA e B C RC f))
+
+end SCT.Contexts.Recovery.MappingCorrespondence
+end

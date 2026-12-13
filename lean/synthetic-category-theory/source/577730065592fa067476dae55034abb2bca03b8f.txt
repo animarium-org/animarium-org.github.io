@@ -1,0 +1,185 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS05_RelativeFunctorCategories.RelativeFunctorFamilies
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.Currying
+
+/-! Over the terminal base, relative functor categories recover ordinary
+functor categories. Fiber comparisons then follow from base change.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeFunctor.TerminalBase
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Terminal SCT.Terminal.Constructions SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback SCT.Pullback.Constructions SCT.Product.Constructions
+open SCT.Equivalence SCT.Pullback.Squares
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.FunctorCategory SCT.FunctorCategory.Evaluation SCT.FunctorCategory.Currying
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} (C D : CategoryOverBase (One (Γ := Γ)))
+
+def relative {E F : CategoryOverBase (One (Γ := Γ))} (h : MAP E.category F.category) :
+    FunctorOverBase E F := ⟨h, terminal_identification _ _⟩
+
+def relativeComparison {E F : CategoryOverBase (One (Γ := Γ))}
+    {a b : FunctorOverBase E F} (alpha : a.functor =₁ b.functor) :
+    IdentificationOver (A := One) a b :=
+  ⟨alpha, compatible_to_over (terminal_unique₂ _ _)⟩
+
+def inclusion (E : CategoryOverBase (One (Γ := Γ))) :
+    MAP (E.category ×ₛ C.category) (source C E).category :=
+  SCT.Pullback.Constructions.TerminalBase.from_product
+
+def projection (E : CategoryOverBase (One (Γ := Γ))) :
+    MAP (source C E).category (E.category ×ₛ C.category) :=
+  SCT.Pullback.Constructions.TerminalBase.to_product
+
+def inclusionNatural {E F : CategoryOverBase (One (Γ := Γ))} (a : FunctorOverBase E F) :
+    ((BaseChange.map (BaseChange.canonical C.map E) (BaseChange.canonical C.map F) a).functor ◦
+      inclusion C E) =₁ (inclusion C F ◦ productMap a.functor (id₁ C.category)) := by
+  let changed := BaseChange.map (BaseChange.canonical C.map E) (BaseChange.canonical C.map F) a
+  let sourceCone := SCT.Pullback.Constructions.TerminalBase.product_cone (f := E.map) (g := C.map)
+  let targetCone := SCT.Pullback.Constructions.TerminalBase.product_cone (f := F.map) (g := C.map)
+  let product := productMap a.functor (id₁ C.category)
+  have leftSource : (pullback₁ ◦ (changed.functor ◦ inclusion C E)) =₁ (a.functor ◦ pr₁) := by
+    calc
+      _ =₁ (pullback₁ ◦ changed.functor) ◦ inclusion C E := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (a.functor ◦ pullback₁) ◦ inclusion C E := by
+        exact (BaseChange.projectionLift (BaseChange.canonical C.map F)
+          (comp_over a (BaseChange.canonical C.map E).projection)).identification ▷ inclusion C E
+      _ =₁ a.functor ◦ (pullback₁ ◦ inclusion C E) := by exact comp_assoc _ _ _
+      _ =₁ _ := by exact a.functor ◁ pullback_factor_β₁ sourceCone
+  have leftTarget : (pullback₁ ◦ (inclusion C F ◦ product)) =₁ (a.functor ◦ pr₁) := by
+    calc
+      _ =₁ (pullback₁ ◦ inclusion C F) ◦ product := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ pr₁ ◦ product := by exact pullback_factor_β₁ targetCone ▷ product
+      _ =₁ _ := by exact pair_β₁ _ _
+  have rightSource : (pullback₂ ◦ (changed.functor ◦ inclusion C E)) =₁ pr₂ := by
+    calc
+      _ =₁ (pullback₂ ◦ changed.functor) ◦ inclusion C E := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ pullback₂ ◦ inclusion C E := by exact changed.cell ▷ inclusion C E
+      _ =₁ _ := by exact pullback_factor_β₂ sourceCone
+  have rightTarget : (pullback₂ ◦ (inclusion C F ◦ product)) =₁ pr₂ := by
+    calc
+      _ =₁ (pullback₂ ◦ inclusion C F) ◦ product := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ pr₂ ◦ product := by exact pullback_factor_β₂ targetCone ▷ product
+      _ =₁ id₁ C.category ◦ pr₂ := by exact pair_β₂ _ _
+      _ =₁ _ := by exact comp_unitL _
+  exact pullback_reflect _ _ (cone_identification_over_One _ _
+    (leftTarget ⁻¹ ∙ leftSource) (rightTarget ⁻¹ ∙ rightSource))
+
+variable (H : Presentation C D)
+
+def ordinaryEvaluation : MAP (H.product.category ×ₛ C.category) D.category :=
+  (RelativeFunctor.evaluation C D H).functor ◦ inclusion C H.product
+
+/-- The product presentation and the pullback presentation give the same
+evaluation after the pullback's two projection images are compared. -/
+def ordinaryEvaluationImage {E : CategoryOverBase (One (Γ := Γ))}
+    (a : FunctorOverBase E H.product) :
+    evaluate (ordinaryEvaluation C D H) a.functor =₁
+      ((RelativeFunctor.uncurry C D H a).functor ◦ inclusion C E) := by
+  calc
+    _ =₁ (RelativeFunctor.evaluation C D H).functor ◦
+        (inclusion C H.product ◦ productMap a.functor (id₁ C.category)) := by exact comp_assoc _ _ _
+    _ =₁ (RelativeFunctor.evaluation C D H).functor ◦
+        ((BaseChange.map (BaseChange.canonical C.map E) (BaseChange.canonical C.map H.product) a).functor ◦
+          inclusion C E) := by
+      exact (RelativeFunctor.evaluation C D H).functor ◁ (inclusionNatural C a) ⁻¹
+    _ =₁ _ := by
+      exact ((RelativeFunctor.evaluationImage C D H a).identification ⁻¹ ▷ inclusion C E) ∙
+        (comp_assoc _ _ _) ⁻¹
+
+def curryProduct (E : CategoryOverBase (One (Γ := Γ)))
+    (f : MAP (E.category ×ₛ C.category) D.category) : FunctorOverBase E H.product :=
+  RelativeFunctor.curry C D H (relative (f ◦ projection C E))
+
+def curryProductBeta (E : CategoryOverBase (One (Γ := Γ)))
+    (f : MAP (E.category ×ₛ C.category) D.category) :
+    evaluate (ordinaryEvaluation C D H) (curryProduct C D H E f).functor =₁ f := by
+  calc
+    _ =₁ (RelativeFunctor.uncurry C D H (curryProduct C D H E f)).functor ◦ inclusion C E := by
+      exact ordinaryEvaluationImage C D H _
+    _ =₁ (f ◦ projection C E) ◦ inclusion C E := by
+      exact (RelativeFunctor.beta C D H (relative (f ◦ projection C E))).identification ▷ inclusion C E
+    _ =₁ f ◦ (projection C E ◦ inclusion C E) := by exact comp_assoc _ _ _
+    _ =₁ f ◦ id₁ _ := by exact f ◁ SCT.Pullback.Constructions.TerminalBase.to_from
+    _ =₁ _ := by exact comp_unitR _
+
+def ordinaryReflect {E : CategoryOverBase (One (Γ := Γ))}
+    (a b : FunctorOverBase E H.product)
+    (given : evaluate (ordinaryEvaluation C D H) a.functor =₁
+      evaluate (ordinaryEvaluation C D H) b.functor) : a.functor =₁ b.functor := by
+  let evaluated := ordinaryEvaluationImage C D H b ∙ (given ∙ (ordinaryEvaluationImage C D H a) ⁻¹)
+  let lifted := SCT.Equivalence.Whiskering.factor_through_preWhisker (inclusion C E)
+    SCT.Pullback.Constructions.TerminalBase.product_cone_isPullback evaluated
+  have image : IdentificationOver (A := One)
+      (RelativeFunctor.uncurry C D H a) (RelativeFunctor.uncurry C D H b) :=
+    relativeComparison (Over.Factorization.factor lifted)
+  let curried := DependentProduct.curryComparison H
+    (BaseChange.liftComparison (BaseChange.canonical C.map D) image)
+  exact ((RelativeFunctor.eta C D H b).identification ∙
+    (curried.identification ∙ (RelativeFunctor.eta C D H a).identification ⁻¹))
+
+def comparison : MAP H.product.category (Fun C.category D.category) :=
+  funCurry (ordinaryEvaluation C D H)
+
+def inverse : MAP (Fun C.category D.category) H.product.category :=
+  (curryProduct C D H ⟨Fun C.category D.category, terminate _⟩ funEval).functor
+
+def comparisonEvaluation : evaluate funEval (comparison C D H) =₁ ordinaryEvaluation C D H :=
+  funCurry_β _
+
+def inverseEvaluation : evaluate (ordinaryEvaluation C D H) (inverse C D H) =₁ funEval :=
+  curryProductBeta C D H _ _
+
+/-- The two representations are compared through their actual evaluations.
+Only the terminal base allows structural triangles to be discharged uniquely. -/
+def comparisonIsEquiv : IsEquiv (comparison C D H) := by
+  let forward := comparison C D H
+  let back := inverse C D H
+  let evaluation := ordinaryEvaluation C D H
+  have left : (back ◦ forward) =₁ id₁ H.product.category := by
+    apply ordinaryReflect C D H (relative (E := H.product) (back ◦ forward)) (relative (id₁ _))
+    calc
+      _ =₁ evaluate evaluation back ◦ productMap forward (id₁ C.category) := by
+        exact evaluate_restrict evaluation back forward
+      _ =₁ evaluate funEval forward := by exact inverseEvaluation C D H ▷ productMap forward (id₁ C.category)
+      _ =₁ evaluation := by exact comparisonEvaluation C D H
+      _ =₁ _ := by exact (evaluate_id evaluation) ⁻¹
+  have right : (forward ◦ back) =₁ id₁ (Fun C.category D.category) := by
+    apply reflect funEval (funUniversal C.category D.category)
+    calc
+      _ =₁ evaluate funEval forward ◦ productMap back (id₁ C.category) := by
+        exact evaluate_restrict funEval forward back
+      _ =₁ evaluate evaluation back := by exact comparisonEvaluation C D H ▷ productMap back (id₁ C.category)
+      _ =₁ funEval := by exact inverseEvaluation C D H
+      _ =₁ _ := by exact (evaluate_id funEval) ⁻¹
+  exact ⟨back, left ⁻¹, right ⁻¹⟩
+
+end SCT.RelativeFunctor.TerminalBase
+
+namespace SCT.RelativeFunctor.Fibers
+open SCT SCT.Operations SCT.Over SCT.FunctorCategory
+open scoped SCT SCT.Operations
+variable {Γ : Context} {S : CAT Γ} (C D : CategoryOverBase S)
+  (H : Presentation C D) (e : DependentProduct.Exponentiable C.map) (s : MAP One S)
+
+def presentation : Presentation (Over.BaseChange.object s C) (Over.BaseChange.object s D) :=
+  ofExponentiable _ _ (e.pullback (Over.BaseChange.canonical s C))
+
+/-- The fiber of the relative functor category is the ordinary functor
+category between the two fibers. The comparison is base change followed by
+the terminal-base evaluation comparison. -/
+def equivalence : EquivalenceOver (Over.BaseChange.object s H.product)
+    ⟨Fun (Over.BaseChange.object s C).category (Over.BaseChange.object s D).category,
+      SCT.Terminal.terminate _⟩ := by
+  let K := presentation C D e s
+  let first := RelativeFunctor.BaseChange.equivalence C D H (Over.BaseChange.canonical s C) e K
+  let second : FunctorOverBase K.product
+      ⟨Fun (Over.BaseChange.object s C).category (Over.BaseChange.object s D).category,
+        SCT.Terminal.terminate _⟩ := TerminalBase.relative (TerminalBase.comparison _ _ K)
+  exact ⟨comp_over second first.functor_over_base,
+    SCT.Equivalence.equiv_compose _ _ first.isEquiv (TerminalBase.comparisonIsEquiv _ _ K)⟩
+
+end SCT.RelativeFunctor.Fibers

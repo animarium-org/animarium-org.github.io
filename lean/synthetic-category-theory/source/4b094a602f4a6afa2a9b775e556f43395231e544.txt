@@ -1,0 +1,133 @@
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS04_RelativeSums.RelativeSumRepresentation
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS07_RelativePaths.TerminalFamily
+
+/-! Named endpoints of represented pairing restriction. The terminal parameter
+is removed through its chosen relative inverse. These are full relative
+identifications, not just comparisons of the underlying functors.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+
+
+namespace SCT.Contexts.Sums.RelativeRepresentation
+open SCT SCT.Operations SCT.Over
+open SCT.Over.RelativeMapping SCT.Over.Identifications.OverBase
+open SCT.Equivalence SCT.Over.InverseLaws
+open scoped SCT SCT.Operations
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (K : PreservesProducts W) (P : Products.Data W) (S : Data W)
+  {B : CAT (extend Γ A)} {Z Y : CAT Γ}
+  (p : MAP (S.total B) Z) (b : MAP B (W.obj Z)) (beta : S.flatten p =₁ b)
+  (q : MAP Y Z) (O : FamilyOperations.Finite W)
+  (F : FunctorOverBase (CategoryOverBase.category_over (S.total B) p)
+    (CategoryOverBase.category_over Y q))
+local notation "X" => CategoryOverBase.category_over (S.total B) p
+local notation "Yq" => CategoryOverBase.category_over Y q
+local notation "LB" => CategoryOverBase.category_over B b
+local notation "LY" => CategoryOverBase.category_over (W.obj Y) (W.map q)
+
+/-- The source used after removing the weakened terminal parameter. -/
+def namedSource : FunctorOverBase LB (RelativeFamilies.object (W := W) (familySource One X)) :=
+  comp_over
+    (comp_over (RelativeEvaluationTransport.sourceComparison K One X)
+      (RelativeMapping.sourceMap (W.obj One) (RelativeExtension.pair S p b beta)))
+    (TerminalFamily.inverse W LB)
+
+def namedSourceProjection : IdentificationOver (A := One)
+    (comp_over (RelativeFamilies.functor (W := W) (unitProjection X)) (namedSource K S p b beta))
+    (RelativeExtension.pair S p b beta) := by
+  let pair := RelativeExtension.pair S p b beta
+  let pairFamily := RelativeMapping.sourceMap (W.obj One) pair
+  let i := RelativeEvaluationTransport.sourceComparison K One X
+  let t := TerminalFamily.inverse W LB
+  let projection := parameterProjection (W.obj One) (RelativeFamilies.object (W := W) X)
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (RelativeFamilies.functor (unitProjection X)) (comp_over i pairFamily)) t) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (comp_over (RelativeFamilies.functor (unitProjection X)) i) pairFamily) t) := by
+      exact (IdentificationOver.associator _ _ _).symm.precompose t
+    IdentificationOver (A := One) _ (comp_over (comp_over projection pairFamily) t) := by
+      exact ((RelativeEvaluationTransport.inverseProjection K One X).precompose pairFamily).precompose t
+    IdentificationOver (A := One) _
+        (comp_over (comp_over pair (TerminalFamily.projection W LB)) t) := by
+      exact (sourceMapProjection (W.obj One) pair).precompose t
+    IdentificationOver (A := One) _ _ := by exact TerminalFamily.endpoint W LB pair
+
+def decodedSourceProjection : IdentificationOver (A := One)
+    (comp_over (RelativeFamilies.functor (W := W) (unitProjection X))
+      (comp_over (RelativeFamilies.functor (W := W) (unitInverse X)) (RelativeExtension.pair S p b beta)))
+    (RelativeExtension.pair S p b beta) := by
+  let pair := RelativeExtension.pair S p b beta
+  let right := RelativeInverse.right_law (F := unitProjection X)
+    (e := SCT.Product.Constructions.product_unitL_isEquiv (X).category)
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (RelativeFamilies.functor (unitProjection X))
+          (RelativeFamilies.functor (unitInverse X))) pair) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _
+        (comp_over (RelativeFamilies.functor (comp_over (unitProjection X) (unitInverse X))) pair) := by
+      exact (RelativeFamilies.composition O (unitProjection X) (unitInverse X)).symm.precompose pair
+    IdentificationOver (A := One) _ (comp_over (RelativeFamilies.functor (id_over X)) pair) := by
+      exact (RelativeIdentification.Parameter.restrict W.back (RelativeFamilies.family O right)).precompose pair
+    IdentificationOver (A := One) _ (comp_over (id_over _) pair) := by
+      exact (RelativeFamilies.identity O X).precompose pair
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.leftUnit _
+
+/-- One source comparison, independent of the varying target functor. -/
+def namedSourceAlignment : IdentificationOver (A := One)
+    (namedSource K S p b beta)
+    (comp_over (RelativeFamilies.functor (W := W) (unitInverse X)) (RelativeExtension.pair S p b beta)) := by
+  let projection := RelativeFamilies.functor (W := W) (unitProjection X)
+  have e : IsEquiv projection.functor :=
+    equiv_transport (RelativeEvaluationTransport.sourceForwardProjection (W := W) One X).identification
+      (equiv_compose _ _ (K.isEquiv One (X).category)
+        (TerminalFamily.isEquiv W (RelativeFamilies.object (W := W) X)))
+  exact RelativeCancellation.value (F := projection) (e := e)
+    (β := comp_identification_over (decodedSourceProjection S p b beta O).symm
+      (namedSourceProjection K S p b beta))
+
+/-- The full endpoint used to decode paths of the represented hom comparison.
+No agreement of its induced path action with the separate path comparison is
+asserted here. -/
+def namedEndpoint : IdentificationOver (A := One)
+    (comp_over
+      (RelativeMapping.evaluate LB LY
+        (P.uncurry (comparison K P S p b beta q ◦ RelativeMapping.name F)))
+      (TerminalFamily.inverse W LB))
+    (RelativeExtension.restrict S p b beta q F) := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (family K S p b beta q (RelativeMapping.evaluate X Yq (RelativeMapping.name F)))
+          (TerminalFamily.inverse W LB)) := by
+      exact (evaluatedImage K P S p b beta q O (RelativeMapping.name F)).precompose _
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (RelativeFamilies.functor (RelativeMapping.evaluate X Yq (RelativeMapping.name F)))
+          (comp_over (RelativeEvaluationTransport.sourceComparison K One X)
+            (RelativeMapping.sourceMap (W.obj One) (RelativeExtension.pair S p b beta))))
+          (TerminalFamily.inverse W LB)) := by
+      exact (IdentificationOver.associator _ _ _).precompose _
+    IdentificationOver (A := One) _
+        (comp_over (RelativeFamilies.functor (RelativeMapping.evaluate X Yq (RelativeMapping.name F)))
+          (namedSource K S p b beta)) := by exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _
+        (comp_over (RelativeFamilies.functor (RelativeMapping.evaluate X Yq (RelativeMapping.name F)))
+          (comp_over (RelativeFamilies.functor (unitInverse X)) (RelativeExtension.pair S p b beta))) := by
+      exact (namedSourceAlignment K S p b beta O).postcompose _
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (RelativeFamilies.functor (RelativeMapping.evaluate X Yq (RelativeMapping.name F)))
+          (RelativeFamilies.functor (unitInverse X))) (RelativeExtension.pair S p b beta)) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _
+        (comp_over (RelativeFamilies.functor (RelativeMapping.decode (RelativeMapping.name F)))
+          (RelativeExtension.pair S p b beta)) := by
+      exact (RelativeFamilies.composition O _ _).symm.precompose _
+    IdentificationOver (A := One) _ _ := by
+      exact (RelativeIdentification.Parameter.restrict W.back
+        (RelativeFamilies.family O (RelativeMapping.decodeName F))).precompose _
+
+end SCT.Contexts.Sums.RelativeRepresentation
+end

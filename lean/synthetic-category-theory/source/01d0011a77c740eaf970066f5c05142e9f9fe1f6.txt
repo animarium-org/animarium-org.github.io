@@ -1,0 +1,124 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.CocartesianTriangleStages
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS08_LocalArrows.LocalCocartesianLiftFibers
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.PointShapes
+import SCT.Tactics.IdentificationNormalization
+
+/-! Insert a face of a base diagram into a pullback. The face's specified
+lift fixes the matching from its projected diagram to the chosen one. The
+induced cartesian map carries the canonical diagonal back to that lift.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.FaceInsertion
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Equivalence SCT.Theory SCT.UniversalArrows.RelativeSliceHom
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+
+variable {Γ : Context} {A B I L K P : CAT Γ} {p : MAP A B} {b : MAP I B}
+
+def pointHom (t : MAP One I) (terminal : IsTerminal t) (x z : MAP P One) :
+    IsEquiv (CompositionFunctoriality.map t x z) := by
+  have source : IsEquiv (base (f := x) (g := z)) :=
+    pullback₂_isEquiv _ _ DirectedPullback.PointShapes.terminalEndpoints
+  have target := LocalFactorization.homIntoTerminal t terminal (t ◦ x) (t ◦ z)
+    (t ◁ terminal_identification _ _)
+  exact equiv_cancel_left _ _ target
+    (equiv_transport ((Functoriality.baseImage t x z _ _ (id₂ _) (id₂ _)) ⁻¹) source)
+
+variable (s : Cone p b L) (us : IsPullback s) (t : MAP K I)
+  (y : MAP K A) (v : MAP K L) (a : (s.left ◦ v) =₁ y) (i : (s.right ◦ v) =₁ t)
+
+def endpoint : (p ◦ y) =₁ (b ◦ t) :=
+  (b ◁ i) ∙ ((cone_restrict v s).match ∙ (p ◁ a) ⁻¹)
+
+local notation "endFrame" => endpoint s t y v a i
+local notation "F" => Pullback p (p ◦ y)
+local notation "fc" => pullback_cone p (p ◦ y)
+local notation "rect" => cone_change_left endFrame (cone_swap fc)
+local notation "outer" => cone_swap s
+local notation "uo" => SwappedCone.isPullback (e := us)
+
+def square := Insertion.cone t b outer uo rect
+
+def universal := Insertion.isPullback t b outer uo rect
+  (isPullback_change_left endFrame (cone_swap fc) (SwappedCone.isPullback (e := pullback_cone_isPullback p (p ◦ y))))
+
+def inclusion := (square s us t y v a i).right
+
+local notation "j" => inclusion s us t y v a i
+
+def onHoms (z z' : MAP P F)
+    (baseEquiv : IsEquiv (CompositionFunctoriality.map t ((fc).right ◦ z) ((fc).right ◦ z'))) :
+    IsEquiv (CompositionFunctoriality.map j z z') :=
+  TriangleStages.homOfLeft (square s us t y v a i) (universal s us t y v a i) z z' baseEquiv
+
+def pointCone (p : MAP A B) (y : MAP K A) : Cone p (p ◦ y) K :=
+  ⟨y, id₁ K, (comp_unitR (p ◦ y)) ⁻¹⟩
+
+def point (p : MAP A B) (y : MAP K A) := pullback_factor (pointCone p y)
+
+local notation "k" => point p y
+local notation "pc" => pointCone p y
+local notation "normalized" => Composite.cone t b (cone_change_left endFrame (cone_swap pc))
+
+private def atPoint : cone_restrict (j ◦ k) outer ≅ᶜ normalized := by
+  calc
+    _ ≅ᶜ _ := cone_inverse (cone_restrict_assoc k j outer)
+    _ ≅ᶜ _ := cone_identification_restrict_One k (Insertion.middleImage t b outer uo rect)
+    _ ≅ᶜ _ := Composite.restrict t b rect k
+    _ ≅ᶜ _ := Composite.compare t b (cone_change_left_restrict endFrame k _)
+    _ ≅ᶜ _ := Composite.compare t b (cone_change_left_identification endFrame (cone_swap_restrict k fc))
+    _ ≅ᶜ _ := Composite.compare t b (cone_change_left_identification endFrame
+      (cone_swap_identification (pullback_factor_β pc)))
+
+private def pointMatch : (normalized).match =₂ (endFrame ⁻¹ ∙ (b ◁ comp_unitR t)) := by
+  have changed := cone_change_left_matching endFrame (cone_swap pc)
+  let d := comp_unitR (p ◦ y)
+  let h := comp_assoc (id₁ K) t b
+  calc
+    _ =₂ ((d ⁻¹ ⁻¹ ∙ (endFrame ▷ id₁ K) ⁻¹) ∙ h ⁻¹) := comp₂_cong changed (id₂ _)
+    _ =₂ d ∙ ((endFrame ⁻¹ ▷ id₁ K) ∙ h ⁻¹) := by normalize_ident_whiskering
+    _ =₂ _ := restrict_triangle_id b t (p ◦ y) (endFrame ⁻¹)
+
+private def recovered : normalized ≅ᶜ cone_swap (cone_restrict v s) where
+  left := i ⁻¹ ∙ comp_unitR t
+  right := a ⁻¹
+  compatible := by
+    let m := (cone_restrict v s).match
+    calc
+      _ =₂ (p ◁ a ⁻¹) ∙ (( ((b ◁ i) ∙ (m ∙ (p ◁ a) ⁻¹)) ⁻¹) ∙ (b ◁ comp_unitR t)) := by
+        change (m ⁻¹ ∙ (b ◁ (i ⁻¹ ∙ comp_unitR t))) =₂ _
+        normalize_ident_whiskering
+      _ =₂ _ := comp₂_cong (id₂ _) ((pointMatch s t y v a i) ⁻¹)
+
+def pointImage : (j ◦ k) =₁ v :=
+  Cone.Framed.Universal.Recovery.identification
+    (cone_compose (cone_inverse (cone_swap_restrict v s))
+      (cone_compose (recovered s t y v a i) (atPoint s us t y v a i))) uo
+
+def baseImage (z : MAP P F) : (s.right ◦ (j ◦ z)) =₁ (t ◦ ((fc).right ◦ z)) :=
+  comp_assoc z (fc).right t ∙
+    (((square s us t y v a i).match ⁻¹ ▷ z) ∙ (comp_assoc z j s.right) ⁻¹)
+
+def totalImage : (s.left ◦ j) =₁ (fc).left :=
+  (Insertion.middleImage t b outer uo rect).right
+
+/-- The comparison at the lifted point recovers its prescribed total
+endpoint frame, including the beta for the point in the original fiber. -/
+def pointTotal : (a ∙ (s.left ◁ pointImage s us t y v a i)) =₂
+    ((pullback_factor_β pc).left ∙ restrict_triangle s.left j (totalImage s us t y v a i) k) := by
+  let c := cone_compose (cone_inverse (cone_swap_restrict v s))
+    (cone_compose (recovered s t y v a i) (atPoint s us t y v a i))
+  have h := Cone.Framed.Universal.Recovery.rightImage c uo
+  apply (· ∙ comp₂_cong (id₂ a) h)
+  let A := (pullback_factor_β pc).left
+  let B := (Insertion.middleImage t b outer uo rect).right ▷ k
+  let C := comp_assoc k j s.left
+  change (a ∙ ((id₂ _) ⁻¹ ∙ (a ⁻¹ ∙ (A ∙ (id₂ _ ∙ ((id₂ _ ∙ (id₂ _ ∙ id₂ _)) ∙ (id₂ _ ∙ (B ∙ C ⁻¹)))))))) =₂ (A ∙ (B ∙ C ⁻¹))
+  normalize_ident_whiskering
+
+end SCT.Fibration.Cocartesian.FaceInsertion

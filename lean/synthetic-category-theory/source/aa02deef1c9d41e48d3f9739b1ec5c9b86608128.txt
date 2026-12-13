@@ -1,0 +1,219 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS01_ContextChange.Core
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS01_ContextChange.Comparisons
+
+/-! Internal derived scalar interface for the cone calculations. Public consumers obtain these laws from FamilyOperations.Finite.scalarInstances.
+
+Manuscript: Section 5.1. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Internal
+open SCT.Contexts
+open SCT SCT.Operations SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.EndpointTransport SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ Δ : Context} (W : Core Γ Δ)
+
+structure Laws where
+  vertical : {C D : CAT Γ} → {f g h : MAP C D} → (β : g =₁ h) → (α : f =₁ g) →
+    W.point (β ∙ α) =₂ (W.point β ∙ W.point α)
+  inverse : {C D : CAT Γ} → {f g : MAP C D} → (α : f =₁ g) →
+    W.point (α ⁻¹) =₂ (W.point α) ⁻¹
+  pre : {B C D : CAT Γ} → {f g : MAP C D} → (α : f =₁ g) → (r : MAP B C) →
+    SquareCell₂ (W.point (α ▷ r)) (W.point α ▷ W.map r)
+      (W.boundary f r) (W.boundary g r)
+  post : {B C D : CAT Γ} → {f g : MAP B C} → (u : MAP C D) → (α : f =₁ g) →
+    SquareCell₂ (W.point (u ◁ α)) (W.map u ◁ W.point α)
+      (W.boundary u f) (W.boundary u g)
+  associator : {A B C D : CAT Γ} → (f : MAP A B) → (g : MAP B C) → (h : MAP C D) →
+    SquareCell₂ (W.point (comp_assoc f g h)) (comp_assoc (W.map f) (W.map g) (W.map h))
+      (W.tripleLeft h g f).comparison (W.tripleRight h g f).comparison
+
+namespace Laws
+variable {W} (K : Laws W)
+
+def endpoints {C D : CAT Γ} {x x' y y' : MAP C D}
+    (a : x =₁ x') (b : y =₁ y') (t : x =₁ y) :
+    W.point (changeEndpoints a b t) =₂
+      changeEndpoints (W.point a) (W.point b) (W.point t) := by
+  calc
+    _ =₂ W.point b ∙ W.point (t ∙ a ⁻¹) := by exact K.vertical _ _
+    _ =₂ W.point b ∙ (W.point t ∙ W.point (a ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (K.vertical _ _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (K.inverse a))
+
+def square {C D : CAT Γ} {x y x' y' : MAP C D}
+    {t : x =₁ y} {b : x' =₁ y'} {l : x =₁ x'} {r : y =₁ y'}
+    (s : SquareCell₂ t b l r) :
+    SquareCell₂ (W.point t) (W.point b) (W.point l) (W.point r) := by
+  calc
+    _ =₂ W.point (r ∙ t) := by exact (K.vertical _ _) ⁻¹
+    _ =₂ W.point (b ∙ l) := by exact W.cell s
+    _ =₂ _ := by exact K.vertical _ _
+
+end Laws
+end SCT.Contexts.Internal
+end
+
+/-! Joint vertical composition on the entire transported product of
+identification animae. Source: con:Preservation_Of_Contextual_Structure.
+The scalar law is a consequence, not a second field or agreement axiom. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.FamilyComposition
+open SCT SCT.Operations SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ Δ : Context} (W : Core Γ Δ) (P : PreservesProducts W)
+
+def domain {C D : CAT Γ} (f g h : MAP C D) :=
+  P.object (W.pathsObject g h) (W.pathsObject f g)
+
+structure Preservation where
+  square : {C D : CAT Γ} → (f g h : MAP C D) →
+    (W.pathsObject f h).comparison.functor ◦ W.map (comp₂ (f := f) (g := g) (h := h)) =₁
+      comp₂ ◦ (domain W P f g h).comparison.functor
+
+namespace Preservation
+variable {W P} (V : Preservation W P)
+
+def arrow {C D : CAT Γ} (f g h : MAP C D) :
+    W.ComparedArrow (domain W P f g h) (W.pathsObject f h) (comp₂ (f := f) (g := g) (h := h)) :=
+  ⟨comp₂, V.square f g h⟩
+
+/-- First retain the entire W(R)-parameter family. -/
+def family {R C D : CAT Γ} {f g h : MAP C D}
+    (β : MAP R (g ＝ h)) (α : MAP R (f ＝ g)) :
+    W.family (β ∙ α) =₁ (W.family β ∙ W.family α) := by
+  calc
+    _ =₁ comp₂ ◦ (domain W P f g h).family (pair β α) := by
+      exact (V.arrow f g h).familyImage (pair β α)
+    _ =₁ _ := by exact comp₂ ◁ P.pairingFamilyImage _ _ β α
+
+/-- The scalar instance uses the same operation square and product point
+image. Terminal and association witnesses remain in those shared helpers. -/
+def scalar {C D : CAT Γ} {f g h : MAP C D} (β : g =₁ h) (α : f =₁ g) :
+    W.point (β ∙ α) =₂ (W.point β ∙ W.point α) := by
+  calc
+    _ =₂ comp₂ ◦ (domain W P f g h).point (pair β α) := by
+      exact (V.arrow f g h).pointImage (pair β α)
+    _ =₂ _ := by exact comp₂ ◁ P.pairingPointImage _ _ β α
+
+end Preservation
+end SCT.Contexts.FamilyComposition
+end
+
+/-! Remaining operations needed by ContextCones. Inversion and whiskering
+are functors on whole identification animae. The associator is a separately
+specified point: its preservation square is on the whole W(One), with the
+terminal comparison. It is not inferred from preservation of composition.
+Source: con:Preservation_Of_Contextual_Structure and current Coherence.lean. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.FamilyOperations
+open SCT SCT.Operations SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ Δ : Context} (W : Core Γ Δ)
+
+/-- Convert an evaluated normalized operation using the single exported
+family-to-point image, then expose its square. Used by both whiskerings. -/
+def operationSquare {X C D : CAT Γ} {F : W.Object X} {f g : MAP C D}
+    (a : W.Arrow f) (b : W.Arrow g) {op : MAP X (f ＝ g)}
+    (c : W.ComparedArrow F (W.normalizedObject a b) op) (p : MAP One X) :
+    SquareCell₂ (W.point (op ◦ p)) (c.target ◦ F.point p) a.comparison b.comparison :=
+  changeEndpoints_to_square _ _ _ _
+    (c.pointImage p ∙ (W.identPoint_image a b (op ◦ p)) ⁻¹)
+
+def chosenSquare {C D : CAT Γ} {f g : MAP C D} (F : W.Arrow f) (G : W.Arrow g)
+    {a : f =₁ g} (c : W.ComparedArrow W.terminalObject (W.normalizedObject F G) a) :
+    SquareCell₂ (W.point a) c.target F.comparison G.comparison :=
+  changeEndpoints_to_square _ _ _ _
+    (W.chosenPointImage c ∙ (W.identPoint_image F G a) ⁻¹)
+
+structure Preservation where
+  inverse : {C D : CAT Γ} → (f g : MAP C D) →
+    (W.pathsObject g f).comparison.functor ◦ W.map (inv₂ (f := f) (g := g)) =₁
+      inv₂ ◦ (W.pathsObject f g).comparison.functor
+  pre : {B C D : CAT Γ} → (f g : MAP C D) → (r : MAP B C) →
+    (W.normalizedObject (W.compose f r) (W.compose g r)).comparison.functor ◦
+        W.map (preWhisker (f := f) (g := g) r) =₁
+      preWhisker (W.map r) ◦ (W.pathsObject f g).comparison.functor
+  post : {B C D : CAT Γ} → (u : MAP C D) → (f g : MAP B C) →
+    (W.normalizedObject (W.compose u f) (W.compose u g)).comparison.functor ◦
+        W.map (postWhisker (f := f) (g := g) u) =₁
+      postWhisker (W.map u) ◦ (W.pathsObject f g).comparison.functor
+  associator : {A B C D : CAT Γ} → (f : MAP A B) → (g : MAP B C) → (h : MAP C D) →
+    (W.normalizedObject (W.tripleLeft h g f) (W.tripleRight h g f)).comparison.functor ◦
+        W.map (comp_assoc f g h) =₁
+      comp_assoc (W.map f) (W.map g) (W.map h) ◦ W.terminal.functor
+
+namespace Preservation
+variable {W} (O : Preservation W)
+
+def inverseArrow {C D : CAT Γ} (f g : MAP C D) :
+    W.ComparedArrow (W.pathsObject f g) (W.pathsObject g f) (inv₂ (f := f) (g := g)) :=
+  ⟨inv₂, O.inverse f g⟩
+
+def inverseScalar {C D : CAT Γ} {f g : MAP C D} (α : f =₁ g) :
+    W.point (α ⁻¹) =₂ (W.point α) ⁻¹ := (O.inverseArrow f g).pointImage α
+
+def inverseFamily {R C D : CAT Γ} {f g : MAP C D} (α : MAP R (f ＝ g)) :
+    W.family (α ⁻¹) =₁ (W.family α) ⁻¹ := (O.inverseArrow f g).familyImage α
+
+def preArrow {B C D : CAT Γ} (f g : MAP C D) (r : MAP B C) :
+    W.ComparedArrow (W.pathsObject f g) (W.normalizedObject (W.compose f r) (W.compose g r))
+      (preWhisker (f := f) (g := g) r) := ⟨preWhisker (W.map r), O.pre f g r⟩
+
+def preScalar {B C D : CAT Γ} {f g : MAP C D} (α : f =₁ g) (r : MAP B C) :
+    SquareCell₂ (W.point (α ▷ r)) (W.point α ▷ W.map r) (W.boundary f r) (W.boundary g r) :=
+  operationSquare W _ _ (O.preArrow f g r) α
+
+def preFamily {R B C D : CAT Γ} {f g : MAP C D} (α : MAP R (f ＝ g)) (r : MAP B C) :
+    (W.normalizedObject (W.compose f r) (W.compose g r)).family (α ▷ r) =₁
+      (W.family α ▷ W.map r) := (O.preArrow f g r).familyImage α
+
+def postArrow {B C D : CAT Γ} (u : MAP C D) (f g : MAP B C) :
+    W.ComparedArrow (W.pathsObject f g) (W.normalizedObject (W.compose u f) (W.compose u g))
+      (postWhisker (f := f) (g := g) u) := ⟨postWhisker (W.map u), O.post u f g⟩
+
+def postScalar {B C D : CAT Γ} {f g : MAP B C} (u : MAP C D) (α : f =₁ g) :
+    SquareCell₂ (W.point (u ◁ α)) (W.map u ◁ W.point α) (W.boundary u f) (W.boundary u g) :=
+  operationSquare W _ _ (O.postArrow u f g) α
+
+def postFamily {R B C D : CAT Γ} {f g : MAP B C} (u : MAP C D) (α : MAP R (f ＝ g)) :
+    (W.normalizedObject (W.compose u f) (W.compose u g)).family (u ◁ α) =₁
+      (W.map u ◁ W.family α) := (O.postArrow u f g).familyImage α
+
+def associatorArrow {A B C D : CAT Γ} (f : MAP A B) (g : MAP B C) (h : MAP C D) :
+    W.ComparedArrow W.terminalObject (W.normalizedObject (W.tripleLeft h g f) (W.tripleRight h g f))
+      (comp_assoc f g h) := ⟨comp_assoc (W.map f) (W.map g) (W.map h), O.associator f g h⟩
+
+def associatorScalar {A B C D : CAT Γ} (f : MAP A B) (g : MAP B C) (h : MAP C D) :
+    SquareCell₂ (W.point (comp_assoc f g h)) (comp_assoc (W.map f) (W.map g) (W.map h))
+      (W.tripleLeft h g f).comparison (W.tripleRight h g f).comparison :=
+  chosenSquare W _ _ (O.associatorArrow f g h)
+
+end Preservation
+
+/-- Primary finite input: whole-family operation comparisons and the chosen
+associator comparison, never independently supplied scalar laws. -/
+structure Finite where
+  products : PreservesProducts W
+  vertical : FamilyComposition.Preservation W products
+  operations : Preservation W
+
+namespace Finite
+variable {W} (F : Finite W)
+def scalarInstances : Internal.Laws W where
+  vertical := F.vertical.scalar
+  inverse := F.operations.inverseScalar
+  pre := F.operations.preScalar
+  post := F.operations.postScalar
+  associator := F.operations.associatorScalar
+end Finite
+end SCT.Contexts.FamilyOperations
+end

@@ -1,0 +1,90 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS05_FiberwiseFibrations.FiberMapPullback
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS02_UniversalLifts.PrescribedBaseImages
+
+/-! The two descriptions of a point of the target fiber under its actual
+fiber functor have the same base frame. The proof uses the whole image of
+the fiber functor before contracting its terminal parameter.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.Fiberwise.FiberMapFrames
+open SCT.Equivalence
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.FunctorialityUniversals SCT.Fibration.CocartesianFunctor
+open SCT.Pullback SCT.Pullback.Squares SCT.Ident.Specialization SCT.Ident.Triangle SCT.Ident.Coherence
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {C D S : CAT Γ} (p : MAP C S) (q : MAP D S) (f : MAP C D)
+  (h : (id₁ S ◦ p) =₁ (q ◦ f)) (t : MAP One S)
+local notation "B" => pullback_cone p t
+local notation "E" => pullback_cone q t
+local notation "k" => FiberInput.fiberMap p q f h t
+local notation "im" => FiberInput.fiberMapImage p q f h t
+local notation "theta" => FunctorOverBase.cell (FiberInput.overBase p q f h)
+local notation "sq" => FiberMapPullback.square p q f h t
+variable (x : MAP One (Pullback p t))
+
+def vertex := (cone_restrict x sq).match
+
+private def endpointNatural {r r' : MAP One (One : CAT Γ)} (b : MAP One S) (c : r =₁ r') :
+    (TerminalParameterFrames.endpoint b r' ∙ (b ◁ c)) =₂ TerminalParameterFrames.endpoint b r := by
+  dsimp only [TerminalParameterFrames.endpoint]
+  calc
+    _ =₂ comp_unitR b ∙ (b ◁ (terminal_identification r' (id₁ One) ∙ c)) := by normalize_ident_whiskering
+    _ =₂ _ := comp₂_cong (id₂ _) (postWhisker b ◁ terminal_unique₂ _ _)
+
+private def compared {s u : Cone q t One} (change : s ≅ᶜ u) :
+    ((TerminalParameterFrames.endpoint t u.right ∙ u.match) ∙ (q ◁ change.left)) =₂
+      (TerminalParameterFrames.endpoint t s.right ∙ s.match) := by
+  calc
+    _ =₂ TerminalParameterFrames.endpoint t u.right ∙ (u.match ∙ (q ◁ change.left)) := comp₂_assoc _ _ _
+    _ =₂ TerminalParameterFrames.endpoint t u.right ∙ ((t ◁ change.right) ∙ s.match) := comp₂_cong (id₂ _) change.compatible
+    _ =₂ (TerminalParameterFrames.endpoint t u.right ∙ (t ◁ change.right)) ∙ s.match := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := comp₂_cong (endpointNatural t change.right) (id₂ _)
+
+def frame :
+    (PrescribedBaseImages.frame E (k ◦ x) ∙ (q ◁ vertex p q f h t x)) =₂
+      (PrescribedBaseImages.frame B x ∙ restrict_triangle q f theta ((B).left ◦ x)) := by
+  let row := Over.BaseChange.liftingCone (comp_over (FiberInput.overBase p q f h)
+    (Over.BaseChange.canonical t (CategoryOverBase.category_over C p)).projection)
+  let after := cone_restrict x row
+  let imx := cone_restrict_image x im
+  let a := comp_assoc x (B).left f
+  let tail := comp_assoc x (B).right t
+  let mid := restrict_triangle q f theta ((B).left ◦ x)
+  let edge := restrict_triangle p (B).left (B).match x
+  let head := TerminalParameterFrames.endpoint t ((B).right ◦ x)
+  have joined : (imx.left ∙ vertex p q f h t x) =₂ a ⁻¹ := by
+    change ((((im).left ▷ x) ∙ (comp_assoc x k (E).left) ⁻¹) ∙
+      (comp_assoc x k (E).left ∙ (((im).left ⁻¹ ▷ x) ∙ a ⁻¹))) =₂ _
+    normalize_ident_whiskering
+  have right : after.match =₂ tail ∙ ((edge ∙ mid) ∙ (q ◁ a)) :=
+    comp₂_cong (id₂ _) ((restrict_composite_triangle q x (B).left f theta (B).match) ⁻¹)
+  calc
+    _ =₂ ((head ∙ after.match) ∙ (q ◁ imx.left)) ∙ (q ◁ vertex p q f h t x) :=
+      comp₂_cong ((compared q t imx) ⁻¹) (id₂ _)
+    _ =₂ (head ∙ after.match) ∙ (q ◁ (imx.left ∙ vertex p q f h t x)) := by normalize_ident_whiskering
+    _ =₂ (head ∙ (tail ∙ ((edge ∙ mid) ∙ (q ◁ a)))) ∙ (q ◁ a ⁻¹) :=
+      comp₂_cong (comp₂_cong (id₂ _) right) (postWhisker q ◁ joined)
+    _ =₂ (head ∙ (tail ∙ edge)) ∙ mid := by normalize_ident_whiskering
+    _ =₂ _ := id₂ _
+
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+/-- Post a lifted arrow across the given triangle and identify its ends
+with the two actual images in the target fibers. -/
+def postedSquare {P : CAT Γ} {x y : MAP P C} {a b : MAP P S} {X Y : MAP P D}
+    (alpha : MorphismFamily x y) (v : MorphismFamily a b)
+    {px : (p ◦ x) =₁ a} {py : (p ◦ y) =₁ b}
+    (over : FamilySquare (Postcomposition.map p alpha) v px py)
+    (dx : (f ◦ x) =₁ X) (dy : (f ◦ y) =₁ Y) (qx : (q ◦ X) =₁ a) (qy : (q ◦ Y) =₁ b)
+    (source : (qx ∙ (q ◁ dx)) =₂ (px ∙ restrict_triangle q f theta x))
+    (target : (qy ∙ (q ◁ dy)) =₂ (py ∙ restrict_triangle q f theta y)) :
+    FamilySquare (Postcomposition.map q (retarget_family (Postcomposition.map f alpha) dx dy)) v qx qy := by
+  let nested := FamilySquare.ofComparison (FunctorTriangle.action f q theta alpha)
+  let changed := ((FamilySquare.retarget (Postcomposition.map f alpha) dx dy).postcompose q).inverse
+  refine (FamilySquare.compose (FamilySquare.compose over nested) changed).adjust ?_ ?_
+  · exact comp_inv_right _ _ ∙ comp₂_cong (source ⁻¹) (id₂ _)
+  · exact comp_inv_right _ _ ∙ comp₂_cong (target ⁻¹) (id₂ _)
+
+end SCT.Fibration.Fiberwise.FiberMapFrames

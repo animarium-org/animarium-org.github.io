@@ -1,0 +1,49 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS09_FamiliesAndLimits.PullbackDiagrams
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationRestriction.PresentationRestriction
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentificationPresentations.IdentificationPostcomposition
+
+/-! A transformation over a constant base diagram supplies a complete cone
+diagram after base change. The prescribed base triangle enters both endpoints.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.RelativePullback
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P Q C D T : CAT Γ} {f : MAP C D} {v : MAP T D}
+  {x y : MAP P C} {b : MAP P D} {family : MorphismFamily x y}
+  {source : f ◦ x =₁ b} {target : f ◦ y =₁ b}
+
+private def identitySquare {a b : MAP Q D} (change : a =₁ b) :
+    FamilySquare (identity_family a) (identity_family b) change change where
+  arrow := IdentityTransport.changeArrow change
+  sourceSquare := IdentityTransport.changeFrame change zero
+  targetSquare := IdentityTransport.changeFrame change one
+
+def endpointFrame (r : MAP Q P) (q : MAP Q T) (matching : b ◦ r =₁ v ◦ q)
+    {z : MAP P C} (frame : f ◦ z =₁ b) : f ◦ (z ◦ r) =₁ v ◦ q :=
+  matching ∙ ((frame ▷ r) ∙ (comp_assoc r z f) ⁻¹)
+
+def square (given : FamilySquare (Postcomposition.map f family) (identity_family b) source target)
+    (r : MAP Q P) (q : MAP Q T) (matching : b ◦ r =₁ v ◦ q) :
+    FamilySquare (Postcomposition.map f (restrict_family family r))
+      (Postcomposition.map v (identity_family q))
+      (endpointFrame r q matching source) (endpointFrame r q matching target) := by
+  let restricted := FamilySquare.compose (given.restrict r) (FamilySquare.postRestriction f family r).inverse
+  let constant := FamilySquare.compose (FamilySquare.ofIdentification (IdentityTransport.restriction b r)) restricted
+  let changed := FamilySquare.compose (identitySquare matching) constant
+  let result := FamilySquare.compose (FamilySquare.ofIdentification (IdentificationConversion.postIdentity v q)).inverse changed
+  exact result.adjust
+    (comp₂_cong (id₂ matching) (Single.comp₂_unitL _) ∙
+      (Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _)))
+    (comp₂_cong (id₂ matching) (Single.comp₂_unitL _) ∙
+      (Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _)))
+
+def coneDiagram (given : FamilySquare (Postcomposition.map f family) (identity_family b) source target)
+    (r : MAP Q P) (q : MAP Q T) (matching : b ◦ r =₁ v ◦ q) : ConeDiagram f v Q :=
+  ConeDiagram.ofSquare (restrictDiagram (decode family) r) (constantDiagram q)
+    ((((decodedPresentation family).restrict r).postcompose f).diagramSquare
+      ((identityPresentation q).postcompose v) (square given r q matching))
+end SCT.Morphism.Family.RelativePullback

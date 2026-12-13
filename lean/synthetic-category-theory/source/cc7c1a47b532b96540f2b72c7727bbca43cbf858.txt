@@ -1,0 +1,161 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS05_WeakeningPullbacks.WeakenRelativeFunctors
+import SCT.VolumeI.Chapter05_Contexts.S04_SectionsAndTotals.SS03_WeakeningTotals.DependentProductTests
+
+/-! The canonical comparison for relative functors is an equivalence. Passing
+from dependent products to relative functors changes the presentation of
+the target pullback; its two inverse triangles account for this change.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Theory.ContextTheory.RelativeFunctors
+open SCT SCT.Operations SCT.Contexts SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Equivalence SCT.Ident.Coherence SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable (T : ContextTheory) {Γ : Context} (K : AN Γ) {S : CAT Γ}
+    (C D : CategoryOverBase S) (H : RelativeFunctor.Presentation C D)
+    (Q : RelativeFunctor.Presentation (weaken T K C) (weaken T K D))
+
+abbrev targetChange := BaseChange.comparison (weakenedPullback T K C.map D)
+  (BaseChange.canonical (weaken T K C).map (weaken T K D))
+
+abbrev targetBack := BaseChange.comparison
+  (BaseChange.canonical (weaken T K C).map (weaken T K D)) (weakenedPullback T K C.map D)
+
+abbrev applied {B : CategoryOverBase ((T.extension K).weakening.obj S)} (g : FunctorOverBase B (weaken T K H.product)) :=
+  DependentProductTests.evaluate (T.extension K) C.map H B g
+
+/-- On the universal family, projection from the local target pullback gives
+the weakened evaluation used to define the relative comparison. -/
+def universalProjection :
+    IdentificationOver (A := One)
+      (comp_over_map (weaken T K C).map (BaseChange.canonical _ (weaken T K D)).projection
+        (comp_over (targetChange T K C D) (applied T K C D H (id_over _))))
+      (evaluation T K C D H) := by
+  let f := (weaken T K C).map
+  let old := weakenedPullback T K C.map D
+  let new := BaseChange.canonical f (weaken T K D)
+  let a := applied T K C D H (id_over _)
+  let domain := BaseChange.comparison (BaseChange.canonical f (weaken T K H.product)) (weakenedPullback T K C.map H.product)
+  let weakenEval := RelativeFamilies.functor (W := (T.extension K).weakening) H.evaluation
+  exact comp_identification_over (ChangeOfBase.associatorAlong f old.projection weakenEval domain).symm
+    (comp_identification_over (ChangeOfBase.preAlong f (BaseChange.comparisonProjection old new) a)
+      (ChangeOfBase.associatorAlong f new.projection (targetChange T K C D) a).symm)
+
+def universalEvaluation :
+    IdentificationOver (A := One) (DependentProduct.uncurry Q.toEvaluation (comparison T K C D H Q))
+      (comp_over (targetChange T K C D) (applied T K C D H (id_over _))) := by
+  let new := BaseChange.canonical (weaken T K C).map (weaken T K D)
+  let a := comp_over (targetChange T K C D) (applied T K C D H (id_over _))
+  calc
+    IdentificationOver (A := One) _ (BaseChange.lift new (evaluation T K C D H)) :=
+      DependentProduct.beta Q _
+    IdentificationOver (A := One) _ (BaseChange.lift new (comp_over_map (weaken T K C).map new.projection a)) :=
+      BaseChange.liftComparison new (universalProjection T K C D H).symm
+    IdentificationOver (A := One) _ _ := BaseChange.liftProjection new a
+
+/-- On every contextual test the comparison classifies the weakened evaluation,
+including its triangle over the weakened source category. -/
+def evaluationOnTest {B : CategoryOverBase ((T.extension K).weakening.obj S)} (g : FunctorOverBase B (weaken T K H.product)) :
+    IdentificationOver (A := One)
+      (DependentProduct.uncurry Q.toEvaluation (comp_over (comparison T K C D H Q) g))
+      (comp_over (targetChange T K C D) (applied T K C D H g)) := by
+  let ext := T.extension K
+  let r := DependentProductTests.pulled ext C.map g
+  let ev := applied T K C D H (id_over _)
+  let change := targetChange T K C D
+  calc
+    IdentificationOver (A := One) _ (comp_over (DependentProduct.uncurry Q.toEvaluation (comparison T K C D H Q)) r) :=
+      DependentProduct.uncurryPrecompose Q.toEvaluation _ _
+    IdentificationOver (A := One) _ (comp_over (comp_over change ev) r) :=
+      (universalEvaluation T K C D H Q).precompose r
+    IdentificationOver (A := One) _ (comp_over change (comp_over ev r)) := IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over change (applied T K C D H (comp_over (id_over _) g))) :=
+      (DependentProductTests.evaluatePrecompose ext C.map H (id_over _) g).symm.postcompose change
+    IdentificationOver (A := One) _ _ :=
+      (DependentProductTests.evaluateComparison ext C.map H B (IdentificationOver.leftUnit g)).postcompose change
+
+/-- The β-law over an arbitrary total test. Restrict its ordinary uncurrying
+to the total of the native contextual pullback, using the comparison over C.
+The remaining change converts the weakened target pullback to the local choice. -/
+def relativeEvaluationOnTotal {B : CategoryOverBase ((T.extension K).weakening.obj S)} (g : FunctorOverBase B (weaken T K H.product)) :
+    IdentificationOver (A := One)
+      (DependentProduct.uncurry Q.toEvaluation (comp_over (comparison T K C D H Q) g))
+      (comp_over (targetChange T K C D)
+        (DependentProductTests.read (T.extension K) (DependentProductTests.domain (T.extension K) C.map B)
+          (comp_over (DependentProduct.uncurry H.toEvaluation (DependentProductTests.extendMap (T.extension K) B g))
+            (TotalPullback.comparisonOver (T.extension K) B.map C.map)))) := by
+  let ext := T.extension K
+  let F := DependentProductTests.extendMap ext B g
+  calc
+    IdentificationOver (A := One) _ (comp_over (targetChange T K C D) (applied T K C D H g)) :=
+      evaluationOnTest T K C D H Q g
+    IdentificationOver (A := One) _ (comp_over (targetChange T K C D)
+        (applied T K C D H (DependentProductTests.read ext B F))) :=
+      (DependentProductTests.evaluateComparison ext C.map H B (DependentProductTests.extensionBeta ext B g)).postcompose _
+    IdentificationOver (A := One) _ _ :=
+      (DependentProductTests.naturality ext C.map H B F).symm.postcompose _
+
+
+/-- Classify the local evaluation after returning to the weakened target
+pullback. The classification takes its test to the original context. -/
+def inverse : FunctorOverBase Q.product (weaken T K H.product) :=
+  DependentProductTests.classify (T.extension K) C.map H Q.product
+    (comp_over (targetBack T K C D) Q.evaluation)
+
+def rightLaw :
+    IdentificationOver (A := One) (comp_over (comparison T K C D H Q) (inverse T K C D H Q)) (id_over Q.product) := by
+  let change := targetChange T K C D
+  let back := targetBack T K C D
+  let inv := inverse T K C D H Q
+  let new := BaseChange.canonical (weaken T K C).map (weaken T K D)
+  let old := weakenedPullback T K C.map D
+  apply DependentProduct.unique Q
+  calc
+    IdentificationOver (A := One) _ (comp_over change (applied T K C D H inv)) := evaluationOnTest T K C D H Q inv
+    IdentificationOver (A := One) _ (comp_over change (comp_over back Q.evaluation)) :=
+      (DependentProductTests.classificationBeta (T.extension K) C.map H Q.product (comp_over back Q.evaluation)).postcompose change
+    IdentificationOver (A := One) _ (comp_over (comp_over change back) Q.evaluation) := (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ (comp_over (id_over _) Q.evaluation) :=
+      (BaseChange.comparisonTriangle new old).precompose Q.evaluation
+    IdentificationOver (A := One) _ Q.evaluation := IdentificationOver.leftUnit _
+    IdentificationOver (A := One) _ _ := (DependentProduct.uncurryIdentity Q.toEvaluation).symm
+
+def leftLaw :
+    IdentificationOver (A := One) (comp_over (inverse T K C D H Q) (comparison T K C D H Q))
+      (id_over (weaken T K H.product)) := by
+  let ext := T.extension K
+  let change := targetChange T K C D
+  let back := targetBack T K C D
+  let c := comparison T K C D H Q
+  let inv := inverse T K C D H Q
+  let r := DependentProductTests.pulled ext C.map c
+  let ev := applied T K C D H (id_over _)
+  let new := BaseChange.canonical (weaken T K C).map (weaken T K D)
+  let old := weakenedPullback T K C.map D
+  apply DependentProductTests.evaluationReflect ext C.map H
+  calc
+    IdentificationOver (A := One) _ (comp_over (applied T K C D H inv) r) :=
+      DependentProductTests.evaluatePrecompose ext C.map H inv c
+    IdentificationOver (A := One) _ (comp_over (comp_over back Q.evaluation) r) :=
+      (DependentProductTests.classificationBeta ext C.map H Q.product (comp_over back Q.evaluation)).precompose r
+    IdentificationOver (A := One) _ (comp_over back (DependentProduct.uncurry Q.toEvaluation c)) := IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over back (comp_over change ev)) :=
+      (universalEvaluation T K C D H Q).postcompose back
+    IdentificationOver (A := One) _ (comp_over (comp_over back change) ev) := (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ (comp_over (id_over _) ev) := (BaseChange.comparisonTriangle old new).precompose ev
+    IdentificationOver (A := One) _ _ := IdentificationOver.leftUnit _
+
+/-- Weakening preserves the relative functor classifier, with the original
+evaluation selecting the comparison. -/
+def comparisonIsEquiv : IsEquiv (comparison T K C D H Q).functor where
+  inverse := (inverse T K C D H Q).functor
+  left_inverse_law := (leftLaw T K C D H Q).identification ⁻¹
+  right_inverse_law := (rightLaw T K C D H Q).identification ⁻¹
+
+def equivalence : EquivalenceOver (weaken T K H.product) Q.product :=
+  ⟨comparison T K C D H Q, comparisonIsEquiv T K C D H Q⟩
+
+end SCT.Theory.ContextTheory.RelativeFunctors
+end

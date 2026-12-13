@@ -1,0 +1,398 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Terminal
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Inverses
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.IdentificationSquares
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.FunctorCoherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Triangles
+
+/-! # Squares of functors
+
+A square from `f : A → B` to `f' : A' → B'` consists of functors `A → A'` and
+`B → B'` together with an identification filling the square. This file defines
+identity squares, composite squares and identifications between squares, and
+shows that composition of squares is unital, associative and compatible with
+identifications of squares.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.Square
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E K P Q R T W X Y Z : CAT Γ}
+open SCT.Ident.Specialization
+open SCT.Ident.Inverses
+open SCT.Ident.Square
+  (identity_square₂ paste_square₂ adjoin_square₂ transpose_square₂
+   inverse_square₂ inv_comp_square₂ post_square₂ pre_square₂
+   hcomp_square₂_outer hcomp_square₂_inner replace_sides₂ replace_edges₂
+   constant_square₂ unconst_sides₂ const_sides₂ project_composite
+   postwhiskered_composite prewhiskered_composite fill_cube₂)
+open SCT.Ident.FunctorCoherence
+open SCT.Ident.Triangle
+/-- A square from `f : A → B` to `f' : A' → B'`: functors `A → A'` and `B → B'`
+with an identification `f' ∘ source_map = target_map ∘ f`. -/
+structure Square {A B A' B' : CAT Γ} (f : MAP A B) (f' : MAP A' B') where
+  square ::
+  source_map : MAP A A'
+  target_map : MAP B B'
+  cell : (f' ◦ source_map) =₁ (target_map ◦ f)
+open Square
+
+/-- The identity square on `f`, filled by the unitors. -/
+def id_square {A B : CAT Γ} (f : MAP A B) :
+    Square f f :=
+  square (SCT.id₁ A) (SCT.id₁ B)
+  ((comp_unitL f) ⁻¹ ∙ comp_unitR f)
+
+/-- The composite of two squares, placed side by side; its cell pastes the two cells
+with associators. -/
+def comp_square {A B A' B' A'' B'' : CAT Γ} {f : MAP A B} {f' : MAP A' B'} {f'' : MAP A'' B''} (Q : Square f' f'') (P : Square f f') :
+    Square f f'' :=
+  square (source_map Q ◦ source_map P) (target_map Q ◦ target_map P)
+  ((comp_assoc f (target_map P) (target_map Q)) ⁻¹ ∙
+    ((target_map Q ◁ cell P) ∙
+      (comp_assoc (source_map P) f' (target_map Q) ∙
+        ((cell Q ▷ source_map P) ∙
+          (comp_assoc (source_map P) (source_map Q) f'') ⁻¹))))
+/-- A square of functors read with `top`, `left`, `right` and `bottom` sides. -/
+structure FunctorSquare (C D C' D' : CAT Γ) where
+  functor_square_data ::
+  top : MAP C D
+  left : MAP C C'
+  right : MAP D D'
+  bottom : MAP C' D'
+  cell : (right ◦ top) =₁ (bottom ◦ left)
+open FunctorSquare (functor_square_data)
+
+/-- A square from `f` to `f'`, read as a square with `f` and `f'` as vertical sides. -/
+def functor_square {A B A' B' : CAT Γ} {f : MAP A B} {f' : MAP A' B'} (P : Square f f') :
+    FunctorSquare A A' B B' :=
+  functor_square_data (Square.source_map P) f f' (Square.target_map P) (Square.cell P)
+
+/-- A square of functors, read as a square between its left and right sides. -/
+def from_functor_square {C D C' D' : CAT Γ} (s : FunctorSquare C D C' D') :
+    Square (FunctorSquare.left s) (FunctorSquare.right s) :=
+  square (FunctorSquare.top s) (FunctorSquare.bottom s) (FunctorSquare.cell s)
+/-- An identification of two squares from `f` to `f'`: identifications of the source
+and target functors under which the two cells agree. -/
+structure SquareEquality {A B A' B' : CAT Γ} {f : MAP A B} {f' : MAP A' B'} (P Q : Square f f') where
+  source_identification : Square.source_map P =₁ Square.source_map Q
+  target_identification : Square.target_map P =₁ Square.target_map Q
+  compatibility : ((target_identification ▷ f) ∙ Square.cell P) =₂
+    (Square.cell Q ∙ (f' ◁ source_identification))
+
+/-- The compatibility of an identification of squares, as a square of identifications. -/
+def square_equality_cell {A B A' B' : CAT Γ} {f : MAP A B} {f' : MAP A' B'} {P Q : Square f f'} (E : SquareEquality P Q) :
+    SquareCell₂ (Square.cell P) (Square.cell Q) (f' ◁ SquareEquality.source_identification E) (SquareEquality.target_identification E ▷ f) :=
+  SquareEquality.compatibility E
+
+/-- Every square is identified with itself. -/
+def square_equality_refl {A B A' B' : CAT Γ} {f : MAP A B} {f' : MAP A' B'} (P : Square f f') :
+    SquareEquality P P :=
+  let s := Square.source_map P
+  let t := Square.target_map P
+  let c := Square.cell P
+  { source_identification := id₂ s
+    , target_identification := id₂ t
+    , compatibility :=
+        (comp₂_cong (id₂ c) (postWhisker_id₂ f' s)) ⁻¹ ∙ ((Single.comp₂_unitR c) ⁻¹ ∙
+          (Single.comp₂_unitL c ∙ comp₂_cong (preWhisker_id₂ t f) (id₂ c)))
+    }
+
+/-- Identifications of squares can be reversed. -/
+def square_equality_sym {A B A' B' : CAT Γ} {f : MAP A B} {f' : MAP A' B'} {P Q : Square f f'} (E : SquareEquality P Q) :
+    SquareEquality Q P :=
+  let s := SquareEquality.source_identification E
+  let t := SquareEquality.target_identification E
+  { source_identification := s ⁻¹
+  , target_identification := t ⁻¹
+  , compatibility := replace_sides₂
+      ((postWhisker_inverse f' s) ⁻¹) ((preWhisker_inverse t f) ⁻¹)
+      (inverse_square₂ (t := Square.cell P) (b := Square.cell Q)
+        (l := f' ◁ s) (r := t ▷ f) (square_equality_cell E))
+  }
+
+/-- Identifications of squares compose. -/
+def square_equality_trans {A B A' B' : CAT Γ} {f : MAP A B} {f' : MAP A' B'} {P Q R : Square f f'} (E : SquareEquality P Q) (F : SquareEquality Q R) :
+    SquareEquality P R :=
+  let s₁ := SquareEquality.source_identification E
+  let t₁ := SquareEquality.target_identification E
+  let s₂ := SquareEquality.source_identification F
+  let t₂ := SquareEquality.target_identification F
+  { source_identification := s₂ ∙ s₁
+  , target_identification := t₂ ∙ t₁
+  , compatibility := replace_sides₂
+      ((postWhisker_comp₂ f' s₂ s₁) ⁻¹) ((preWhisker_comp₂ t₂ t₁ f) ⁻¹)
+      (paste_square₂ (t := Square.cell P) (m := Square.cell Q) (b := Square.cell R)
+        (square_equality_cell E) (square_equality_cell F))
+  }
+
+/-- Composition of squares respects identifications of the second square. -/
+def comp_square_congL {A B A' B' A'' B'' : CAT Γ} {f : MAP A B} {f' : MAP A' B'} {f'' : MAP A'' B''} {Q Q' : Square f' f''} (E : SquareEquality Q Q') (P : Square f f') :
+    SquareEquality (comp_square Q P) (comp_square Q' P) :=
+  let x₀ := f
+  let x₁ := f'
+  let x₂ := f''
+  let g := source_map Q
+  let g' := source_map Q'
+  let G := target_map Q
+  let G' := target_map Q'
+  let β := cell Q
+  let β' := cell Q'
+  let f := source_map P
+  let F := target_map P
+  let α := cell P
+  let θ := SquareEquality.source_identification E
+  let ψ := SquareEquality.target_identification E
+  let first : SquareCell₂ (x₂ ◁ (θ ▷ f)) ((x₂ ◁ θ) ▷ f)
+        ((comp_assoc f g x₂) ⁻¹) ((comp_assoc f g' x₂) ⁻¹) := inverse_square₂ (t := (x₂ ◁ θ) ▷ f) (b := x₂ ◁ (θ ▷ f))
+        (l := comp_assoc f g x₂) (r := comp_assoc f g' x₂) (Single.whisker_assoc θ f x₂)
+  let second : SquareCell₂ ((x₂ ◁ θ) ▷ f) ((ψ ▷ x₁) ▷ f) (β ▷ f) (β' ▷ f) := pre_square₂ f (t := x₂ ◁ θ) (b := ψ ▷ x₁) (l := β) (r := β')
+        ((square_equality_cell E) ⁻¹)
+  let third : SquareCell₂ ((ψ ▷ x₁) ▷ f) (ψ ▷ (x₁ ◦ f))
+        (comp_assoc f x₁ G) (comp_assoc f x₁ G') := Single.preWhisker_comp ψ x₁ f
+  let fourth : SquareCell₂ (ψ ▷ (x₁ ◦ f)) (ψ ▷ (F ◦ x₀)) (G ◁ α) (G' ◁ α) := (interchange ψ α) ⁻¹
+  let fifth : SquareCell₂ (ψ ▷ (F ◦ x₀)) ((ψ ▷ F) ▷ x₀)
+        ((comp_assoc x₀ F G) ⁻¹) ((comp_assoc x₀ F G') ⁻¹) := inverse_square₂ (t := (ψ ▷ F) ▷ x₀) (b := ψ ▷ (F ◦ x₀))
+        (l := comp_assoc x₀ F G) (r := comp_assoc x₀ F G') (Single.preWhisker_comp ψ F x₀)
+  let pasted := paste_square₂ (paste_square₂ (paste_square₂ (paste_square₂
+        first second) third) fourth) fifth
+  { source_identification := θ ▷ f
+    , target_identification := ψ ▷ F
+    , compatibility := pasted ⁻¹
+    }
+
+/-- Composition of squares respects identifications of the first square. -/
+def comp_square_congR {A B A' B' A'' B'' : CAT Γ} {f : MAP A B} {f' : MAP A' B'} {f'' : MAP A'' B''} (Q : Square f' f'') {P P' : Square f f'} (E : SquareEquality P P') :
+    SquareEquality (comp_square Q P) (comp_square Q P') :=
+  let x₀ := f
+  let x₁ := f'
+  let x₂ := f''
+  let g := source_map Q
+  let G := target_map Q
+  let β := cell Q
+  let f := source_map P
+  let f' := source_map P'
+  let F := target_map P
+  let F' := target_map P'
+  let α := cell P
+  let α' := cell P'
+  let η := SquareEquality.source_identification E
+  let φ := SquareEquality.target_identification E
+  let first : SquareCell₂ (x₂ ◁ (g ◁ η)) ((x₂ ◦ g) ◁ η)
+        ((comp_assoc f g x₂) ⁻¹) ((comp_assoc f' g x₂) ⁻¹) := inverse_square₂ (t := (x₂ ◦ g) ◁ η) (b := x₂ ◁ (g ◁ η))
+        (l := comp_assoc f g x₂) (r := comp_assoc f' g x₂) (Single.postWhisker_comp η g x₂)
+  let second : SquareCell₂ ((x₂ ◦ g) ◁ η) ((G ◦ x₁) ◁ η) (β ▷ f) (β ▷ f') := interchange β η
+  let third : SquareCell₂ ((G ◦ x₁) ◁ η) (G ◁ (x₁ ◁ η))
+        (comp_assoc f x₁ G) (comp_assoc f' x₁ G) := Single.postWhisker_comp η x₁ G
+  let fourth : SquareCell₂ (G ◁ (x₁ ◁ η)) (G ◁ (φ ▷ x₀)) (G ◁ α) (G ◁ α') := post_square₂ G (t := x₁ ◁ η) (b := φ ▷ x₀) (l := α) (r := α')
+        ((square_equality_cell E) ⁻¹)
+  let fifth : SquareCell₂ (G ◁ (φ ▷ x₀)) ((G ◁ φ) ▷ x₀)
+        ((comp_assoc x₀ F G) ⁻¹) ((comp_assoc x₀ F' G) ⁻¹) := inverse_square₂ (t := (G ◁ φ) ▷ x₀) (b := G ◁ (φ ▷ x₀))
+        (l := comp_assoc x₀ F G) (r := comp_assoc x₀ F' G) (Single.whisker_assoc φ x₀ G)
+  let pasted := paste_square₂ (paste_square₂ (paste_square₂ (paste_square₂
+        first second) third) fourth) fifth
+  { source_identification := g ◁ η
+    , target_identification := G ◁ φ
+    , compatibility := pasted ⁻¹
+    }
+
+/-- Composition of squares respects identifications of both squares. -/
+def comp_square_cong {A B A' B' A'' B'' : CAT Γ} {f : MAP A B} {f' : MAP A' B'} {f'' : MAP A'' B''} {Q Q' : Square f' f''} {P P' : Square f f'} (E : SquareEquality Q Q') (F : SquareEquality P P') :
+    SquareEquality (comp_square Q P) (comp_square Q' P') :=
+  square_equality_trans (comp_square_congR Q F) (comp_square_congL E P')
+
+/-- The cell of a composite square, written as the postcomposed first cell followed
+by the restricted second cell. -/
+def comp_square_cell_factor {A B A' B' A'' B'' : CAT Γ} {f : MAP A B} {f' : MAP A' B'} {f'' : MAP A'' B''} (Q : Square f' f'') (P : Square f f') :
+    Square.cell (comp_square Q P) =₂ (post_square_cell (Square.target_map Q) f (Square.target_map P) f' (Square.source_map P) (Square.cell P) ∙ restrict_triangle f'' (Square.source_map Q) (Square.cell Q) (Square.source_map P)) :=
+  let x₀ := f
+  let x₁ := f'
+  let x₂ := f''
+  let G := target_map Q
+  let F := target_map P
+  let f := source_map P
+  let tail := restrict_triangle x₂ (source_map Q) (cell Q) f
+  (comp₂_assoc ((comp_assoc x₀ F G) ⁻¹) ((G ◁ cell P) ∙ comp_assoc f x₁ G) tail) ⁻¹ ∙
+    comp₂_cong (id₂ ((comp_assoc x₀ F G) ⁻¹))
+      ((comp₂_assoc (G ◁ cell P) (comp_assoc f x₁ G) tail) ⁻¹)
+
+/-- Composing with an identity square on the right gives the square back. -/
+def comp_square_unitR {A B A' B' : CAT Γ} {x : MAP A B} {y : MAP A' B'} (P : Square x y) :
+    SquareEquality (comp_square P (id_square x)) P :=
+  let f := Square.source_map P
+  let F := Square.target_map P
+  let α := Square.cell P
+  let u := comp_unitR F ▷ x
+  let A₀ := comp_assoc x (SCT.id₁ _) F
+  let B₀ := F ◁ Square.cell (id_square x)
+  let C₀ := comp_assoc (SCT.id₁ A) x F
+  let D₀ := α ▷ SCT.id₁ A
+  let E₀ := (comp_assoc (SCT.id₁ A) f y) ⁻¹
+  let head := comp_inv_right (F ◁ comp_unitL x) A₀ ∙
+        comp₂_cong (Whiskered.triangle x F) (id₂ (A₀ ⁻¹))
+  let middle := (postWhisker F ◁ comp_inv_left (comp_unitL x) (comp_unitR x)) ∙
+        (postWhisker_comp₂ F (comp_unitL x) (Square.cell (id_square x))) ⁻¹
+  let finish := comp_inv_right (y ◁ comp_unitR f) (comp_assoc (SCT.id₁ A) f y) ∙
+        comp₂_cong (right_unitor_comp f y) (id₂ E₀)
+  { source_identification := comp_unitR f
+    , target_identification := comp_unitR F
+    , compatibility := comp₂_cong (id₂ α) finish ∙
+        (comp₂_assoc α (comp_unitR (y ◦ f)) E₀ ∙
+        (comp₂_cong (Single.preWhisker_id α) (id₂ E₀) ∙
+        ((comp₂_assoc (comp_unitR (F ◦ x)) D₀ E₀) ⁻¹ ∙
+        (comp₂_cong ((right_unitor_comp x F) ⁻¹) (id₂ (D₀ ∙ E₀)) ∙
+        ((comp₂_assoc (F ◁ comp_unitR x) C₀ (D₀ ∙ E₀)) ⁻¹ ∙
+        (comp₂_cong middle (id₂ (C₀ ∙ (D₀ ∙ E₀))) ∙
+        ((comp₂_assoc (F ◁ comp_unitL x) B₀ (C₀ ∙ (D₀ ∙ E₀))) ⁻¹ ∙
+        (comp₂_cong head (id₂ (B₀ ∙ (C₀ ∙ (D₀ ∙ E₀)))) ∙
+          (comp₂_assoc u (A₀ ⁻¹) (B₀ ∙ (C₀ ∙ (D₀ ∙ E₀)))) ⁻¹))))))))
+    }
+
+/-- Composing with an identity square on the left gives the square back. -/
+def comp_square_unitL {A B A' B' : CAT Γ} {x : MAP A B} {y : MAP A' B'} (P : Square x y) :
+    SquareEquality (comp_square (id_square y) P) P :=
+  let f := Square.source_map P
+  let F := Square.target_map P
+  let α := Square.cell P
+  let u := comp_unitL F ▷ x
+  let A₀ := comp_assoc x F (SCT.id₁ B')
+  let B₀ := SCT.id₁ B' ◁ α
+  let C₀ := comp_assoc f y (SCT.id₁ B')
+  let D₀ := Square.cell (id_square y) ▷ f
+  let E₀ := (comp_assoc f (SCT.id₁ _) y) ⁻¹
+  let head := comp_inv_right (comp_unitL (F ◦ x)) A₀ ∙
+        comp₂_cong ((left_unitor_comp x F) ⁻¹) (id₂ (A₀ ⁻¹))
+  let middle := (preWhisker f ◁ comp_inv_left (comp_unitL y) (comp_unitR y)) ∙
+        (preWhisker_comp₂ (comp_unitL y) (Square.cell (id_square y)) f) ⁻¹
+  let finish := comp_inv_right (y ◁ comp_unitL f) (comp_assoc f (SCT.id₁ _) y) ∙
+        comp₂_cong (Whiskered.triangle f y) (id₂ E₀)
+  let tail := finish ∙
+        (comp₂_cong middle (id₂ E₀) ∙
+        ((comp₂_assoc (comp_unitL y ▷ f) D₀ E₀) ⁻¹ ∙
+        (comp₂_cong (left_unitor_comp f y) (id₂ (D₀ ∙ E₀)) ∙
+          (comp₂_assoc (comp_unitL (y ◦ f)) C₀ (D₀ ∙ E₀)) ⁻¹)))
+  { source_identification := comp_unitL f
+    , target_identification := comp_unitL F
+    , compatibility := comp₂_cong (id₂ α) tail ∙
+        (comp₂_assoc α (comp_unitL (y ◦ f)) (C₀ ∙ (D₀ ∙ E₀)) ∙
+        (comp₂_cong (Single.postWhisker_id α) (id₂ (C₀ ∙ (D₀ ∙ E₀))) ∙
+        ((comp₂_assoc (comp_unitL (F ◦ x)) B₀ (C₀ ∙ (D₀ ∙ E₀))) ⁻¹ ∙
+        (comp₂_cong head (id₂ (B₀ ∙ (C₀ ∙ (D₀ ∙ E₀)))) ∙
+          (comp₂_assoc u (A₀ ⁻¹) (B₀ ∙ (C₀ ∙ (D₀ ∙ E₀)))) ⁻¹))))
+    }
+
+private def post_cancel_inverse {X Y Z : CAT Γ} (F : MAP Y Z) {u v : MAP X Y} (β : u =₁ v) {w : MAP X Z} (α : w =₁ (F ◦ v)) :
+    ((F ◁ β) ∙ ((F ◁ β ⁻¹) ∙ α)) =₂ α :=
+  comp_inv_left (F ◁ β) α ∙
+  comp₂_cong (id₂ (F ◁ β)) (comp₂_cong (postWhisker_inverse F β) (id₂ α))
+
+private def pre_cancel_inverse {R X Y : CAT Γ} {u v w : MAP X Y} (β : v =₁ w) (α : u =₁ w) (r : MAP R X) :
+    ((β ▷ r) ∙ ((β ⁻¹ ∙ α) ▷ r)) =₂ (α ▷ r) :=
+  (preWhisker r ◁ comp_inv_left β α) ∙
+  (preWhisker_comp₂ β (β ⁻¹ ∙ α) r) ⁻¹
+
+/-- Restricting the cell of a composite square along `f` agrees with pasting the
+restricted cells, up to the associators. -/
+def restrict_paste {A₀ A₁ A₂ A₃ B₁ B₂ B₃ : CAT Γ} (f : MAP A₀ A₁) {g : MAP A₁ A₂} {h : MAP A₂ A₃} {G : MAP B₁ B₂} {H : MAP B₂ B₃} {x₁ : MAP A₁ B₁} {x₂ : MAP A₂ B₂} {x₃ : MAP A₃ B₃} (γ : (x₃ ◦ h) =₁ (H ◦ x₂)) (β : (x₂ ◦ g) =₁ (G ◦ x₁)) :
+    (comp_assoc f (G ◦ x₁) H ∙ ((comp_assoc x₁ G H ▷ f) ∙ restrict_triangle x₃ (h ◦ g) (Square.cell (comp_square (square h H γ) (square g G β))) f)) =₂ ((H ◁ restrict_triangle x₂ g β f) ∙ (comp_assoc (g ◦ f) x₂ H ∙ (restrict_triangle x₃ h γ (g ◦ f) ∙ (x₃ ◁ comp_assoc f g h)))) :=
+  let A := comp_assoc f (G ◦ x₁) H
+  let B := comp_assoc x₁ G H
+  let C := comp_assoc g x₂ H
+  let T := restrict_triangle x₃ h γ g
+  let tail := (comp_assoc f (h ◦ g) x₃) ⁻¹
+  let S := (H ◁ β) ∙ (C ∙ T)
+  let paste := Square.cell (comp_square (square h H γ) (square g G β))
+  let β' := (H ◁ β) ▷ f
+  let C' := C ▷ f
+  let T' := T ▷ f
+  let βImage := H ◁ (β ▷ f)
+  let middle := comp_assoc f (x₂ ◦ g) H
+  let inputA := comp_assoc f g x₂
+  let nextA := comp_assoc (g ◦ f) x₂ H
+  let endA := comp_assoc f g (H ◦ x₂)
+  let final_edge := restrict_triangle x₃ h γ (g ◦ f) ∙ (x₃ ◁ comp_assoc f g h)
+  let pentagon_right : (nextA ∙ endA) =₂ ((H ◁ inputA) ∙ (middle ∙ C')) := comp₂_assoc (H ◁ inputA) middle C' ∙ Whiskered.pentagon f g x₂ H
+  let corner := cancel_left (H ◁ inputA)
+        ((post_cancel_inverse H inputA (nextA ∙ endA)) ⁻¹ ∙ pentagon_right ⁻¹)
+  let transport := restrict_triangle_twice x₃ h γ g f
+  let expandS := comp₂_cong (id₂ β') (preWhisker_comp₂ C T f) ∙
+        preWhisker_comp₂ (H ◁ β) (C ∙ T) f
+  let cancelB := comp₂_cong (pre_cancel_inverse B S f) (id₂ tail) ∙
+        (comp₂_assoc (B ▷ f) (paste ▷ f) tail) ⁻¹
+  let expand := comp₂_cong (id₂ A)
+        (comp₂_cong (id₂ β') (comp₂_assoc C' T' tail) ∙
+          (comp₂_assoc β' (C' ∙ T') tail ∙
+            comp₂_cong expandS (id₂ tail)))
+  let firstExchange := comp₂_cong (Single.whisker_assoc β f H) (id₂ (C' ∙ (T' ∙ tail))) ∙
+        (comp₂_assoc A β' (C' ∙ (T' ∙ tail))) ⁻¹
+  let secondExchange := comp₂_assoc βImage middle (C' ∙ (T' ∙ tail))
+  let useCorner := comp₂_cong (id₂ βImage)
+        (comp₂_cong corner (id₂ (T' ∙ tail)) ∙
+          (comp₂_assoc middle C' (T' ∙ tail)) ⁻¹)
+  let finishTail := comp₂_cong (id₂ βImage)
+        (comp₂_cong (id₂ (H ◁ inputA ⁻¹))
+            (comp₂_cong (id₂ nextA)
+                (transport ∙ (comp₂_assoc endA T' tail) ⁻¹) ∙
+              comp₂_assoc nextA endA (T' ∙ tail)) ∙
+          comp₂_assoc (H ◁ inputA ⁻¹) (nextA ∙ endA) (T' ∙ tail))
+  comp₂_cong ((postWhisker_comp₂ H (β ▷ f) (inputA ⁻¹)) ⁻¹) (id₂ (nextA ∙ final_edge)) ∙
+    ((comp₂_assoc βImage (H ◁ inputA ⁻¹) (nextA ∙ final_edge)) ⁻¹ ∙
+    (finishTail ∙ (useCorner ∙ (secondExchange ∙ (firstExchange ∙
+      (expand ∙ comp₂_cong (id₂ A) cancelB))))))
+
+/-- Composition of squares is associative. -/
+def comp_square_assoc {A₀ A₁ A₂ A₃ B₀ B₁ B₂ B₃ : CAT Γ} {x₀ : MAP A₀ B₀} {x₁ : MAP A₁ B₁} {x₂ : MAP A₂ B₂} {x₃ : MAP A₃ B₃} (R : Square x₂ x₃) (Q : Square x₁ x₂) (P : Square x₀ x₁) :
+    SquareEquality (comp_square (comp_square R Q) P) (comp_square R (comp_square Q P)) :=
+  let f := source_map P
+  let F := target_map P
+  let α := cell P
+  let g := source_map Q
+  let G := target_map Q
+  let β := cell Q
+  let h := source_map R
+  let H := target_map R
+  let γ := cell R
+  let c := post_square_cell G x₀ F x₁ f α
+  let cHG := post_square_cell (H ◦ G) x₀ F x₁ f α
+  let nested := post_square_cell H x₀ (G ◦ F) (G ◦ x₁) f c
+  let lead := comp_assoc F G H ▷ x₀
+  let B := comp_assoc x₁ G H ▷ f
+  let t := restrict_triangle x₃ (h ◦ g) (cell (comp_square R Q)) f
+  let tβ := restrict_triangle x₂ g β f
+  let tγ := restrict_triangle x₃ h γ (g ◦ f)
+  let last := x₃ ◁ comp_assoc f g h
+  let I := (comp_assoc x₀ (G ◦ F) H) ⁻¹
+  let A := comp_assoc f (G ◦ x₁) H
+  let N := comp_assoc (g ◦ f) x₂ H
+  let hc := H ◁ c
+  let hβ := H ◁ tβ
+  let hp := H ◁ cell (comp_square Q P)
+  let start := comp₂_cong (id₂ lead) (comp_square_cell_factor (comp_square R Q) P)
+  let outer := comp₂_assoc nested B t ∙
+        (comp₂_cong ((post_square_cell_comp x₀ F x₁ f α G H) ⁻¹) (id₂ t) ∙
+          (comp₂_assoc lead cHG t) ⁻¹)
+  let expand := comp₂_cong (id₂ I) (comp₂_assoc hc A (B ∙ t)) ∙
+        comp₂_assoc I (hc ∙ A) (B ∙ t)
+  let transport := comp₂_cong (id₂ I) (comp₂_cong (id₂ hc) (restrict_paste f γ β))
+  let merge := comp₂_cong (id₂ I)
+        (comp₂_cong
+          ((postWhisker H ◁ (comp_square_cell_factor Q P) ⁻¹) ∙
+            (postWhisker_comp₂ H c tβ) ⁻¹)
+          (id₂ (N ∙ (tγ ∙ last))) ∙
+          (comp₂_assoc hc hβ (N ∙ (tγ ∙ last))) ⁻¹)
+  let finish := (comp₂_assoc I (hp ∙ (N ∙ tγ)) last) ⁻¹ ∙
+        (comp₂_cong (id₂ I)
+          ((comp₂_assoc hp (N ∙ tγ) last) ⁻¹ ∙
+            comp₂_cong (id₂ hp) ((comp₂_assoc N tγ last) ⁻¹)))
+  { source_identification := comp_assoc f g h
+    , target_identification := comp_assoc F G H
+    , compatibility := finish ∙ (merge ∙ (transport ∙ (expand ∙ (outer ∙ start))))
+    }
+end SCT.Over.Square

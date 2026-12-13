@@ -1,0 +1,61 @@
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS03_FullSubcategories.ObjectFactorization.ObjectFactorization
+
+/-! Convert the arrow presentation on an object collection into its universal
+object presentation. Existence of the arrow presentation is a separate input;
+the manuscript constructor will supply it from composition closure.
+
+Manuscript: Section 3.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Subcategory.ObjectCollection.Spanned
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Morphism.Walking
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.InternalPostcomposition SCT.Over SCT.Over.Factorization
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C : CAT Γ} (objects : ObjectCollection C)
+variable (presentation : ArrowPresentation objects.endpointCollection)
+
+/-- Read the source of an identity arrow to recover the map on objects. -/
+def identitySource : ((mapPre zero ◦ mapPost (C := «[1]») presentation.inclusion) ◦ mapPre (terminate «[1]»)) =₁
+    mapPost (C := One) presentation.inclusion := by
+  calc
+    _ =₁ (mapPost presentation.inclusion ◦ mapPre zero) ◦ mapPre (terminate «[1]») := by
+      exact prePost zero presentation.inclusion ▷ _
+    _ =₁ mapPost presentation.inclusion ◦ (mapPre zero ◦ mapPre (terminate «[1]»)) := by exact comp_assoc _ _ _
+    _ =₁ mapPost presentation.inclusion ◦ mapPre (terminate «[1]» ◦ zero) := by
+      exact mapPost presentation.inclusion ◁ mapPre_comp _ _
+    _ =₁ mapPost presentation.inclusion ◦ mapPre (id₁ One) := by
+      exact mapPost presentation.inclusion ◁ mapPre_eq (terminal_identification _ _)
+    _ =₁ mapPost presentation.inclusion ◦ id₁ (Core presentation.category) := by
+      exact mapPost presentation.inclusion ◁ mapPre_id _ _
+    _ =₁ _ := by exact comp_unitR _
+
+def coreFactor : Factorization objects.inclusion (mapPost (C := One) presentation.inclusion) :=
+  factorization_retarget (identitySource objects presentation)
+    (factorization_restrict
+      (factorization_along_square ((triangle objects.source) ⁻¹) presentation.arrows)
+      (mapPre (terminate «[1]»)))
+
+def square (D : CAT Γ) := ArrowPresentation.square presentation.inclusion objects.inclusion
+  (coreFactor objects presentation) D
+
+/-- Only the canonical pullback family is needed to prove universality. -/
+def testLift (D : CAT Γ) : Factorization (mapPost (C := D) presentation.inclusion)
+    (pullback₁ (f := post One D C) (g := mapPost objects.inclusion)) :=
+  Families.lift
+    (pullback_isAn _ _ (map_isAn D C) (map_isAn (Core D) objects.category) (map_isAn (Core D) (Core C)))
+    pullback₁ (FunctorOverBase.functor_over pullback₂ (pullback_match ⁻¹)) presentation
+
+def universal (D : CAT Γ) : IsPullback (square objects presentation D) :=
+  Embedding.pullbackCriterion _ (Embedding.mapPreserves (Core D) _ objects.embedding)
+    (Embedding.mapPreserves D _ presentation.isEmbedding) (testLift objects presentation D)
+
+/-- The same category and inclusion now have the required universal object square. -/
+def objectPresentation : ObjectPresentation objects where
+  category := presentation.category
+  inclusion := presentation.inclusion
+  arrows := coreFactor objects presentation
+  universal := universal objects presentation
+end SCT.Subcategory.ObjectCollection.Spanned

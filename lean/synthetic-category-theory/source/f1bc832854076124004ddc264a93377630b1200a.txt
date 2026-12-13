@@ -1,0 +1,59 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS02_Relaxation.AdjointSectionRelaxation
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EmbeddingLifts.EmbeddingIdentifications
+
+/-! An embedding and an invertible restricted unit determine an invertible
+counit with the right triangle. The supplied unit is unchanged. The lifted
+identification retains its exact image through the embedding.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.ReflectiveCounit
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Isomorphism SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Equivalence.Triangles SCT.Triangle SCT.Triangle.Segal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C D : CAT Γ} {l : MAP C D} {i : MAP D C}
+  (embedding : SCT.Embedding.IsEmbedding i) (rezk : RezkCondition C)
+  (eta : MorphismFamily (id₁ C) (i ◦ l))
+  (inverse : InverseData (restrict_family eta i))
+
+local notation "delta" => RightAdjointSection.Relaxation.restrictedIdentification rezk eta inverse
+
+def lifted : SCT.Embedding.IdentificationLift i (delta ∙ comp_unitR i) :=
+  SCT.Embedding.liftIdentification embedding (delta ∙ comp_unitR i)
+
+def identification : l ◦ i =₁ id₁ D :=
+  (lifted embedding rezk eta inverse).identification ⁻¹
+
+local notation "epsilon" => identification embedding rezk eta inverse
+
+def counit : MorphismFamily (l ◦ i) (id₁ D) := identification_family epsilon
+
+def counitInverse : InverseData (counit embedding rezk eta inverse) :=
+  InverseData.identification epsilon
+
+/-- The normalized image of the counit is the inverse of the identification
+recovered from the prescribed right-triangle unit edge. -/
+def image : rightCounit epsilon =₂ delta ⁻¹ := by
+  calc
+    _ =₂ comp_unitR i ∙ (i ◁ (lifted embedding rezk eta inverse).identification) ⁻¹ := by
+      exact comp₂_cong (id₂ _) (postWhisker_inverse i _)
+    _ =₂ comp_unitR i ∙ (delta ∙ comp_unitR i) ⁻¹ := by
+      exact comp₂_cong (id₂ _) (inv₂ ◁ (lifted embedding rezk eta inverse).image_law)
+    _ =₂ comp_unitR i ∙ ((comp_unitR i) ⁻¹ ∙ delta ⁻¹) := by
+      exact comp₂_cong (id₂ _) (inverse_composite _ _)
+    _ =₂ delta ⁻¹ := by exact comp_inv_left (comp_unitR i) (delta ⁻¹)
+
+def comparison : rightSecond l i (counit embedding rezk eta inverse) ≅ₘ
+    identification_family (delta ⁻¹) :=
+  familyTrans (IdentificationData.rightCounitImage epsilon)
+    (IdentificationConversion.congruence (image embedding rezk eta inverse))
+
+def rightTriangle : TrianglePresentation
+    (rightFirst l i eta) (rightSecond l i (counit embedding rezk eta inverse)) (identity_family i) :=
+  (IdentificationConversion.invertible delta).sourceTriangle.changeEdges
+    (familyInverse (RightAdjointSection.Relaxation.restrictedRecovery rezk eta inverse))
+    (familyInverse (comparison embedding rezk eta inverse)) (Calculation.refl _)
+
+end SCT.Adjunction.ReflectiveCounit

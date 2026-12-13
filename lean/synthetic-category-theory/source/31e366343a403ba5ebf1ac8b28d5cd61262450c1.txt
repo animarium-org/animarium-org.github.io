@@ -1,0 +1,194 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.EndpointNormalization
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.EndpointConeOperations
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS04_DirectedEvaluation.DirectedEvaluation
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.PostcomposedEvaluation.Postcomposition
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.FamilyCalculations.ParameterChanges
+
+/-! An arbitrary arrow lift with a complete paired-cone image determines a
+framed family and its full projection square. The incident endpoint frame is
+read from the normalized endpoint cone. The original arrow and opposite
+transport vertex stay fixed. No universality, fibration, or Rezk hypothesis
+is used, and no comparison with a separately selected endpoint frame is claimed.
+
+Manuscript: Section 4.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DirectedPullback.FramedConeLifts
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Cone SCT.Cone.Identifications SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B P : CAT Γ} (f : MAP A B)
+
+private def identityFrame (lift : MAP P (Ar A)) (point : MAP One «[1]») :
+    Postcomposition.frame f point lift (id₂ _) =₂
+      SCT.PointEvaluation.Postcomposition.point f lift point := by
+  calc
+    _ =₂ (f ◁ id₂ _) ∙ SCT.PointEvaluation.Postcomposition.point f lift point := by
+      exact SCT.PointEvaluation.Postcomposition.frameNormalization f lift point _
+    _ =₂ id₂ _ ∙ SCT.PointEvaluation.Postcomposition.point f lift point := by
+      exact comp₂_cong (postWhisker_id₂ f _) (id₂ _)
+    _ =₂ _ := by exact Single.comp₂_unitL _
+
+private def evaluatedFrame (lift : MAP P (Ar A)) (point : MAP One «[1]»)
+    {base : MAP P (Ar B)} (comparison : (funPost f ◦ lift) =₁ base)
+    {vertex : MAP P B} (endpoint : (evAt point ◦ base) =₁ vertex) :
+    ((endpoint ∙ ((evAt point ◁ comparison) ∙
+      (SCT.PointEvaluation.Postcomposition.point f lift point) ⁻¹)) ∙
+      SCT.PointEvaluation.Postcomposition.point f lift point) =₂
+      (endpoint ∙ (evAt point ◁ comparison)) := by
+  calc
+    _ =₂ ((endpoint ∙ (evAt point ◁ comparison)) ∙
+        (SCT.PointEvaluation.Postcomposition.point f lift point) ⁻¹) ∙
+        SCT.PointEvaluation.Postcomposition.point f lift point := by
+      exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact inv_comp_right _ _
+
+namespace Covariant
+variable (x : MAP P A) (y : MAP P B)
+  (input : MorphismFamily (f ◦ x) (id₁ B ◦ y)) (lift : MAP P (Ar A))
+  (given : ConeIdentification₁ (cone_restrict lift (DirectedEvaluation.sourceCone f))
+    (arrowCone f (id₁ B) x y input))
+
+def endpoint : ConeIdentification₁
+    (cone_restrict lift (Cone.mk (funPost f) ev₀ (Postcomposition.evaluation zero f)))
+    (Cone.mk input.arrow x input.source_frame) := by
+  calc
+    _ ≅ᶜ cone_restrict lift (Endpoint.sourceOf f (DirectedEvaluation.sourceCone f)) := by
+      exact cone_identification_restrict_One _ (cone_inverse (Endpoint.sourceArrowCone f _ _ _))
+    _ ≅ᶜ Endpoint.sourceOf f (cone_restrict lift (DirectedEvaluation.sourceCone f)) := by
+      exact Endpoint.sourceRestrict f _ _
+    _ ≅ᶜ Endpoint.sourceOf f (arrowCone f (id₁ B) x y input) := by
+      exact Endpoint.sourceCompare f given
+    _ ≅ᶜ _ := by exact Endpoint.sourceArrowCone f x y input
+
+private def restrictionLeft :
+    (Endpoint.sourceRestrict f (DirectedEvaluation.sourceCone f) lift).left =₂
+      id₂ ((DirectedEvaluation.sourceCone f).left ◦ lift) := by
+  change (id₂ _ ∙ (id₂ _ ∙ (id₂ _ ∙ id₂ _))) =₂ id₂ _
+  exact Single.comp₂_unitL _ ∙ (Single.comp₂_unitL _ ∙ Single.comp₂_unitL _)
+
+def endpointLeft : (endpoint f x y input lift given).left =₂ given.left := by
+  change (id₂ _ ∙ (given.left ∙ ((Endpoint.sourceRestrict f _ lift).left ∙ ((id₂ _) ⁻¹ ▷ lift)))) =₂ given.left
+  calc
+    _ =₂ id₂ _ ∙ (given.left ∙ (id₂ _ ∙ id₂ _)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ given.left)
+        (comp₂_cong (restrictionLeft f lift)
+          (preWhisker_id₂ _ lift ∙ (preWhisker lift ◁ inverse_identity _))))
+    _ =₂ given.left ∙ (id₂ _ ∙ id₂ _) := by exact Single.comp₂_unitL _
+    _ =₂ given.left ∙ id₂ _ := by exact comp₂_cong (id₂ given.left) (Single.comp₂_unitL _)
+    _ =₂ given.left := by exact Single.comp₂_unitR _
+
+def family : MorphismFamily x (ev₁ ◦ lift) where
+  arrow := lift
+  source_frame := (endpoint f x y input lift given).right
+  target_frame := id₂ _
+
+def base : MorphismFamily (f ◦ x) y where
+  arrow := input.arrow
+  source_frame := input.source_frame
+  target_frame := comp_unitL y ∙ input.target_frame
+
+def baseTriangle : (f ◦ (ev₁ ◦ lift)) =₁ y :=
+  (comp_unitL y ∙ input.target_frame) ∙
+    ((ev₁ ◁ given.left) ∙ (SCT.PointEvaluation.Postcomposition.point f lift one) ⁻¹)
+
+def sourceImage : (input.source_frame ∙ (ev₀ ◁ given.left)) =₂
+    (Postcomposition.map f (family f x y input lift given)).source_frame := by
+  calc
+    _ =₂ input.source_frame ∙ (ev₀ ◁ (endpoint f x y input lift given).left) := by
+      exact comp₂_cong (id₂ _) (postWhisker ev₀ ◁ (endpointLeft f x y input lift given) ⁻¹)
+    _ =₂ (f ◁ (endpoint f x y input lift given).right) ∙
+        SCT.PointEvaluation.Postcomposition.point f lift zero := by
+      exact (endpoint f x y input lift given).compatible
+    _ =₂ _ := by exact (SCT.PointEvaluation.Postcomposition.frameNormalization f lift zero _) ⁻¹
+
+def targetImage : ((base f x y input).target_frame ∙ (ev₁ ◁ given.left)) =₂
+    (baseTriangle f x y input lift given ∙
+      (Postcomposition.map f (family f x y input lift given)).target_frame) := by
+  calc
+    _ =₂ baseTriangle f x y input lift given ∙ SCT.PointEvaluation.Postcomposition.point f lift one := by
+      exact (evaluatedFrame f lift one given.left _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((identityFrame f lift one) ⁻¹)
+
+def image : FamilySquare (Postcomposition.map f (family f x y input lift given))
+    (base f x y input) (id₂ (f ◦ x)) (baseTriangle f x y input lift given) where
+  arrow := given.left
+  sourceSquare := (Single.comp₂_unitL _) ⁻¹ ∙ sourceImage f x y input lift given
+  targetSquare := targetImage f x y input lift given
+end Covariant
+
+namespace Contravariant
+variable (x : MAP P B) (y : MAP P A)
+  (input : MorphismFamily (id₁ B ◦ x) (f ◦ y)) (lift : MAP P (Ar A))
+  (given : ConeIdentification₁ (cone_restrict lift (DirectedEvaluation.targetCone f))
+    (arrowCone (id₁ B) f x y input))
+
+def endpoint : ConeIdentification₁
+    (cone_restrict lift (Cone.mk (funPost f) ev₁ (Postcomposition.evaluation one f)))
+    (Cone.mk input.arrow y input.target_frame) := by
+  calc
+    _ ≅ᶜ cone_restrict lift (Endpoint.targetOf f (DirectedEvaluation.targetCone f)) := by
+      exact cone_identification_restrict_One _ (cone_inverse (Endpoint.targetArrowCone f _ _ _))
+    _ ≅ᶜ Endpoint.targetOf f (cone_restrict lift (DirectedEvaluation.targetCone f)) := by
+      exact Endpoint.targetRestrict f _ _
+    _ ≅ᶜ Endpoint.targetOf f (arrowCone (id₁ B) f x y input) := by
+      exact Endpoint.targetCompare f given
+    _ ≅ᶜ _ := by exact Endpoint.targetArrowCone f x y input
+
+private def restrictionLeft :
+    (Endpoint.targetRestrict f (DirectedEvaluation.targetCone f) lift).left =₂
+      id₂ ((DirectedEvaluation.targetCone f).left ◦ lift) := by
+  change (id₂ _ ∙ (id₂ _ ∙ (id₂ _ ∙ id₂ _))) =₂ id₂ _
+  exact Single.comp₂_unitL _ ∙ (Single.comp₂_unitL _ ∙ Single.comp₂_unitL _)
+
+def endpointLeft : (endpoint f x y input lift given).left =₂ given.left := by
+  change (id₂ _ ∙ (given.left ∙ ((Endpoint.targetRestrict f _ lift).left ∙ ((id₂ _) ⁻¹ ▷ lift)))) =₂ given.left
+  calc
+    _ =₂ id₂ _ ∙ (given.left ∙ (id₂ _ ∙ id₂ _)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ given.left)
+        (comp₂_cong (restrictionLeft f lift)
+          (preWhisker_id₂ _ lift ∙ (preWhisker lift ◁ inverse_identity _))))
+    _ =₂ given.left ∙ (id₂ _ ∙ id₂ _) := by exact Single.comp₂_unitL _
+    _ =₂ given.left ∙ id₂ _ := by exact comp₂_cong (id₂ given.left) (Single.comp₂_unitL _)
+    _ =₂ given.left := by exact Single.comp₂_unitR _
+
+def family : MorphismFamily (ev₀ ◦ lift) y where
+  arrow := lift
+  source_frame := id₂ _
+  target_frame := (endpoint f x y input lift given).right
+
+def base : MorphismFamily x (f ◦ y) where
+  arrow := input.arrow
+  source_frame := comp_unitL x ∙ input.source_frame
+  target_frame := input.target_frame
+
+def baseTriangle : (f ◦ (ev₀ ◦ lift)) =₁ x :=
+  (comp_unitL x ∙ input.source_frame) ∙
+    ((ev₀ ◁ given.left) ∙ (SCT.PointEvaluation.Postcomposition.point f lift zero) ⁻¹)
+
+def targetImage : (input.target_frame ∙ (ev₁ ◁ given.left)) =₂
+    (Postcomposition.map f (family f x y input lift given)).target_frame := by
+  calc
+    _ =₂ input.target_frame ∙ (ev₁ ◁ (endpoint f x y input lift given).left) := by
+      exact comp₂_cong (id₂ _) (postWhisker ev₁ ◁ (endpointLeft f x y input lift given) ⁻¹)
+    _ =₂ (f ◁ (endpoint f x y input lift given).right) ∙
+        SCT.PointEvaluation.Postcomposition.point f lift one := by
+      exact (endpoint f x y input lift given).compatible
+    _ =₂ _ := by exact (SCT.PointEvaluation.Postcomposition.frameNormalization f lift one _) ⁻¹
+
+def sourceImage : ((base f x y input).source_frame ∙ (ev₀ ◁ given.left)) =₂
+    (baseTriangle f x y input lift given ∙
+      (Postcomposition.map f (family f x y input lift given)).source_frame) := by
+  calc
+    _ =₂ baseTriangle f x y input lift given ∙ SCT.PointEvaluation.Postcomposition.point f lift zero := by
+      exact (evaluatedFrame f lift zero given.left _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((identityFrame f lift zero) ⁻¹)
+
+def image : FamilySquare (Postcomposition.map f (family f x y input lift given))
+    (base f x y input) (baseTriangle f x y input lift given) (id₂ (f ◦ y)) where
+  arrow := given.left
+  sourceSquare := sourceImage f x y input lift given
+  targetSquare := (Single.comp₂_unitL _) ⁻¹ ∙ targetImage f x y input lift given
+end Contravariant
+end SCT.DirectedPullback.FramedConeLifts

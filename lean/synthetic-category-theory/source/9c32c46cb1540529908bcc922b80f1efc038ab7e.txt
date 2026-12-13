@@ -1,0 +1,99 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS01_UniqueArrowLifts.ArrowCriterion
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.HomAnimae.HomAnima
+
+/-! The map between native Hom objects obtained by fibering the specified
+arrow/core square (`rmk:Fully_Faithful_In_Terms_Of_Pullback_Square`).
+Its full cone image is part of the construction. Agreement with the earlier
+endpoint-fiber action is a separate obligation; this module does not yet
+identify the two definitions of full faithfulness.
+
+Manuscript: Section 6.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.FundamentalTheorem.ArrowHomComparison
+open SCT SCT.Operations SCT.Equivalence SCT.Ident.Coherence
+open SCT.MappingAnima SCT.MappingAnima.Points SCT.MappingAnima.Functoriality
+open SCT.Product.Constructions SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus
+open SCT.Morphism.HomAndSlices
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D : CAT Γ} (F : MAP C D)
+  (sourceEndpoints : IsPullback (Realization.Endpoints.square C))
+  (targetEndpoints : IsPullback (Realization.Endpoints.square D))
+  (x y : MAP One C)
+local notation "objects" => pair (name x) (name y)
+local notation "coreMap" => productMap (mapPost (C := One) F) (mapPost (C := One) F)
+local notation "source" => Realization.HomAnima.square x y sourceEndpoints
+local notation "target" => Realization.HomAnima.square (F ◦ x) (F ◦ y) targetEndpoints
+
+/-- The two object images use the actual postcomposition naming laws. -/
+def objectImage : (coreMap ◦ objects) =₁ pair (name (F ◦ x)) (name (F ◦ y)) := by
+  calc
+    _ =₁ pair (mapPost F ◦ name x) (mapPost F ◦ name y) := by
+      exact productMap_pair _ _ _ _
+    _ =₁ _ := by exact pair_eq (mapPost_name F x) (mapPost_name F y)
+
+/-- Paste the native Hom presentation into the arrow/core square. -/
+def imageCone : Cone (boundary D) (pair (name (F ◦ x)) (name (F ◦ y))) (Hom C x y) :=
+  cone_change_right (objectImage F x y)
+    (cone_swap (SCT.Cone.Pasting.flatten objects coreMap (cone_swap (arrowSquare F))
+      (cone_swap source)))
+
+def map : MAP (Hom C x y) (Hom D (F ◦ x) (F ◦ y)) :=
+  UniversalCone.factor (s := target)
+    (e := Realization.HomAnima.isPullback (F ◦ x) (F ◦ y) targetEndpoints)
+    (imageCone F sourceEndpoints x y)
+
+/-- Both legs and their full matching are the image of this same factor. -/
+def image : cone_restrict (map F sourceEndpoints targetEndpoints x y) target ≅ᶜ
+    imageCone F sourceEndpoints x y :=
+  UniversalCone.β (s := target)
+    (e := Realization.HomAnima.isPullback (F ◦ x) (F ◦ y) targetEndpoints) _
+
+/-- On the actual arrow category, the constructed map is postcomposition
+with F. This equation alone does not identify the two native endpoint frames. -/
+def nativeArrowImage :
+    (EndpointFiber.arrow (f := F ◦ x) (g := F ◦ y) ◦
+      map F sourceEndpoints targetEndpoints x y) =₁
+    (SCT.FunctorCategory.Functoriality.funPost F ◦ EndpointFiber.arrow (f := x) (g := y)) := by
+  calc
+    _ =₁ (SCT.FunctorCategory.CoreOfFun.mappingInclusion _ D ◦
+        Realization.HomAnima.arrow (F ◦ x) (F ◦ y) targetEndpoints) ◦
+        map F sourceEndpoints targetEndpoints x y := by
+      exact (Realization.HomAnima.arrowImage (F ◦ x) (F ◦ y) targetEndpoints) ⁻¹ ▷ _
+    _ =₁ SCT.FunctorCategory.CoreOfFun.mappingInclusion _ D ◦
+        (Realization.HomAnima.arrow (F ◦ x) (F ◦ y) targetEndpoints ◦
+          map F sourceEndpoints targetEndpoints x y) := by exact comp_assoc _ _ _
+    _ =₁ SCT.FunctorCategory.CoreOfFun.mappingInclusion _ D ◦
+        (mapPost F ◦ Realization.HomAnima.arrow x y sourceEndpoints) := by
+      exact _ ◁ (image F sourceEndpoints targetEndpoints x y).left
+    _ =₁ (SCT.FunctorCategory.CoreOfFun.mappingInclusion _ D ◦ mapPost F) ◦
+        Realization.HomAnima.arrow x y sourceEndpoints := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (SCT.FunctorCategory.Functoriality.funPost F ◦
+        SCT.FunctorCategory.CoreOfFun.mappingInclusion _ C) ◦
+        Realization.HomAnima.arrow x y sourceEndpoints := by
+      exact (SCT.FunctorCategory.CoreOfFun.mappingInclusion_post (f := F)) ⁻¹ ▷ _
+    _ =₁ SCT.FunctorCategory.Functoriality.funPost F ◦
+        (SCT.FunctorCategory.CoreOfFun.mappingInclusion _ C ◦
+          Realization.HomAnima.arrow x y sourceEndpoints) := by exact comp_assoc _ _ _
+    _ =₁ _ := by exact _ ◁ Realization.HomAnima.arrowImage x y sourceEndpoints
+
+def imageConeUniversal (fullyFaithfulSquare : IsPullback (arrowSquare F)) :
+    IsPullback (imageCone F sourceEndpoints x y) :=
+  RightArrowChange.isPullback (δ := objectImage F x y)
+    (e := SwappedCone.isPullback (e := SCT.Pullback.Pasting.pasteIsPullback
+      objects coreMap (cone_swap (arrowSquare F))
+      (SwappedCone.isPullback (e := fullyFaithfulSquare)) (cone_swap source)
+      (SwappedCone.isPullback (e := Realization.HomAnima.isPullback x y sourceEndpoints))))
+
+def isEquiv (fullyFaithfulSquare : IsPullback (arrowSquare F)) :
+    IsEquiv (map F sourceEndpoints targetEndpoints x y) :=
+  equiv_cancel_left _ _ (Realization.HomAnima.isPullback (F ◦ x) (F ◦ y) targetEndpoints)
+    (equiv_transport ((UniversalCone.factor_triangle (s := target)
+      (e := Realization.HomAnima.isPullback (F ◦ x) (F ◦ y) targetEndpoints)
+      (imageCone F sourceEndpoints x y)) ⁻¹)
+      (imageConeUniversal F sourceEndpoints x y fullyFaithfulSquare))
+
+end SCT.FunctorialityUniversals.FundamentalTheorem.ArrowHomComparison

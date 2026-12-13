@@ -1,0 +1,92 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChange.BaseChange
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackInsertion
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.EmbeddingFactorizations
+
+/-! # The base change of a functor as a pullback
+
+For a functor `a : X → Y` over `T`, a functor `f*X → f*Y` over `S` is built by
+inserting the pullback square of `f*Y` into the pullback rectangle of `f*X`. The
+resulting square is a pullback. Hence base change preserves equivalences, and it
+sends an embedding to an equivalence when the projection of `f*Y` factors
+through it.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.BaseChange.Cartesian
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Ident.Coherence
+open SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Coherence.Boundaries SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T : CAT Γ} {f : MAP S T} {X Y : CategoryOverBase T}
+  (B : Presentation f X) (D : Presentation f Y) (a : FunctorOverBase X Y)
+
+/-- The pullback square of `f*X`, read as a cone over `Y → T` after `a` and `f`. -/
+def rectangle : Cone (Y.map ◦ a.functor) f B.category :=
+  ⟨B.cone.left, B.cone.right, B.cone.match ∙ (a.cell ▷ B.cone.left)⟩
+
+/-- This rectangle is a pullback. -/
+def rectangleUniversal : IsPullback (rectangle B a) := by
+  let changed := cone_change_left (a.cell ⁻¹) B.cone
+  have matching : changed.match =₂ (rectangle B a).match :=
+    comp₂_cong (id₂ _) (inverse_inverse _ ∙ (inv₂ ◁ preWhisker_inverse a.cell B.cone.left)) ∙
+      cone_change_left_matching (a.cell ⁻¹) B.cone
+  exact isPullback_cone_identification (cone_retarget_match_identification changed _ matching)
+    (isPullback_change_left (a.cell ⁻¹) B.cone B.universal)
+
+/-- The filling of the rectangle after inserting `Y`, written with the restricted
+triangle of `a`. -/
+def rectangleMatching :
+    (Composite.cone a.functor Y.map (rectangle B a)).match =₂
+      (B.cone.match ∙ restrict_triangle Y.map a.functor a.cell B.cone.left) :=
+  comp₂_assoc _ _ _
+
+/-- The square obtained by inserting the pullback square of `f*Y` into the rectangle. -/
+def square : Cone a.functor D.cone.left B.category :=
+  Pullback.Insertion.cone a.functor Y.map D.cone D.universal (rectangle B a)
+
+/-- The inserted square is a pullback. -/
+def squareUniversal : IsPullback (square B D a) :=
+  Pullback.Insertion.isPullback a.functor Y.map D.cone D.universal (rectangle B a) (rectangleUniversal B a)
+
+/-- Pasting the inserted square with the pullback square of `f*Y` gives the rectangle. -/
+def squareImage :
+    ConeIdentification₁ (cone_restrict (square B D a).right D.cone)
+      (Composite.cone a.functor Y.map (rectangle B a)) :=
+  Pullback.Insertion.middleImage a.functor Y.map D.cone D.universal (rectangle B a)
+
+/-- The induced functor `f*X → f*Y` over `S`. -/
+def map : FunctorOverBase B.over D.over :=
+  ⟨(square B D a).right, (squareImage B D a).right⟩
+
+/-- Base change preserves equivalences: if `a : X → Y` over `T` is an equivalence,
+so is the induced map `f^*X → f^*Y`. The induced map is the base change of `a`
+along the cartesian square, and equivalences are stable under pullback. -/
+def mapIsEquiv (equivalence : IsEquiv a.functor) : IsEquiv (map B D a).functor :=
+  let squareIsPullback := SwappedCone.isPullback (e := squareUniversal B D a)
+  Constructions.left_isEquiv_from_isPullback equivalence (cone_swap (square B D a)) squareIsPullback
+
+end SCT.Over.BaseChange.Cartesian
+
+/-! ## Base change of embeddings -/
+
+namespace SCT.Over.BaseChange.Cartesian
+open SCT SCT.Operations SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open SCT.Pullback.Constructions SCT.Equivalence SCT.Over.Factorization
+open scoped SCT SCT.Operations
+
+/-- Let `a : X → Y` be an embedding over `T`. If the projection from the base
+change of `Y` factors through `a`, the induced map between the base changes is
+an equivalence. -/
+def isEquivOfFactorization {Γ : Context} {S T : CAT Γ} {f : MAP S T} {X Y : CategoryOverBase T}
+    (B : Presentation f X) (D : Presentation f Y) (a : FunctorOverBase X Y)
+    (embedding : Embedding.IsEmbedding a.functor) (lift : Factorization a.functor D.cone.left) :
+    IsEquiv (map B D a).functor := by
+  let swapped := cone_swap (square B D a)
+  have universal : IsPullback swapped := SwappedCone.isPullback (e := squareUniversal B D a)
+  have projection : IsEquiv (pullback₁ (f := D.cone.left) (g := a.functor)) :=
+    Embedding.Factorizations.projectionIsEquiv lift embedding
+  exact equiv_transport (pullback_factor_β₁ swapped) (equiv_compose _ _ universal projection)
+
+end SCT.Over.BaseChange.Cartesian

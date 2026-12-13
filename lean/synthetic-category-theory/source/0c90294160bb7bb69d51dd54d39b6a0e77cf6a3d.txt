@@ -1,0 +1,147 @@
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS03_FullSubcategories.SpannedSubcategories.SpannedSubcategories
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.PresentedFunctoriality
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS07_InternalComposition.Products
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductPairing.ProductPairing
+
+/-! Products of full subcategories. Restrict the projections in one direction,
+assemble object membership in the other, and compare over the ambient product.
+
+Manuscript: Section 3.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Subcategory
+open SCT SCT.Operations SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Over SCT.Over.Factorization SCT.Over.Identifications.OverBase
+open SCT.Product.Constructions SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Ident.Coherence SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D P : CAT Γ}
+
+namespace ObjectCollection
+variable (left : ObjectCollection C) (right : ObjectCollection D)
+
+def product : ObjectCollection (C ×ₛ D) where
+  category := left.category ×ₛ right.category
+  anima := product_isAn left.anima right.anima
+  inclusion := Products.inverse One C D ◦ productMap left.inclusion right.inclusion
+  embedding := Embedding.composition _ _
+    (Embedding.product _ _ left.embedding right.embedding)
+    (Embedding.ofEquivalence _ (equiv_inverse (Products.comparisonIsEquiv One C D)))
+
+def productFirst : ArrowCollection.Preserves (left.product right) left pr₁ := by
+  refine FunctorOverBase.functor_over pr₁ ?_
+  apply SCT.Ident.Coherence.Composition.inv
+  calc
+    _ =₁ (mapPost pr₁ ◦ Products.inverse One C D) ◦ productMap left.inclusion right.inclusion := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ pr₁ ◦ productMap left.inclusion right.inclusion := by
+      exact Products.firstImage _ pr₁ pr₂ ▷ productMap left.inclusion right.inclusion
+    _ =₁ _ := by exact pair_β₁ _ _
+
+def productSecond : ArrowCollection.Preserves (left.product right) right pr₂ := by
+  refine FunctorOverBase.functor_over pr₂ ?_
+  apply SCT.Ident.Coherence.Composition.inv
+  calc
+    _ =₁ (mapPost pr₂ ◦ Products.inverse One C D) ◦ productMap left.inclusion right.inclusion := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ pr₂ ◦ productMap left.inclusion right.inclusion := by
+      exact Products.secondImage _ pr₁ pr₂ ▷ productMap left.inclusion right.inclusion
+    _ =₁ _ := by exact pair_β₂ _ _
+
+/-- Assemble product membership from its two coordinate factorizations. -/
+def productMembership (pAn : isAn P) (h : MAP P (Core (C ×ₛ D)))
+    (first : Factorization left.inclusion (mapPost pr₁ ◦ h))
+    (second : Factorization right.inclusion (mapPost pr₂ ◦ h)) :
+    Factorization (left.product right).inclusion h := by
+  refine FunctorOverBase.functor_over (pair (factor first) (factor second)) ?_
+  apply Products.reflect pAn
+  · calc
+      _ =₁ (mapPost pr₁ ◦ (left.product right).inclusion) ◦ pair (factor first) (factor second) := by
+        exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (left.inclusion ◦ pr₁) ◦ pair (factor first) (factor second) := by
+        exact ((triangle (productFirst left right)) ⁻¹) ▷ _
+      _ =₁ left.inclusion ◦ (pr₁ ◦ pair (factor first) (factor second)) := by exact comp_assoc _ _ _
+      _ =₁ left.inclusion ◦ factor first := by exact left.inclusion ◁ pair_β₁ _ _
+      _ =₁ _ := by exact triangle first
+  · calc
+      _ =₁ (mapPost pr₂ ◦ (left.product right).inclusion) ◦ pair (factor first) (factor second) := by
+        exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (right.inclusion ◦ pr₂) ◦ pair (factor first) (factor second) := by
+        exact ((triangle (productSecond left right)) ⁻¹) ▷ _
+      _ =₁ right.inclusion ◦ (pr₂ ◦ pair (factor first) (factor second)) := by exact comp_assoc _ _ _
+      _ =₁ right.inclusion ◦ factor second := by exact right.inclusion ◁ pair_β₂ _ _
+      _ =₁ _ := by exact triangle second
+end ObjectCollection
+
+namespace ObjectPresentation.Products
+variable {leftObjects : ObjectCollection C} {rightObjects : ObjectCollection D}
+variable (left : ObjectPresentation leftObjects) (right : ObjectPresentation rightObjects)
+variable (combined : ObjectPresentation (leftObjects.product rightObjects))
+
+def first : Factorization left.inclusion (pr₁ ◦ combined.inclusion) :=
+  ArrowPresentation.Functoriality.restriction combined left (leftObjects.productFirst rightObjects)
+
+def second : Factorization right.inclusion (pr₂ ◦ combined.inclusion) :=
+  ArrowPresentation.Functoriality.restriction combined right (leftObjects.productSecond rightObjects)
+
+def forward : Factorization (productMap left.inclusion right.inclusion) combined.inclusion := by
+  refine FunctorOverBase.functor_over (pair (factor (first left combined)) (factor (second right combined))) ?_
+  calc
+    _ =₁ pair (left.inclusion ◦ factor (first left combined)) (right.inclusion ◦ factor (second right combined)) := by
+      exact productMap_pair _ _ _ _
+    _ =₁ pair (pr₁ ◦ combined.inclusion) (pr₂ ◦ combined.inclusion) := by
+      exact pair_eq (triangle (first left combined)) (triangle (second right combined))
+    _ =₁ _ := by exact pair_η _
+
+/-- The product inclusion has exactly the two supplied object factors. -/
+def objectMembership : Factorization (leftObjects.product rightObjects).inclusion
+    (mapPost (C := One) (productMap left.inclusion right.inclusion)) := by
+  apply ObjectCollection.productMembership leftObjects rightObjects (core_isAn _) _
+  · refine FunctorOverBase.functor_over (factor left.arrows ◦ mapPost pr₁) ?_
+    calc
+      _ =₁ (leftObjects.inclusion ◦ factor left.arrows) ◦ mapPost pr₁ := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ mapPost left.inclusion ◦ mapPost pr₁ := by exact triangle left.arrows ▷ mapPost pr₁
+      _ =₁ mapPost (left.inclusion ◦ pr₁) := by exact mapPost_comp _ _
+      _ =₁ mapPost (pr₁ ◦ productMap left.inclusion right.inclusion) := by exact mapPost_eq ((pair_β₁ _ _) ⁻¹)
+      _ =₁ _ := by exact (mapPost_comp _ _) ⁻¹
+  · refine FunctorOverBase.functor_over (factor right.arrows ◦ mapPost pr₂) ?_
+    calc
+      _ =₁ (rightObjects.inclusion ◦ factor right.arrows) ◦ mapPost pr₂ := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ mapPost right.inclusion ◦ mapPost pr₂ := by exact triangle right.arrows ▷ mapPost pr₂
+      _ =₁ mapPost (right.inclusion ◦ pr₂) := by exact mapPost_comp _ _
+      _ =₁ mapPost (pr₂ ◦ productMap left.inclusion right.inclusion) := by exact mapPost_eq ((pair_β₂ _ _) ⁻¹)
+      _ =₁ _ := by exact (mapPost_comp _ _) ⁻¹
+
+def backward : Factorization combined.inclusion (productMap left.inclusion right.inclusion) :=
+  ArrowPresentation.Factorizations.factorization combined (objectMembership left right)
+
+def leftTriangle : IdentificationOver (A := One)
+    (comp_over (backward left right combined) (forward left right combined))
+    (id_over (CategoryOverBase.category_over combined.category combined.inclusion)) :=
+  Embedding.Comparisons.leftTriangle combined.isEmbedding _ _
+
+def rightTriangle : IdentificationOver (A := One)
+    (comp_over (forward left right combined) (backward left right combined))
+    (id_over (CategoryOverBase.category_over (left.category ×ₛ right.category)
+      (productMap left.inclusion right.inclusion))) :=
+  Embedding.Comparisons.rightTriangle (Embedding.product _ _ left.isEmbedding right.isEmbedding) _ _
+
+def equivalence : IsEquiv (factor (forward left right combined)) :=
+  Embedding.Comparisons.equivalence combined.isEmbedding
+    (Embedding.product _ _ left.isEmbedding right.isEmbedding)
+    (forward left right combined) (backward left right combined)
+end ObjectPresentation.Products
+
+namespace ObjectCollection
+variable (constructor : Constructor Γ) (left : ObjectCollection C) (right : ObjectCollection D)
+variable (leftSegal : IsEquiv (SCT.Triangle.short_edges C))
+variable (rightSegal : IsEquiv (SCT.Triangle.short_edges D))
+variable (productSegal : IsEquiv (SCT.Triangle.short_edges (C ×ₛ D)))
+
+def spannedProduct : IsEquiv (factor (ObjectPresentation.Products.forward
+    (left.spanned constructor leftSegal) (right.spanned constructor rightSegal)
+    ((left.product right).spanned constructor productSegal))) :=
+  ObjectPresentation.Products.equivalence _ _ _
+end ObjectCollection
+end SCT.Subcategory

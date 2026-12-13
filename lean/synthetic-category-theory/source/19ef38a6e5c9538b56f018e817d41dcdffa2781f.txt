@@ -1,0 +1,77 @@
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS02_Recovery.RecoveryCones
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS04_RelativeFamilies.RelativeComposition
+
+/-! Cones at a point give relative maps over that point's constant family.
+Their complete cone comparisons certify the specified left comparison.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Recovery.TerminalCone
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.Triangle SCT.Ident.Whiskering
+open SCT.Equivalence SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Over
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {Z X Y B C : CAT Γ} (a : MAP One Z)
+
+def base (B : CAT Γ) : CategoryOverBase Z := ⟨B, a ◦ terminate B⟩
+def localMap (f : MAP B C) : FunctorOverBase (base a B) (base a C) :=
+  ⟨f, post_triangle a (terminate C) f (terminal_identification _ _)⟩
+
+def coneMap {q : MAP X Z} (s : Cone q a B) : FunctorOverBase (base a B) ⟨X, q⟩ :=
+  ⟨s.left, (a ◁ terminal_identification s.right (terminate B)) ∙ s.match⟩
+
+def compare {q : MAP X Z} {s t : Cone q a B} (d : s ≅ᶜ t) :
+    IdentificationOver (A := One) (coneMap a s) (coneMap a t) := by
+  refine ⟨d.left, compatible_to_over ?_⟩
+  calc
+    _ =₂ (a ◁ terminal_identification t.right (terminate B)) ∙ (t.match ∙ (q ◁ d.left)) := by exact comp₂_assoc _ _ _
+    _ =₂ (a ◁ terminal_identification t.right (terminate B)) ∙ ((a ◁ d.right) ∙ s.match) := by
+      exact comp₂_cong (id₂ _) d.compatible
+    _ =₂ ((a ◁ terminal_identification t.right (terminate B)) ∙ (a ◁ d.right)) ∙ s.match := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (a ◁ (terminal_identification t.right (terminate B) ∙ d.right)) ∙ s.match := by
+      exact comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp₂_cong (postWhisker a ◁ terminal_unique₂ _ _) (id₂ _)
+
+def restrictionCell {q : MAP X Z} (s : Cone q a C) (f : MAP B C) :
+    (comp_over (coneMap a s) (localMap a f)).cell =₂ (coneMap a (cone_restrict f s)).cell := by
+  let τ := terminal_identification s.right (terminate C)
+  let ν := terminal_identification (terminate C ◦ f) (terminate B)
+  let A := comp_assoc f (terminate C) a
+  let D := comp_assoc f s.right a
+  let m := s.match ▷ f
+  let b := (comp_assoc f s.left q) ⁻¹
+  have square : A ∙ ((a ◁ τ) ▷ f) =₂ (a ◁ (τ ▷ f)) ∙ D :=
+    unconst_sides₂ (whisker_assoc τ f a)
+  calc
+    _ =₂ ((a ◁ ν) ∙ A) ∙ ((((a ◁ τ) ▷ f) ∙ m) ∙ b) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _))
+    _ =₂ (a ◁ ν) ∙ (A ∙ (((a ◁ τ) ▷ f) ∙ (m ∙ b))) := by
+      exact comp₂_assoc _ _ _ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (a ◁ ν) ∙ ((A ∙ ((a ◁ τ) ▷ f)) ∙ (m ∙ b)) := by exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (a ◁ ν) ∙ (((a ◁ (τ ▷ f)) ∙ D) ∙ (m ∙ b)) := by exact comp₂_cong (id₂ _) (comp₂_cong square (id₂ _))
+    _ =₂ ((a ◁ ν) ∙ (a ◁ (τ ▷ f))) ∙ (D ∙ (m ∙ b)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (a ◁ (ν ∙ (τ ▷ f))) ∙ (D ∙ (m ∙ b)) := by exact comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp₂_cong (postWhisker a ◁ terminal_unique₂ _ _) (id₂ _)
+
+def operationCell {p : MAP X Z} {q : MAP Y Z} (F : FunctorOverBase ⟨X, p⟩ ⟨Y, q⟩) (s : Cone p a B) :
+    (comp_over F (coneMap a s)).cell =₂ (coneMap a (TriangleCone.act p q a F.functor F.cell s)).cell :=
+  comp₂_assoc _ _ _
+
+/-- Terminal-valued matching is contractible on the whole parameter category. -/
+def localFamily {R : CAT Γ} {f g : MAP B C} (α : MAP R (f ＝ g)) :
+    IdentificationOver (A := R) (localMap a f) (localMap a g) := by
+  let F : FunctorOverBase (⟨B, terminate B⟩ : CategoryOverBase One) ⟨C, terminate C⟩ :=
+    ⟨f, terminal_identification _ _⟩
+  let G : FunctorOverBase (⟨B, terminate B⟩ : CategoryOverBase One) ⟨C, terminate C⟩ :=
+    ⟨g, terminal_identification _ _⟩
+  have matching : IsIdentificationOver F G α :=
+    equiv_reflect (terminal_identifications_isEquiv _ _) _ _ (terminal_identification _ _)
+  exact ⟨α, identification_over_postcompose a matching⟩
+
+end SCT.Contexts.Recovery.TerminalCone
+end

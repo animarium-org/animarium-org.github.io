@@ -1,0 +1,126 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS01_Fibrations.FramedLifts
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS03_FiberTransport.FiberTransport
+
+/-! Transport between the literal pullback fibers of a family of base arrows.
+The output functor is over the same parameter category, using the right leg
+of its full cone image. Its lifted arrow has the actual target or source fiber
+projection as endpoint, with the corresponding full retargeting square.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FiberTransport
+open SCT SCT.Operations SCT.Cone SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Pullback SCT.Pullback.Squares SCT.Over SCT.Ident.Coherence SCT.Isomorphism
+open SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B P : CAT Γ}
+variable (f : MAP A B) (b c : MAP P B) (arrow : MorphismFamily b c)
+
+namespace Cocartesian
+variable (rezk : RezkCondition (DirectedPullback.category f (id₁ B)))
+  (given : IsCocartesianFibration f)
+local notation "domain" => pullback_cone f b
+local notation "input" => Covariant.input f b c arrow
+local notation "lifted" => Fibration.Cocartesian.transport f rezk given
+  (Cone.left domain) (c ◦ Cone.right domain) input
+
+def output : Cone f c (Pullback f b) where
+  left := lifted
+  right := (domain).right
+  «match» := Fibration.Cocartesian.baseTriangle f rezk given _ _ input
+
+def map : MAP (Pullback f b) (Pullback f c) :=
+  pullback_factor (output f b c arrow rezk given)
+
+def image : ConeIdentification₁
+    (cone_restrict (map f b c arrow rezk given) (pullback_cone f c))
+    (output f b c arrow rezk given) := pullback_factor_β _
+
+def functorOver : FunctorOverBase
+    ⟨Pullback f b, (pullback_cone f b).right⟩ ⟨Pullback f c, (pullback_cone f c).right⟩ :=
+  ⟨map f b c arrow rezk given, (image f b c arrow rezk given).right⟩
+
+def liftedArrow : MorphismFamily (domain).left
+    ((pullback_cone f c).left ◦ map f b c arrow rezk given) :=
+  retarget_family (Fibration.Cocartesian.framedFamily f rezk given _ _ input)
+    (id₂ _) ((image f b c arrow rezk given).left ⁻¹)
+
+def liftedArrowSquare : FamilySquare
+    (Fibration.Cocartesian.framedFamily f rezk given (domain).left (c ◦ (domain).right) input)
+    (liftedArrow f b c arrow rezk given)
+    (id₂ (domain).left) ((image f b c arrow rezk given).left ⁻¹) :=
+  FamilySquare.retarget _ _ _
+
+/-- The literal target-fiber matching followed by the actual base-map cell. -/
+def targetBase : (f ◦ ((pullback_cone f c).left ◦ map f b c arrow rezk given)) =₁
+    c ◦ (domain).right :=
+  (c ◁ (image f b c arrow rezk given).right) ∙
+    (cone_restrict (map f b c arrow rezk given) (pullback_cone f c)).match
+
+def baseImage : FamilySquare (Postcomposition.map f (liftedArrow f b c arrow rezk given))
+    (restrict_family arrow (domain).right) (domain).match (targetBase f b c arrow rezk given) := by
+  let before := Fibration.Cocartesian.framedImageOf f rezk given (domain).left
+    (restrict_family arrow (domain).right) (domain).match
+  refine (FamilySquare.compose before
+    ((liftedArrowSquare f b c arrow rezk given).postcompose f).inverse).adjust ?_ ?_
+  · exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _)
+      (inverse_identity _ ∙ (inv₂ ◁ postWhisker_id₂ _ _))
+  · exact (image f b c arrow rezk given).compatible ∙ comp₂_cong (id₂ _)
+      (inverse_inverse _ ∙ (inv₂ ◁ postWhisker_inverse _ _))
+
+end Cocartesian
+
+namespace Cartesian
+variable (rezk : RezkCondition (DirectedPullback.category (id₁ B) f))
+  (given : IsCartesianFibration f)
+local notation "domain" => pullback_cone f c
+local notation "input" => Contravariant.input f b c arrow
+local notation "lifted" => Fibration.Cartesian.transport f rezk given
+  (b ◦ Cone.right domain) (Cone.left domain) input
+
+def output : Cone f b (Pullback f c) where
+  left := lifted
+  right := (domain).right
+  «match» := Fibration.Cartesian.baseTriangle f rezk given _ _ input
+
+def map : MAP (Pullback f c) (Pullback f b) :=
+  pullback_factor (output f b c arrow rezk given)
+
+def image : ConeIdentification₁
+    (cone_restrict (map f b c arrow rezk given) (pullback_cone f b))
+    (output f b c arrow rezk given) := pullback_factor_β _
+
+def functorOver : FunctorOverBase
+    ⟨Pullback f c, (pullback_cone f c).right⟩ ⟨Pullback f b, (pullback_cone f b).right⟩ :=
+  ⟨map f b c arrow rezk given, (image f b c arrow rezk given).right⟩
+
+def liftedArrow : MorphismFamily
+    ((pullback_cone f b).left ◦ map f b c arrow rezk given) (domain).left :=
+  retarget_family (Fibration.Cartesian.framedFamily f rezk given _ _ input)
+    ((image f b c arrow rezk given).left ⁻¹) (id₂ _)
+
+def liftedArrowSquare : FamilySquare
+    (Fibration.Cartesian.framedFamily f rezk given (b ◦ (domain).right) (domain).left input)
+    (liftedArrow f b c arrow rezk given)
+    ((image f b c arrow rezk given).left ⁻¹) (id₂ (domain).left) :=
+  FamilySquare.retarget _ _ _
+
+def sourceBase : (f ◦ ((pullback_cone f b).left ◦ map f b c arrow rezk given)) =₁
+    b ◦ (domain).right :=
+  (b ◁ (image f b c arrow rezk given).right) ∙
+    (cone_restrict (map f b c arrow rezk given) (pullback_cone f b)).match
+
+def baseImage : FamilySquare (Postcomposition.map f (liftedArrow f b c arrow rezk given))
+    (restrict_family arrow (domain).right) (sourceBase f b c arrow rezk given) (domain).match := by
+  let before := Fibration.Cartesian.framedImageOf f rezk given (domain).left
+    (restrict_family arrow (domain).right) (domain).match
+  refine (FamilySquare.compose before
+    ((liftedArrowSquare f b c arrow rezk given).postcompose f).inverse).adjust ?_ ?_
+  · exact (image f b c arrow rezk given).compatible ∙ comp₂_cong (id₂ _)
+      (inverse_inverse _ ∙ (inv₂ ◁ postWhisker_inverse _ _))
+  · exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _)
+      (inverse_identity _ ∙ (inv₂ ◁ postWhisker_id₂ _ _))
+
+end Cartesian
+end SCT.Fibration.FiberTransport

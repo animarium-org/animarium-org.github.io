@@ -1,0 +1,207 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.RelativeMappingOperations.RelativeMappingRestriction
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.OverBaseChangeOfBase.ChangeOfBase
+
+/-! # Adding a free parameter
+
+For a parameter category `P`, a functor `k : U → V` gives `P × U → P × V`. The
+first part compares the two orders of changing the parameter along `r : Q → P`
+and applying `k`. The second part extends a functor over a map of bases by a free
+parameter and shows that this commutes with removing a trivial parameter and with
+substituting parameters, over the base.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.ParameterSquare
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Coherence.Boundaries SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Product.Constructions SCT.Product.ProductFunctorCoherence
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q U V : CAT Γ} (r : MAP Q P) (k : MAP U V)
+
+/-- Change the parameter along `r`, then apply `k`. -/
+def before : MAP (Q ×ₛ U) (P ×ₛ V) :=
+  productMap (id₁ P) k ◦ productMap r (id₁ U)
+
+/-- Apply `k`, then change the parameter along `r`. -/
+def after : MAP (Q ×ₛ U) (P ×ₛ V) :=
+  productMap r (id₁ V) ◦ productMap (id₁ Q) k
+
+/-- The second coordinate of `before` is `k ∘ pr₂`. -/
+def beforeFrame : (pr₂ ◦ before r k) =₁ (k ◦ pr₂) :=
+  (k ◁ RelativeMapping.sourceProjection r) ∙
+    (comp_assoc (productMap r (id₁ U)) pr₂ k ∙
+      restrict_triangle pr₂ (productMap (id₁ P) k) (pair_β₂ _ _) (productMap r (id₁ U)))
+
+/-- The second coordinate of `after` is `k ∘ pr₂`. -/
+def afterFrame : (pr₂ ◦ after r k) =₁ (k ◦ pr₂) :=
+  pair_β₂ _ _ ∙ restrict_triangle pr₂ (productMap r (id₁ V))
+    (RelativeMapping.sourceProjection r) (productMap (id₁ Q) k)
+
+/-- The two orders agree: `before r k = after r k`, coordinatewise. -/
+def comparison : before r k =₁ after r k :=
+  pair₂ (pr₁ ◁ productMap_separate r k) ((afterFrame r k) ⁻¹ ∙ beforeFrame r k)
+
+/-- The second coordinate of the comparison is the composite of the two frames. -/
+def secondImage : (pr₂ ◁ comparison r k) =₂ ((afterFrame r k) ⁻¹ ∙ beforeFrame r k) :=
+  pair₂_β₂ _ _
+
+/-- The comparison is compatible with the two second-coordinate frames. -/
+def projectionSquare : (afterFrame r k ∙ (pr₂ ◁ comparison r k)) =₂ beforeFrame r k :=
+  comp_inv_left _ _ ∙ comp₂_cong (id₂ _) (secondImage r k)
+
+/-- The comparison remains compatible after postcomposing with `p : V → S`. -/
+def structuralSquare {S : CAT Γ} (p : MAP V S) :
+    (post_triangle p pr₂ (after r k) (afterFrame r k) ∙
+      ((p ◦ pr₂) ◁ comparison r k)) =₂
+    post_triangle p pr₂ (before r k) (beforeFrame r k) := by
+  have square : FixedSides.Square (pr₂ ◁ comparison r k) (const (id₂ (k ◦ pr₂)))
+      (beforeFrame r k) (afterFrame r k) :=
+    const_sides₂ ((comp₂_unitL _) ⁻¹ ∙ projectionSquare r k)
+  have posted := unconst_sides₂ (post_triangle_inner p pr₂ (comparison r k)
+    (const (id₂ (k ◦ pr₂))) (beforeFrame r k) (afterFrame r k) square)
+  exact Single.comp₂_unitL _ ∙
+    (comp₂_cong (postWhisker_id₂ p _ ∙ (postWhisker p ◁ const_over_terminal _)) (id₂ _) ∙ posted)
+
+end SCT.Over.ParameterSquare
+
+/-! ## Extending a functor over a map by a parameter -/
+
+namespace SCT.Over.ParameterExtension
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Coherence.Boundaries SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Ident.Triangle.Coherence
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Product.UniversalProperty.Coordinates SCT.Terminal SCT.Terminal.Constructions
+open SCT.Over.Identifications.OverBase SCT.Cone SCT.Cone.Identifications
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q S T : CAT Γ} {f : MAP S T}
+  {U : CategoryOverBase S} {V : CategoryOverBase T} (K : FunctorOverMap f U V)
+
+/-- The square of a functor over `f`, as a cone. -/
+def baseCone : Cone V.map f U.category := ⟨K.functor, U.map, K.cell⟩
+
+/-- The square of `K`, restricted along the second projection of `P × U`. -/
+def boundary (P : CAT Γ) : (V.map ◦ (K.functor ◦ (pr₂ : MAP (P ×ₛ U.category) U.category))) =₁
+    (f ◦ (U.map ◦ pr₂)) := (cone_restrict pr₂ (baseCone K)).match
+
+/-- Extending a functor `K` over `f` by a free parameter `P`: the functor
+`P × U → P × V` over `f`. -/
+def extension (P : CAT Γ) :
+    FunctorOverMap f (RelativeMapping.familySource P U) (RelativeMapping.familySource P V) :=
+  ⟨productMap (id₁ P) K.functor,
+    boundary K P ∙ post_triangle V.map pr₂ (productMap (id₁ P) K.functor) (pair_β₂ _ _)⟩
+
+/-- Changing the parameter along `r` in the restricted square of `K`. -/
+def boundaryComparison (r : MAP Q P) :
+    ConeIdentification₁
+      (cone_restrict (productMap r (id₁ U.category)) (cone_restrict pr₂ (baseCone K)))
+      (cone_restrict pr₂ (baseCone K)) :=
+  cone_compose (cone_action_One (baseCone K) (RelativeMapping.sourceProjection r))
+    (cone_restrict_assoc (productMap r (id₁ U.category)) pr₂ (baseCone K))
+
+/-- The triangle of the extension precomposed with a parameter change, written out. -/
+def beforeNormalization (r : MAP Q P) :
+    (comp_over_map f (extension K P) (RelativeMapping.Restriction.sourceMap r U)).cell =₂
+      (boundary K Q ∙ post_triangle V.map pr₂ (ParameterSquare.before r K.functor)
+        (ParameterSquare.beforeFrame r K.functor)) := by
+  let H := productMap (id₁ P) K.functor
+  let J := productMap r (id₁ U.category)
+  let projection := pair_β₂ (id₁ P ◦ pr₁) (K.functor ◦ pr₂)
+  let triangle := post_triangle V.map pr₂ H projection
+  let associator := comp_assoc J H (V.map ◦ pr₂)
+  let intermediate := comp_assoc J (K.functor ◦ pr₂) V.map
+  let parameter := (boundaryComparison K r).left
+  let base := f ◁ (RelativeMapping.Restriction.sourceMap r U).cell
+  let baseAssociator := comp_assoc J (U.map ◦ pr₂) f
+  have boundaryImage : (base ∙ (baseAssociator ∙ (boundary K P ▷ J))) =₂
+      (boundary K Q ∙ ((V.map ◁ parameter) ∙ intermediate)) := by
+    apply cancel_right (intermediate ⁻¹)
+    calc
+      _ =₂ base ∙ (baseAssociator ∙ ((boundary K P ▷ J) ∙ intermediate ⁻¹)) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+      _ =₂ boundary K Q ∙ (V.map ◁ parameter) := by
+        exact (boundaryComparison K r).compatible ⁻¹
+      _ =₂ _ := by
+        exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((comp_inv_right _ _) ⁻¹)
+  have pasted := post_restrict_triangle V.map pr₂ H J projection parameter
+  have assembled : ((V.map ◁ parameter) ∙ (intermediate ∙ (triangle ▷ J))) =₂
+      (post_triangle V.map pr₂ (H ◦ J) (ParameterSquare.beforeFrame r K.functor) ∙ associator) :=
+    (comp₂_assoc _ _ _) ⁻¹ ∙
+      (comp₂_cong (postWhisker V.map ◁ comp₂_assoc _ _ _) (id₂ _) ∙ pasted ⁻¹)
+  calc
+    _ =₂ base ∙ (baseAssociator ∙ (((boundary K P ▷ J) ∙ (triangle ▷ J)) ∙ associator ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _)))
+    _ =₂ (base ∙ (baseAssociator ∙ (boundary K P ▷ J))) ∙ ((triangle ▷ J) ∙ associator ⁻¹) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _))
+    _ =₂ (boundary K Q ∙ ((V.map ◁ parameter) ∙ intermediate)) ∙ ((triangle ▷ J) ∙ associator ⁻¹) := by
+      exact comp₂_cong boundaryImage (id₂ _)
+    _ =₂ boundary K Q ∙ (((V.map ◁ parameter) ∙ (intermediate ∙ (triangle ▷ J))) ∙ associator ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (comp₂_assoc _ _ _) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ boundary K Q ∙
+        ((post_triangle V.map pr₂ (H ◦ J) (ParameterSquare.beforeFrame r K.functor) ∙ associator) ∙ associator ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong assembled (id₂ _))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp_inv_right _ _)
+
+/-- The triangle of the parameter change after the extension, written out. -/
+def afterNormalization (r : MAP Q P) :
+    (comp_over (RelativeMapping.Restriction.sourceMap r V) (extension K Q)).cell =₂
+      (boundary K Q ∙ post_triangle V.map pr₂ (ParameterSquare.after r K.functor)
+        (ParameterSquare.afterFrame r K.functor)) := by
+  let H := productMap r (id₁ V.category)
+  let J := productMap (id₁ Q) K.functor
+  let projection := pair_β₂ (id₁ Q ◦ pr₁) (K.functor ◦ pr₂)
+  let outer := post_triangle V.map pr₂ H (RelativeMapping.sourceProjection r)
+  let inner := post_triangle V.map pr₂ J projection
+  let associator := comp_assoc J H (V.map ◦ pr₂)
+  have pasted := post_restrict_triangle V.map pr₂ H J (RelativeMapping.sourceProjection r) projection
+  have assembled : (inner ∙ (outer ▷ J)) =₂
+      (post_triangle V.map pr₂ (H ◦ J) (ParameterSquare.afterFrame r K.functor) ∙ associator) := by
+    exact (comp₂_assoc _ _ _) ⁻¹ ∙ (pasted ⁻¹ ∙ comp₂_assoc _ _ _)
+  calc
+    _ =₂ boundary K Q ∙ (inner ∙ ((outer ▷ J) ∙ associator ⁻¹)) := by exact comp₂_assoc _ _ _
+    _ =₂ boundary K Q ∙ ((inner ∙ (outer ▷ J)) ∙ associator ⁻¹) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ boundary K Q ∙
+        ((post_triangle V.map pr₂ (H ◦ J) (ParameterSquare.afterFrame r K.functor) ∙ associator) ∙ associator ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong assembled (id₂ _))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp_inv_right _ _)
+
+/-- Removing a free parameter commutes with the original relative map. -/
+def projection : IdentificationOver (A := One)
+    (comp_over (RelativeMapping.unitProjection V) (extension K One))
+    (comp_over_map f K (RelativeMapping.unitProjection U)) := by
+  let H := productMap (id₁ One) K.functor
+  let coordinate := pair_β₂ (id₁ One ◦ pr₁) (K.functor ◦ pr₂)
+  let associator := comp_assoc H pr₂ V.map
+  have target : (comp_over_map f K (RelativeMapping.unitProjection U)).cell =₂ boundary K One :=
+    Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)
+  have source : (comp_over (RelativeMapping.unitProjection V) (extension K One)).cell =₂
+      (boundary K One ∙ (V.map ◁ coordinate)) := by
+    calc
+      _ =₂ (boundary K One ∙ ((V.map ◁ coordinate) ∙ associator)) ∙ associator ⁻¹ := by
+        exact comp₂_cong (id₂ _) (Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _))
+      _ =₂ ((boundary K One ∙ (V.map ◁ coordinate)) ∙ associator) ∙ associator ⁻¹ := by
+        exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  exact ⟨coordinate, compatible_to_over (source ⁻¹ ∙ comp₂_cong target (id₂ _))⟩
+
+/-- Free parameter extension commutes with substitution, including the base triangle. -/
+def substitution (r : MAP Q P) :
+    IdentificationOver (A := One)
+      (comp_over_map f (extension K P) (RelativeMapping.Restriction.sourceMap r U))
+      (comp_over (RelativeMapping.Restriction.sourceMap r V) (extension K Q)) := by
+  refine ⟨ParameterSquare.comparison r K.functor, compatible_to_over ?_⟩
+  calc
+    _ =₂ (boundary K Q ∙ post_triangle V.map pr₂ (ParameterSquare.after r K.functor)
+        (ParameterSquare.afterFrame r K.functor)) ∙
+        ((V.map ◦ pr₂) ◁ ParameterSquare.comparison r K.functor) := by
+      exact comp₂_cong (afterNormalization K r) (id₂ _)
+    _ =₂ boundary K Q ∙ post_triangle V.map pr₂ (ParameterSquare.before r K.functor)
+        (ParameterSquare.beforeFrame r K.functor) := by
+      exact comp₂_cong (id₂ _) (ParameterSquare.structuralSquare r K.functor V.map) ∙ comp₂_assoc _ _ _
+    _ =₂ _ := by exact (beforeNormalization K r) ⁻¹
+
+end SCT.Over.ParameterExtension

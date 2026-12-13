@@ -1,0 +1,115 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.PostcompositionComposition
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS01_LeftRightFibrations.EndpointCriterion
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+
+/-! Composition and cancellation for left and right fibrations use the
+canonical endpoint squares, including their specified matching cells.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Composition
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Cone SCT.Cone.Identifications
+open SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I A B C : CAT Γ} (a : MAP One I)
+
+def pointSquare (f : MAP A B) : Cone (evAt a) f (Fun I A) :=
+  ⟨funPost f, evAt a, Family.Postcomposition.evaluation a f⟩
+
+variable (f : MAP A B) (g : MAP B C)
+local notation "outer" => cone_swap (pointSquare a g)
+local notation "inner" => cone_swap (pointSquare a f)
+local notation "pasted" => SCT.Cone.Pasting.flatten f g outer inner
+local notation "u" => funPost (C := I) f
+local notation "v" => funPost (C := I) g
+local notation "s" => comp_assoc u v (evAt a)
+local notation "b" => comp_assoc u (evAt a) g
+local notation "t" => comp_assoc (evAt a) f g
+local notation "p" => Family.Postcomposition.evaluation a f
+local notation "q" => Family.Postcomposition.evaluation a g ▷ u
+local notation "c" => g ◁ p
+local notation "R" => c ∙ (b ∙ q)
+local notation "E" => Family.Postcomposition.evaluation a (g ◦ f)
+local notation "k" => evAt a ◁ funPost_comp (A := I) f g
+
+private def pastedMatching : (pasted).match =₂ (s ∙ (R ⁻¹ ∙ t)) := by
+  calc
+    _ =₂ (s ∙ (q ⁻¹ ∙ b ⁻¹)) ∙ (c ⁻¹ ∙ t) := by
+      exact comp₂_cong
+        (comp₂_cong (id₂ s) (comp₂_cong (preWhisker_inverse _ u) (id₂ (b ⁻¹))))
+        (comp₂_cong (postWhisker_inverse g p) (id₂ t))
+    _ =₂ s ∙ ((q ⁻¹ ∙ b ⁻¹) ∙ (c ⁻¹ ∙ t)) := by exact comp₂_assoc _ _ _
+    _ =₂ s ∙ (((q ⁻¹ ∙ b ⁻¹) ∙ c ⁻¹) ∙ t) := by
+      exact comp₂_cong (id₂ s) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ s ∙ (((b ∙ q) ⁻¹ ∙ c ⁻¹) ∙ t) := by
+      exact comp₂_cong (id₂ s) (comp₂_cong
+        (comp₂_cong ((inverse_composite b q) ⁻¹) (id₂ (c ⁻¹))) (id₂ t))
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ s) (comp₂_cong ((inverse_composite c (b ∙ q)) ⁻¹) (id₂ t))
+
+private def inverseMatching : ((pasted).match ⁻¹) =₂ (t ⁻¹ ∙ (R ∙ s ⁻¹)) := by
+  calc
+    _ =₂ ((s ∙ (R ⁻¹ ∙ t)) ⁻¹) := by exact inv₂ ◁ pastedMatching a f g
+    _ =₂ (t ⁻¹ ∙ R) ∙ s ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (id₂ (t ⁻¹)) (inverse_inverse R) ∙
+        inverse_composite (R ⁻¹) t) (id₂ (s ⁻¹)) ∙ inverse_composite s (R ⁻¹ ∙ t)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+private def evaluationMatching : (E ∙ k) =₂ (t ⁻¹ ∙ (R ∙ s ⁻¹)) := by
+  calc
+    _ =₂ ((E ∙ k) ∙ s) ∙ s ⁻¹ := by exact (comp_inv_right _ _) ⁻¹
+    _ =₂ (t ⁻¹ ∙ (t ∙ ((E ∙ k) ∙ s))) ∙ s ⁻¹ := by
+      exact comp₂_cong ((inv_comp_left _ _) ⁻¹) (id₂ (s ⁻¹))
+    _ =₂ (t ⁻¹ ∙ R) ∙ s ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (id₂ (t ⁻¹))
+        (PostcompositionComposition.evaluation a f g)) (id₂ (s ⁻¹))
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+def comparison : ConeIdentification₁ (cone_swap pasted) (pointSquare a (g ◦ f)) where
+  left := funPost_comp f g
+  right := id₂ (evAt a)
+  compatible := by
+    calc
+      _ =₂ ((pasted).match ⁻¹) := by
+        exact (inverseMatching a f g) ⁻¹ ∙ evaluationMatching a f g
+      _ =₂ _ := by
+        exact (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ (g ◦ f) _) (id₂ _)) ⁻¹
+
+def paste (first : IsPullback (pointSquare a f)) (second : IsPullback (pointSquare a g)) :
+    IsPullback (pointSquare a (g ◦ f)) :=
+  isPullback_cone_identification (comparison a f g)
+    (SwappedCone.isPullback (e := Pasting.pasteIsPullback f g outer
+      (SwappedCone.isPullback (e := second)) inner (SwappedCone.isPullback (e := first))))
+
+def cancel (second : IsPullback (pointSquare a g)) (composite : IsPullback (pointSquare a (g ◦ f))) :
+    IsPullback (pointSquare a f) := by
+  have rectangle : IsPullback pasted :=
+    isPullback_cone_identification (cone_swap_twice pasted)
+      (SwappedCone.isPullback (e := isPullback_cone_identification
+        (cone_inverse (comparison a f g)) composite))
+  exact isPullback_cone_identification (cone_swap_twice (pointSquare a f))
+    (SwappedCone.isPullback (e := Pasting.cancelIsPullback f g outer
+      (SwappedCone.isPullback (e := second)) inner rectangle))
+
+def left (first : IsLeftFibration f) (second : IsLeftFibration g) : IsLeftFibration (g ◦ f) :=
+  EndpointCriterion.leftOfSourcePullback _
+    (paste zero f g (EndpointCriterion.sourceIsPullback f first) (EndpointCriterion.sourceIsPullback g second))
+
+def right (first : IsRightFibration f) (second : IsRightFibration g) : IsRightFibration (g ◦ f) :=
+  EndpointCriterion.rightOfTargetPullback _
+    (paste one f g (EndpointCriterion.targetIsPullback f first) (EndpointCriterion.targetIsPullback g second))
+
+def cancelLeft (second : IsLeftFibration g) (composite : IsLeftFibration (g ◦ f)) : IsLeftFibration f :=
+  EndpointCriterion.leftOfSourcePullback _
+    (cancel zero f g (EndpointCriterion.sourceIsPullback g second)
+      (EndpointCriterion.sourceIsPullback _ composite))
+
+def cancelRight (second : IsRightFibration g) (composite : IsRightFibration (g ◦ f)) : IsRightFibration f :=
+  EndpointCriterion.rightOfTargetPullback _
+    (cancel one f g (EndpointCriterion.targetIsPullback g second)
+      (EndpointCriterion.targetIsPullback _ composite))
+
+end SCT.Fibration.Composition

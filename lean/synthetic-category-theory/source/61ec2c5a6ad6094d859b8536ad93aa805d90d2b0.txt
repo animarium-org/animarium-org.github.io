@@ -1,0 +1,141 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS06_Associativity.DegeneracyPullbacks.DegeneracyPullbacks
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.TriangleCollapseAndCore.TargetTriangleCollapse
+
+/-! The two collapsed-square universal presentations of cor:Commutative_Triangles.
+The maps are actual restrictions along the chosen geometric collapses. Matching
+is selected by pasting the displayed degeneracy and square comparisons, then
+transporting to the literal side and vertex maps. Its comparison with a native
+slice-arrow cone is a separate required compatibility, not a consequence of
+universality alone.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+set_option maxHeartbeats 20000
+noncomputable section
+namespace SCT.Triangle.CollapsedSquares
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Morphism SCT.Morphism.Walking SCT.Triangle.Walking SCT.Square.Gluing
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Product.UniversalProperty.Calculus
+open SCT.Terminal.Constructions SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C : CAT Γ}
+  (geometry : SquareCondition («[2]» (Γ := Γ)))
+
+namespace Source
+local notation "collapse" => funPre (D := C) (Retract.projection geometry)
+
+def faceImage : (funPre lower ◦ collapse) =₁ (funPre s₀ ◦ edge₁) := by
+  calc
+    _ =₁ funPre (Retract.projection geometry ◦ lower) := by exact funPre_comp _ _
+    _ =₁ funPre (d₁ ◦ s₀) := by exact funPre_cong (Retract.lowerImage geometry)
+    _ =₁ _ := by exact (funPre_comp _ _) ⁻¹
+
+def otherImage : (funPre upper ◦ collapse) =₁ id₁ (Triangles C) :=
+  funPre_id _ _ ∙ (funPre_cong (Retract.upperImage geometry) ∙ funPre_comp _ _)
+
+def intermediate : Cone (funPre (D := C) s₀) (funPre lower) (Triangles C) where
+  left := edge₁
+  right := collapse
+  «match» := (faceImage geometry) ⁻¹
+
+def intermediateUniversal (squares : SquareCondition C) : IsPullback (intermediate (C := C) geometry) :=
+  PastingEquivalences.cancel (funPre s₀) edge₁ (cone_swap (squareCone C))
+    (intermediate geometry) (SwappedCone.isPullback (e := squares))
+    (equiv_transport ((Unit.Families.Source.long (C := C)).identification ⁻¹) (id_isEquiv (Ar C)))
+    (equiv_transport ((otherImage geometry) ⁻¹) (id_isEquiv (Triangles C)))
+
+def pasted : Cone (edge₂ ◦ funPre lower) (identityArrow (C := C)) (Triangles C) :=
+  SCT.Cone.Pasting.flatten (funPre lower) edge₂
+    (cone_swap (Unit.Pullbacks.source (C := C))) (cone_swap (intermediate geometry))
+
+def pastedUniversal (squares : SquareCondition C) (segal : IsEquiv (short_edges C)) :
+    IsPullback (pasted (C := C) geometry) :=
+  Pasting.pasteIsPullback (funPre lower) edge₂ (cone_swap Unit.Pullbacks.source)
+    (SwappedCone.isPullback (e := Unit.Pullbacks.sourceUniversal segal))
+    (cone_swap (intermediate geometry)) (SwappedCone.isPullback (e := intermediateUniversal geometry squares))
+
+def side : MAP («[1]» (Γ := Γ)) («[1]» ×ₛ «[1]») := pair (id₁ «[1]») (const zero)
+
+def sideImage : (edge₂ (C := C) ◦ funPre lower) =₁ funPre side :=
+  funPre_cong (pair_eq s₁_d₂ s₀_d₂ ∙ pair_pre _ _ _) ∙ funPre_comp _ _
+
+def vertexImage : (ev₀ (C := C) ◦ edge₁) =₁ evAt vertex₀ :=
+  evAt_cong d₁_zero ∙ evAt_pre zero d₁
+
+/-- The literal collapsed side, with the matching transported from the pasted cone. -/
+def cone : Cone (funPre (D := C) side) identityArrow (Triangles C) :=
+  cone_change_legs (cone_change_left sideImage (pasted geometry)) collapse (evAt vertex₀)
+    (id₂ collapse) vertexImage
+
+def normalization : cone_change_left sideImage (pasted (C := C) geometry) ≅ᶜ cone geometry :=
+  cone_change_legs_β _ _ _ _ _
+
+def universal (squares : SquareCondition C) (segal : IsEquiv (short_edges C)) : IsPullback (cone (C := C) geometry) :=
+  isPullback_cone_identification (normalization geometry)
+    (isPullback_change_left sideImage _ (pastedUniversal geometry squares segal))
+
+def image : cone_restrict (pullback_factor (cone (C := C) geometry))
+    (pullback_cone (funPre side) identityArrow) ≅ᶜ cone geometry := pullback_factor_β _
+
+end Source
+
+namespace Target
+local notation "collapse" => funPre (D := C) (TargetCollapse.projection geometry)
+
+def faceImage : (funPre upper ◦ collapse) =₁ (funPre s₁ ◦ edge₁) := by
+  calc
+    _ =₁ funPre (TargetCollapse.projection geometry ◦ upper) := by exact funPre_comp _ _
+    _ =₁ funPre (d₁ ◦ s₁) := by exact funPre_cong (TargetCollapse.upperImage geometry)
+    _ =₁ _ := by exact (funPre_comp _ _) ⁻¹
+
+def otherImage : (funPre lower ◦ collapse) =₁ id₁ (Triangles C) :=
+  funPre_id _ _ ∙ (funPre_cong (TargetCollapse.lowerImage geometry) ∙ funPre_comp _ _)
+
+def intermediate : Cone (funPre (D := C) s₁) (funPre upper) (Triangles C) where
+  left := edge₁
+  right := collapse
+  «match» := (faceImage geometry) ⁻¹
+
+def intermediateUniversal (squares : SquareCondition C) : IsPullback (intermediate (C := C) geometry) :=
+  PastingEquivalences.cancel (funPre s₁) edge₁ (squareCone C)
+    (intermediate geometry) (squares)
+    (equiv_transport ((Unit.Families.Target.long (C := C)).identification ⁻¹) (id_isEquiv (Ar C)))
+    (equiv_transport ((otherImage geometry) ⁻¹) (id_isEquiv (Triangles C)))
+
+def pasted : Cone (edge₀ ◦ funPre upper) (identityArrow (C := C)) (Triangles C) :=
+  SCT.Cone.Pasting.flatten (funPre upper) edge₀
+    (cone_swap (Unit.Pullbacks.target (C := C))) (cone_swap (intermediate geometry))
+
+def pastedUniversal (squares : SquareCondition C) (segal : IsEquiv (short_edges C)) :
+    IsPullback (pasted (C := C) geometry) :=
+  Pasting.pasteIsPullback (funPre upper) edge₀ (cone_swap Unit.Pullbacks.target)
+    (SwappedCone.isPullback (e := Unit.Pullbacks.targetUniversal segal))
+    (cone_swap (intermediate geometry)) (SwappedCone.isPullback (e := intermediateUniversal geometry squares))
+
+def side : MAP («[1]» (Γ := Γ)) («[1]» ×ₛ «[1]») := pair (id₁ «[1]») (const one)
+
+def sideImage : (edge₀ (C := C) ◦ funPre upper) =₁ funPre side :=
+  funPre_cong (pair_eq s₀_d₀ s₁_d₀ ∙ pair_pre _ _ _) ∙ funPre_comp _ _
+
+def vertexImage : (ev₁ (C := C) ◦ edge₁) =₁ evAt vertex₂ :=
+  evAt_cong d₁_one ∙ evAt_pre one d₁
+
+/-- The literal collapsed side, with the matching transported from the pasted cone. -/
+def cone : Cone (funPre (D := C) side) identityArrow (Triangles C) :=
+  cone_change_legs (cone_change_left sideImage (pasted geometry)) collapse (evAt vertex₂)
+    (id₂ collapse) vertexImage
+
+def normalization : cone_change_left sideImage (pasted (C := C) geometry) ≅ᶜ cone geometry :=
+  cone_change_legs_β _ _ _ _ _
+
+def universal (squares : SquareCondition C) (segal : IsEquiv (short_edges C)) : IsPullback (cone (C := C) geometry) :=
+  isPullback_cone_identification (normalization geometry)
+    (isPullback_change_left sideImage _ (pastedUniversal geometry squares segal))
+
+def image : cone_restrict (pullback_factor (cone (C := C) geometry))
+    (pullback_cone (funPre side) identityArrow) ≅ᶜ cone geometry := pullback_factor_β _
+
+end Target
+
+end SCT.Triangle.CollapsedSquares

@@ -1,0 +1,151 @@
+import Init.Meta
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS03_FunctorsOfTwoVariables.ConstructionRecipes.ConstructionRecipes
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.MappingAnimae
+
+/-! A deliberately small declaration frontend. Its expression grammar is separate
+from Lean terms: application means synthetic evaluation, never Lean application.
+The generated declarations remain ordinary transparent definitions. -/
+namespace SCT.Syntax.GeneralizedElements
+open Lean
+
+declare_syntax_cat sctElement
+syntax ident : sctElement
+syntax "(" sctElement ")" : sctElement
+syntax:90 sctElement:90 "(" sctElement ")" : sctElement
+syntax "binary[" term "](" sctElement "," sctElement ")" : sctElement
+syntax sctElementBinder := "(" ident " : " term ")"
+
+scoped syntax (name := construction) "construction " ident sctElementBinder+ " : " term
+  " := " sctElement : command
+scoped syntax (name := familyTheorem) "family_theorem " ident sctElementBinder+
+  " : " sctElement " =₁ " sctElement " := " term : command
+
+private def binders (bs : Array (TSyntax ``sctElementBinder)) :
+    MacroM (Array Lean.Ident × Array Lean.Term) := do
+  let mut names := #[]
+  let mut types := #[]
+  for b in bs do
+    let `(sctElementBinder| ($n:ident : $t:term)) := b
+      | Macro.throwErrorAt b "expected a generalized-element binder"
+    unless n.getId matches .str .anonymous _ do
+      Macro.throwErrorAt n "generalized-element binders must be simple names"
+    if names.any (fun previous : Lean.Ident => previous.getId == n.getId) then
+      Macro.throwErrorAt n "duplicate generalized-element binder"
+    names := names.push n
+    types := types.push t
+  return (names, types)
+
+private partial def variableTerm (index size : Nat) : MacroM Lean.Term := do
+  if size == 1 then
+    `(SCT.Construction.Variables.Var.single)
+  else if index + 1 == size then
+    `(SCT.Construction.Variables.Var.last)
+  else
+    let v ← variableTerm index (size - 1)
+    `(SCT.Construction.Variables.Var.prev $v)
+
+
+private partial def expression (names : Array Lean.Ident) (recipe : Bool)
+    (e : TSyntax `sctElement) : MacroM Lean.Term := do
+  match e with
+  | `(sctElement| $n:ident) =>
+    let some index := names.findIdx? (fun v => v.getId == n.getId)
+      | Macro.throwErrorAt n "unbound generalized element; only declared binders are allowed"
+    if recipe then
+      let v ← variableTerm index names.size
+      `(SCT.Construction.Expr.var $v)
+    else return n
+  | `(sctElement| ($e:sctElement)) => expression names recipe e
+  | `(sctElement| $f:sctElement ($x:sctElement)) =>
+    let f ← expression names recipe f
+    let x ← expression names recipe x
+    if recipe then
+      `(SCT.Construction.Expr.binary SCT.MappingAnima.mapEval $f $x)
+    else `(SCT.Product.BinaryFunctors.binary_apply SCT.MappingAnima.mapEval $f $x)
+  | `(sctElement| binary[$operation:term]($left:sctElement, $right:sctElement)) =>
+    let left ← expression names recipe left
+    let right ← expression names recipe right
+    if recipe then
+      `(SCT.Construction.Expr.binary $operation $left $right)
+    else `(SCT.Product.BinaryFunctors.binary_apply $operation $left $right)
+  | _ =>
+    match ← Macro.expandMacro? e.raw with
+    | some expanded => expression names recipe ⟨expanded⟩
+    | none => Macro.throwErrorAt e "unsupported generalized-element expression"
+
+private def contextTerm (types : Array Lean.Term) : MacroM Lean.Term := do
+  let mut result ← `(SCT.Construction.Variables.Bindings.single $(types[0]!))
+  for t in types[1:] do
+    result ← `(SCT.Construction.Variables.Bindings.snoc $result $t)
+  return result
+
+private def valuesTerm (names : Array Lean.Ident) : MacroM Lean.Term := do
+  let mut result ← `(SCT.Construction.Variables.Values.single $(names[0]!))
+  for n in names[1:] do
+    result ← `(SCT.Construction.Variables.Values.snoc $result $n)
+  return result
+
+private def member (name : Lean.Ident) (suffix : Name) : Lean.Ident :=
+  mkIdentFrom name (name.getId ++ suffix)
+
+macro_rules
+  | `(construction $name:ident $bs:sctElementBinder* : $result:term := $body:sctElement) => do
+    unless name.getId matches .str .anonymous _ do
+      Macro.throwErrorAt name "construction names must be simple unqualified identifiers"
+    let (names, types) ← binders bs
+    let self := mkIdentFrom name (`_root_ ++ (← Macro.getCurrNamespace) ++ name.getId)
+    let p ← `(P)
+    let p : Lean.Ident := ⟨p.raw⟩
+    let actualTypes ← types.mapM fun t => `(SCT.MAP $p $t)
+    let bindings := member self `bindings
+    let values := member self `values
+    let environment := member self `environment
+    let recipe := member self `recipe
+    let universal := member self `universal
+    let arguments := member self `arguments
+    let image := member self `image
+    let restriction := member self `restriction
+    let q ← `(Q)
+    let q : Lean.Ident := ⟨q.raw⟩
+    let r ← `(r)
+    let r : Lean.Ident := ⟨r.raw⟩
+    let restricted ← names.mapM fun n => `(SCT.comp $n $r)
+    let ctxt ← contextTerm types
+    let vals ← valuesTerm names
+    let expr ← expression names true body
+    `(
+      def $bindings := $ctxt
+      def $recipe : SCT.Construction.Expr
+          (SCT.Construction.Variables.Var $ctxt) $result := $expr
+      def $values {$p : SCT.CAT _} $[($names : $actualTypes)]* :
+          SCT.Construction.Variables.Values $ctxt $p := $vals
+      def $environment {$p : SCT.CAT _} $[($names : $actualTypes)]* :
+          SCT.Construction.Env
+            (SCT.Construction.Variables.Var $ctxt) $p :=
+        SCT.Construction.Variables.env ($values $names*)
+      def $universal : SCT.MAP (SCT.Construction.Variables.product $ctxt) $result :=
+        SCT.Construction.interpret
+          (SCT.Construction.Variables.coordinates $ctxt) $recipe
+      def $name {$p : SCT.CAT _} $[($names : $actualTypes)]* : SCT.MAP $p $result :=
+        SCT.Construction.interpret ($environment $names*) $recipe
+      def $arguments {$p : SCT.CAT _} $[($names : $actualTypes)]* :=
+        SCT.Construction.Variables.tuple ($values $names*)
+      def $image {$p : SCT.CAT _} $[($names : $actualTypes)]* :
+          SCT.Eq1 (SCT.comp $universal ($arguments $names*)) ($self $names*) :=
+        SCT.Construction.Variables.recipeImage ($values $names*) $recipe
+      def $restriction {$p $q : SCT.CAT _} $[($names : $actualTypes)]* ($r : SCT.MAP $q $p) :
+          SCT.Eq1 (SCT.comp ($self $names*) $r) ($self $restricted*) :=
+        SCT.Construction.Substitution.restriction ($environment $names*) $r $recipe)
+  | `(family_theorem $name:ident $bs:sctElementBinder* :
+      $lhs:sctElement =₁ $rhs:sctElement := $proof:term) => do
+    unless name.getId matches .str .anonymous _ do
+      Macro.throwErrorAt name "family theorem names must be simple unqualified identifiers"
+    let (names, types) ← binders bs
+    let p ← `(P)
+    let p : Lean.Ident := ⟨p.raw⟩
+    let actualTypes ← types.mapM fun t => `(SCT.MAP $p $t)
+    let lhs ← expression names false lhs
+    let rhs ← expression names false rhs
+    `(command| def $name {$p : SCT.CAT _} $[($names : $actualTypes)]* : SCT.Eq1 $lhs $rhs := $proof)
+
+end SCT.Syntax.GeneralizedElements

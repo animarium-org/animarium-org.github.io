@@ -1,0 +1,76 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS02_CocartesianFunctors.TransportComponentDetection
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS06_FiberwiseEquivalences.RelativeSquareWeakening
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS02_HomMaps.HomInverseFamilies
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS03_FiberwiseRightAdjoints.RelativeLeftAdjointPreservation
+
+/-! The left-adjoint transport comparison of 6.6.4, for the actual fiber maps
+of a given relative functor. Its unit characterization is an identification
+of arrow families over both prescribed endpoints.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.RelativeAdjunctions.TransportMate
+open SCT.Pullback SCT SCT.Operations SCT.Over SCT.Over.BaseChange SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Fibration SCT.Fibration.CocartesianFunctor SCT.Adjunction SCT.Adjunction.HomComparison SCT.Theory
+open SCT.Isomorphism SCT.Triangle.Segal SCT.Ident.Coherence SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+
+section Mate
+variable {Γ : Context} {C₀ D₀ C₁ D₁ : CAT Γ} {l₀ : MAP C₀ D₀} {r₀ : MAP D₀ C₀}
+  {l₁ : MAP C₁ D₁} {r₁ : MAP D₁ C₁} (src : Data l₀ r₀) (dst : Data l₁ r₁)
+  (u : MAP C₀ C₁) (v : MAP D₀ D₁) (beta : MorphismFamily (u ◦ r₀) (r₁ ◦ v)) (U : UnivalentTheory)
+
+/-- Post the unit with u, and restrict the given comparison along the left adjoint. -/
+def unitComposite : MorphismFamily u (r₁ ◦ (v ◦ l₀)) :=
+  let first := retarget_family (Postcomposition.map u src.unit) (comp_unitR u) (id₂ _)
+  let second := retarget_family (restrict_family beta l₀) (comp_assoc _ _ _) (comp_assoc _ _ _)
+  compose (U.segal C₁) first second
+
+def mate : MorphismFamily (l₁ ◦ u) (v ◦ l₀) :=
+  toLeft dst (U.segal D₁) (unitComposite src u v beta U)
+
+/-- R₁ θ after the unit at u is β L₀ after u η₀. -/
+def characterization : toRight dst (U.segal C₁) (mate src dst u v beta U) ≅ₘ unitComposite src u v beta U :=
+  rightInverse dst (U.segal C₁) (U.segal D₁) (U.segal _) (U.squares _) _
+
+def unique (candidate : MorphismFamily (l₁ ◦ u) (v ◦ l₀))
+    (law : toRight dst (U.segal C₁) candidate ≅ₘ unitComposite src u v beta U) :
+    candidate ≅ₘ mate src dst u v beta U := by
+  calc
+    _ ≅ₘ toLeft dst (U.segal D₁) (toRight dst (U.segal C₁) candidate) :=
+      Family.Calculation.reverse (leftInverse dst (U.segal C₁) (U.segal D₁) (U.segal _) (U.squares _) _)
+    _ ≅ₘ _ := composeComparison (U.segal D₁) (Postcomposition.comparison l₁ law) (Family.Calculation.refl _)
+end Mate
+
+section Fibers
+variable {Γ : Context} {P S : CAT Γ} {X Y : CategoryOverBase S} (R : FunctorOverBase Y X)
+  (b c : MAP P S) (v : MorphismFamily b c) (U : UnivalentTheory)
+  (p : IsCocartesianFibration X.map) (q : IsCocartesianFibration Y.map)
+local notation "h" => Fiberwise.RelativeSquareWeakening.triangleOf R
+private abbrev fiberMap (s : MAP P S) := (BaseChange.map (BaseChange.canonical s Y) (BaseChange.canonical s X) R).functor
+local notation "uC" => FiberTransport.Cocartesian.map X.map b c v (U.rezk _) p
+local notation "uD" => FiberTransport.Cocartesian.map Y.map b c v (U.rezk _) q
+local notation "raw" => (Transport.fiberTransformation Y.map X.map R.functor h b c v (U.rezk _) (U.rezk _) q p
+  (U.segal _) (U.segal _) (U.squares _)).family
+
+private def restriction (s : MAP P S) : FiberInput.fiberMap Y.map X.map R.functor h s =₁ fiberMap R s :=
+  (BaseChange.mapComparison (BaseChange.canonical s Y) (BaseChange.canonical s X) (Fiberwise.RelativeSquareWeakening.original R)).identification
+
+/-- The actual target component of R's Beck–Chevalley transformation between
+the transport composites for the original structure cell of R. -/
+def comparison : MorphismFamily (uC ◦ fiberMap R b) (fiberMap R c ◦ uD) :=
+  retarget_family raw (uC ◁ restriction R b) (restriction R c ▷ uD)
+
+variable {ls : MAP (Pullback X.map b) (Pullback Y.map b)} {lt : MAP (Pullback X.map c) (Pullback Y.map c)}
+  (src : Data ls (BaseChange.map (BaseChange.canonical b Y) (BaseChange.canonical b X) R).functor)
+  (dst : Data lt (BaseChange.map (BaseChange.canonical c Y) (BaseChange.canonical c X) R).functor)
+
+def theta : MorphismFamily (lt ◦ uC) (uD ◦ ls) := mate src dst uC uD (comparison R b c v U p q) U
+
+def thetaLaw : toRight dst (U.segal _) (theta R b c v U p q src dst) ≅ₘ unitComposite src uC uD (comparison R b c v U p q) U :=
+  characterization src dst uC uD _ U
+
+end Fibers
+end SCT.RelativeAdjunctions.TransportMate

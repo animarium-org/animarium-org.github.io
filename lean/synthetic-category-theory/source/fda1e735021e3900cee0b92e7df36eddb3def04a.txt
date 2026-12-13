@@ -1,0 +1,206 @@
+import SCT.Tactics.IdentificationNormalization
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS02_RelativeCurrying.RelativeFamilyBaseChange
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS04_RelativeFamilies.RelativeComposition
+
+/-! Changes of the two base projections of a relative map, including their compatibility with composition and change of theory.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.SourceFrames
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open SCT.Ident.Triangle SCT.Ident.Square SCT.Over SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {X Y Z : CAT Γ} {u : MAP X Y}
+  {p p' p'' : MAP X Z} {q q' q'' : MAP Y Z}
+
+structure Frame (m : q ◦ u =₁ p) (n : q' ◦ u =₁ p') where
+  source : p =₁ p'
+  target : q =₁ q'
+  compatible : source ∙ m =₂ n ∙ (target ▷ u)
+
+variable {m : q ◦ u =₁ p} {n : q' ◦ u =₁ p'} {v : q'' ◦ u =₁ p''}
+
+def Frame.thenFrame (h : Frame m n) (k : Frame n v) : Frame m v :=
+  ⟨k.source ∙ h.source, k.target ∙ h.target, by
+    calc
+      _ =₂ k.source ∙ (n ∙ (h.target ▷ u)) := by
+        exact comp₂_cong (id₂ _) h.compatible ∙ comp₂_assoc _ _ _
+      _ =₂ (v ∙ (k.target ▷ u)) ∙ (h.target ▷ u) := by
+        exact comp₂_cong k.compatible (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong (id₂ _) ((preWhisker_comp₂ _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _⟩
+
+/-- Replacing both source projections of a relative map commutes with
+precomposition by u whenever the two projection frames form the specified square. -/
+def Frame.pre {V : CategoryOverBase Z} (h : Frame m n)
+    (b : FunctorOverBase ⟨Y,q⟩ V) :
+    IdentificationOver (A := One)
+      (SourceTransport.transport h.source (comp_over b (⟨u,m⟩ : FunctorOverBase ⟨X,p⟩ ⟨Y,q⟩)))
+      (comp_over (SourceTransport.transport h.target b) (⟨u,n⟩ : FunctorOverBase ⟨X,p'⟩ ⟨Y,q'⟩)) := by
+  let a := (comp_assoc u b.functor V.map) ⁻¹
+  let e := b.cell ▷ u
+  refine ⟨id₂ _, compatible_to_over ?_⟩
+  calc
+    _ =₂ n ∙ (((h.target ▷ u) ∙ e) ∙ a) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _)) ∙
+        (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+    _ =₂ (n ∙ (h.target ▷ u)) ∙ (e ∙ a) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (h.source ∙ m) ∙ (e ∙ a) := by exact comp₂_cong (h.compatible ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+
+/-- Change the target projection along its supplied frame. -/
+def back {P : CategoryOverBase Z} {r r' : MAP Y Z} (change : r =₁ r')
+    (a : FunctorOverBase P ⟨Y,r'⟩) : FunctorOverBase P ⟨Y,r⟩ :=
+  ⟨a.functor, a.cell ∙ (change ▷ a.functor)⟩
+
+def backCompare {P : CategoryOverBase Z} {r r' : MAP Y Z} (change : r =₁ r')
+    {a b : FunctorOverBase P ⟨Y,r'⟩} (h : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (back change a) (back change b) := by
+  let e := h.identification
+  refine ⟨e, compatible_to_over ?_⟩
+  calc
+    _ =₂ b.cell ∙ ((r' ◁ e) ∙ (change ▷ a.functor)) := by
+      exact comp₂_cong (id₂ _) (interchange change e) ∙ comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (over_to_compatible h.over) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+
+def backPre {P Q : CategoryOverBase Z} {r r' : MAP Y Z} (change : r =₁ r')
+    (a : FunctorOverBase Q ⟨Y,r'⟩) (b : FunctorOverBase P Q) :
+    IdentificationOver (A := One) (back change (comp_over a b)) (comp_over (back change a) b) := by
+  let f := b.functor
+  let g := a.functor
+  let e := change ▷ (g ◦ f)
+  let v := (change ▷ g) ▷ f
+  let t := comp_assoc f g r
+  let t' := comp_assoc f g r'
+  have square : t' ∙ v =₂ e ∙ t := Single.preWhisker_comp change g f
+  have edges : v ∙ t ⁻¹ =₂ t' ⁻¹ ∙ e := by
+    apply cancel_left t'
+    apply cancel_right t
+    calc
+      _ =₂ t' ∙ v := by normalize_ident
+      _ =₂ e ∙ t := by exact square
+      _ =₂ _ := by normalize_ident
+  refine ⟨id₂ _, compatible_to_over ?_⟩
+  calc
+    _ =₂ b.cell ∙ ((a.cell ▷ f) ∙ (v ∙ t ⁻¹)) := by
+      dsimp only [back, comp_over, v, f, g, t]
+      normalize_ident_whiskering
+    _ =₂ b.cell ∙ ((a.cell ▷ f) ∙ (t' ⁻¹ ∙ e)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) edges)
+    _ =₂ _ := by
+      dsimp only [back, comp_over, f, g, t', e]
+      normalize_ident
+
+def Frame.backPost {P : CategoryOverBase Z} (h : Frame m n) (a : FunctorOverBase P ⟨X,p'⟩) :
+    IdentificationOver (A := One)
+      (comp_over (⟨u,m⟩ : FunctorOverBase ⟨X,p⟩ ⟨Y,q⟩) (back h.source a))
+      (back h.target (comp_over (⟨u,n⟩ : FunctorOverBase ⟨X,p'⟩ ⟨Y,q'⟩) a)) := by
+  let b := a.functor
+  let d := (h.target ▷ u) ▷ b
+  let e := h.target ▷ (u ◦ b)
+  let t := comp_assoc b u q
+  let t' := comp_assoc b u q'
+  have mixed : t' ∙ d =₂ e ∙ t := Single.preWhisker_comp h.target u b
+  have edges : t' ⁻¹ ∙ e =₂ d ∙ t ⁻¹ := by
+    apply cancel_left t'
+    apply cancel_right t
+    calc
+      _ =₂ e ∙ t := by normalize_ident
+      _ =₂ t' ∙ d := by exact mixed ⁻¹
+      _ =₂ _ := by normalize_ident
+  have change : (n ▷ b) ∙ d =₂ (h.source ▷ b) ∙ (m ▷ b) := by
+    exact preWhisker_comp₂ _ _ _ ∙ (preWhisker b ◁ h.compatible ⁻¹) ∙ (preWhisker_comp₂ _ _ _) ⁻¹
+  refine ⟨id₂ _, compatible_to_over ?_⟩
+  calc
+    _ =₂ a.cell ∙ ((n ▷ b) ∙ (t' ⁻¹ ∙ e)) := by
+      dsimp only [back, comp_over, t', e, b]
+      normalize_ident_whiskering
+    _ =₂ a.cell ∙ ((n ▷ b) ∙ (d ∙ t ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) edges)
+    _ =₂ a.cell ∙ (((h.source ▷ b) ∙ (m ▷ b)) ∙ t ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong change (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ _ := by
+      dsimp only [back, comp_over, b, t]
+      normalize_ident
+
+
+def Frame.symm (h : Frame m n) : Frame n m :=
+  ⟨h.source ⁻¹, h.target ⁻¹, by
+    exact comp₂_cong (id₂ _) ((preWhisker_inverse _ _) ⁻¹) ∙
+      (inverse_square₂ (t := m) (b := n) (l := h.target ▷ u) (r := h.source) h.compatible)⟩
+
+def Frame.post {T : CAT Γ} (b : MAP Z T) (h : Frame m n) :
+    Frame (post_triangle b q u m) (post_triangle b q' u n) :=
+  ⟨b ◁ h.source, b ◁ h.target, by
+    calc
+      _ =₂ (b ◁ (h.source ∙ m)) ∙ comp_assoc u q b := by
+        exact comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (b ◁ (n ∙ (h.target ▷ u))) ∙ comp_assoc u q b := by
+        exact comp₂_cong (postWhisker b ◁ h.compatible) (id₂ _)
+      _ =₂ (b ◁ n) ∙ ((b ◁ (h.target ▷ u)) ∙ comp_assoc u q b) := by
+        exact comp₂_assoc _ _ _ ∙ comp₂_cong (postWhisker_comp₂ _ _ _) (id₂ _)
+      _ =₂ _ := by
+        exact (comp₂_assoc _ _ _) ⁻¹ ∙
+          comp₂_cong (id₂ _) ((Single.whisker_assoc h.target u b) ⁻¹)⟩
+
+def baseChange {T : CAT Γ} {a b : MAP Z T} (δ : a =₁ b) (m : q ◦ u =₁ p) :
+    Frame (post_triangle a q u m) (post_triangle b q u m) :=
+  ⟨δ ▷ p, δ ▷ q, by
+    calc
+      _ =₂ ((b ◁ m) ∙ (δ ▷ (q ◦ u))) ∙ comp_assoc u q a := by
+        exact comp₂_cong (interchange δ m) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ _ := by
+        exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((Single.preWhisker_comp δ q u) ⁻¹) ∙
+          comp₂_assoc _ _ _⟩
+
+def associate {T V : CAT Γ} (a : MAP Z T) (b : MAP T V) (m : q ◦ u =₁ p) :
+    Frame (post_triangle (b ◦ a) q u m) (post_triangle b (a ◦ q) u (post_triangle a q u m)) :=
+  ⟨comp_assoc p a b, comp_assoc q a b,
+    ChangeOfBase.associativityFrame b a (⟨u, m⟩ : FunctorOverBase ⟨X,p⟩ ⟨Y,q⟩)⟩
+
+section
+variable {Δ : Context} {W : Core Γ Δ} (O : FamilyOperations.Finite W)
+  {T : CAT Γ} (a : MAP Z T) (m : q ◦ u =₁ p)
+
+/-- Transporting a postcomposed triangle and postcomposing its transport
+differ by exactly the two specified compositors of W at its endpoints. -/
+def mapPost :
+    Frame (RelativeFamilies.functor (W := W)
+      (postcompose_over a (⟨u, m⟩ : FunctorOverBase ⟨X,p⟩ ⟨Y,q⟩))).cell
+      (postcompose_over (W.map a) (RelativeFamilies.functor
+        (⟨u, m⟩ : FunctorOverBase ⟨X,p⟩ ⟨Y,q⟩))).cell := by
+  let w := W.map a
+  let c := W.comp q u
+  let d := W.comp (a ◦ q) u
+  let e := W.comp a (q ◦ u)
+  let t := W.point (comp_assoc u q a)
+  let i := W.point m
+  let A := comp_assoc (W.map u) (W.map q) w
+  let k := W.comp a q ▷ W.map u
+  have assoc : ((w ◁ c) ∙ e) ∙ t =₂ A ∙ (k ∙ d) := O.scalarInstances.associator u q a
+  have corner : e ∙ (t ∙ d ⁻¹) =₂ (w ◁ c) ⁻¹ ∙ (A ∙ k) := by
+    apply cancel_left (w ◁ c)
+    apply cancel_right d
+    calc
+      _ =₂ ((w ◁ c) ∙ e) ∙ t := by normalize_ident
+      _ =₂ A ∙ (k ∙ d) := by exact assoc
+      _ =₂ _ := by normalize_ident
+  refine ⟨W.comp a p, W.comp a q, ?_⟩
+  calc
+    _ =₂ W.comp a p ∙ ((W.point (a ◁ m) ∙ t) ∙ d ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (O.scalarInstances.vertical _ _) (id₂ _))
+    _ =₂ (W.comp a p ∙ W.point (a ◁ m)) ∙ (t ∙ d ⁻¹) := by normalize_ident
+    _ =₂ ((w ◁ i) ∙ e) ∙ (t ∙ d ⁻¹) := by
+      exact comp₂_cong (O.scalarInstances.post a m) (id₂ _)
+    _ =₂ (w ◁ i) ∙ ((w ◁ c) ⁻¹ ∙ (A ∙ k)) := by
+      exact comp₂_cong (id₂ _) corner ∙ comp₂_assoc _ _ _
+    _ =₂ _ := by
+      dsimp only [postcompose_over, post_triangle, RelativeFamilies.functor, RelativeFamilies.object, w, i, c, A, k]
+      normalize_ident_whiskering
+
+end
+end SCT.Contexts.Substitution.SourceFrames
+end

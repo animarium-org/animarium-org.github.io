@@ -1,0 +1,235 @@
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS01_ArrowCoreSquares.ArrowHomTheory
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS01_ArrowCoreSquares.CoreEndpointRead
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS07_NativeFullFaithfulness.FullyFaithfulComposition.FullyFaithfulEquivalences
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EmbeddingLifts.EmbeddingCones
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.EmbeddingPullbackCriterion
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackInsertion
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.RightFiberTargetOperations
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.HomAnimae.CoreHomTheory
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointEquivalences.EndpointSquareAction
+
+/-! The native paired-evaluation square, restricted to pairs in the source
+core. Inserting the target endpoint square identifies its map on arrow
+animae with ordinary postcomposition. This yields the native Hom implication
+needed in the proof of the walking-arrow corollary (Chapter 6, 827 and 853).
+
+Manuscript: Section 6.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.FundamentalTheorem.NativeArrowTest
+open SCT.Morphism.Walking
+open SCT SCT.Operations SCT.Equivalence SCT.Ident.Coherence
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Points SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Product.Constructions SCT.Product.ProductPairing SCT.Product.UniversalProperty.Calculus
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D P : CAT Γ} (F : MAP C D)
+local notation "n" => mapPost (C := One) F
+local notation "m" => mapPost (C := «[1]») F
+local notation "N" => productMap n n
+local notation "J" => productMap (coreInclusion C) (coreInclusion C)
+local notation "K" => productMap (coreInclusion D) (coreInclusion D)
+local notation "H" => productMap F F
+local notation "G" => funPost (C := «[1]») F
+local notation "iC" => mappingInclusion «[1]» C
+local notation "iD" => mappingInclusion «[1]» D
+local notation "EC" => Realization.Endpoints.square C
+local notation "ED" => Realization.Endpoints.square D
+local notation "gamma" => Cone.match (EndpointFiber.Functoriality.EndpointSquare.square F)
+local notation "post" => Projected.RightFibers.rightTarget G H (endpointMap C) (endpointMap D) gamma
+
+def rectangle : Cone (endpointMap D) (H ◦ J) (Map «[1]» C) := post J EC
+
+private def corePair : (K ◦ N) =₁ (H ◦ J) :=
+  (productMap_comp _ _ _ _) ⁻¹ ∙
+    (SCT.Product.ProductFunctor.productMap_cong (coreNatural F) (coreNatural F) ∙
+      productMap_comp _ _ _ _)
+
+variable (targetEndpoints : IsPullback (Realization.Endpoints.square D))
+local notation "outer" => cone_swap ED
+local notation "outerUniversal" => SwappedCone.isPullback (e := targetEndpoints)
+local notation "rect" => cone_swap (cone_change_right ((corePair F) ⁻¹) (rectangle F))
+local notation "inner" => Insertion.cone N K outer outerUniversal rect
+
+/-- The arrow map inserted by the target pullback agrees with postcomposition. -/
+def insertedArrow (embedding : Embedding.IsEmbedding iD) : (inner).right =₁ m :=
+  (Embedding.liftIdentification embedding
+    (mappingInclusion_post ∙ (Insertion.middleImage N K outer outerUniversal rect).right)).identification
+
+/-- The arrow/core square obtained by inserting the target endpoint square into
+the native rectangle. Its upper map is literal postcomposition. -/
+def square (embedding : Embedding.IsEmbedding iD) : Cone (boundary D) N (Map «[1]» C) :=
+  cone_change_legs (cone_swap inner) m (boundary C)
+    (insertedArrow F targetEndpoints embedding) (id₂ _)
+
+def squareOfRectangle (embedding : Embedding.IsEmbedding iD) (universal : IsPullback (rectangle F)) :
+    IsPullback (square F targetEndpoints embedding) :=
+  isPullback_cone_identification (cone_change_legs_β _ _ _ _ _)
+    (SwappedCone.isPullback (e := Insertion.isPullback N K outer outerUniversal rect
+      (SwappedCone.isPullback (e := RightArrowChange.isPullback (e := universal)))))
+
+def rectangleOfSquare (embedding : Embedding.IsEmbedding iD)
+    (universal : IsPullback (square F targetEndpoints embedding)) : IsPullback (rectangle F) := by
+  have inserted : IsPullback (cone_swap inner) :=
+    isPullback_cone_identification (cone_inverse (cone_change_legs_β (cone_swap inner) m (boundary C)
+      (insertedArrow F targetEndpoints embedding) (id₂ _))) universal
+  have joined := SCT.Pullback.Pasting.pasteIsPullback N K outer outerUniversal inner
+    (swapReflectsPullback inner inserted)
+  exact changeRightReflectsPullback _ _ (swapReflectsPullback _
+    (isPullback_cone_identification (Insertion.image N K outer outerUniversal rect) joined))
+
+/-- If the map of cores is an embedding, these two squares with the same
+upper map have a full cone identification. This suffices to transport
+universality between their specified matchings. -/
+def compareHistorical (embedding : Embedding.IsEmbedding iD) (objects : Embedding.IsEmbedding n) :
+    arrowSquare F ≅ᶜ square F targetEndpoints embedding :=
+  Embedding.compareCones (Embedding.product n n objects objects) _ _ (id₂ m)
+
+/-- When postcomposition on arrow animae is an equivalence, the native
+rectangle over the *whole pair* of source cores is a pullback. -/
+def rectangleOfArrowTest (embedding : Embedding.IsEmbedding iD) (test : IsEquiv m) :
+    IsPullback (rectangle F) := by
+  let objects := Embedding.ofEquivalence n (ArrowDetection.coreIsEquiv F test)
+  exact rectangleOfSquare F targetEndpoints embedding (isPullback_cone_identification
+    (compareHistorical F targetEndpoints embedding objects) (squareOfArrowTest F test))
+
+section Fiber
+variable (sourceEndpoints : IsPullback (Realization.Endpoints.square C))
+  (z : MAP P (Core C ×ₛ Core C)) (x y : MAP P C)
+  (frame : (productMap (coreInclusion C) (coreInclusion C) ◦ z) =₁ pair x y)
+local notation "innerFiber" => pullback_cone (boundary C) z
+local notation "sourceFiber" => Projected.Fibers.fiber EC z innerFiber
+local notation "nativeInput" => cone_change_right frame sourceFiber
+local notation "nativeOp" => EndpointFiber.Functoriality.operation F x y (F ◦ x) (F ◦ y)
+  (id₂ _) (id₂ _)
+
+private def inputUniversal : IsPullback nativeInput :=
+  RightArrowChange.isPullback (e := SwappedCone.isPullback
+    (e := SCT.Pullback.Pasting.pasteIsPullback z J (cone_swap EC)
+      (SwappedCone.isPullback (e := sourceEndpoints)) _
+      (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))))
+
+/-- Fibering the native rectangle at the given endpoints yields the actual
+Hom action. Both changes of base act on the full pasted matching. -/
+def nativeOfRectangle (universal : IsPullback (rectangle F)) :
+    IsEquiv (CompositionFunctoriality.map F x y) := by
+  have fiber : IsPullback (Projected.Fibers.fiber (rectangle F) z innerFiber) :=
+    SwappedCone.isPullback (e := SCT.Pullback.Pasting.pasteIsPullback z (H ◦ J)
+      (cone_swap (rectangle F)) (SwappedCone.isPullback (e := universal)) _
+      (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)))
+  have iterated : IsPullback (post (J ◦ z) sourceFiber) :=
+    isPullback_cone_identification (Projected.RightFibers.iterate G H (endpointMap C) (endpointMap D)
+      gamma J EC z innerFiber) (RightArrowChange.isPullback (e := fiber))
+  have framed : IsPullback (post (pair x y) nativeInput) :=
+    isPullback_cone_identification
+      (Projected.RightFibers.changeRight G H (endpointMap C) (endpointMap D) gamma frame sourceFiber)
+      (RightArrowChange.isPullback (e := iterated))
+  have native : IsPullback ((nativeOp).act nativeInput) :=
+    isPullback_cone_identification (EndpointFiber.PostCone.comparison F x y nativeInput)
+      (RightArrowChange.isPullback (e := framed))
+  have composite := restrictionIsEquiv (pullback_cone _ _) _ (pullback_cone_isPullback _ _)
+    (isPullback_cone_identification (cone_inverse ((nativeOp).computation nativeInput)) native)
+  exact equiv_cancel_right _ _ (inputUniversal sourceEndpoints z x y frame) composite
+/-- The actual native Hom action at a universal pair detects the rectangle.
+The endpoint parameter must cover the pair of cores by an equivalence. -/
+def rectangleOfNative (parameter : IsEquiv z) (native : IsEquiv (CompositionFunctoriality.map F x y)) :
+    IsPullback (rectangle F) := by
+  have image : IsPullback ((nativeOp).act nativeInput) :=
+    (nativeOp).preservesPullback native nativeInput (inputUniversal sourceEndpoints z x y frame)
+  have framed : IsPullback (post (pair x y) nativeInput) :=
+    changeRightReflectsPullback _ _ (isPullback_cone_identification
+      (cone_inverse (EndpointFiber.PostCone.comparison F x y nativeInput)) image)
+  have unframed : IsPullback (post (J ◦ z) sourceFiber) :=
+    changeRightReflectsPullback _ _ (isPullback_cone_identification (cone_inverse
+      (Projected.RightFibers.changeRight G H (endpointMap C) (endpointMap D) gamma frame sourceFiber)) framed)
+  apply CoreEndpointRead.reflectFiber z parameter
+  exact changeRightReflectsPullback _ _ (isPullback_cone_identification (cone_inverse
+    (Projected.RightFibers.iterate G H (endpointMap C) (endpointMap D) gamma J EC z innerFiber)) unframed)
+end Fiber
+
+/-- An anima-indexed family of endpoints factors through the two source cores.
+This applies the native map at the given endpoints themselves. -/
+def nativeFamily (sourceEndpoints : IsPullback EC) (universal : IsPullback (rectangle F))
+    (pAn : isAn P) (x y : MAP P C) : IsEquiv (CompositionFunctoriality.map F x y) := by
+  let left := factor_through_core pAn x
+  let right := factor_through_core pAn y
+  let a := SCT.Over.Factorization.factor left
+  let b := SCT.Over.Factorization.factor right
+  exact nativeOfRectangle F sourceEndpoints (pair a b) x y
+    (pair_eq (SCT.Over.Factorization.triangle left) (SCT.Over.Factorization.triangle right)
+      ∙ productMap_pair _ _ a b) universal
+
+/-- Arrow detection gives native full faithfulness before using the Fundamental
+Theorem or the functoriality of universals. -/
+def fullyFaithful (sourceEndpoints : IsPullback EC) (embedding : Embedding.IsEmbedding iD)
+    (test : IsEquiv m) : FullyFaithful.Condition F := fun x y =>
+  nativeOfRectangle F sourceEndpoints (pair (name x) (name y)) x y
+    (Realization.HomAnima.objectsImage x y) (rectangleOfArrowTest F targetEndpoints embedding test)
+
+/-- The native Fundamental Theorem criterion implies detection by the
+walking arrow, the implication (3) to (2) in manuscript remark 853. -/
+def detectsOfNativeCriterion
+    (endpoints : (A : CAT Γ) → IsPullback (Realization.Endpoints.square A))
+    (embeddings : (A : CAT Γ) → Embedding.IsEmbedding (mappingInclusion «[1]» A))
+    (criterion : {A B : CAT Γ} → (p : MAP A B) → FullyFaithful.Condition p →
+      Section (mapPost (C := One) p) → IsEquiv p)
+    (test : IsEquiv m) : IsEquiv F :=
+  criterion F (fullyFaithful F (endpoints D) (endpoints C) (embeddings D) test)
+    (ArrowDetection.objectSection F test)
+
+end SCT.FunctorialityUniversals.FundamentalTheorem.NativeArrowTest
+
+namespace SCT.Theory.LocalizationTheory
+open SCT.Morphism.Walking
+open SCT SCT.Operations SCT.Equivalence SCT.Ident.Coherence SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Morphism SCT.Morphism.HomAndSlices SCT.FunctorialityUniversals
+open SCT.Cone SCT.Pullback.Squares SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable (theory : LocalizationTheory) (finite : InitialCoproductTheory) {Γ : Context}
+  {C D : CAT Γ} (F : MAP C D)
+local notation "endpoints" => theory.endpointSquare (finite.coproducts Γ)
+local notation "embedding" => theory.coreRestrictionEmbedding «[1]»
+local notation "nativeSquare" => FundamentalTheorem.NativeArrowTest.square F (endpoints D) (embedding D)
+
+/-- The square with its matching induced from the native endpoint square. -/
+def nativeArrowCoreSquare := nativeSquare
+
+/-- Full faithfulness at named objects from the universal native square. -/
+def nativeFullyFaithfulOfSquare (given : IsPullback nativeSquare) : FullyFaithful.Condition F :=
+  fun x y => FundamentalTheorem.NativeArrowTest.nativeOfRectangle F (endpoints C)
+    (pair (MappingAnima.Points.name x) (MappingAnima.Points.name y)) x y
+    (Realization.HomAnima.objectsImage x y)
+    (FundamentalTheorem.NativeArrowTest.rectangleOfSquare F (endpoints D) (embedding D) given)
+
+/-- The reverse square criterion from the native action on the universal
+external family of source pairs. -/
+def nativeSquareOfGenericHom
+    (test : IsEquiv (EndpointFiber.CompositionFunctoriality.map F
+      (coreInclusion C ◦ (pr₁ : MAP (Core C ×ₛ Core C) (Core C)))
+      (coreInclusion C ◦ pr₂))) : IsPullback nativeSquare :=
+  FundamentalTheorem.NativeArrowTest.squareOfRectangle F (endpoints D) (embedding D)
+    (FundamentalTheorem.NativeArrowTest.rectangleOfNative F (endpoints C) (pair pr₁ pr₂)
+      (coreInclusion C ◦ pr₁) (coreInclusion C ◦ pr₂)
+      (SCT.Product.ProductPairing.productMap_pair _ _ _ _)
+      (equiv_transport (pair_projections ⁻¹) (id_isEquiv _)) test)
+
+def nativeFamilyOfArrowTest {P : CAT Γ} (pAn : isAn P) (x y : MAP P C)
+    (test : IsEquiv (mapPost (C := «[1]») F)) : IsEquiv (EndpointFiber.CompositionFunctoriality.map F x y) :=
+  FundamentalTheorem.NativeArrowTest.nativeFamily F (endpoints C)
+    (FundamentalTheorem.NativeArrowTest.rectangleOfArrowTest F (endpoints D) (embedding D) test) pAn x y
+
+def nativeFullyFaithfulOfArrowTest (test : IsEquiv (mapPost (C := «[1]») F)) : FullyFaithful.Condition F :=
+  FundamentalTheorem.NativeArrowTest.fullyFaithful F (endpoints D) (endpoints C) (embedding D) test
+
+def detectOfNativeFundamentalTheorem
+    (criterion : {A B : CAT Γ} → (p : MAP A B) → FullyFaithful.Condition p →
+      Section (mapPost (C := One) p) → IsEquiv p)
+    (test : IsEquiv (mapPost (C := «[1]») F)) : IsEquiv F :=
+  FundamentalTheorem.NativeArrowTest.detectsOfNativeCriterion F endpoints embedding
+    (fun p ff s => criterion p ff s) test
+
+end SCT.Theory.LocalizationTheory

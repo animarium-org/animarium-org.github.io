@@ -1,0 +1,57 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.NativeCosliceSquare
+
+/-! The normalized arrow in the lower horizontal map is the actual
+postcomposed arrow restricted first to B and then along F. Both original
+frames survive, and the induced precomposition maps have full cone recovery.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.NormalizedCosliceArrow
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Triangle SCT.Triangle.Segal SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {A B : CAT Γ} (F : MAP A B)
+  {x y : MAP One A} (alpha : MorphismFamily x y)
+
+local notation "normalized" => NativeCosliceSquare.TargetVertex.normalizedArrow F alpha
+local notation "restricted" => restrict_family
+  (restrict_family (Postcomposition.map F alpha) (terminate B)) F
+
+/-- The two inverse squares use exactly the frames of `normalizedArrow`. -/
+def familyImage : normalized ≅ₘ restricted :=
+  (FamilySquare.compose
+    (FamilySquare.constantRestriction (Postcomposition.map F alpha) F).inverse
+    (FamilySquare.postRestriction F alpha (terminate A)).inverse).comparison
+
+variable (segalB : IsEquiv (short_edges B))
+local notation "source" => const (F ◦ x) ◦ F
+local notation "middle" => const (F ◦ y) ◦ F
+local notation "target" => id₁ B ◦ F
+local notation "oldMap" => Composition.Precompose.map segalB source middle target normalized
+local notation "newMap" => Composition.Precompose.map segalB source middle target restricted
+local notation "r" => base (f := middle) (g := target)
+local notation "targetCone" => universal (f := source) (g := target)
+
+/-- Changing the arrow family compares the full precomposition cones. -/
+def coneImage : cone_restrict oldMap targetCone ≅ᶜ cone_restrict newMap targetCone := by
+  calc
+    _ ≅ᶜ boundary_cone r (Composition.Precompose.family segalB source middle target normalized) := by
+      exact Composition.Precompose.image segalB source middle target normalized
+    _ ≅ᶜ boundary_cone r (Composition.Precompose.family segalB source middle target restricted) := by
+      apply boundaryComparison
+      exact composeComparison segalB (restrict_family_comparison r (familyImage F alpha))
+        (Family.Calculation.refl (EndpointFiber.family (f := middle) (g := target)))
+    _ ≅ᶜ _ := by exact cone_inverse (Composition.Precompose.image segalB source middle target restricted)
+
+def mapComparison : oldMap =₁ newMap :=
+  pullback_reflect _ _ (coneImage F alpha segalB)
+
+def mapImage : ConeIdentificationEquality
+    (cone_action targetCone (mapComparison F alpha segalB))
+    (cone_identification (coneImage F alpha segalB)) :=
+  PullbackRecovery.recovery_law
+end SCT.Fibration.Pointwise.NormalizedCosliceArrow

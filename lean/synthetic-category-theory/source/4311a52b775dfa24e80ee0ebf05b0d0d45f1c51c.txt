@@ -1,0 +1,117 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentityFamilies.IdentityTransport
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.FamilyCalculations.Calculations
+
+/-! Primitive identifications as framed constant arrows. The existing conversion
+is retained; its comparisons include the source and target images.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.IdentificationConversion
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P C : CAT Γ} {f g h : MAP P C}
+
+private def identityFrame {A B D : CAT Γ} (projection : MAP B D) (arrow : MAP A B)
+    {vertex : MAP A D} (frame : (projection ◦ arrow) =₁ vertex) :
+    (frame ∙ (projection ◁ id₂ arrow)) =₂ frame := by
+  calc
+    _ =₂ frame ∙ id₂ (projection ◦ arrow) := by
+      exact comp₂_cong (id₂ frame) (postWhisker_id₂ projection arrow)
+    _ =₂ frame := by exact Single.comp₂_unitR frame
+
+/-- Conversion sends the primitive identity to the native identity family. -/
+def identity (f : MAP P C) : identification_family (id₂ f) ≅ₘ identity_family f :=
+  family_comparison _ _ (id₂ (identity_family f).arrow)
+    (identityFrame ev₀ _ _)
+    ((Single.comp₂_unitL (identity_family f).target_frame) ⁻¹ ∙ identityFrame ev₁ _ _)
+
+/-- A higher identification of primitive identifications changes only the target frame. -/
+def congruence {alpha beta : f =₁ g} (comparison : alpha =₂ beta) :
+    identification_family alpha ≅ₘ identification_family beta :=
+  family_comparison _ _ (id₂ (identity_family f).arrow)
+    (identityFrame ev₀ _ _)
+    (comp₂_cong (comparison ⁻¹) (id₂ (identity_family f).target_frame) ∙ identityFrame ev₁ _ _)
+
+/-- The constant arrow with initial vertex unchanged represents the conversion. -/
+def fromConstant (alpha : f =₁ g) :
+    retarget_family (identity_family f) (id₂ f) alpha ≅ₘ identification_family alpha :=
+  family_comparison _ _ (id₂ (identity_family f).arrow)
+    ((Single.comp₂_unitL (identity_family f).source_frame) ⁻¹ ∙ identityFrame ev₀ _ _)
+    (identityFrame ev₁ _ _)
+
+/-- Changing the base of a constant arrow identifies the second edge of the
+constant triangle with the conversion based at its middle vertex. -/
+def successive (alpha : f =₁ g) (beta : g =₁ h) :
+    retarget_family (identity_family f) alpha (beta ∙ alpha) ≅ₘ identification_family beta :=
+  family_comparison _ _ (IdentityTransport.changeArrow alpha)
+    (IdentityTransport.changeFrame alpha zero)
+    (by
+      calc
+        _ =₂ beta ∙ ((identity_family g).target_frame ∙ (ev₁ ◁ IdentityTransport.changeArrow alpha)) := by
+          exact comp₂_assoc _ _ _
+        _ =₂ beta ∙ (alpha ∙ (identity_family f).target_frame) := by
+          exact comp₂_cong (id₂ beta) (IdentityTransport.changeFrame alpha one)
+        _ =₂ (beta ∙ alpha) ∙ (identity_family f).target_frame := by
+          exact (comp₂_assoc _ _ _) ⁻¹)
+section Restriction
+open SCT.Ident.EndpointTransport
+variable {Q : CAT Γ} (alpha : f =₁ g) (parameter : MAP Q P)
+
+/-- Restrict a converted identification, retaining the two native frames. -/
+def restriction : restrict_family (identification_family alpha) parameter ≅ₘ
+    identification_family (alpha ▷ parameter) :=
+  family_comparison _ _ (IdentityTransport.restrictionArrow f parameter)
+    (IdentityTransport.restrictionFrame f parameter zero)
+    (by
+      calc
+        _ =₂ (alpha ▷ parameter) ∙ ((identity_family (f ◦ parameter)).target_frame ∙
+            (ev₁ ◁ IdentityTransport.restrictionArrow f parameter)) := by exact comp₂_assoc _ _ _
+        _ =₂ (alpha ▷ parameter) ∙
+            SCT.Ident.Triangle.restrict_triangle ev₁ (identity_family f).arrow
+              (identity_family f).target_frame parameter := by
+          exact comp₂_cong (id₂ _) (IdentityTransport.restrictionFrame f parameter one)
+        _ =₂ ((alpha ▷ parameter) ∙ ((identity_family f).target_frame ▷ parameter)) ∙
+            (comp_assoc parameter (identity_family f).arrow ev₁) ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+        _ =₂ _ := by exact comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+
+variable {f' g' : MAP P C} (source : f =₁ f') (target : g =₁ g')
+
+/-- Changing endpoints of a primitive identification agrees with changing
+the endpoint frames of its conversion. -/
+def endpoints : retarget_family (identification_family alpha) source target ≅ₘ
+    identification_family (changeEndpoints source target alpha) :=
+  family_comparison _ _ (IdentityTransport.changeArrow source)
+    (IdentityTransport.changeFrame source zero)
+    (by
+      calc
+        _ =₂ changeEndpoints source target alpha ∙
+            ((identity_family f').target_frame ∙ (ev₁ ◁ IdentityTransport.changeArrow source)) := by
+          exact comp₂_assoc _ _ _
+        _ =₂ changeEndpoints source target alpha ∙ (source ∙ (identity_family f).target_frame) := by
+          exact comp₂_cong (id₂ _) (IdentityTransport.changeFrame source one)
+        _ =₂ (changeEndpoints source target alpha ∙ source) ∙ (identity_family f).target_frame := by
+          exact (comp₂_assoc _ _ _) ⁻¹
+        _ =₂ (target ∙ alpha) ∙ (identity_family f).target_frame := by
+          exact comp₂_cong ((changeEndpoints_to_square source target alpha _ (id₂ _)) ⁻¹) (id₂ _)
+        _ =₂ _ := by exact comp₂_assoc _ _ _)
+end Restriction
+
+/-- The same converted identification, displayed as a constant arrow at its target. -/
+def atTarget (alpha : f =₁ g) : MorphismFamily f g where
+  arrow := (identity_family g).arrow
+  source_frame := alpha ⁻¹ ∙ (identity_family g).source_frame
+  target_frame := (identity_family g).target_frame
+
+def toTarget (alpha : f =₁ g) : identification_family alpha ≅ₘ atTarget alpha :=
+  family_comparison _ _ (IdentityTransport.changeArrow alpha)
+    (by
+      calc
+        _ =₂ alpha ⁻¹ ∙ ((identity_family g).source_frame ∙ (ev₀ ◁ IdentityTransport.changeArrow alpha)) := by
+          exact comp₂_assoc _ _ _
+        _ =₂ alpha ⁻¹ ∙ (alpha ∙ (identity_family f).source_frame) := by
+          exact comp₂_cong (id₂ _) (IdentityTransport.changeFrame alpha zero)
+        _ =₂ _ := by exact inv_comp_left _ _)
+    (IdentityTransport.changeFrame alpha one)
+end SCT.Morphism.Family.IdentificationConversion

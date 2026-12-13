@@ -1,0 +1,100 @@
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS03_Composites.CompositeComponents
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS03_Composites.CompositeHom
+
+/-! The composed Hom formulas compute using the prescribed composite unit and
+counit. These full comparisons will extract the two triangle laws from identities.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.Composite
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Morphism.Family.WhiskeringFrames
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C D E P : CAT Γ} {l : MAP C D} {r : MAP D C}
+  {L : MAP D E} {R : MAP E D} (adj : Data l r) (adj' : Data L R)
+variable (segalC : IsEquiv (short_edges C)) (segalD : IsEquiv (short_edges D))
+  (segalE : IsEquiv (short_edges E))
+local notation "F" => L ◦ l
+local notation "G" => r ◦ R
+
+private def compositeRetarget {A B K Q : CAT Γ} (f : MAP A B) (g : MAP B K)
+    {a b a' b' : MAP Q A} (alpha : MorphismFamily a b) (source : a =₁ a') (target : b =₁ b') :
+    FamilySquare (Postcomposition.map (g ◦ f) alpha)
+      (Postcomposition.map g (Postcomposition.map f (retarget_family alpha source target)))
+      ((g ◁ (f ◁ source)) ∙ comp_assoc a f g) ((g ◁ (f ◁ target)) ∙ comp_assoc b f g) :=
+  FamilySquare.compose (((FamilySquare.retarget alpha source target).postcompose f).postcompose g)
+    (FamilySquare.ofComparison (Postcomposition.expandComposition f g alpha))
+
+private def nestedIdentityTail {A B K Q : CAT Γ} (f : MAP A B) (g : MAP B K)
+    (a : MAP Q A) {z : MAP Q K} (frame : z =₁ g ◦ (f ◦ a)) :
+    (g ◁ (f ◁ id₂ a)) ∙ frame =₂ frame := by
+  calc
+    _ =₂ (g ◁ id₂ (f ◦ a)) ∙ frame := by exact comp₂_cong (postWhisker g ◁ postWhisker_id₂ f a) (id₂ _)
+    _ =₂ id₂ _ ∙ frame := by exact comp₂_cong (postWhisker_id₂ _ _) (id₂ _)
+    _ =₂ _ := by exact Single.comp₂_unitL _
+
+def toRight {x : MAP P C} {y : MAP P E} (arrow : MorphismFamily (F ◦ x) y) :
+    MorphismFamily x (G ◦ y) := compose segalC (unitAt adj adj' segalC x) (Postcomposition.map G arrow)
+
+def toLeft {x : MAP P C} {y : MAP P E} (arrow : MorphismFamily x (G ◦ y)) :
+    MorphismFamily (F ◦ x) y := compose segalE (Postcomposition.map F arrow) (counitAt adj adj' segalE y)
+
+private def rightExpansion (arrowSegalC : IsEquiv (short_edges (Ar C))) (squaresC : SquareCondition C)
+    {x : MAP P C} {y : MAP P E} (input : MorphismFamily (L ◦ (l ◦ x)) y) :
+    HomComparison.toRight adj segalC (HomComparison.toRight adj' segalD input) ≅ₘ
+      compose segalC (nestedUnit adj adj' segalC x) (Postcomposition.map r (Postcomposition.map R input)) := by
+  calc
+    _ ≅ₘ compose segalC (HomComparison.unitAt adj x)
+        (compose segalC (Postcomposition.map r (HomComparison.unitAt adj' (l ◦ x)))
+          (Postcomposition.map r (Postcomposition.map R input))) := by
+      exact composeComparison segalC (refl _) (reverse (preserveComposition r segalD segalC _ _))
+    _ ≅ₘ _ := by exact reverse (associativity segalC arrowSegalC squaresC _ _ _)
+
+private def leftExpansion (arrowSegalE : IsEquiv (short_edges (Ar E))) (squaresE : SquareCondition E)
+    {x : MAP P C} {y : MAP P E} (input : MorphismFamily x (r ◦ (R ◦ y))) :
+    HomComparison.toLeft adj' segalE (HomComparison.toLeft adj segalD input) ≅ₘ
+      compose segalE (Postcomposition.map L (Postcomposition.map l input)) (nestedCounit adj adj' segalE y) := by
+  calc
+    _ ≅ₘ compose segalE
+        (compose segalE (Postcomposition.map L (Postcomposition.map l input))
+          (Postcomposition.map L (HomComparison.counitAt adj (R ◦ y)))) (HomComparison.counitAt adj' y) := by
+      exact composeComparison segalE (reverse (preserveComposition L segalD segalE _ _)) (refl _)
+    _ ≅ₘ _ := by exact associativity segalE arrowSegalE squaresE _ _ _
+
+def forwardComputation (arrowSegalC : IsEquiv (short_edges (Ar C))) (squaresC : SquareCondition C)
+    {x : MAP P C} {y : MAP P E} (arrow : MorphismFamily (F ◦ x) y) :
+    CompositeHom.forward adj adj' segalC segalD arrow ≅ₘ toRight adj adj' segalC arrow := by
+  let input := retarget_family arrow (comp_assoc x l L) (id₂ y)
+  let action := (compositeRetarget R r arrow (comp_assoc x l L) (id₂ y)).adjust
+    (id₂ _) (nestedIdentityTail R r y (comp_assoc y R r))
+  let square := compositionSquare segalC (unitSquare adj adj' segalC x) action
+  calc
+    _ ≅ₘ retarget_family
+        (compose segalC (nestedUnit adj adj' segalC x) (Postcomposition.map r (Postcomposition.map R input)))
+        ((id₂ x) ⁻¹) ((comp_assoc y R r) ⁻¹) := by
+      exact retarget_family_comparison _ _ (rightExpansion adj adj' segalC segalD arrowSegalC squaresC input)
+    _ ≅ₘ retarget_family (retarget_family (toRight adj adj' segalC arrow) (id₂ x) (comp_assoc y R r))
+        ((id₂ x) ⁻¹) ((comp_assoc y R r) ⁻¹) := by
+      exact retarget_family_comparison _ _ (reverse square.comparison)
+    _ ≅ₘ _ := by exact retargetThenInverse _ _ _
+
+def backwardComputation (arrowSegalE : IsEquiv (short_edges (Ar E))) (squaresE : SquareCondition E)
+    {x : MAP P C} {y : MAP P E} (arrow : MorphismFamily x (G ◦ y)) :
+    CompositeHom.backward adj adj' segalD segalE arrow ≅ₘ toLeft adj adj' segalE arrow := by
+  let input := retarget_family arrow (id₂ x) (comp_assoc y R r)
+  let action := (compositeRetarget l L arrow (id₂ x) (comp_assoc y R r)).adjust
+    (nestedIdentityTail l L x (comp_assoc x l L)) (id₂ _)
+  let square := compositionSquare segalE action (counitSquare adj adj' segalE y)
+  calc
+    _ ≅ₘ retarget_family
+        (compose segalE (Postcomposition.map L (Postcomposition.map l input)) (nestedCounit adj adj' segalE y))
+        ((comp_assoc x l L) ⁻¹) ((id₂ y) ⁻¹) := by
+      exact retarget_family_comparison _ _ (leftExpansion adj adj' segalD segalE arrowSegalE squaresE input)
+    _ ≅ₘ retarget_family (retarget_family (toLeft adj adj' segalE arrow) (comp_assoc x l L) (id₂ y))
+        ((comp_assoc x l L) ⁻¹) ((id₂ y) ⁻¹) := by
+      exact retarget_family_comparison _ _ (reverse square.comparison)
+    _ ≅ₘ _ := by exact retargetThenInverse _ _ _
+end SCT.Adjunction.Composite

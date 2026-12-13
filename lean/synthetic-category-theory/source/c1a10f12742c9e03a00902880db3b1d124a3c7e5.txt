@@ -1,0 +1,213 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS01_Substitution.PresentedSubstitution
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.OverBaseSquareOperations.SquareTransport
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.WhiskeredComposites
+
+/-! # Composing presentations
+
+Presentations of substitutions compose. Substituting a composite family through the
+composite presentation agrees with substituting the two factors and then composing.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.PresentedSubstitution
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.MappingAnima SCT.MappingAnima.Composition SCT.MappingAnima.RelativeEvaluation
+open SCT.MappingAnima.EvaluationRestriction SCT.MappingAnima.CompositionFrames
+open SCT.MappingAnima.CompositionLaws SCT.MappingAnima.CompositionSubstitution
+open SCT.Over SCT.Over.ProductFamilies SCT.Over.Identifications.OverBase SCT.Over.ChangeOfBase SCT.Over.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q A B C : CAT Γ}
+
+namespace Presentation
+variable {r : MAP Q P} {f : MAP P (Map A B)} {f' : MAP Q (Map A B)}
+
+/-- The evaluation square of `f` is the presented square, up to the frames of the
+presentation. -/
+def familySquareComparison (given : Presentation r f f') (qAn : isAn Q) :
+    SquareEquality (familySquare r f) given.externalSquare :=
+  Transport.adjust
+    (square_equality_trans (Transport.sourceComparison (familySquare r f)
+      (CompositionFrames.image (given.substitute qAn))) (given.squareComparison qAn))
+    (given.afterFrame.identification ∙ CompositionFrames.image (given.substitute qAn))
+    given.beforeFrame.identification (id₂ _) (Single.comp₂_unitR _)
+
+/-- Any identification whose evaluation square is the presented square is the
+substitution of the presentation. -/
+def recovers (given : Presentation r f f') (qAn : isAn Q) (candidate : (f ◦ r) =₁ f')
+    (square : SquareCell₂ (familySquare r f).cell given.externalSquare.cell
+      (productMap r (id₁ B) ◁ (given.afterFrame.identification ∙ CompositionFrames.image candidate))
+      (given.beforeFrame.identification ▷ productMap r (id₁ A))) :
+    candidate =₂ given.substitute qAn := by
+  let pasted := given.square.identification
+  let inner := productMap r (id₁ B) ◁ given.afterFrame.identification
+  let outer := (given.beforeFrame.identification ▷ productMap r (id₁ A)) ∙ (comparison f r).identification
+  let changed := (changedAction r candidate).identification
+  let recovered := (changedAction r (given.substitute qAn)).identification
+  have candidateTriangle : outer =₂ ((pasted ∙ inner) ∙ changed) :=
+    (comp₂_assoc _ _ _) ⁻¹ ∙
+      (comp₂_cong (id₂ pasted) (postWhisker_comp₂ _ _ _) ∙ square)
+  have recoveredTriangle : outer =₂ ((pasted ∙ inner) ∙ recovered) :=
+    (comp_inv_left (pasted ∙ inner) outer ∙
+      comp₂_cong (id₂ (pasted ∙ inner)) (given.image qAn)) ⁻¹
+  exact reflectChanged qAn r candidate (given.substitute qAn)
+    (cancel_left (pasted ∙ inner) (recoveredTriangle ∙ candidateTriangle ⁻¹))
+variable {g : MAP P (Map B C)} {g' : MAP Q (Map B C)}
+
+/-- The composite of two presentations, pasting their squares. -/
+def compose (outer : Presentation r g g') (inner : Presentation r f f') :
+    Presentation r (Composition.compose g f) (Composition.compose g' f') where
+  before := comp_over outer.before inner.before
+  after := comp_over outer.after inner.after
+  beforeFrame := comp_identification_over
+    (comp_identification_over (Relative.pre inner.before outer.beforeFrame)
+      (Relative.post (evaluated g) inner.beforeFrame)) (RelativeEvaluation.composition g f)
+  afterFrame := comp_identification_over
+    (comp_identification_over (Relative.pre inner.after outer.afterFrame)
+      (Relative.post (evaluated g') inner.afterFrame)) (RelativeEvaluation.composition g' f')
+  square := paste r (changeParameter r A) (changeParameter r B) (changeParameter r C)
+    inner.after outer.after inner.before outer.before inner.square outer.square
+
+/-- The evaluation square of `g ∘ f` is the pasting of the squares of `g` and `f`. -/
+def compositeFamilySquare (qAn : isAn Q) (r : MAP Q P) (g : MAP P (Map B C)) (f : MAP P (Map A B)) :
+    SquareEquality (familySquare r (Composition.compose g f))
+      (comp_square (familySquare r g) (familySquare r f)) :=
+  Transport.adjust
+    (square_equality_trans (Transport.sourceComparison (familySquare r (Composition.compose g f))
+      (CompositionFrames.image (CompositionSubstitution.composition qAn r g f))) (compositionSquare qAn r g f))
+    (binary (g ◦ r) (f ◦ r) ∙ CompositionFrames.image (CompositionSubstitution.composition qAn r g f))
+    (binary g f) (id₂ _) (Single.comp₂_unitR _)
+
+/-- Substituting through the composite presentation is substituting the factors and then
+composing. -/
+def recursive (outer : Presentation r g g') (inner : Presentation r f f') (qAn : isAn Q) :
+    (composeAction (outer.substitute qAn) (inner.substitute qAn) ∙
+      CompositionSubstitution.composition qAn r g f) =₂ (outer.compose inner).substitute qAn := by
+  let outerChange := outer.substitute qAn
+  let innerChange := inner.substitute qAn
+  let binaryChange := CompositionSubstitution.composition qAn r g f
+  let candidate := composeAction outerChange innerChange ∙ binaryChange
+  let pasted := square_equality_trans (compositeFamilySquare qAn r g f)
+    (comp_square_cong (outer.familySquareComparison qAn) (inner.familySquareComparison qAn))
+  let afterFrames := outer.afterFrame.identification ⋆ inner.afterFrame.identification
+  let childImages := CompositionFrames.image outerChange ⋆ CompositionFrames.image innerChange
+  have sourceFrame : pasted.source_identification =₂
+      ((outer.compose inner).afterFrame.identification ∙ CompositionFrames.image candidate) := by
+    calc
+      _ =₂ (afterFrames ∙ childImages) ∙
+          (binary (g ◦ r) (f ◦ r) ∙ CompositionFrames.image binaryChange) := by
+        exact comp₂_cong (SCT.Ident.HorizontalComposition.preserves_comp₂ _ _ _ _) (id₂ _)
+      _ =₂ (afterFrames ∙ (childImages ∙ binary (g ◦ r) (f ◦ r))) ∙ CompositionFrames.image binaryChange := by
+        exact comp₂_cong (comp₂_assoc _ _ _) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (afterFrames ∙ (binary g' f' ∙ CompositionFrames.image (composeAction outerChange innerChange))) ∙
+          CompositionFrames.image binaryChange := by
+        exact comp₂_cong (comp₂_cong (id₂ _) ((unconst_sides₂ (EvaluationNaturality.compositionNatural outerChange innerChange)) ⁻¹)) (id₂ _)
+      _ =₂ (afterFrames ∙ binary g' f') ∙
+          (CompositionFrames.image (composeAction outerChange innerChange) ∙ CompositionFrames.image binaryChange) := by
+        exact comp₂_assoc _ _ _ ∙ comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact comp₂_cong (id₂ _) ((actionComposition _ _) ⁻¹)
+  exact (outer.compose inner).recovers qAn candidate
+    (square_equality_cell (Transport.adjust pasted _ _ sourceFrame (id₂ _)))
+end Presentation
+end SCT.MappingAnima.PresentedSubstitution
+
+/-! ## Composites with one presented factor
+
+When only one factor of a composite is presented, pasting with the evaluation square of the
+other factor gives a presentation of the composite, and the same recursion holds. -/
+namespace SCT.MappingAnima.PresentedSubstitution.Presentation
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.MappingAnima SCT.MappingAnima.Composition SCT.MappingAnima.RelativeEvaluation
+open SCT.MappingAnima.EvaluationRestriction SCT.MappingAnima.CompositionFrames
+open SCT.MappingAnima.CompositionLaws SCT.MappingAnima.CompositionSubstitution
+open SCT.Over SCT.Over.ProductFamilies SCT.Over.Identifications.OverBase SCT.Over.ChangeOfBase SCT.Over.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q A B C : CAT Γ} {r : MAP Q P}
+  {f : MAP P (Map A B)} {f' : MAP Q (Map A B)} {g : MAP P (Map B C)} {g' : MAP Q (Map B C)}
+
+/-- A presentation of `g ∘ f` from a presentation of `g`. -/
+def presentedOuter (outer : Presentation r g g') (f : MAP P (Map A B)) :
+    Presentation r (Composition.compose g f) (Composition.compose g' (f ◦ r)) where
+  before := comp_over outer.before (evaluated f)
+  after := comp_over outer.after (evaluated (f ◦ r))
+  beforeFrame := comp_identification_over (Relative.pre (evaluated f) outer.beforeFrame)
+    (RelativeEvaluation.composition g f)
+  afterFrame := comp_identification_over (Relative.pre (evaluated (f ◦ r)) outer.afterFrame)
+    (RelativeEvaluation.composition g' (f ◦ r))
+  square := paste r (changeParameter r A) (changeParameter r B) (changeParameter r C)
+    (evaluated (f ◦ r)) outer.after (evaluated f) outer.before (comparison f r) outer.square
+
+/-- A presentation of `g ∘ f` from a presentation of `f`. -/
+def presentedInner (g : MAP P (Map B C)) (inner : Presentation r f f') :
+    Presentation r (Composition.compose g f) (Composition.compose (g ◦ r) f') where
+  before := comp_over (evaluated g) inner.before
+  after := comp_over (evaluated (g ◦ r)) inner.after
+  beforeFrame := comp_identification_over (Relative.post (evaluated g) inner.beforeFrame)
+    (RelativeEvaluation.composition g f)
+  afterFrame := comp_identification_over (Relative.post (evaluated (g ◦ r)) inner.afterFrame)
+    (RelativeEvaluation.composition (g ◦ r) f')
+  square := paste r (changeParameter r A) (changeParameter r B) (changeParameter r C)
+    inner.after (evaluated (g ◦ r)) inner.before (evaluated g) inner.square (comparison g r)
+
+/-- Substituting through `presentedOuter` is substituting `g` and then composing. -/
+def outerRecursive (outer : Presentation r g g') (f : MAP P (Map A B)) (qAn : isAn Q) :
+    (composeAction (outer.substitute qAn) (id₂ (f ◦ r)) ∙
+      CompositionSubstitution.composition qAn r g f) =₂ (outer.presentedOuter f).substitute qAn := by
+  let child := outer.substitute qAn
+  let change := CompositionSubstitution.composition qAn r g f
+  let candidate := composeAction child (id₂ (f ◦ r)) ∙ change
+  let pasted := square_equality_trans (compositeFamilySquare qAn r g f)
+    (comp_square_congL (outer.familySquareComparison qAn) (familySquare r f))
+  let after := outer.afterFrame.identification ▷ value (f ◦ r)
+  have sourceFrame : pasted.source_identification =₂
+      ((outer.presentedOuter f).afterFrame.identification ∙ CompositionFrames.image candidate) := by
+    calc
+      _ =₂ (after ∙ (CompositionFrames.image child ▷ value (f ◦ r))) ∙
+          (binary (g ◦ r) (f ◦ r) ∙ CompositionFrames.image change) := by
+        exact comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _)
+      _ =₂ (after ∙ ((CompositionFrames.image child ▷ value (f ◦ r)) ∙ binary (g ◦ r) (f ◦ r))) ∙
+          CompositionFrames.image change := by
+        exact comp₂_cong (comp₂_assoc _ _ _) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (after ∙ (binary g' (f ◦ r) ∙ CompositionFrames.image (composeAction child (id₂ (f ◦ r))))) ∙
+          CompositionFrames.image change := by
+        exact comp₂_cong (comp₂_cong (id₂ _) ((outerAction child (f ◦ r)) ⁻¹)) (id₂ _)
+      _ =₂ (after ∙ binary g' (f ◦ r)) ∙
+          (CompositionFrames.image (composeAction child (id₂ (f ◦ r))) ∙ CompositionFrames.image change) := by
+        exact comp₂_assoc _ _ _ ∙ comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact comp₂_cong (id₂ _) ((actionComposition _ _) ⁻¹)
+  exact (outer.presentedOuter f).recovers qAn candidate
+    (square_equality_cell (Transport.adjust pasted _ _ sourceFrame (id₂ _)))
+
+/-- Substituting through `presentedInner` is substituting `f` and then composing. -/
+def innerRecursive (g : MAP P (Map B C)) (inner : Presentation r f f') (qAn : isAn Q) :
+    (composeAction (id₂ (g ◦ r)) (inner.substitute qAn) ∙
+      CompositionSubstitution.composition qAn r g f) =₂ (presentedInner g inner).substitute qAn := by
+  let child := inner.substitute qAn
+  let change := CompositionSubstitution.composition qAn r g f
+  let candidate := composeAction (id₂ (g ◦ r)) child ∙ change
+  let pasted := square_equality_trans (compositeFamilySquare qAn r g f)
+    (comp_square_congR (familySquare r g) (inner.familySquareComparison qAn))
+  let after := value (g ◦ r) ◁ inner.afterFrame.identification
+  have sourceFrame : pasted.source_identification =₂
+      ((presentedInner g inner).afterFrame.identification ∙ CompositionFrames.image candidate) := by
+    calc
+      _ =₂ (after ∙ (value (g ◦ r) ◁ CompositionFrames.image child)) ∙
+          (binary (g ◦ r) (f ◦ r) ∙ CompositionFrames.image change) := by
+        exact comp₂_cong (postWhisker_comp₂ _ _ _) (id₂ _)
+      _ =₂ (after ∙ ((value (g ◦ r) ◁ CompositionFrames.image child) ∙ binary (g ◦ r) (f ◦ r))) ∙
+          CompositionFrames.image change := by
+        exact comp₂_cong (comp₂_assoc _ _ _) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (after ∙ (binary (g ◦ r) f' ∙ CompositionFrames.image (composeAction (id₂ (g ◦ r)) child))) ∙
+          CompositionFrames.image change := by
+        exact comp₂_cong (comp₂_cong (id₂ _) ((innerAction (g ◦ r) child) ⁻¹)) (id₂ _)
+      _ =₂ (after ∙ binary (g ◦ r) f') ∙
+          (CompositionFrames.image (composeAction (id₂ (g ◦ r)) child) ∙ CompositionFrames.image change) := by
+        exact comp₂_assoc _ _ _ ∙ comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact comp₂_cong (id₂ _) ((actionComposition _ _) ⁻¹)
+  exact (presentedInner g inner).recovers qAn candidate
+    (square_equality_cell (Transport.adjust pasted _ _ sourceFrame (id₂ _)))
+end SCT.MappingAnima.PresentedSubstitution.Presentation

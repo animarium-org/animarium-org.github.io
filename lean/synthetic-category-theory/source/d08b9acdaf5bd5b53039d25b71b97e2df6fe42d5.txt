@@ -1,0 +1,129 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.SliceDirectedAction
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.FramedHomAction
+
+/-! Project target directed evaluation on Hom to its two native coordinates.
+Both computations restrict the same global image and keep its endpoint frames.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.SliceDirectedCoordinates
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction.Evaluation
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Pullback.Squares
+open SCT.DirectedPullback SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Isomorphism
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Equivalence
+open SCT.Triangle SCT.Square.Gluing SCT.Cone.Transport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P A B : CAT Γ}
+
+private def removeAssociator {T : CAT Γ} {p q r s : MAP P T} (a : r =₁ s) (b : p =₁ r) (c : p =₁ q) :
+    ((a ∙ (b ∙ c ⁻¹)) ∙ c) =₂ (a ∙ b) :=
+  comp₂_cong (id₂ a) (inv_comp_right b c) ∙ comp₂_assoc _ _ _
+
+section Projection
+variable {H K : CAT Γ} (E : MAP A H) (G : MAP H K) (N : MAP A K) (e : (G ◦ E) =₁ N)
+    (w t : MAP P A) {r s : MAP P K} (a : (N ◦ w) =₁ r) (b : (N ◦ t) =₁ s)
+local notation "uf" => a ∙ ((e ▷ w) ∙ (comp_assoc w E G) ⁻¹)
+local notation "vf" => b ∙ ((e ▷ t) ∙ (comp_assoc t E G) ⁻¹)
+local notation "m" => CompositionFunctoriality.map E w t
+local notation "g" => CompositionFunctoriality.map G (E ◦ w) (E ◦ t)
+
+/-- Project the Hom action of E through G, using the source and target frames
+of the specified identification of their composite with N. -/
+def projection :
+    ((Changes.map uf vf ◦ g) ◦ m) =₁ Functoriality.map N w t r s a b := by
+  calc
+    _ =₁ Functoriality.map G (E ◦ w) (E ◦ t) r s uf vf ◦ m := by
+      exact FramedHomAction.output G (E ◦ w) (E ◦ t) uf vf ▷ m
+    _ =₁ Functoriality.map (G ◦ E) w t r s (uf ∙ comp_assoc w E G) (vf ∙ comp_assoc t E G) := by
+      exact FramedHomAction.composite E G w t uf vf
+    _ =₁ Functoriality.map (G ◦ E) w t r s (a ∙ (e ▷ w)) (b ∙ (e ▷ t)) := by
+      exact FramedHomAction.frames _ _ _ _ _ _ _ (removeAssociator _ _ _) (removeAssociator _ _ _)
+    _ =₁ _ := by exact FramedHomAction.identified e w t a b
+end Projection
+
+variable (f : MAP A B) {x y : MAP P A} (alpha : MorphismFamily x y) (z : MAP P A)
+    (segalA : IsEquiv (short_edges A)) (segalB : IsEquiv (short_edges B))
+local notation "E" => DirectedEvaluation.target f
+local notation "ep" => Endpoint.target f
+local notation "w" => identityArrow ◦ z
+local notation "t" => alpha.arrow
+local notation "U" => SliceDirectedHom.identityInputImage f z
+local notation "V" => SliceDirectedHom.inputImage f alpha
+local notation "globalImage" => SliceDirectedHom.evaluationImage f
+local notation "written" => FramedPullbackHoms.square ep (Endpoint.targetIsPullback f) (E ◦ w) (E ◦ t) U V
+local notation "m" => CartesianArrow.homMap f alpha.arrow z
+local notation "fa" => Postcomposition.map f alpha
+local notation "fz" => f ◦ z
+local notation "idZ" => ConstantFamily.native z
+local notation "idF" => ConstantFamily.native fz
+local notation "sourceMap" => NativeHom.Source.map alpha z
+local notation "targetMap" => NativeHom.Source.map fa fz
+local notation "arrowImage" => Functoriality.map (funPost f) w t (identityArrow ◦ fz) (MorphismFamily.arrow fa)
+  (MorphismFamilyIdentification.identification (SliceDirectedHom.identityFamily f z)) (id₂ _)
+local notation "lastMap" => Functoriality.map ev₁ w t z y (MorphismFamily.target_frame idZ) alpha.target_frame
+
+def arrowProjection : ((written).left ◦ m) =₁ arrowImage :=
+  projection E (ep).left (funPost f) (globalImage).left w t _ _
+
+def objectProjection : ((written).right ◦ m) =₁ lastMap :=
+  projection E (ep).right ev₁ (globalImage).right w t _ _
+
+def rightProjection : (SliceDirectedHom.action f alpha z segalB).right =₁
+    (Composition.Postcompose.map segalA z x y alpha ◦ sourceMap) := by
+  calc
+    _ =₁ (id₁ _ ◦ ((written).right ◦ m)) := by exact comp_assoc _ _ _
+    _ =₁ ((written).right ◦ m) := by exact comp_unitL _
+    _ =₁ lastMap := by exact objectProjection f alpha z
+    _ =₁ _ := by exact (HomIdentityComposition.Source.mapComparison z alpha segalA) ⁻¹
+
+section SourceFrame
+variable (F : MAP A B) (v : MAP P (Ar A)) {b : MAP P A} (source : (ev₀ ◦ v) =₁ b)
+  (d : (ev₀ ◦ (funPost F ◦ v)) =₁ (F ◦ b)) (dx : d =₂ Postcomposition.frame F zero v source)
+local notation "c" => comp_assoc v (funPost F) ev₀
+local notation "e" => Postcomposition.evaluation zero F ▷ v
+local notation "rightFrame" => (id₂ _ ∙ (F ◁ source)) ∙ comp_assoc v ev₀ F
+
+private def sourceFrame : (d ∙ c) =₂ (rightFrame ∙ e) :=
+  comp₂_cong (comp₂_cong ((Single.comp₂_unitL _) ⁻¹) (id₂ _)) (id₂ _) ∙
+    (removeAssociator _ _ _ ∙ comp₂_cong dx (id₂ _))
+end SourceFrame
+
+def sourceNaturality : (targetMap ◦ arrowImage) =₁ (CompositionFunctoriality.map f z x ◦ sourceMap) := by
+  let i := SliceDirectedHom.identityFamily f z
+  let k := Postcomposition.evaluation zero f
+  let a := (id₂ _ ∙ (f ◁ (MorphismFamily.source_frame idZ))) ∙ comp_assoc w ev₀ f
+  let b := (id₂ _ ∙ (f ◁ alpha.source_frame)) ∙ comp_assoc t ev₀ f
+  have si := sourceFrame f w (MorphismFamily.source_frame idZ) _ (FamilyComparison.source (given := i))
+  have st := sourceFrame f t alpha.source_frame
+    ((MorphismFamily.source_frame fa) ∙ (ev₀ ◁ id₂ (MorphismFamily.arrow fa)))
+    (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+  calc
+    _ =₁ Functoriality.map (ev₀ ◦ funPost f) w t fz (f ◦ x) _ _ := by
+      exact FramedHomAction.framedComposite (funPost f) ev₀ w t i.identification (id₂ _)
+        (MorphismFamily.source_frame idF) (MorphismFamily.source_frame fa)
+    _ =₁ Functoriality.map (ev₀ ◦ funPost f) w t fz (f ◦ x) (a ∙ (k ▷ w)) (b ∙ (k ▷ t)) := by
+      exact FramedHomAction.frames _ _ _ _ _ _ _ si st
+    _ =₁ Functoriality.map (f ◦ ev₀) w t fz (f ◦ x) a b := by
+      exact FramedHomAction.identified k w t a b
+    _ =₁ _ := by exact (FramedHomAction.framedComposite ev₀ f w t
+      (MorphismFamily.source_frame idZ) alpha.source_frame (id₂ _) (id₂ _)) ⁻¹
+
+def leftProjection : (SliceDirectedHom.action f alpha z segalB).left =₁
+    (CompositionFunctoriality.map f z x ◦ sourceMap) := by
+  calc
+    _ =₁ targetMap ◦ ((written).left ◦ m) := by exact comp_assoc _ _ _
+    _ =₁ targetMap ◦ arrowImage := by exact targetMap ◁ arrowProjection f alpha z
+    _ =₁ _ := by exact sourceNaturality f alpha z
+
+/-- Both vertex legs of the cartesian Hom action in the manuscript's
+coordinates. Its matching is transported from the directed evaluation cone. -/
+def square := cone_change_legs (SliceDirectedHom.action f alpha z segalB) _ _
+  (leftProjection f alpha z segalB) (rightProjection f alpha z segalA segalB)
+
+def image : SliceDirectedHom.action f alpha z segalB ≅ᶜ square f alpha z segalA segalB :=
+  cone_change_legs_β _ _ _ _ _
+
+end SCT.Fibration.Pointwise.SliceDirectedCoordinates
+end

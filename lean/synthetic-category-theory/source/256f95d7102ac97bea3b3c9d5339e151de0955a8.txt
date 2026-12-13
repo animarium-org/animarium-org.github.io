@@ -1,0 +1,58 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS08_LocalArrows.LocalCocartesianHomSections
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS08_LocalArrows.LocalCocartesianHomFibers
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS02_CovariantTransport.FramedTransport
+
+/-! Lift an entire prescribed native Hom datum through a right fibration
+at the selected target, then recover its source through the pullback.
+The resulting point is in the original Hom fiber with its original matching.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.RightLiftedHomDatum
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Equivalence SCT.Theory SCT.UniversalArrows.RelativeSliceHom
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+
+open SCT.Fibration.Pointwise SCT.UniversalArrows.RelativeSliceHom
+variable {Γ : Context} {A B D H P : CAT Γ} (f : MAP A D) (evaluation : MAP B D)
+  (s : Cone f evaluation H) (us : IsPullback s) (right : IsRightFibration f)
+  (original : MAP P B) (b : MAP P H) (target : MAP P B) (sb : (s.right ◦ b) =₁ target)
+local notation "Y" => cone_change_legs (cone_restrict b s) (Cone.left s ◦ b) target (id₂ _) sb
+local notation "V" => cone_change_legs_β (cone_restrict b s) (Cone.left s ◦ b) target (id₂ _) sb
+local notation "yOver" => Cone.«match» Y
+
+variable (datum : MAP P (category (f := evaluation ◦ original) (g := evaluation ◦ target)))
+  (sectionFrame : (base ◦ datum) =₁ id₁ P)
+local notation "a" => HomSections.read datum sectionFrame
+local notation "zz" => Cone.left s ◦ b
+local notation "request" => FramedTransport.Contravariant.inputOf f zz a yOver
+local notation "src" => Contravariant.transport f right (evaluation ◦ original) zz request
+local notation "phi" => Contravariant.baseTriangle f right (evaluation ◦ original) zz request
+local notation "lift" => FramedTransport.Contravariant.familyOf f right zz a yOver
+
+def sourceCone : Cone f evaluation P := ⟨src, original, phi⟩
+local notation "X" => sourceCone f evaluation s right original b target sb datum sectionFrame
+def source := UniversalCone.factor (s := s) (e := us) X
+local notation "obj" => source f evaluation s us right original b target sb datum sectionFrame
+def sourceImage : cone_restrict obj s ≅ᶜ X := UniversalCone.β (s := s) (e := us) X
+local notation "U" => sourceImage f evaluation s us right original b target sb datum sectionFrame
+
+/-- A section of the actual fiber, after reading the lifted family in the
+Hom of the upper input category. -/
+def inputImage : (Functoriality.map f src zz (evaluation ◦ original) (evaluation ◦ target) phi yOver ◦ HomSections.point lift)
+    =₁ datum :=
+  HomSections.pointRead datum sectionFrame ∙ HomSections.action f lift a phi yOver
+    (FramedTransport.Contravariant.imageOf f right zz a yOver)
+
+def fiber (top : IsEquiv (CompositionFunctoriality.map s.left obj b)) :
+    IsEquiv (pullback₂ (f := CompositionFunctoriality.map evaluation original target) (g := datum)) := by
+  let square := FramedPullbackHoms.square s us obj b U V
+  apply DirectedHomFibers.fiberAtFactorization square (FramedPullbackHoms.universal s us obj b U V)
+    (equiv_compose _ _ top (Changes.isEquiv (U).left (V).left))
+  exact ⟨HomSections.point lift, inputImage f evaluation s right original b target sb datum sectionFrame⟩
+
+end SCT.Fibration.Cocartesian.RightLiftedHomDatum

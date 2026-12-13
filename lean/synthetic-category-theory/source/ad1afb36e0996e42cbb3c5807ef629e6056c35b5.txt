@@ -1,0 +1,57 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.Tautological
+
+/-! The endpoint-family codec on full cone comparisons and parameter changes.
+Recovery retains the original base leg and the complete paired matching.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation SCT.Cone.Calculation
+variable {Γ : Context} {P C T Q : CAT Γ} {f g : MAP P C}
+
+/-- Realize a full family square over a specified comparison of base legs. -/
+def boundarySquare {b b' : MAP T P} {alpha : MorphismFamily (f ◦ b) (g ◦ b)}
+    {beta : MorphismFamily (f ◦ b') (g ◦ b')} (delta : b =₁ b')
+    (given : FamilySquare alpha beta (f ◁ delta) (g ◁ delta)) :
+    boundary_cone b alpha ≅ᶜ boundary_cone b' beta :=
+  recover delta ((FamilySquare.compose
+    (FamilySquare.ofIdentification (reverse (boundaryImage b' beta)))
+    (FamilySquare.compose given (FamilySquare.ofIdentification (boundaryImage b alpha)))).adjust
+      (Single.comp₂_unitR _ ∙ Single.comp₂_unitL _)
+      (Single.comp₂_unitR _ ∙ Single.comp₂_unitL _))
+
+/-- Re-encoding the decoded family recovers the original cone, not just its legs. -/
+def reencode (s : Cone (endpointMap C) (pair f g) T) :
+    boundary_cone s.right (familyOfCone s) ≅ᶜ s :=
+  recover (id₂ s.right) ((FamilySquare.ofIdentification (boundaryImage s.right (familyOfCone s))).adjust
+    ((postWhisker_id₂ f s.right) ⁻¹) ((postWhisker_id₂ g s.right) ⁻¹))
+
+/-- Encoding commutes with parameter restriction with its two associator frames. -/
+def boundaryRestriction (b : MAP T P) (alpha : MorphismFamily (f ◦ b) (g ◦ b)) (k : MAP Q T) :
+    cone_restrict k (boundary_cone b alpha) ≅ᶜ
+      boundary_cone (b ◦ k) (retarget_family (restrict_family alpha k)
+        (comp_assoc k b f) (comp_assoc k b g)) := by
+  calc
+    _ ≅ᶜ boundary_cone (b ◦ k) (familyOfCone (cone_restrict k (boundary_cone b alpha))) := by
+      exact cone_inverse (reencode _)
+    _ ≅ᶜ _ := by
+      apply boundaryComparison
+      calc
+        _ ≅ₘ retarget_family (restrict_family (familyOfCone (boundary_cone b alpha)) k)
+            (comp_assoc k b f) (comp_assoc k b g) := by exact restriction _ _
+        _ ≅ₘ _ := by
+          exact retarget_family_comparison _ _ (restrict_family_comparison k (boundaryImage b alpha))
+
+/-- Decode restriction as a full square with the prescribed associator endpoints. -/
+def restrictionSquare (s : Cone (endpointMap C) (pair f g) T) (k : MAP Q T) :
+    FamilySquare (restrict_family (familyOfCone s) k) (familyOfCone (cone_restrict k s))
+      (comp_assoc k s.right f) (comp_assoc k s.right g) :=
+  (FamilySquare.compose (FamilySquare.ofIdentification (reverse (restriction s k)))
+    (FamilySquare.retarget (restrict_family (familyOfCone s) k)
+      (comp_assoc k s.right f) (comp_assoc k s.right g))).adjust
+        (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+end SCT.Morphism.HomAndSlices.EndpointFiber

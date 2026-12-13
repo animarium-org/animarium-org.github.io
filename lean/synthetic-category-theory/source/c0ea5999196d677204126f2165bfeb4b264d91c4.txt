@@ -1,0 +1,83 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS03_SquareCorners.SquareCornerCurryingImage
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.PostcomposedCorners.PostcompositionCorners
+
+/-! Evaluation of the native geometric corner through its specified shape path.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Square.CornerNativeImage
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory SCT.Cone
+open SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Triangle SCT.Ident.FunctorCoherence SCT.PointEvaluation
+open SCT.PointEvaluation.Composition SCT.PointEvaluation.Parameters
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P C : CAT Γ} (square : MAP P (Fun («[1]» ×ₛ «[1]») C))
+  (a b : MAP One «[1]»)
+local notation "ia" => insert (P := P) a
+local notation "ib" => insert (P := P) b
+local notation "diagram" => Currying.diagram square
+local notation "hr" => Coordinates.Horizontal.restriction P a
+local notation "vr" => Coordinates.Vertical.restriction P b
+local notation "left" => CornerCurryingImage.left square a b
+local notation "right" => CornerCurryingImage.right square a b
+local notation "shape" => Corners.shape a b
+local notation "sh" => InsertionComposition.χ (P := P) (Coordinates.coinsert a) b
+local notation "sv" => InsertionComposition.χ (P := P) (insert b) a
+local notation "dh" => diagram ◁ sh
+local notation "dv" => diagram ◁ sv
+local notation "pointAction" => diagram ◁ CornerCoordinates.pointAction P a b
+local notation "ah" => comp_assoc ib hr diagram
+local notation "av" => comp_assoc ia vr diagram
+local notation "hFrame" => dh ∙ ah
+local notation "vFrame" => dv ∙ av
+
+def corner := Cone.match (cone_restrict square (Corner.evaluate shape))
+def result := post_square_cell diagram ia vr hr ib (CornerCoordinates.native P a b)
+local notation "corner'" => corner square a b
+local notation "result'" => result square a b
+
+/-- The native corner has precisely the represented coordinate image. -/
+def compatibility : (right ∙ corner') =₂ (result' ∙ left) := by
+  let preH := PostcompositionCorners.leftRoute shape square
+  let preV := PostcompositionCorners.rightRoute shape square
+  let middle := evAt_cong (C := C) (Corners.corner a b) ▷ square
+  let evaluatedH := AtPoint.uncurry_image (a := Coordinates.coinsert a ◦ b) square
+  let evaluatedV := AtPoint.uncurry_image (a := insert b ◦ a) square
+  have horizontal : (evaluatedH ∙ preH) =₂ (hFrame ∙ left) :=
+    (comp₂_assoc dh ah left) ⁻¹ ∙
+      PrecompositionPointEvaluation.commuteEvaluationWithPrecomposition
+        (a := b) (f := Coordinates.coinsert a) (h := square)
+  have vertical : (evaluatedV ∙ preV) =₂ (vFrame ∙ right) :=
+    (comp₂_assoc dv av right) ⁻¹ ∙
+      PrecompositionPointEvaluation.commuteEvaluationWithPrecomposition
+        (a := a) (f := insert b) (h := square)
+  have pointSquare : (evaluatedV ∙ middle) =₂ (pointAction ∙ evaluatedH) :=
+    PointNaturality.uncurry_point_square (h := square) (α := Corners.corner a b)
+  have pasted : (vFrame ∙ (right ∙ corner')) =₂ ((pointAction ∙ hFrame) ∙ left) :=
+    (comp₂_assoc pointAction hFrame left) ⁻¹ ∙
+      (replace_sides₂ horizontal vertical
+        (paste_square₂ (PostcompositionCorners.routes shape square) pointSquare) ∙
+          (comp₂_assoc vFrame right corner') ⁻¹)
+  let route := vFrame ⁻¹ ∙ (pointAction ∙ hFrame)
+  have cancelled : (right ∙ corner') =₂ (route ∙ left) := by
+    apply cancel_left vFrame
+    calc
+      _ =₂ (pointAction ∙ hFrame) ∙ left := pasted
+      _ =₂ _ := (comp₂_cong (comp_inv_left vFrame (pointAction ∙ hFrame)) (id₂ left) ∙
+        (comp₂_assoc vFrame route left) ⁻¹) ⁻¹
+  have nativeWord : (diagram ◁ CornerCoordinates.native P a b) =₂
+      (dv ⁻¹ ∙ (pointAction ∙ dh)) :=
+    comp₂_cong (postWhisker_inverse diagram sv)
+      (postWhisker_comp₂ diagram (CornerCoordinates.pointAction P a b) sh) ∙
+        postWhisker_comp₂ diagram (sv ⁻¹) (CornerCoordinates.pointAction P a b ∙ sh)
+  have routeImage : route =₂ result' :=
+    comp₂_cong (id₂ (av ⁻¹))
+      (comp₂_cong (nativeWord ⁻¹) (id₂ ah) ∙
+        ((comp₂_assoc (dv ⁻¹) (pointAction ∙ dh) ah) ⁻¹ ∙
+          comp₂_cong (id₂ (dv ⁻¹)) ((comp₂_assoc pointAction dh ah) ⁻¹))) ∙
+      (comp₂_assoc (av ⁻¹) (dv ⁻¹) (pointAction ∙ hFrame) ∙
+        comp₂_cong (inverse_composite dv av) (id₂ (pointAction ∙ hFrame)))
+  exact comp₂_cong routeImage (id₂ left) ∙ cancelled
+end SCT.Square.CornerNativeImage

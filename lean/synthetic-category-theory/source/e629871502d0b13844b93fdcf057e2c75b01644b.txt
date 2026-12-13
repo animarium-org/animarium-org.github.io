@@ -1,0 +1,159 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS01_ContextChange.Core
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.RelativeMappingOperations.RelativeMappingRestriction
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeMappingFunctoriality.RelativeMappingFunctoriality
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctor
+
+/-! Removing the weakened terminal parameter from a relative family, with the
+chosen relative inverse triangle retained for subsequent endpoint transport.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.TerminalFamily
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Equivalence SCT.Over
+open SCT.Over.Identifications.OverBase SCT.Product.ProductFunctor SCT.Product.Constructions
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.FunctorCategory.Evaluation SCT.Terminal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ Δ : Context} (W : Core Γ Δ) {Z : CAT Δ} (B : CategoryOverBase Z)
+
+def projection : FunctorOverBase (RelativeMapping.familySource (W.obj One) B) B := ⟨pr₂, id₂ _⟩
+
+def isEquiv : IsEquiv (projection W B).functor := by
+  let t := W.terminal.functor
+  let m := productMap t (id₁ B.category)
+  have image : (pr₂ : MAP (One ×ₛ B.category) B.category) ◦ m =₁ pr₂ :=
+    comp_unitL pr₂ ∙ pair_β₂ _ _
+  exact equiv_transport image (equiv_compose m pr₂
+    (SCT.Product.Equivalences.mapIsEquiv t _ W.terminal.isEquiv (id_isEquiv _))
+    (SCT.Product.Constructions.product_unitL_isEquiv _))
+
+def inverse : FunctorOverBase B (RelativeMapping.familySource (W.obj One) B) :=
+  InverseLaws.RelativeInverse.inverse (F := projection W B) (e := isEquiv W B)
+
+def inverseIsEquiv : IsEquiv (inverse W B).functor := equiv_inverse (isEquiv W B)
+
+def endpoint {C : CategoryOverBase Z} (f : FunctorOverBase B C) : IdentificationOver (A := One)
+    (comp_over (comp_over f (projection W B)) (inverse W B)) f :=
+  comp_identification_over (IdentificationOver.rightUnit f)
+    (comp_identification_over
+      ((InverseLaws.RelativeInverse.right_law (F := projection W B) (e := isEquiv W B)).postcompose f)
+      (IdentificationOver.associator f (projection W B) (inverse W B)))
+
+/-- A constant named family evaluates to its map after removing the same
+weakened terminal parameter used by relative restriction. -/
+def evaluateName {C : CAT Δ} (f : MAP B.category C) :
+    uncurry (MappingAnima.Points.name f ◦ terminate (W.obj One)) ◦ (inverse W B).functor =₁ f := by
+  let t := terminate (W.obj One)
+  let j := (inverse W B).functor
+  have named : uncurry (MappingAnima.Points.name f ◦ t) =₁ f ◦ (pr₂ : MAP (W.obj One ×ₛ B.category) B.category) := by
+    calc
+      _ =₁ uncurry (MappingAnima.Points.name f) ◦ productMap t (id₁ B.category) := by
+        exact evaluate_restrict mapEval _ _
+      _ =₁ (f ◦ pr₂) ◦ productMap t (id₁ B.category) := by
+        exact (MappingAnima.Points.name_representation f).evaluation ▷ _
+      _ =₁ f ◦ (pr₂ ◦ productMap t (id₁ B.category)) := by exact comp_assoc _ _ _
+      _ =₁ _ := by exact f ◁ (comp_unitL pr₂ ∙ pair_β₂ _ _)
+  calc
+    _ =₁ (f ◦ pr₂) ◦ j := by exact named ▷ j
+    _ =₁ f ◦ (pr₂ ◦ j) := by exact comp_assoc _ _ _
+    _ =₁ f ◦ id₁ B.category := by exact f ◁ (isEquiv W B).right_inverse_law ⁻¹
+    _ =₁ f := by exact comp_unitR f
+
+end SCT.Contexts.TerminalFamily
+end
+
+noncomputable section
+namespace SCT.Contexts.TerminalFamily
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Equivalence SCT.Over
+open SCT.Over.Identifications.OverBase SCT.Over.InverseLaws
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ Δ : Context} (W : Core Γ Δ) {Z : CAT Δ} (B : CategoryOverBase Z)
+
+/-- A full comparison after removing the terminal parameter determines the
+original relative comparison. -/
+def reflectIdentification {C : CategoryOverBase Z}
+    {F G : FunctorOverBase (RelativeMapping.familySource (W.obj One) B) C}
+    (d : IdentificationOver (A := One)
+      (comp_over F (inverse W B)) (comp_over G (inverse W B))) :
+    IdentificationOver (A := One) F G := by
+  let p := projection W B
+  let t := inverse W B
+  let law := RelativeInverse.left_law (F := p) (e := isEquiv W B)
+  calc
+    IdentificationOver (A := One) F (comp_over F (id_over _)) := by
+      exact (IdentificationOver.rightUnit F).symm
+    IdentificationOver (A := One) _ (comp_over F (comp_over t p)) := by
+      exact law.symm.postcompose F
+    IdentificationOver (A := One) _ (comp_over (comp_over F t) p) := by
+      exact (IdentificationOver.associator F t p).symm
+    IdentificationOver (A := One) _ (comp_over (comp_over G t) p) := by
+      exact d.precompose p
+    IdentificationOver (A := One) _ (comp_over G (comp_over t p)) := by
+      exact IdentificationOver.associator G t p
+    IdentificationOver (A := One) _ (comp_over G (id_over _)) := by
+      exact law.postcompose G
+    IdentificationOver (A := One) _ G := by exact IdentificationOver.rightUnit G
+
+/-- Reflection of mapping points retains the full local relative comparison. -/
+def reflectMap {C : CategoryOverBase Z} (h k : MAP (W.obj One) (RelativeMapping.object B C))
+    (d : IdentificationOver (A := One)
+      (comp_over (RelativeMapping.evaluate B C h) (inverse W B))
+      (comp_over (RelativeMapping.evaluate B C k) (inverse W B))) : h =₁ k :=
+  RelativeMapping.reflect (W.anima one_isAn) h k (reflectIdentification W B d)
+
+/-- The unchanged source coordinate of terminal parameter substitution. -/
+def sourceProjection : IdentificationOver (A := One)
+    (comp_over (RelativeMapping.unitProjection B)
+      (RelativeMapping.Restriction.sourceMap (terminate (W.obj One)) B))
+    (projection W B) := by
+  let u := (RelativeMapping.Restriction.sourceMap (terminate (W.obj One)) B).functor
+  let c := RelativeMapping.sourceProjection (C := B.category) (terminate (W.obj One))
+  let a := comp_assoc u (pr₂ : MAP (One ×ₛ B.category) B.category) B.map
+  have cell : (comp_over (RelativeMapping.unitProjection B)
+      (RelativeMapping.Restriction.sourceMap (terminate (W.obj One)) B)).cell =₂ B.map ◁ c := by
+    calc
+      _ =₂ ((B.map ◁ c) ∙ a) ∙ a ⁻¹ := by
+        exact comp₂_cong (id₂ _) (Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _))
+      _ =₂ (B.map ◁ c) ∙ (a ∙ a ⁻¹) := by exact comp₂_assoc _ _ _
+      _ =₂ (B.map ◁ c) ∙ id₂ _ := by exact comp₂_cong (id₂ _) (Single.comp₂_inverseR a)
+      _ =₂ _ := by exact Single.comp₂_unitR _
+  exact ⟨c, compatible_to_over (cell ⁻¹ ∙ Single.comp₂_unitL _)⟩
+
+/-- Terminal restriction and native point decoding use one full source alignment. -/
+def constantSource : IdentificationOver (A := One)
+    (comp_over (RelativeMapping.Restriction.sourceMap (terminate (W.obj One)) B) (inverse W B))
+    (RelativeMapping.unitInverse B) := by
+  let u := RelativeMapping.unitProjection B
+  let e := SCT.Product.Constructions.product_unitL_isEquiv B.category
+  apply RelativeCancellation.value (F := u) (e := e)
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (comp_over u (RelativeMapping.Restriction.sourceMap (terminate (W.obj One)) B)) (inverse W B)) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ (comp_over (projection W B) (inverse W B)) := by
+      exact (sourceProjection W B).precompose _
+    IdentificationOver (A := One) _ (id_over B) := by
+      exact RelativeInverse.right_law (F := projection W B) (e := isEquiv W B)
+    IdentificationOver (A := One) _ _ := by
+      exact (RelativeInverse.right_law (F := u) (e := e)).symm
+
+/-- A constant native relative point decodes after removal of W(One). -/
+def constantEvaluation {C : CategoryOverBase Z} (h : MAP One (RelativeMapping.object B C)) :
+    IdentificationOver (A := One)
+      (comp_over (RelativeMapping.evaluate B C (h ◦ terminate (W.obj One))) (inverse W B))
+      (RelativeMapping.decode h) := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (RelativeMapping.evaluate B C h)
+          (RelativeMapping.Restriction.sourceMap (terminate (W.obj One)) B)) (inverse W B)) := by
+      exact (RelativeMapping.Restriction.evaluation (terminate (W.obj One)) h).precompose _
+    IdentificationOver (A := One) _
+        (comp_over (RelativeMapping.evaluate B C h)
+          (comp_over (RelativeMapping.Restriction.sourceMap (terminate (W.obj One)) B) (inverse W B))) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ _ := by
+      exact (constantSource W B).postcompose _
+
+end SCT.Contexts.TerminalFamily
+end

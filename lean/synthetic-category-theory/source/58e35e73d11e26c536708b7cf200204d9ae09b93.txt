@@ -1,0 +1,74 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS04_PushoutAxiom.CoconeFrames.CoconeFrames
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.OrdinaryRecovery
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EmbeddingLifts.EmbeddingIdentifications
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.Factorizations
+
+/-! # Factorizations through an embedding descend along a pushout
+
+Let `s` be a pushout square with vertex `T`, `f : T → D` a functor and `m : M → D` an
+embedding. If both `f ∘ left` and `f ∘ right` factor through `m`, then `f` itself
+factors through `m`. The two factors form a cocone with vertex `M`, whose matching is
+lifted along the embedding; its extension along `s` is the factor of `f`.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pushout.EmbeddingDescent
+open SCT SCT.Operations SCT.Cocone SCT.Pushout SCT.Embedding
+open SCT.Over.Factorization SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C T M D : CAT Γ} {u : MAP A B} {v : MAP A C}
+  {f : MAP T D} {m : MAP M D}
+  (square : Cocone u v T) (universal : IsPushout square) (embedding : IsEmbedding m)
+  (left : Factorization m (f ◦ square.left))
+  (right : Factorization m (f ◦ square.right))
+
+local notation "a" => restrict_triangle m (factor left) (triangle left) u
+local notation "b" => restrict_triangle m (factor right) (triangle right) v
+local notation "target" => cocone_postcompose f square
+
+/-- The matching of `f ∘ s`, moved to the two factors followed by `m`. -/
+private def matchingImage : (m ◦ (factor left ◦ u)) =₁ (m ◦ (factor right ◦ v)) :=
+  b ⁻¹ ∙ ((target).match ∙ a)
+
+/-- Its lift along the embedding `m`. -/
+def matching : IdentificationLift m (matchingImage square left right) :=
+  liftIdentification embedding (matchingImage square left right)
+
+/-- The cocone with vertex `M` formed by the two factors. -/
+def cocone : Cocone u v M :=
+  ⟨factor left, factor right, (matching square embedding left right).identification⟩
+
+/-- Followed by `m`, this cocone is `f ∘ s`. -/
+def coconeImage : CoconeIdentification₁
+    (cocone_postcompose m (cocone square embedding left right)) target := by
+  apply ofRestrictedFrames m _ _ (triangle left) (triangle right)
+  calc
+    _ =₂ b ∙ (b ⁻¹ ∙ ((target).match ∙ a)) := by
+      exact comp₂_cong (id₂ _) (matching square embedding left right).image_law
+    _ =₂ _ := by exact comp_inv_left _ _
+
+/-- The factor `T → M`: the extension of the cocone along `s`. -/
+def map : MAP T M :=
+  OrdinaryUniversal.factor square universal (cocone square embedding left right)
+
+/-- The factor composed with `s` is the cocone of factors. -/
+def image : CoconeIdentification₁
+    (cocone_postcompose (map square universal embedding left right) square)
+    (cocone square embedding left right) := OrdinaryUniversal.image square universal _
+
+/-- The cocones `(m ∘ factor) ∘ s` and `f ∘ s` are identified. -/
+def comparison : CoconeIdentification₁
+    (cocone_postcompose (m ◦ map square universal embedding left right) square) target :=
+  compare_compose (coconeImage square embedding left right)
+    (compare_compose (post_compare m (image square universal embedding left right))
+      (post_associativity (map square universal embedding left right) m square))
+
+/-- The factorization of `f` through `m`. -/
+def factorization : Factorization m f :=
+  ⟨map square universal embedding left right,
+    OrdinaryUniversal.Recovery.identification square universal _ _
+      (comparison square universal embedding left right)⟩
+
+end SCT.Pushout.EmbeddingDescent

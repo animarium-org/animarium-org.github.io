@@ -1,0 +1,98 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS03_FiberProducts.FiberProductEndpoints
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS02_Preservation.ChosenLiftRecovery
+import SCT.Theory.UnivalentStructure
+
+/-! The glue for `prop:Fiber_Product_Of_Cocartesian_Fibrations`.
+At the universal input of `π`, take the chosen `p`- and `q`-lifts of its two
+parts. Their images in `E` are recovered from their source evaluations as
+chosen `r`-lifts, and those evaluations are identified in the source-endpoint
+presentation of `E ×⃗_S S` by the pullback identification. Gluing along that
+identification gives an identification of the two images in `E` whose source
+evaluation is the endpoint identification itself.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.FiberProduct.Endpoint
+open SCT SCT.Operations SCT.Morphism SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.DirectedPullback SCT.DirectedPullback.SourceEndpointImages
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Theory SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable (T : UnivalentTheory) {Γ : Context} {C D E S : CAT Γ} (r : MAP E S) (g : MAP C E) (h : MAP D E)
+  (fibC : IsCocartesianFibration (r ◦ g)) (fibD : IsCocartesianFibration (r ◦ h))
+  (fibE : IsCocartesianFibration r)
+  (functorG : CocartesianFunctor.IsCocartesian (r ◦ g) r g (comp_unitL (r ◦ g))
+    (T.rezk _) fibC fibE)
+  (functorH : CocartesianFunctor.IsCocartesian (r ◦ h) r h (comp_unitL (r ◦ h))
+    (T.rezk _) fibD fibE)
+local notation "Xπ" => category ((r ◦ h) ◦ pullback₂ (f := g) (g := h)) (id₁ S)
+local notation "I" => SCT.Morphism.Walking.«[1]»
+local notation "Er" => DirectedEvaluation.source r
+local notation "canonicalR" => SourceEndpointPresentation.canonical r
+
+/-- The chosen `p`-lift of the `C`-part. -/
+def liftC : MAP Xπ (Ar C) := fibC.sectionFunctor ◦ toC r g h
+
+/-- The chosen `q`-lift of the `D`-part. -/
+def liftD : MAP Xπ (Ar D) := fibD.sectionFunctor ◦ toD r g h
+
+/-- The endpoint image of the `C`-lift in `E`. -/
+def chainC : cone_restrict (Er ◦ (funPost (C := I) g ◦ liftC r g h fibC)) canonicalR ≅ᶜ
+    push g (coneC r g h) :=
+  cone_compose (pushCompare g (cone_compose (toCImage r g h) (lift (T.rezk _) fibC (toC r g h))))
+    (evaluated g r (liftC r g h fibC))
+
+/-- The endpoint image of the `D`-lift in `E`. -/
+def chainD : cone_restrict (Er ◦ (funPost (C := I) h ◦ liftD r g h fibD)) canonicalR ≅ᶜ
+    push h (coneD r g h) :=
+  cone_compose (pushCompare h (cone_compose (toDImage r g h) (lift (T.rezk _) fibD (toD r g h))))
+    (evaluated h r (liftD r g h fibD))
+
+/-- The two endpoint images in `E` are identified by the pullback identification. -/
+def endpointComparison : cone_restrict (Er ◦ (funPost (C := I) g ◦ liftC r g h fibC)) canonicalR ≅ᶜ
+    cone_restrict (Er ◦ (funPost (C := I) h ◦ liftD r g h fibD)) canonicalR :=
+  cone_compose (cone_inverse (chainD T r g h fibD))
+    (cone_compose (parts r g h) (chainC T r g h fibC))
+
+/-- The source evaluations of the two images in `E` agree. -/
+def evaluationsAgree : (Er ◦ (funPost (C := I) g ◦ liftC r g h fibC)) =₁
+    (Er ◦ (funPost (C := I) h ◦ liftD r g h fibD)) :=
+  Cone.Framed.Universal.Recovery.identification (endpointComparison T r g h fibC fibD)
+    (SourceEndpointPresentation.canonicalUniversal r)
+
+def evaluationsAgreeRight : (Cone.right canonicalR ◁ evaluationsAgree T r g h fibC fibD) =₂
+    (endpointComparison T r g h fibC fibD).right :=
+  Cone.Framed.Universal.Recovery.rightImage _ _
+
+def evaluationsAgreeLeft : (Cone.left canonicalR ◁ evaluationsAgree T r g h fibC fibD) =₂
+    (endpointComparison T r g h fibC fibD).left :=
+  Cone.Framed.Universal.Recovery.leftImage _ _
+
+/-- The image in `E` of the `C`-lift, recovered as a chosen `r`-lift. -/
+def recoveryC := CocartesianFunctor.recovery (r ◦ g) r g (comp_unitL (r ◦ g)) (T.rezk _) fibC fibE
+  (T.rezk _) functorG (toC r g h)
+
+/-- The image in `E` of the `D`-lift, recovered as a chosen `r`-lift. -/
+def recoveryD := CocartesianFunctor.recovery (r ◦ h) r h (comp_unitL (r ◦ h)) (T.rezk _) fibD fibE
+  (T.rezk _) functorH (toD r g h)
+
+/-- The images in `E` of the two chosen lifts are identified. -/
+def glue : (funPost (C := I) g ◦ liftC r g h fibC) =₁ (funPost (C := I) h ◦ liftD r g h fibD) :=
+  Adjunction.SectionContractions.glue Er fibE.sectionFunctor
+    (recoveryC T r g h fibC fibE functorG) (recoveryD T r g h fibD fibE functorH)
+    (evaluationsAgree T r g h fibC fibD)
+
+/-- The glue evaluates to the endpoint identification. -/
+def glueEvaluation : (Er ◁ glue T r g h fibC fibD fibE functorG functorH) =₂
+    evaluationsAgree T r g h fibC fibD :=
+  Adjunction.SectionContractions.glueProjection Er fibE.sectionFunctor
+    (fibE.unitIdentification (T.rezk _)) _ _ _
+    (CocartesianFunctor.recoveryProjection (r ◦ g) r g (comp_unitL (r ◦ g)) (T.rezk _) fibC fibE
+      (T.rezk _) functorG (T.segal _) (T.segal _) (T.squares _) (T.rezk _) (T.identityEmbedding _)
+      (toC r g h))
+    (CocartesianFunctor.recoveryProjection (r ◦ h) r h (comp_unitL (r ◦ h)) (T.rezk _) fibD fibE
+      (T.rezk _) functorH (T.segal _) (T.segal _) (T.squares _) (T.rezk _) (T.identityEmbedding _)
+      (toD r g h))
+
+end SCT.Fibration.FiberProduct.Endpoint

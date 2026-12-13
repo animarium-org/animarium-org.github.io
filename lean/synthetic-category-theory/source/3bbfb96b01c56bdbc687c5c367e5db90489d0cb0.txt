@@ -1,0 +1,70 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS02_UniversalLifts.PrescribedBaseImages
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.RelativeSliceHomSquares
+
+/-! The Hom between two objects of an absolute pullback fiber is the fiber of
+the ambient Hom action over the identity in the base. Both endpoint frames
+come from the specified pullback cone of the fiber.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeAdjunctions.VerticalHomFiber
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.FunctorialityUniversals SCT.UniversalArrows.RelativeSliceHom
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback.Squares
+open SCT.Cone.Universality SCT.Pullback
+open SCT.Terminal SCT.Terminal.Constructions SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+variable {Γ : Context} {A B K : CAT Γ} {f : MAP A B} {b : MAP One B}
+  (s : Cone f b K) (us : IsPullback s) (x z : MAP One K)
+local notation "X" => s.left ◦ x
+local notation "Z" => s.left ◦ z
+local notation "raw" => CompositionFunctoriality.map f X Z
+local notation "framed" => NativeSquare.leftMap s x z
+local notation "posted" => NativeSquare.rightMap s x z
+local notation "src" => Cone.match (cone_restrict x s)
+local notation "tgt" => Cone.match (cone_restrict z s)
+local notation "unframe" => IsEquiv.inverse (Changes.isEquiv src tgt)
+local notation "contract" => TerminalFiberLifts.terminalHom s x z
+local notation "pt" => IsEquiv.inverse contract
+local notation "H" => Hom One (s.right ◦ x) (s.right ◦ z)
+
+/-- The unique terminal-coordinate arrow, posted to the base and read with
+the original endpoint frames of the two objects. -/
+def baseIdentity := TerminalFiberLifts.rawBase s x z pt
+
+private def leftFrame : (unframe ◦ framed) =₁ (raw ◦ id₁ _) := by
+  calc
+    _ =₁ unframe ◦ (Changes.map src tgt ◦ raw) := by
+      exact unframe ◁ (FramedHomLifts.mapImage f X Z _ _ src tgt) ⁻¹
+    _ =₁ (unframe ◦ Changes.map src tgt) ◦ raw := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ raw := by exact (Changes.isEquiv src tgt).left_inverse_law ⁻¹ ▷ raw
+    _ =₁ _ := by exact (comp_unitR raw) ⁻¹ ∙ comp_unitL raw
+
+private def rightFrame : (unframe ◦ posted) =₁ (baseIdentity s x z ◦ terminate H) := by
+  change _ =₁ ((unframe ◦ (posted ◦ pt)) ◦ terminate H)
+  calc
+    _ =₁ unframe ◦ (posted ◦ id₁ H) := by exact unframe ◁ (comp_unitR posted) ⁻¹
+    _ =₁ unframe ◦ (posted ◦ (pt ◦ terminate H)) := by
+      exact unframe ◁ (posted ◁ (contract).left_inverse_law)
+    _ =₁ unframe ◦ ((posted ◦ pt) ◦ terminate H) := by exact unframe ◁ (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+local notation "readout" => Projected.read framed posted raw (baseIdentity s x z)
+  (id₁ _) (terminate H) unframe (leftFrame s x z) (rightFrame s x z)
+local notation "baseSquare" => readout (NativeSquare.square s us x z)
+
+/-- The first leg is the action of the fiber inclusion on the native Hom. -/
+def square : Cone raw (baseIdentity s x z) (Hom K x z) :=
+  cone_change_legs baseSquare (CompositionFunctoriality.map s.left x z) (terminate _)
+    (comp_unitL _) (terminal_identification _ _)
+
+def universal : IsPullback (square s us x z) :=
+  isPullback_cone_identification (cone_change_legs_β _ _ _ _ _)
+    (EquivalentCospans.preserves framed posted raw (baseIdentity s x z)
+      (id₁ _) (terminate H) unframe (leftFrame s x z) (rightFrame s x z)
+      (id_isEquiv _) contract (equiv_inverse (Changes.isEquiv src tgt))
+      _ (NativeSquare.universal s us x z))
+
+end SCT.RelativeAdjunctions.VerticalHomFiber

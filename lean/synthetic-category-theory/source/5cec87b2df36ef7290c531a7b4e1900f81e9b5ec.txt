@@ -1,0 +1,101 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS07_SourceTarget.EndpointMates
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS02_HomMaps.HomInverseFamilies
+
+/-! Compare the selected canonical endpoint mate with the existing Hom
+transpose formula. Both frames of the intermediate arrow are retained.
+The resulting normalized counit equation precedes the cospan family square
+after recovery of an identification from the invertible mate.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.EndpointMateHom
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Adjunction SCT.Isomorphism
+open SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C₀ C₁ E₀ E₁ : CAT Γ} {L : MAP C₀ C₁} {P : MAP E₀ E₁}
+  (B : MAP C₀ E₀) (b : MAP C₁ E₁)
+  (source : RightAdjointSection L) (base : RightAdjointSection P)
+  (beta : (P ◦ B) =₁ (b ◦ L))
+local notation "R" => source.sectionFunctor
+local notation "Q" => base.sectionFunctor
+
+/-- The original left square, evaluated at the actual right adjoint. -/
+def atRight : (P ◦ (B ◦ R)) =₁ (b ◦ (L ◦ R)) :=
+  comp_assoc R L b ∙ ((beta ▷ R) ∙ (comp_assoc R B P) ⁻¹)
+
+local notation "delta" => atRight B b source beta
+
+/-- The original posted counit with the source prescribed by the left square. -/
+def input : MorphismFamily (P ◦ (B ◦ R)) b :=
+  retarget_family (Postcomposition.map b source.adjunction.counit)
+    (delta ⁻¹) (comp_unitR b)
+
+/-- The mate's intermediate frame is the same expanded left-square route. -/
+def targetImage : EndpointMates.unitTarget B b source base beta =₂
+    ((Q ◁ delta) ∙ comp_assoc (B ◦ R) P Q) := by
+  let a := comp_assoc R L b
+  let c := (comp_assoc R B P) ⁻¹
+  let d := comp_assoc (B ◦ R) P Q
+  calc
+    _ =₂ (Q ◁ a) ∙ ((Q ◁ (beta ▷ R)) ∙ ((Q ◁ c) ∙ d)) := by exact id₂ _
+    _ =₂ ((Q ◁ a) ∙ ((Q ◁ (beta ▷ R)) ∙ (Q ◁ c))) ∙ d := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ ((Q ◁ a) ∙ (Q ◁ ((beta ▷ R) ∙ c))) ∙ d := by
+      exact comp₂_cong (comp₂_cong (id₂ _) ((postWhisker_comp₂ Q _ _) ⁻¹)) (id₂ _)
+    _ =₂ _ := by exact comp₂_cong ((postWhisker_comp₂ Q _ _) ⁻¹) (id₂ _)
+
+def firstSquare : FamilySquare (EndpointMates.first B b source base beta)
+    (HomComparison.unitAt base.adjunction (B ◦ R))
+    (id₂ (B ◦ R)) (Q ◁ delta ⁻¹) := by
+  let eta := restrict_family base.adjunction.unit (B ◦ R)
+  let a := comp_assoc (B ◦ R) P Q
+  apply (FamilySquare.refl eta).reframe
+    (comp_unitL _) (EndpointMates.unitTarget B b source base beta)
+    (comp_unitL _) a (id₂ _) (Q ◁ delta ⁻¹)
+  · exact (Single.comp₂_unitL _) ⁻¹ ∙ Single.comp₂_unitR _
+  · calc
+      _ =₂ a := by exact Single.comp₂_unitR _
+      _ =₂ (Q ◁ delta) ⁻¹ ∙ ((Q ◁ delta) ∙ a) := by exact (inv_comp_left _ _) ⁻¹
+      _ =₂ _ := by
+        exact comp₂_cong ((postWhisker_inverse Q delta) ⁻¹) ((targetImage B b source base beta) ⁻¹)
+
+def lastSquare : FamilySquare (EndpointMates.last b source base)
+    (Postcomposition.map Q (input B b source beta))
+    (Q ◁ delta ⁻¹) (id₂ (Q ◦ b)) := by
+  let old := Postcomposition.map b source.adjunction.counit
+  let changed := (FamilySquare.retarget old (delta ⁻¹) (comp_unitR b)).postcompose Q
+  let original := FamilySquare.retarget (Postcomposition.map Q old) (id₂ _) (Q ◁ comp_unitR b)
+  exact (FamilySquare.compose changed original.inverse).adjust
+    (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (inverse_identity _))
+    (Single.comp₂_inverseR _)
+
+variable (segalE₀ : IsEquiv (short_edges E₀))
+
+/-- The chosen mate, unchanged, is the existing arbitrary-family Hom transpose. -/
+def formula : EndpointMates.mate B b source base beta segalE₀ ≅ₘ
+    HomComparison.toRight base.adjunction segalE₀ (input B b source beta) := by
+  let compared := compositionSquare segalE₀
+    (firstSquare B b source base beta) (lastSquare B b source base beta)
+  exact followedBy (frameComparison _ ((Single.comp₂_unitL _) ⁻¹) ((Single.comp₂_unitL _) ⁻¹))
+    compared.comparison
+
+variable (segalE₁ : IsEquiv (short_edges E₁))
+  (arrowSegalE₁ : IsEquiv (short_edges (Ar E₁))) (squaresE₁ : SquareCondition E₁)
+
+/-- The original counit is recovered by the actual canonical mate, with
+both endpoint frames of the left-square input retained. -/
+def counitEquation :
+    HomComparison.toLeft base.adjunction segalE₁
+      (EndpointMates.mate B b source base beta segalE₀) ≅ₘ input B b source beta := by
+  calc
+    _ ≅ₘ HomComparison.toLeft base.adjunction segalE₁
+        (HomComparison.toRight base.adjunction segalE₀ (input B b source beta)) := by
+      exact composeComparison segalE₁
+        (Postcomposition.comparison P (formula B b source base beta segalE₀)) (refl _)
+    _ ≅ₘ _ := by
+      exact HomComparison.leftInverse base.adjunction segalE₀ segalE₁ arrowSegalE₁ squaresE₁ _
+
+end SCT.Fibration.EndpointMateHom

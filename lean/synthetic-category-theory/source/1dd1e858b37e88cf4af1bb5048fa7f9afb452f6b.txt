@@ -1,0 +1,72 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalMixedHomSquare
+
+/-! The tautological old target-Hom family lifts over the change of
+directed inputs. Its section splits the lower leg of the mixed Hom square,
+with the prescribed native action and reindexing on that leg.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.IntervalTest.IncomingCover
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Fibration.Pointwise SCT.UniversalArrows.RelativeSliceHom SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Morphism.Family.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {P A B C D : CAT Γ} {f : MAP A D} {g : MAP B D}
+  (s : Cone f g C) (h : IsPullback s) (left : IsLeftFibration f) (x y : MAP P B)
+local notation "Y" => category (f := g ◦ x) (g := g ◦ y)
+local notation "r" => base (f := g ◦ x) (g := g ◦ y)
+local notation "beta" => EndpointFiber.family (f := g ◦ x) (g := g ◦ y)
+variable (u : MAP (category (f := g ◦ x) (g := g ◦ y)) C)
+variable (sx : (s.right ◦ u) =₁ (x ◦ base (f := g ◦ x) (g := g ◦ y)))
+local notation "rx" => restrict_triangle g x (id₂ (g ◦ x)) r
+local notation "ry" => restrict_triangle g y (id₂ (g ◦ y)) r
+local notation "dx" => rx ∙ (g ◁ sx)
+local notation "start" => dx ∙ Cone.«match» (cone_restrict u s)
+
+def input : MorphismFamily (f ◦ (s.left ◦ u)) (g ◦ (y ◦ r)) :=
+  retarget_family beta (start ⁻¹) (ry ⁻¹)
+local notation "theta" => input s x y u sx
+
+def target := IncomingHom.vertex f left g s h u (y ◦ r) theta
+def targetImage : (s.right ◦ target s h left x y u sx) =₁ (y ◦ r) :=
+  (IncomingHom.vertexImage f left g s h u (y ◦ r) theta).right
+local notation "v" => target s h left x y u sx
+local notation "sy" => targetImage s h left x y u sx
+local notation "dy" => ry ∙ (g ◁ sy)
+local notation "finish" => dy ∙ Cone.«match» (cone_restrict v s)
+local notation "lifted" => IncomingHom.lifted f left g s h u (y ◦ r) theta
+
+def image : FamilySquare (Postcomposition.map f lifted) beta start finish := by
+  let a := IncomingHom.liftedImage f left g s h u (y ◦ r) theta
+  let b := (FamilySquare.retarget beta (start ⁻¹) (ry ⁻¹)).inverse
+  apply (FamilySquare.compose b a).adjust
+  · normalize_ident_whiskering
+  · change ((ry ⁻¹) ⁻¹ ∙ ((g ◁ sy) ∙ (cone_restrict v s).match)) =₂ finish
+    normalize_ident_whiskering
+
+local notation "incoming" => NativeSquare.leftMap s u v
+local notation "changeTarget" => Changes.map dx dy
+local notation "out" => EndpointReindexing.map (g ◦ x) (g ◦ y) r
+local notation "point" => HomSections.point lifted
+
+def splitting : ((out ◦ (changeTarget ◦ incoming)) ◦ point) =₁ id₁ Y := by
+  have action : (changeTarget ◦ incoming) =₁ Functoriality.map f (s.left ◦ u) (s.left ◦ v)
+      ((g ◦ x) ◦ r) ((g ◦ y) ◦ r) start finish :=
+    Functoriality.OutputChange.mapComparison f (s.left ◦ u) (s.left ◦ v) _ _ dx dy
+  calc
+    _ =₁ out ◦ ((changeTarget ◦ incoming) ◦ point) := comp_assoc _ _ _
+    _ =₁ out ◦ HomSections.point beta := by
+      exact out ◁ (HomSections.action f lifted beta start finish (image s h left x y u sx) ∙ (action ▷ point))
+    _ =₁ extension r beta := HomSections.reindexPoint r beta
+    _ =₁ _ := by
+      apply pullback_reflect
+      exact cone_compose (cone_inverse (cone_restrict_id _)) (cone_compose (reencode _) (extension_image r beta))
+
+def reflect (upper : IsEquiv (CompositionFunctoriality.map s.left u v)) :
+    IsEquiv (CompositionFunctoriality.map g x y) :=
+  MixedHomSquare.ofSection (MixedHomSquare.square s h x y r u v sx sy)
+    (MixedHomSquare.universal s h x y r u v sx sy) upper point (splitting s h left x y u sx)
+end SCT.Fibration.IntervalTest.IncomingCover
+end

@@ -1,0 +1,86 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreOfFun
+
+/-! # Points of a functor category
+
+A point `* → Fun(A, B)` decodes to a functor `A → B`, and a functor `A → B` has a name
+`* → Fun(A, B)`. Decoding inverts naming and is compatible with precomposition; the
+core comparison sends names to names.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.Points
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.CoreOfFun
+open SCT.FunctorCategory.Functoriality SCT.FunctorCategory.Evaluation
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C : CAT Γ}
+
+/-- Decode a point `* → Fun(A, B)` to a functor `A → B`: uncurry and restrict along
+`A ≃ * × A`. -/
+def decode (point : MAP One (Fun A B)) : MAP A B :=
+  funUncurry point ◦ product_unitL_inverse A
+
+/-- Identified points decode to identified functors. -/
+def decodeIdentification {first second : MAP One (Fun A B)} (change : first =₁ second) :
+    decode first =₁ decode second := evaluate_eq funEval change ▷ product_unitL_inverse A
+
+/-- Identified functors have identified names. -/
+def nameIdentification {first second : MAP A B} (change : first =₁ second) :
+    funName first =₁ funName second := curry_eq funEval (funUniversal A B) (change ▷ pr₂)
+
+/-- Decoding inverts naming: the decoded name of `f` is `f`. -/
+def decodeName (f : MAP A B) : decode (funName f) =₁ f := by
+  calc
+    _ =₁ (f ◦ pr₂) ◦ product_unitL_inverse A := by exact funName_β f ▷ _
+    _ =₁ f ◦ (pr₂ ◦ product_unitL_inverse A) := by exact comp_assoc _ _ _
+    _ =₁ f ◦ id₁ A := by exact f ◁ product_unitL_pr₂_inverse A
+    _ =₁ _ := by exact comp_unitR f
+
+/-- Decode a precomposed point using the naturality of the terminal insertion. -/
+def decodePre (shape : MAP C A) (point : MAP One (Fun A B)) :
+    decode (funPre shape ◦ point) =₁ (decode point ◦ shape) := by
+  calc
+    _ =₁ (funUncurry point ◦ productMap (id₁ One) shape) ◦ product_unitL_inverse C := by
+      exact funPre_uncurry shape point ▷ _
+    _ =₁ funUncurry point ◦ (productMap (id₁ One) shape ◦ product_unitL_inverse C) := by
+      exact comp_assoc _ _ _
+    _ =₁ funUncurry point ◦ (product_unitL_inverse A ◦ shape) := by
+      exact funUncurry point ◁ product_unitL_inverse_natural shape
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+/-- Restriction of a decoded functor retains the specified point comparison. -/
+def restrictionImage (shape : MAP C A) (point : MAP One (Fun A B)) (expected : MAP C B)
+    (frame : (funPre shape ◦ point) =₁ funName expected) :
+    (decode point ◦ shape) =₁ expected :=
+  decodeName expected ∙ (decodeIdentification frame ∙ (decodePre shape point) ⁻¹)
+
+/-- Precomposition sends names to names: `shape^* ◦ name f = name (f ◦ shape)`. -/
+def preName (shape : MAP C A) (f : MAP A B) :
+    (funPre shape ◦ funName f) =₁ funName (f ◦ shape) := by
+  apply reflect funEval (funUniversal C B)
+  calc
+    _ =₁ funUncurry (funName f) ◦ productMap (id₁ One) shape := by exact funPre_uncurry _ _
+    _ =₁ (f ◦ pr₂) ◦ productMap (id₁ One) shape := by exact funName_β f ▷ _
+    _ =₁ f ◦ (pr₂ ◦ productMap (id₁ One) shape) := by exact comp_assoc _ _ _
+    _ =₁ f ◦ (shape ◦ pr₂) := by exact f ◁ pair_β₂ _ _
+    _ =₁ (f ◦ shape) ◦ pr₂ := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact (funName_β _) ⁻¹
+
+/-- The core-to-mapping comparison sends the named functor to its mapping-anima name.
+This follows from evaluation, without any recognition or core-embedding assumption. -/
+def coreUncurryingName (f : MAP A B) :
+    (coreFunUncurrying ◦ SCT.MappingAnima.Points.name (funName f)) =₁ SCT.MappingAnima.Points.name f := by
+  calc
+    _ =₁ SCT.MappingAnima.Functoriality.mapPre (product_unitL_inverse A) ◦
+        (evaluation_forward funEval One ◦ SCT.MappingAnima.Points.name (funName f)) := by exact comp_assoc _ _ _
+    _ =₁ SCT.MappingAnima.Functoriality.mapPre (product_unitL_inverse A) ◦
+        SCT.MappingAnima.Points.name (funUncurry (funName f)) := by
+      exact SCT.MappingAnima.Functoriality.mapPre _ ◁
+        (SCT.MappingAnima.Points.name_eq (evaluation_specialize funEval One (funName f)) ∙
+          (SCT.MappingAnima.Points.name_decode _) ⁻¹)
+    _ =₁ SCT.MappingAnima.Points.name (decode (funName f)) := by
+      exact SCT.MappingAnima.Functoriality.mapPre_name _ _
+    _ =₁ _ := by exact SCT.MappingAnima.Points.name_eq (decodeName f)
+end SCT.FunctorCategory.Points

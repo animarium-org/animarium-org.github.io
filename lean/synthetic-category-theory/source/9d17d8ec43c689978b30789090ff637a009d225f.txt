@@ -1,0 +1,99 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.Presentations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS03_InsertingPoints.SectionEvaluationFrames.SectionFrames
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS06_RepresentedDiagrams.RepresentedDiagrams.RestrictedRepresentations
+
+/-! Identity families respect parameter and vertex changes with their original endpoint frames.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.IdentityTransport
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Terminal.Constructions
+open SCT.Morphism.Family.Operations SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.Square
+open SCT.Product.UniversalProperty.Calculus SCT.PointEvaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P Q C : CAT Γ}
+
+def frame (f : MAP P C) (a : MAP One «[1]») :=
+  comp_unitR f ∙ ((f ◁ pair_β₁ (id₁ P) (const a)) ∙
+    (comp_assoc (insert a) pr₁ f ∙ AtPoint.curry_image (a := a) (f ◦ pr₁)))
+
+def normalize (f : MAP P C) (a : MAP One «[1]») :
+    (InsertionSections.evaluate a f ∙ AtPoint.curry_image (a := a) (f ◦ pr₁)) =₂ frame f a :=
+  comp₂_cong (id₂ (comp_unitR f)) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+
+def changeArrow {f g : MAP P C} (change : f =₁ g) :=
+  curry_eq funEval (funUniversal «[1]» C) (change ▷ pr₁)
+
+def changeFrame {f g : MAP P C} (change : f =₁ g) (a : MAP One «[1]») :
+    (frame g a ∙ (evAt a ◁ changeArrow change)) =₂ (change ∙ frame f a) :=
+  replace_sides₂ (normalize f a) (normalize g a)
+    (paste_square₂ (unconst_sides₂ (AtPoint.curry_square (a := a) (change ▷ pr₁)))
+      (SectionFrames.natural pr₁ (insert a) (pair_β₁ (id₁ P) (const a)) change))
+
+def change {f g : MAP P C} (given : f =₁ g) :
+    MorphismFamilyIdentification One (retarget_family (identity_family f) given given) (identity_family g) :=
+  family_comparison _ _ (changeArrow given) (changeFrame given zero) (changeFrame given one)
+
+variable (f : MAP P C) (r : MAP Q P)
+local notation "oldDiagram" => f ◦ pr₁
+local notation "newDiagram" => (f ◦ r) ◦ pr₁
+local notation "oldArrow" => MorphismFamily.arrow (identity_family f)
+local notation "newArrow" => MorphismFamily.arrow (identity_family (f ◦ r))
+local notation "beta" => funCurry_β oldDiagram
+local notation "betaNew" => funCurry_β newDiagram
+local notation "diagramChange" => InsertionSections.comparison (I := «[1]») r f
+local notation "representation" => Representations.restrict oldArrow oldDiagram beta r
+local notation "theta" => diagramChange ∙ representation
+
+def restrictionArrow : (oldArrow ◦ r) =₁ newArrow :=
+  Reflection.ReflectedEndpoint.comparison (β := betaNew) (θ := theta)
+
+variable (a : MAP One «[1]»)
+local notation "insertion" => insert (P := Q) a
+local notation "output" => InsertionSections.evaluate a (f ◦ r)
+local notation "oldOutput" => InsertionSections.evaluate a f
+local notation "associator" => comp_assoc r oldArrow (evAt a)
+local notation "diagramAtPoint" => diagramChange ▷ insertion
+local notation "point" => AtPoint.represented_point (a := a) (oldArrow ◦ r) _ representation
+local notation "oldPoint" => AtPoint.curry_image (a := a) oldDiagram
+local notation "newPoint" => AtPoint.curry_image (a := a) newDiagram
+
+private def throughRepresentation : (frame (f ◦ r) a ∙ (evAt a ◁ restrictionArrow f r)) =₂
+    (output ∙ (diagramAtPoint ∙ point)) := by
+  calc
+    _ =₂ (output ∙ newPoint) ∙ (evAt a ◁ restrictionArrow f r) := comp₂_cong ((normalize (f ◦ r) a) ⁻¹) (id₂ _)
+    _ =₂ output ∙ (newPoint ∙ (evAt a ◁ restrictionArrow f r)) := comp₂_assoc _ _ _
+    _ =₂ output ∙ AtPoint.represented_point (a := a) (oldArrow ◦ r) newDiagram theta :=
+      comp₂_cong (id₂ _) (Reflection.ReflectedEndpoint.endpoint (β := betaNew) (θ := theta) a)
+    _ =₂ output ∙ ((diagramAtPoint ∙ (representation ▷ insertion)) ∙ AtPoint.uncurry_image (a := a) (oldArrow ◦ r)) :=
+      comp₂_cong (id₂ _) (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _))
+    _ =₂ _ := comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+
+private def restricted : ((output ∙ (diagramAtPoint ∙ point)) ∙ associator) =₂ (frame f a ▷ r) := by
+  have normalized : ((output ∙ (diagramAtPoint ∙ point)) ∙ associator) =₂ ((oldOutput ∙ oldPoint) ▷ r) := by
+    calc
+      _ =₂ output ∙ ((diagramAtPoint ∙ point) ∙ associator) := comp₂_assoc _ _ _
+      _ =₂ output ∙ (diagramAtPoint ∙ (point ∙ associator)) := comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+      _ =₂ output ∙ (diagramAtPoint ∙ (InsertionSections.route a r f ∙ (oldPoint ▷ r))) :=
+        comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (Representations.restrictPoint a oldArrow oldDiagram beta r))
+      _ =₂ output ∙ ((diagramAtPoint ∙ InsertionSections.route a r f) ∙ (oldPoint ▷ r)) :=
+        comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ (output ∙ (diagramAtPoint ∙ InsertionSections.route a r f)) ∙ (oldPoint ▷ r) := (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (oldOutput ▷ r) ∙ (oldPoint ▷ r) := comp₂_cong (InsertionSections.compatibility a r f) (id₂ _)
+      _ =₂ ((oldOutput ∙ oldPoint) ▷ r) := (preWhisker_comp₂ _ _ _) ⁻¹
+  
+  exact (preWhisker r ◁ normalize f a) ∙ normalized
+
+def restrictionFrame : (frame (f ◦ r) a ∙ (evAt a ◁ restrictionArrow f r)) =₂
+    restrict_triangle (evAt a) oldArrow (frame f a) r := by
+  calc
+    _ =₂ ((frame (f ◦ r) a ∙ (evAt a ◁ restrictionArrow f r)) ∙ associator) ∙ associator ⁻¹ := (comp_inv_right _ _) ⁻¹
+    _ =₂ ((output ∙ (diagramAtPoint ∙ point)) ∙ associator) ∙ associator ⁻¹ :=
+      comp₂_cong (comp₂_cong (throughRepresentation f r a) (id₂ _)) (id₂ _)
+    _ =₂ _ := comp₂_cong (restricted f r a) (id₂ _)
+
+def restriction : MorphismFamilyIdentification One (restrict_family (identity_family f) r) (identity_family (f ◦ r)) :=
+  family_comparison _ _ (restrictionArrow f r) (restrictionFrame f r zero) (restrictionFrame f r one)
+end SCT.Morphism.Family.IdentityTransport

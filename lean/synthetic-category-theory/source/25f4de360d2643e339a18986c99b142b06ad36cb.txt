@@ -1,0 +1,139 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS07_PushoutsByFunctorCategories.FunctorMappingDetection
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS02_PostcompositionAndPrecomposition.PrecompositionImages.PrecompositionImages
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareGluing
+
+/-! The ordinary walking-square pushout, derived from the square axiom.
+The native functor-mapping cone is compared with the prescribed square cone
+through evaluation, retaining the whole diagonal matching. This is the shape
+prerequisite for pushing out the interval evaluation adjunction.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.WalkingSquarePushout
+open SCT SCT.Operations SCT.Cocone SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pushout SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Functoriality SCT.FunctorCategory.Evaluation
+open SCT.Morphism SCT.Morphism.Walking SCT.Triangle SCT.Triangle.Walking SCT.Square.Gluing
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductRestriction
+open SCT.Product.UniversalProperty SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Coherence.Boundaries
+open SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context}
+
+/-- The prescribed diagonal cocone, with its original two triangle frames. -/
+def diagonal : Cocone (d₁ (Γ := Γ)) d₁ («[1]» ×ₛ «[1]») :=
+  ⟨upper, lower, diagonalMatching⟩
+
+private def productInverse {P A B : CAT Γ} {f g : MAP A B} (alpha : f =₁ g) :
+    productMap_cong (id₂ (id₁ P)) (alpha ⁻¹) =₂
+      (productMap_cong (id₂ (id₁ P)) alpha) ⁻¹ :=
+  cancel_right (productMap_cong (id₂ (id₁ P)) alpha)
+    ((Single.comp₂_inverseL _) ⁻¹ ∙
+      (productMap_cong_id_One (id₁ P) f ∙
+        (productMap_cong₂ (id₂ _) (Single.comp₂_inverseL alpha) ∙
+          (restriction_action_composition (P := P) (alpha ⁻¹) alpha) ⁻¹)))
+
+section Product
+variable (P : CAT Γ)
+local notation "U" => productMap_cong (id₂ (id₁ P)) upperDiagonal
+local notation "L" => productMap_cong (id₂ (id₁ P)) lowerDiagonal
+local notation "cU" => restriction_compositor (P := P) d₁ upper
+local notation "cL" => restriction_compositor (P := P) d₁ lower
+
+/-- The product cocone keeps the same two framed routes to the diagonal. -/
+def productMatching : (SCT.Cocone.Product.value P diagonal).match =₂
+    ((L ∙ cL) ⁻¹ ∙ (U ∙ cU)) := by
+  calc
+    _ =₂ cL ⁻¹ ∙ ((productMap_cong (id₂ (id₁ P)) (lowerDiagonal ⁻¹) ∙ U) ∙ cU) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong
+        (restriction_action_composition (lowerDiagonal ⁻¹) upperDiagonal) (id₂ _))
+    _ =₂ cL ⁻¹ ∙ ((L ⁻¹ ∙ U) ∙ cU) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (comp₂_cong (productInverse lowerDiagonal) (id₂ _)) (id₂ _))
+    _ =₂ cL ⁻¹ ∙ (L ⁻¹ ∙ (U ∙ cU)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (cL ⁻¹ ∙ L ⁻¹) ∙ (U ∙ cU) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong ((inverse_composite _ _) ⁻¹) (id₂ _)
+end Product
+
+section Evaluation
+variable (D : CAT Γ)
+local notation "S" => «[1]» (Γ := Γ) ×ₛ «[1]»
+local notation "parameters" => Fun S D
+local notation "e" => funEval (C := S) (D := D)
+local notation "R" => product_restriction (P := parameters) (d₁ (Γ := Γ))
+
+/-- A face route after product substitution and evaluation. -/
+def faceFrame (j : MAP («[2]» (Γ := Γ)) S)
+    (shape : (j ◦ d₁) =₁ pair (id₁ «[1]») (id₁ «[1]»)) :=
+  (e ◁ (productMap_cong (id₂ (id₁ parameters)) shape ∙ restriction_compositor d₁ j)) ∙
+    comp_assoc R (product_restriction (P := parameters) j) e
+
+/-- Both face frames arise from the existing precomposition comparison,
+with their actual evaluation beta cells and restriction frames. -/
+def faceSquare (j : MAP («[2]» (Γ := Γ)) S)
+    (shape : (j ◦ d₁) =₁ pair (id₁ «[1]») (id₁ «[1]»)) :
+    SquareCell₂
+      (evaluate_eq funEval (SCT.PointEvaluation.RestrictionShape.comparison (C := D) d₁ j shape))
+      (faceFrame D j shape)
+      ((funPre_β (D := D) j ▷ R) ∙ funPre_uncurry d₁ (funPre j))
+      (funPre_β (D := D) (pair (id₁ «[1]») (id₁ «[1]»))) :=
+  (comp₂_assoc _ _ _) ⁻¹ ∙ PrecompositionImages.compositionChange (D := D) d₁ j shape
+
+local notation "KU" => productMap_cong (id₂ (id₁ parameters)) upperDiagonal ∙
+  restriction_compositor (P := parameters) d₁ upper
+local notation "KL" => productMap_cong (id₂ (id₁ parameters)) lowerDiagonal ∙
+  restriction_compositor (P := parameters) d₁ lower
+local notation "aU" => comp_assoc R (product_restriction (P := parameters) upper) e
+local notation "aL" => comp_assoc R (product_restriction (P := parameters) lower) e
+
+/-- The evaluated cocone seam is the inverse composite of those same faces. -/
+def evaluatedMatching : (FunctorMapping.evaluated diagonal D).match =₂
+    ((faceFrame D lower lowerDiagonal) ⁻¹ ∙ faceFrame D upper upperDiagonal) := by
+  calc
+    _ =₂ aL ⁻¹ ∙ ((e ◁ (KL ⁻¹ ∙ KU)) ∙ aU) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker e ◁ productMatching parameters) (id₂ _))
+    _ =₂ aL ⁻¹ ∙ (((e ◁ KL ⁻¹) ∙ (e ◁ KU)) ∙ aU) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker_comp₂ e _ _) (id₂ _))
+    _ =₂ aL ⁻¹ ∙ (((e ◁ KL) ⁻¹ ∙ (e ◁ KU)) ∙ aU) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (comp₂_cong (postWhisker_inverse e KL) (id₂ _)) (id₂ _))
+    _ =₂ aL ⁻¹ ∙ ((e ◁ KL) ⁻¹ ∙ ((e ◁ KU) ∙ aU)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (aL ⁻¹ ∙ (e ◁ KL) ⁻¹) ∙ ((e ◁ KU) ∙ aU) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong ((inverse_composite _ _) ⁻¹) (id₂ _)
+
+/-- The full uncurried comparison: its diagonal equation follows by joining
+the two face squares, then changing to the actual uncurried endpoint frames. -/
+def decodedImage : CoconeIdentification₁ (CurriedCocones.uncurry (squareCone D))
+    (FunctorMapping.evaluated diagonal D) where
+  left := funPre_β upper
+  right := funPre_β lower
+  compatible := by
+    let above := SCT.PointEvaluation.RestrictionShape.comparison (C := D) d₁ upper upperDiagonal
+    let below := SCT.PointEvaluation.RestrictionShape.comparison (C := D) d₁ lower lowerDiagonal
+    have matching : evaluate_eq funEval (below ⁻¹ ∙ above) =₂
+        ((evaluate_eq funEval below) ⁻¹ ∙ evaluate_eq funEval above) :=
+      comp₂_cong (evaluate_eq_inverse funEval below) (id₂ _) ∙ evaluate_eq_composition funEval _ _
+    have common := inv_comp_square₂ (faceSquare D upper upperDiagonal) (faceSquare D lower lowerDiagonal)
+    have original := replace_edges₂ (matching ⁻¹) ((evaluatedMatching D) ⁻¹) common
+    have transported := changeEndpoints_extend_square
+      (funPre_uncurry (D := D) d₁ (funPre upper)) (funPre_uncurry (D := D) d₁ (funPre lower))
+      _ original
+    exact transpose_square₂ (replace_sides₂ (comp_inv_right _ _) (comp_inv_right _ _) transported)
+
+/-- Reflect the complete evaluated comparison, including its matching. -/
+def functorImage : FunctorMapping.cone diagonal D ≅ᶜ squareCone D :=
+  CurriedCocones.reflect
+    (compare_compose (compare_inverse (decodedImage D)) (FunctorMapping.comparison diagonal D))
+end Evaluation
+
+/-- The manuscript square-axiom schema in the fixed ambient context implies
+the ordinary universal property of the specified diagonal cocone. -/
+def universal (squares : (D : CAT Γ) → SquareCondition D) : IsPushout (diagonal (Γ := Γ)) :=
+  FunctorMapping.Detection.isPushout diagonal fun D =>
+    isPullback_cone_identification (cone_inverse (functorImage D)) (squares D)
+
+end SCT.Fibration.WalkingSquarePushout

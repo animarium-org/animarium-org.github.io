@@ -1,0 +1,73 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS02_DependentSums.SumRestriction
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS02_Preservation.ConeTransport
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeTransport.ConeTransport
+
+/-! Extend a contextual cone by extending its two legs and reflecting its
+matching. Restriction along the actual pair recovers the complete cone.
+No preservation of pullbacks, additional operation laws, or recovery contract
+is assumed in this construction.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Sums.ConeExtension
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.EndpointTransport SCT.Ident.Square SCT.Ident.Whiskering
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (S : Data W) (U : Universal W P S)
+  {C D E : CAT Γ} {B : CAT (extend Γ A)} {f : MAP C E} {g : MAP D E}
+
+/-- Read an absolute cone using its literal weakening and the specified pair. -/
+def read (s : Cone f g (S.total B)) : Cone (W.map f) (W.map g) B :=
+  cone_restrict (S.pair B) (Internal.ConeTransport.cone W s)
+
+/-- The two restriction frames are exactly the chosen sum postcomposition
+comparisons. This computation uses only ordinary endpoint transport. -/
+def matching (s : Cone f g (S.total B)) :
+    (read S s).match =₂ changeEndpoints (S.flattenPost f s.left)
+      (S.flattenPost g s.right) (Restriction.action S s.match) := by
+  let l := comp_assoc (S.pair B) (W.map s.left) (W.map f)
+  let r := comp_assoc (S.pair B) (W.map s.right) (W.map g)
+  calc
+    _ =₂ changeEndpoints l r
+        (changeEndpoints (W.comp f s.left ▷ S.pair B)
+          (W.comp g s.right ▷ S.pair B) (W.point s.match ▷ S.pair B)) := by
+      exact changeEndpoints_cong l r
+        (SCT.Ident.EndpointTransport.restrictEndpoints (S.pair B)
+          (W.comp f s.left) (W.comp g s.right) (W.point s.match))
+    _ =₂ _ := by
+      exact changeEndpoints_iterated _ _ _ _ _
+
+variable (t : Cone (W.map f) (W.map g) B)
+local notation "l" => S.extend t.left
+local notation "r" => S.extend t.right
+local notation "normalized" => cone_change_legs t (S.flatten l) (S.flatten r)
+  (S.beta t.left) (S.beta t.right)
+local notation "lf" => S.flattenPost f l
+local notation "rf" => S.flattenPost g r
+
+/-- Both legs are the specified extensions; their matching is lifted with its
+actual restriction image after restoring the postcomposition frames. -/
+def cone : Cone f g (S.total B) where
+  left := l
+  right := r
+  «match» := Reflection.point P S U (rf ⁻¹ ∙ ((normalized).match ∙ lf))
+
+/-- Full beta, with the inverse extension-beta comparisons on both legs. -/
+def image : read S (cone P S U t) ≅ᶜ t := by
+  have matchImage : (read S (cone P S U t)).match =₂ (normalized).match := by
+    calc
+      _ =₂ changeEndpoints lf rf (Restriction.action S (cone P S U t).match) := by
+        exact matching S (cone P S U t)
+      _ =₂ (normalized).match := by
+        exact restore_boundaries lf rf (normalized).match _ (Restriction.pointImage P S U _)
+  exact cone_compose (cone_inverse (cone_change_legs_β t _ _ _ _))
+    (cone_retarget_match_identification (read S (cone P S U t)) (normalized).match matchImage)
+
+end SCT.Contexts.Sums.ConeExtension
+end

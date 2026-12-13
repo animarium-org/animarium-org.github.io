@@ -1,0 +1,129 @@
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS01_VerticalArrows.RelativeArrows
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS05_RelativeFunctorCategories.ConstantSourceSubstitution
+
+/-! Endpoint evaluation of a classified vertical-arrow family. The product
+coordinate calculation is relative throughout; both endpoint laws are obtained
+from the same evaluation comparison.
+
+Manuscript: Section 3.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeArrows
+open SCT SCT.Operations SCT.Morphism.Walking SCT.Over.Identifications.OverBase
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} {E F : CategoryOverBase S}
+
+def cylinderProjection (E : CategoryOverBase S) : FunctorOverBase (cylinder E) E := ⟨pr₁, id₂ _⟩
+
+def cylinderComparison {V : CategoryOverBase S} {a b : FunctorOverBase V (cylinder E)}
+    (projected : IdentificationOver (A := One)
+      (comp_over (cylinderProjection E) a) (comp_over (cylinderProjection E) b))
+    (interval : (pr₂ ◦ a.functor) =₁ (pr₂ ◦ b.functor)) : IdentificationOver (A := One) a b :=
+  IdentificationOver.ofPost (cylinderProjection E) (pair₂ projected.identification interval)
+    (projected.replace ((pair₂_β₁ projected.identification interval) ⁻¹)).over
+
+def sourceMapProjection (a : FunctorOverBase E F) : IdentificationOver (A := One)
+    (comp_over (cylinderProjection F) (RelativeFunctorPullback.Constant.sourceMap (I := «[1]») a))
+    (comp_over a (cylinderProjection E)) := by
+  let R := (RelativeFunctorPullback.Constant.sourceMap (I := «[1]») a).functor
+  let coordinate := pair_β₁ (a.functor ◦ pr₁) (id₁ «[1]» ◦ pr₂)
+  let target := (a.cell ▷ (pr₁ : MAP (E.category ×ₛ «[1]») E.category)) ∙ (comp_assoc pr₁ a.functor F.map) ⁻¹
+  have targetCell : (comp_over a (cylinderProjection E)).cell =₂ target := Single.comp₂_unitL _
+  have sourceCell :
+      (comp_over (cylinderProjection F) (RelativeFunctorPullback.Constant.sourceMap (I := «[1]») a)).cell =₂
+        target ∙ (F.map ◁ coordinate) := by
+    calc
+      _ =₂ ((a.cell ▷ pr₁) ∙ ((comp_assoc pr₁ a.functor F.map) ⁻¹ ∙
+          ((F.map ◁ coordinate) ∙ comp_assoc R pr₁ F.map))) ∙ (comp_assoc R pr₁ F.map) ⁻¹ := by
+        exact comp₂_cong (id₂ _) (Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _))
+      _ =₂ (target ∙ ((F.map ◁ coordinate) ∙ comp_assoc R pr₁ F.map)) ∙ (comp_assoc R pr₁ F.map) ⁻¹ := by
+        exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+      _ =₂ ((target ∙ (F.map ◁ coordinate)) ∙ comp_assoc R pr₁ F.map) ∙ (comp_assoc R pr₁ F.map) ⁻¹ := by
+        exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  exact ⟨coordinate, compatible_to_over (sourceCell ⁻¹ ∙ comp₂_cong targetCell (id₂ _))⟩
+
+def insertProjection (E : CategoryOverBase S) (point : MAP (One : CAT Γ) «[1]») :
+    IdentificationOver (A := One) (comp_over (cylinderProjection E) (insert E point)) (id_over E) := by
+  let coordinate := pair_β₁ (id₁ E.category) (const point)
+  let association := comp_assoc (insert E point).functor pr₁ E.map
+  have cell : (comp_over (cylinderProjection E) (insert E point)).cell =₂
+      comp_unitR E.map ∙ (E.map ◁ coordinate) := by
+    calc
+      _ =₂ ((comp_unitR E.map ∙ (E.map ◁ coordinate)) ∙ association) ∙ association ⁻¹ := by
+        exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹)
+          (Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _))
+      _ =₂ _ := by exact comp_inv_right _ _
+  exact ⟨coordinate, compatible_to_over (cell ⁻¹)⟩
+
+/-- Endpoint insertion commutes with a relative parameter map. -/
+def insertNaturality (a : FunctorOverBase E F) (point : MAP (One : CAT Γ) «[1]») :
+    IdentificationOver (A := One)
+      (comp_over (RelativeFunctorPullback.Constant.sourceMap (I := «[1]») a) (insert E point))
+      (comp_over (insert F point) a) := by
+  apply cylinderComparison
+  · calc
+      IdentificationOver (A := One) _
+          (comp_over (comp_over (cylinderProjection F) (RelativeFunctorPullback.Constant.sourceMap a)) (insert E point)) := by
+        exact (IdentificationOver.associator _ _ _).symm
+      IdentificationOver (A := One) _ (comp_over (comp_over a (cylinderProjection E)) (insert E point)) := by
+        exact (sourceMapProjection a).precompose _
+      IdentificationOver (A := One) _ (comp_over a (comp_over (cylinderProjection E) (insert E point))) := by
+        exact IdentificationOver.associator _ _ _
+      IdentificationOver (A := One) _ (comp_over a (id_over E)) := by exact (insertProjection E point).postcompose a
+      IdentificationOver (A := One) _ a := by exact IdentificationOver.rightUnit a
+      IdentificationOver (A := One) _ (comp_over (id_over F) a) := by exact (IdentificationOver.leftUnit a).symm
+      IdentificationOver (A := One) _ (comp_over (comp_over (cylinderProjection F) (insert F point)) a) := by
+        exact (insertProjection F point).symm.precompose a
+      IdentificationOver (A := One) _ _ := by exact IdentificationOver.associator _ _ _
+  · calc
+      _ =₁ (id₁ «[1]» ◦ pr₂) ◦ (insert E point).functor := by exact project_pair₂ _ _ _
+      _ =₁ pr₂ ◦ (insert E point).functor := by exact comp_unitL _ ▷ _
+      _ =₁ const point := by exact pair_β₂ _ _
+      _ =₁ const point ◦ a.functor := by exact (const_pre point a.functor) ⁻¹
+      _ =₁ _ := by exact (project_pair₂ _ _ _) ⁻¹
+
+variable (C : CategoryOverBase S)
+
+def evaluateComparison {a b : FunctorOverBase E (object C)}
+    (change : IdentificationOver (A := One) a b) : IdentificationOver (A := One)
+      (RelativeFunctorPullback.Constant.evaluate C (presentation C) a)
+      (RelativeFunctorPullback.Constant.evaluate C (presentation C) b) :=
+  SourceTransport.compare _ (RelativeFunctorPullback.uncurryComparison _ C (presentation C) change)
+
+/-- Evaluating a parameterized arrow is composition with the universal family. -/
+def evaluationOn (a : FunctorOverBase E (object C)) : IdentificationOver (A := One)
+    (RelativeFunctorPullback.Constant.evaluate C (presentation C) a)
+    (comp_over (evaluation C) (RelativeFunctorPullback.Constant.sourceMap (I := «[1]») a)) := by
+  calc
+    IdentificationOver (A := One) _
+        (RelativeFunctorPullback.Constant.evaluate C (presentation C) (comp_over (id_over (object C)) a)) := by
+      exact evaluateComparison C (IdentificationOver.leftUnit a).symm
+    IdentificationOver (A := One) _ _ := by
+      exact RelativeFunctorPullback.Constant.evaluatePrecompose a C (presentation C) (id_over (object C))
+
+def endpointOn (a : FunctorOverBase E (object C)) (point : MAP (One : CAT Γ) «[1]») :
+    IdentificationOver (A := One) (comp_over (endpoint C point) a)
+      (comp_over (RelativeFunctorPullback.Constant.evaluate C (presentation C) a) (insert E point)) := by
+  calc
+    IdentificationOver (A := One) _ (comp_over (evaluation C) (comp_over (insert (object C) point) a)) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _
+        (comp_over (evaluation C) (comp_over (RelativeFunctorPullback.Constant.sourceMap a) (insert E point))) := by
+      exact (insertNaturality a point).symm.postcompose _
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (evaluation C) (RelativeFunctorPullback.Constant.sourceMap a)) (insert E point)) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ _ := by exact (evaluationOn C a).symm.precompose _
+
+/-- Both endpoint computations come from the chosen relative evaluation beta. -/
+def classifyEndpoint (family : FunctorOverBase (cylinder E) C) (point : MAP (One : CAT Γ) «[1]») :
+    IdentificationOver (A := One) (comp_over (endpoint C point) (classify C family))
+      (comp_over family (insert E point)) :=
+  comp_identification_over ((evaluationImage C family).precompose (insert E point))
+    (endpointOn C (classify C family) point)
+
+end SCT.Over.RelativeArrows

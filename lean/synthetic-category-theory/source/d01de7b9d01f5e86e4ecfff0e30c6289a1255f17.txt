@@ -1,0 +1,145 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedCones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeRetractions
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.OverBaseSquareOperations.SquareParameters
+
+/-! # Maps of cospans as cone operations; retractions
+
+A map of cospans acts on cones compatibly with identifications and
+restriction, so it is a cone operation. If a second map of cospans goes back,
+and both composite squares are identified with identity squares sharing the
+identification on the common base, the round trip is identified with the
+identity. The induced map of pullbacks then has a retraction, and a cone that
+is a retract of a pullback in this way is a pullback.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Projected
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.FunctorCoherence SCT.Ident.Triangle SCT.Ident.Inverses
+open SCT.Ident.EndpointTransport SCT.Over.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B A' B' T : CAT Γ} {f : MAP A B} {f' : MAP A' B'}
+
+/-- A map of cospans, given by squares, as a cone operation. -/
+def operation {Z Z' : CAT Γ} (F : MAP A Z) (G : MAP B Z) (H : MAP A' Z') (K : MAP B' Z')
+    (p : MAP A A') (q : MAP B B') (π : MAP Z Z')
+    (β : (H ◦ p) =₁ (π ◦ F)) (γ : (K ◦ q) =₁ (π ◦ G)) : ConeOperation F G H K where
+  act := read F G H K p q π (β ⁻¹) (γ ⁻¹)
+  compare := Projected.compare F G H K p q π (β ⁻¹) (γ ⁻¹)
+  restrict := fun c u => cone_inverse (Projected.restrict F G H K p q π (β ⁻¹) (γ ⁻¹) u c)
+
+namespace Retractions
+/-- The endpoint correction of a square, at a leg `u`. -/
+def frame (P : Square f f') (u : MAP T A) :=
+  Projected.leftNormal f f' P.source_map P.target_map (P.cell ⁻¹) u
+
+/-- The endpoint correction is the inverse of the square at `u`. -/
+def frameInverse (P : Square f f') (u : MAP T A) : frame P u =₂ (Parameters.cell P u) ⁻¹ := by
+  let a := comp_assoc u f P.target_map
+  let b := comp_assoc u P.source_map f'
+  let c := P.cell ▷ u
+  calc
+    _ =₂ b ∙ (c ⁻¹ ∙ a ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker_inverse P.cell u) (id₂ _))
+    _ =₂ (b ∙ c ⁻¹) ∙ a ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((c ∙ b ⁻¹) ⁻¹) ∙ a ⁻¹ := by
+      exact comp₂_cong ((comp₂_cong (inverse_inverse b) (id₂ _) ∙ inverse_composite c (b ⁻¹)) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact (inverse_composite a (c ∙ b ⁻¹)) ⁻¹
+
+/-- Endpoint corrections compose along a retraction of squares. -/
+def frameRetraction (Q : Square f' f) (P : Square f f')
+    (law : SquareEquality (comp_square Q P) (id_square f)) (u : MAP T A) :
+    ((f ◁ Parameters.retraction Q.source_map P.source_map law.source_identification u) ∙
+      (frame Q (P.source_map ◦ u) ∙ (Q.target_map ◁ frame P u))) =₂
+    Parameters.retraction Q.target_map P.target_map law.target_identification (f ◦ u) := by
+  let first := Parameters.cell P u
+  let second := Parameters.cell Q (P.source_map ◦ u)
+  let route := (Q.target_map ◁ first) ∙ second
+  let source := f ◁ Parameters.retraction Q.source_map P.source_map law.source_identification u
+  let target := Parameters.retraction Q.target_map P.target_map law.target_identification (f ◦ u)
+  have inverseRoute : (frame Q (P.source_map ◦ u) ∙ (Q.target_map ◁ frame P u)) =₂ route ⁻¹ := by
+    calc
+      _ =₂ second ⁻¹ ∙ (Q.target_map ◁ first ⁻¹) := by
+        exact comp₂_cong (frameInverse Q _) (postWhisker Q.target_map ◁ frameInverse P u)
+      _ =₂ second ⁻¹ ∙ (Q.target_map ◁ first) ⁻¹ := by
+        exact comp₂_cong (id₂ _) (postWhisker_inverse _ _)
+      _ =₂ _ := by exact (inverse_composite _ _) ⁻¹
+  calc
+    _ =₂ source ∙ route ⁻¹ := by exact comp₂_cong (id₂ _) inverseRoute
+    _ =₂ (target ∙ route) ∙ route ⁻¹ := by
+      exact comp₂_cong ((Parameters.retractCell Q P law u) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+section Paired
+variable {C C' : CAT Γ} (F : MAP A C) (G : MAP B C) (H : MAP A' C') (K : MAP B' C')
+  (p : MAP A A') (q : MAP B B') (π : MAP C C')
+  (r : MAP A' A) (s : MAP B' B) (ρ : MAP C' C)
+  (β : (H ◦ p) =₁ (π ◦ F)) (γ : (K ◦ q) =₁ (π ◦ G))
+  (β' : (F ◦ r) =₁ (ρ ◦ H)) (γ' : (G ◦ s) =₁ (ρ ◦ K))
+local notation "PL" => Square.square p π β
+local notation "PR" => Square.square q π γ
+local notation "QL" => Square.square r ρ β'
+local notation "QR" => Square.square s ρ γ'
+variable (leftLaw : SquareEquality (comp_square (Square.square r ρ β') (Square.square p π β)) (id_square F))
+  (rightLaw : SquareEquality (comp_square (Square.square s ρ γ') (Square.square q π γ)) (id_square G))
+  (sharedTarget : rightLaw.target_identification =₂ leftLaw.target_identification)
+local notation "forward" => Projected.read F G H K p q π (β ⁻¹) (γ ⁻¹)
+local notation "backward" => Projected.read H K F G r s ρ (β' ⁻¹) (γ' ⁻¹)
+
+/-- Reading forward and back returns an identified cone. -/
+def roundtrip (c : Cone F G T) : backward (forward c) ≅ᶜ c := by
+  let l := Parameters.retraction r p leftLaw.source_identification c.left
+  let k := Parameters.retraction s q rightLaw.source_identification c.right
+  let L := frame QL (p ◦ c.left) ∙ (ρ ◁ frame PL c.left)
+  let R := frame QR (q ◦ c.right) ∙ (ρ ◁ frame PR c.right)
+  let baseLeft := Parameters.retraction ρ π leftLaw.target_identification (F ◦ c.left)
+  let baseRight := Parameters.retraction ρ π leftLaw.target_identification (G ◦ c.right)
+  have first : SquareCell₂ (π ◁ c.match) (forward c).match (frame PL c.left) (frame PR c.right) :=
+    changeEndpoints_to_square _ _ _ _ (id₂ _)
+  have second : SquareCell₂ (ρ ◁ (forward c).match) (backward (forward c)).match
+      (frame QL (p ◦ c.left)) (frame QR (q ◦ c.right)) :=
+    changeEndpoints_to_square _ _ _ _ (id₂ _)
+  have pasted : SquareCell₂ (ρ ◁ (π ◁ c.match)) (backward (forward c)).match L R :=
+    paste_square₂ (post_square₂ ρ first) second
+  have leftFrame : ((F ◁ l) ∙ L) =₂ baseLeft := frameRetraction QL PL leftLaw c.left
+  have rightFrame : ((G ◁ k) ∙ R) =₂ baseRight := by
+    calc
+      _ =₂ Parameters.retraction ρ π rightLaw.target_identification (G ◦ c.right) := by
+        exact frameRetraction QR PR rightLaw c.right
+      _ =₂ _ := by
+        exact comp₂_cong (comp₂_cong (id₂ _) (preWhisker (G ◦ c.right) ◁ sharedTarget)) (id₂ _)
+  have calculation : (((G ◁ k) ∙ (backward (forward c)).match) ∙ L) =₂
+      ((c.match ∙ (F ◁ l)) ∙ L) := by
+    calc
+      _ =₂ (G ◁ k) ∙ ((backward (forward c)).match ∙ L) := by exact comp₂_assoc _ _ _
+      _ =₂ (G ◁ k) ∙ (R ∙ (ρ ◁ (π ◁ c.match))) := by exact comp₂_cong (id₂ _) (pasted ⁻¹)
+      _ =₂ ((G ◁ k) ∙ R) ∙ (ρ ◁ (π ◁ c.match)) := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ baseRight ∙ (ρ ◁ (π ◁ c.match)) := by exact comp₂_cong rightFrame (id₂ _)
+      _ =₂ c.match ∙ baseLeft := by exact Parameters.retractionNatural ρ π leftLaw.target_identification c.match
+      _ =₂ c.match ∙ ((F ◁ l) ∙ L) := by exact comp₂_cong (id₂ _) (leftFrame ⁻¹)
+      _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+  exact { left := l, right := k, compatible := cancel_right L (calculation ⁻¹) }
+
+/-- The induced maps of chosen pullbacks form a retraction. -/
+def representingRetraction :
+    ((operation H K F G r s ρ β' γ').realize ◦ (operation F G H K p q π β γ).realize) =₁
+      id₁ (Pullback F G) :=
+  (operation F G H K p q π β γ).inverseLaw (operation H K F G r s ρ β' γ')
+    (fun c => roundtrip F G H K p q π r s ρ β γ β' γ' leftLaw rightLaw sharedTarget c)
+
+/-- A retract of a pullback, through such maps of cospans, is a pullback. -/
+def preservesUniversality {U : CAT Γ} (c : Cone F G T) (d : Cone H K U)
+    (includeVertex : MAP T U) (retractVertex : MAP U T)
+    (vertexLaw : (retractVertex ◦ includeVertex) =₁ id₁ T)
+    (includeImage : forward c ≅ᶜ cone_restrict includeVertex d)
+    (retractImage : backward d ≅ᶜ cone_restrict retractVertex c)
+    (universal : SCT.Pullback.Squares.IsPullback d) : SCT.Pullback.Squares.IsPullback c :=
+  SCT.Cone.Retractions.isPullback (operation F G H K p q π β γ) (operation H K F G r s ρ β' γ')
+    (fun e => roundtrip F G H K p q π r s ρ β γ β' γ' leftLaw rightLaw sharedTarget e)
+    c d includeVertex retractVertex vertexLaw includeImage retractImage universal
+
+end Paired
+end Retractions
+end SCT.Cone.Projected

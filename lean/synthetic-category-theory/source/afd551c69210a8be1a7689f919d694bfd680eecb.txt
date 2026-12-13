@@ -1,0 +1,141 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS05_RelativeFunctorCategories.RelativeFunctorPullback
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.OverBaseParameters.NamedEvaluationFrames
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS02_RelativeCurrying.RelativeCurrying.RelativeCurryingSubstitution
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeSourceTransport
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS02_RelativeCurrying.RelativeFamilyBaseChange
+
+/-! The global relative functor category is the fiber over the structural
+functor C → S. Its evaluation takes values in D on the literal source K × C,
+with the full equation over S.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.GlobalRelativeFunctor
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Ident.Coherence SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Product.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} (C D : CategoryOverBase S)
+
+def classifyingMap : MAP One (Fun C.category S) :=
+  funCurry (C.map ◦ (pr₂ : MAP (One ×ₛ C.category) C.category))
+
+abbrev Presentation := RelativeFunctorPullback.Presentation (classifyingMap C) D
+
+def canonical : Presentation C D := RelativeFunctorPullback.canonical (classifyingMap C) D
+
+/-- Naming C → S and then evaluating removes only the parameter coordinate. -/
+def sourceFrame (X : CategoryOverBase (One : CAT Γ)) :
+    (RelativeFunctorPullback.source (classifyingMap C) X).map =₁
+      (RelativeMapping.familySource X.category C).map :=
+  RelativeMapping.NamedEvaluation.frame C.map funEval (classifyingMap C)
+    (funCurry_β (C.map ◦ pr₂)) X.map
+
+/-- Substitution in the parameter leaves the C-coordinate fixed. -/
+def parameterFrame {X Y : CategoryOverBase (One : CAT Γ)} (a : FunctorOverBase X Y) :
+    (sourceFrame C X ∙
+      (RelativeCurrying.parameterMap (classifyingMap C ◦ Y.map)
+        (classifyingMap C ◦ X.map) (postcompose_over (classifyingMap C) a)).cell) =₂
+    ((RelativeMapping.Restriction.sourceMap a.functor C).cell ∙
+      (sourceFrame C Y ▷ productMap a.functor (id₁ C.category))) := by
+  let point := classifyingMap C
+  let beta := funCurry_β (C.map ◦ (pr₂ : MAP (One ×ₛ C.category) C.category))
+  let restricted := RelativeMapping.NamedEvaluation.frame C.map funEval point beta (Y.map ◦ a.functor)
+  let v := evaluate_restrict funEval (point ◦ Y.map) a.functor
+  have input : (sourceFrame C X ∙ evaluate_eq funEval (postcompose_over point a).cell) =₂
+      (restricted ∙ evaluate_eq funEval (comp_assoc a.functor Y.map point)) := by
+    calc
+      _ =₂ (sourceFrame C X ∙ evaluate_eq funEval (point ◁ a.cell)) ∙
+          evaluate_eq funEval (comp_assoc a.functor Y.map point) := by
+        exact (comp₂_assoc _ _ _) ⁻¹ ∙
+          comp₂_cong (id₂ _) (evaluate_eq_composition funEval _ _)
+      _ =₂ _ := by
+        exact comp₂_cong (RelativeMapping.NamedEvaluation.naturality C.map funEval point beta a.cell) (id₂ _)
+  calc
+    _ =₂ (sourceFrame C X ∙ evaluate_eq funEval (postcompose_over point a).cell) ∙ v ⁻¹ := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((RelativeMapping.Restriction.sourceMap a.functor C).cell ∙
+        ((sourceFrame C Y ▷ productMap a.functor (id₁ C.category)) ∙ v)) ∙ v ⁻¹ := by
+      exact comp₂_cong (RelativeMapping.NamedEvaluation.restriction C.map funEval point beta Y.map a.functor ∙ input) (id₂ _)
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp_inv_right _ _) ∙ comp₂_assoc _ _ _
+
+variable (H : Presentation C D)
+
+def evaluate {X : CategoryOverBase (One : CAT Γ)} (a : FunctorOverBase X H.over) :
+    FunctorOverBase (RelativeMapping.familySource X.category C) D :=
+  SourceTransport.transport (sourceFrame C X)
+    (RelativeFunctorPullback.uncurry (classifyingMap C) D H a)
+
+def classify {X : CategoryOverBase (One : CAT Γ)}
+    (a : FunctorOverBase (RelativeMapping.familySource X.category C) D) :
+    FunctorOverBase X H.over :=
+  RelativeFunctorPullback.curry (classifyingMap C) D H
+    (SourceTransport.transport ((sourceFrame C X) ⁻¹) a)
+
+def beta {X : CategoryOverBase (One : CAT Γ)}
+    (a : FunctorOverBase (RelativeMapping.familySource X.category C) D) :
+    IdentificationOver (A := One) (evaluate C D H (classify C D H a)) a := by
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (sourceFrame C X)
+          (SourceTransport.transport ((sourceFrame C X) ⁻¹) a)) := by
+      exact SourceTransport.compare _ (RelativeFunctorPullback.beta (classifyingMap C) D H _)
+    IdentificationOver (A := One) _ _ := by exact SourceTransport.reverseRoundtrip _ a
+
+def eta {X : CategoryOverBase (One : CAT Γ)} (a : FunctorOverBase X H.over) :
+    IdentificationOver (A := One) (classify C D H (evaluate C D H a)) a := by
+  apply RelativeFunctorPullback.reflect (classifyingMap C) D H
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport ((sourceFrame C X) ⁻¹)
+          (SourceTransport.transport (sourceFrame C X)
+            (RelativeFunctorPullback.uncurry (classifyingMap C) D H a))) := by
+      exact RelativeFunctorPullback.beta (classifyingMap C) D H _
+    IdentificationOver (A := One) _ _ := by exact SourceTransport.roundtrip _ _
+
+def evaluateComparison {X : CategoryOverBase (One : CAT Γ)}
+    {a b : FunctorOverBase X H.over} (given : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (evaluate C D H a) (evaluate C D H b) :=
+  SourceTransport.compare _ (RelativeFunctorPullback.uncurryComparison _ D H given)
+
+def unique {X : CategoryOverBase (One : CAT Γ)} {a b : FunctorOverBase X H.over}
+    (given : IdentificationOver (A := One) (evaluate C D H a) (evaluate C D H b)) :
+    IdentificationOver (A := One) a b := by
+  apply RelativeFunctorPullback.reflect (classifyingMap C) D H
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport ((sourceFrame C X) ⁻¹) (evaluate C D H a)) := by
+      exact (SourceTransport.roundtrip _ _).symm
+    IdentificationOver (A := One) _
+        (SourceTransport.transport ((sourceFrame C X) ⁻¹) (evaluate C D H b)) := by
+      exact SourceTransport.compare _ given
+    IdentificationOver (A := One) _ _ := by exact SourceTransport.roundtrip _ _
+
+def evaluatePrecompose {X Y : CategoryOverBase (One : CAT Γ)}
+    (a : FunctorOverBase Y H.over) (r : FunctorOverBase X Y) :
+    IdentificationOver (A := One) (evaluate C D H (comp_over a r))
+      (comp_over (evaluate C D H a) (RelativeMapping.Restriction.sourceMap r.functor C)) := by
+  let point := classifyingMap C
+  let raw := RelativeFunctorPullback.uncurry point D H a
+  let parameter := RelativeCurrying.parameterMap (point ◦ Y.map) (point ◦ X.map) (postcompose_over point r)
+  have projected : IdentificationOver (A := One)
+      (comp_over_map point H.projection (comp_over a r))
+      (comp_over (comp_over_map point H.projection a) (postcompose_over point r)) :=
+    comp_identification_over (ChangeOfBase.compositionComparison point _ r)
+      (ChangeOfBase.associatorAlong point H.projection a r).symm
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (sourceFrame C X)
+          (RelativeCurrying.uncurry D (point ◦ X.map)
+            (comp_over (comp_over_map point H.projection a) (postcompose_over point r)))) := by
+      exact SourceTransport.compare _ (RelativeCurrying.uncurryComparison D _ projected)
+    IdentificationOver (A := One) _ (SourceTransport.transport (sourceFrame C X) (comp_over raw parameter)) := by
+      exact SourceTransport.compare _ (RelativeCurrying.uncurryPrecompose _ _ _ D _)
+    IdentificationOver (A := One) _ _ := by
+      exact SourceTransport.substitution (sourceFrame C X) (sourceFrame C Y) parameter
+        (RelativeMapping.Restriction.sourceMap r.functor C).cell (parameterFrame C r) raw
+
+end SCT.GlobalRelativeFunctor

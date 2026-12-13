@@ -1,0 +1,184 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS08_Coproducts.Coproducts
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+/-! # Universality of coproducts and descent
+
+`axiom:Universality_Of_Coproducts` has two clauses: for functors `f : A → C` and
+`g : B → D`, the squares exhibiting `A` and `B` as the summands of `f ⊔ g` are
+pullbacks; and every category `E` over `A ⊔ B` is covered by its two summand
+fibers. The clauses are kept as an explicit hypothesis `Universality`. From it we
+derive descent: pullbacks along `(a, b) : A ⊔ D → B` are the coproducts of the
+pullbacks along `a` and `b` (`lem:Descent_For_Coproducts`).
+
+Manuscript: Section 1.5. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Coproduct
+open SCT SCT.Operations SCT.Coproduct.Copairing SCT.Coproduct.Calculus
+open SCT.Cone SCT.Pullback SCT.Pullback.Squares SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D : CAT Γ}
+/-- The square exhibiting `A` over the first summand: legs `f : A → C` and
+`in₁ : A → A ⊔ B`, over `in₁ : C → C ⊔ D` and `f ⊔ g`. -/
+def leftSquare (f : MAP A C) (g : MAP B D) : Cone in₁ (map f g) A where
+  left := f
+  right := in₁
+  «match» := (copair_β₁ (in₁ ◦ f) (in₂ ◦ g)) ⁻¹
+/-- The square exhibiting `B` over the second summand: legs `g : B → D` and
+`in₂ : B → A ⊔ B`, over `in₂ : D → C ⊔ D` and `f ⊔ g`. -/
+def rightSquare (f : MAP A C) (g : MAP B D) : Cone in₂ (map f g) B where
+  left := g
+  right := in₂
+  «match» := (copair_β₂ (in₁ ◦ f) (in₂ ◦ g)) ⁻¹
+/-- The clauses of `axiom:Universality_Of_Coproducts`: the summand squares of a
+coproduct of functors are pullbacks, and every `h : E → A ⊔ B` is covered by its
+two summand fibers. -/
+structure Universality (Γ : Context) where
+  leftSquare : {A B C D : CAT Γ} → (f : MAP A C) → (g : MAP B D) →
+    IsPullback (SCT.Coproduct.leftSquare f g)
+  rightSquare : {A B C D : CAT Γ} → (f : MAP A C) → (g : MAP B D) →
+    IsPullback (SCT.Coproduct.rightSquare f g)
+  fibersCover : {A B E : CAT Γ} → (h : MAP E (A ⊔ B)) →
+    IsEquiv (copair (pullback_cone in₁ h).right (pullback_cone in₂ h).right)
+end SCT.Coproduct
+
+namespace SCT.Coproduct.Descent
+open SCT SCT.Operations SCT.Coproduct SCT.Coproduct.Copairing SCT.Coproduct.Calculus
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B D E X Y : CAT Γ}
+
+/-- The factor between two universal presentations is an equivalence. -/
+def universalFactorIsEquiv {a : MAP A B} {h : MAP E B}
+    (s : Cone a h X) (es : IsPullback s) (t : Cone a h Y) (et : IsPullback t) :
+    IsEquiv (UniversalCone.factor (s := s) (e := es) t) :=
+  equiv_cancel_left _ _ es
+    (equiv_transport ((UniversalCone.factor_triangle (s := s) (e := es) t) ⁻¹) et)
+
+namespace CoverFiber
+variable (a : MAP A B) (b : MAP D B) (h : MAP E B)
+local notation "cover" => copair a b
+local notation "outer" => pullback_cone cover h
+variable {K : CAT Γ} (inclusion : MAP K (A ⊔ D)) (leg : MAP K B)
+  (image : (copair a b ◦ inclusion) =₁ leg)
+
+/-- For `inclusion : K → A ⊔ D` lying over `leg : K → B`, the pullback of the total
+pullback `(A ⊔ D) ×_B E` along `inclusion`, viewed as a square over `leg` and `h`. -/
+def cone : Cone leg h (Pullback inclusion (outer).left) :=
+  cone_change_left image (SCT.Cone.Pasting.flatten inclusion cover outer (pullback_cone inclusion (outer).left))
+/-- By pasting, this square is a pullback. -/
+def universal : IsPullback (cone a b h inclusion leg image) :=
+  isPullback_change_left image _
+    (SCT.Pullback.Pasting.pasteIsPullback inclusion cover outer (pullback_cone_isPullback cover h)
+      _ (pullback_cone_isPullback inclusion (outer).left))
+end CoverFiber
+
+/-- Descent for two arbitrary universal squares over an equivalence cover. -/
+def cover (universality : Universality Γ) (a : MAP A B) (b : MAP D B)
+    (coverEquivalence : IsEquiv (copair a b)) (h : MAP E B)
+    (s : Cone a h X) (sUniversal : IsPullback s)
+    (t : Cone b h Y) (tUniversal : IsPullback t) : IsEquiv (copair s.right t.right) := by
+  let outer := pullback_cone (copair a b) h
+  let first := CoverFiber.cone a b h in₁ a (copair_β₁ a b)
+  let second := CoverFiber.cone a b h in₂ b (copair_β₂ a b)
+  let firstUniversal := CoverFiber.universal a b h in₁ a (copair_β₁ a b)
+  let secondUniversal := CoverFiber.universal a b h in₂ b (copair_β₂ a b)
+  let firstFactor := UniversalCone.factor (s := first) (e := firstUniversal) s
+  let secondFactor := UniversalCone.factor (s := second) (e := secondUniversal) t
+  let fiberCover := copair (pullback_cone in₁ outer.left).right (pullback_cone in₂ outer.left).right
+  have coverImage : (outer.right ◦ fiberCover) =₁ copair first.right second.right :=
+    by
+      unfold first second CoverFiber.cone cone_change_left cone_swap cone_change_right SCT.Cone.Pasting.flatten
+      exact copair_post _ _ _
+  have factorImage : (copair first.right second.right ◦ map firstFactor secondFactor) =₁
+      copair s.right t.right :=
+    copair_cong (UniversalCone.β (s := first) (e := firstUniversal) s).right
+      (UniversalCone.β (s := second) (e := secondUniversal) t).right ∙ copairMap _ _ _ _
+  have canonicalCover : IsEquiv (copair first.right second.right) :=
+    equiv_transport coverImage (equiv_compose _ _ (universality.fibersCover outer.left)
+      (pullback₂_isEquiv (copair a b) h coverEquivalence))
+  exact equiv_transport factorImage (equiv_compose _ _
+    (mapIsEquiv firstFactor secondFactor
+      (universalFactorIsEquiv first firstUniversal s sUniversal)
+      (universalFactorIsEquiv second secondUniversal t tUniversal)) canonicalCover)
+end SCT.Coproduct.Descent
+
+namespace SCT.Coproduct.PullbackDescent
+open SCT SCT.Operations SCT.Coproduct SCT.Coproduct.Copairing SCT.Coproduct.Calculus
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B D E X Y : CAT Γ}
+  (a : MAP A B) (b : MAP D B) (h : MAP E B)
+  (s : Cone a h X) (sUniversal : IsPullback s) (t : Cone b h Y) (tUniversal : IsPullback t)
+local notation "outer" => pullback_cone (copair a b) h
+local notation "first" => Descent.CoverFiber.cone a b h in₁ a (copair_β₁ a b)
+local notation "second" => Descent.CoverFiber.cone a b h in₂ b (copair_β₂ a b)
+local notation "firstUniversal" => Descent.CoverFiber.universal a b h in₁ a (copair_β₁ a b)
+local notation "secondUniversal" => Descent.CoverFiber.universal a b h in₂ b (copair_β₂ a b)
+/-- The comparison of `X` with the first summand fiber of the total pullback. -/
+def firstFactor : MAP X (Pullback in₁ (outer).left) :=
+  UniversalCone.factor (s := first) (e := firstUniversal) s
+/-- The comparison of `Y` with the second summand fiber of the total pullback. -/
+def secondFactor : MAP Y (Pullback in₂ (outer).left) :=
+  UniversalCone.factor (s := second) (e := secondUniversal) t
+/-- Compare the supplied fibers with the summand fibers of the total pullback. -/
+def comparison : MAP (X ⊔ Y) (Pullback (copair a b) h) :=
+  copair ((pullback_cone in₁ (outer).left).right ◦ firstFactor a b h s)
+    ((pullback_cone in₂ (outer).left).right ◦ secondFactor a b h t)
+
+/-- The comparison `X ⊔ Y → (A ⊔ D) ×_B E` is an equivalence: it is the coproduct
+of the comparisons of `X` and `Y` with the two summand fibers, followed by the
+equivalence from the coproduct of the summand fibers to the total pullback. -/
+def comparisonIsEquiv (universality : Universality Γ) : IsEquiv (comparison a b h s t) :=
+  let firstFactorIsEquiv := Descent.universalFactorIsEquiv first firstUniversal s sUniversal
+  let secondFactorIsEquiv := Descent.universalFactorIsEquiv second secondUniversal t tUniversal
+  let factorsIsEquiv := mapIsEquiv (firstFactor a b h s) (secondFactor a b h t)
+    firstFactorIsEquiv secondFactorIsEquiv
+  let fibersCoverIsEquiv := universality.fibersCover (outer).left
+  equiv_transport (copairMap _ _ _ _) (equiv_compose _ _ factorsIsEquiv fibersCoverIsEquiv)
+
+/-- The right projection is the copairing of the original right legs. -/
+def rightImage : ((outer).right ◦ comparison a b h s t) =₁ copair s.right t.right :=
+  copair_cong
+    ((UniversalCone.β (s := first) (e := firstUniversal) s).right ∙ (comp_assoc _ _ _) ⁻¹)
+    ((UniversalCone.β (s := second) (e := secondUniversal) t).right ∙ (comp_assoc _ _ _) ⁻¹) ∙
+    copair_post _ _ _
+
+private def summandLeftImage {K T : CAT Γ} (inclusion : MAP K (A ⊔ D)) (leg : MAP K B)
+    (image : (copair a b ◦ inclusion) =₁ leg) (given : Cone leg h T) :
+    ((outer).left ◦ ((pullback_cone inclusion (outer).left).right ◦
+      UniversalCone.factor (s := Descent.CoverFiber.cone a b h inclusion leg image)
+        (e := Descent.CoverFiber.universal a b h inclusion leg image) given)) =₁
+      (inclusion ◦ given.left) := by
+  let factor := UniversalCone.factor (s := Descent.CoverFiber.cone a b h inclusion leg image)
+    (e := Descent.CoverFiber.universal a b h inclusion leg image) given
+  exact (inclusion ◁ (UniversalCone.β
+    (s := Descent.CoverFiber.cone a b h inclusion leg image)
+    (e := Descent.CoverFiber.universal a b h inclusion leg image) given).left) ∙
+    (comp_assoc factor (pullback_cone inclusion (outer).left).left inclusion ∙
+      (((pullback_cone inclusion (outer).left).match ⁻¹ ▷ factor) ∙ (comp_assoc _ _ _) ⁻¹))
+
+/-- The left projection is the coproduct of the original left legs. -/
+def leftImage : ((outer).left ◦ comparison a b h s t) =₁ map s.left t.left :=
+  copair_cong (summandLeftImage a b h in₁ a (copair_β₁ a b) s)
+    (summandLeftImage a b h in₂ b (copair_β₂ a b) t) ∙ copair_post _ _ _
+
+/-- The displayed square has the actual copaired projection maps. -/
+def square : Cone (copair a b) h (X ⊔ Y) :=
+  cone_change_legs (cone_restrict (comparison a b h s t) outer) (map s.left t.left)
+    (copair s.right t.right) (leftImage a b h s t) (rightImage a b h s t)
+/-- The displayed square is the restriction of the total pullback square along the comparison. -/
+def squareImage : ConeIdentification₁ (cone_restrict (comparison a b h s t) outer) (square a b h s t) :=
+  cone_change_legs_β _ _ _ _ _
+
+/-- `lem:Descent_For_Coproducts`, retaining the displayed square's matching. -/
+def isPullback (universality : Universality Γ) : IsPullback (square a b h s t) := by
+  apply isPullback_cone_identification (squareImage a b h s t)
+  exact equiv_transport ((pullback_factor_restrict (comparison a b h s t) outer) ⁻¹)
+    (equiv_compose _ _ (comparisonIsEquiv a b h s sUniversal t tUniversal universality)
+      (pullback_cone_isPullback _ _))
+end SCT.Coproduct.PullbackDescent

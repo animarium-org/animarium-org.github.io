@@ -1,0 +1,89 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.EndpointReindexingParameter
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeCartesian.BaseChangeCartesian
+
+/-! The functor on endpoint families is the cartesian base change of the
+original map. The pullback cone uses the specified reindexing matching.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.EndpointReindexingCartesian
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Over SCT.Over.BaseChange
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Triangle SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Triangle SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {P Q C T : CAT Γ}
+
+def presentation (x y : MAP P C) (r : MAP Q P) :
+    Presentation r (⟨category (f := x) (g := y), base (f := x) (g := y)⟩ : CategoryOverBase P) :=
+  ⟨_, EndpointReindexing.square x y r, EndpointReindexing.isPullback x y r⟩
+
+section CartesianImage
+variable {X Y : CategoryOverBase P} {r : MAP Q P}
+  (B : Presentation r X) (D : Presentation r Y) (a : FunctorOverBase X Y)
+  (b : MAP B.category D.category) (delta : (D.cone.left ◦ b) =₁ (a.functor ◦ B.cone.left))
+  (rho : (D.cone.right ◦ b) =₁ B.cone.right)
+local notation "mapped" => Composite.cone a.functor Y.map (Cartesian.rectangle B a)
+
+def image (law : (Y.map ◁ delta) =₂
+    ((B.cone.match ∙ restrict_triangle Y.map a.functor a.cell B.cone.left) ⁻¹ ∙
+      ((r ◁ rho) ∙ (cone_restrict b D.cone).match))) : cone_restrict b D.cone ≅ᶜ mapped where
+  left := delta
+  right := rho
+  compatible := comp_inv_left _ _ ∙ comp₂_cong (Cartesian.rectangleMatching B a) law
+
+private def compare (h : cone_restrict b D.cone ≅ᶜ mapped) :=
+  cone_compose (cone_inverse h) (Cartesian.squareImage B D a)
+
+def mapComparison (h : cone_restrict b D.cone ≅ᶜ mapped) :
+    (Cartesian.map B D a).functor =₁ b :=
+  Framed.Universal.Recovery.identification (compare B D a b h) D.universal
+
+def naturalityUniversal (h : cone_restrict b D.cone ≅ᶜ mapped) :
+    IsPullback (⟨B.cone.left, b, h.left ⁻¹⟩ : Cone a.functor D.cone.left B.category) := by
+  let d := (Cartesian.squareImage B D a).left
+  let k := mapComparison B D a b h
+  have projection : (D.cone.left ◁ k) =₂ h.left ⁻¹ ∙ d :=
+    Framed.Universal.Recovery.leftImage (compare B D a b h) D.universal
+  apply isPullback_cone_identification (s := Cartesian.square B D a) _ (Cartesian.squareUniversal B D a)
+  refine ⟨id₂ _, k, ?_⟩
+  change (h.left ⁻¹ ∙ (a.functor ◁ id₂ _)) =₂ ((D.cone.left ◁ k) ∙ d ⁻¹)
+  calc
+    _ =₂ (h.left ⁻¹ ∙ d) ∙ d ⁻¹ := by normalize_ident_whiskering
+    _ =₂ _ := comp₂_cong (projection ⁻¹) (id₂ _)
+end CartesianImage
+
+section Action
+variable {D : CAT Γ} (F : MAP C D) (x y : MAP P C) (x' y' : MAP P D)
+  (source : (F ◦ x) =₁ x') (target : (F ◦ y) =₁ y') (r : MAP Q P)
+local notation "X" => presentation x y r
+local notation "Y" => presentation x' y' r
+local notation "sx" => restrict_triangle F x source r
+local notation "sy" => restrict_triangle F y target r
+local notation "before" => Functoriality.map F (x ◦ r) (y ◦ r) (x' ◦ r) (y' ◦ r) sx sy
+local notation "after" => Functoriality.map F x y x' y' source target
+local notation "delta" => EndpointReindexingFunctor.matching F x y x' y' source target r
+
+def actionOver : FunctorOverBase
+    (⟨category (f := x) (g := y), base (f := x) (g := y)⟩ : CategoryOverBase P)
+    ⟨category (f := x') (g := y'), base (f := x') (g := y')⟩ :=
+  ⟨after, Functoriality.baseImage F x y x' y' source target⟩
+
+def actionImage := image X Y (actionOver F x y x' y' source target) before delta
+  (Functoriality.baseImage F (x ◦ r) (y ◦ r) (x' ◦ r) (y' ◦ r) sx sy)
+  (EndpointReindexingParameter.actionMatching x y r F x' y' source target)
+
+def actionComparison : (Cartesian.map X Y (actionOver F x y x' y' source target)).functor =₁ before :=
+  mapComparison X Y _ before (actionImage F x y x' y' source target r)
+
+def actionSquare : Cone after (EndpointReindexing.map x' y' r) (category (f := x ◦ r) (g := y ◦ r)) :=
+  ⟨EndpointReindexing.map x y r, before, delta ⁻¹⟩
+
+def actionUniversal : IsPullback (actionSquare F x y x' y' source target r) :=
+  naturalityUniversal X Y _ before (actionImage F x y x' y' source target r)
+
+end Action
+end SCT.Fibration.Pointwise.EndpointReindexingCartesian

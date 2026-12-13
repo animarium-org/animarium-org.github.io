@@ -1,0 +1,120 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS01_DependentProducts.DependentProducts
+
+/-! Dependent products act on relative functors by currying their composites
+with evaluation. The laws are checked after actual relative uncurrying.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DependentProduct
+open SCT SCT.Operations SCT.Over SCT.Ident.Coherence SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T : CAT Γ} {f : MAP S T}
+
+def uncurryComparison {C : CategoryOverBase S} (D : Evaluation f C)
+    {E : CategoryOverBase T} {a b : FunctorOverBase E D.product}
+    (comparison : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (uncurry D a) (uncurry D b) :=
+  (BaseChange.mapComparison (BaseChange.canonical f E) (BaseChange.canonical f D.product)
+    comparison).postcompose D.evaluation
+
+def uncurryIdentity {C : CategoryOverBase S} (D : Evaluation f C) :
+    IdentificationOver (A := One) (uncurry D (id_over D.product)) D.evaluation :=
+  comp_identification_over (IdentificationOver.rightUnit D.evaluation)
+    ((BaseChange.mapIdentity (BaseChange.canonical f D.product)).postcompose D.evaluation)
+
+def uncurryPrecompose {C : CategoryOverBase S} (D : Evaluation f C)
+    {E F : CategoryOverBase T} (a : FunctorOverBase E D.product) (b : FunctorOverBase F E) :
+    IdentificationOver (A := One) (uncurry D (comp_over a b))
+      (comp_over (uncurry D a) (BaseChange.map (BaseChange.canonical f F) (BaseChange.canonical f E) b)) :=
+  comp_identification_over (IdentificationOver.associator D.evaluation _ _).symm
+    ((BaseChange.mapComposition (BaseChange.canonical f F) (BaseChange.canonical f E)
+      (BaseChange.canonical f D.product) b a).symm.postcompose D.evaluation)
+
+def map {C D : CategoryOverBase S} (P : Presentation f C) (Q : Presentation f D)
+    (a : FunctorOverBase C D) : FunctorOverBase P.product Q.product :=
+  curry Q (comp_over a P.evaluation)
+
+def mapEvaluation {C D : CategoryOverBase S} (P : Presentation f C) (Q : Presentation f D)
+    (a : FunctorOverBase C D) :
+    IdentificationOver (A := One) (uncurry Q.toEvaluation (map P Q a)) (comp_over a P.evaluation) :=
+  beta Q _
+
+def mapComparison {C D : CategoryOverBase S} (P : Presentation f C) (Q : Presentation f D)
+    {a b : FunctorOverBase C D} (comparison : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (map P Q a) (map P Q b) :=
+  curryComparison Q (comparison.precompose P.evaluation)
+
+def mapIdentity {C : CategoryOverBase S} (P : Presentation f C) :
+    IdentificationOver (A := One) (map P P (id_over C)) (id_over P.product) := by
+  apply unique P
+  calc
+    IdentificationOver (A := One) _ (comp_over (id_over C) P.evaluation) := mapEvaluation P P _
+    IdentificationOver (A := One) _ P.evaluation := IdentificationOver.leftUnit P.evaluation
+    IdentificationOver (A := One) _ _ := (uncurryIdentity P.toEvaluation).symm
+
+def mapComposition {C D E : CategoryOverBase S}
+    (P : Presentation f C) (Q : Presentation f D) (R : Presentation f E)
+    (a : FunctorOverBase C D) (b : FunctorOverBase D E) :
+    IdentificationOver (A := One) (comp_over (map Q R b) (map P Q a)) (map P R (comp_over b a)) := by
+  apply unique R
+  let pulled := BaseChange.map (BaseChange.canonical f P.product) (BaseChange.canonical f Q.product) (map P Q a)
+  calc
+    IdentificationOver (A := One) _ (comp_over (uncurry R.toEvaluation (map Q R b)) pulled) :=
+      uncurryPrecompose R.toEvaluation _ _
+    IdentificationOver (A := One) _ (comp_over (comp_over b Q.evaluation) pulled) :=
+      (mapEvaluation Q R b).precompose pulled
+    IdentificationOver (A := One) _ (comp_over b (uncurry Q.toEvaluation (map P Q a))) :=
+      IdentificationOver.associator b Q.evaluation pulled
+    IdentificationOver (A := One) _ (comp_over b (comp_over a P.evaluation)) :=
+      (mapEvaluation P Q a).postcompose b
+    IdentificationOver (A := One) _ (comp_over (comp_over b a) P.evaluation) :=
+      (IdentificationOver.associator b a P.evaluation).symm
+    IdentificationOver (A := One) _ _ := (mapEvaluation P R (comp_over b a)).symm
+
+/-- The comparison between two dependent-product presentations is an equivalence over T. -/
+def comparison {C : CategoryOverBase S} (P Q : Presentation f C) :
+    FunctorOverBase P.product Q.product := map P Q (id_over C)
+
+def comparisonTriangle {C : CategoryOverBase S} (P Q : Presentation f C) :
+    IdentificationOver (A := One) (comp_over (comparison Q P) (comparison P Q)) (id_over P.product) := by
+  calc
+    IdentificationOver (A := One) _ (map P P (comp_over (id_over C) (id_over C))) :=
+      mapComposition P Q P _ _
+    IdentificationOver (A := One) _ (map P P (id_over C)) :=
+      mapComparison P P (IdentificationOver.leftUnit (id_over C))
+    IdentificationOver (A := One) _ _ := mapIdentity P
+
+def comparisonEquivalence {C : CategoryOverBase S} (P Q : Presentation f C) : EquivalenceOver P.product Q.product :=
+  ⟨comparison P Q,
+    ⟨(comparison Q P).functor, (comparisonTriangle P Q).identification ⁻¹,
+      (comparisonTriangle Q P).identification ⁻¹⟩⟩
+
+def comparisonEvaluation {C : CategoryOverBase S} (P Q : Presentation f C) :
+    IdentificationOver (A := One) (uncurry Q.toEvaluation (comparison P Q)) P.evaluation :=
+  comp_identification_over (IdentificationOver.leftUnit P.evaluation) (mapEvaluation P Q (id_over C))
+
+/-- Functoriality carries both relative inverse triangles to dependent products. -/
+def mapEquivalence {C D : CategoryOverBase S} (P : Presentation f C) (Q : Presentation f D)
+    (a : EquivalenceOver C D) : EquivalenceOver P.product Q.product := by
+  let forward := a.functor_over_base
+  let backward := inverse_over forward a.isEquiv
+  have left : IdentificationOver (A := One)
+      (comp_over (map Q P backward) (map P Q forward)) (id_over P.product) := by
+    calc
+      IdentificationOver (A := One) _ (map P P (comp_over backward forward)) :=
+        mapComposition P Q P forward backward
+      IdentificationOver (A := One) _ (map P P (id_over C)) :=
+        mapComparison P P (InverseLaws.RelativeInverse.left_law (F := forward) (e := a.isEquiv))
+      IdentificationOver (A := One) _ _ := mapIdentity P
+  have right : IdentificationOver (A := One)
+      (comp_over (map P Q forward) (map Q P backward)) (id_over Q.product) := by
+    calc
+      IdentificationOver (A := One) _ (map Q Q (comp_over forward backward)) :=
+        mapComposition Q P Q backward forward
+      IdentificationOver (A := One) _ (map Q Q (id_over D)) :=
+        mapComparison Q Q (InverseLaws.RelativeInverse.right_law (F := forward) (e := a.isEquiv))
+      IdentificationOver (A := One) _ _ := mapIdentity Q
+  exact ⟨map P Q forward, ⟨(map Q P backward).functor, left.identification ⁻¹, right.identification ⁻¹⟩⟩
+
+end SCT.DependentProduct

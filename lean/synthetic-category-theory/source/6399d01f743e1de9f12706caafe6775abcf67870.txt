@@ -1,0 +1,262 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.Morphisms
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreComparisonNaturality.Points
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductPairing.ProductPairing
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS01_ContextChange.PreservesWalkingInterval
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS01_DependentProducts.ProductFunctoriality
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS01_EvaluationAndRepresentation.RepresentedSquares
+
+/-! A categorical parameter for all local functors, with its actual named value.
+Only the specified dependent-product beta and ordinary evaluation laws are used.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Totalization
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Product.Constructions SCT.Product.UniversalProperty SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (SCT.extend Γ A)}
+  (P : Products.Data W)
+
+def parameter (B C : CAT (SCT.extend Γ A)) : CAT Γ :=
+  P.product (Fun B C)
+
+def localEvaluation (B C : CAT (SCT.extend Γ A)) :
+    MAP (B ×ₛ W.obj (parameter P B C)) C :=
+  funUncurry (P.evaluation (Fun B C)) ◦ swap
+
+def localName {B C : CAT (SCT.extend Γ A)} (f : MAP B C) : MAP One (Fun B C) :=
+  funCurry (f ◦ pr₂)
+
+def namedParameter {B C : CAT (SCT.extend Γ A)} (f : MAP B C) :
+    MAP (One : CAT Γ) (parameter P B C) :=
+  P.curry (localName f ◦ terminate (W.obj One))
+
+def namedInsertion {B C : CAT (SCT.extend Γ A)} (f : MAP B C) :
+    MAP B (B ×ₛ W.obj (parameter P B C)) :=
+  productMap (id₁ B) (W.map (namedParameter P f)) ◦
+    SCT.Morphism.insert (P := B) W.back
+
+def namedParameterImage {B C : CAT (SCT.extend Γ A)} (f : MAP B C) :
+    P.evaluation (Fun B C) ◦ (W.map (namedParameter P f) ◦ W.back) =₁ localName f := by
+  calc
+    _ =₁ (P.evaluation (Fun B C) ◦ W.map (namedParameter P f)) ◦ W.back := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (localName f ◦ terminate (W.obj One)) ◦ W.back := by
+      exact (P.beta (localName f ◦ terminate (W.obj One))) ⁻¹ ▷ W.back
+    _ =₁ localName f ◦ (terminate (W.obj One) ◦ W.back) := by exact comp_assoc _ _ _
+    _ =₁ localName f ◦ id₁ One := by exact localName f ◁ terminal_identification _ _
+    _ =₁ _ := by exact comp_unitR _
+
+def localNamedValue {B C : CAT (SCT.extend Γ A)} (f : MAP B C) :
+    localEvaluation P B C ◦ namedInsertion P f =₁ f := by
+  let E := P.evaluation (Fun B C)
+  let w := W.map (namedParameter P f)
+  let r := W.back ◦ terminate B
+  have swapped : swap ◦ namedInsertion P f =₁ pair (w ◦ r) (id₁ B) := by
+    calc
+      _ =₁ swap ◦ pair (id₁ B ◦ id₁ B) (w ◦ r) := by
+        exact swap ◁ productMap_pair (id₁ B) w (id₁ B) r
+      _ =₁ pair (pr₂ ◦ pair (id₁ B ◦ id₁ B) (w ◦ r))
+          (pr₁ ◦ pair (id₁ B ◦ id₁ B) (w ◦ r)) := by exact pair_pre _ _ _
+      _ =₁ pair (w ◦ r) (id₁ B ◦ id₁ B) := by exact pair_eq (pair_β₂ _ _) (pair_β₁ _ _)
+      _ =₁ _ := by exact pair_eq (id₂ _) (comp_unitL _)
+  have value : E ◦ (w ◦ r) =₁ localName f ◦ terminate B := by
+    calc
+      _ =₁ E ◦ ((w ◦ W.back) ◦ terminate B) := by exact E ◁ (comp_assoc _ _ _) ⁻¹
+      _ =₁ (E ◦ (w ◦ W.back)) ◦ terminate B := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ _ := by exact namedParameterImage P f ▷ terminate B
+  calc
+    _ =₁ funUncurry E ◦ (swap ◦ namedInsertion P f) := by exact comp_assoc _ _ _
+    _ =₁ funUncurry E ◦ pair (w ◦ r) (id₁ B) := by exact funUncurry E ◁ swapped
+    _ =₁ funEval ◦ (productMap E (id₁ B) ◦ pair (w ◦ r) (id₁ B)) := by
+      exact comp_assoc _ _ _
+    _ =₁ funEval ◦ pair (E ◦ (w ◦ r)) (id₁ B ◦ id₁ B) := by
+      exact funEval ◁ productMap_pair E (id₁ B) (w ◦ r) (id₁ B)
+    _ =₁ funEval ◦ pair (localName f ◦ terminate B) (id₁ B ◦ id₁ B) := by
+      exact funEval ◁ pair_eq value (id₂ _)
+    _ =₁ funEval ◦ (productMap (localName f) (id₁ B) ◦ pair (terminate B) (id₁ B)) := by
+      exact funEval ◁ (productMap_pair (localName f) (id₁ B) (terminate B) (id₁ B)) ⁻¹
+    _ =₁ funUncurry (localName f) ◦ pair (terminate B) (id₁ B) := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact SCT.FunctorCategory.Points.decodeName f
+
+end SCT.Contexts.Totalization
+end
+
+
+/-! A given directed family determines one categorical interval parameter.
+The ordinary reflected face records the supplied diagram frame separately from
+its curry beta; dependent-product reflection then supplies its absolute face. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Totalization.Directed
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Morphism SCT.Morphism.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (PU : Products.Universal W P) (J : PreservesWalkingInterval W)
+  {B C : CAT (extend Γ A)} {f g : MAP B C} (alpha : MorphismFamily f g)
+
+def localCurve : MAP («[1]» : CAT (extend Γ A)) (Fun B C) :=
+  funCurry ((decode alpha).diagram ◦ swap)
+
+def curve : MAP («[1]» : CAT Γ) (parameter P B C) :=
+  P.curry (localCurve alpha ◦ J.interval.functor)
+
+private def swapParameter (a : MAP (One : CAT (extend Γ A)) «[1]») :
+    (swap : MAP («[1]» ×ₛ B) (B ×ₛ «[1]»)) ◦ productMap a (id₁ B) =₁
+      (insert a : MAP B (B ×ₛ «[1]»)) ◦ pr₂ := by
+  let q := productMap a (id₁ B)
+  have second : a ◦ (pr₁ : MAP (One ×ₛ B) One) =₁
+      (a ◦ terminate B) ◦ pr₂ := by
+    calc
+      _ =₁ a ◦ (terminate B ◦ pr₂) := by exact a ◁ terminal_identification _ _
+      _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+  calc
+    _ =₁ pair (pr₂ ◦ q) (pr₁ ◦ q) := by exact pair_pre _ _ _
+    _ =₁ pair (id₁ B ◦ pr₂) (a ◦ pr₁) := by exact pair_eq (pair_β₂ _ _) (pair_β₁ _ _)
+    _ =₁ pair (id₁ B ◦ pr₂) ((a ◦ terminate B) ◦ pr₂) := by exact pair_eq (id₂ _) second
+    _ =₁ _ := by exact (pair_pre _ _ _) ⁻¹
+
+def localFaceBeta (a : MAP (One : CAT (extend Γ A)) «[1]») :
+    funUncurry (localCurve alpha ◦ a) =₁ ((decode alpha).diagram ◦ insert a) ◦ pr₂ := by
+  calc
+    _ =₁ funUncurry (localCurve alpha) ◦ productMap a (id₁ B) := by
+      exact evaluate_restrict funEval (localCurve alpha) a
+    _ =₁ ((decode alpha).diagram ◦ swap) ◦ productMap a (id₁ B) := by
+      exact funCurry_β ((decode alpha).diagram ◦ swap) ▷ productMap a (id₁ B)
+    _ =₁ (decode alpha).diagram ◦ (swap ◦ productMap a (id₁ B)) := by exact comp_assoc _ _ _
+    _ =₁ (decode alpha).diagram ◦ (insert a ◦ pr₂) := by
+      exact (decode alpha).diagram ◁ swapParameter (B := B) a
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+def localFace (a : MAP (One : CAT (extend Γ A)) «[1]») {h : MAP B C}
+    (frame : (decode alpha).diagram ◦ insert a =₁ h) :
+    localCurve alpha ◦ a =₁ localName h :=
+  RepresentedSquares.comparison (localFaceBeta alpha a) (funCurry_β (h ◦ pr₂)) (frame ▷ pr₂)
+
+def localFaceImage (a : MAP (One : CAT (extend Γ A)) «[1]») {h : MAP B C}
+    (frame : (decode alpha).diagram ◦ insert a =₁ h) :
+    SquareCell₂ (evaluate_eq funEval (localFace alpha a frame)) (frame ▷ pr₂)
+      (localFaceBeta alpha a) (funCurry_β (h ◦ pr₂)) :=
+  RepresentedSquares.image (localFaceBeta alpha a) (funCurry_β (h ◦ pr₂)) (frame ▷ pr₂)
+
+def faceRoute (a : MAP (One : CAT Γ) «[1]»)
+    (b : MAP (One : CAT (extend Γ A)) «[1]»)
+    (image : J.interval.functor ◦ W.map a =₁ b ◦ W.terminal.functor)
+    {h : MAP B C} (frame : (decode alpha).diagram ◦ insert b =₁ h) :
+    P.uncurry (curve P J alpha ◦ a) =₁ P.uncurry (namedParameter P h) := by
+  calc
+    _ =₁ P.uncurry (curve P J alpha) ◦ W.map a := by
+      exact Products.Functoriality.uncurryComposite P _ _
+    _ =₁ (localCurve alpha ◦ J.interval.functor) ◦ W.map a := by
+      exact (P.beta (localCurve alpha ◦ J.interval.functor)) ⁻¹ ▷ W.map a
+    _ =₁ localCurve alpha ◦ (J.interval.functor ◦ W.map a) := by exact comp_assoc _ _ _
+    _ =₁ localCurve alpha ◦ (b ◦ W.terminal.functor) := by exact localCurve alpha ◁ image
+    _ =₁ (localCurve alpha ◦ b) ◦ W.terminal.functor := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ localName h ◦ W.terminal.functor := by exact localFace alpha b frame ▷ W.terminal.functor
+    _ =₁ localName h ◦ terminate (W.obj One) := by exact localName h ◁ terminal_identification _ _
+    _ =₁ _ := by exact P.beta (localName h ◦ terminate (W.obj One))
+
+def source : curve P J alpha ◦ zero =₁ namedParameter P f :=
+  Products.Reflection.point P PU (faceRoute P J alpha zero zero J.zeroImage (decode alpha).source_frame)
+
+def target : curve P J alpha ◦ one =₁ namedParameter P g :=
+  Products.Reflection.point P PU (faceRoute P J alpha one one J.oneImage (decode alpha).target_frame)
+
+def sourceImage : Products.Reflection.action P (source P PU J alpha) =₂
+    faceRoute P J alpha zero zero J.zeroImage (decode alpha).source_frame :=
+  Products.Reflection.pointImage P PU _
+
+def targetImage : Products.Reflection.action P (target P PU J alpha) =₂
+    faceRoute P J alpha one one J.oneImage (decode alpha).target_frame :=
+  Products.Reflection.pointImage P PU _
+
+end SCT.Contexts.Totalization.Directed
+end
+
+
+/-! Evaluate the actual categorical interval curve at a local point. The local
+terminal normalization is exposed as a full identification of its restricted
+diagram with the constant diagram, including both selected face equations. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Totalization.Directed
+open SCT SCT.Operations SCT.Contexts SCT.Contexts.Totalization
+open SCT.Contexts.Totalization.Directed SCT.Morphism SCT.Morphism.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.Product.Constructions SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+section Curve
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (J : PreservesWalkingInterval W)
+  {B C : CAT (extend Γ A)} {f g : MAP B C}
+  (alpha : MorphismFamily f g) (t : MAP One B)
+
+local notation "r" => curve P J alpha
+local notation "w" => W.map r
+local notation "E" => P.evaluation (Fun B C)
+local notation "D" => DiagramFamily.diagram (decode alpha)
+
+/-- The whole curve is evaluated using its actual dependent-product beta. -/
+def curveAtPoint :
+    localEvaluation P B C ◦ productMap t w =₁
+      D ◦ productMap t J.interval.functor := by
+  let v : MAP (One ×ₛ W.obj («[1]» : CAT Γ)) (W.obj («[1]» : CAT Γ) ×ₛ B) :=
+    pair pr₂ (t ◦ pr₁)
+  have input : swap ◦ productMap t w =₁ productMap w (id₁ B) ◦ v := by
+    calc
+      _ =₁ pair (pr₂ ◦ productMap t w) (pr₁ ◦ productMap t w) := by
+        exact pair_pre _ _ _
+      _ =₁ pair (w ◦ pr₂) (t ◦ pr₁) := by
+        exact pair_eq (pair_β₂ _ _) (pair_β₁ _ _)
+      _ =₁ pair (w ◦ pr₂) (id₁ B ◦ (t ◦ pr₁)) := by
+        exact pair_eq (id₂ _) ((comp_unitL _) ⁻¹)
+      _ =₁ _ := by exact (productMap_pair w (id₁ B) pr₂ (t ◦ pr₁)) ⁻¹
+  have output :
+      swap ◦ (productMap J.interval.functor (id₁ B) ◦ v) =₁
+        productMap t J.interval.functor := by
+    calc
+      _ =₁ swap ◦ pair (J.interval.functor ◦ pr₂) (id₁ B ◦ (t ◦ pr₁)) := by
+        exact swap ◁ productMap_pair J.interval.functor (id₁ B) pr₂ (t ◦ pr₁)
+      _ =₁ pair
+          (pr₂ ◦ pair (J.interval.functor ◦ pr₂) (id₁ B ◦ (t ◦ pr₁)))
+          (pr₁ ◦ pair (J.interval.functor ◦ pr₂) (id₁ B ◦ (t ◦ pr₁))) := by
+        exact pair_pre _ _ _
+      _ =₁ pair (id₁ B ◦ (t ◦ pr₁)) (J.interval.functor ◦ pr₂) := by
+        exact pair_eq (pair_β₂ _ _) (pair_β₁ _ _)
+      _ =₁ _ := by exact pair_eq (comp_unitL _) (id₂ _)
+  calc
+    _ =₁ funUncurry E ◦ (swap ◦ productMap t w) := by exact comp_assoc _ _ _
+    _ =₁ funUncurry E ◦ (productMap w (id₁ B) ◦ v) := by
+      exact funUncurry E ◁ input
+    _ =₁ (funUncurry E ◦ productMap w (id₁ B)) ◦ v := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ funUncurry (E ◦ w) ◦ v := by
+      exact (evaluate_restrict funEval E w) ⁻¹ ▷ v
+    _ =₁ funUncurry (localCurve alpha ◦ J.interval.functor) ◦ v := by
+      exact evaluate_cong funEval ((P.beta (localCurve alpha ◦ J.interval.functor)) ⁻¹) ▷ v
+    _ =₁ (funUncurry (localCurve alpha) ◦ productMap J.interval.functor (id₁ B)) ◦ v := by
+      exact evaluate_restrict funEval (localCurve alpha) J.interval.functor ▷ v
+    _ =₁ funUncurry (localCurve alpha) ◦ (productMap J.interval.functor (id₁ B) ◦ v) := by
+      exact comp_assoc _ _ _
+    _ =₁ (D ◦ swap) ◦ (productMap J.interval.functor (id₁ B) ◦ v) := by
+      exact funCurry_β (D ◦ swap) ▷ _
+    _ =₁ D ◦ (swap ◦ (productMap J.interval.functor (id₁ B) ◦ v)) := by
+      exact comp_assoc _ _ _
+    _ =₁ _ := by exact D ◁ output
+end Curve
+
+end SCT.Contexts.Totalization.Directed
+end

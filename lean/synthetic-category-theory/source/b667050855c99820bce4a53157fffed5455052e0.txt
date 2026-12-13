@@ -1,0 +1,98 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS06_TerminalExponentiability.ProductProjectionEvaluation.ProductProjectionFamilies
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.WhiskeredComposites
+/-! Literal product regrouping and its compatibility with the classifying
+family. Both structural triangles are displayed rather than identified.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DependentProduct.ProductProjection
+open SCT SCT.Operations SCT.Over SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Product.Constructions SCT.Product.ProductFunctorCoherence
+open SCT.FunctorCategory SCT.FunctorCategory.Evaluation SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {T I W : CAT Γ} (X : CategoryOverBase T)
+local notation "delta" => classifyingMap T I
+local notation "B" => Associativity.backward (C := W) (D := X.category) (E := I)
+local notation "E" => productMap (pr₂ : MAP (W ×ₛ X.category) X.category) (id₁ I)
+local notation "J" => productMap X.map (id₁ I)
+
+def familySourceFrame :
+    (RelativeCurrying.source ((delta ◦ X.map) ◦ (pr₂ : MAP (W ×ₛ X.category) X.category))).map =₁
+    (source (I := I) (RelativeMapping.familySource W X)).map :=
+  sourceFrame (RelativeMapping.familySource W X) ∙ evaluate_eq funEval (comp_assoc pr₂ X.map delta)
+
+def productRegroup : FunctorOverBase
+    (RelativeMapping.familySource W (source (I := I) X))
+    (source (I := I) (RelativeMapping.familySource W X)) :=
+  ⟨B, (J ◁ RelativeCurrying.Families.sourceCoordinate) ∙
+    (comp_assoc B E J ∙ ((productMap_first_comp X.map pr₂) ⁻¹ ▷ B))⟩
+
+def regroupFrame :
+    ((sourceFrame (I := I) X ▷ pr₂) ∙ (RelativeCurrying.Families.regroup (delta ◦ X.map) W).cell) =₂
+    ((productRegroup (I := I) (W := W) X).cell ∙ (familySourceFrame X ▷ B)) :=
+  comp₂_cong (id₂ _) (preWhisker B ◁ (sourceFrameAssociator X) ⁻¹) ∙
+    SCT.Ident.Regrouping.functor_change (sourceFrame X) E B
+      RelativeCurrying.Families.sourceCoordinate
+      (evaluate_restrict funEval (delta ◦ X.map) pr₂) (productMap_first_comp X.map pr₂)
+
+variable {X} (C : CategoryOverBase (T ×ₛ I))
+  (H : RelativeFunctorPullback.Presentation (classifyingMap T I) C)
+  (a : FunctorOverBase (RelativeMapping.familySource W X) H.over)
+
+def familyParameterFrame :
+    (familySourceFrame (I := I) (W := W) X ∙
+      (RelativeCurrying.parameterMap (delta ◦ H.over.map) ((delta ◦ X.map) ◦ pr₂)
+        (familyParameter C H a)).cell) =₂
+    ((productMapOver (I := I) a).cell ∙ (sourceFrame H.over ▷ productMap a.functor (id₁ I))) := by
+  let assoc := comp_assoc (pr₂ : MAP (W ×ₛ X.category) X.category) X.map delta
+  let image := evaluate_eq funEval assoc
+  let post := evaluate_eq funEval (postcompose_over delta a).cell
+  let tail := (evaluate_restrict funEval (delta ◦ H.over.map) a.functor) ⁻¹
+  have cancel : (image ∙ evaluate_eq funEval (familyParameter C H a).cell) =₂ post := by
+    calc
+      _ =₂ image ∙ (image ⁻¹ ∙ post) :=
+        comp₂_cong (id₂ _) (comp₂_cong (evaluate_eq_inverse funEval assoc) (id₂ _) ∙
+          evaluate_eq_composition funEval _ _)
+      _ =₂ _ := comp_inv_left _ _
+  calc
+    _ =₂ sourceFrame (RelativeMapping.familySource W X) ∙
+        ((image ∙ evaluate_eq funEval (familyParameter C H a).cell) ∙ tail) :=
+      comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ sourceFrame (RelativeMapping.familySource W X) ∙ (post ∙ tail) :=
+      comp₂_cong (id₂ _) (comp₂_cong cancel (id₂ _))
+    _ =₂ _ := parameterMapFrame a
+
+/-- A relative family acts on the product source by product substitution
+after regrouping its unchanged external parameter. -/
+def productFamily : FunctorOverBase
+    (RelativeMapping.familySource W (source (I := I) X)) (source (I := I) H.over) :=
+  comp_over (productMapOver (I := I) a) (productRegroup (I := I) (W := W) X)
+
+/-- The external family evaluator is evaluation by the single fixed map,
+with its entire structural triangle retained. -/
+def productFamilyEvaluation : IdentificationOver (A := One)
+    (evaluateFamily X C H a) (comp_over (productEvaluation C H) (productFamily C H a)) := by
+  let evaluator := RelativeCurrying.uncurry C (delta ◦ H.over.map) H.projection
+  let parameter := RelativeCurrying.parameterMap (delta ◦ H.over.map)
+    ((delta ◦ X.map) ◦ pr₂) (familyParameter C H a)
+  let regroup := RelativeCurrying.Families.regroup (delta ◦ X.map) W
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (sourceFrame X ▷ pr₂)
+          (comp_over evaluator (comp_over parameter regroup))) :=
+      SourceTransport.compare _ (familyEvaluationSubstitution C H a)
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (sourceFrame X ▷ pr₂)
+          (comp_over (comp_over evaluator parameter) regroup)) :=
+      SourceTransport.compare _ (inverse_identification_over (IdentificationOver.associator _ _ _))
+    IdentificationOver (A := One) _
+        (comp_over (SourceTransport.transport (familySourceFrame X) (comp_over evaluator parameter))
+          (productRegroup X)) :=
+      SourceTransport.substitution _ _ regroup (productRegroup X).cell (regroupFrame X) _
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (productEvaluation C H) (productMapOver a)) (productRegroup X)) :=
+      (SourceTransport.substitution _ _ parameter (productMapOver a).cell
+        (familyParameterFrame C H a) evaluator).precompose (productRegroup X)
+    IdentificationOver (A := One) _ _ := IdentificationOver.associator _ _ _
+end SCT.DependentProduct.ProductProjection

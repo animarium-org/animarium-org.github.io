@@ -1,0 +1,104 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS01_AdjointSections.AdjointSections
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PostcompositionLaws.FunctorChanges
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentityFamilies.IdentityTransport
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.FunctorsPreserveComposites.CompositionRetargeting
+
+/-! An adjunction transports along identifications of its two functors.
+The transformed unit and counit retain their arrow maps. Horizontal
+composition fixes all vertex comparisons, and associator naturality supplies
+the matching between the four normalized triangle edges.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.FunctorChange
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.FunctorCoherence SCT.Ident.Inverses SCT.Triangle.Segal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D : CAT Γ} {l l' : MAP C D} {r r' : MAP D C}
+
+private def identitySquare {A B : CAT Γ} {f g : MAP A B} (change : f =₁ g) :
+    SquareCell₂ change change (id₂ f) (id₂ g) :=
+  (Single.comp₂_unitR change) ⁻¹ ∙ Single.comp₂_unitL change
+
+private def unitLeft {A B : CAT Γ} {f g : MAP A B} (change : f =₁ g) :
+    SquareCell₂ (id₂ (id₁ B) ⋆ change) change (comp_unitL f) (comp_unitL g) :=
+  Single.postWhisker_id change ∙ comp₂_cong (id₂ _) (Single.hcomp_id_outer (id₁ B) change)
+
+private def unitRight {A B : CAT Γ} {f g : MAP A B} (change : f =₁ g) :
+    SquareCell₂ (change ⋆ id₂ (id₁ A)) change (comp_unitR f) (comp_unitR g) :=
+  Single.preWhisker_id change ∙ comp₂_cong (id₂ _) (Single.hcomp_id_inner change (id₁ A))
+
+variable (adj : Data l r) (left : l =₁ l') (right : r =₁ r')
+
+def unit : MorphismFamily (id₁ C) (r' ◦ l') :=
+  retarget_family adj.unit (id₂ _) (right ⋆ left)
+
+def counit : MorphismFamily (l' ◦ r') (id₁ D) :=
+  retarget_family adj.counit (left ⋆ right) (id₂ _)
+
+local notation "eta" => unit adj left right
+local notation "epsilon" => counit adj left right
+
+def leftFirstSquare : FamilySquare (leftFirst l r adj.unit) (leftFirst l' r' eta)
+    left (left ⋆ (right ⋆ left)) :=
+  (FamilySquare.postcomposeBoth left (FamilySquare.retarget adj.unit (id₂ _) (right ⋆ left))).reframe
+    (comp_unitR l) (id₂ _) (comp_unitR l') (id₂ _) _ _
+    (unitRight left) (identitySquare _)
+
+def leftSecondSquare : FamilySquare (leftSecond l r adj.counit) (leftSecond l' r' epsilon)
+    (left ⋆ (right ⋆ left)) left :=
+  (FamilySquare.restrictBoth left (FamilySquare.retarget adj.counit (left ⋆ right) (id₂ _))).reframe
+    (comp_assoc l r l) (comp_unitL l) (comp_assoc l' r' l') (comp_unitL l') _ _
+    (Single.assoc_natural left right left) (unitLeft left)
+
+def rightFirstSquare : FamilySquare (rightFirst l r adj.unit) (rightFirst l' r' eta)
+    right (right ⋆ (left ⋆ right)) :=
+  (FamilySquare.restrictBoth right (FamilySquare.retarget adj.unit (id₂ _) (right ⋆ left))).reframe
+    (comp_unitL r) (comp_assoc r l r) (comp_unitL r') (comp_assoc r' l' r') _ _
+    (unitLeft right) (Single.assoc_natural right left right)
+
+def rightSecondSquare : FamilySquare (rightSecond l r adj.counit) (rightSecond l' r' epsilon)
+    (right ⋆ (left ⋆ right)) right :=
+  (FamilySquare.postcomposeBoth right (FamilySquare.retarget adj.counit (left ⋆ right) (id₂ _))).reframe
+    (id₂ _) (comp_unitR r) (id₂ _) (comp_unitR r') _ _
+    (identitySquare _) (unitRight right)
+
+def adjunction : Data l' r' where
+  unit := eta
+  counit := epsilon
+  leftTriangle := (adj.leftTriangle.edges.retarget left (left ⋆ (right ⋆ left)) left).presentation.changeEdges
+    (leftFirstSquare adj left right).comparison (leftSecondSquare adj left right).comparison
+    (IdentityTransport.change left)
+  rightTriangle := (adj.rightTriangle.edges.retarget right (right ⋆ (left ⋆ right)) right).presentation.changeEdges
+    (rightFirstSquare adj left right).comparison (rightSecondSquare adj left right).comparison
+    (IdentityTransport.change right)
+
+end SCT.Adjunction.FunctorChange
+
+namespace SCT.Adjunction
+open SCT SCT.Operations SCT.Isomorphism
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D : CAT Γ} {f f' : MAP C D}
+
+def Data.changeFunctors {l l' : MAP C D} {r r' : MAP D C}
+    (adj : Data l r) (left : l =₁ l') (right : r =₁ r') : Data l' r' :=
+  FunctorChange.adjunction adj left right
+
+def LeftAdjointSection.changeFunctors (given : LeftAdjointSection f)
+    {sectionFunctor : MAP D C} (base : f =₁ f') (sectionChange : given.sectionFunctor =₁ sectionFunctor) :
+    LeftAdjointSection f' where
+  sectionFunctor := sectionFunctor
+  adjunction := given.adjunction.changeFunctors sectionChange base
+  unitInverse := given.unitInverse.retarget (id₂ _) (base ⋆ sectionChange)
+
+def RightAdjointSection.changeFunctors (given : RightAdjointSection f)
+    {sectionFunctor : MAP D C} (base : f =₁ f') (sectionChange : given.sectionFunctor =₁ sectionFunctor) :
+    RightAdjointSection f' where
+  sectionFunctor := sectionFunctor
+  adjunction := given.adjunction.changeFunctors base sectionChange
+  counitInverse := given.counitInverse.retarget (base ⋆ sectionChange) (id₂ _)
+
+end SCT.Adjunction

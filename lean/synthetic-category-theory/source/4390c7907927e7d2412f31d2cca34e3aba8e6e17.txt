@@ -1,0 +1,66 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS05_WeakeningPullbacks.WeakeningPullback
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS04_RelativeFamilies.RelativeComposition
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFunctoriality.BaseChangeCalculus
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS02_RelativeCurrying.RelativeFamilyBaseChange
+import SCT.Theory.Contexts
+
+/-! Weakening carries the map between two pullbacks to the base change of
+the weakened map. The proof transports the entire lifting cone.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Theory.ContextTheory.WeakeningBaseChange
+open SCT SCT.Contexts SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Cone SCT.Cone.Identifications SCT.Ident.Coherence
+open SCT.Terminal SCT.Terminal.Constructions SCT.Pullback
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+variable {Γ : Context} {K : AN Γ} (ext : ContextExtension K) {S T : CAT Γ}
+    (f : MAP T S)
+
+abbrev weakened {A : CAT Γ} (X : CategoryOverBase A) :=
+  RelativeFamilies.object (W := ext.weakening) X
+
+def presentation (X : CategoryOverBase S) : BaseChange.Presentation (ext.weakening.map f) (weakened ext X) where
+  category := ext.weakening.obj (BaseChange.object f X).category
+  cone := Internal.ConeTransport.cone ext.weakening (pullback_cone X.map f)
+  universal := Sums.WeakeningPullback.universal ext.products ext.productUniversal ext.sums
+    ext.sumUniversal ext.finite _ _
+
+/-- Weakening a triangle over f retains the compositor on its source. -/
+def along {X : CategoryOverBase T} {Y : CategoryOverBase S} (a : FunctorOverMap f X Y) :
+    FunctorOverMap (ext.weakening.map f) (weakened ext X) (weakened ext Y) :=
+  SourceTransport.transport (ext.weakening.comp f X.map)
+    (RelativeFamilies.functor (W := ext.weakening) a)
+
+def post {X : CategoryOverBase T} {Y Z : CategoryOverBase S}
+    (b : FunctorOverBase Y Z) (a : FunctorOverMap f X Y) :
+    IdentificationOver (A := One) (along ext f (comp_over b a))
+      (comp_over (RelativeFamilies.functor b) (along ext f a)) :=
+  comp_identification_over (SourceTransport.postcompose _ _ _)
+    (SourceTransport.compare _ (RelativeFamilies.composition ext.finite b a))
+
+/-- The selected cone image of the weakened lift has the weakened triangle
+as its right leg. Thus it identifies functors over the base. -/
+def lift {X : CategoryOverBase T} {Y : CategoryOverBase S} (a : FunctorOverMap f X Y) :
+    IdentificationOver (A := One)
+      (RelativeFamilies.functor (W := ext.weakening) (BaseChange.lift (BaseChange.canonical f Y) a))
+      (BaseChange.lift (presentation ext f Y) (along ext f a)) := by
+  let old := BaseChange.canonical f Y
+  let h := BaseChange.lift old a
+  let image := cone_compose (ConeTransport.compare ext.finite (BaseChange.liftImage old a))
+    (cone_inverse (ConeTransport.restrict ext.finite h.functor old.cone))
+  exact BaseChange.liftUnique (presentation ext f Y) _ _ image (id₂ _)
+
+def naturality {X Y : CategoryOverBase S} (a : FunctorOverBase X Y) :
+    IdentificationOver (A := One)
+      (RelativeFamilies.functor (W := ext.weakening)
+        (BaseChange.map (BaseChange.canonical f X) (BaseChange.canonical f Y) a))
+      (BaseChange.map (presentation ext f X) (presentation ext f Y) (RelativeFamilies.functor a)) :=
+  comp_identification_over
+    (BaseChange.liftComparison (presentation ext f Y) (post ext f a (BaseChange.canonical f X).projection))
+    (lift ext f (comp_over a (BaseChange.canonical f X).projection))
+
+end SCT.Theory.ContextTheory.WeakeningBaseChange
+end

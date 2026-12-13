@@ -1,0 +1,92 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS01_DirectedPullbacks.ArrowConeFamilies
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.EndpointNormalization
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.EndpointConeOperations
+
+/-! Decode and reencode the actual arrow cone; its source endpoint presentation retains the complete image and original projected vertex.
+
+Manuscript: Section 4.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DirectedPullback.ArrowConePresentation
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.DirectedPullback
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.HomAndSlices
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context}
+private def coordinateFrame {P D E C : CAT Γ} (projection : MAP D E) (F : MAP E C)
+    {x y : MAP P D} (delta : x =₁ y) (beta : (projection ◦ x) =₁ (projection ◦ y))
+    (image : (projection ◁ delta) =₂ beta) :
+    ((comp_assoc y projection F) ⁻¹ ∙ ((F ◁ beta) ∙ comp_assoc x projection F)) =₂ ((F ◦ projection) ◁ delta) := by
+  calc
+    _ =₂ (comp_assoc y projection F) ⁻¹ ∙ ((F ◁ (projection ◁ delta)) ∙ comp_assoc x projection F) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker F ◁ image ⁻¹) (id₂ _))
+    _ =₂ (comp_assoc y projection F) ⁻¹ ∙ (comp_assoc y projection F ∙ ((F ◦ projection) ◁ delta)) := by
+      exact comp₂_cong (id₂ _) ((Single.postWhisker_comp delta projection F) ⁻¹)
+    _ =₂ _ := by exact inv_comp_left _ _
+
+variable {A B C P : CAT Γ} (f : MAP A C) (g : MAP B C)
+  (s : Cone (endpoints C) (productMap f g) P)
+local notation "x" => pr₁ ◦ Cone.right s
+local notation "y" => pr₂ ◦ Cone.right s
+local notation "alpha" => ArrowConeFamilies.family f g s
+local notation "encoded" => arrowCone f g x y alpha
+
+/-- Decode and re-encode both endpoint frames without dropping the original matching. -/
+def reencode : encoded ≅ᶜ s := by
+  let square := FamilySquare.compose
+    (FamilySquare.retarget (EndpointFiber.familyOfCone s)
+      (comp_assoc s.right pr₁ f) (comp_assoc s.right pr₂ g)).inverse
+    (FamilySquare.compose (ArrowConeFamilies.arrowImage f g x y alpha)
+      (FamilySquare.retarget (EndpointFiber.familyOfCone encoded)
+        (comp_assoc (pair x y) pr₁ f) (comp_assoc (pair x y) pr₂ g)))
+  exact EndpointFiber.recover (pair_η s.right) (square.adjust
+    (coordinateFrame pr₁ f (pair_η s.right) (pair_β₁ x y) (pair₂_β₁ (pair_β₁ x y) (pair_β₂ x y)))
+    (coordinateFrame pr₂ g (pair_η s.right) (pair_β₂ x y) (pair₂_β₂ (pair_β₁ x y) (pair_β₂ x y))))
+end SCT.DirectedPullback.ArrowConePresentation
+namespace SCT.DirectedPullback.SourceEndpointPresentation
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.DirectedPullback SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B P : CAT Γ} (f : MAP A B)
+  (s : Cone (endpoints B) (productMap f (id₁ B)) P)
+
+def cone : Cone (ev₀ : MAP (Ar B) B) f P :=
+  ⟨s.left, pr₁ ◦ s.right, (ArrowConeFamilies.family f (id₁ B) s).source_frame⟩
+
+def comparison : Endpoint.sourceOf f s ≅ᶜ cone f s := by
+  calc
+    _ ≅ᶜ Endpoint.sourceOf f (arrowCone f (id₁ B) (pr₁ ◦ s.right) (pr₂ ◦ s.right)
+        (ArrowConeFamilies.family f (id₁ B) s)) := by
+      exact Endpoint.sourceCompare f (cone_inverse (SCT.DirectedPullback.ArrowConePresentation.reencode f (id₁ B) s))
+    _ ≅ᶜ _ := by exact Endpoint.sourceArrowCone f _ _ _
+
+def universal (given : IsPullback s) : IsPullback (cone f s) :=
+  isPullback_cone_identification (comparison f s) (Endpoint.sourceOfIsPullback f s given)
+
+def canonical : Cone (ev₀ : MAP (Ar B) B) f (category f (id₁ B)) :=
+  cone f (DirectedPullback.cone f (id₁ B))
+
+def canonicalUniversal : IsPullback (canonical f) :=
+  universal f _ (pullback_cone_isPullback _ _)
+
+variable (x : MAP P A) (y : MAP P B) (alpha : MorphismFamily (f ◦ x) (id₁ B ◦ y))
+  (h : MAP P (category f (id₁ B)))
+  (given : cone_restrict h (DirectedPullback.cone f (id₁ B)) ≅ᶜ arrowCone f (id₁ B) x y alpha)
+local notation "vertex" => ArrowConeFamilies.leftVertex f (id₁ B) x y alpha h given
+local notation "familyImage" => ArrowConeFamilies.image f (id₁ B) x y alpha h given
+
+/-- The actual full represented image induces a full endpoint-cone image.
+Its right leg is the original projected vertex, with its pair beta retained. -/
+def image : cone_restrict h (canonical f) ≅ᶜ
+    (⟨alpha.arrow, x, alpha.source_frame⟩ : Cone ev₀ f P) where
+  left := (familyImage).arrow
+  right := vertex
+  compatible := comp₂_assoc _ _ _ ∙ (familyImage).sourceSquare
+
+
+
+end SCT.DirectedPullback.SourceEndpointPresentation

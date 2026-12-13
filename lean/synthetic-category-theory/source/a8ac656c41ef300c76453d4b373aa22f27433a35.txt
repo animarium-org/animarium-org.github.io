@@ -1,0 +1,131 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS06_Associativity.Associativity.FramedSquareUnitCancellation
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionLaws
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointFunctoriality.EndpointFunctorialityLaws
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.ConstantFamilies
+
+/-! Evaluation on native Hom categories of squares into or out of identities
+agrees with native precomposition or postcomposition. The complete endpoint
+cone comparison precedes the map equation, and its recovery image is retained.
+
+Manuscript: Section 4.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DirectedPullback.HomIdentityComposition
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.HomAndSlices
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.Square SCT.Triangle SCT.Triangle.Segal
+open SCT.Isomorphism SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P C T : CAT Γ} {x y : MAP P C}
+  (z : MAP P C) (alpha : MorphismFamily x y) (segal : IsEquiv (short_edges C))
+
+namespace Target
+local notation "firstMap" => Functoriality.map ev₀ alpha.arrow (MorphismFamily.arrow (ConstantFamily.native z)) x z
+  alpha.source_frame (MorphismFamily.source_frame (ConstantFamily.native z))
+local notation "lastMap" => Functoriality.map ev₁ alpha.arrow (MorphismFamily.arrow (ConstantFamily.native z)) y z
+  alpha.target_frame (MorphismFamily.target_frame (ConstantFamily.native z))
+local notation "outputCone" => EndpointFiber.universal (f := x) (g := z)
+variable (c : Cone (endpointMap (Ar C)) (pair alpha.arrow (MorphismFamily.arrow (ConstantFamily.native z))) T)
+local notation "first" => Functoriality.onFamily ev₀ alpha.arrow (MorphismFamily.arrow (ConstantFamily.native z)) x z
+  alpha.source_frame (MorphismFamily.source_frame (ConstantFamily.native z)) c.right (familyOfCone c)
+local notation "last" => Functoriality.onFamily ev₁ alpha.arrow (MorphismFamily.arrow (ConstantFamily.native z)) y z
+  alpha.target_frame (MorphismFamily.target_frame (ConstantFamily.native z)) c.right (familyOfCone c)
+
+def square : FramedSquare first (restrict_family (ConstantFamily.native z) c.right) (restrict_family alpha c.right) last where
+  vertical := familyOfCone c
+  topEdge := Calculation.refl _
+  bottomEdge := Calculation.refl _
+
+def familyComparison : compose segal (restrict_family alpha c.right) last ≅ₘ first :=
+  FramedSquare.cancelRightUnit segal (square z alpha c)
+    (familyTrans (restrict_family_comparison c.right (ConstantFamily.comparison z))
+      (IdentityTransport.restriction z c.right))
+
+def coneComparison :
+    Composition.Precompose.onCone segal x y z alpha
+      (Functoriality.onCone ev₁ alpha.arrow (MorphismFamily.arrow (ConstantFamily.native z)) y z
+        alpha.target_frame (MorphismFamily.target_frame (ConstantFamily.native z)) c) ≅ᶜ
+    Functoriality.onCone ev₀ alpha.arrow (MorphismFamily.arrow (ConstantFamily.native z)) x z
+      alpha.source_frame (MorphismFamily.source_frame (ConstantFamily.native z)) c := by
+  apply boundaryComparison
+  calc
+    _ ≅ₘ compose segal (restrict_family alpha c.right) last :=
+      composeComparison segal (Calculation.refl _) (boundaryImage c.right last)
+    _ ≅ₘ _ := familyComparison z alpha segal c
+
+def mapConeComparison :
+    cone_restrict (Composition.Precompose.map segal x y z alpha ◦ lastMap) outputCone ≅ᶜ
+      cone_restrict firstMap outputCone := by
+  calc
+    _ ≅ᶜ Composition.Precompose.onCone segal x y z alpha
+        (Functoriality.onCone ev₁ alpha.arrow (MorphismFamily.arrow (ConstantFamily.native z)) y z
+          alpha.target_frame (MorphismFamily.target_frame (ConstantFamily.native z)) EndpointFiber.universal) :=
+      Composition.Precompose.computation segal x y z alpha _
+    _ ≅ᶜ _ := coneComparison z alpha segal EndpointFiber.universal
+    _ ≅ᶜ _ := cone_inverse (Functoriality.image ev₀ alpha.arrow (MorphismFamily.arrow (ConstantFamily.native z)) x z
+      alpha.source_frame (MorphismFamily.source_frame (ConstantFamily.native z)))
+
+def mapComparison : (Composition.Precompose.map segal x y z alpha ◦ lastMap) =₁ firstMap :=
+  pullback_reflect _ _ (mapConeComparison z alpha segal)
+
+def mapRecovery : ConeIdentificationEquality
+    (cone_action outputCone (mapComparison z alpha segal))
+    (cone_identification (mapConeComparison z alpha segal)) := PullbackRecovery.recovery_law
+end Target
+
+namespace Source
+local notation "firstMap" => Functoriality.map ev₀ (MorphismFamily.arrow (ConstantFamily.native z)) alpha.arrow z x
+  (MorphismFamily.source_frame (ConstantFamily.native z)) alpha.source_frame
+local notation "lastMap" => Functoriality.map ev₁ (MorphismFamily.arrow (ConstantFamily.native z)) alpha.arrow z y
+  (MorphismFamily.target_frame (ConstantFamily.native z)) alpha.target_frame
+local notation "outputCone" => EndpointFiber.universal (f := z) (g := y)
+variable (c : Cone (endpointMap (Ar C)) (pair (MorphismFamily.arrow (ConstantFamily.native z)) alpha.arrow) T)
+local notation "first" => Functoriality.onFamily ev₀ (MorphismFamily.arrow (ConstantFamily.native z)) alpha.arrow z x
+  (MorphismFamily.source_frame (ConstantFamily.native z)) alpha.source_frame c.right (familyOfCone c)
+local notation "last" => Functoriality.onFamily ev₁ (MorphismFamily.arrow (ConstantFamily.native z)) alpha.arrow z y
+  (MorphismFamily.target_frame (ConstantFamily.native z)) alpha.target_frame c.right (familyOfCone c)
+
+def square : FramedSquare first (restrict_family alpha c.right) (restrict_family (ConstantFamily.native z) c.right) last where
+  vertical := familyOfCone c
+  topEdge := Calculation.refl _
+  bottomEdge := Calculation.refl _
+
+def familyComparison : compose segal first (restrict_family alpha c.right) ≅ₘ last :=
+  FramedSquare.cancelLeftUnit segal (square z alpha c)
+    (familyTrans (restrict_family_comparison c.right (ConstantFamily.comparison z))
+      (IdentityTransport.restriction z c.right))
+
+def coneComparison :
+    Composition.Postcompose.onCone segal z x y alpha
+      (Functoriality.onCone ev₀ (MorphismFamily.arrow (ConstantFamily.native z)) alpha.arrow z x
+        (MorphismFamily.source_frame (ConstantFamily.native z)) alpha.source_frame c) ≅ᶜ
+    Functoriality.onCone ev₁ (MorphismFamily.arrow (ConstantFamily.native z)) alpha.arrow z y
+      (MorphismFamily.target_frame (ConstantFamily.native z)) alpha.target_frame c := by
+  apply boundaryComparison
+  calc
+    _ ≅ₘ compose segal first (restrict_family alpha c.right) :=
+      composeComparison segal (boundaryImage c.right first) (Calculation.refl _)
+    _ ≅ₘ _ := familyComparison z alpha segal c
+
+def mapConeComparison :
+    cone_restrict (Composition.Postcompose.map segal z x y alpha ◦ firstMap) outputCone ≅ᶜ
+      cone_restrict lastMap outputCone := by
+  calc
+    _ ≅ᶜ Composition.Postcompose.onCone segal z x y alpha
+        (Functoriality.onCone ev₀ (MorphismFamily.arrow (ConstantFamily.native z)) alpha.arrow z x
+          (MorphismFamily.source_frame (ConstantFamily.native z)) alpha.source_frame EndpointFiber.universal) :=
+      Composition.Postcompose.computation segal z x y alpha _
+    _ ≅ᶜ _ := coneComparison z alpha segal EndpointFiber.universal
+    _ ≅ᶜ _ := cone_inverse (Functoriality.image ev₁ (MorphismFamily.arrow (ConstantFamily.native z)) alpha.arrow z y
+      (MorphismFamily.target_frame (ConstantFamily.native z)) alpha.target_frame)
+
+def mapComparison : (Composition.Postcompose.map segal z x y alpha ◦ firstMap) =₁ lastMap :=
+  pullback_reflect _ _ (mapConeComparison z alpha segal)
+
+def mapRecovery : ConeIdentificationEquality
+    (cone_action outputCone (mapComparison z alpha segal))
+    (cone_identification (mapConeComparison z alpha segal)) := PullbackRecovery.recovery_law
+end Source
+end SCT.DirectedPullback.HomIdentityComposition

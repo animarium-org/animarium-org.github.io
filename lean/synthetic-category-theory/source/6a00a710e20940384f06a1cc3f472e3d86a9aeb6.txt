@@ -1,0 +1,154 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFunctoriality.BaseChangeCalculus
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.RelativeMappingOperations.RelativeMappingOperations
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeMappingFunctoriality.RelativeMappingFunctoriality
+
+/-! Dependent products: universality is equivalence of the actual represented
+base-change-and-evaluation map, as in def:Dependent_Product.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DependentProduct
+open SCT SCT.Operations SCT.Over
+open SCT.Ident.Coherence SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T : CAT Γ}
+
+structure Evaluation (f : MAP S T) (C : CategoryOverBase S) where
+  product : CategoryOverBase T
+  evaluation : FunctorOverBase (BaseChange.object f product) C
+
+def Evaluation.uncurryMap {f : MAP S T} {C : CategoryOverBase S}
+    (D : Evaluation f C) (E : CategoryOverBase T) :
+    MAP (RelativeMapping.object E D.product) (RelativeMapping.object (BaseChange.object f E) C) :=
+  RelativeMapping.post D.evaluation (BaseChange.object f E) ◦
+    BaseChange.mapping (BaseChange.canonical f E) (BaseChange.canonical f D.product)
+
+/-- The manuscript universal property, with no additional normalization law. -/
+structure Presentation (f : MAP S T) (C : CategoryOverBase S) extends Evaluation f C where
+  universal : (E : CategoryOverBase T) → IsEquiv (toEvaluation.uncurryMap E)
+
+def uncurry {f : MAP S T} {C : CategoryOverBase S} (D : Evaluation f C)
+    {E : CategoryOverBase T} (a : FunctorOverBase E D.product) :
+    FunctorOverBase (BaseChange.object f E) C :=
+  comp_over D.evaluation
+    (BaseChange.map (BaseChange.canonical f E) (BaseChange.canonical f D.product) a)
+
+def curryMap {f : MAP S T} {C : CategoryOverBase S} (D : Presentation f C) (E : CategoryOverBase T) :
+    MAP (RelativeMapping.object (BaseChange.object f E) C) (RelativeMapping.object E D.product) :=
+  (D.universal E).inverse
+
+def curry {f : MAP S T} {C : CategoryOverBase S} (D : Presentation f C)
+    {E : CategoryOverBase T} (a : FunctorOverBase (BaseChange.object f E) C) :
+    FunctorOverBase E D.product :=
+  RelativeMapping.decode (curryMap D E ◦ RelativeMapping.name a)
+
+/-- Decode the actual represented uncurrying map. Its agreement with the
+external pullback-and-composition construction is a separate compatibility. -/
+def representedUncurry {f : MAP S T} {C : CategoryOverBase S} (D : Evaluation f C)
+    {E : CategoryOverBase T} (a : FunctorOverBase E D.product) :
+    FunctorOverBase (BaseChange.object f E) C :=
+  RelativeMapping.decode (D.uncurryMap E ◦ RelativeMapping.name a)
+
+def representedBeta {f : MAP S T} {C : CategoryOverBase S} (D : Presentation f C)
+    {E : CategoryOverBase T} (a : FunctorOverBase (BaseChange.object f E) C) :
+    IdentificationOver (A := One) (representedUncurry D.toEvaluation (curry D a)) a := by
+  let point := curryMap D E ◦ RelativeMapping.name a
+  have image : (D.toEvaluation.uncurryMap E ◦ RelativeMapping.name (curry D a)) =₁ RelativeMapping.name a := by
+    calc
+      _ =₁ D.toEvaluation.uncurryMap E ◦ point := by
+        exact D.toEvaluation.uncurryMap E ◁ RelativeMapping.nameDecode point
+      _ =₁ (D.toEvaluation.uncurryMap E ◦ curryMap D E) ◦ RelativeMapping.name a := by
+        exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ id₁ _ ◦ RelativeMapping.name a := by
+        exact ((D.universal E).right_inverse_law ⁻¹) ▷ RelativeMapping.name a
+      _ =₁ RelativeMapping.name a := by exact comp_unitL _
+  exact comp_identification_over (RelativeMapping.decodeName a) (RelativeMapping.decodeAction image)
+
+def representedEta {f : MAP S T} {C : CategoryOverBase S} (D : Presentation f C)
+    {E : CategoryOverBase T} (a : FunctorOverBase E D.product) :
+    IdentificationOver (A := One) (curry D (representedUncurry D.toEvaluation a)) a := by
+  let point := D.toEvaluation.uncurryMap E ◦ RelativeMapping.name a
+  have image : (curryMap D E ◦ RelativeMapping.name (representedUncurry D.toEvaluation a)) =₁
+      RelativeMapping.name a := by
+    calc
+      _ =₁ curryMap D E ◦ point := by exact curryMap D E ◁ RelativeMapping.nameDecode point
+      _ =₁ (curryMap D E ◦ D.toEvaluation.uncurryMap E) ◦ RelativeMapping.name a := by
+        exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ id₁ _ ◦ RelativeMapping.name a := by
+        exact ((D.universal E).left_inverse_law ⁻¹) ▷ RelativeMapping.name a
+      _ =₁ RelativeMapping.name a := by exact comp_unitL _
+  exact comp_identification_over (RelativeMapping.decodeName a) (RelativeMapping.decodeAction image)
+
+/-- Represented uncurrying agrees with pullback followed by evaluation, over S. -/
+def uncurryAgreement {f : MAP S T} {C : CategoryOverBase S} (D : Evaluation f C)
+    {E : CategoryOverBase T} (a : FunctorOverBase E D.product) :
+    IdentificationOver (A := One) (representedUncurry D a) (uncurry D a) := by
+  let B := BaseChange.canonical f E
+  let P := BaseChange.canonical f D.product
+  calc
+    IdentificationOver (A := One) _ (RelativeMapping.decode
+        (RelativeMapping.post D.evaluation B.over ◦ (BaseChange.mapping B P ◦ RelativeMapping.name a))) :=
+      RelativeMapping.decodeAction (comp_assoc _ _ _)
+    IdentificationOver (A := One) _ (comp_over D.evaluation
+        (RelativeMapping.decode (BaseChange.mapping B P ◦ RelativeMapping.name a))) :=
+      RelativeMapping.decodePost D.evaluation _
+    IdentificationOver (A := One) _ _ := (BaseChange.mappingName B P a).postcompose D.evaluation
+
+def curryComparison {f : MAP S T} {C : CategoryOverBase S} (D : Presentation f C)
+    {E : CategoryOverBase T} {a b : FunctorOverBase (BaseChange.object f E) C}
+    (comparison : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (curry D a) (curry D b) :=
+  RelativeMapping.decodeAction (curryMap D E ◁ RelativeMapping.nameComparison comparison)
+
+/-- The actual evaluation after currying recovers the given relative map. -/
+def beta {f : MAP S T} {C : CategoryOverBase S} (D : Presentation f C)
+    {E : CategoryOverBase T} (a : FunctorOverBase (BaseChange.object f E) C) :
+    IdentificationOver (A := One) (uncurry D.toEvaluation (curry D a)) a :=
+  comp_identification_over (representedBeta D a) (uncurryAgreement D.toEvaluation (curry D a)).symm
+
+def eta {f : MAP S T} {C : CategoryOverBase S} (D : Presentation f C)
+    {E : CategoryOverBase T} (a : FunctorOverBase E D.product) :
+    IdentificationOver (A := One) (curry D (uncurry D.toEvaluation a)) a :=
+  comp_identification_over (representedEta D a)
+    (curryComparison D (uncurryAgreement D.toEvaluation a).symm)
+
+/-- An evaluated comparison determines a comparison of its curried relative maps. -/
+def unique {f : MAP S T} {C : CategoryOverBase S} (D : Presentation f C)
+    {E : CategoryOverBase T} {a b : FunctorOverBase E D.product}
+    (image : IdentificationOver (A := One) (uncurry D.toEvaluation a) (uncurry D.toEvaluation b)) :
+    IdentificationOver (A := One) a b :=
+  comp_identification_over (eta D b) (comp_identification_over (curryComparison D image) (eta D a).symm)
+
+variable {P : CAT Γ} {f : MAP S T} {C : CategoryOverBase S}
+
+/-- Uncurrying an entire relative family uses the same base-change lift as
+uncurrying an individual relative functor. -/
+def Evaluation.uncurryFamily (D : Evaluation f C) (E : CategoryOverBase T)
+    (family : FunctorOverBase (RelativeMapping.familySource P E) D.product) :
+    FunctorOverBase (RelativeMapping.familySource P (BaseChange.object f E)) C :=
+  comp_over D.evaluation (BaseChange.familyMap (BaseChange.canonical f E)
+    (BaseChange.canonical f D.product) family)
+
+/-- The represented uncurrying map evaluates to actual uncurrying of families,
+with its structural triangle retained. -/
+def Evaluation.familyImage (D : Evaluation f C) (E : CategoryOverBase T)
+    (h : MAP P (RelativeMapping.object E D.product)) :
+    IdentificationOver (A := One)
+      (RelativeMapping.evaluate (BaseChange.object f E) C (D.uncurryMap E ◦ h))
+      (D.uncurryFamily E (RelativeMapping.evaluate E D.product h)) := by
+  let B := BaseChange.canonical f E
+  let product := BaseChange.canonical f D.product
+  calc
+    IdentificationOver (A := One) _
+        (RelativeMapping.evaluate B.over C
+          (RelativeMapping.post D.evaluation B.over ◦ (BaseChange.mapping B product ◦ h))) :=
+      RelativeMapping.Families.action (comp_assoc _ _ _)
+    IdentificationOver (A := One) _
+        (comp_over D.evaluation (RelativeMapping.evaluate B.over product.over
+          (BaseChange.mapping B product ◦ h))) :=
+      RelativeMapping.Restriction.post D.evaluation _
+    IdentificationOver (A := One) _ _ :=
+      (BaseChange.mappingEvaluation B product h).postcompose D.evaluation
+
+end SCT.DependentProduct

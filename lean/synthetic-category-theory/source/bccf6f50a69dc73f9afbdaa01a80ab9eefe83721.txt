@@ -1,0 +1,96 @@
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS02_Preservation.ChosenLiftPreservation
+
+/-! Recover the image of a chosen lift under a cocartesian functor from its
+directed source evaluation, with the inverse section contraction as image.
+Two arrow families recovered in this way are glued along any identification
+of their evaluations, and the glue evaluates to that identification.
+
+Manuscript: Section 4.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.SectionContractions
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {W Z P : CAT Γ} (E : MAP W Z) (s : MAP Z W)
+  (sigma : id₁ Z =₁ (E ◦ s))
+
+/-- Glue two families recovered from their evaluations along an
+identification of those evaluations. -/
+def glue {u v : MAP P W} (first : u =₁ (s ◦ (E ◦ u))) (second : v =₁ (s ◦ (E ◦ v)))
+    (change : (E ◦ u) =₁ (E ◦ v)) : u =₁ v :=
+  second ⁻¹ ∙ ((s ◁ change) ∙ first)
+
+/-- The glue evaluates to the prescribed identification. -/
+def glueProjection {u v : MAP P W} (first : u =₁ (s ◦ (E ◦ u))) (second : v =₁ (s ◦ (E ◦ v)))
+    (change : (E ◦ u) =₁ (E ◦ v))
+    (firstImage : (E ◁ first) =₂ (contraction E s sigma (E ◦ u)) ⁻¹)
+    (secondImage : (E ◁ second) =₂ (contraction E s sigma (E ◦ v)) ⁻¹) :
+    (E ◁ glue E s first second change) =₂ change := by
+  let a := contraction E s sigma (E ◦ u)
+  let b := contraction E s sigma (E ◦ v)
+  calc
+    _ =₂ (E ◁ second ⁻¹) ∙ ((E ◁ (s ◁ change)) ∙ (E ◁ first)) := by
+      exact comp₂_cong (id₂ _) (postWhisker_comp₂ _ _ _) ∙ postWhisker_comp₂ _ _ _
+    _ =₂ ((E ◁ second) ⁻¹) ∙ ((E ◁ (s ◁ change)) ∙ a ⁻¹) := by
+      exact comp₂_cong (postWhisker_inverse _ _) (comp₂_cong (id₂ _) firstImage)
+    _ =₂ b ∙ ((E ◁ (s ◁ change)) ∙ a ⁻¹) := by
+      exact comp₂_cong (inverse_inverse b ∙ (inv₂ ◁ secondImage)) (id₂ _)
+    _ =₂ (b ∙ (E ◁ (s ◁ change))) ∙ a ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (change ∙ a) ∙ a ⁻¹ := by exact comp₂_cong (naturality E s sigma change) (id₂ _)
+    _ =₂ _ := by exact comp_inv_right change a
+end SCT.Adjunction.SectionContractions
+
+namespace SCT.Fibration.CocartesianFunctor
+open SCT SCT.Operations SCT.DirectedPullback SCT.DirectedEvaluation SCT.DirectedEvaluation.Naturality
+open SCT.Adjunction SCT.Morphism SCT.Isomorphism SCT.Ident.Coherence SCT.FunctorCategory.Functoriality
+open SCT.Ident.Inverses SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D S Q : CAT Γ} (p : MAP C S) (q : MAP D S) (a : MAP C D)
+  (h : (id₁ S ◦ p) =₁ (q ◦ a))
+  (rezkP : RezkCondition (category p (id₁ S)))
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+  (rezkArD : RezkCondition (Ar D))
+  (given : IsCocartesian p q a h rezkP first second)
+  (segalQ : IsEquiv (SCT.Triangle.short_edges (category q (id₁ S))))
+  (arrowSegalQ : IsEquiv (SCT.Triangle.short_edges (Ar (category q (id₁ S)))))
+  (squaresQ : SCT.Square.Gluing.SquareCondition (category q (id₁ S)))
+  (rezkQ : RezkCondition (category q (id₁ S)))
+  (embeddingQ : SCT.Embedding.IsEmbedding (identityArrow (C := category q (id₁ S))))
+local notation "Xp" => category p (id₁ S)
+local notation "V" => Change.map p (id₁ S) q (id₁ S) a (id₁ S) (id₁ S) h (unitCell (id₁ S))
+local notation "F" => funPost (C := SCT.Morphism.Walking.«[1]») a
+local notation "Eq" => DirectedEvaluation.source q
+local notation "sq" => second.sectionFunctor
+local notation "sp" => first.sectionFunctor
+
+/-- The image of a chosen lift is the chosen lift of its own evaluation. -/
+def recovery (input : MAP Q Xp) : (F ◦ (sp ◦ input)) =₁ (sq ◦ (Eq ◦ (F ◦ (sp ◦ input)))) :=
+  (sq ◁ (evaluationAt p q a h rezkP first input) ⁻¹) ∙
+    (chosenLiftImage p q a h rezkP first second rezkArD given input) ⁻¹
+
+/-- Source evaluation sends the recovery to the inverse section contraction. -/
+def recoveryProjection (input : MAP Q Xp) :
+    (Eq ◁ recovery p q a h rezkP first second rezkArD given input) =₂
+      (SectionContractions.contraction Eq sq (second.unitIdentification rezkQ)
+        (Eq ◦ (F ◦ (sp ◦ input)))) ⁻¹ := by
+  let τ := evaluationAt p q a h rezkP first input
+  let σ := SectionContractions.contraction Eq sq (second.unitIdentification rezkQ) (V ◦ input)
+  let ρ := SectionContractions.contraction Eq sq (second.unitIdentification rezkQ)
+    (Eq ◦ (F ◦ (sp ◦ input)))
+  let image := chosenLiftImage p q a h rezkP first second rezkArD given input
+  have projection : (Eq ◁ image) =₂ (τ ⁻¹ ∙ σ) :=
+    chosenLiftImageProjection p q a h rezkP first second rezkArD given segalQ arrowSegalQ squaresQ
+      rezkQ embeddingQ input
+  have natural : (ρ ∙ (Eq ◁ (sq ◁ τ ⁻¹))) =₂ (τ ⁻¹ ∙ σ) :=
+    SectionContractions.naturality Eq sq (second.unitIdentification rezkQ) (τ ⁻¹)
+  calc
+    _ =₂ (Eq ◁ (sq ◁ τ ⁻¹)) ∙ (Eq ◁ image ⁻¹) := by exact postWhisker_comp₂ _ _ _
+    _ =₂ (Eq ◁ (sq ◁ τ ⁻¹)) ∙ (τ ⁻¹ ∙ σ) ⁻¹ := by
+      exact comp₂_cong (id₂ _) ((inv₂ ◁ projection) ∙ postWhisker_inverse _ _)
+    _ =₂ ρ ⁻¹ ∙ (ρ ∙ ((Eq ◁ (sq ◁ τ ⁻¹)) ∙ (τ ⁻¹ ∙ σ) ⁻¹)) := by
+      exact (inv_comp_left ρ _) ⁻¹
+    _ =₂ ρ ⁻¹ ∙ ((τ ⁻¹ ∙ σ) ∙ (τ ⁻¹ ∙ σ) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong natural (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ ρ ⁻¹ ∙ id₂ _ := by exact comp₂_cong (id₂ _) (Single.comp₂_inverseR _)
+    _ =₂ _ := by exact Single.comp₂_unitR _
+end SCT.Fibration.CocartesianFunctor

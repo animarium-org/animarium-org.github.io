@@ -1,0 +1,135 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS01_Fibrations.Lifts
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.WhiskeringFrames
+
+/-! Contextual lifted arrows are restrictions of one universal framed family.
+The normalized target/source is the literal transport of Context.lift.
+Changing context compares these actual families with both endpoint equations.
+This does not identify independently constructed cone-image witnesses.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Morphism SCT.Morphism.Walking
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.Family.WhiskeringFrames
+open SCT.DirectedPullback SCT.DirectedEvaluation SCT.Isomorphism SCT.Ident.Coherence
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B P Q : CAT Γ} (f : MAP A B)
+
+private def identityRestrictionFrame {D P Q R : CAT Γ} (a : MAP R D)
+    (input : MAP P R) (parameters : MAP Q P) :
+    (id₂ (a ◦ (input ◦ parameters)) ∙
+      (comp_assoc parameters input a ∙ ((id₂ (a ◦ input)) ⁻¹ ▷ parameters))) =₂
+      comp_assoc parameters input a := by
+  calc
+    _ =₂ comp_assoc parameters input a ∙ ((id₂ (a ◦ input)) ⁻¹ ▷ parameters) := by
+      exact Single.comp₂_unitL _
+    _ =₂ comp_assoc parameters input a ∙ id₂ _ := by
+      exact comp₂_cong (id₂ _) (preWhisker_id₂ _ _ ∙ (preWhisker parameters ◁ inverse_identity _))
+    _ =₂ _ := by exact Single.comp₂_unitR _
+
+namespace Cocartesian
+variable (rezk : RezkCondition (category f (id₁ B))) (given : IsCocartesianFibration f)
+
+namespace Universal
+
+def sourceFrame : (ev₀ ◦ given.sectionFunctor) =₁ left f (id₁ B) := by
+  calc
+    _ =₁ pr₁ ◦ ((sourceCone f).right ◦ given.sectionFunctor) := by exact (project_pair₁ _ _ _) ⁻¹
+    _ =₁ pr₁ ◦ (cone f (id₁ B)).right := by exact pr₁ ◁ (sectionImage f rezk given).right
+
+def transport : MAP (category f (id₁ B)) A := ev₁ ◦ given.sectionFunctor
+
+def baseTriangle : (f ◦ transport f given) =₁ right f (id₁ B) :=
+  (comp_unitL _ ∙ DirectedPullback.targetFrame f (id₁ B)) ∙
+    ((ev₁ ◁ (sectionImage f rezk given).left) ∙
+      (SCT.PointEvaluation.Postcomposition.point f given.sectionFunctor one) ⁻¹)
+
+def family : MorphismFamily (left f (id₁ B)) (transport f given) where
+  arrow := given.sectionFunctor
+  source_frame := sourceFrame f rezk given
+  target_frame := id₂ _
+
+end Universal
+
+namespace Context
+variable (input : MAP P (category f (id₁ B)))
+
+def family : MorphismFamily (left f (id₁ B) ◦ input) (transport f given input) :=
+  retarget_family (restrict_family (Universal.family f rezk given) input)
+    (id₂ _) (comp_assoc input given.sectionFunctor ev₁)
+
+theorem familyArrow : (family f rezk given input).arrow = lift f given input := rfl
+
+def baseTriangle : (f ◦ transport f given input) =₁ (right f (id₁ B) ◦ input) :=
+  (Universal.baseTriangle f rezk given ▷ input) ∙
+    ((comp_assoc input (Universal.transport f given) f) ⁻¹ ∙
+      (f ◁ comp_assoc input given.sectionFunctor ev₁) ⁻¹)
+
+def familyRestriction (parameters : MAP Q P) :
+    FamilySquare (restrict_family (family f rezk given input) parameters)
+      (family f rezk given (input ◦ parameters))
+      (comp_assoc parameters input (left f (id₁ B)))
+      ((ev₁ ◁ restriction f given input parameters) ∙ comp_assoc parameters (lift f given input) ev₁) :=
+  (FamilySquare.retargetRestrictionTwice (Universal.family f rezk given) input
+    (id₂ _) (comp_assoc input given.sectionFunctor ev₁) parameters
+    (id₂ _) (comp_assoc (input ◦ parameters) given.sectionFunctor ev₁)).adjust
+      (identityRestrictionFrame (left f (id₁ B)) input parameters)
+      (pentagonFrame parameters input given.sectionFunctor ev₁)
+
+end Context
+end Cocartesian
+
+namespace Cartesian
+variable (rezk : RezkCondition (category (id₁ B) f)) (given : IsCartesianFibration f)
+
+namespace Universal
+
+def targetFrame : (ev₁ ◦ given.sectionFunctor) =₁ right (id₁ B) f := by
+  calc
+    _ =₁ pr₂ ◦ ((targetCone f).right ◦ given.sectionFunctor) := by exact (project_pair₂ _ _ _) ⁻¹
+    _ =₁ pr₂ ◦ (cone (id₁ B) f).right := by exact pr₂ ◁ (sectionImage f rezk given).right
+
+def transport : MAP (category (id₁ B) f) A := ev₀ ◦ given.sectionFunctor
+
+def baseTriangle : (f ◦ transport f given) =₁ left (id₁ B) f :=
+  (comp_unitL _ ∙ DirectedPullback.sourceFrame (id₁ B) f) ∙
+    ((ev₀ ◁ (sectionImage f rezk given).left) ∙
+      (SCT.PointEvaluation.Postcomposition.point f given.sectionFunctor zero) ⁻¹)
+
+def family : MorphismFamily (transport f given) (right (id₁ B) f) where
+  arrow := given.sectionFunctor
+  source_frame := id₂ _
+  target_frame := targetFrame f rezk given
+
+end Universal
+
+namespace Context
+variable (input : MAP P (category (id₁ B) f))
+
+def family : MorphismFamily (transport f given input) (right (id₁ B) f ◦ input) :=
+  retarget_family (restrict_family (Universal.family f rezk given) input)
+    (comp_assoc input given.sectionFunctor ev₀) (id₂ _)
+
+theorem familyArrow : (family f rezk given input).arrow = lift f given input := rfl
+
+def baseTriangle : (f ◦ transport f given input) =₁ (left (id₁ B) f ◦ input) :=
+  (Universal.baseTriangle f rezk given ▷ input) ∙
+    ((comp_assoc input (Universal.transport f given) f) ⁻¹ ∙
+      (f ◁ comp_assoc input given.sectionFunctor ev₀) ⁻¹)
+
+def familyRestriction (parameters : MAP Q P) :
+    FamilySquare (restrict_family (family f rezk given input) parameters)
+      (family f rezk given (input ◦ parameters))
+      ((ev₀ ◁ restriction f given input parameters) ∙ comp_assoc parameters (lift f given input) ev₀)
+      (comp_assoc parameters input (right (id₁ B) f)) :=
+  (FamilySquare.retargetRestrictionTwice (Universal.family f rezk given) input
+    (comp_assoc input given.sectionFunctor ev₀) (id₂ _) parameters
+    (comp_assoc (input ◦ parameters) given.sectionFunctor ev₀) (id₂ _)).adjust
+      (pentagonFrame parameters input given.sectionFunctor ev₀)
+      (identityRestrictionFrame (right (id₁ B) f) input parameters)
+
+end Context
+end Cartesian
+end SCT.Fibration

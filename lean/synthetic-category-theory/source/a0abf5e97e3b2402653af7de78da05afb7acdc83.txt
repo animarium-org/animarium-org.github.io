@@ -1,0 +1,87 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS10_IntervalTest.FamilyLocalIntervalPoint
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS04_TerminalObjects.TerminalSubstitution
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS05_Closure.Composition
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS01_LeftRightFibrations.FibrationEquivalences
+
+/-! The native diagonal at any parameter runs equivalently along the interval
+coordinate. Its projection into the weakened interval family is consequently
+a left fibration; no equation between iterated context extensions is needed.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.Recognition.FamilyIntervalProjection
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Contexts SCT.Theory
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.Cone SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Product.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Ident.Coherence SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} (T : ContextTheory) (L : AN Γ) {P A B : CAT Γ}
+local notation "ext" => T.extension L
+local notation "W" => ContextExtension.weakening ext
+local notation "M" => Core.map W
+local notation "Q" => (ext).finite.products
+local notation "I" => (ext).interval.interval
+local notation "aw" => ArrowTransport.map Q I
+local notation "point" => FamilyLocalIntervalPoint.atPoint T L
+
+variable (k : MAP One ((T.extension L).weakening.obj P))
+
+private def constantAtPoint {C : CAT Γ} (alpha : MAP One (Ar C)) :
+    point (const (P := P) alpha) k =₁ NamedArrowTransport.point Q I alpha := by
+  calc
+    _ =₁ aw C ◦ (const (P := (W).obj P) (M alpha ◦ (W).back) ◦ k) := by
+      exact aw C ◁ (Substitution.TerminalSubstitution.constant («W» := W) alpha P ▷ k)
+    _ =₁ aw C ◦ ((M alpha ◦ (W).back) ◦ (terminate ((W).obj P) ◦ k)) := by
+      exact aw C ◁ comp_assoc _ _ _
+    _ =₁ aw C ◦ ((M alpha ◦ (W).back) ◦ id₁ One) := by
+      exact aw C ◁ ((M alpha ◦ (W).back) ◁ terminal_identification _ _)
+    _ =₁ aw C ◦ (M alpha ◦ (W).back) := by exact aw C ◁ comp_unitR _
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+private def identityAtPoint :
+    Points.decode (point (const (P := P) (funName (id₁ («[1]» : CAT Γ)))) k) =₁ (I).isEquiv.inverse := by
+  calc
+    _ =₁ Points.decode (NamedArrowTransport.point Q I (funName (id₁ «[1]»))) := by
+      exact Points.decodeIdentification (constantAtPoint T L k _)
+    _ =₁ Points.decode (funName (M (id₁ «[1]») ◦ (I).isEquiv.inverse)) := by
+      exact Points.decodeIdentification (NamedArrowTransport.arrowName Q I _)
+    _ =₁ M (id₁ «[1]») ◦ (I).isEquiv.inverse := by exact Points.decodeName _
+    _ =₁ id₁ _ ◦ (I).isEquiv.inverse := by exact (W).unit _ ▷ _
+    _ =₁ _ := by exact comp_unitL _
+
+variable (p : MAP A B) (a : MAP P (Ar A))
+local notation "δ" => FamilyIntervalDiagonal.family p a
+local notation "q" => FamilyIntervalDiagonal.projection p a
+local notation "d" => Points.decode (point δ k)
+
+/-- This is the actual projected native interval, not a separately selected insertion. -/
+def intervalImage : (M (pr₂ : MAP (P ×ₛ «[1]») «[1]») ◦ (M q ◦ d)) =₁ (I).isEquiv.inverse := by
+  calc
+    _ =₁ (M pr₂ ◦ M q) ◦ d := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ M (pr₂ ◦ q) ◦ d := by exact ((W).comp _ _) ⁻¹ ▷ d
+    _ =₁ Points.decode (point (funPost (pr₂ ◦ q) ◦ δ) k) := by
+      exact FamilyLocalIntervalPoint.decodedPost T L (pr₂ ◦ q) δ k
+    _ =₁ Points.decode (point (const (P := P) (funName (id₁ «[1]»))) k) := by
+      exact Points.decodeIdentification (aw «[1]» ◁ ((W).point (FamilyIntervalDiagonal.intervalFamily p a) ▷ k))
+    _ =₁ _ := by exact identityAtPoint T L k
+
+private def secondLeft (an : isAn P) : IsLeftFibration (M (pr₂ : MAP (P ×ₛ «[1]») «[1]»)) := by
+  let pc := Core.productComparison W P («[1]» : CAT Γ)
+  have first : (id₁ ((W).obj «[1]») ◦ M (pr₂ : MAP (P ×ₛ «[1]») «[1]»)) =₁ (pr₂ ◦ pc) :=
+    (pair_β₂ _ _) ⁻¹ ∙ comp_unitL _
+  have native : IsLeftFibration (pr₂ : MAP ((W).obj P ×ₛ (W).obj «[1]») ((W).obj «[1]»)) :=
+    BaseChange.left (TerminalBase.product_cone (f := terminate ((W).obj P)) (g := terminate ((W).obj «[1]»)))
+      TerminalBase.product_cone_isPullback
+      (GroupoidBases.left (terminate ((W).obj P)) Groupoid.terminal
+        ((T.toUnivalentTheory.recognition _).toGroupoid ((W).anima an)))
+  exact Fibration.Equivalences.reflectsLeft _ _ pc (id₁ _) first ((Q).isEquiv _ _) (id_isEquiv _) native
+
+def projectedLeft (an : isAn P) : IsLeftFibration (M q ◦ d) :=
+  Composition.cancelLeft _ _ (secondLeft T L an)
+    (equivalenceLeft _ (equiv_transport ((intervalImage T L k p a) ⁻¹) (equiv_inverse (I).isEquiv)))
+
+end SCT.Fibration.Recognition.FamilyIntervalProjection
+end

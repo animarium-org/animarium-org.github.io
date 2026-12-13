@@ -1,0 +1,141 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeFamilyCalculus.RelativeFamilyCalculus
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctor
+
+/-! # Precomposition on relative mapping animae
+
+Evaluating precomposition with `a : X → Y` over `S` gives the evaluated family
+composed with `id_P × a`. If the underlying functor of `a` is an equivalence, then
+precomposition `Map_S(Y, Z) → Map_S(X, Z)` is an equivalence, whose inverse
+precomposes with the inverse of `id_P × a` over `S`.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} {X Y Z : CategoryOverBase S}
+
+/-- The evaluation of `pre a ∘ h` is the evaluation of `h` composed with `id_P × a`. -/
+def preFamilyImage {P : CAT Γ} (a : FunctorOverBase X Y)
+    (h : MAP P (object Y Z)) :
+    IdentificationOver (A := One) (evaluate X Z (pre a Z ◦ h))
+      (comp_over (evaluate Y Z h) (sourceMap P a)) := by
+  apply Restriction.representedEvaluation
+    (action := fun {P} family => comp_over family (sourceMap P a))
+    (onIdentification := fun comparison => comparison.precompose _)
+    (represented := pre a Z) (image := preBeta a Z) (h := h)
+  intro P Q family r
+  calc
+    IdentificationOver (A := One) _
+        (comp_over family (comp_over (sourceMap P a) (Restriction.sourceMap r X))) :=
+      IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _
+        (comp_over family (comp_over (Restriction.sourceMap r Y) (sourceMap Q a))) :=
+      (sourceMapSubstitution r a).postcompose family
+    IdentificationOver (A := One) _ _ := (IdentificationOver.associator _ _ _).symm
+
+namespace SourceInverse
+variable (a : FunctorOverBase X Y) (equivalence : IsEquiv a.functor)
+
+/-- If `a` is an equivalence, so is `id_P × a`. -/
+def extensionIsEquiv (P : CAT Γ) : IsEquiv (sourceMap P a).functor :=
+  SCT.Product.Equivalences.mapIsEquiv _ _ (SCT.Equivalence.id_isEquiv P) equivalence
+
+/-- The inverse of `id_P × a` over `S`. -/
+def extension (P : CAT Γ) : FunctorOverBase (familySource P Y) (familySource P X) :=
+  inverse_over (sourceMap P a) (extensionIsEquiv a equivalence P)
+
+/-- The inverse of `id × a` commutes with substitution `r × id`, over `S`. -/
+def substitution {P Q : CAT Γ} (r : MAP Q P) : IdentificationOver (A := One)
+    (comp_over (extension a equivalence P) (Restriction.sourceMap r Y))
+    (comp_over (Restriction.sourceMap r X) (extension a equivalence Q)) := by
+  apply InverseLaws.RelativeCancellation.value (F := sourceMap P a)
+    (e := extensionIsEquiv a equivalence P)
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (sourceMap P a) (extension a equivalence P)) (Restriction.sourceMap r Y)) :=
+      (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ (comp_over (id_over _) (Restriction.sourceMap r Y)) :=
+      (InverseLaws.RelativeInverse.right_law (F := sourceMap P a)
+        (e := extensionIsEquiv a equivalence P)).precompose _
+    IdentificationOver (A := One) _ (Restriction.sourceMap r Y) := IdentificationOver.leftUnit _
+    IdentificationOver (A := One) _ (comp_over (Restriction.sourceMap r Y) (id_over _)) :=
+      (IdentificationOver.rightUnit _).symm
+    IdentificationOver (A := One) _
+        (comp_over (Restriction.sourceMap r Y) (comp_over (sourceMap Q a) (extension a equivalence Q))) :=
+      (InverseLaws.RelativeInverse.right_law (F := sourceMap Q a)
+        (e := extensionIsEquiv a equivalence Q)).symm.postcompose _
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (Restriction.sourceMap r Y) (sourceMap Q a)) (extension a equivalence Q)) :=
+      (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (sourceMap P a) (Restriction.sourceMap r X)) (extension a equivalence Q)) :=
+      (sourceMapSubstitution r a).symm.precompose _
+    IdentificationOver (A := One) _ _ := IdentificationOver.associator _ _ _
+
+/-- The candidate inverse `Map_S(X, Z) → Map_S(Y, Z)` of precomposition with `a`. -/
+def mapping (Z : CategoryOverBase S) : MAP (object X Z) (object Y Z) :=
+  curry (anima X Z) (comp_over (universalFamily X Z) (extension a equivalence (object X Z)))
+
+/-- The candidate inverse evaluates to composition with the inverse of `id_P × a`. -/
+def familyImage {P : CAT Γ} (h : MAP P (object X Z)) :
+    IdentificationOver (A := One) (evaluate Y Z (mapping a equivalence Z ◦ h))
+      (comp_over (evaluate X Z h) (extension a equivalence P)) := by
+  apply Restriction.representedEvaluation
+    (action := fun {P} family => comp_over family (extension a equivalence P))
+    (onIdentification := fun comparison => comparison.precompose _)
+    (represented := mapping a equivalence Z) (image := beta (anima X Z) _) (h := h)
+  intro P Q family r
+  calc
+    IdentificationOver (A := One) _
+        (comp_over family (comp_over (extension a equivalence P) (Restriction.sourceMap r Y))) :=
+      IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _
+        (comp_over family (comp_over (Restriction.sourceMap r X) (extension a equivalence Q))) :=
+      (substitution a equivalence r).postcompose family
+    IdentificationOver (A := One) _ _ := (IdentificationOver.associator _ _ _).symm
+end SourceInverse
+
+/-- If the underlying functor of `a` is an equivalence, precomposition with `a` is an
+equivalence. -/
+def preIsEquiv (a : FunctorOverBase X Y) (equivalence : IsEquiv a.functor)
+    (Z : CategoryOverBase S) : IsEquiv (pre a Z) := by
+  let backward := SourceInverse.mapping a equivalence Z
+  have left : (backward ◦ pre a Z) =₁ id₁ (object Y Z) := by
+    apply reflect (anima Y Z)
+    calc
+      IdentificationOver (A := One) _
+          (comp_over (evaluate X Z (pre a Z)) (SourceInverse.extension a equivalence (object Y Z))) :=
+        SourceInverse.familyImage a equivalence _
+      IdentificationOver (A := One) _
+          (comp_over (comp_over (universalFamily Y Z) (sourceMap (object Y Z) a))
+            (SourceInverse.extension a equivalence (object Y Z))) :=
+        (preBeta a Z).precompose _
+      IdentificationOver (A := One) _
+          (comp_over (universalFamily Y Z)
+            (comp_over (sourceMap (object Y Z) a) (SourceInverse.extension a equivalence (object Y Z)))) :=
+        IdentificationOver.associator _ _ _
+      IdentificationOver (A := One) _ (comp_over (universalFamily Y Z) (id_over _)) :=
+        (InverseLaws.RelativeInverse.right_law (F := sourceMap (object Y Z) a)
+          (e := SourceInverse.extensionIsEquiv a equivalence _)).postcompose _
+      IdentificationOver (A := One) _ _ := IdentificationOver.rightUnit _
+  have right : (pre a Z ◦ backward) =₁ id₁ (object X Z) := by
+    apply reflect (anima X Z)
+    calc
+      IdentificationOver (A := One) _
+          (comp_over (evaluate Y Z backward) (sourceMap (object X Z) a)) := preFamilyImage a _
+      IdentificationOver (A := One) _
+          (comp_over (comp_over (universalFamily X Z) (SourceInverse.extension a equivalence (object X Z)))
+            (sourceMap (object X Z) a)) :=
+        (beta (anima X Z) _).precompose _
+      IdentificationOver (A := One) _
+          (comp_over (universalFamily X Z)
+            (comp_over (SourceInverse.extension a equivalence (object X Z)) (sourceMap (object X Z) a))) :=
+        IdentificationOver.associator _ _ _
+      IdentificationOver (A := One) _ (comp_over (universalFamily X Z) (id_over _)) :=
+        (InverseLaws.RelativeInverse.left_law (F := sourceMap (object X Z) a)
+          (e := SourceInverse.extensionIsEquiv a equivalence _)).postcompose _
+      IdentificationOver (A := One) _ _ := IdentificationOver.rightUnit _
+  exact ⟨backward, left ⁻¹, right ⁻¹⟩
+end SCT.Over.RelativeMapping

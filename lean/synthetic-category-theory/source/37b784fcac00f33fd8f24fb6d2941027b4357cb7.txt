@@ -1,0 +1,110 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS09_ActionOnFunctorCategories.ContravariantAction.ContravariantFunctorCategory
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS04_PairingAndParameters.ParameterProductFunctoriality
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS04_PairingAndParameters.ParameterProductIdentity.ParameterProductRestrictions
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS08_CurryingRestriction.CurryingArgumentRestriction
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS02_PostcompositionAndPrecomposition.PrecompositionImages.PrecompositionImages
+
+/-! Restricting a natural transformation becomes postcomposition by funPre.
+The diagram comparison uses the actual restriction compositor, whose evaluation
+image identifies the curried vertex with the specified funPre compositor.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.NaturalTransformation.Contravariant.RestrictionComparison
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Product.Constructions SCT.Product.ProductRestriction
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.PointEvaluation
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Triangle SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A C D : CAT Γ} (h : MAP A C) (E : CAT Γ)
+local notation "P" => Fun D E
+local notation "R" => productMap (id₁ P) h
+local notation "e" => funEval (C := D) (D := E)
+
+def vertex (F : MAP C D) :
+    ((e ◦ productMap (id₁ P) F) ◦ R) =₁ (e ◦ productMap (id₁ P) (F ◦ h)) :=
+  post_triangle e (productMap (id₁ P) F) R (restriction_compositor h F)
+
+def restrictedRepresentation (F : MAP C D) :
+    funUncurry (funPre (D := E) h ◦ funPre F) =₁ ((e ◦ productMap (id₁ P) F) ◦ R) :=
+  Representations.shapeRestriction (funPre F) (e ◦ productMap (id₁ P) F) (funPre_β F) h
+
+def vertexImage (F : MAP C D) :
+    SquareCell₂ (evaluate_eq funEval (funPre_comp (D := E) h F)) (vertex h E F)
+      (restrictedRepresentation h E F) (funPre_β (F ◦ h)) := by
+  calc
+    _ =₂ (e ◁ restriction_compositor h F) ∙
+        (comp_assoc R (productMap (id₁ P) F) e ∙
+          ((funPre_β F ▷ R) ∙ funPre_uncurry h (funPre F))) := by
+      exact PrecompositionImages.composition h F
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+def curriedVertex (F : MAP C D) :
+    (funPre (D := E) h ◦ funPre F) =₁ funPre (D := E) (F ◦ h) :=
+  curry_eq funEval (funUniversal A E) (vertex h E F) ∙
+    (Family.CurryingArgumentRestriction.vertex h (e ◦ productMap (id₁ P) F)) ⁻¹
+
+def curriedVertexNative (F : MAP C D) : curriedVertex h E F =₂ funPre_comp (D := E) h F := by
+  let V := (e ◦ productMap (id₁ P) F) ◦ R
+  let gamma := restrictedRepresentation h E F
+  let v := Family.CurryingArgumentRestriction.vertex h (e ◦ productMap (id₁ P) F)
+  have inverseImage : SquareCell₂ (evaluate_eq funEval (v ⁻¹)) (id₂ V) gamma (funCurry_β V) :=
+    replace_edges₂ ((SCT.FunctorCategory.EvaluationChangedRestriction.inverse funEval v) ⁻¹)
+      (inverse_identity _) (transpose_square₂ (inverse_square₂ (transpose_square₂
+        (RepresentedSquares.image (funCurry_β V) gamma (id₂ V)))))
+  have curriedImage := unconst_sides₂ (curry_eq_evaluation funEval (funUniversal A E) (vertex h E F))
+  have fullImage : SquareCell₂ (evaluate_eq funEval (curriedVertex h E F)) (vertex h E F)
+      gamma (funPre_β (F ◦ h)) :=
+    replace_edges₂ ((evaluate_eq_composition funEval _ _) ⁻¹) (Single.comp₂_unitR _)
+      (adjoin_square₂ inverseImage curriedImage)
+  apply evaluation_reflect₂ funEval (funUniversal A E)
+  apply cancel_left (funPre_β (F ◦ h))
+  exact (vertexImage h E F) ⁻¹ ∙ fullImage
+
+variable {F G : MAP C D} (alpha : MorphismFamily F G)
+
+def diagram :
+    DiagramFamilySquare (restrictDiagram (evaluated alpha E) R)
+      (evaluated (restrict_family alpha h) E) (vertex h E F) (vertex h E G) := by
+  let native := DiagramFamilySquare.compose
+    ((ParameterProducts.restrictArgument P h (decode alpha)).postcompose e)
+    (DiagramFamilySquare.postRestriction e (ParameterProducts.family P (decode alpha)) R)
+  let decoded := (ParameterProducts.comparison P ((decodedPresentation alpha).restrict h).decodeComparison).postcompose e
+  let decoded' := decoded.adjust (postWhisker_id₂ _ _) (postWhisker_id₂ _ _)
+  exact (DiagramFamilySquare.compose decoded'.inverse native).adjust
+    (Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _))
+    (Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _))
+
+def square :
+    FamilySquare (Postcomposition.map (funPre h) (family alpha E))
+      (family (restrict_family alpha h) E)
+      (funPre_comp (D := E) h F) (funPre_comp (D := E) h G) := by
+  let before := restrictDiagram (evaluated alpha E) R
+  let after := evaluated (restrict_family alpha h) E
+  let given := diagram h E alpha
+  let curried := Family.Currying.square before after given.identification
+    (vertex h E F) (vertex h E G) given.sourceSquare given.targetSquare
+  exact (FamilySquare.compose curried
+    ((Family.CurryingArgumentRestriction.square h (evaluated alpha E)).inverse)).adjust
+      (curriedVertexNative h E F) (curriedVertexNative h E G)
+
+end SCT.NaturalTransformation.Contravariant.RestrictionComparison
+
+namespace SCT.NaturalTransformation.Contravariant
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A C D : CAT Γ} {F G : MAP C D}
+
+/-- The specified precomposition compositor intertwines restriction of the
+whole natural transformation, including both endpoint frames. -/
+def restriction (alpha : MorphismFamily F G) (h : MAP A C) (E : CAT Γ) :
+    FamilySquare (family (restrict_family alpha h) E)
+      (Postcomposition.map (funPre h) (family alpha E))
+      ((funPre_comp (D := E) h F) ⁻¹) ((funPre_comp (D := E) h G) ⁻¹) :=
+  (RestrictionComparison.square h E alpha).inverse
+
+end SCT.NaturalTransformation.Contravariant

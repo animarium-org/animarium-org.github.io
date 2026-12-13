@@ -1,0 +1,215 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS04_PushoutAxiom.Cocones
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.TriangleCoherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.EndpointTransport
+
+/-! # Operations on cocones
+
+This file changes the legs of a cocone, composes and inverts single identifications
+of cocones, and records how postcomposition acts on cocones and their
+identifications. It then restricts cocones along a map of spans, that is, along
+functors `i : A → A'`, `j : B → B'`, `k : C → C'` with commutative squares
+`u' ∘ i = j ∘ u` and `v' ∘ i = k ∘ v`, and shows that this restriction is compatible
+with identifications and with postcomposition.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+set_option maxHeartbeats 20000
+noncomputable section
+namespace SCT.Cocone
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.EndpointTransport
+open SCT.Ident.FunctorCoherence SCT.Ident.Triangle SCT.Ident.Triangle.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+/-- Replace the legs of a cocone by identified functors and transport the matching
+along these identifications. -/
+def changeLegs (s : Cocone u v D) (left : MAP B D) (right : MAP C D)
+    (leftFrame : s.left =₁ left) (rightFrame : s.right =₁ right) : Cocone u v D where
+  left := left
+  right := right
+  «match» := changeEndpoints (leftFrame ▷ u) (rightFrame ▷ v) s.match
+
+/-- The given cocone is identified with the one with changed legs. -/
+def changeLegsImage (s : Cocone u v D) (left : MAP B D) (right : MAP C D)
+    (leftFrame : s.left =₁ left) (rightFrame : s.right =₁ right) :
+    CoconeIdentification₁ s (changeLegs s left right leftFrame rightFrame) where
+  left := leftFrame
+  right := rightFrame
+  compatible := transpose_square₂ (changeEndpoints_to_square
+    (leftFrame ▷ u) (rightFrame ▷ v) s.match
+    (changeLegs s left right leftFrame rightFrame).match
+    (id₂ (changeLegs s left right leftFrame rightFrame).match))
+
+/-- Composition of single identifications of cocones. -/
+def compare_compose {s t w : Cocone u v D}
+    (second : CoconeIdentification₁ t w) (first : CoconeIdentification₁ s t) :
+    CoconeIdentification₁ s w :=
+  cocone_identification_One (cocone_identification_compose
+    (cocone_identification second) (cocone_identification first))
+
+/-- The inverse of a single identification of cocones. -/
+def compare_inverse {s t : Cocone u v D} (given : CoconeIdentification₁ s t) :
+    CoconeIdentification₁ t s :=
+  cocone_identification_One (cocone_identification_inverse (cocone_identification given))
+
+/-- Postcomposition with `F` carries an identification `s = t` to `F ∘ s = F ∘ t`. -/
+def post_compare (F : MAP D E) {s t : Cocone u v D} (given : CoconeIdentification₁ s t) :
+    CoconeIdentification₁ (cocone_postcompose F s) (cocone_postcompose F t) where
+  left := F ◁ given.left
+  right := F ◁ given.right
+  compatible := by
+    exact (inv_comp_square₂
+      (adjoin_square₂ ((Single.whisker_assoc given.left u F) ⁻¹)
+        ((post_square₂ F given.compatible) ⁻¹))
+      ((Single.whisker_assoc given.right v F) ⁻¹)) ⁻¹
+
+/-- An identification `F = G` of functors identifies the cocones `F ∘ s` and `G ∘ s`. -/
+def post_action (s : Cocone u v D) {F G : MAP D E} (change : F =₁ G) :
+    CoconeIdentification₁ (cocone_postcompose F s) (cocone_postcompose G s) where
+  left := change ▷ s.left
+  right := change ▷ s.right
+  compatible := unconst_sides₂ (post_square_cell_outer v s.right s.left u s.match change)
+
+/-- Postcomposing with `G ∘ F` agrees with postcomposing first with `F`, then with `G`. -/
+def post_associativity {T : CAT Γ} (F : MAP D E) (G : MAP E T) (s : Cocone u v D) :
+    CoconeIdentification₁ (cocone_postcompose (G ◦ F) s)
+      (cocone_postcompose G (cocone_postcompose F s)) where
+  left := comp_assoc s.left F G
+  right := comp_assoc s.right F G
+  compatible := post_square_cell_comp v s.right s.left u s.match F G
+
+namespace Restriction
+variable {A' B' C' : CAT Γ} (u : MAP A B) (v : MAP A C)
+  (u' : MAP A' B') (v' : MAP A' C')
+  (i : MAP A A') (j : MAP B B') (k : MAP C C')
+  (upper : (u' ◦ i) =₁ (j ◦ u)) (lower : (v' ◦ i) =₁ (k ◦ v))
+
+/-- For `f : B' → E`, the identification `(f ∘ j) ∘ u = (f ∘ u') ∘ i` obtained from
+the square `u' ∘ i = j ∘ u` and two associators. -/
+def frame (f : MAP B' E) : ((f ◦ j) ◦ u) =₁ ((f ◦ u') ◦ i) :=
+  (comp_assoc i u' f) ⁻¹ ∙ ((f ◁ upper ⁻¹) ∙ comp_assoc u j f)
+
+/-- The inverse of this identification is the square `u' ∘ i = j ∘ u` postcomposed with `f`. -/
+def frame_inverse (f : MAP B' E) :
+    (frame u u' i j upper f) ⁻¹ =₂ post_square_cell f u j u' i upper := by
+  calc
+    _ =₂ ((f ◁ upper ⁻¹) ∙ comp_assoc u j f) ⁻¹ ∙ ((comp_assoc i u' f) ⁻¹) ⁻¹ := by
+      exact inverse_composite _ _
+    _ =₂ ((comp_assoc u j f) ⁻¹ ∙ (f ◁ upper ⁻¹) ⁻¹) ∙ comp_assoc i u' f := by
+      exact comp₂_cong (inverse_composite _ _) (inverse_inverse _)
+    _ =₂ ((comp_assoc u j f) ⁻¹ ∙ (f ◁ upper)) ∙ comp_assoc i u' f := by
+      exact comp₂_cong (comp₂_cong (id₂ _)
+        (inverse_inverse _ ∙ (inv₂ ◁ postWhisker_inverse f upper))) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+/-- The identification `frame` is natural in `f`. -/
+def frame_natural {f g : MAP B' E} (change : f =₁ g) :
+    ((frame u u' i j upper g) ∙ ((change ▷ j) ▷ u)) =₂
+      (((change ▷ u') ▷ i) ∙ frame u u' i j upper f) := by
+  exact (inv_comp_square₂
+    (adjoin_square₂ ((Single.preWhisker_comp change j u) ⁻¹) (interchange change (upper ⁻¹)))
+    ((Single.preWhisker_comp change u' i) ⁻¹)) ⁻¹
+
+/-- Restrict a cocone under `u'`, `v'` along the map of spans: its legs become
+`left ∘ j` and `right ∘ k`, and its matching is the old one restricted along `i`,
+between the two identifications `frame`. -/
+def value (s : Cocone u' v' E) : Cocone u v E where
+  left := s.left ◦ j
+  right := s.right ◦ k
+  «match» := (frame v v' i k lower s.right) ⁻¹ ∙
+    ((s.match ▷ i) ∙ frame u u' i j upper s.left)
+
+/-- Restriction carries identifications of cocones to identifications. -/
+def compare {s t : Cocone u' v' E} (given : CoconeIdentification₁ s t) :
+    CoconeIdentification₁ (value u v u' v' i j k upper lower s)
+      (value u v u' v' i j k upper lower t) where
+  left := given.left ▷ j
+  right := given.right ▷ k
+  compatible := by
+    exact (inv_comp_square₂
+      (adjoin_square₂ ((frame_natural u u' i j upper given.left) ⁻¹)
+        ((pre_square₂ i given.compatible) ⁻¹))
+      ((frame_natural v v' i k lower given.right) ⁻¹)) ⁻¹
+
+/-- How `frame` for `F ∘ leg` relates to `F` postcomposed with `frame` for `leg`. -/
+private def post_frame {T : CAT Γ} (F : MAP E T) (leg : MAP B' E) :
+    SCT.Ident.Coherence.Boundaries.SquareCell₂ (comp_assoc i (leg ◦ u') F)
+      (comp_assoc j leg F ▷ u)
+      ((frame u u' i j upper (F ◦ leg)) ⁻¹ ∙ ((comp_assoc u' leg F) ⁻¹ ▷ i))
+      ((comp_assoc u (leg ◦ j) F) ⁻¹ ∙ (F ◁ (frame u u' i j upper leg) ⁻¹)) := by
+  let input := comp_assoc j leg F ▷ u
+  let output := comp_assoc u' leg F ▷ i
+  let source := frame u u' i j upper (F ◦ leg)
+  let vertex := comp_assoc i (leg ◦ u') F
+  let endAssoc := comp_assoc u (leg ◦ j) F
+  let restricted := frame u u' i j upper leg
+  let evaluated := post_square_cell F i (leg ◦ u') (leg ◦ j) u restricted
+  have inverseFrame : evaluated ⁻¹ =₂ (endAssoc ⁻¹ ∙ (F ◁ restricted ⁻¹)) ∙ vertex := by
+    calc
+      _ =₂ ((F ◁ restricted) ∙ endAssoc) ⁻¹ ∙ (vertex ⁻¹) ⁻¹ := by exact inverse_composite _ _
+      _ =₂ (endAssoc ⁻¹ ∙ (F ◁ restricted) ⁻¹) ∙ vertex := by
+        exact comp₂_cong (inverse_composite _ _) (inverse_inverse _)
+      _ =₂ _ := by exact comp₂_cong (comp₂_cong (id₂ _) ((postWhisker_inverse F restricted) ⁻¹)) (id₂ _)
+  have square := inverse_square₂ (post_square_cell_comp i u' j u (upper ⁻¹) leg F)
+  have solved : (evaluated ⁻¹) =₂ (input ∙ (source ⁻¹ ∙ output ⁻¹)) := by
+    calc
+      _ =₂ ((evaluated ⁻¹ ∙ output) ∙ output ⁻¹) := by exact (comp_inv_right _ _) ⁻¹
+      _ =₂ ((input ∙ source ⁻¹) ∙ output ⁻¹) := by exact comp₂_cong square (id₂ _)
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+  exact comp₂_cong (id₂ input) (comp₂_cong (id₂ (source ⁻¹))
+    ((preWhisker_inverse (comp_assoc u' leg F) i) ⁻¹)) ∙ (solved ∙ inverseFrame ⁻¹)
+
+/-- Postcomposition commutes with restriction along a map of spans. -/
+def post {T : CAT Γ} (F : MAP E T) (s : Cocone u' v' E) :
+    CoconeIdentification₁
+      (value u v u' v' i j k upper lower (cocone_postcompose F s))
+      (cocone_postcompose F (value u v u' v' i j k upper lower s)) := by
+  let left := frame u u' i j upper s.left
+  let right := frame v v' i k lower s.right
+  let sourceLeft := (frame u u' i j upper (F ◦ s.left)) ⁻¹ ∙ ((comp_assoc u' s.left F) ⁻¹ ▷ i)
+  let sourceRight := (frame v v' i k lower (F ◦ s.right)) ⁻¹ ∙ ((comp_assoc v' s.right F) ⁻¹ ▷ i)
+  let targetLeft := (comp_assoc u (s.left ◦ j) F) ⁻¹ ∙ (F ◁ left ⁻¹)
+  let targetRight := (comp_assoc v (s.right ◦ k) F) ⁻¹ ∙ (F ◁ right ⁻¹)
+  have sourceNormal : (value u v u' v' i j k upper lower (cocone_postcompose F s)).match =₂
+      changeEndpoints sourceLeft sourceRight ((F ◁ s.match) ▷ i) := by
+    calc
+      _ =₂ changeEndpoints ((frame u u' i j upper (F ◦ s.left)) ⁻¹)
+          ((frame v v' i k lower (F ◦ s.right)) ⁻¹) ((cocone_postcompose F s).match ▷ i) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))
+      _ =₂ changeEndpoints ((frame u u' i j upper (F ◦ s.left)) ⁻¹)
+          ((frame v v' i k lower (F ◦ s.right)) ⁻¹)
+          (changeEndpoints ((comp_assoc u' s.left F) ⁻¹ ▷ i) ((comp_assoc v' s.right F) ⁻¹ ▷ i)
+            ((F ◁ s.match) ▷ i)) := by
+        apply changeEndpoints_cong
+        have distribution :
+            (changeEndpoints ((comp_assoc u' s.left F) ⁻¹) ((comp_assoc v' s.right F) ⁻¹)
+              (F ◁ s.match) ▷ i) =₂
+            changeEndpoints ((comp_assoc u' s.left F) ⁻¹ ▷ i) ((comp_assoc v' s.right F) ⁻¹ ▷ i)
+              ((F ◁ s.match) ▷ i) := by
+          exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (preWhisker_inverse _ _) ∙
+            preWhisker_comp₂ _ _ _) ∙ preWhisker_comp₂ _ _ _
+        exact distribution ∙ (preWhisker i ◁ comp₂_cong (id₂ _)
+          (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹)))
+      _ =₂ _ := by exact changeEndpoints_iterated _ _ _ _ _
+  have targetNormal : (cocone_postcompose F (value u v u' v' i j k upper lower s)).match =₂
+      changeEndpoints targetLeft targetRight (F ◁ (s.match ▷ i)) := by
+    calc
+      _ =₂ changeEndpoints ((comp_assoc u (s.left ◦ j) F) ⁻¹)
+          ((comp_assoc v (s.right ◦ k) F) ⁻¹) (F ◁ (value u v u' v' i j k upper lower s).match) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))
+      _ =₂ changeEndpoints ((comp_assoc u (s.left ◦ j) F) ⁻¹)
+          ((comp_assoc v (s.right ◦ k) F) ⁻¹)
+          (changeEndpoints (F ◁ left ⁻¹) (F ◁ right ⁻¹) (F ◁ (s.match ▷ i))) := by
+        apply changeEndpoints_cong
+        exact postWhisker_changeEndpoints _ _ _ _ ∙
+          (postWhisker F ◁ comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹)))
+      _ =₂ _ := by exact changeEndpoints_iterated _ _ _ _ _
+  refine ⟨comp_assoc j s.left F, comp_assoc k s.right F, ?_⟩
+  have transported := transport_square sourceLeft targetLeft sourceRight targetRight
+    ((F ◁ s.match) ▷ i) (F ◁ (s.match ▷ i)) _ _ _ _
+    (post_frame u u' i j upper F s.left) (post_frame v v' i k lower F s.right)
+    (transpose_square₂ (Single.whisker_assoc s.match i F))
+  exact replace_sides₂ (sourceNormal ⁻¹) (targetNormal ⁻¹) transported
+end Restriction
+end SCT.Cocone

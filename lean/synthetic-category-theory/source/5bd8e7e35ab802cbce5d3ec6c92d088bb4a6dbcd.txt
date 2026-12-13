@@ -1,0 +1,114 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS06_FunctorCategories.FunctorCategoryClosure
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.ArrowConePresentations
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS01_AdjointSections.AdjointSectionEquivalenceCancellation
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS01_Fibrations.CartesianCocartesianFibrations.Fibrations
+
+/-! `prop:Cocartesian_Fibrations_Closed_Under_Functor_Categories`.
+
+For `p : C → S` and a category `B`, write `p_* = funPost p : Fun(B, C) → Fun(B, S)`.
+The directed pullback `C ×⃗_S S` is the pullback of `ev₀ : Ar S → S` along `p`
+(`SourceEndpointPresentation.canonical`), so `Fun(B, C ×⃗_S S)` is the pullback of
+`funPost ev₀` along `p_*`. Transporting the source-endpoint presentation of
+`Fun(B,C) ×⃗ Fun(B,S)` along the argument exchange `Ar(Fun(B,S)) ≃ Fun(B, Ar S)`
+gives a second pullback of the same cospan, hence an equivalence
+`m : Fun(B,C) ×⃗ Fun(B,S) → Fun(B, C ×⃗_S S)`.
+
+Under `m`, the directed source evaluation of `p_*` is `funPost` of the directed
+source evaluation of `p`, after the exchange `Ar(Fun(B,C)) ≃ Fun(B, Ar C)`. Both
+sides restrict the presentations to the native endpoint squares, and the
+left-fibration exchange comparison `FunctorExchangeCube.comparison` identifies
+those. A left adjoint section of `source p` therefore gives one of `source p_*`.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FunctorCategoryCocartesian
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Morphism SCT.Morphism.Walking SCT.DirectedPullback
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.ArgumentExchange
+open SCT.FunctorCategory.Currying
+open SCT.Fibration.FunctorExchangeEndpoints SCT.Fibration.FunctorExchangeCones
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C S : CAT Γ} (p : MAP C S) (B : CAT Γ)
+
+local notation "I" => «[1]» (Γ := Γ)
+local notation "pB" => funPost (C := B) p
+local notation "sigma" => SourceEndpointPresentation.canonical p
+local notation "sigmaB" => SourceEndpointPresentation.canonical (funPost (C := B) p)
+local notation "M" => Pullbacks.mappedCone B (SourceEndpointPresentation.canonical p)
+
+/-- `Fun(B, C ×⃗_S S)` as a pullback of `funPost ev₀` along `p_*`. -/
+def mappedUniversal : IsPullback M :=
+  Pullbacks.preserves B sigma (SourceEndpointPresentation.canonicalUniversal p)
+
+/-- The source-endpoint presentation of `Fun(B,C) ×⃗ Fun(B,S)`, with its arrow
+leg moved along the argument exchange. -/
+def exchanged : Cone (funPost (C := B) (evAt (C := S) zero)) pB (category pB (id₁ (Fun B S))) :=
+  FiberFunctorCones.cone (funPost (C := B) (evAt (C := S) zero)) (evAt (C := Fun B S) zero)
+    (exchange I B S) (endpoint zero B S) pB sigmaB
+
+def exchangedUniversal : IsPullback (exchanged p B) :=
+  FiberFunctorCones.preservesPullback (funPost (C := B) (evAt (C := S) zero))
+    (evAt (C := Fun B S) zero) (exchange I B S) (endpoint zero B S) pB
+    (exchangeIsEquiv I B S) sigmaB (SourceEndpointPresentation.canonicalUniversal pB)
+
+/-- The comparison `Fun(B,C) ×⃗ Fun(B,S) → Fun(B, C ×⃗_S S)`. -/
+def comparison : MAP (category pB (id₁ (Fun B S))) (Fun B (category p (id₁ S))) :=
+  UniversalCone.factor (s := M) (e := mappedUniversal p B) (exchanged p B)
+
+def comparisonImage : cone_restrict (comparison p B) M ≅ᶜ exchanged p B :=
+  UniversalCone.β (s := M) (e := mappedUniversal p B) (exchanged p B)
+
+def comparisonIsEquiv : IsEquiv (comparison p B) :=
+  equiv_cancel_left _ _ (mappedUniversal p B)
+    (equiv_transport ((UniversalCone.factor_triangle (s := M) (e := mappedUniversal p B)
+      (exchanged p B)) ⁻¹) (exchangedUniversal p B))
+
+local notation "sP" => DirectedEvaluation.source p
+local notation "sPB" => DirectedEvaluation.source (funPost (C := B) p)
+local notation "ex" => exchange I B C
+
+/-- The restricted source presentation of `p_*` is its native endpoint square. -/
+def sourceNative : cone_restrict sPB sigmaB ≅ᶜ native zero pB :=
+  SourceEndpointPresentation.image pB _ _ _ sPB (DirectedEvaluation.sourceImage pB)
+
+def leftSide : cone_restrict (comparison p B ◦ sPB) M ≅ᶜ
+    cone_restrict ex (Pullbacks.mappedCone B (native zero p)) := by
+  let op := FiberFunctorCones.operation (funPost (C := B) (evAt (C := S) zero))
+    (evAt (C := Fun B S) zero) (exchange I B S) (endpoint zero B S) pB
+  calc
+    _ ≅ᶜ cone_restrict sPB (cone_restrict (comparison p B) M) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict sPB (exchanged p B) := by
+      exact cone_identification_restrict_One sPB (comparisonImage p B)
+    _ ≅ᶜ op.act (cone_restrict sPB sigmaB) := by exact op.restrict sigmaB sPB
+    _ ≅ᶜ op.act (cone_restrict (id₁ _) (native zero pB)) := by
+      exact op.compare (cone_compose (cone_inverse (cone_restrict_id _)) (sourceNative p B))
+    _ ≅ᶜ cone_restrict (ex ◦ id₁ _) (Pullbacks.mappedCone B (native zero p)) := by
+      exact FunctorExchangeCube.comparison zero p (id₁ _)
+    _ ≅ᶜ _ := by exact cone_action_One _ (comp_unitR ex)
+
+def rightSide : cone_restrict (funPost (C := B) sP ◦ ex) M ≅ᶜ
+    cone_restrict ex (Pullbacks.mappedCone B (native zero p)) := by
+  apply CurriedCones.reflect
+  calc
+    _ ≅ᶜ cone_restrict (funUncurry (funPost (C := B) sP ◦ ex)) sigma := by
+      exact Pullbacks.evaluation sigma _
+    _ ≅ᶜ cone_restrict (sP ◦ funUncurry ex) sigma := by
+      exact cone_action_One sigma (funPost_uncurry sP ex)
+    _ ≅ᶜ cone_restrict (funUncurry ex) (cone_restrict sP sigma) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (funUncurry ex) (native zero p) := by
+      exact cone_identification_restrict_One _
+        (SourceEndpointPresentation.image p _ _ _ sP (DirectedEvaluation.sourceImage p))
+    _ ≅ᶜ _ := by exact cone_inverse (Pullbacks.evaluation (native zero p) ex)
+
+/-- Under the comparison, source evaluation of `p_*` is `funPost` of source
+evaluation of `p` after the exchange. -/
+def sourceTriangle : (comparison p B ◦ sPB) =₁ (funPost (C := B) sP ◦ ex) :=
+  UniversalCone.reflect (s := M) (e := mappedUniversal p B) _ _
+    (cone_compose (cone_inverse (rightSide p B)) (leftSide p B))
+
+end SCT.Fibration.FunctorCategoryCocartesian

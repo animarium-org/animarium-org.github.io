@@ -1,0 +1,104 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+import SCT.Tactics.IdentificationNormalization
+
+/-! # Inserting the middle square of a rectangle
+
+Let `outer` be a pullback square and `rectangle` any cone over `g ◦ f, h` on
+`P`. Factoring through `outer` gives a middle map `P → Q` and a square over `f`
+and the left leg of `outer` whose pasting with `outer` is `rectangle`. If the
+rectangle is a pullback square, so is the inserted square. A second version
+takes the middle map and its identification as given.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pullback.Insertion
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Ident.Coherence SCT.Ident.Coherence.Composition SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B X Z Q P : CAT Γ}
+  (f : MAP A B) (g : MAP B Z) {h : MAP X Z}
+  (outer : Cone g h Q) (universal : IsPullback outer)
+  (rectangle : Cone (g ◦ f) h P)
+
+/-- The middle map, by factoring through `outer`. -/
+def middle : MAP P Q :=
+  UniversalCone.factor (s := outer) (e := universal) (Composite.cone f g rectangle)
+
+/-- It restricts `outer` to the rectangle viewed over `g, h`. -/
+def middleImage : cone_restrict (middle f g outer universal rectangle) outer ≅ᶜ
+    Composite.cone f g rectangle := UniversalCone.β (s := outer) (e := universal) _
+
+/-- The inserted square. -/
+def cone : Cone f outer.left P :=
+  ⟨rectangle.left, middle f g outer universal rectangle,
+    (middleImage f g outer universal rectangle).left ⁻¹⟩
+
+/-- Pasting the inserted square recovers both legs and the matching of the
+supplied rectangle. -/
+def image : SCT.Cone.Pasting.flatten f g outer (cone f g outer universal rectangle) ≅ᶜ rectangle := by
+  let inserted := cone f g outer universal rectangle
+  let delta := (middleImage f g outer universal rectangle).left
+  let epsilon := (middleImage f g outer universal rectangle).right
+  let matching := (cone_restrict (middle f g outer universal rectangle) outer).match
+  let result := (Composite.cone f g rectangle).match
+  apply Composite.compatible f g (SCT.Cone.Pasting.flatten f g outer inserted) rectangle (id₂ _) epsilon
+  have cancelImage : (((h ◁ epsilon) ∙ matching) ∙ (g ◁ delta ⁻¹)) =₂ result := by
+    calc
+      _ =₂ (result ∙ (g ◁ delta)) ∙ (g ◁ delta ⁻¹) := by
+        exact comp₂_cong ((middleImage f g outer universal rectangle).compatible ⁻¹) (id₂ _)
+      _ =₂ result ∙ ((g ◁ delta) ∙ (g ◁ delta ⁻¹)) := by exact comp₂_assoc _ _ _
+      _ =₂ result ∙ id₂ _ := by
+        exact comp₂_cong (id₂ _) (postWhisker_id₂ _ _ ∙
+          ((postWhisker g ◁ Single.comp₂_inverseR delta) ∙ (postWhisker_comp₂ _ _ _) ⁻¹))
+      _ =₂ result := by exact Single.comp₂_unitR _
+  calc
+    _ =₂ result ∙ id₂ _ := by
+      exact comp₂_cong (id₂ _) (postWhisker_id₂ _ _ ∙ (postWhisker g ◁ postWhisker_id₂ f _))
+    _ =₂ result := by exact Single.comp₂_unitR _
+    _ =₂ ((h ◁ epsilon) ∙ matching) ∙ (g ◁ delta ⁻¹) := by exact cancelImage ⁻¹
+    _ =₂ (h ◁ epsilon) ∙ (matching ∙ (g ◁ delta ⁻¹)) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((SCT.Cone.Pasting.compositeMatching f g outer inserted) ⁻¹)
+
+/-- If the rectangle is a pullback square, so is the inserted square. -/
+def isPullback (rectangleUniversal : IsPullback rectangle) :
+    IsPullback (cone f g outer universal rectangle) := by
+  apply Pasting.cancelIsPullback f g outer universal
+  exact isPullback_cone_identification (cone_inverse (image f g outer universal rectangle)) rectangleUniversal
+
+end SCT.Pullback.Insertion
+
+/-! ## A prescribed middle map -/
+namespace SCT.Pullback.Insertion.Prescribed
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback.Squares SCT.Ident.Specialization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {A B X Z Q P : CAT Γ} (f : MAP A B) (g : MAP B Z) {h : MAP X Z}
+  (outer : Cone g h Q) (rect : Cone (g ◦ f) h P) (mid : MAP P Q)
+  (im : cone_restrict mid outer ≅ᶜ Composite.cone f g rect)
+
+/-- The inserted square, with matching the inverse left leg of `im`. -/
+def square : Cone f outer.left P := ⟨rect.left, mid, im.left ⁻¹⟩
+
+/-- Pasting it onto `outer` gives back the rectangle. -/
+def image : Cone.Pasting.flatten f g outer (square f g outer rect mid im) ≅ᶜ rect := by
+  let c := square f g outer rect mid im
+  let flat := Cone.Pasting.flatten f g outer c
+  let result := (Composite.cone f g rect).match
+  let m := (cone_restrict mid outer).match
+  apply Composite.compatible f g flat rect (id₂ _) im.right
+  calc
+    _ =₂ result := by normalize_ident_whiskering
+    _ =₂ (result ∙ (g ◁ im.left)) ∙ (g ◁ im.left ⁻¹) := by normalize_ident_whiskering
+    _ =₂ ((h ◁ im.right) ∙ m) ∙ (g ◁ im.left ⁻¹) := by exact comp₂_cong im.compatible (id₂ _)
+    _ =₂ (h ◁ im.right) ∙ (m ∙ (g ◁ im.left ⁻¹)) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((Cone.Pasting.compositeMatching f g outer c) ⁻¹)
+
+/-- If `outer` and the rectangle are pullback squares, so is the inserted square. -/
+def universal (uOuter : IsPullback outer) (uRect : IsPullback rect) : IsPullback (square f g outer rect mid im) :=
+  Pasting.cancelIsPullback f g outer uOuter _ (isPullback_cone_identification
+    (cone_inverse (image f g outer rect mid im)) uRect)
+
+end SCT.Pullback.Insertion.Prescribed

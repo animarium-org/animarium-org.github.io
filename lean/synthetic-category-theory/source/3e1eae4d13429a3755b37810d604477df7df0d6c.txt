@@ -1,0 +1,111 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS06_IteratedContexts.Flattening
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeCartesian.BaseChangeCartesianComparison
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS05_TotalFunctors.TotalMappingCorrespondence
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativePullbackTarget.RelativeMappingPullbackTarget
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeMappingFunctoriality.RelativeMappingEquivalenceDetection
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativePrecomposition.RelativeMappingPrecomposition
+
+/-! The iterated and single theories represent the same families of maps
+from an iterated C to a single-context Y. Each comparison acts on the
+entire mapping anima and hence on identifications with arbitrary parameters.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.Iterated
+open SCT SCT.Operations SCT.Terminal SCT.Ident.Coherence SCT.Equivalence
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Contexts.Recovery SCT.Cone
+open SCT.Cone.Transport SCT.Cone.Universality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {K : AN Γ} {W : Core Γ (extend Γ K)} (T : Totals W)
+  (A : CAT (extend Γ K)) (RA : IsEquiv (localRecovery T.sums T.base A))
+  (X : CategoryOverBase (T.sums.total A))
+
+def readPresentation : BaseChange.Presentation (T.sums.pair A) (RelativeFamilies.object (W := W) X) := by
+  let a := generic T.sums T.base
+  let p := projection T.sums T.base A
+  let B := BaseChange.canonical a (RelativeFamilies.object (W := W) (postcompose_base p X))
+  let D := LocalComparisons.presentation T.sums T.base A RA
+  let F := RelativeFamilies.functor (W := W) (straight T A X)
+  let c := BaseChange.Cartesian.square B D F
+  let z := (BaseChange.Cartesian.agreement B D F).identification
+  exact ⟨B.category, cone_change_legs c c.left (read T A RA X).map (id₂ _) z,
+    isPullback_cone_identification (cone_change_legs_β c c.left (read T A RA X).map (id₂ _) z)
+      (BaseChange.Cartesian.squareUniversal B D F)⟩
+
+end SCT.Contexts.Substitution.Iterated
+end
+
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.Iterated
+open SCT SCT.Operations SCT.Terminal SCT.Ident.Coherence SCT.Equivalence
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Contexts.Recovery SCT.MappingAnima
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {K : AN Γ} {W : Core Γ (extend Γ K)} (T : Totals W)
+
+/-- The hypotheses of the existing total mapping correspondence in one context. -/
+structure MappingData where
+  universal : Products.Universal W T.products
+  anima : Products.PreservesAnimae T.products
+  operations : FamilyOperations.Finite W
+  functors : PreservesFunctorCategories operations.products
+
+namespace MappingData
+variable {T} (M : MappingData T)
+def total (C D : CAT (extend Γ K)) (RD : IsEquiv (localRecovery T.sums T.base D)) :
+    Equiv (T.products.product (Map C D)) (RelativeMapping.object (T.object C) (T.object D)) :=
+  ⟨_, MappingCorrespondence.isEquiv T.products M.universal T.sums T.universal M.operations M.functors M.anima T.base C D RD⟩
+
+def product {C D : CAT (extend Γ K)} (E : Equiv C D) : Equiv (T.products.product C) (T.products.product D) :=
+  ⟨_, Products.Functoriality.mapIsEquiv T.products M.universal E.functor E.isEquiv⟩
+end MappingData
+
+private def thenEquiv {Δ : Context} {B C D : CAT Δ} (F : Equiv B C) (G : Equiv C D) : Equiv B D :=
+  ⟨G.functor ◦ F.functor, equiv_compose _ _ F.isEquiv G.isEquiv⟩
+
+variable (A : CAT (extend Γ K)) (RA : IsEquiv (localRecovery T.sums T.base A)) (M : MappingData T)
+  (V : CategoryOverBase A) (X : CategoryOverBase (T.sums.total A))
+
+/-- Restrict to the sum pair and pull back the target. The two inverse
+universal operations are taken for the actual generic-fiber presentation. -/
+def mixedMapping : Equiv (T.products.product (RelativeMapping.object V (read T A RA X)))
+    (RelativeMapping.object (write T A V) X) := by
+  let B := readPresentation T A RA X
+  let L : Equiv (RelativeMapping.object V (read T A RA X))
+      (RelativeMapping.object (postcompose_base (T.sums.pair A) V) (RelativeFamilies.object (W := W) X)) :=
+    ⟨_, RelativeMapping.PullbackTarget.projectionIsEquiv B V⟩
+  let E := Sums.RelativeRepresentation.isEquiv M.operations.products M.functors M.operations
+    T.products M.universal M.anima T.sums T.universal (write T A V).map
+    (T.sums.pair A ◦ V.map) ((T.sums.mapBeta V.map) ⁻¹) X.map
+  exact thenEquiv (M.product L) ⟨E.inverse, equiv_inverse E⟩
+
+variable (A : AN (extend Γ K)) (R : Contract T.sums T.base)
+  {W' : Core (extend Γ K) (extend (extend Γ K) A)} (TA : Totals W')
+  {anima : isAn (T.sums.total A.category)}
+  {W'' : Core Γ (extend Γ (⟨T.sums.total A.category, anima⟩ : AN Γ))} (TY : Totals W'')
+variable (RA : Contract TA.sums TA.base) (RY : Contract TY.sums TY.base)
+  (MA : MappingData TA) (MY : MappingData TY)
+  (C : CAT (extend (extend Γ K) A)) (Y : CAT (extend Γ (⟨T.sums.total A.category, anima⟩ : AN Γ)))
+
+/-- The equivalence on represented functors and all their identifications.
+Its endpoints are the same double total and successive generic fibers used
+by the object-level inverse equivalences. -/
+def mapping : Equiv (T.products.product (TA.products.product (Map C (backward T A R TA TY Y))))
+    (TY.products.product (Map (forward T A TA TY C) Y)) := by
+  let V := TA.object C
+  let D := read T A.category (R.localEquivalence _) (TY.object Y)
+  let Z := backward T A R TA TY Y
+  let F := Recovery.totalEquivalence TA.products TA.sums TA.universal TA.base RA D.map
+  let localE : Equiv (TA.products.product (Map C Z)) (RelativeMapping.object V D) :=
+    thenEquiv (MA.total C Z (RA.localEquivalence _))
+      ⟨_, RelativeMapping.postIsEquiv F.functor_over_base F.isEquiv V⟩
+  let middle := mixedMapping T A.category (R.localEquivalence _) M V (TY.object Y)
+  let U := Recovery.totalEquivalence TY.products TY.sums TY.universal TY.base RY (write T A.category V).map
+  let target := MY.total (forward T A TA TY C) Y (RY.localEquivalence _)
+  exact thenEquiv (thenEquiv (M.product localE) middle)
+    (thenEquiv ⟨_, RelativeMapping.preIsEquiv U.functor_over_base U.isEquiv (TY.object Y)⟩
+      ⟨target.isEquiv.inverse, equiv_inverse target.isEquiv⟩)
+
+end SCT.Contexts.Substitution.Iterated
+end

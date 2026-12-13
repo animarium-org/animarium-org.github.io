@@ -1,0 +1,101 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS02_DependentSums.SumRestriction
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.WhiskeringEquivalence
+
+/-! Manuscript: Section 5.2. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Sums.Restriction.Along
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.FunctorCoherence SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+variable (P : Products.Data W) (PU : Products.Universal W P) (K : FamilyOperations.Finite W)
+
+def productActionImage {X : CAT Γ} {B : CAT (extend Γ A)}
+    {h k : MAP X (P.product B)} (δ : h =₁ k) :
+    Products.Reflection.action P δ =₂ P.evaluation B ◁ W.point δ := by
+  calc
+    _ =₂ (postWhisker (P.evaluation B) ◦ ((W.paths h k).functor ◦ W.map δ)) ◦ W.back := by
+      exact comp_assoc _ _ _ ▷ W.back
+    _ =₂ _ := by exact comp_assoc _ _ _
+
+variable {X R : CAT Γ} {Y : CAT (extend Γ A)}
+variable (f : MAP (W.obj X) Y) (e : IsEquiv (P.curry f))
+variable {a b : MAP R X}
+
+def imageNaturality (σ : a =₁ b) :
+    SquareCell₂ (Products.Reflection.action P (P.curry f ◁ σ))
+      (f ◁ W.point σ) (image P f a) (image P f b) := by
+  let first := post_square₂ (P.evaluation Y) (K.scalarInstances.post (P.curry f) σ)
+  let second := inverse_square₂ (Single.postWhisker_comp (W.point σ) (W.map (P.curry f)) (P.evaluation Y))
+  let third := unconst_sides₂ (interchange_fixedOuter ((P.beta f) ⁻¹) (W.point σ))
+  exact replace_edges₂ ((productActionImage P _) ⁻¹) (id₂ _)
+    (paste_square₂ (paste_square₂ first second) third)
+
+/-- Whole-family naturality of the same uncurrying image, with the original
+scalar frames retained at both endpoints. -/
+def imageFamilyNaturality {V : CAT Γ} (sigma : MAP V (a ＝ b)) :
+    FamilySquares.Square (image P f a) (image P f b)
+      (P.uncurryFamily (P.curry f ◦ a) (P.curry f ◦ b) ◦ W.map (P.curry f ◁ sigma))
+      (f ◁ W.family sigma) := by
+  have first := FamilySquares.post (P.evaluation Y) (FamilySquares.postImage K.operations (P.curry f) sigma)
+  have second := FamilySquares.inverse
+    (SCT.Ident.Whiskering.postWhisker_comp (W.family sigma) (W.map (P.curry f)) (P.evaluation Y))
+  have third := interchange_fixedOuter ((P.beta f) ⁻¹) (W.family sigma)
+  exact replace_edges₂ ((comp_assoc _ _ _) ⁻¹) (id₂ _)
+    (FamilySquares.paste (FamilySquares.paste first second) third)
+
+/-- The selected reflection recovers the prescribed cell under the actual action. -/
+def reflectImage (t : f ◦ W.map a =₁ f ◦ W.map b) :
+    (f ◁ W.point (reflect P PU f e t)) =₂ t := by
+  let q := (image P f b) ⁻¹ ∙ (t ∙ image P f a)
+  let δ := Products.Reflection.point P PU q
+  let σ := reflect P PU f e t
+  have lifted : Products.Reflection.action P (P.curry f ◁ σ) =₂
+      Products.Reflection.action P δ :=
+    (P.uncurryFamily (P.curry f ◦ a) (P.curry f ◦ b) ◁
+      W.point (equiv_reflect_image e δ)) ▷ W.back
+  apply cancel_right (image P f a)
+  calc
+    _ =₂ image P f b ∙ Products.Reflection.action P (P.curry f ◁ σ) := by
+      exact (imageNaturality P K f σ) ⁻¹
+    _ =₂ image P f b ∙ Products.Reflection.action P δ := by exact comp₂_cong (id₂ _) lifted
+    _ =₂ image P f b ∙ q := by exact comp₂_cong (id₂ _) (Products.Reflection.pointImage P PU q)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+end SCT.Contexts.Sums.Restriction.Along
+
+namespace SCT.Contexts.Sums.Restriction
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+variable (P : Products.Data W) (PU : Products.Universal W P)
+variable (S : Sums.Data W) (U : Sums.Universal W P S) (K : FamilyOperations.Finite W)
+variable {B : CAT (extend Γ A)} {D R : CAT Γ} {h k : MAP (S.total B) D}
+
+def familyReflectImage {α β : MAP R (h ＝ k)}
+    (t : S.flattenFamily h k ◦ W.map α =₁ S.flattenFamily h k ◦ W.map β) :
+    (S.flattenFamily h k ◁ W.point (familyReflect P PU S U t)) =₂ t :=
+  Along.reflectImage P PU K (S.flattenFamily h k) (U.identification h k) t
+
+/-- The higher action framed by the two actual restriction reassociations. -/
+def actionCongruence {α β : MAP R (h ＝ k)} (σ : α =₁ β) :
+    actionFamily S α =₁ actionFamily S β :=
+  actionFamilyImage S β ∙ ((S.flattenFamily h k ◁ W.point σ) ∙ (actionFamilyImage S α) ⁻¹)
+
+def reflectFamilyImage {α β : MAP R (h ＝ k)} (t : actionFamily S α =₁ actionFamily S β) :
+    actionCongruence S (reflectFamily S P PU U t) =₂ t := by
+  let a := actionFamilyImage S α
+  let b := actionFamilyImage S β
+  have raw := familyReflectImage P PU S U K (b ⁻¹ ∙ (t ∙ a))
+  calc
+    _ =₂ b ∙ ((b ⁻¹ ∙ (t ∙ a)) ∙ a ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong raw (id₂ _))
+    _ =₂ (b ∙ (b ⁻¹ ∙ (t ∙ a))) ∙ a ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (t ∙ a) ∙ a ⁻¹ := by exact comp₂_cong (comp_inv_left _ _) (id₂ _)
+    _ =₂ t := by exact comp_inv_right _ _
+
+end SCT.Contexts.Sums.Restriction
+end

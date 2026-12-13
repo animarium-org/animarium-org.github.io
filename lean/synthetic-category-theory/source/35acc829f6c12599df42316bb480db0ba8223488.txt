@@ -1,0 +1,74 @@
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS03_AbsoluteSlices.TerminalBaseDiagrams
+
+/-! The terminal-base diagram comparison preserves postcomposition.
+The proof computes evaluation, first in dependent products, then after
+projection from the target pullback, and finally in the ordinary functor category.
+
+Manuscript: Section 3.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeDiagramSlice.TerminalBaseDiagrams
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase SCT.Ident.Coherence
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+/-- Dependent-product functoriality computes on any supplied pullback source. -/
+def mapAtSource {S T : CAT Γ} {f : MAP S T} {C D : CategoryOverBase S}
+    (P : DependentProduct.Presentation f C) (Q : DependentProduct.Presentation f D)
+    (a : FunctorOverBase C D) {X : CategoryOverBase T}
+    (B : BaseChange.Presentation f X) (r : FunctorOverBase X P.product) :
+    IdentificationOver (A := One)
+      (Q.toEvaluation.atSource B (comp_over (DependentProduct.map P Q a) r))
+      (comp_over a (P.toEvaluation.atSource B r)) := by
+  let source := BaseChange.canonical f P.product
+  let restriction := BaseChange.map B source r
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (DependentProduct.uncurry Q.toEvaluation (DependentProduct.map P Q a)) restriction) := by
+      exact Q.toEvaluation.atSourcePrecompose B source _ r
+    IdentificationOver (A := One) _ (comp_over (comp_over a P.evaluation) restriction) := by
+      exact (DependentProduct.mapEvaluation P Q a).precompose restriction
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.associator _ _ _
+
+variable (Y C D : CategoryOverBase (One : CAT Γ))
+  (P : RelativeFunctor.Presentation Y C) (Q : RelativeFunctor.Presentation Y D)
+  (f : FunctorOverBase C D)
+
+def postcompose : FunctorOverBase P.product Q.product :=
+  DependentProduct.map P Q (BaseChange.map (BaseChange.canonical Y.map C)
+    (BaseChange.canonical Y.map D) f)
+
+/-- Projecting the mapped evaluation gives ordinary postcomposition. -/
+def postcomposeEvaluation : (familyEvaluation Y D Q (postcompose Y C D P Q f)).functor =₁
+    f.functor ◦ (directEvaluation Y C P).functor := by
+  let source := RelativeFunctor.GlobalSections.evaluationSource (id₁ One) Y P.product
+  let parameter := parameterProjection P.product
+  let targetC := BaseChange.canonical Y.map C
+  let targetD := BaseChange.canonical Y.map D
+  let pulled := BaseChange.map targetC targetD f
+  let evaluated := P.toEvaluation.atSource source parameter
+  calc
+    _ =₁ targetD.projection.functor ◦ (pulled.functor ◦ evaluated.functor) := by
+      exact targetD.projection.functor ◁ (mapAtSource P Q pulled source parameter).identification
+    _ =₁ (targetD.projection.functor ◦ pulled.functor) ◦ evaluated.functor := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (f.functor ◦ targetC.projection.functor) ◦ evaluated.functor := by
+      exact (BaseChange.projectionLift targetD (comp_over f targetC.projection)).identification ▷ evaluated.functor
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+/-- The arbitrary relative presentation comparison respects postcomposition. -/
+def postcomposeNaturality :
+    (comparison Y D Q ◦ (postcompose Y C D P Q f).functor) =₁
+      (funPost (C := Y.category) f.functor ◦ comparison Y C P) := by
+  apply reflect funEval (funUniversal Y.category D.category)
+  calc
+    _ =₁ (familyEvaluation Y D Q (postcompose Y C D P Q f)).functor := by
+      exact comparisonFamilyUncurryingImage Y D Q _
+    _ =₁ f.functor ◦ (directEvaluation Y C P).functor := by
+      exact postcomposeEvaluation Y C D P Q f
+    _ =₁ f.functor ◦ funUncurry (comparison Y C P) := by
+      exact f.functor ◁ (directUncurryingImage Y C P) ⁻¹
+    _ =₁ _ := by exact (funPost_uncurry _ _) ⁻¹
+
+end SCT.RelativeDiagramSlice.TerminalBaseDiagrams

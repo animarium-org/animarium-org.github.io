@@ -1,0 +1,165 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.Functoriality
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductPairing.ProductPairing
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.InternalCurrying.InternalCurrying
+/-! # Internal currying on families
+
+Computations with the internal currying equivalence on a family `P → Fun(A × B, D)`:
+the inverse undoes double uncurrying, is compatible with precomposition in the first
+variable, and the comparison commutes with postcomposition.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.InternalCurrying
+open SCT SCT.Operations SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.Product.Constructions SCT.Ident.Coherence
+open SCT.FunctorCategory.Functoriality SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B D P : CAT Γ}
+
+/-- Flattening `inverse ◦ h` gives `uncurry h`. -/
+def inverseFamilyImage (h : MAP P (Fun (A ×ₛ B) D)) :
+    flatten (inverse A B D ◦ h) =₁ funUncurry h := by
+  calc
+    _ =₁ funUncurry (comparison A B D ◦ (inverse A B D ◦ h)) := by
+      exact (comparisonImage _) ⁻¹
+    _ =₁ funUncurry ((comparison A B D ◦ inverse A B D) ◦ h) := by
+      exact evaluate_cong funEval ((comp_assoc _ _ _) ⁻¹)
+    _ =₁ funUncurry (id₁ _ ◦ h) := by
+      exact evaluate_cong funEval (comparisonInverse A B D ▷ h)
+    _ =₁ _ := by exact evaluate_cong funEval (comp_unitL h)
+
+/-- Uncurrying `inverse ◦ h` twice gives `uncurry h`, regrouped. -/
+def doubleInverseFamilyImage (h : MAP P (Fun (A ×ₛ B) D)) :
+    doubleUncurry (inverse A B D ◦ h) =₁ (funUncurry h ◦ Associativity.forward) := by
+  calc
+    _ =₁ doubleUncurry (inverse A B D ◦ h) ◦ id₁ _ := by exact (comp_unitR _) ⁻¹
+    _ =₁ doubleUncurry (inverse A B D ◦ h) ◦ (Associativity.backward ◦ Associativity.forward) := by
+      exact _ ◁ Associativity.backward_forward ⁻¹
+    _ =₁ (doubleUncurry (inverse A B D ◦ h) ◦ Associativity.backward) ◦ Associativity.forward := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact inverseFamilyImage h ▷ _
+
+/-- Regrouping the product with the first projection `A × B → A`. -/
+private def firstProjection {O : CAT Γ} (f : MAP A O) :
+    (productMap (id₁ P) (f ◦ pr₁ (C := A) (D := B)) ◦ Associativity.forward) =₁
+      (productMap (id₁ P) f ◦ pr₁) := by
+  calc
+    _ =₁ pair (id₁ P ◦ (pr₁ ◦ pr₁)) ((f ◦ pr₁) ◦ pair (pr₂ ◦ pr₁) pr₂) := by
+      exact productMap_pair _ _ _ _
+    _ =₁ pair (pr₁ ◦ pr₁) (f ◦ (pr₂ ◦ pr₁)) := by
+      exact pair_eq (comp_unitL _) ((f ◁ pair_β₁ _ _) ∙ comp_assoc _ _ _)
+    _ =₁ pair ((id₁ P ◦ pr₁) ◦ pr₁) ((f ◦ pr₂) ◦ pr₁) := by
+      exact (pair_eq (comp_unitL _ ▷ _) (comp_assoc _ _ _)) ⁻¹
+    _ =₁ _ := by exact (pair_pre _ _ _) ⁻¹
+
+/-- A family that depends only on the first input stays independent of the second after
+internal currying: double uncurrying gives the uncurried family composed with the first
+projection. -/
+def inverseFirstProjection {O : CAT Γ} (f : MAP A O) (h : MAP P (Fun O D)) :
+    doubleUncurry (inverse A B D ◦ (funPre (f ◦ pr₁) ◦ h)) =₁
+      (funUncurry (funPre f ◦ h) ◦ pr₁) := by
+  calc
+    _ =₁ funUncurry (funPre (f ◦ pr₁) ◦ h) ◦ Associativity.forward := by exact doubleInverseFamilyImage _
+    _ =₁ (funUncurry h ◦ productMap (id₁ P) (f ◦ pr₁)) ◦ Associativity.forward := by exact funPre_uncurry _ _ ▷ _
+    _ =₁ funUncurry h ◦ (productMap (id₁ P) (f ◦ pr₁) ◦ Associativity.forward) := by exact comp_assoc _ _ _
+    _ =₁ funUncurry h ◦ (productMap (id₁ P) f ◦ pr₁) := by exact _ ◁ firstProjection f
+    _ =₁ (funUncurry h ◦ productMap (id₁ P) f) ◦ pr₁ := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact (funPre_uncurry _ _) ⁻¹ ▷ _
+
+variable {A' : CAT Γ}
+
+/-- Regrouping is natural with respect to a functor on the first input. -/
+private def regroupFirstInput (r : MAP A' A) :
+    (productMap (productMap (id₁ P) r) (id₁ B) ◦ Associativity.backward) =₁
+      (Associativity.backward ◦ productMap (id₁ P) (productMap r (id₁ B))) := by
+  let q := productMap (id₁ P) (productMap r (id₁ B))
+  have middle : ((pr₁ ◦ pr₂) ◦ q) =₁ (r ◦ (pr₁ ◦ pr₂)) := by
+    calc
+      _ =₁ pr₁ ◦ (pr₂ ◦ q) := by exact comp_assoc _ _ _
+      _ =₁ pr₁ ◦ (productMap r (id₁ B) ◦ pr₂) := by exact pr₁ ◁ pair_β₂ _ _
+      _ =₁ (pr₁ ◦ productMap r (id₁ B)) ◦ pr₂ := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (r ◦ pr₁) ◦ pr₂ := by exact pair_β₁ _ _ ▷ _
+      _ =₁ _ := by exact comp_assoc _ _ _
+  have last : ((pr₂ ◦ pr₂) ◦ q) =₁ (pr₂ ◦ pr₂) := by
+    calc
+      _ =₁ pr₂ ◦ (pr₂ ◦ q) := by exact comp_assoc _ _ _
+      _ =₁ pr₂ ◦ (productMap r (id₁ B) ◦ pr₂) := by exact pr₂ ◁ pair_β₂ _ _
+      _ =₁ (pr₂ ◦ productMap r (id₁ B)) ◦ pr₂ := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (id₁ B ◦ pr₂) ◦ pr₂ := by exact pair_β₂ _ _ ▷ _
+      _ =₁ _ := by exact comp_unitL _ ▷ _
+  calc
+    _ =₁ pair (productMap (id₁ P) r ◦ pair pr₁ (pr₁ ◦ pr₂)) (id₁ B ◦ (pr₂ ◦ pr₂)) := by
+      exact productMap_pair _ _ _ _
+    _ =₁ pair (pair pr₁ (r ◦ (pr₁ ◦ pr₂))) (pr₂ ◦ pr₂) := by
+      exact pair_eq (pair_eq (comp_unitL _) (id₂ _) ∙ productMap_pair _ _ _ _) (comp_unitL _)
+    _ =₁ pair (pair (pr₁ ◦ q) ((pr₁ ◦ pr₂) ◦ q)) ((pr₂ ◦ pr₂) ◦ q) := by
+      exact (pair_eq (pair_eq (comp_unitL _ ∙ pair_β₁ _ _) middle) last) ⁻¹
+    _ =₁ _ := by exact (pair_eq (pair_pre _ _ _) (id₂ _) ∙ pair_pre _ _ _) ⁻¹
+
+/-- Flattening is compatible with precomposition along `r : A' → A` in the first input. -/
+def flattenPre (r : MAP A' A) (h : MAP P (Fun A (Fun B D))) :
+    flatten (funPre r ◦ h) =₁
+      (flatten h ◦ productMap (id₁ P) (productMap r (id₁ B))) := by
+  calc
+    _ =₁ (doubleUncurry h ◦ productMap (productMap (id₁ P) r) (id₁ B)) ◦ Associativity.backward := by
+      exact (evaluate_restrict funEval _ _ ∙ evaluate_cong funEval (funPre_uncurry r h)) ▷ _
+    _ =₁ doubleUncurry h ◦ (productMap (productMap (id₁ P) r) (id₁ B) ◦ Associativity.backward) := by
+      exact comp_assoc _ _ _
+    _ =₁ doubleUncurry h ◦ (Associativity.backward ◦ productMap (id₁ P) (productMap r (id₁ B))) := by
+      exact _ ◁ regroupFirstInput r
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+/-- The inverse is compatible with precomposition along `r : A' → A` in the first input. -/
+def inversePre (r : MAP A' A) (h : MAP P (Fun (A ×ₛ B) D)) :
+    (funPre r ◦ (inverse A B D ◦ h)) =₁
+      (inverse A' B D ◦ (funPre (productMap r (id₁ B)) ◦ h)) := by
+  apply reflect
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal (A' ×ₛ B) D)
+  calc
+    _ =₁ flatten (funPre r ◦ (inverse A B D ◦ h)) := by exact comparisonImage _
+    _ =₁ flatten (inverse A B D ◦ h) ◦ productMap (id₁ P) (productMap r (id₁ B)) := by exact flattenPre r _
+    _ =₁ funUncurry h ◦ productMap (id₁ P) (productMap r (id₁ B)) := by exact inverseFamilyImage h ▷ _
+    _ =₁ funUncurry (funPre (productMap r (id₁ B)) ◦ h) := by exact (funPre_uncurry _ _) ⁻¹
+    _ =₁ flatten (inverse A' B D ◦ (funPre (productMap r (id₁ B)) ◦ h)) := by exact (inverseFamilyImage _) ⁻¹
+    _ =₁ _ := by exact (comparisonImage _) ⁻¹
+
+end SCT.FunctorCategory.InternalCurrying
+
+/-! ## Internal currying and postcomposition -/
+namespace SCT.FunctorCategory.InternalCurrying.Postcomposition
+open SCT SCT.Operations SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Functoriality SCT.FunctorCategory.Evaluation SCT.Ident.Coherence
+open SCT.Product.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D P : CAT Γ}
+
+/-- Uncurrying `(f_*)_* ◦ family` twice gives `f` composed with the double uncurrying. -/
+def doubleImage (f : MAP C D) (family : MAP P (Fun A (Fun B C))) :
+    doubleUncurry (funPost (funPost f) ◦ family) =₁ (f ◦ doubleUncurry family) :=
+  funPost_uncurry f (funUncurry family) ∙
+    evaluate_cong funEval (funPost_uncurry (funPost f) family)
+
+/-- The comparison commutes with postcomposition, on families. -/
+def family (f : MAP C D) (h : MAP P (Fun A (Fun B C))) :
+    (comparison A B D ◦ (funPost (funPost f) ◦ h)) =₁
+      (funPost f ◦ (comparison A B C ◦ h)) := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal (A ×ₛ B) D)
+  calc
+    _ =₁ flatten (funPost (funPost f) ◦ h) := by exact comparisonImage _
+    _ =₁ (f ◦ doubleUncurry h) ◦ Associativity.backward := by
+      exact doubleImage f h ▷ _
+    _ =₁ f ◦ flatten h := by exact comp_assoc _ _ _
+    _ =₁ f ◦ funUncurry (comparison A B C ◦ h) := by exact f ◁ (comparisonImage h) ⁻¹
+    _ =₁ _ := by exact (funPost_uncurry _ _) ⁻¹
+
+/-- Internal currying is natural in the target:
+`comparison ◦ (f_*)_* = f_* ◦ comparison`. -/
+def naturality (A B : CAT Γ) (f : MAP C D) :
+    (comparison A B D ◦ funPost (C := A) (funPost (C := B) f)) =₁
+      (funPost f ◦ comparison A B C) :=
+  (funPost f ◁ comp_unitR _) ∙
+    (family f (id₁ _) ∙ (comparison A B D ◁ (comp_unitR _) ⁻¹))
+
+end SCT.FunctorCategory.InternalCurrying.Postcomposition

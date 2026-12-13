@@ -1,0 +1,131 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS07_InternalComposition.InternalComposition
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS03_PullbacksOverBase.ProductFamilies
+
+/-! # Evaluation as a functor over the parameter
+
+A family `f : P → Map(C, D)` evaluates to the functor `(pr₁, f^u) : P × C → P × D` over
+`P`. Evaluation turns internal composition and identities into composition and identities
+of functors over `P`, and identifications of families into identifications over `P`. When
+`P` is an anima, identifications over `P` come from unique identifications of families.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.RelativeEvaluation
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Product.UniversalProperty
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Product.Pairing SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Composition
+open SCT.Over SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P C D E X : CAT Γ}
+
+/-- The evaluation `(pr₁, f^u) : P × C → P × D` of a family, as a functor over `P`. -/
+def evaluated (f : MAP P (Map C D)) := ProductFamilies.lift (uncurry f)
+
+/-- The uncurried form of `f` is the application of `f ∘ pr₁` to `pr₂`. -/
+def uncurryApplication (f : MAP P (Map C D)) :
+    uncurry f =₁ apply (f ◦ pr₁) pr₂ :=
+  mapEval ◁ pair_eq (id₂ _) (comp_unitL pr₂)
+
+/-- The uncurried form of `g ∘ f` is `g^u` after the evaluation of `f`. -/
+def compositionImage (g : MAP P (Map D E)) (f : MAP P (Map C D)) :
+    uncurry (compose g f) =₁ (uncurry g ◦ (evaluated f).functor) := by
+  calc
+    _ =₁ apply (compose g f ◦ pr₁) pr₂ := by exact uncurryApplication _
+    _ =₁ apply (compose (g ◦ pr₁) (f ◦ pr₁)) pr₂ := by
+      exact applyAction (composeRestriction g f pr₁) (id₂ _)
+    _ =₁ apply (g ◦ pr₁) (apply (f ◦ pr₁) pr₂) := by exact applyComposite _ _ _
+    _ =₁ apply (g ◦ pr₁) (uncurry f) := by
+      exact applyAction (id₂ _) ((uncurryApplication f) ⁻¹)
+    _ =₁ _ := by exact (uncurryAt g pr₁ (uncurry f)) ⁻¹
+
+/-- The uncurried form of the identity family is the projection. -/
+def identityImage (P C : CAT Γ) : uncurry (identityFamily (P := P) C) =₁ pr₂ := by
+  calc
+    _ =₁ uncurry (Composition.identity C) ◦ productMap (terminate P) (id₁ C) := by
+      exact uncurry_restrict _ _
+    _ =₁ pr₂ ◦ productMap (terminate P) (id₁ C) := by
+      exact Composition.identityImage C ▷ _
+    _ =₁ id₁ C ◦ pr₂ := by exact pair_β₂ _ _
+    _ =₁ pr₂ := by exact comp_unitL _
+
+/-- The evaluation of `g ∘ f` is the composite of the evaluations, over `P`. -/
+def composition (g : MAP P (Map D E)) (f : MAP P (Map C D)) :
+    IdentificationOver (A := One) (evaluated (compose g f))
+      (comp_over (evaluated g) (evaluated f)) :=
+  comp_identification_over
+    (inverse_identification_over (ProductFamilies.composition (uncurry g) (uncurry f)))
+    (ProductFamilies.Single.action (compositionImage g f))
+
+/-- The evaluation of the identity family is the identity, over `P`. -/
+def identity (P C : CAT Γ) :
+    IdentificationOver (A := One) (evaluated (identityFamily (P := P) C))
+      (id_over (ProductFamilies.productOver P C)) :=
+  comp_identification_over ProductFamilies.identity (ProductFamilies.Single.action (identityImage P C))
+
+section
+local infix:10 " ＝ " => Equalities.EqA X
+variable {f g : MAP P (Map C D)}
+
+/-- Evaluation of an identification of families, as an identification over `P`. -/
+def action (α : f ＝ g) : IdentificationOver (A := X) (evaluated f) (evaluated g) :=
+  ProductFamilies.action (uncurry_eq α)
+
+/-- The second coordinate of an identification of evaluations. -/
+def forget (α : (evaluated f).functor ＝ (evaluated g).functor) : uncurry f ＝ uncurry g :=
+  (const (pair_β₂ pr₁ (uncurry g)) ∙ (pr₂ ◁ α)) ∙ (const (pair_β₂ pr₁ (uncurry f))) ⁻¹
+
+/-- Forgetting the parameter of an evaluated identification gives its uncurried form. -/
+def forgetAction (α : f ＝ g) : forget (action α).identification =₁ uncurry_eq α :=
+  comp_inv_right (uncurry_eq α) (const (pair_β₂ pr₁ (uncurry f))) ∙
+    comp₂_cong (pair_eq_triangle₂ (const (id₂ pr₁)) (uncurry_eq α)) (id₂ _)
+
+/-- Over an anima, an identification of evaluations gives an identification of families. -/
+def recover (pAn : isAn P) (α : IdentificationOver (A := X) (evaluated f) (evaluated g)) : f ＝ g :=
+  uncurry_reflect pAn f g (forget α.identification)
+
+/-- Evaluating the recovered identification gives back the given identification over
+`P`. -/
+def recoverImage (pAn : isAn P) (α : IdentificationOver (A := X) (evaluated f) (evaluated g)) :
+    (action (recover pAn α)).identification =₁ α.identification := by
+  have second := SCT.Ident.Square.replace_edges₂ (id₂ _)
+    (uncurry_reflect_β pAn f g (forget α.identification))
+    (pair_eq_triangle₂ (const (id₂ pr₁)) (uncurry_eq (recover pAn α)))
+  exact pair₂_unique (action (recover pAn α)).over second α.over
+    ((inv_comp_right (const (pair_β₂ pr₁ (uncurry g)) ∙ (pr₂ ◁ α.identification))
+      (const (pair_β₂ pr₁ (uncurry f)))) ⁻¹)
+/-- Evaluation respects equations between identifications. -/
+def actionCongruence {α β : f ＝ g} (p : α =₁ β) :
+    (action α).identification =₁ (action β).identification :=
+  pair_eq_cong (id₂ _) (uncurry_eq_cong p)
+
+/-- Evaluation preserves identity identifications. -/
+def actionIdentity (f : MAP P (Map C D)) :
+    (action (const (P := X) (id₂ f))).identification =₁ const (id₂ (evaluated f).functor) :=
+  const_cong (pair_eq_id_One pr₁ (uncurry f)) ∙
+    (pair_eq_constant (id₂ pr₁) (id₂ (uncurry f)) ∙
+      pair_eq_cong (id₂ _) (uncurry_eq_identity f))
+
+/-- Evaluation preserves composition of identifications. -/
+def actionComposition {h : MAP P (Map C D)} (β : g ＝ h) (α : f ＝ g) :
+    (action (β ∙ α)).identification =₁ ((action β).identification ∙ (action α).identification) :=
+  pair_eq_fixed_first_comp pr₁ (uncurry_eq β) (uncurry_eq α) ∙
+    pair_eq_cong (id₂ _) (uncurry_eq_composition β α)
+
+/-- Over an anima, evaluation reflects equations between identifications. -/
+def reflect (pAn : isAn P) (α β : f ＝ g)
+    (image : (action α).identification =₁ (action β).identification) : α =₁ β := by
+  have forgotten := comp₂_cong
+    (comp₂_cong (id₂ (const (pair_β₂ pr₁ (uncurry g)))) (postWhisker pr₂ ◁ image))
+    (id₂ ((const (pair_β₂ pr₁ (uncurry f))) ⁻¹))
+  exact uncurry_eq_reflect pAn α β (forgetAction β ∙ (forgotten ∙ (forgetAction α) ⁻¹))
+end
+
+/-- Evaluation preserves a single identity identification. -/
+def actionIdentityOne (f : MAP P (Map C D)) :
+    (action (id₂ f)).identification =₂ id₂ (evaluated f).functor :=
+  const_over_terminal (id₂ (evaluated f).functor) ∙
+    (actionIdentity f ∙ actionCongruence ((const_over_terminal (id₂ f)) ⁻¹))
+end SCT.MappingAnima.RelativeEvaluation

@@ -1,0 +1,107 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedCones
+
+/-! # Equivalent cospans
+
+A map of cospans from `F, G` to `f, g` (equivalences `p, q, π` at the three
+vertices, with squares `beta`, `gamma`) reads cones over `F, G` as cones over
+`f, g`. Reading reflects identifications of cones, every cone over `f, g` is the
+reading of a lifted cone, and reading preserves and detects pullback squares.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.EquivalentCospans
+open SCT.Terminal.Constructions
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Cone.Projected SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open SCT.Equivalence SCT.Equivalence.Whiskering SCT.Over.Factorization
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.EndpointTransport SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B E A' B' E' P T : CAT Γ}
+variable (F : MAP A E) (G : MAP B E) (f : MAP A' E') (g : MAP B' E')
+  (p : MAP A A') (q : MAP B B') (π : MAP E E')
+  (beta : (π ◦ F) =₁ (f ◦ p)) (gamma : (π ◦ G) =₁ (g ◦ q))
+local notation "read" => Projected.read F G f g p q π beta gamma
+variable (ep : IsEquiv p) (eq : IsEquiv q) (eπ : IsEquiv π)
+
+/-- Reading reflects identifications of cones. -/
+def reflect {s t : Cone F G T} (given : read s ≅ᶜ read t) : s ≅ᶜ t := by
+  let left := factor_through_equiv (postWhisker_isEquiv p ep s.left t.left) given.left
+  let right := factor_through_equiv (postWhisker_isEquiv q eq s.right t.right) given.right
+  refine ⟨factor left, factor right, ?_⟩
+  apply equiv_reflect (postWhisker_isEquiv π eπ _ _)
+  apply Projected.reflectSquare F G f g p q π beta gamma
+  exact replace_edges₂ ((postWhisker f ◁ triangle left) ⁻¹)
+    ((postWhisker g ◁ triangle right) ⁻¹) given.compatible
+
+variable (test : Cone f g T)
+local notation "leftLift" => factor_through_equiv ep test.left
+local notation "rightLift" => factor_through_equiv eq test.right
+local notation "normalized" => cone_change_legs test (p ◦ factor leftLift) (q ◦ factor rightLift)
+  ((triangle leftLift) ⁻¹) ((triangle rightLift) ⁻¹)
+local notation "leftFrame" => Projected.leftNormal F f p π beta (factor leftLift)
+local notation "rightFrame" => Projected.rightNormal G g q π gamma (factor rightLift)
+
+/-- The matching of the lift, lifted along the equivalence `π ◁ -`. -/
+def matchingLift := factor_through_equiv
+  (equiv_compose _ _ (postWhisker_isEquiv π eπ (F ◦ factor leftLift) (G ◦ factor rightLift))
+    (changeEndpoints₂_isEquiv leftFrame rightFrame)) (normalized).match
+
+/-- The lift of a cone over `f, g`: lift the legs along `p` and `q`, then the
+matching. -/
+def lift : Cone F G T where
+  left := factor leftLift
+  right := factor rightLift
+  «match» := factor (matchingLift F G f g p q π beta gamma ep eq eπ test)
+
+/-- Reading the lift gives back the cone. -/
+def image : read (lift F G f g p q π beta gamma ep eq eπ test) ≅ᶜ test := by
+  let lifted := lift F G f g p q π beta gamma ep eq eπ test
+  have matching : (read lifted).match =₂ (normalized).match := by
+    calc
+      _ =₂ changeEndpoints (const leftFrame) (const rightFrame) (π ◁ lifted.match) := by
+        exact (changeEndpoints_const _ _ _) ⁻¹
+      _ =₂ changeEndpoints₂ leftFrame rightFrame ◦ (π ◁ lifted.match) := by
+        exact (changeEndpoints₂_evaluate _ _ _) ⁻¹
+      _ =₂ (changeEndpoints₂ leftFrame rightFrame ◦ postWhisker π) ◦ lifted.match := by
+        exact (comp_assoc _ _ _) ⁻¹
+      _ =₂ _ := by exact triangle (matchingLift F G f g p q π beta gamma ep eq eπ test)
+  exact cone_compose (cone_inverse (cone_change_legs_β test _ _ _ _))
+    (cone_retarget_match_identification (read lifted) (normalized).match matching)
+
+/-- Reading preserves pullback squares. -/
+def preserves (source : Cone F G P) (universal : IsPullback source) : IsPullback (read source) := by
+  apply pullback_recognize (read source)
+    (fun test => UniversalCone.factor (s := source) (e := universal)
+      (lift F G f g p q π beta gamma ep eq eπ test))
+  · intro T test
+    calc
+      _ ≅ᶜ read (cone_restrict _ source) := by
+        exact cone_inverse (Projected.restrict F G f g p q π beta gamma _ source)
+      _ ≅ᶜ read (lift F G f g p q π beta gamma ep eq eπ test) := by
+        exact Projected.compare F G f g p q π beta gamma (UniversalCone.β (s := source) (e := universal) _)
+      _ ≅ᶜ test := by exact image F G f g p q π beta gamma ep eq eπ test
+  · intro h k comparison
+    apply UniversalCone.reflect (s := source) (e := universal)
+    apply reflect F G f g p q π beta gamma ep eq eπ
+    calc
+      _ ≅ᶜ cone_restrict h (read source) := by exact Projected.restrict F G f g p q π beta gamma _ _
+      _ ≅ᶜ cone_restrict k (read source) := by exact comparison
+      _ ≅ᶜ _ := by exact cone_inverse (Projected.restrict F G f g p q π beta gamma _ _)
+
+/-- Reading detects pullback squares. -/
+def detects (source : Cone F G P) (universal : IsPullback (read source)) : IsPullback source := by
+  apply pullback_recognize source
+    (fun test => UniversalCone.factor (s := read source) (e := universal) (read test))
+  · intro T test
+    apply reflect F G f g p q π beta gamma ep eq eπ
+    calc
+      _ ≅ᶜ cone_restrict _ (read source) := by exact Projected.restrict F G f g p q π beta gamma _ _
+      _ ≅ᶜ read test := by exact UniversalCone.β (s := read source) (e := universal) _
+  · intro h k comparison
+    apply UniversalCone.reflect (s := read source) (e := universal)
+    calc
+      _ ≅ᶜ read (cone_restrict h source) := by exact cone_inverse (Projected.restrict F G f g p q π beta gamma _ _)
+      _ ≅ᶜ read (cone_restrict k source) := by exact Projected.compare F G f g p q π beta gamma comparison
+      _ ≅ᶜ _ := by exact Projected.restrict F G f g p q π beta gamma _ _
+end SCT.Cone.EquivalentCospans

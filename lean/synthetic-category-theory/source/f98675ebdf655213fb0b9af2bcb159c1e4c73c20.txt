@@ -1,0 +1,114 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.TriangleCorners.TriangleCornerPresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.ShapeVertexImages
+
+/-! Uncurry an existing triangle and its three prescribed edge comparisons.
+The full corner equations determine compatible common vertex frames.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Triangle.Segal.Uncurrying
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Triangle.Walking SCT.Triangle.Unit SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.PointEvaluation SCT.PointEvaluation.CornerRestriction SCT.Cone SCT.Cone.Framed
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P C : CAT Γ} {x y z : MAP P C}
+  {first : MorphismFamily x y} {second : MorphismFamily y z} {result : MorphismFamily x z}
+  (given : TriangleEdgePresentation first second result)
+
+local notation "t" => given.diagram
+
+def sourceVertex : evAt vertex₀ ◦ t =₁ x :=
+  VertexFromCorner.frame given.sourceCorner (ShapeVertices.native t d₁ zero d₁_zero) result.source_frame
+
+def middleVertex : evAt vertex₁ ◦ t =₁ y :=
+  VertexFromCorner.frame given.middleCorner (ShapeVertices.native t d₂ one d₂_one) first.target_frame
+
+def targetVertex : evAt vertex₂ ◦ t =₁ z :=
+  VertexFromCorner.frame given.targetCorner (ShapeVertices.native t d₀ one d₀_one) second.target_frame
+
+def sourceFrame : funUncurry t ◦ insert vertex₀ =₁ x :=
+  sourceVertex given ∙ ((AtPoint.uncurry_image (a := vertex₀) t) ⁻¹)
+def middleFrame : funUncurry t ◦ insert vertex₁ =₁ y :=
+  middleVertex given ∙ ((AtPoint.uncurry_image (a := vertex₁) t) ⁻¹)
+def targetFrame : funUncurry t ◦ insert vertex₂ =₁ z :=
+  targetVertex given ∙ ((AtPoint.uncurry_image (a := vertex₂) t) ⁻¹)
+
+private def sourceMatching :
+    (ShapeVertices.native t d₂ zero d₂_zero ∙
+      (cone_restrict t (Corner.evaluate triangle_source)).match) =₂ ShapeVertices.native t d₁ zero d₁_zero :=
+  VertexFrames.restrict (Corner.evaluate triangle_source) (pointFrame d₁ zero d₁_zero) (pointFrame d₂ zero d₂_zero)
+    (VertexFrames.native triangle_source d₁_zero d₂_zero (comp_inv_left _ _)) t
+private def middleMatching :
+    (ShapeVertices.native t d₀ zero d₀_zero ∙ (cone_restrict t (triangle_cone C)).match) =₂
+      ShapeVertices.native t d₂ one d₂_one :=
+  VertexFrames.restrict (Corner.evaluate triangle_edges) (pointFrame d₂ one d₂_one) (pointFrame d₀ zero d₀_zero)
+    (VertexFrames.native triangle_edges d₂_one d₀_zero
+      (cancel_right face_middle ((comp_inv_left d₂_one d₀_zero) ⁻¹ ∙ inv_comp_right d₀_zero face_middle))) t
+private def targetMatching :
+    (ShapeVertices.native t d₁ one d₁_one ∙
+      (cone_restrict t (Corner.evaluate triangle_target)).match) =₂ ShapeVertices.native t d₀ one d₀_one :=
+  VertexFrames.restrict (Corner.evaluate triangle_target) (pointFrame d₀ one d₀_one) (pointFrame d₁ one d₁_one)
+    (VertexFrames.native triangle_target d₀_one d₁_one (comp_inv_left _ _)) t
+
+def firstDiagram : DiagramFamily x y where
+  diagram := funUncurry t ◦ SCT.Product.Constructions.productMap (id₁ P) d₂
+  source_frame := ShapeVertices.transportedFrame t d₂ zero d₂_zero (sourceFrame given)
+  target_frame := ShapeVertices.transportedFrame t d₂ one d₂_one (middleFrame given)
+def secondDiagram : DiagramFamily y z where
+  diagram := funUncurry t ◦ SCT.Product.Constructions.productMap (id₁ P) d₀
+  source_frame := ShapeVertices.transportedFrame t d₀ zero d₀_zero (middleFrame given)
+  target_frame := ShapeVertices.transportedFrame t d₀ one d₀_one (targetFrame given)
+def longDiagram : DiagramFamily x z where
+  diagram := funUncurry t ◦ SCT.Product.Constructions.productMap (id₁ P) d₁
+  source_frame := ShapeVertices.transportedFrame t d₁ zero d₁_zero (sourceFrame given)
+  target_frame := ShapeVertices.transportedFrame t d₁ one d₁_one (targetFrame given)
+
+/-- Both source and target equations of the original first edge survive decoding. -/
+def firstComparison : DiagramFamilyIdentification One (firstDiagram given) (decode first) where
+  identification := ShapeVertices.edgeComparison t d₂ given.firstEdge
+  source_compatible := by
+    refine ((const_over_terminal _) ⁻¹) ∙ (?_ ∙ comp₂_cong (const_over_terminal _) (id₂ _))
+    exact ShapeVertices.decodedEdgeFrame t d₂ given.firstEdge zero d₂_zero (sourceFrame given)
+      (sourceVertex given) (inv_comp_right _ _) first.source_frame
+      ((VertexFromCorner.rightImage given.sourceCorner (ShapeVertices.native t d₁ zero d₁_zero)
+        (ShapeVertices.native t d₂ zero d₂_zero) result.source_frame first.source_frame
+        (sourceMatching given) (id₂ _)) ⁻¹)
+  target_compatible := by
+    refine ((const_over_terminal _) ⁻¹) ∙ (?_ ∙ comp₂_cong (const_over_terminal _) (id₂ _))
+    exact ShapeVertices.decodedEdgeFrame t d₂ given.firstEdge one d₂_one (middleFrame given)
+      (middleVertex given) (inv_comp_right _ _) first.target_frame
+      ((VertexFromCorner.leftImage given.middleCorner (ShapeVertices.native t d₂ one d₂_one) first.target_frame) ⁻¹)
+
+def secondComparison : DiagramFamilyIdentification One (secondDiagram given) (decode second) where
+  identification := ShapeVertices.edgeComparison t d₀ given.secondEdge
+  source_compatible := by
+    refine ((const_over_terminal _) ⁻¹) ∙ (?_ ∙ comp₂_cong (const_over_terminal _) (id₂ _))
+    exact ShapeVertices.decodedEdgeFrame t d₀ given.secondEdge zero d₀_zero (middleFrame given)
+      (middleVertex given) (inv_comp_right _ _) second.source_frame
+      ((VertexFromCorner.rightImage given.middleCorner (ShapeVertices.native t d₂ one d₂_one)
+        (ShapeVertices.native t d₀ zero d₀_zero) first.target_frame second.source_frame
+        (middleMatching given) (id₂ _)) ⁻¹)
+  target_compatible := by
+    refine ((const_over_terminal _) ⁻¹) ∙ (?_ ∙ comp₂_cong (const_over_terminal _) (id₂ _))
+    exact ShapeVertices.decodedEdgeFrame t d₀ given.secondEdge one d₀_one (targetFrame given)
+      (targetVertex given) (inv_comp_right _ _) second.target_frame
+      ((VertexFromCorner.leftImage given.targetCorner (ShapeVertices.native t d₀ one d₀_one) second.target_frame) ⁻¹)
+
+def longComparison : DiagramFamilyIdentification One (longDiagram given) (decode result) where
+  identification := ShapeVertices.edgeComparison t d₁ given.longEdge
+  source_compatible := by
+    refine ((const_over_terminal _) ⁻¹) ∙ (?_ ∙ comp₂_cong (const_over_terminal _) (id₂ _))
+    exact ShapeVertices.decodedEdgeFrame t d₁ given.longEdge zero d₁_zero (sourceFrame given)
+      (sourceVertex given) (inv_comp_right _ _) result.source_frame
+      ((VertexFromCorner.leftImage given.sourceCorner (ShapeVertices.native t d₁ zero d₁_zero) result.source_frame) ⁻¹)
+  target_compatible := by
+    refine ((const_over_terminal _) ⁻¹) ∙ (?_ ∙ comp₂_cong (const_over_terminal _) (id₂ _))
+    exact ShapeVertices.decodedEdgeFrame t d₁ given.longEdge one d₁_one (targetFrame given)
+      (targetVertex given) (inv_comp_right _ _) result.target_frame
+      ((VertexFromCorner.rightImage given.targetCorner (ShapeVertices.native t d₀ one d₀_one)
+        (ShapeVertices.native t d₁ one d₁_one) second.target_frame result.target_frame
+        (targetMatching given) (id₂ _)) ⁻¹)
+
+end SCT.Triangle.Segal.Uncurrying

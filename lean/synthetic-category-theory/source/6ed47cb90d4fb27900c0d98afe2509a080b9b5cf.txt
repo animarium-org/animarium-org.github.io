@@ -1,0 +1,101 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS03_FiberProducts.FiberProductSection
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.CompositeCocartesianArrows
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.LocalCocartesianBaseChange
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.CocartesianLiftRecognition
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS02_Preservation.ChosenLiftPreservation
+
+/-! `prop:Fiber_Product_Of_Cocartesian_Fibrations`, first clause. Let
+`r : E → S` be a cocartesian fibration and let `g : C → E`, `h : D → E` be
+cocartesian functors between cocartesian fibrations `p = r ∘ g` and
+`q = r ∘ h`. Then `π = q ∘ pr_D : C ×_E D → S` is a cocartesian fibration.
+The glued lift is `π`-cocartesian: its `D`-part is a chosen `q`-lift, and it
+is `pr_D`-cocartesian by local base change, because its `C`-part is
+`g`-cocartesian by cancellation over `p = r ∘ g`. Being a section of source
+evaluation, it supplies a cocartesian lift of every input.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.FiberProduct.Endpoint
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Cone SCT.Cone.Identifications
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.DirectedPullback SCT.Ident.Coherence SCT.Theory
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable (T : UnivalentTheory) {Γ : Context} {C D E S : CAT Γ} (r : MAP E S) (g : MAP C E) (h : MAP D E)
+  (fibC : IsCocartesianFibration (r ◦ g)) (fibD : IsCocartesianFibration (r ◦ h))
+  (fibE : IsCocartesianFibration r)
+  (functorG : CocartesianFunctor.IsCocartesian (r ◦ g) r g (comp_unitL (r ◦ g))
+    (T.rezk _) fibC fibE)
+  (functorH : CocartesianFunctor.IsCocartesian (r ◦ h) r h (comp_unitL (r ◦ h))
+    (T.rezk _) fibD fibE)
+local notation "prC" => pullback₁ (f := g) (g := h)
+local notation "prD" => pullback₂ (f := g) (g := h)
+local notation "π" => (r ◦ h) ◦ pullback₂ (f := g) (g := h)
+local notation "L" => lift T r g h fibC fibD fibE functorG functorH
+
+/-- The chosen `p`-lift is `g`-cocartesian. -/
+def liftCOverG : IsCocartesianArrowOver g (liftC r g h fibC) :=
+  Cocartesian.CompositeArrows.cancelOver g r (liftC r g h fibC)
+    (chosenLiftCocartesianOver (r ◦ g) (T.segal _) (T.segal _) (T.squares _) fibC (toC r g h)
+      (T.segal _) (T.segal _) (T.squares _))
+    (CocartesianFunctor.chosenLiftPreserved (r ◦ g) r g (comp_unitL (r ◦ g)) (T.rezk _) fibC fibE
+      (T.rezk _) functorG (T.segal _) (T.segal _) (T.squares _) (T.segal _) (T.segal _)
+      (T.squares _) (toC r g h))
+
+/-- The glued lift is `pr_D`-cocartesian, by local base change of `g` along `h`. -/
+def liftOverPrD : IsCocartesianArrowOver prD L :=
+  Cocartesian.LocalBaseChange.over prD g prC h _
+    (SwappedCone.isPullback (e := pullback_cone_isPullback g h)) _
+    (CocartesianFunctor.arrowOverTransport g (liftLeft T r g h fibC fibD fibE functorG functorH)
+      (liftCOverG T r g h fibC fibE functorG))
+
+/-- The glued lift is `π`-cocartesian. -/
+def liftCocartesian : IsCocartesianArrowOver π L :=
+  Cocartesian.CompositeArrows.composeOver prD (r ◦ h) _
+    (liftOverPrD T r g h fibC fibD fibE functorG functorH)
+    (CocartesianFunctor.arrowOverTransport (r ◦ h) (liftRight T r g h fibC fibD fibE functorG functorH)
+      (chosenLiftCocartesianOver (r ◦ h) (T.segal _) (T.segal _) (T.squares _) fibD (toD r g h)
+        (T.segal _) (T.segal _) (T.squares _)))
+
+/-- Every input of `π` has a cocartesian lift: the glued lift at that input. -/
+def lifts : LiftRecognition.CocartesianLifts π := fun _ _ x y v =>
+  let d := DirectedPullback.lift π (id₁ S) (arrowCone π (id₁ S) x y v)
+  ⟨L ◦ d,
+    fun _ _ t z => SCT.Morphism.HomAndSlices.EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source π)
+      (comp_assoc t d L) (id₂ _) (liftCocartesian T r g h fibC fibD fibE functorG functorH _ ‹_› (d ◦ t) z),
+    by
+      calc
+        _ ≅ᶜ cone_restrict (L ◦ d) (cone_restrict (DirectedEvaluation.source π) (DirectedPullback.cone π (id₁ S))) := by
+          exact cone_identification_restrict_One _ (cone_inverse (DirectedEvaluation.sourceImage π))
+        _ ≅ᶜ cone_restrict (DirectedEvaluation.source π ◦ (L ◦ d)) (DirectedPullback.cone π (id₁ S)) := by
+          exact cone_restrict_assoc _ _ _
+        _ ≅ᶜ cone_restrict d (DirectedPullback.cone π (id₁ S)) := by
+          exact cone_action_One _ (comp_unitL d ∙
+            ((sectionLaw T r g h fibC fibD fibE functorG functorH ▷ d) ∙ (comp_assoc d L _) ⁻¹))
+        _ ≅ᶜ _ := by exact DirectedPullback.liftImage _ _ _⟩
+
+end SCT.Fibration.FiberProduct.Endpoint
+
+namespace SCT.Fibration.FiberProduct
+open SCT SCT.Operations SCT.Theory SCT.Ident.Coherence SCT.Pullback
+open scoped SCT SCT.Operations
+
+/-- `prop:Fiber_Product_Of_Cocartesian_Fibrations`, first clause: the fiber
+product of cocartesian fibrations along cocartesian functors into a
+cocartesian fibration is a cocartesian fibration. -/
+def isCocartesianFibration {Γ : Context} (T : FunctorialityTheory) {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories (Morphism.Walking.«[1]» (Γ := Γ)))
+    {C D E S : CAT Γ} (r : MAP E S) (g : MAP C E) (h : MAP D E)
+    (fibC : IsCocartesianFibration (r ◦ g)) (fibD : IsCocartesianFibration (r ◦ h))
+    (fibE : IsCocartesianFibration r)
+    (functorG : CocartesianFunctor.IsCocartesian (r ◦ g) r g (comp_unitL (r ◦ g))
+      (T.toUnivalentTheory.rezk _) fibC fibE)
+    (functorH : CocartesianFunctor.IsCocartesian (r ◦ h) r h (comp_unitL (r ◦ h))
+      (T.toUnivalentTheory.rezk _) fibD fibE) :
+    IsCocartesianFibration ((r ◦ h) ◦ pullback₂ (f := g) (g := h)) :=
+  LiftRecognition.Cocartesian.ofLifts _
+    (Endpoint.lifts T.toUnivalentTheory r g h fibC fibD fibE functorG functorH) T interval
+
+end SCT.Fibration.FiberProduct

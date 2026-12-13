@@ -1,0 +1,87 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS07_SourceTarget.EndpointMateUnit
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PostcompositionLaws.FunctorChanges
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PostcompositionLaws.PostcompositionLaws
+
+/-! The full beta-naturality square on the original source unit. Its source
+is beta itself and its middle frame retains the complete associator route.
+Matching this middle frame with the posted counit edge is still separate.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.EndpointMateUnitTriangle
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Adjunction SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C₀ C₁ E₀ E₁ : CAT Γ} {L : MAP C₀ C₁} {P : MAP E₀ E₁}
+  (B : MAP C₀ E₀) (b : MAP C₁ E₁) (source : RightAdjointSection L)
+  (beta : (P ◦ B) =₁ (b ◦ L))
+local notation "R" => source.sectionFunctor
+
+private def changeFrame {T : CAT Γ} (x : MAP T C₀) :
+    (P ◦ (B ◦ x)) =₁ (b ◦ (L ◦ x)) :=
+  comp_assoc x L b ∙ ((beta ▷ x) ∙ (comp_assoc x B P) ⁻¹)
+
+private def sourceUnitFrame :
+    ((b ◁ comp_unitR L) ∙ changeFrame B b beta (id₁ C₀)) =₂
+      (beta ∙ (P ◁ comp_unitR B)) := by
+  let a := comp_assoc (id₁ C₀) L b
+  let d := comp_assoc (id₁ C₀) B P
+  let u := P ◁ comp_unitR B
+  calc
+    _ =₂ ((b ◁ comp_unitR L) ∙ a) ∙ ((beta ▷ id₁ C₀) ∙ d ⁻¹) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ comp_unitR (b ◦ L) ∙ ((beta ▷ id₁ C₀) ∙ d ⁻¹) := by
+      exact comp₂_cong ((right_unitor_comp L b) ⁻¹) (id₂ _)
+    _ =₂ (comp_unitR (b ◦ L) ∙ (beta ▷ id₁ C₀)) ∙ d ⁻¹ := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (beta ∙ comp_unitR (P ◦ B)) ∙ d ⁻¹ := by
+      exact comp₂_cong (Single.preWhisker_id beta) (id₂ _)
+    _ =₂ (beta ∙ (u ∙ d)) ∙ d ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (id₂ _) (right_unitor_comp B P)) (id₂ _)
+    _ =₂ ((beta ∙ u) ∙ d) ∙ d ⁻¹ := by
+      exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+/-- The full middle-vertex route through beta at R L. -/
+def middleFrame : (P ◦ ((B ◦ R) ◦ L)) =₁ (b ◦ (L ◦ (R ◦ L))) :=
+  changeFrame B b beta (R ◦ L) ∙ (P ◁ comp_assoc L R B)
+
+/-- The beta-naturality square for the actual posted source unit. No unit
+compatibility or triangle comparison is supplied as an input. -/
+def postedUnit : FamilySquare
+    (Postcomposition.map P (EndpointMateUnit.before B source))
+    (Postcomposition.map b (leftFirst L R source.adjunction.unit))
+    beta (middleFrame B b source beta) := by
+  let eta := source.adjunction.unit
+  let a := comp_assoc L R B
+  let changed := (FamilySquare.compose (Postcomposition.composition L b eta).inverse
+    (FamilySquare.compose (FamilySquare.postcomposeChange beta eta)
+      (Postcomposition.composition B P eta))).adjust
+        (comp₂_cong (inverse_inverse _) (id₂ _))
+        (comp₂_cong (inverse_inverse _) (id₂ _))
+  let input := (FamilySquare.retarget (Postcomposition.map B eta)
+    (comp_unitR B) (a ⁻¹)).postcompose P
+  let output := (FamilySquare.retarget (Postcomposition.map L eta)
+    (comp_unitR L) (id₂ _)).postcompose b
+  apply (FamilySquare.compose output (FamilySquare.compose changed input.inverse)).adjust
+  · calc
+      _ =₂ ((b ◁ comp_unitR L) ∙ changeFrame B b beta (id₁ C₀)) ∙
+          (P ◁ comp_unitR B) ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (beta ∙ (P ◁ comp_unitR B)) ∙ (P ◁ comp_unitR B) ⁻¹ := by
+        exact comp₂_cong (sourceUnitFrame B b beta) (id₂ _)
+      _ =₂ beta := by exact comp_inv_right _ _
+  · have undo : ((P ◁ a ⁻¹) ⁻¹) =₂ (P ◁ a) := by
+      calc
+        _ =₂ P ◁ (a ⁻¹) ⁻¹ := by exact (postWhisker_inverse P (a ⁻¹)) ⁻¹
+        _ =₂ _ := by exact postWhisker P ◁ inverse_inverse a
+    calc
+      _ =₂ id₂ (b ◦ (L ◦ (R ◦ L))) ∙
+          (changeFrame B b beta (R ◦ L) ∙ (P ◁ a ⁻¹) ⁻¹) := by
+        exact comp₂_cong (postWhisker_id₂ _ _) (id₂ _)
+      _ =₂ changeFrame B b beta (R ◦ L) ∙ (P ◁ a ⁻¹) ⁻¹ := by
+        exact Single.comp₂_unitL _
+      _ =₂ _ := by exact comp₂_cong (id₂ _) undo
+
+end SCT.Fibration.EndpointMateUnitTriangle

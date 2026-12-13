@@ -1,0 +1,63 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS09_FamiliesAndLimits.PushoutFamilies.Pushout
+
+/-! Transport a family seam through two complete endpoint-cocone comparisons.
+This allows the seam to be constructed before choosing its global endpoints.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.Pushout.CoconeTransport
+open SCT SCT.Operations SCT.Cocone SCT.Pushout SCT.Morphism
+open SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C T E : CAT Γ} {u : MAP A B} {v : MAP A C}
+  (square : Cocone u v T) {F G : MAP T E} (source target : Cocone u v E)
+  (left : MorphismFamily source.left target.left)
+  (right : MorphismFamily source.right target.right)
+  (given : FamilySquare (restrict_family left u) (restrict_family right v) source.match target.match)
+  (sourceImage : CoconeIdentification₁ source (cocone_postcompose F square))
+  (targetImage : CoconeIdentification₁ target (cocone_postcompose G square))
+
+private def matching {c d : Cocone u v E} (image : CoconeIdentification₁ c d) :
+    ((image.right ▷ v) ∙ (c.match ∙ (image.left ▷ u) ⁻¹)) =₂ d.match := by
+  calc
+    _ =₂ ((image.right ▷ v) ∙ c.match) ∙ (image.left ▷ u) ⁻¹ := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (d.match ∙ (image.left ▷ u)) ∙ (image.left ▷ u) ⁻¹ := by
+      exact comp₂_cong (image.compatible ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+def leftFamily : MorphismFamily (F ◦ square.left) (G ◦ square.left) :=
+  retarget_family left sourceImage.left targetImage.left
+
+def rightFamily : MorphismFamily (F ◦ square.right) (G ◦ square.right) :=
+  retarget_family right sourceImage.right targetImage.right
+
+def seam : FamilySquare
+    (restrict_family (leftFamily square source target left sourceImage targetImage) u)
+    (restrict_family (rightFamily square source target right sourceImage targetImage) v)
+    (cocone_postcompose F square).match (cocone_postcompose G square).match :=
+  (FamilySquare.compose
+    ((FamilySquare.retarget right sourceImage.right targetImage.right).restrict v)
+    (FamilySquare.compose given
+      ((FamilySquare.retarget left sourceImage.left targetImage.left).restrict u).inverse)).adjust
+        (matching sourceImage) (matching targetImage)
+
+def family (universal : IsPushout square) : MorphismFamily F G :=
+  Pushout.family square universal
+    (leftFamily square source target left sourceImage targetImage)
+    (rightFamily square source target right sourceImage targetImage)
+    (seam square source target left right given sourceImage targetImage)
+
+def leftImage (universal : IsPushout square) : MorphismFamilyIdentification One
+    (restrict_family (family square source target left right given sourceImage targetImage universal) square.left)
+    (leftFamily square source target left sourceImage targetImage) :=
+  Pushout.leftImage square universal _ _ (seam square source target left right given sourceImage targetImage)
+
+def rightImage (universal : IsPushout square) : MorphismFamilyIdentification One
+    (restrict_family (family square source target left right given sourceImage targetImage universal) square.right)
+    (rightFamily square source target right sourceImage targetImage) :=
+  Pushout.rightImage square universal _ _ (seam square source target left right given sourceImage targetImage)
+
+end SCT.Morphism.Family.Pushout.CoconeTransport

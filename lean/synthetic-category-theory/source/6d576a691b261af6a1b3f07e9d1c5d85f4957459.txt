@@ -1,0 +1,65 @@
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS01_Subcategories.RestrictionEquivalences
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.EmbeddingFactorizations
+
+/-! The universal presentation by a collection of arrows is explicit data.
+This module derives its consequences; it does not assert existence for arbitrary
+collections or replace the manuscript's composition-closure hypothesis.
+
+Manuscript: Section 3.1. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Subcategory
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback.Squares
+open SCT.Over SCT.Over.Factorization SCT.MappingAnima SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.InternalPostcomposition SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+structure ArrowCollection (I C : CAT Γ) where
+  category : CAT Γ
+  anima : isAn category
+  inclusion : MAP category (Map I C)
+  embedding : Embedding.IsEmbedding inclusion
+
+namespace ArrowPresentation
+variable {I A C M : CAT Γ} (i : MAP A C) (m : MAP M (Map I C))
+variable (arrows : Factorization m (mapPost (C := I) i))
+
+/-- The universal square uses the chosen arrow factorization and its triangle. -/
+def square (D : CAT Γ) : Cone (post I D C) (mapPost (C := Map I D) m) (Map D A) where
+  left := mapPost i
+  right := mapPost (factor arrows) ◦ post I D A
+  «match» := by
+    calc
+      _ =₁ mapPost (mapPost i) ◦ post I D A := by exact natural I D i
+      _ =₁ mapPost (m ◦ factor arrows) ◦ post I D A := by
+        exact (mapPost_eq ((triangle arrows) ⁻¹)) ▷ post I D A
+      _ =₁ (mapPost m ◦ mapPost (factor arrows)) ◦ post I D A := by
+        exact ((mapPost_comp (factor arrows) m) ⁻¹) ▷ post I D A
+      _ =₁ _ := by exact comp_assoc _ _ _
+end ArrowPresentation
+
+/-- The two universal-property clauses of the manuscript's subcategory
+constructor, with its selected arrow factor and literal square. -/
+structure ArrowPresentation {I C : CAT Γ} (collection : ArrowCollection I C) where
+  category : CAT Γ
+  inclusion : MAP category C
+  arrows : Factorization collection.inclusion (mapPost (C := I) inclusion)
+  universal : (D : CAT Γ) → IsPullback (ArrowPresentation.square inclusion collection.inclusion arrows D)
+
+namespace ArrowPresentation
+variable {I C : CAT Γ} {collection : ArrowCollection I C} (given : ArrowPresentation collection)
+
+/-- The constructor inclusion is already an embedding, before identifying its arrows. -/
+def isEmbedding : Embedding.IsEmbedding given.inclusion := by
+  apply Embedding.mapDetects given.inclusion
+  intro D
+  exact Embedding.baseChange (square given.inclusion collection.inclusion given.arrows D) (given.universal D)
+    (Embedding.mapPreserves (Map I D) collection.inclusion collection.embedding)
+
+def arrowsStay : IsEquiv (SCT.Pullback.pullback₁ (f := mapPost (C := I) given.inclusion)
+    (g := collection.inclusion)) :=
+  Embedding.Factorizations.projectionIsEquiv given.arrows collection.embedding
+end ArrowPresentation
+end SCT.Subcategory

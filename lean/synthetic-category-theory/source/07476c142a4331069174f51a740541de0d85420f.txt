@@ -1,0 +1,101 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.Tautological
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairedTriangles.PairingEvaluation
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.RightFibers.ProjectedFibers
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+
+/-! A represented endpoint family presents a fiber when its normalized
+endpoint cone is universal. Both endpoint frames enter the pasted matching.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomAndSlices.EndpointFiber.FiberPresentation
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Product.Pairing SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P Q T C : CAT Γ}
+  (f g : MAP P C) (k : MAP Q P) (t : MAP T Q)
+  {x y : MAP Q C} (a : (f ◦ k) =₁ x) (b : (g ◦ k) =₁ y)
+  (raw : MorphismFamily (f ◦ (k ◦ t)) (g ◦ (k ◦ t)))
+local notation "graph" => pair f g
+local notation "delta" => pair_eq a b ∙ pair_pre f g k
+local notation "normal" => (delta ▷ t) ∙ (comp_assoc t k graph) ⁻¹
+local notation "first" => (a ▷ t) ∙ (comp_assoc t k f) ⁻¹
+local notation "last" => (b ▷ t) ∙ (comp_assoc t k g) ⁻¹
+local notation "encoded" => boundary_cone (k ◦ t) raw
+local notation "alpha" => retarget_family raw first last
+
+def boundaryMatching :
+    (boundary_cone t alpha).match =₂ (normal ∙ (encoded).match) := by
+  let p := pair_pre x y t
+  let q := pair_pre f g (k ◦ t)
+  let e := pair_pre ev₀ ev₁ raw.arrow
+  apply cancel_left p
+  calc
+    _ =₂ pair_eq (first ∙ raw.source_frame) (last ∙ raw.target_frame) ∙ e := by exact comp_inv_left _ _
+    _ =₂ (pair_eq first last ∙ pair_eq raw.source_frame raw.target_frame) ∙ e := by
+      exact comp₂_cong (pair_eq_comp _ _ _ _) (id₂ _)
+    _ =₂ pair_eq first last ∙ (pair_eq raw.source_frame raw.target_frame ∙ e) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ pair_eq first last ∙ (q ∙ (encoded).match) := by
+      exact comp₂_cong (id₂ _) ((comp_inv_left _ _) ⁻¹)
+    _ =₂ (pair_eq first last ∙ q) ∙ (encoded).match := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (p ∙ normal) ∙ (encoded).match := by
+      exact comp₂_cong ((evaluationRestrictionNormalized f g k t a b) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+local notation "U" => universal (f := f) (g := g)
+local notation "i" => extension (k ◦ t) raw
+local notation "beta" => extension_image (k ◦ t) raw
+
+def square : Cone (base (f := f) (g := g)) k T where
+  left := i
+  right := t
+  «match» := (beta).right
+
+local notation "I" => square f g k t raw
+local notation "rectangle" => Projected.Fibers.fiber U k I
+local notation "expanded" => Projected.Fibers.expanded U k I
+
+def rectangleImage : cone_change_right delta rectangle ≅ᶜ boundary_cone t alpha where
+  left := (beta).left
+  right := id₂ t
+  compatible := by
+    let A := comp_assoc t k graph
+    let d := delta ▷ t
+    calc
+      _ =₂ (normal ∙ (encoded).match) ∙ (endpointMap C ◁ (beta).left) := by
+        exact comp₂_cong (boundaryMatching f g k t a b raw) (id₂ _)
+      _ =₂ normal ∙ ((encoded).match ∙ (endpointMap C ◁ (beta).left)) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ normal ∙ ((graph ◁ (beta).right) ∙ (cone_restrict i U).match) := by
+        exact comp₂_cong (id₂ _) (beta).compatible
+      _ =₂ normal ∙ (expanded).match := by
+        exact comp₂_cong (id₂ _) ((Projected.Fibers.expandedMatching U k I) ⁻¹)
+      _ =₂ (d ∙ A ⁻¹) ∙ (A ∙ (rectangle).match) := by
+        exact comp₂_cong (id₂ _) (Projected.Fibers.expandedFiberMatching U k I)
+      _ =₂ d ∙ (A ⁻¹ ∙ (A ∙ (rectangle).match)) := by exact comp₂_assoc _ _ _
+      _ =₂ d ∙ (rectangle).match := by exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+      _ =₂ _ := by
+        exact (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) ⁻¹
+
+def isPullback (given : IsPullback (boundary_cone t alpha)) : IsPullback I := by
+  have normalizedUniversal : IsPullback (cone_change_right delta rectangle) :=
+    isPullback_cone_identification (cone_inverse (rectangleImage f g k t a b raw)) given
+  have rectangleUniversal : IsPullback rectangle :=
+    isPullback_cone_identification (cone_change_right_inverse delta rectangle)
+      (RightArrowChange.isPullback (δ := delta ⁻¹) (e := normalizedUniversal))
+  have pastedUniversal : IsPullback
+      (SCT.Cone.Pasting.flatten k graph (cone_swap U) (cone_swap I)) :=
+    isPullback_cone_identification (cone_swap_twice _)
+      (SwappedCone.isPullback (e := rectangleUniversal))
+  have innerUniversal : IsPullback (cone_swap I) :=
+    SCT.Pullback.Pasting.cancelIsPullback k graph (cone_swap U)
+      (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)) _ pastedUniversal
+  exact isPullback_cone_identification (cone_swap_twice I)
+    (SwappedCone.isPullback (e := innerUniversal))
+
+end SCT.Morphism.HomAndSlices.EndpointFiber.FiberPresentation

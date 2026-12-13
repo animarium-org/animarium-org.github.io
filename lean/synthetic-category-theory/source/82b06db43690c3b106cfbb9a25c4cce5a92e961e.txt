@@ -1,0 +1,77 @@
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS03_FullSubcategories.FullSubcategories.ObjectPresentations
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.EmbeddingPullbackCriterion
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.EmbeddingBaseChange
+
+/-! The arrows on a collection of objects are the pullback of its two
+inclusions along source and target. Membership is assembled from its two ends.
+
+Manuscript: Section 3.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Subcategory.ObjectCollection
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Morphism.Walking
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Over SCT.Over.Factorization
+open SCT.Product.Constructions SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C P : CAT Γ}
+
+def endpoints (C : CAT Γ) : MAP (Map «[1]» C) (Core C ×ₛ Core C) := pair (mapPre zero) (mapPre one)
+
+variable (objects : ObjectCollection C)
+
+def endpointCollection : ArrowCollection «[1]» C where
+  category := Pullback (endpoints C) (productMap objects.inclusion objects.inclusion)
+  anima := pullback_isAn _ _ (map_isAn _ _) (product_isAn objects.anima objects.anima)
+    (product_isAn (core_isAn C) (core_isAn C))
+  inclusion := pullback₁
+  embedding := Embedding.chosenBaseChange _ _
+    (Embedding.product _ _ objects.embedding objects.embedding)
+
+def source : Factorization objects.inclusion (mapPre zero ◦ objects.endpointCollection.inclusion) := by
+  refine FunctorOverBase.functor_over (pr₁ ◦ pullback₂) ?_
+  calc
+    _ =₁ (objects.inclusion ◦ pr₁) ◦ pullback₂ := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ pr₁ ◦ (productMap objects.inclusion objects.inclusion ◦ pullback₂) := by
+      exact (project_pair₁ _ _ _) ⁻¹
+    _ =₁ pr₁ ◦ (endpoints C ◦ objects.endpointCollection.inclusion) := by
+      exact pr₁ ◁ (pullback_match) ⁻¹
+    _ =₁ _ := by exact project_pair₁ _ _ _
+
+def target : Factorization objects.inclusion (mapPre one ◦ objects.endpointCollection.inclusion) := by
+  refine FunctorOverBase.functor_over (pr₂ ◦ pullback₂) ?_
+  calc
+    _ =₁ (objects.inclusion ◦ pr₂) ◦ pullback₂ := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ pr₂ ◦ (productMap objects.inclusion objects.inclusion ◦ pullback₂) := by
+      exact (project_pair₂ _ _ _) ⁻¹
+    _ =₁ pr₂ ◦ (endpoints C ◦ objects.endpointCollection.inclusion) := by
+      exact pr₂ ◁ (pullback_match) ⁻¹
+    _ =₁ _ := by exact project_pair₂ _ _ _
+
+namespace Membership
+variable {objects} (arrows : MAP P (Map «[1]» C))
+variable (source : Factorization objects.inclusion (mapPre zero ◦ arrows))
+variable (target : Factorization objects.inclusion (mapPre one ◦ arrows))
+
+def cone : Cone (endpoints C) (productMap objects.inclusion objects.inclusion) P where
+  left := arrows
+  right := pair (factor source) (factor target)
+  «match» := by
+    calc
+      _ =₁ pair (mapPre zero ◦ arrows) (mapPre one ◦ arrows) := by exact pair_pre _ _ _
+      _ =₁ pair (objects.inclusion ◦ factor source) (objects.inclusion ◦ factor target) := by
+        exact pair_eq ((triangle source) ⁻¹) ((triangle target) ⁻¹)
+      _ =₁ _ := by exact (productMap_pair _ _ _ _) ⁻¹
+
+def lift : Factorization objects.endpointCollection.inclusion arrows :=
+  FunctorOverBase.functor_over (pullback_factor (cone arrows source target))
+    (pullback_factor_β₁ (cone arrows source target))
+
+def image : ConeIdentification₁
+    (cone_restrict (factor (lift arrows source target))
+      (pullback_cone (endpoints C) (productMap objects.inclusion objects.inclusion)))
+    (cone arrows source target) := pullback_factor_β _
+end Membership
+end SCT.Subcategory.ObjectCollection

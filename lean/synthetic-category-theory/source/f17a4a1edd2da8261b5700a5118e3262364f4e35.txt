@@ -1,0 +1,91 @@
+import SCT.Theory.Contexts
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS03_SubstitutionPullback.Action
+
+/-! Selected substitution data for the same contextual constructors.
+The Constants/Cells and generic-point clauses are those of
+con:Reindexing_Categories_In_Context; preservation is the specified-structure
+contract at the actual primitive pullback cones. The total-category action
+is derived by the existing kernel, not included as an extra assumption. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Theory
+open SCT SCT.Contexts SCT.Contexts.Substitution SCT.Contexts.Recovery
+open SCT.Cone SCT.Pullback SCT.Pullback.Squares SCT.Over
+open scoped SCT SCT.Operations
+
+namespace ContextExtension
+variable {Γ : Context} {A : AN Γ} (E : ContextExtension A)
+
+/-- The existing total-category interface uses the same selected data. -/
+def totals : Totals E.weakening :=
+  ⟨E.products, E.sums, E.sumUniversal, E.terminalSum⟩
+
+end ContextExtension
+
+/-- One change of context, with the original constant and generic-point data.
+No equation between independently chosen substitutions is imposed. -/
+structure SubstitutionData {Γ : Context} {A B : AN Γ}
+    (source : ContextExtension A) (target : ContextExtension B)
+    (g : MAP B.category A.category) where
+  change : Core (extend Γ A) (extend Γ B)
+  finite : FamilyOperations.Finite change
+  constants : Constants source.weakening target.weakening change
+  cells : ConstantComparison.Cells constants
+  genericPoint : (constants.component A.category).functor ◦
+      (change.map (generic source.sums source.terminalSum) ◦ change.back) =₁
+    target.weakening.map g ◦ generic target.sums target.terminalSum
+  /-- The canonical image of each specified pullback remains universal,
+  including the chosen cone matching. -/
+  pullbacks : {X Y Z : CAT (extend Γ A)} → (f : MAP X Z) → (h : MAP Y Z) →
+    IsPullback (ConeTransport.cone change (pullback_cone f h))
+
+namespace SubstitutionData
+variable {Γ : Context} {A B : AN Γ}
+  {source : ContextExtension A} {target : ContextExtension B}
+  {g : MAP B.category A.category} (d : SubstitutionData source target g)
+
+/-- Substitution and pullback, with the kernel's full functor naturality. -/
+def action : Action source.totals target.totals g d.change :=
+  Action.ofConstants source.totals target.totals g d.change
+    d.constants d.cells d.finite target.productUniversal target.finite d.genericPoint
+    source.recovery.localEquivalence
+    (fun C => d.pullbacks
+      (source.weakening.map (projection source.sums source.terminalSum C))
+      (generic source.sums source.terminalSum))
+    (fun C => target.recovery.totalEquivalence
+      (pullback₁ : MAP (Pullback g (projection source.sums source.terminalSum C)) B.category))
+
+end SubstitutionData
+
+structure SubstitutionStructure (Γ : Context) extends ContextStructure Γ where
+  substitution : {A B : AN Γ} → (g : MAP B.category A.category) →
+    SubstitutionData (extension A) (extension B) g
+
+abbrev SubstitutionTheory := AllContexts SubstitutionStructure
+
+namespace SubstitutionTheory
+variable (theory : SubstitutionTheory)
+
+def toContextTheory : ContextTheory where
+  atContext Γ := (theory.atContext Γ).toContextStructure
+
+def extension {Γ : Context} (A : AN Γ) : ContextExtension A :=
+  theory.toContextTheory.extension A
+
+def substitution {Γ : Context} {A B : AN Γ} (g : MAP B.category A.category) :
+    SubstitutionData (theory.extension A) (theory.extension B) g :=
+  (theory.atContext Γ).substitution g
+
+def action {Γ : Context} {A B : AN Γ} (g : MAP B.category A.category) :
+    Action (theory.extension A).totals (theory.extension B).totals g
+      (theory.substitution g).change :=
+  (theory.substitution g).action
+
+/-- The frontend retains the actual total category, projection and matching. -/
+def pullbackPresentation {Γ : Context} {A B : AN Γ}
+    (g : MAP B.category A.category) (C : CAT (extend Γ A)) :=
+  (theory.action g).presentation C
+
+end SubstitutionTheory
+end SCT.Theory

@@ -1,0 +1,95 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS04_HomTransport.VerticalHomFiber
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativeConeOperations.RelativeConeCells
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS06_DetectingIsomorphisms.HomInverseDetectionFamilies
+import SCT.Tactics.IdentificationNormalization
+
+/-! Endpoint and parameter changes shared by the two relative Hom transport formulas.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeAdjunctions.FiberHomFrames
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorialityUniversals
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Over.Identifications.OverBase SCT.Terminal SCT.Terminal.Constructions SCT.Pullback
+open SCT.Equivalence SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {C S : CAT Γ}
+
+def terminalRestriction {s t : MAP One S} (v : MorphismFamily s t) (q : MAP One One) :
+    FamilySquare (restrict_family v q) v (TerminalParameterFrames.endpoint s q)
+      (TerminalParameterFrames.endpoint t q) :=
+  FamilySquare.compose (Isomorphism.HomDetection.Families.restrictIdentity v)
+    (FamilySquare.parameter v (terminal_identification q (id₁ One)))
+
+def restrictedFrame {K M : CAT Γ} {p : MAP C S} {b : MAP One S}
+    (c : Cone p b K) (u : MAP M K) {q : MAP M One} (h : (c.right ◦ u) =₁ q) (x : MAP One M) :
+    (TerminalParameterFrames.endpoint b (q ◦ x) ∙ (comp_assoc x q b ∙
+      ((RelativeBase.cell c u h ▷ x) ∙ (comp_assoc x (c.left ◦ u) p) ⁻¹))) =₂
+    (PrescribedBaseImages.frame c (u ◦ x) ∙ (p ◁ comp_assoc x u c.left)) := by
+  let δ := terminal_identification (q ◦ x) (id₁ One)
+  let ε := compose_triangle c.right u h x δ
+  calc
+    _ =₂ comp_unitR b ∙ compose_triangle p (c.left ◦ u) (RelativeBase.cell c u h) x (post_triangle b q x δ) := by
+      dsimp only [TerminalParameterFrames.endpoint, compose_triangle, post_triangle, restrict_triangle, δ]
+      normalize_ident_whiskering
+    _ =₂ comp_unitR b ∙ (RelativeBase.cell c (u ◦ x) ε ∙ (p ◁ comp_assoc x u c.left)) := by
+      exact comp₂_cong (id₂ _) ((RelativeBase.precompose c u h x δ) ⁻¹)
+    _ =₂ _ := by
+      have e := terminal_unique₂ ε (terminal_identification (c.right ◦ (u ◦ x)) (id₁ One))
+      dsimp only [PrescribedBaseImages.frame, TerminalParameterFrames.endpoint, RelativeBase.cell]
+      calc
+        _ =₂ comp_unitR b ∙ (((b ◁ terminal_identification (c.right ◦ (u ◦ x)) (id₁ One)) ∙ (cone_restrict (u ◦ x) c).match) ∙ (p ◁ comp_assoc x u c.left)) := by
+          exact comp₂_cong (id₂ _) (comp₂_cong (comp₂_cong (postWhisker b ◁ e) (id₂ _)) (id₂ _))
+        _ =₂ _ := by normalize_ident_whiskering
+
+/-- The point of a base Hom obtained by encoding the given family. -/
+def basePoint {s t : MAP One S} (v : MorphismFamily s t) : MAP One (Hom S s t) :=
+  extension (terminate One) (restrict_family v (terminate One))
+
+variable {a b s t : MAP One S} (source : a =₁ s) (target : b =₁ t) (v : MorphismFamily s t)
+
+/-- Read a specified base arrow through a complete endpoint-cone comparison. -/
+def pointImage (w : MAP One (Hom S a b)) (r : MAP One One) (family : MorphismFamily (a ◦ r) (b ◦ r))
+    (image : cone_restrict w (universal (f := a) (g := b)) ≅ᶜ boundary_cone r family)
+    (over : FamilySquare family (restrict_family v r) (source ▷ r) (target ▷ r)) :
+    (Changes.map source target ◦ w) =₁ basePoint v := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ cone_restrict w (cone_restrict (Changes.map source target) (universal (f := s) (g := t))) :=
+      cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict w (Changes.cone source target) := cone_identification_restrict_One _ (Changes.image _ _)
+    _ ≅ᶜ cone_change_right (pair_eq source target) (cone_restrict w (universal (f := a) (g := b))) :=
+      cone_change_right_restrict _ _ _
+    _ ≅ᶜ cone_change_right (pair_eq source target) (boundary_cone r family) :=
+      cone_change_right_identification _ image
+    _ ≅ᶜ boundary_cone r (retarget_family family (source ▷ r) (target ▷ r)) := Framing.boundary _ _ _ _
+    _ ≅ᶜ boundary_cone r (restrict_family v r) := boundaryComparison _ over.comparison
+    _ ≅ᶜ boundary_cone (terminate One) (restrict_family v (terminate One)) :=
+      boundarySquare (terminal_identification _ _) (FamilySquare.parameter v (terminal_identification _ _))
+    _ ≅ᶜ _ := cone_inverse (extension_image _ _)
+
+section Output
+variable {K : CAT Γ} (p : MAP C S) (x y : MAP One C) (src : (p ◦ x) =₁ s) (tgt : (p ◦ y) =₁ t)
+  {w : MAP One (Hom S (p ◦ x) (p ◦ y))} (h : (Changes.map src tgt ◦ w) =₁ basePoint v)
+  (c : Cone (CompositionFunctoriality.map p x y) w K)
+local notation "raw" => CompositionFunctoriality.map p x y
+local notation "framed" => Functoriality.map p x y s t src tgt
+local notation "leftFrame" => FramedHomLifts.leftFrame p x y s t src tgt
+local notation "rightFrame" => (comp_unitR (basePoint v)) ⁻¹ ∙ h
+local notation "newCone" => Projected.read raw w framed (basePoint v) (id₁ _) (id₁ _)
+  (Changes.map src tgt) leftFrame rightFrame c
+
+/-- Transfer a cone on the unframed action to the prescribed fiber without
+changing the map to the ambient Hom. -/
+def square : Cone framed (basePoint v) K :=
+  cone_change_legs newCone c.left (terminate _) (comp_unitL _) (terminal_identification _ _)
+
+def universalSquare (hc : IsPullback c) : IsPullback (square v p x y src tgt h c) :=
+  isPullback_cone_identification (cone_change_legs_β _ _ _ _ _)
+    (EquivalentCospans.preserves raw w framed (basePoint v) (id₁ _) (id₁ _) (Changes.map src tgt)
+      leftFrame rightFrame (id_isEquiv _) (id_isEquiv _) (Changes.isEquiv src tgt) c hc)
+end Output
+end SCT.RelativeAdjunctions.FiberHomFrames

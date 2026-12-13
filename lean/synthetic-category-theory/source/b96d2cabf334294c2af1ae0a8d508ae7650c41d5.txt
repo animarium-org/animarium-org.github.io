@@ -1,0 +1,84 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS06_FunctorCategories.FunctorExchangeEndpoints.FunctorExchangeEndpoints
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.Products
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.FunctorPullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.HomAndSlices
+
+/-! Functor categories of endpoint fibers. The comparison is selected from
+an equivalence of the entire defining cospan, with its full cone image.
+
+Manuscript: Section 4.3. -/
+set_option autoImplicit false
+set_option maxHeartbeats 20000
+noncomputable section
+namespace SCT.Fibration.FunctorEndpointFibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.ArgumentExchange
+open SCT.Product.UniversalProperty.Calculus SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {E C P D : CAT Γ}
+
+/-- Product comparison sends postcomposition by a pair to the pair of
+postcomposition functors. -/
+def pairPost (f : MAP P C) (g : MAP P D) :
+    (Products.comparison E C D ◦ funPost (pair f g)) =₁ pair (funPost f) (funPost g) := by
+  calc
+    _ =₁ pair (funPost pr₁ ◦ funPost (pair f g)) (funPost pr₂ ◦ funPost (pair f g)) := by
+      exact pair_pre _ _ _
+    _ =₁ pair (funPost (pr₁ ◦ pair f g)) (funPost (pr₂ ◦ pair f g)) := by
+      exact pair_eq (funPost_comp _ _) (funPost_comp _ _)
+    _ =₁ _ := by exact pair_eq (funPost_eq (pair_β₁ f g)) (funPost_eq (pair_β₂ f g))
+
+/-- Endpoint evaluation in the other orientation of the original exchange. -/
+def exchangeEndpoint (a : MAP One «[1]») :
+    (evAt (C := Fun E C) a ◦ exchange E «[1]» C) =₁ funPost (C := E) (evAt (C := C) a) := by
+  calc
+    _ =₁ (funPost (evAt a) ◦ exchange «[1]» E C) ◦ exchange E «[1]» C := by
+      exact (FunctorExchangeEndpoints.endpoint a E C) ⁻¹ ▷ _
+    _ =₁ funPost (evAt a) ◦ (exchange «[1]» E C ◦ exchange E «[1]» C) := by
+      exact comp_assoc _ _ _
+    _ =₁ funPost (evAt a) ◦ id₁ _ := by exact funPost (evAt a) ◁ inverseLaw E «[1]» C
+    _ =₁ _ := by exact comp_unitR _
+
+def endpointSquare :
+    (Products.comparison E C C ◦ funPost (endpointMap C)) =₁
+      (endpointMap (Fun E C) ◦ exchange E «[1]» C) := by
+  calc
+    _ =₁ pair (funPost ev₀) (funPost ev₁) := by exact pairPost ev₀ ev₁
+    _ =₁ pair (ev₀ ◦ exchange E «[1]» C) (ev₁ ◦ exchange E «[1]» C) := by
+      exact pair_eq ((exchangeEndpoint zero) ⁻¹) ((exchangeEndpoint one) ⁻¹)
+    _ =₁ _ := by exact (pair_pre _ _ _) ⁻¹
+
+variable (E : CAT Γ) (f g : MAP P C)
+local notation "mapped" => Pullbacks.mappedCone E (EndpointFiber.universal (f := f) (g := g))
+local notation "β" => endpointSquare (E := E) (C := C)
+local notation "γ" => (comp_unitR (pair (funPost (C := E) f) (funPost g))) ⁻¹ ∙ pairPost f g
+
+/-- A universal cone over the actual endpoint maps of the functor category. -/
+def cone : Cone (endpointMap (Fun E C)) (pair (funPost f) (funPost g))
+    (Fun E (EndpointFiber.category (f := f) (g := g))) :=
+  Projected.read (funPost (endpointMap C)) (funPost (pair f g))
+    (endpointMap (Fun E C)) (pair (funPost f) (funPost g))
+    (exchange E «[1]» C) (id₁ (Fun E P)) (Products.comparison E C C) β γ mapped
+
+def universal : IsPullback (cone E f g) :=
+  EquivalentCospans.preserves _ _ _ _ _ _ _ β γ
+    (exchangeIsEquiv E «[1]» C) (SCT.Equivalence.id_isEquiv _) (Products.comparisonIsEquiv E C C)
+    mapped (Pullbacks.preserves E _ (SCT.Pullback.Constructions.pullback_cone_isPullback _ _))
+
+def comparison : MAP (Fun E (EndpointFiber.category (f := f) (g := g)))
+    (EndpointFiber.category (f := funPost (C := E) f) (g := funPost g)) := pullback_factor (cone E f g)
+
+def comparisonImage : cone_restrict (comparison E f g)
+    (EndpointFiber.universal (f := funPost (C := E) f) (g := funPost g)) ≅ᶜ cone E f g :=
+  pullback_factor_β _
+
+def comparisonIsEquiv : IsEquiv (comparison E f g) := universal E f g
+
+/-- The base projection is the original postcomposition functor. -/
+def baseImage : (EndpointFiber.base ◦ comparison E f g) =₁
+    funPost (C := E) (EndpointFiber.base (f := f) (g := g)) :=
+  comp_unitL _ ∙ (comparisonImage E f g).right
+
+end SCT.Fibration.FunctorEndpointFibers

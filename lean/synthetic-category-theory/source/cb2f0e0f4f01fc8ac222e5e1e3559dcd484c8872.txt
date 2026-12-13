@@ -1,0 +1,196 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Terminal
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Squares
+/-! # Equivalences of categories
+
+Basic properties of equivalences (manuscript Section 1.3). An equivalence
+reflects identifications. A functor with a section and a retraction is an
+equivalence, and inverses are unique. Equivalences are closed under composition
+and satisfy 2-out-of-3 and 2-out-of-6. The file ends with consequences for the
+terminal category and for contractible categories.
+
+Manuscript: Section 1.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Equivalence
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E K P Q R T W X Y Z : CAT Γ}
+open SCT.Over.Square
+
+/-- A functor `f : C → D` reflects identifications at `X` if every identification
+`f u = f v` of functors `u, v : X → C` gives an identification `u = v`. -/
+def ReflectsIdentifications {C D : CAT Γ} (f : MAP C D) (X : CAT Γ) :
+    Type :=
+  (u v : MAP X C) → ((f ◦ u) =₁ (f ◦ v)) → (u =₁ v)
+
+/-- An equivalence reflects identifications: whisker by the inverse `g` and use
+`g f = id` on both sides. -/
+def equiv_reflect {C D X : CAT Γ} {f : MAP C D} (e : IsEquiv f) :
+    ReflectsIdentifications f X :=
+  fun u v α => let g := IsEquiv.inverse e
+  let     unit_at := fun w => comp_assoc w f g ∙ ((IsEquiv.left_inverse_law e ▷ w) ∙ (comp_unitL w) ⁻¹)
+  (unit_at v) ⁻¹ ∙ ((g ◁ α) ∙ unit_at u)
+/-- A section of `f : C → D`: a functor `s : D → C` with `id = f s`. -/
+structure Section {C D : CAT Γ} (f : MAP C D) where
+  «section» : MAP D C
+  section_law : (SCT.id₁ D) =₁ (f ◦ «section»)
+/-- A retraction of `f : C → D`: a functor `r : D → C` with `id = r f`. -/
+structure Retraction {C D : CAT Γ} (f : MAP C D) where
+  retraction : MAP D C
+  retraction_law : (SCT.id₁ C) =₁ (retraction ◦ f)
+
+/-- The inverse of an equivalence is a section. -/
+def equiv_section {C D : CAT Γ} {f : MAP C D} (e : IsEquiv f) :
+    Section f :=
+  { «section» := IsEquiv.inverse e
+  , section_law := IsEquiv.right_inverse_law e }
+
+/-- The inverse of an equivalence is a retraction. -/
+def equiv_retraction {C D : CAT Γ} {f : MAP C D} (e : IsEquiv f) :
+    Retraction f :=
+  { retraction := IsEquiv.inverse e
+  , retraction_law := IsEquiv.left_inverse_law e }
+
+/-- A section `s` and a retraction `r` of the same functor `f` are identified:
+`s = (r ∘ f) ∘ s = r ∘ (f ∘ s) = r`. -/
+def section_retraction_equal {C D : CAT Γ} {f : MAP C D} (s : Section f) (r : Retraction f) :
+    (Section.«section» s) =₁ (Retraction.retraction r) :=
+  let sec := Section.«section» s
+  let ret := Retraction.retraction r
+  comp_unitR ret ∙ ((ret ◁ (Section.section_law s) ⁻¹) ∙
+     (comp_assoc sec f ret ∙ ((Retraction.retraction_law r ▷ sec) ∙ (comp_unitL sec) ⁻¹)))
+
+/-- `lem:Inverse_On_Both_Sides_Implies_Equivalence`: a functor with a section `s` and a
+retraction `r` is an equivalence with inverse `s`. One inverse law is the section law;
+the other is the retraction law, transported along `s = r`. -/
+def section_retraction_isEquiv {C D : CAT Γ} {f : MAP C D} (s : Section f) (r : Retraction f) :
+    IsEquiv f :=
+  let sectionIsRetraction := section_retraction_equal s r
+  { inverse := Section.«section» s
+  , left_inverse_law := (sectionIsRetraction ⁻¹ ▷ f) ∙ Retraction.retraction_law r
+  , right_inverse_law := Section.section_law s }
+
+/-- `cor:Uniqueness_Of_Equivalence_Inverses`: any two inverses of an equivalence are
+identified, since one is a section and the other a retraction. -/
+def inverse_unique {C D : CAT Γ} {f : MAP C D} (e e' : IsEquiv f) :
+    (IsEquiv.inverse e) =₁ (IsEquiv.inverse e') :=
+  section_retraction_equal (equiv_section e) (equiv_retraction e')
+
+/-- The identity functor is an equivalence, with itself as inverse. -/
+def id_isEquiv (C : CAT Γ) :
+    IsEquiv (SCT.id₁ C) :=
+  { inverse := SCT.id₁ C
+  , left_inverse_law := (comp_unitL (SCT.id₁ C)) ⁻¹
+  , right_inverse_law := (comp_unitL (SCT.id₁ C)) ⁻¹ }
+
+/-- The inverse of an equivalence is an equivalence, with inverse `f`. -/
+def equiv_inverse {C D : CAT Γ} {f : MAP C D} (e : IsEquiv f) :
+    IsEquiv (IsEquiv.inverse e) :=
+  { inverse := f , left_inverse_law := IsEquiv.right_inverse_law e , right_inverse_law := IsEquiv.left_inverse_law e }
+
+/-- A functor identified with an equivalence is an equivalence, with the same inverse. -/
+def equiv_transport {C D : CAT Γ} {f g : MAP C D} (α : f =₁ g) (e : IsEquiv f) :
+    IsEquiv g :=
+  { inverse := IsEquiv.inverse e
+  , left_inverse_law := (IsEquiv.inverse e ◁ α) ∙ IsEquiv.left_inverse_law e
+  , right_inverse_law := (α ▷ IsEquiv.inverse e) ∙ IsEquiv.right_inverse_law e }
+
+/-- `lem:Composite_Of_Equivalences`: if `f` and `g` are equivalences with inverses `f⁻¹`
+and `g⁻¹`, then `g ∘ f` is an equivalence with inverse `f⁻¹ ∘ g⁻¹`, by
+`(f⁻¹ g⁻¹)(g f) = f⁻¹ (g⁻¹ g) f = f⁻¹ f = id` and symmetrically. -/
+def equiv_compose {C D E : CAT Γ} (f : MAP C D) (g : MAP D E) (ef : IsEquiv f) (eg : IsEquiv g) :
+    IsEquiv (g ◦ f) :=
+  let inverseF : MAP D C := IsEquiv.inverse ef
+  let inverseG : MAP E D := IsEquiv.inverse eg
+  let leftLaw : ((inverseF ◦ inverseG) ◦ (g ◦ f)) =₁ (SCT.id₁ C) := (IsEquiv.left_inverse_law ef) ⁻¹ ∙
+        ((inverseF ◁ comp_unitL f) ∙ ((inverseF ◁ ((IsEquiv.left_inverse_law eg) ⁻¹ ▷ f)) ∙
+        ((inverseF ◁ (comp_assoc f g inverseG) ⁻¹) ∙ comp_assoc (g ◦ f) inverseG inverseF)))
+  let rightLaw : ((g ◦ f) ◦ (inverseF ◦ inverseG)) =₁ (SCT.id₁ E) := (IsEquiv.right_inverse_law eg) ⁻¹ ∙
+        ((g ◁ comp_unitL inverseG) ∙ ((g ◁ ((IsEquiv.right_inverse_law ef) ⁻¹ ▷ inverseG)) ∙
+        ((g ◁ (comp_assoc inverseG inverseF f) ⁻¹) ∙ comp_assoc (inverseF ◦ inverseG) f g)))
+  { inverse := inverseF ◦ inverseG , left_inverse_law := leftLaw ⁻¹ , right_inverse_law := rightLaw ⁻¹ }
+
+/-- `lem:Equivalences_Satisfy_2_out_of_3`, case `f` and `g ∘ f`: then `g` is an
+equivalence, since `g = (g ∘ f) ∘ f⁻¹` is a composite of equivalences. -/
+def equiv_cancel_right {C D E : CAT Γ} (f : MAP C D) (g : MAP D E) (ef : IsEquiv f) (egf : IsEquiv (g ◦ f)) :
+    IsEquiv g :=
+  let u := IsEquiv.inverse ef
+  let cancel_f : ((g ◦ f) ◦ u) =₁ g := comp_unitR g ∙ ((g ◁ (IsEquiv.right_inverse_law ef) ⁻¹) ∙ comp_assoc u f g)
+  equiv_transport cancel_f (equiv_compose u (g ◦ f) (equiv_inverse ef) egf)
+
+/-- `lem:Equivalences_Satisfy_2_out_of_3`, case `g` and `g ∘ f`: then `f` is an
+equivalence, since `f = g⁻¹ ∘ (g ∘ f)` is a composite of equivalences. -/
+def equiv_cancel_left {C D E : CAT Γ} (f : MAP C D) (g : MAP D E) (eg : IsEquiv g) (egf : IsEquiv (g ◦ f)) :
+    IsEquiv f :=
+  let v := IsEquiv.inverse eg
+  let cancel_g : (v ◦ (g ◦ f)) =₁ f := comp_unitL f ∙ (((IsEquiv.left_inverse_law eg) ⁻¹ ▷ f) ∙ (comp_assoc f g v) ⁻¹)
+  equiv_transport cancel_g (equiv_compose (g ◦ f) v egf (equiv_inverse eg))
+
+/-- In a commutative square of functors whose two vertical sides and bottom are
+equivalences, the top is an equivalence too (2-out-of-3 twice). -/
+def square_source_map_isEquiv {A B A' B' : CAT Γ} {f : MAP A B} {f' : MAP A' B'} (P : Square f f') (ef' : IsEquiv f') (et : IsEquiv (Square.target_map P)) (ef : IsEquiv f) :
+    IsEquiv (Square.source_map P) :=
+  equiv_cancel_left (Square.source_map P) f' ef'
+  (equiv_transport ((Square.cell P) ⁻¹)
+    (equiv_compose f (Square.target_map P) ef et))
+
+/-- In a commutative square whose bottom, top and right side are equivalences, the
+left side is an equivalence. -/
+def square_functor_isEquiv {A B A' B' : CAT Γ} {f : MAP A B} {f' : MAP A' B'} (P : Square f f') (ef' : IsEquiv f') (et : IsEquiv (Square.target_map P)) (es : IsEquiv (Square.source_map P)) :
+    IsEquiv f :=
+  equiv_cancel_left f (Square.target_map P) et
+  (equiv_transport (Square.cell P)
+    (equiv_compose (Square.source_map P) f' es ef'))
+/-- The conclusion of 2-out-of-6: `f`, `g`, `h` and `h g f` are equivalences. -/
+structure TwoOutOfSix {C D E F : CAT Γ} (f : MAP C D) (g : MAP D E) (h : MAP E F) where
+  first : IsEquiv f
+  middle : IsEquiv g
+  last : IsEquiv h
+  composite : IsEquiv (h ◦ (g ◦ f))
+
+/-- `lem:Two_Out_Of_Six_For_Equivalences`: if `g ∘ f` and `h ∘ g` are equivalences, then
+`g` has the section `f ∘ (g f)⁻¹` and the retraction `(h g)⁻¹ ∘ h`, so it is an
+equivalence; then `f`, `h` and `h ∘ g ∘ f` are equivalences by 2-out-of-3. -/
+def two_out_of_six {C D E F : CAT Γ} (f : MAP C D) (g : MAP D E) (h : MAP E F) (egf : IsEquiv (g ◦ f)) (ehg : IsEquiv (h ◦ g)) :
+    TwoOutOfSix f g h :=
+  let inverseGF := IsEquiv.inverse egf
+  let inverseHG := IsEquiv.inverse ehg
+  let gHasSection : Section g :=
+    { «section» := f ◦ inverseGF, section_law := comp_assoc inverseGF f g ∙ IsEquiv.right_inverse_law egf }
+  let gHasRetraction : Retraction g :=
+    { retraction := inverseHG ◦ h, retraction_law := (comp_assoc g h inverseHG) ⁻¹ ∙ IsEquiv.left_inverse_law ehg }
+  let gIsEquiv : IsEquiv g := section_retraction_isEquiv gHasSection gHasRetraction
+  let fIsEquiv := equiv_cancel_left f g gIsEquiv egf
+  let hIsEquiv := equiv_cancel_right g h gIsEquiv ehg
+  { first := fIsEquiv , middle := gIsEquiv , last := hIsEquiv
+            , composite := equiv_compose (g ◦ f) h egf hIsEquiv }
+
+/-- Any two identifications between functors into the terminal category are identified. -/
+def terminal_unique₂ {X : CAT Γ} {f g : MAP X One} (α β : f =₁ g) :
+    α =₂ β :=
+  equiv_reflect (terminal_identifications_isEquiv f g) α β (terminal_identification _ _)
+
+/-- A category equivalent to a contractible category is contractible. -/
+def contractible_source {C D : CAT Γ} (f : MAP C D) (e : IsEquiv f) (h : IsContractible D) :
+    IsContractible C :=
+  equiv_transport
+  (terminal_identification (terminate D ◦ f) (terminate C))
+  (equiv_compose f (terminate D) e h)
+
+/-- The terminal category is contractible: the functor `* → *` is an
+equivalence. Any two functors into `*` are identified, so `* → *` is identified
+with the identity of `*`. -/
+def terminalIsContractible : IsContractible (One (Γ := Γ)) :=
+  let identifiedWithIdentity : id₁ One =₁ terminate (One (Γ := Γ)) := terminal_identification _ _
+  equiv_transport identifiedWithIdentity (id_isEquiv One)
+
+/-- Any two functors into a contractible category are identified. -/
+def contractible_unique {C X : CAT Γ} (e : IsContractible C) (f g : MAP X C) :
+    f =₁ g :=
+  equiv_reflect e f g (terminal_identification _ _)
+end SCT.Equivalence

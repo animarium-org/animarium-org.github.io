@@ -1,0 +1,183 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.Functoriality
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.InternalCurrying.InternalCurrying
+/-! # Exchanging two arguments
+
+A family `P → Fun(A, Fun(B, D))` gives a family `P × B → Fun(A, D)` by exchanging the
+two variables. This defines `Fun(A, Fun(B, D)) → Fun(B, Fun(A, D))`, an equivalence
+that is its own inverse up to identification. The exchange is compatible with
+restriction of either the parameter or the second variable.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.ArgumentExchange
+open SCT SCT.Operations SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.Functoriality
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Equivalence SCT.Over.Factorization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Tactics
+variable {Γ : Context} {P A B C D : CAT Γ}
+
+/-- The permutation `(P × A) × B → (P × B) × A` that keeps the parameter first and
+exchanges the two variables. -/
+abbrev permutation (P A B : CAT Γ) : MAP ((P ×ₛ A) ×ₛ B) ((P ×ₛ B) ×ₛ A) := NestedSymmetry.exchange
+
+/-- The exchanged family `P × B → Fun(A, D)`: uncurry twice, permute the two variables,
+and curry. -/
+def diagram (family : MAP P (Fun A (Fun B D))) : MAP (P ×ₛ B) (Fun A D) :=
+  funCurry (InternalCurrying.doubleUncurry family ◦ permutation P B A)
+
+/-- Identified families have identified exchanged families. -/
+def image {first second : MAP P (Fun A (Fun B D))} (change : first =₁ second) :
+    diagram first =₁ diagram second :=
+  curry_eq funEval (funUniversal A D) (evaluate_cong funEval (evaluate_cong funEval change) ▷ _)
+
+/-- Families with identified exchanged families are identified. -/
+def reflect {first second : MAP P (Fun A (Fun B D))} (change : diagram first =₁ diagram second) :
+    first =₁ second := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal A (Fun B D))
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal B D)
+  exact factor (SCT.Equivalence.Whiskering.factor_through_preWhisker _ (NestedSymmetry.exchange_isEquiv P B A)
+    (funCurry_β _ ∙ (evaluate_cong funEval change ∙ (funCurry_β _) ⁻¹)))
+
+/-- The permutation is natural in the second variable. -/
+def permutationRestriction (k : MAP C B) :
+    (productMap (id₁ (P ×ₛ A)) k ◦ permutation P C A) =₁
+      (permutation P B A ◦ productMap (productMap (id₁ P) k) (id₁ A)) := by
+  let r := productMap (productMap (id₁ P) k) (id₁ A)
+  have first : ((pr₁ ◦ pr₁) ◦ r) =₁ (pr₁ ◦ pr₁) := by
+    calc
+      _ =₁ pr₁ ◦ (pr₁ ◦ r) := by exact comp_assoc _ _ _
+      _ =₁ pr₁ ◦ (productMap (id₁ P) k ◦ pr₁) := by exact _ ◁ pair_β₁ _ _
+      _ =₁ (pr₁ ◦ productMap (id₁ P) k) ◦ pr₁ := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (id₁ P ◦ pr₁) ◦ pr₁ := by exact pair_β₁ _ _ ▷ _
+      _ =₁ _ := by exact comp_unitL _ ▷ _
+  have last : ((pr₂ ◦ pr₁) ◦ r) =₁ (k ◦ (pr₂ ◦ pr₁)) := by
+    calc
+      _ =₁ pr₂ ◦ (pr₁ ◦ r) := by exact comp_assoc _ _ _
+      _ =₁ pr₂ ◦ (productMap (id₁ P) k ◦ pr₁) := by exact _ ◁ pair_β₁ _ _
+      _ =₁ (pr₂ ◦ productMap (id₁ P) k) ◦ pr₁ := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (k ◦ pr₂) ◦ pr₁ := by exact pair_β₂ _ _ ▷ _
+      _ =₁ _ := by exact comp_assoc _ _ _
+  calc
+    _ =₁ pair (id₁ (P ×ₛ A) ◦ pair (pr₁ ◦ pr₁) pr₂) (k ◦ (pr₂ ◦ pr₁)) := by
+      exact SCT.Product.ProductPairing.productMap_pair _ _ _ _
+    _ =₁ pair (pair (pr₁ ◦ pr₁) pr₂) (k ◦ (pr₂ ◦ pr₁)) := by exact pair_eq (comp_unitL _) (id₂ _)
+    _ =₁ pair (pair ((pr₁ ◦ pr₁) ◦ r) (pr₂ ◦ r)) ((pr₂ ◦ pr₁) ◦ r) := by
+      exact (pair_eq (pair_eq first (comp_unitL _ ∙ pair_β₂ _ _)) last) ⁻¹
+    _ =₁ _ := by exact (pair_eq (pair_pre _ _ _) (id₂ _) ∙ pair_pre _ _ _) ⁻¹
+
+/-- Restricting the second variable along `k : C → B` before exchanging agrees with
+restricting the exchanged family along `id × k`. -/
+def restriction (family : MAP P (Fun A (Fun B D))) (k : MAP C B) :
+    diagram (funPost (funPre k) ◦ family) =₁ (diagram family ◦ productMap (id₁ P) k) := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal A D)
+  calc
+    _ =₁ InternalCurrying.doubleUncurry (funPost (funPre k) ◦ family) ◦ permutation P C A := by exact funCurry_β _
+    _ =₁ funUncurry (funPre k ◦ funUncurry family) ◦ permutation P C A := by exact evaluate_cong funEval (funPost_uncurry _ _) ▷ _
+    _ =₁ (InternalCurrying.doubleUncurry family ◦ productMap (id₁ (P ×ₛ A)) k) ◦ permutation P C A := by exact funPre_uncurry _ _ ▷ _
+    _ =₁ InternalCurrying.doubleUncurry family ◦ (productMap (id₁ (P ×ₛ A)) k ◦ permutation P C A) := by exact comp_assoc _ _ _
+    _ =₁ InternalCurrying.doubleUncurry family ◦ (permutation P B A ◦ productMap (productMap (id₁ P) k) (id₁ A)) := by exact _ ◁ permutationRestriction k
+    _ =₁ (InternalCurrying.doubleUncurry family ◦ permutation P B A) ◦ productMap (productMap (id₁ P) k) (id₁ A) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ funUncurry (diagram family) ◦ productMap (productMap (id₁ P) k) (id₁ A) := by exact (funCurry_β _) ⁻¹ ▷ _
+    _ =₁ _ := by exact (evaluate_restrict _ _ _) ⁻¹
+end SCT.FunctorCategory.ArgumentExchange
+
+/-! ## The exchange equivalence -/
+namespace SCT.FunctorCategory.ArgumentExchange
+open SCT SCT.Operations SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.Functoriality
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Product.ProductPairing SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q A B D : CAT Γ}
+
+/-- The permutation is natural in the parameter. -/
+def permutationParameter (r : MAP Q P) :
+    (productMap (productMap r (id₁ A)) (id₁ B) ◦ permutation Q B A) =₁
+      (permutation P B A ◦ productMap (productMap r (id₁ B)) (id₁ A)) := by
+  let R := productMap (productMap r (id₁ B)) (id₁ A)
+  have first : ((pr₁ ◦ pr₁) ◦ R) =₁ (r ◦ (pr₁ ◦ pr₁)) := by
+    calc
+      _ =₁ pr₁ ◦ (pr₁ ◦ R) := by exact comp_assoc _ _ _
+      _ =₁ pr₁ ◦ (productMap r (id₁ B) ◦ pr₁) := by exact pr₁ ◁ pair_β₁ _ _
+      _ =₁ (pr₁ ◦ productMap r (id₁ B)) ◦ pr₁ := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (r ◦ pr₁) ◦ pr₁ := by exact pair_β₁ _ _ ▷ pr₁
+      _ =₁ _ := by exact comp_assoc _ _ _
+  have last : ((pr₂ ◦ pr₁) ◦ R) =₁ (pr₂ ◦ pr₁) := by
+    calc
+      _ =₁ pr₂ ◦ (pr₁ ◦ R) := by exact comp_assoc _ _ _
+      _ =₁ pr₂ ◦ (productMap r (id₁ B) ◦ pr₁) := by exact pr₂ ◁ pair_β₁ _ _
+      _ =₁ (pr₂ ◦ productMap r (id₁ B)) ◦ pr₁ := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (id₁ B ◦ pr₂) ◦ pr₁ := by exact pair_β₂ _ _ ▷ pr₁
+      _ =₁ _ := by exact comp_unitL _ ▷ pr₁
+  calc
+    _ =₁ pair (productMap r (id₁ A) ◦ pair (pr₁ ◦ pr₁) pr₂) (id₁ B ◦ (pr₂ ◦ pr₁)) := by
+      exact productMap_pair _ _ _ _
+    _ =₁ pair (pair (r ◦ (pr₁ ◦ pr₁)) pr₂) (pr₂ ◦ pr₁) := by
+      exact pair_eq (pair_eq (id₂ _) (comp_unitL _) ∙ productMap_pair _ _ _ _) (comp_unitL _)
+    _ =₁ pair (pair ((pr₁ ◦ pr₁) ◦ R) (pr₂ ◦ R)) ((pr₂ ◦ pr₁) ◦ R) := by
+      exact (pair_eq (pair_eq first (comp_unitL _ ∙ pair_β₂ _ _)) last) ⁻¹
+    _ =₁ _ := by exact (pair_eq (pair_pre _ _ _) (id₂ _) ∙ pair_pre _ _ _) ⁻¹
+
+/-- Exchanging is compatible with restricting the parameter along `r`. -/
+def diagramParameter (family : MAP P (Fun A (Fun B D))) (r : MAP Q P) :
+    diagram (family ◦ r) =₁ (diagram family ◦ productMap r (id₁ B)) := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal A D)
+  calc
+    _ =₁ InternalCurrying.doubleUncurry (family ◦ r) ◦ permutation Q B A := by exact funCurry_β _
+    _ =₁ (InternalCurrying.doubleUncurry family ◦ productMap (productMap r (id₁ A)) (id₁ B)) ◦ permutation Q B A := by
+      exact InternalCurrying.doubleRestriction family r ▷ _
+    _ =₁ InternalCurrying.doubleUncurry family ◦
+        (productMap (productMap r (id₁ A)) (id₁ B) ◦ permutation Q B A) := by exact comp_assoc _ _ _
+    _ =₁ InternalCurrying.doubleUncurry family ◦
+        (permutation P B A ◦ productMap (productMap r (id₁ B)) (id₁ A)) := by
+      exact _ ◁ permutationParameter r
+    _ =₁ (InternalCurrying.doubleUncurry family ◦ permutation P B A) ◦ productMap (productMap r (id₁ B)) (id₁ A) := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ funUncurry (diagram family) ◦ productMap (productMap r (id₁ B)) (id₁ A) := by exact (funCurry_β _) ⁻¹ ▷ _
+    _ =₁ _ := by exact (evaluate_restrict _ _ _) ⁻¹
+
+/-- The exchange functor `Fun(A, Fun(B, D)) → Fun(B, Fun(A, D))`, the curried exchanged
+identity family. -/
+def exchange (A B D : CAT Γ) : MAP (Fun A (Fun B D)) (Fun B (Fun A D)) :=
+  funCurry (diagram (id₁ (Fun A (Fun B D))))
+
+/-- Uncurrying `exchange ◦ family` gives the exchanged family. -/
+def exchangeImage (family : MAP P (Fun A (Fun B D))) :
+    funUncurry (exchange A B D ◦ family) =₁ diagram family := by
+  calc
+    _ =₁ funUncurry (exchange A B D) ◦ productMap family (id₁ B) := by exact evaluate_restrict _ _ _
+    _ =₁ diagram (id₁ _) ◦ productMap family (id₁ B) := by exact funCurry_β _ ▷ _
+    _ =₁ diagram (id₁ _ ◦ family) := by exact (diagramParameter _ _) ⁻¹
+    _ =₁ _ := by exact image (comp_unitL family)
+
+/-- Uncurrying `exchange ◦ family` twice gives the double uncurrying of `family`,
+permuted. -/
+def doubleImage (family : MAP P (Fun A (Fun B D))) :
+    InternalCurrying.doubleUncurry (exchange A B D ◦ family) =₁
+      (InternalCurrying.doubleUncurry family ◦ permutation P B A) :=
+  funCurry_β _ ∙ evaluate_cong funEval (exchangeImage family)
+
+/-- Exchanging twice gives back the family. -/
+def roundtrip (family : MAP P (Fun A (Fun B D))) :
+    (exchange B A D ◦ (exchange A B D ◦ family)) =₁ family := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal A (Fun B D))
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal B D)
+  calc
+    _ =₁ InternalCurrying.doubleUncurry (exchange A B D ◦ family) ◦ permutation P A B := by exact doubleImage _
+    _ =₁ (InternalCurrying.doubleUncurry family ◦ permutation P B A) ◦ permutation P A B := by exact doubleImage family ▷ _
+    _ =₁ InternalCurrying.doubleUncurry family ◦ (permutation P B A ◦ permutation P A B) := by exact comp_assoc _ _ _
+    _ =₁ InternalCurrying.doubleUncurry family ◦ id₁ _ := by exact _ ◁ NestedSymmetry.At.roundtrip
+    _ =₁ _ := by exact comp_unitR _
+
+/-- Exchange is its own inverse: exchanging twice is the identity. -/
+def inverseLaw (A B D : CAT Γ) : (exchange B A D ◦ exchange A B D) =₁ id₁ _ :=
+  roundtrip (id₁ _) ∙ (exchange B A D ◁ (comp_unitR (exchange A B D)) ⁻¹)
+
+/-- The exchange `Fun(A, Fun(B, D)) → Fun(B, Fun(A, D))` is an equivalence. -/
+def exchangeIsEquiv (A B D : CAT Γ) : IsEquiv (exchange A B D) where
+  inverse := exchange B A D
+  left_inverse_law := (inverseLaw A B D) ⁻¹
+  right_inverse_law := (inverseLaw B A D) ⁻¹
+end SCT.FunctorCategory.ArgumentExchange

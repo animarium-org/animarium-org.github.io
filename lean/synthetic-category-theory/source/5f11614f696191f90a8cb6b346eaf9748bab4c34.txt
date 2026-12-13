@@ -1,0 +1,345 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS04_DirectedCriteria.DirectedCriteriaHom
+
+/-! Isomorphism and reflection criteria for the directed-pullback predicates.
+The right leg of the directed Hom pullback is an equivalence when the base
+arrow is invertible. Its composite with the directed Hom action is ordinary
+evaluation. Two out of three and native Hom detection give both criteria.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration
+open SCT SCT.Terminal SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Morphism.Family.Operations SCT.Morphism.HomAndSlices
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.Isomorphism SCT.Triangle SCT.Square.Gluing
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.DirectedPullback
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Equivalence SCT.Ident.Coherence SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B P : CAT Γ} (f : MAP A B)
+
+namespace CocartesianArrow
+local notation "E" => DirectedEvaluation.source f
+local notation "endpoint" => Endpoint.source f
+local notation "r" => Cone.right endpoint
+local notation "d" => Cone.left endpoint
+
+/-- The object projection after directed evaluation is ordinary evaluation. -/
+def actingChange : (r ◦ E) =₁ ev₀ := by
+  calc
+    _ =₁ pr₁ ◦ ((DirectedPullback.cone f (id₁ B)).right ◦ E) := by
+      exact comp_assoc _ _ _
+    _ =₁ pr₁ ◦ pair ev₀ (f ◦ ev₁) := by
+      exact pr₁ ◁ (DirectedEvaluation.sourceImage f).right
+    _ =₁ ev₀ := by exact pair_β₁ _ _
+
+def arrowAt (v : MAP P (Ar A)) : (d ◦ (E ◦ v)) =₁ (funPost f ◦ v) :=
+  ((DirectedEvaluation.sourceImage f).left ▷ v) ∙ (comp_assoc v E d) ⁻¹
+
+variable
+  (segalB : IsEquiv (short_edges B)) (segalArB : IsEquiv (short_edges (Ar B)))
+  (squaresB : SquareCondition B) (segalArArB : IsEquiv (short_edges (Ar (Ar B))))
+  (squaresArB : SquareCondition (Ar B))
+  (segalPointB : IsEquiv (short_edges (Fun One B)))
+  (segalArPointB : IsEquiv (short_edges (Ar (Fun One B))))
+  (squaresPointB : SquareCondition (Fun One B))
+
+variable {x y : MAP One A} (alpha : MorphismFamily x y) (z : MAP One A)
+  (imageInverse : InverseData (Postcomposition.map f alpha))
+
+variable {s t : MAP P A} (family : MorphismFamily s t) (object : MAP P A)
+  (baseInverse : InverseData (Postcomposition.map f family))
+
+/-- Base change of evaluation at the invertible base arrow. -/
+def projectionIsEquiv :
+    IsEquiv (Functoriality.map r (E ◦ (family.arrow)) (E ◦ (identityArrow ◦ object))
+      (r ◦ (E ◦ (family.arrow))) (r ◦ (E ◦ (identityArrow ◦ object))) (id₂ _) (id₂ _)) := by
+  let h := HomPullbackCorners.Source.cone f object (E ◦ family.arrow)
+  have baseEvaluation := DirectedCriteriaHom.sourceOfInverse segalB segalArB squaresB segalArArB squaresArB
+      segalPointB segalArPointB squaresPointB
+    (Postcomposition.map f family) (f ◦ object) baseInverse
+  have onInputs := Functoriality.inputIsEquiv ev₀
+    (arrowAt f family.arrow) ((DirectedEvaluation.IdentityInputs.Source.image f object).left) baseEvaluation
+  have leftEquiv := equiv_transport
+    ((Pullbacks.leftMapComparison endpoint (Endpoint.sourceIsPullback f) (E ◦ (family.arrow)) (E ◦ (identityArrow ◦ object))) ⁻¹)
+    (Functoriality.retargetIsEquiv ev₀ _ _ _ _
+      (Cone.match (cone_restrict (E ◦ (family.arrow)) endpoint))
+      (Cone.match (cone_restrict (E ◦ (identityArrow ◦ object)) endpoint)) onInputs)
+  have rightEquiv : IsEquiv h.right := left_isEquiv_from_isPullback leftEquiv
+    (cone_swap h) (SwappedCone.isPullback (e := HomPullbackCorners.Source.isPullback f object (E ◦ family.arrow)))
+  exact equiv_transport
+    (Pullbacks.rightVertexComparison endpoint (Endpoint.sourceIsPullback f) (E ◦ (family.arrow)) (E ◦ (identityArrow ◦ object))) rightEquiv
+
+variable
+  (segalA : IsEquiv (short_edges A)) (segalArA : IsEquiv (short_edges (Ar A)))
+  (squaresA : SquareCondition A) (segalArArA : IsEquiv (short_edges (Ar (Ar A))))
+  (squaresArA : SquareCondition (Ar A))
+  (segalPointA : IsEquiv (short_edges (Fun One A)))
+  (segalArPointA : IsEquiv (short_edges (Ar (Fun One A))))
+  (squaresPointA : SquareCondition (Fun One A))
+
+local notation "familyProjection" => projectionIsEquiv f
+  segalB segalArB squaresB segalArArB squaresArB
+      segalPointB segalArPointB squaresPointB family
+local notation "inverseEvaluation" => DirectedCriteriaHom.sourceOfInverse
+  segalA segalArA squaresA segalArArA squaresArA
+      segalPointA segalArPointA squaresPointA family
+
+/-- Every isomorphism satisfies the directed Hom criterion. -/
+def homMapOfInverse (inverse : InverseData family) :
+    IsEquiv (homMap f family.arrow object) := by
+  have sourceEvaluation := (inverseEvaluation) object inverse
+  have composite := Functoriality.Identified.isEquiv ((actingChange f) ⁻¹)
+    (family.arrow) (identityArrow ◦ object) sourceEvaluation
+  exact Functoriality.cancelPost E r (family.arrow) (identityArrow ◦ object)
+    ((familyProjection) object (inverse.postcompose f)) composite
+
+/-- Test the restriction of the inverse triangles over each anima. -/
+def ofInverse (inverse : InverseData alpha) :
+    IsCocartesianFamily f alpha := fun P _ z =>
+  homMapOfInverse f segalB segalArB squaresB segalArArB squaresArB
+    segalPointB segalArPointB squaresPointB (restrict_family alpha (terminate P)) z
+    segalA segalArA squaresA segalArArA squaresArA segalPointA segalArPointA squaresPointA
+    (inverse.restrict (terminate P))
+
+local notation "baseProjection" => projectionIsEquiv f
+  segalB segalArB squaresB segalArArB squaresArB
+      segalPointB segalArPointB squaresPointB alpha
+local notation "compositionFromEvaluation" => DirectedCriteriaHom.precomposeIsEquiv
+  segalA segalArA squaresA segalArArA squaresArA
+      segalPointA segalArPointA squaresPointA alpha
+
+/-- With invertible base image, the directed criterion implies native composition equivalence. -/
+def compositionIsEquivAtPoints (given : IsCocartesianFamilyAtPoints f alpha) :
+    IsEquiv (Composition.Precompose.map segalA x y z alpha) := by
+  have composite := Functoriality.composeIsEquiv E r (alpha.arrow) (identityArrow ◦ z) (given z)
+    ((baseProjection) z imageInverse)
+  have evaluation := Functoriality.Identified.isEquiv (actingChange f) (alpha.arrow) (identityArrow ◦ z) composite
+  exact (compositionFromEvaluation) z evaluation
+
+local notation "compositionEquivalence" => compositionIsEquivAtPoints f
+  segalB segalArB squaresB segalArArB squaresArB
+      segalPointB segalArPointB squaresPointB alpha
+
+def compositionIsEquiv (given : IsCocartesianFamily f alpha) :
+    IsEquiv (Composition.Precompose.map segalA x y z alpha) :=
+  (compositionEquivalence) z imageInverse
+    segalA segalArA squaresA segalArArA squaresArA segalPointA segalArPointA squaresPointA
+    (IsCocartesianArrow.atPoints f given)
+
+/-- Actual inverse families and both triangles, detected at the two objects. -/
+def inverseDataAtPoints (given : IsCocartesianFamilyAtPoints f alpha) : InverseData alpha :=
+  HomDetection.Precompose.nativeInverseData segalA x y alpha segalArA squaresA
+    ((compositionEquivalence) x imageInverse
+      segalA segalArA squaresA segalArArA squaresArA
+      segalPointA segalArPointA squaresPointA given)
+    ((compositionEquivalence) y imageInverse
+      segalA segalArA squaresA segalArArA squaresArA
+      segalPointA segalArPointA squaresPointA given)
+
+def inverseData (given : IsCocartesianFamily f alpha) : InverseData alpha :=
+  inverseDataAtPoints f segalB segalArB squaresB segalArArB squaresArB
+    segalPointB segalArPointB squaresPointB alpha imageInverse
+    segalA segalArA squaresA segalArArA squaresArA segalPointA segalArPointA squaresPointA
+    (IsCocartesianArrow.atPoints f given)
+
+/-- Identity families have the directed lifting property. -/
+def identity (x : MAP One A) : IsCocartesianFamily f (identity_family x) :=
+  ofInverse f segalB segalArB squaresB segalArArB squaresArB
+      segalPointB segalArPointB squaresPointB (identity_family x) segalA segalArA squaresA segalArArA squaresArA
+      segalPointA segalArPointA squaresPointA
+    ((InverseData.identification (id₂ x)).change (IdentificationConversion.identity x))
+
+end CocartesianArrow
+
+namespace CartesianArrow
+local notation "E" => DirectedEvaluation.target f
+local notation "endpoint" => Endpoint.target f
+local notation "r" => Cone.right endpoint
+local notation "d" => Cone.left endpoint
+
+/-- The object projection after directed evaluation is ordinary evaluation. -/
+def actingChange : (r ◦ E) =₁ ev₁ := by
+  calc
+    _ =₁ pr₂ ◦ ((DirectedPullback.cone (id₁ B) f).right ◦ E) := by
+      exact comp_assoc _ _ _
+    _ =₁ pr₂ ◦ pair (f ◦ ev₀) ev₁ := by
+      exact pr₂ ◁ (DirectedEvaluation.targetImage f).right
+    _ =₁ ev₁ := by exact pair_β₂ _ _
+
+def arrowAt (v : MAP P (Ar A)) : (d ◦ (E ◦ v)) =₁ (funPost f ◦ v) :=
+  ((DirectedEvaluation.targetImage f).left ▷ v) ∙ (comp_assoc v E d) ⁻¹
+
+variable
+  (segalB : IsEquiv (short_edges B)) (segalArB : IsEquiv (short_edges (Ar B)))
+  (squaresB : SquareCondition B) (segalArArB : IsEquiv (short_edges (Ar (Ar B))))
+  (squaresArB : SquareCondition (Ar B))
+  (segalPointB : IsEquiv (short_edges (Fun One B)))
+  (segalArPointB : IsEquiv (short_edges (Ar (Fun One B))))
+  (squaresPointB : SquareCondition (Fun One B))
+
+variable {x y : MAP One A} (alpha : MorphismFamily x y) (z : MAP One A)
+  (imageInverse : InverseData (Postcomposition.map f alpha))
+
+variable {s t : MAP P A} (family : MorphismFamily s t) (object : MAP P A)
+  (baseInverse : InverseData (Postcomposition.map f family))
+
+/-- Base change of evaluation at the invertible base arrow. -/
+def projectionIsEquiv :
+    IsEquiv (Functoriality.map r (E ◦ (identityArrow ◦ object)) (E ◦ (family.arrow))
+      (r ◦ (E ◦ (identityArrow ◦ object))) (r ◦ (E ◦ (family.arrow))) (id₂ _) (id₂ _)) := by
+  let h := HomPullbackCorners.Target.cone f object (E ◦ family.arrow)
+  have baseEvaluation := DirectedCriteriaHom.targetOfInverse segalB segalArB squaresB segalArArB squaresArB
+      segalPointB segalArPointB squaresPointB
+    (Postcomposition.map f family) (f ◦ object) baseInverse
+  have onInputs := Functoriality.inputIsEquiv ev₁
+    ((DirectedEvaluation.IdentityInputs.Target.image f object).left) (arrowAt f family.arrow) baseEvaluation
+  have leftEquiv := equiv_transport
+    ((Pullbacks.leftMapComparison endpoint (Endpoint.targetIsPullback f) (E ◦ (identityArrow ◦ object)) (E ◦ (family.arrow))) ⁻¹)
+    (Functoriality.retargetIsEquiv ev₁ _ _ _ _
+      (Cone.match (cone_restrict (E ◦ (identityArrow ◦ object)) endpoint))
+      (Cone.match (cone_restrict (E ◦ (family.arrow)) endpoint)) onInputs)
+  have rightEquiv : IsEquiv h.right := left_isEquiv_from_isPullback leftEquiv
+    (cone_swap h) (SwappedCone.isPullback (e := HomPullbackCorners.Target.isPullback f object (E ◦ family.arrow)))
+  exact equiv_transport
+    (Pullbacks.rightVertexComparison endpoint (Endpoint.targetIsPullback f) (E ◦ (identityArrow ◦ object)) (E ◦ (family.arrow))) rightEquiv
+
+variable
+  (segalA : IsEquiv (short_edges A)) (segalArA : IsEquiv (short_edges (Ar A)))
+  (squaresA : SquareCondition A) (segalArArA : IsEquiv (short_edges (Ar (Ar A))))
+  (squaresArA : SquareCondition (Ar A))
+  (segalPointA : IsEquiv (short_edges (Fun One A)))
+  (segalArPointA : IsEquiv (short_edges (Ar (Fun One A))))
+  (squaresPointA : SquareCondition (Fun One A))
+
+local notation "familyProjection" => projectionIsEquiv f
+  segalB segalArB squaresB segalArArB squaresArB
+      segalPointB segalArPointB squaresPointB family
+local notation "inverseEvaluation" => DirectedCriteriaHom.targetOfInverse
+  segalA segalArA squaresA segalArArA squaresArA
+      segalPointA segalArPointA squaresPointA family
+
+/-- Every isomorphism satisfies the directed Hom criterion. -/
+private def homMapOfInverse (inverse : InverseData family) :
+    IsEquiv (homMap f family.arrow object) := by
+  have sourceEvaluation := (inverseEvaluation) object inverse
+  have composite := Functoriality.Identified.isEquiv ((actingChange f) ⁻¹)
+    (identityArrow ◦ object) (family.arrow) sourceEvaluation
+  exact Functoriality.cancelPost E r (identityArrow ◦ object) (family.arrow)
+    ((familyProjection) object (inverse.postcompose f)) composite
+
+/-- Test the restriction of the inverse triangles over each anima. -/
+def ofInverse (inverse : InverseData alpha) :
+    IsCartesianFamily f alpha := fun P _ z =>
+  homMapOfInverse f segalB segalArB squaresB segalArArB squaresArB
+    segalPointB segalArPointB squaresPointB (restrict_family alpha (terminate P)) z
+    segalA segalArA squaresA segalArArA squaresArA segalPointA segalArPointA squaresPointA
+    (inverse.restrict (terminate P))
+
+local notation "baseProjection" => projectionIsEquiv f
+  segalB segalArB squaresB segalArArB squaresArB
+      segalPointB segalArPointB squaresPointB alpha
+local notation "compositionFromEvaluation" => DirectedCriteriaHom.postcomposeIsEquiv
+  segalA segalArA squaresA segalArArA squaresArA
+      segalPointA segalArPointA squaresPointA alpha
+
+/-- With invertible base image, the directed criterion implies native composition equivalence. -/
+def compositionIsEquivAtPoints (given : IsCartesianFamilyAtPoints f alpha) :
+    IsEquiv (Composition.Postcompose.map segalA z x y alpha) := by
+  have composite := Functoriality.composeIsEquiv E r (identityArrow ◦ z) (alpha.arrow) (given z)
+    ((baseProjection) z imageInverse)
+  have evaluation := Functoriality.Identified.isEquiv (actingChange f) (identityArrow ◦ z) (alpha.arrow) composite
+  exact (compositionFromEvaluation) z evaluation
+
+local notation "compositionEquivalence" => compositionIsEquivAtPoints f
+  segalB segalArB squaresB segalArArB squaresArB
+      segalPointB segalArPointB squaresPointB alpha
+
+def compositionIsEquiv (given : IsCartesianFamily f alpha) :
+    IsEquiv (Composition.Postcompose.map segalA z x y alpha) :=
+  (compositionEquivalence) z imageInverse
+    segalA segalArA squaresA segalArArA squaresArA segalPointA segalArPointA squaresPointA
+    (IsCartesianArrow.atPoints f given)
+
+/-- Actual inverse families and both triangles, detected at the two objects. -/
+def inverseDataAtPoints (given : IsCartesianFamilyAtPoints f alpha) : InverseData alpha :=
+  HomDetection.Postcompose.nativeInverseData segalA x y alpha segalArA squaresA
+    ((compositionEquivalence) x imageInverse
+      segalA segalArA squaresA segalArArA squaresArA
+      segalPointA segalArPointA squaresPointA given)
+    ((compositionEquivalence) y imageInverse
+      segalA segalArA squaresA segalArArA squaresArA
+      segalPointA segalArPointA squaresPointA given)
+
+def inverseData (given : IsCartesianFamily f alpha) : InverseData alpha :=
+  inverseDataAtPoints f segalB segalArB squaresB segalArArB squaresArB
+    segalPointB segalArPointB squaresPointB alpha imageInverse
+    segalA segalArA squaresA segalArArA squaresArA segalPointA segalArPointA squaresPointA
+    (IsCartesianArrow.atPoints f given)
+
+/-- Identity families have the directed lifting property. -/
+def identity (x : MAP One A) : IsCartesianFamily f (identity_family x) :=
+  ofInverse f segalB segalArB squaresB segalArArB squaresArB
+      segalPointB segalArPointB squaresPointB (identity_family x) segalA segalArA squaresA segalArArA squaresArA
+      segalPointA segalArPointA squaresPointA
+    ((InverseData.identification (id₂ x)).change (IdentificationConversion.identity x))
+
+end CartesianArrow
+end SCT.Fibration
+
+namespace SCT.Theory.SegalTheory
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Isomorphism SCT.Fibration SCT.FunctorCategory
+open scoped SCT SCT.Operations
+variable (theory : SegalTheory) {Γ : Context} {A B : CAT Γ} (f : MAP A B)
+
+def isomorphismCocartesianArrow {x y : MAP One A} {alpha : MorphismFamily x y}
+    (inverse : InverseData alpha) : IsCocartesianFamily f alpha :=
+  CocartesianArrow.ofInverse f (theory.segal B) (theory.segal (Ar B)) (theory.squares B)
+    (theory.segal (Ar (Ar B))) (theory.squares (Ar B))
+    (theory.segal (Fun One B)) (theory.segal (Ar (Fun One B))) (theory.squares (Fun One B)) alpha (theory.segal A) (theory.segal (Ar A)) (theory.squares A)
+    (theory.segal (Ar (Ar A))) (theory.squares (Ar A))
+    (theory.segal (Fun One A)) (theory.segal (Ar (Fun One A))) (theory.squares (Fun One A)) inverse
+
+def identityCocartesianArrow (x : MAP One A) : IsCocartesianFamily f (identity_family x) :=
+  CocartesianArrow.identity f (theory.segal B) (theory.segal (Ar B)) (theory.squares B)
+    (theory.segal (Ar (Ar B))) (theory.squares (Ar B))
+    (theory.segal (Fun One B)) (theory.segal (Ar (Fun One B))) (theory.squares (Fun One B))
+    (theory.segal A) (theory.segal (Ar A)) (theory.squares A)
+    (theory.segal (Ar (Ar A))) (theory.squares (Ar A))
+    (theory.segal (Fun One A)) (theory.segal (Ar (Fun One A))) (theory.squares (Fun One A)) x
+
+def inverseOfCocartesianArrow {x y : MAP One A} {alpha : MorphismFamily x y}
+    (imageInverse : InverseData (Postcomposition.map f alpha))
+    (given : IsCocartesianFamily f alpha) : InverseData alpha :=
+  CocartesianArrow.inverseData f (theory.segal B) (theory.segal (Ar B)) (theory.squares B)
+    (theory.segal (Ar (Ar B))) (theory.squares (Ar B))
+    (theory.segal (Fun One B)) (theory.segal (Ar (Fun One B))) (theory.squares (Fun One B)) alpha imageInverse (theory.segal A) (theory.segal (Ar A)) (theory.squares A)
+    (theory.segal (Ar (Ar A))) (theory.squares (Ar A))
+    (theory.segal (Fun One A)) (theory.segal (Ar (Fun One A))) (theory.squares (Fun One A)) given
+
+def isomorphismCartesianArrow {x y : MAP One A} {alpha : MorphismFamily x y}
+    (inverse : InverseData alpha) : IsCartesianFamily f alpha :=
+  CartesianArrow.ofInverse f (theory.segal B) (theory.segal (Ar B)) (theory.squares B)
+    (theory.segal (Ar (Ar B))) (theory.squares (Ar B))
+    (theory.segal (Fun One B)) (theory.segal (Ar (Fun One B))) (theory.squares (Fun One B)) alpha (theory.segal A) (theory.segal (Ar A)) (theory.squares A)
+    (theory.segal (Ar (Ar A))) (theory.squares (Ar A))
+    (theory.segal (Fun One A)) (theory.segal (Ar (Fun One A))) (theory.squares (Fun One A)) inverse
+
+def identityCartesianArrow (x : MAP One A) : IsCartesianFamily f (identity_family x) :=
+  CartesianArrow.identity f (theory.segal B) (theory.segal (Ar B)) (theory.squares B)
+    (theory.segal (Ar (Ar B))) (theory.squares (Ar B))
+    (theory.segal (Fun One B)) (theory.segal (Ar (Fun One B))) (theory.squares (Fun One B))
+    (theory.segal A) (theory.segal (Ar A)) (theory.squares A)
+    (theory.segal (Ar (Ar A))) (theory.squares (Ar A))
+    (theory.segal (Fun One A)) (theory.segal (Ar (Fun One A))) (theory.squares (Fun One A)) x
+
+def inverseOfCartesianArrow {x y : MAP One A} {alpha : MorphismFamily x y}
+    (imageInverse : InverseData (Postcomposition.map f alpha))
+    (given : IsCartesianFamily f alpha) : InverseData alpha :=
+  CartesianArrow.inverseData f (theory.segal B) (theory.segal (Ar B)) (theory.squares B)
+    (theory.segal (Ar (Ar B))) (theory.squares (Ar B))
+    (theory.segal (Fun One B)) (theory.segal (Ar (Fun One B))) (theory.squares (Fun One B)) alpha imageInverse (theory.segal A) (theory.segal (Ar A)) (theory.squares A)
+    (theory.segal (Ar (Ar A))) (theory.squares (Ar A))
+    (theory.segal (Fun One A)) (theory.segal (Ar (Fun One A))) (theory.squares (Fun One A)) given
+end SCT.Theory.SegalTheory

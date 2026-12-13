@@ -1,0 +1,67 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.ConstantBaseVertices
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.ConeExtensions.TriangleDiagramCones
+
+/-! Constant section diagrams commute with base change as full cones.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.BaseChange.ConstantDiagram
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.Triangle
+open SCT.Product.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P I C D Q : CAT Γ} {f : MAP C D}
+
+/-- Comparisons with unchanged parameter projection survive right-leg factorization. -/
+def changedComparison {diagram other : MAP (P ×ₛ I) C} {base : MAP P D}
+    {normal : f ◦ diagram =₁ base ◦ pr₁} {normal' : f ◦ other =₁ base ◦ pr₁}
+    (given : ConeIdentification₁ (originalCone diagram base normal) (originalCone other base normal'))
+    (rightImage : given.right =₂ id₂ pr₁) (r : MAP Q P) (v : MAP Q D) (change : base ◦ r =₁ v) :
+    ConeIdentification₁ (changedCone diagram base normal r v change) (changedCone other base normal' r v change) := by
+  let R := productMap r (id₁ I)
+  let boundary := cone_identification_restrict_One R given
+  let factor := pair_β₁ (r ◦ pr₁) (id₁ I ◦ pr₂)
+  have square : factor ∙ boundary.right =₂ (r ◁ id₂ pr₁) ∙ factor := by
+    apply (fun normal => ((Single.comp₂_unitL factor ∙ comp₂_cong (postWhisker_id₂ r pr₁) (id₂ factor)) ⁻¹) ∙ normal)
+    calc
+      _ =₂ factor ∙ id₂ (pr₁ ◦ R) := by
+        exact comp₂_cong (id₂ _) (preWhisker_id₂ _ _ ∙ (preWhisker R ◁ rightImage))
+      _ =₂ factor := by exact Single.comp₂_unitR _
+
+  exact RightExtension.compare boundary (id₂ pr₁)
+    (RightExtension.factorSquare boundary r factor factor change (id₂ pr₁) square)
+
+variable (s : SCT.Equivalence.Section f) (v : MAP Q D)
+local notation "base" => f ◦ s.section
+local notation "change" => comp_unitL v ∙ (s.section_law ⁻¹ ▷ v)
+local notation "A" => comp_assoc (pr₁ : MAP (D ×ₛ I) D) s.section f
+local notation "triangle" => restrict_triangle f s.section (id₂ base) v
+
+private def identityRestriction (r : MAP P D) : restrict_triangle f s.section (id₂ base) r =₂
+    (comp_assoc r s.section f) ⁻¹ :=
+  Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)
+
+private def sectionVertex : ConeIdentification₁
+    (TriangleDiagram.vertex f (s.section ◦ v) v (change ∙ triangle)) (Section.cone s) := by
+  apply cone_retarget_match_identification _ _
+  calc
+    _ =₂ (comp_unitR v) ⁻¹ ∙ (change ∙ (comp_assoc v s.section f) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (identityRestriction s v))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+
+def changedConstantSection : ConeIdentification₁
+    (changedCone (s.section ◦ (pr₁ : MAP (D ×ₛ I) D)) base (A ⁻¹) v v change)
+    (cone_restrict (pr₁ : MAP (Q ×ₛ I) Q) (Section.cone s)) := by
+  let initial : ConeIdentification₁
+      (originalCone (s.section ◦ (pr₁ : MAP (D ×ₛ I) D)) base (A ⁻¹))
+      (TriangleDiagram.cone f s.section base (id₂ base) pr₁) :=
+    cone_retarget_match_identification _ _ ((identityRestriction s pr₁) ⁻¹)
+  exact cone_compose (cone_identification_restrict_One pr₁ (sectionVertex s v))
+    (cone_compose (cone_inverse (TriangleDiagram.vertexRestriction f (s.section ◦ v) v (change ∙ triangle) pr₁))
+      (cone_compose
+        (TriangleDiagram.changedRestriction f s.section base (id₂ base) v v change pr₁
+          (productMap v (id₁ I)) pr₁ (pair_β₁ (v ◦ pr₁) (id₁ I ◦ pr₂)))
+        (changedComparison initial (id₂ _) v v change)))
+end SCT.Over.BaseChange.ConstantDiagram
+

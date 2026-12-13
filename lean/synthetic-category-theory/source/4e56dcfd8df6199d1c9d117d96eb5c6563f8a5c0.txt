@@ -1,0 +1,150 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS01_Substitution.PostcompositionRestriction
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS05_CoreAndInitialCategory.Core
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.Uncurrying
+
+/-! # Evaluation formulas for flattening
+
+Formulas for applying flattened families `Map(A, Map(B, C)) → Map(A × B, C)`, precomposed
+families and internally postcomposed families. They identify the curried action of an
+arrow family with restriction, and the flattening of constant families.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.UncurryingAction
+open SCT SCT.Operations SCT.MappingAnima SCT.MappingAnima.Currying
+open SCT.MappingAnima.Functoriality SCT.MappingAnima.Composition
+open SCT.MappingAnima.InternalPostcomposition SCT.MappingAnima.Uncurrying
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Product.UniversalProperty.Coordinates SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P A B C D X : CAT Γ}
+
+/-- Regrouping a pair with a nested pair. -/
+def regroup (p : MAP P A) (w : MAP P B) (x : MAP P C) :
+    (Associativity.backward ◦ pair p (pair w x)) =₁ pair (pair p w) x := by
+  calc
+    _ =₁ pair ((pair pr₁ (pr₁ ◦ pr₂)) ◦ pair p (pair w x)) ((pr₂ ◦ pr₂) ◦ pair p (pair w x)) := by exact pair_pre _ _ _
+    _ =₁ pair (pair (pr₁ ◦ pair p (pair w x)) ((pr₁ ◦ pr₂) ◦ pair p (pair w x)))
+      ((pr₂ ◦ pr₂) ◦ pair p (pair w x)) := by exact pair_eq (pair_pre _ _ _) (id₂ _)
+    _ =₁ _ := by
+      apply pair_eq
+      · exact pair_eq (pair_β₁ _ _) (pair_β₁ w x ∙ ((pr₁ ◁ pair_β₂ _ _) ∙ comp_assoc _ _ _))
+      · exact pair_β₂ w x ∙ ((pr₂ ◁ pair_β₂ _ _) ∙ comp_assoc _ _ _)
+
+/-- Applying a flattened family to a pair is applying twice. -/
+def flattenAt (h : MAP P (Map A (Map B C))) (w : MAP P A) (x : MAP P B) :
+    apply (mapUncurrying A B C ◦ h) (pair w x) =₁ apply (apply h w) x := by
+  calc
+    _ =₁ uncurry (mapUncurrying A B C) ◦ pair h (pair w x) := by exact (uncurryAt _ _ _) ⁻¹
+    _ =₁ (ExponentialLaw.doubleEvaluation ◦ Associativity.backward) ◦ pair h (pair w x) := by exact ExponentialLaw.forward_β ▷ _
+    _ =₁ ExponentialLaw.doubleEvaluation ◦ (Associativity.backward ◦ pair h (pair w x)) := by exact comp_assoc _ _ _
+    _ =₁ ExponentialLaw.doubleEvaluation ◦ pair (pair h w) x := by exact _ ◁ regroup h w x
+    _ =₁ _ := by exact uncurryAt mapEval (pair h w) x
+
+/-- Applying `f^* ∘ h` to `x` is applying `h` to `f ∘ x`. -/
+def preAt (f : MAP A B) (h : MAP P (Map B C)) (x : MAP P A) :
+    apply (mapPre f ◦ h) x =₁ apply h (f ◦ x) := by
+  calc
+    _ =₁ uncurry (mapPre f) ◦ pair h x := by exact (uncurryAt _ _ _) ⁻¹
+    _ =₁ (mapEval ◦ productMap (id₁ _) f) ◦ pair h x := by exact mapPre_β f ▷ _
+    _ =₁ mapEval ◦ (productMap (id₁ _) f ◦ pair h x) := by exact comp_assoc _ _ _
+    _ =₁ mapEval ◦ pair (id₁ _ ◦ h) (f ◦ x) := by exact _ ◁ SCT.Product.ProductPairing.productMap_pair _ _ _ _
+    _ =₁ _ := by exact _ ◁ pair_eq (comp_unitL _) (id₂ _)
+
+/-- Applying internal postcomposition is composing. -/
+def postAt (h : MAP P (Map B C)) (w : MAP P (Map A B)) :
+    apply (post A B C ◦ h) w =₁ compose h w :=
+  (evaluation A B C ▷ pair h w) ∙ (uncurryAt _ _ _) ⁻¹
+
+/-- The uncurried form of `f^*` as an application. -/
+def preEvaluation (f : MAP A B) : uncurry (mapPre (D := C) f) =₁ apply pr₁ (f ◦ pr₂) :=
+  preAt f pr₁ pr₂ ∙ RelativeEvaluation.uncurryApplication _
+
+/-- Applying the curried action of an arrow family `w` is composing with `w`. -/
+def actionAt (w : MAP A (Map B C)) (h : MAP P (Map C D)) (a : MAP P A) :
+    apply ((mapPre w ◦ post B C D) ◦ h) a =₁ compose h (w ◦ a) := by
+  calc
+    _ =₁ apply (mapPre w ◦ (post B C D ◦ h)) a := by exact applyAction (comp_assoc _ _ _) (id₂ _)
+    _ =₁ apply (post B C D ◦ h) (w ◦ a) := by exact preAt _ _ _
+    _ =₁ _ := by exact postAt _ _
+
+/-- The flattened action of an arrow family `w` is precomposition with `w^u`. -/
+def actionEvaluation (w : MAP A (Map B C)) :
+    (mapUncurrying A B D ◦ (mapPre w ◦ post B C D)) =₁ mapPre (uncurry w) := by
+  apply uncurry_reflect (map_isAn C D)
+  calc
+    _ =₁ apply ((mapUncurrying A B D ◦ (mapPre w ◦ post B C D)) ◦ pr₁) pr₂ := by exact RelativeEvaluation.uncurryApplication _
+    _ =₁ apply (mapUncurrying A B D ◦ ((mapPre w ◦ post B C D) ◦ pr₁))
+      (pair (pr₁ ◦ pr₂) (pr₂ ◦ pr₂)) := by exact applyAction (comp_assoc _ _ _) ((pair_η pr₂) ⁻¹)
+    _ =₁ apply (apply ((mapPre w ◦ post B C D) ◦ pr₁) (pr₁ ◦ pr₂)) (pr₂ ◦ pr₂) := by exact flattenAt _ _ _
+    _ =₁ apply (compose pr₁ (w ◦ (pr₁ ◦ pr₂))) (pr₂ ◦ pr₂) := by exact applyAction (actionAt _ _ _) (id₂ _)
+    _ =₁ apply pr₁ (apply (w ◦ (pr₁ ◦ pr₂)) (pr₂ ◦ pr₂)) := by exact applyComposite _ _ _
+    _ =₁ apply pr₁ (uncurry w ◦ pair (pr₁ ◦ pr₂) (pr₂ ◦ pr₂)) := by exact applyAction (id₂ _) ((uncurryAt _ _ _) ⁻¹)
+    _ =₁ apply pr₁ (uncurry w ◦ pr₂) := by exact applyAction (id₂ _) (_ ◁ pair_η pr₂)
+    _ =₁ _ := by exact (preEvaluation _) ⁻¹
+open SCT.MappingAnima.Core SCT.Terminal SCT.Terminal.Constructions
+
+/-- Applying a family on the core is composing with the core inclusion. -/
+def coreAt (h : MAP P (Core C)) (t : MAP P One) : apply h t =₁ (coreInclusion C ◦ h) := by
+  calc
+    _ =₁ mapEval ◦ pair (id₁ _ ◦ h) (terminate _ ◦ h) := by
+      exact _ ◁ pair_eq ((comp_unitL h) ⁻¹) (terminal_identification _ _)
+    _ =₁ mapEval ◦ (product_unitR_inverse _ ◦ h) := by exact _ ◁ (pair_pre _ _ _) ⁻¹
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+/-- Evaluating a family of constant functors is the core inclusion, after the
+projection. -/
+def constantEvaluation (h : MAP P (Core C)) :
+    uncurry (mapPre (terminate B) ◦ h) =₁ ((coreInclusion C ◦ h) ◦ pr₁) := by
+  calc
+    _ =₁ apply ((mapPre (terminate B) ◦ h) ◦ pr₁) pr₂ := by exact RelativeEvaluation.uncurryApplication _
+    _ =₁ apply (mapPre (terminate B) ◦ (h ◦ pr₁)) pr₂ := by exact applyAction (comp_assoc _ _ _) (id₂ _)
+    _ =₁ apply (h ◦ pr₁) (terminate B ◦ pr₂) := by exact preAt _ _ _
+    _ =₁ coreInclusion C ◦ (h ◦ pr₁) := by exact coreAt _ _
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+/-- Flattening families of constant functors is precomposition with the projection. -/
+def constantAction (A B C : CAT Γ) :
+    (mapUncurrying A B C ◦ mapPost (mapPre (D := C) (terminate B))) =₁
+      (mapPre (pr₁ (C := A) (D := B)) ◦ mapPost (coreInclusion C)) := by
+  apply uncurry_reflect (map_isAn A (Core C))
+  calc
+    _ =₁ apply ((mapUncurrying A B C ◦ mapPost (mapPre (D := C) (terminate B))) ◦ pr₁) pr₂ := by exact RelativeEvaluation.uncurryApplication _
+    _ =₁ apply (mapUncurrying A B C ◦ (mapPost (mapPre (D := C) (terminate B)) ◦ pr₁))
+      (pair (pr₁ ◦ pr₂) (pr₂ ◦ pr₂)) := by exact applyAction (comp_assoc _ _ _) ((pair_η pr₂) ⁻¹)
+    _ =₁ apply (apply (mapPost (mapPre (D := C) (terminate B)) ◦ pr₁) (pr₁ ◦ pr₂)) (pr₂ ◦ pr₂) := by exact flattenAt _ _ _
+    _ =₁ apply (mapPre (terminate B) ◦ apply pr₁ (pr₁ ◦ pr₂)) (pr₂ ◦ pr₂) := by exact applyAction (applyPost _ _ _) (id₂ _)
+    _ =₁ apply (apply pr₁ (pr₁ ◦ pr₂)) (terminate B ◦ (pr₂ ◦ pr₂)) := by exact preAt _ _ _
+    _ =₁ coreInclusion C ◦ apply pr₁ (pr₁ ◦ pr₂) := by exact coreAt _ _
+    _ =₁ apply (mapPost (coreInclusion C) ◦ pr₁) (pr₁ ◦ pr₂) := by exact (applyPost _ _ _) ⁻¹
+    _ =₁ apply (mapPre pr₁ ◦ (mapPost (coreInclusion C) ◦ pr₁)) pr₂ := by exact (preAt _ _ _) ⁻¹
+    _ =₁ apply ((mapPre pr₁ ◦ mapPost (coreInclusion C)) ◦ pr₁) pr₂ := by exact applyAction ((comp_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₁ _ := by exact (RelativeEvaluation.uncurryApplication _) ⁻¹
+end SCT.MappingAnima.UncurryingAction
+
+/-! ## Families on cores
+
+Evaluating a family on cores is restriction along the core inclusion of the source. No
+anima assumption on the parameter is needed. -/
+namespace SCT.MappingAnima.InternalPostcomposition
+open SCT SCT.Operations SCT.MappingAnima SCT.MappingAnima.Core
+open SCT.MappingAnima.Composition SCT.MappingAnima.UncurryingAction
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Product.UniversalProperty.Coordinates SCT.Ident.Coherence SCT.Terminal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P D X : CAT Γ}
+
+/-- Evaluating `post ∘ h` on cores is restricting `h^u` along the core inclusion. -/
+def coreRestrictionEvaluation (h : MAP P (Map D X)) :
+    (coreInclusion X ◦ uncurry (post One D X ◦ h)) =₁
+      (uncurry h ◦ productMap (id₁ P) (coreInclusion D)) := by
+  calc
+    _ =₁ coreInclusion X ◦ compose (h ◦ pr₁) pr₂ := by exact _ ◁ familyEvaluation h
+    _ =₁ apply (compose (h ◦ pr₁) pr₂) (terminate _) := by exact (coreAt _ _) ⁻¹
+    _ =₁ apply (h ◦ pr₁) (apply pr₂ (terminate _)) := by exact applyComposite _ _ _
+    _ =₁ apply (h ◦ pr₁) (coreInclusion D ◦ pr₂) := by exact applyAction (id₂ _) (coreAt _ _)
+    _ =₁ uncurry h ◦ pair pr₁ (coreInclusion D ◦ pr₂) := by exact (uncurryAt _ _ _) ⁻¹
+    _ =₁ _ := by exact uncurry h ◁ pair_eq ((comp_unitL _) ⁻¹) (id₂ _)
+
+end SCT.MappingAnima.InternalPostcomposition

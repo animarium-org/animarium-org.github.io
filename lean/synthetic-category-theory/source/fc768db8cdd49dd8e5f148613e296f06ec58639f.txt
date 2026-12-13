@@ -1,0 +1,235 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS08_Coproducts.IdentificationRecovery
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeCalculus
+
+/-! # Coproducts over a base
+
+The coproduct `C ⊔ D` of categories over `S` is a category over `S`. Functors
+over `S` out of `C` and `D` copair to a functor over `S` out of `C ⊔ D`, and
+identifications over `S` out of `C ⊔ D` are detected on the two summands. The
+coproduct acts on functors over `S` in both summands, respecting identities and
+composition.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.Coproduct
+set_option maxHeartbeats 20000
+open SCT SCT.Operations SCT.Over SCT.Coproduct SCT.Coproduct.Copairing
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Inverses
+open SCT.Over.Identifications.OverBase SCT.Terminal.Constructions
+open SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ}
+
+/-- The coproduct `C ⊔ D`, over `S` by copairing the structural functors. -/
+def object (C D : CategoryOverBase S) : CategoryOverBase S :=
+  ⟨C.category ⊔ D.category, copair C.map D.map⟩
+/-- The left inclusion, a functor over `S`. -/
+def left (C D : CategoryOverBase S) : FunctorOverBase C (object C D) :=
+  ⟨in₁, copair_β₁ C.map D.map⟩
+/-- The right inclusion, a functor over `S`. -/
+def right (C D : CategoryOverBase S) : FunctorOverBase D (object C D) :=
+  ⟨in₂, copair_β₂ C.map D.map⟩
+
+section Assembly
+variable {C D X : CategoryOverBase S} (f : FunctorOverBase C X) (g : FunctorOverBase D X)
+local notation "sum" => object C D
+local notation "underlying" => SCT.Coproduct.Copairing.copair f.functor g.functor
+
+private def summandTriangle {Y : CategoryOverBase S} (inclusion : FunctorOverBase Y sum)
+    (component : FunctorOverBase Y X) (image : (underlying ◦ inclusion.functor) =₁ component.functor) :
+    ((X.map ◦ underlying) ◦ inclusion.functor) =₁ ((object C D).map ◦ inclusion.functor) :=
+  inclusion.cell ⁻¹ ∙ ((component.cell ∙ (X.map ◁ image)) ∙ comp_assoc _ _ _)
+
+/-- The copairing of two functors over `S`. -/
+def copair : FunctorOverBase sum X where
+  functor := underlying
+  cell := SCT.Coproduct.IdentificationRecovery.identification _ _
+    (summandTriangle f g (left C D) f (copair_β₁ _ _))
+    (summandTriangle f g (right C D) g (copair_β₂ _ _))
+
+private def copairOnSummand {Y : CategoryOverBase S} (inclusion : FunctorOverBase Y sum)
+    (component : FunctorOverBase Y X) (image : (underlying ◦ inclusion.functor) =₁ component.functor)
+    (triangleImage : ((copair f g).cell ▷ inclusion.functor) =₂ summandTriangle f g inclusion component image) :
+    IdentificationOver (A := One) (comp_over (copair f g) inclusion) component := by
+  refine ⟨image, compatible_to_over ?_⟩
+  refine (?_) ⁻¹
+  calc
+    _ =₂ inclusion.cell ∙ (summandTriangle f g inclusion component image ∙ (comp_assoc _ _ _) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong triangleImage (id₂ _))
+    _ =₂ inclusion.cell ∙ (inclusion.cell ⁻¹ ∙ (component.cell ∙ (X.map ◁ image))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp_inv_right _ _) ∙
+        comp₂_assoc _ _ _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+/-- The copairing restricts to the first functor on the left summand. -/
+def copairLeft : IdentificationOver (A := One) (comp_over (copair f g) (left C D)) f :=
+  copairOnSummand f g _ f (copair_β₁ _ _) (SCT.Coproduct.IdentificationRecovery.restrictLeft _ _ _ _)
+
+/-- The copairing restricts to the second functor on the right summand. -/
+def copairRight : IdentificationOver (A := One) (comp_over (copair f g) (right C D)) g :=
+  copairOnSummand f g _ g (copair_β₂ _ _) (SCT.Coproduct.IdentificationRecovery.restrictRight _ _ _ _)
+
+end Assembly
+
+/-- A relative comparison on a restricted source gives the corresponding
+restriction of the original base triangle equation. -/
+def restrictionCompatibility {U V W : CategoryOverBase S}
+    {h k : FunctorOverBase V W} (i : FunctorOverBase U V) (α : h.functor =₁ k.functor)
+    (compatible : IsIdentificationOver (comp_over h i) (comp_over k i) (α ▷ i.functor)) :
+    ((k.cell ∙ (W.map ◁ α)) ▷ i.functor) =₂ (h.cell ▷ i.functor) := by
+  apply cancel_right ((comp_assoc i.functor h.functor W.map) ⁻¹)
+  apply cancel_left i.cell
+  calc
+    _ =₂ i.cell ∙ (((k.cell ▷ i.functor) ∙ ((W.map ◁ α) ▷ i.functor)) ∙
+        (comp_assoc i.functor h.functor W.map) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _))
+    _ =₂ i.cell ∙ ((k.cell ▷ i.functor) ∙ (((W.map ◁ α) ▷ i.functor) ∙
+        (comp_assoc i.functor h.functor W.map) ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ i.cell ∙ ((k.cell ▷ i.functor) ∙ ((comp_assoc i.functor k.functor W.map) ⁻¹ ∙
+        (W.map ◁ (α ▷ i.functor)))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        ((inverse_square₂ (Single.whisker_assoc α i.functor W.map)) ⁻¹))
+    _ =₂ (comp_over k i).cell ∙ (W.map ◁ (α ▷ i.functor)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙
+        comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ _ := by exact over_to_compatible compatible
+
+/-- Relative comparisons assemble from their two components. The underlying
+identification and its compatibility over the base are both recovered. -/
+def comparison {C D X : CategoryOverBase S} {h k : FunctorOverBase (object C D) X}
+    (first : IdentificationOver (A := One) (comp_over h (left C D)) (comp_over k (left C D)))
+    (second : IdentificationOver (A := One) (comp_over h (right C D)) (comp_over k (right C D))) :
+    IdentificationOver (A := One) h k := by
+  let α := SCT.Coproduct.IdentificationRecovery.identification h.functor k.functor
+    first.identification second.identification
+  refine ⟨α, compatible_to_over ?_⟩
+  apply SCT.Coproduct.IdentificationRecovery.reflectEquality
+  · exact restrictionCompatibility (left C D) α
+      (first.replace ((SCT.Coproduct.IdentificationRecovery.restrictLeft _ _ _ _) ⁻¹)).over
+  · exact restrictionCompatibility (right C D) α
+      (second.replace ((SCT.Coproduct.IdentificationRecovery.restrictRight _ _ _ _) ⁻¹)).over
+end SCT.Over.Coproduct
+
+/-! ## The coproduct of functors over `S` -/
+
+namespace SCT.Over.Coproduct
+open SCT SCT.Operations SCT.Over SCT.Terminal.Constructions
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations
+variable {Γ : Context} {S : CAT Γ}
+
+/-- The coproduct of two functors over `S`. -/
+def map {C D C' D' : CategoryOverBase S}
+    (f : FunctorOverBase C C') (g : FunctorOverBase D D') :
+    FunctorOverBase (object C D) (object C' D') :=
+  copair (comp_over (left C' D') f) (comp_over (right C' D') g)
+
+/-- It restricts to the first functor on the left summand. -/
+def mapLeft {C D C' D' : CategoryOverBase S}
+    (f : FunctorOverBase C C') (g : FunctorOverBase D D') :
+    IdentificationOver (A := One) (comp_over (map f g) (left C D)) (comp_over (left C' D') f) :=
+  copairLeft _ _
+
+/-- It restricts to the second functor on the right summand. -/
+def mapRight {C D C' D' : CategoryOverBase S}
+    (f : FunctorOverBase C C') (g : FunctorOverBase D D') :
+    IdentificationOver (A := One) (comp_over (map f g) (right C D)) (comp_over (right C' D') g) :=
+  copairRight _ _
+
+/-- The coproduct of functors respects identifications over `S`. -/
+def mapComparison {C D C' D' : CategoryOverBase S}
+    {f f' : FunctorOverBase C C'} {g g' : FunctorOverBase D D'}
+    (first : IdentificationOver (A := One) f f') (second : IdentificationOver (A := One) g g') :
+    IdentificationOver (A := One) (map f g) (map f' g') := by
+  apply comparison
+  · calc
+      IdentificationOver (A := One) _ (comp_over (left C' D') f) := mapLeft f g
+      IdentificationOver (A := One) _ (comp_over (left C' D') f') := first.postcompose _
+      IdentificationOver (A := One) _ _ := (mapLeft f' g').symm
+  · calc
+      IdentificationOver (A := One) _ (comp_over (right C' D') g) := mapRight f g
+      IdentificationOver (A := One) _ (comp_over (right C' D') g') := second.postcompose _
+      IdentificationOver (A := One) _ _ := (mapRight f' g').symm
+
+/-- The coproduct of identities is the identity. -/
+def mapIdentity (C D : CategoryOverBase S) :
+    IdentificationOver (A := One) (map (id_over C) (id_over D)) (id_over (object C D)) := by
+  apply comparison
+  · calc
+      IdentificationOver (A := One) _ (comp_over (left C D) (id_over C)) := mapLeft _ _
+      IdentificationOver (A := One) _ (left C D) := IdentificationOver.rightUnit _
+      IdentificationOver (A := One) _ _ := (IdentificationOver.leftUnit _).symm
+  · calc
+      IdentificationOver (A := One) _ (comp_over (right C D) (id_over D)) := mapRight _ _
+      IdentificationOver (A := One) _ (right C D) := IdentificationOver.rightUnit _
+      IdentificationOver (A := One) _ _ := (IdentificationOver.leftUnit _).symm
+
+/-- Pasting a component square uses only the relative associator. -/
+private def pasteSummandSquares {U V W X Y Z : CategoryOverBase S}
+    (i : FunctorOverBase U V) (j : FunctorOverBase W X) (k : FunctorOverBase Y Z)
+    (f : FunctorOverBase U W) (g : FunctorOverBase W Y)
+    (a : FunctorOverBase V X) (b : FunctorOverBase X Z)
+    (first : IdentificationOver (A := One) (comp_over a i) (comp_over j f))
+    (second : IdentificationOver (A := One) (comp_over b j) (comp_over k g)) :
+    IdentificationOver (A := One) (comp_over (comp_over b a) i) (comp_over k (comp_over g f)) := by
+  calc
+    IdentificationOver (A := One) _ (comp_over b (comp_over a i)) := IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over b (comp_over j f)) := first.postcompose b
+    IdentificationOver (A := One) _ (comp_over (comp_over b j) f) := (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ (comp_over (comp_over k g) f) := second.precompose f
+    IdentificationOver (A := One) _ _ := IdentificationOver.associator _ _ _
+
+/-- The coproduct of functors respects composition. -/
+def mapComposition {C D C' D' C'' D'' : CategoryOverBase S}
+    (f : FunctorOverBase C C') (g : FunctorOverBase D D')
+    (f' : FunctorOverBase C' C'') (g' : FunctorOverBase D' D'') :
+    IdentificationOver (A := One) (comp_over (map f' g') (map f g))
+      (map (comp_over f' f) (comp_over g' g)) := by
+  apply comparison
+  · calc
+      IdentificationOver (A := One) _ (comp_over (left C'' D'') (comp_over f' f)) :=
+        pasteSummandSquares _ _ _ f f' _ _ (mapLeft f g) (mapLeft f' g')
+      IdentificationOver (A := One) _ _ := (mapLeft _ _).symm
+  · calc
+      IdentificationOver (A := One) _ (comp_over (right C'' D'') (comp_over g' g)) :=
+        pasteSummandSquares _ _ _ g g' _ _ (mapRight f g) (mapRight f' g')
+      IdentificationOver (A := One) _ _ := (mapRight _ _).symm
+
+/-- Two component naturality squares assemble into the square between copairs. -/
+def copairSquare {C D C' D' X Y : CategoryOverBase S}
+    (f : FunctorOverBase C C') (g : FunctorOverBase D D') (k : FunctorOverBase X Y)
+    (a : FunctorOverBase C X) (b : FunctorOverBase D X)
+    (a' : FunctorOverBase C' Y) (b' : FunctorOverBase D' Y)
+    (first : IdentificationOver (A := One) (comp_over a' f) (comp_over k a))
+    (second : IdentificationOver (A := One) (comp_over b' g) (comp_over k b)) :
+    IdentificationOver (A := One) (comp_over (copair a' b') (map f g))
+      (comp_over k (copair a b)) := by
+  apply comparison
+  · calc
+      IdentificationOver (A := One) _ (comp_over (copair a' b') (comp_over (map f g) (left C D))) :=
+        IdentificationOver.associator _ _ _
+      IdentificationOver (A := One) _ (comp_over (copair a' b') (comp_over (left C' D') f)) :=
+        (mapLeft f g).postcompose _
+      IdentificationOver (A := One) _ (comp_over (comp_over (copair a' b') (left C' D')) f) :=
+        (IdentificationOver.associator _ _ _).symm
+      IdentificationOver (A := One) _ (comp_over a' f) := (copairLeft a' b').precompose f
+      IdentificationOver (A := One) _ (comp_over k a) := first
+      IdentificationOver (A := One) _ (comp_over k (comp_over (copair a b) (left C D))) :=
+        (copairLeft a b).symm.postcompose k
+      IdentificationOver (A := One) _ _ := (IdentificationOver.associator _ _ _).symm
+  · calc
+      IdentificationOver (A := One) _ (comp_over (copair a' b') (comp_over (map f g) (right C D))) :=
+        IdentificationOver.associator _ _ _
+      IdentificationOver (A := One) _ (comp_over (copair a' b') (comp_over (right C' D') g)) :=
+        (mapRight f g).postcompose _
+      IdentificationOver (A := One) _ (comp_over (comp_over (copair a' b') (right C' D')) g) :=
+        (IdentificationOver.associator _ _ _).symm
+      IdentificationOver (A := One) _ (comp_over b' g) := (copairRight a' b').precompose g
+      IdentificationOver (A := One) _ (comp_over k b) := second
+      IdentificationOver (A := One) _ (comp_over k (comp_over (copair a b) (right C D))) :=
+        (copairRight a b).symm.postcompose k
+      IdentificationOver (A := One) _ _ := (IdentificationOver.associator _ _ _).symm
+
+end SCT.Over.Coproduct

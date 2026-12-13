@@ -1,0 +1,81 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS03_GeometricSquares.GluedGeometricSquares.GluedGeometricSquares
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS03_GeometricSquares.RecoveredGeometricSquares
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS03_GeometricSquares.GeometricSquareTriangles
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS05_Unitality.FamilyUnitTriangles.FamilyUnitPresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS04_TrianglePresentations.ComposableTriples
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.FamilyCalculations.Calculations
+
+/-! Associativity of the fixed Segal composition, with both endpoint frames.
+The proof glues two unit triangles, composes the resulting squares in Ar C,
+and compares their boundary composites through one recovered diagonal.
+Manuscript: prop:Composition_Is_Associative.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Square.FramedSquare
+open SCT SCT.Operations SCT.Morphism SCT.Triangle SCT.Triangle.Segal
+open scoped SCT SCT.Operations
+variable {Γ : Context} {P C : CAT Γ} {x y z w : MAP P C}
+  {top : MorphismFamily x y} {right : MorphismFamily y z}
+  {left : MorphismFamily x w} {bottom : MorphismFamily w z}
+
+def commutativity (segal : IsEquiv (short_edges C)) (given : FramedSquare top right left bottom) :
+    MorphismFamilyIdentification One (Segal.compose segal top right) (Segal.compose segal left bottom) :=
+  (Recovery.geometric given).commutativity segal
+end SCT.Square.FramedSquare
+
+namespace SCT.Triangle.Segal
+open SCT SCT.Operations SCT.Morphism SCT.Square SCT.Triangle.Unit
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P C : CAT Γ}
+  (segal : IsEquiv (short_edges C)) (arrowSegal : IsEquiv (short_edges (Ar C)))
+  (squares : Gluing.SquareCondition C)
+  {x y z w : MAP P C} (first : MorphismFamily x y) (second : MorphismFamily y z) (third : MorphismFamily z w)
+
+namespace Associativity
+open SCT.Morphism.Family.Calculation
+open scoped SCT.Morphism.Family.Calculation
+local notation "firstComposite" => compose segal first second
+local notation "secondComposite" => compose segal second third
+local notation "leftComposite" => compose segal firstComposite third
+local notation "rightComposite" => compose segal first secondComposite
+
+def firstSquare : FramedSquare first second (identity_family x) firstComposite :=
+  Gluing.framed squares (compositionPresentation segal first second) (FamilyPresentations.source firstComposite)
+
+def secondSquare : FramedSquare secondComposite (identity_family w) second third :=
+  Gluing.framed squares (FamilyPresentations.target secondComposite) (compositionPresentation segal second third)
+
+def comparisonSquare : FramedSquare rightComposite (identity_family w) (identity_family x) leftComposite :=
+  FramedSquare.compose segal arrowSegal (firstSquare segal squares first second) (secondSquare segal squares second third)
+
+/-- Both units are cancelled as fully framed comparisons. -/
+def comparison : leftComposite ≅ₘ rightComposite := by
+  calc
+    leftComposite ≅ₘ compose segal (identity_family x) leftComposite := by
+      exact reverse (FamilyPresentations.sourceUnit leftComposite segal)
+    _ ≅ₘ compose segal rightComposite (identity_family w) := by
+      exact reverse ((comparisonSquare segal arrowSegal squares first second third).commutativity segal)
+    _ ≅ₘ rightComposite := by
+      exact FamilyPresentations.targetUnit rightComposite segal
+end Associativity
+
+/-- Associativity for arbitrary categorical families of composable morphisms. -/
+def associativity : MorphismFamilyIdentification One
+    (compose segal (compose segal first second) third) (compose segal first (compose segal second third)) :=
+  Associativity.comparison segal arrowSegal squares first second third
+
+namespace UniversalTriple
+variable (C)
+/-- The actual two bracketings on the universal iterated pullback are identified. -/
+def associativity : MorphismFamilyIdentification One
+    (firstThenThird C segal) (firstThenLastPair C segal) :=
+  Segal.associativity segal arrowSegal squares (UniversalTriple.first C) (UniversalTriple.second C) (UniversalTriple.third C)
+
+/-- The same associativity witness lies over the two outer vertices. -/
+def associativityOver : SCT.Over.Identifications.OverBase.IdentificationOver (A := One)
+    (firstThenThirdOver C segal) (firstThenLastPairOver C segal) :=
+  Unit.Presentations.familyComparisonOver (associativity C segal arrowSegal squares)
+end UniversalTriple
+end SCT.Triangle.Segal

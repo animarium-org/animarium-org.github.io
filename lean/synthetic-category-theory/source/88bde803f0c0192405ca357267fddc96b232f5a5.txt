@@ -1,0 +1,102 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Terminal
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Triangles
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.TriangleCoherence
+/-! # Evaluating along a restriction in stages
+
+A restriction diagram consists of functors `outer : R → X`, `inner : Q → R` and
+`composite : Q → X` with `outer ◦ inner = composite`. A functor out of `X` can
+be evaluated on `Q` directly or in two stages. An evaluation records both
+routes; it is compatible when they agree. Compatibility survives
+postcomposition.
+
+Manuscript: Section 1.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Ident.RestrictionDiagrams
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E K P Q R T W X Y Z : CAT Γ}
+open SCT.Ident.Specialization
+open SCT.Ident.Triangle
+open SCT.Ident.Triangle.Coherence
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+structure RestrictionDiagram {E Q : CAT Γ} (R X : CAT Γ) where
+  restriction_diagram ::
+  outer : MAP R X
+  inner : MAP Q R
+  composite : MAP Q X
+  commutes : MAP E (Ident (outer ◦ inner) composite)
+
+section
+variable (ρ : RestrictionDiagram (E := E) (Q := Q) R X)
+def restriction_route {A : CAT Γ} (b : MAP X A) :
+    MAP E (Ident ((b ◦ ρ.outer) ◦ ρ.inner) (b ◦ ρ.composite)) :=
+  (b ◁ ρ.commutes) ∙ const (comp_assoc ρ.inner ρ.outer b)
+
+structure Evaluation {A : CAT Γ} (b : MAP X A) (b₁ : MAP R A) (b₂ b₃ : MAP Q A) where
+  evaluation ::
+  direct : MAP E (Ident (b ◦ ρ.composite) b₃)
+  first_stage : MAP E (Ident (b ◦ ρ.outer) b₁)
+  second_stage : MAP E (Ident (b₁ ◦ ρ.inner) b₂)
+  finish : MAP E (Ident b₂ b₃)
+
+namespace Evaluation
+variable {ρ} {b : MAP X A} {b₁ : MAP R A} {b₂ b₃ : MAP Q A}
+def direct_route (e : Evaluation ρ b b₁ b₂ b₃) := e.direct ∙ restriction_route ρ b
+def staged_route (e : Evaluation ρ b b₁ b₂ b₃) := e.finish ∙ (e.second_stage ∙ (e.first_stage ▷ ρ.inner))
+end Evaluation
+def Compatible {A : CAT Γ} {b : MAP X A} {b₁ : MAP R A} {b₂ b₃ : MAP Q A} (e : Evaluation ρ b b₁ b₂ b₃) :
+    Type :=
+  Evaluation.direct_route e =₁ Evaluation.staged_route e
+
+def compatible_replace {A : CAT Γ} {b : MAP X A} {b₁ : MAP R A} {b₂ b₃ : MAP Q A} {e e' : Evaluation ρ b b₁ b₂ b₃} (direct : Evaluation.direct e =₁ Evaluation.direct e') (first_stage : Evaluation.first_stage e =₁ Evaluation.first_stage e') (second_stage : Evaluation.second_stage e =₁ Evaluation.second_stage e') (finish : Evaluation.finish e =₁ Evaluation.finish e') (compatible : Compatible ρ e) :
+    Compatible ρ e' :=
+  comp₂_cong finish (comp₂_cong second_stage (preWhisker ρ.inner ◁ first_stage)) ∙
+  (compatible ∙ (comp₂_cong direct (id₂ (restriction_route ρ b))) ⁻¹)
+
+end
+
+section
+variable (ρ : RestrictionDiagram (E := One) (Q := Q) R X)
+open Evaluation
+def Single.restriction_route {A : CAT Γ} (b : MAP X A) :
+    ((b ◦ ρ.outer) ◦ ρ.inner) =₁ (b ◦ ρ.composite) :=
+  (b ◁ ρ.commutes) ∙ comp_assoc ρ.inner ρ.outer b
+
+def Single.Compatible {A : CAT Γ} {b : MAP X A} {b₁ : MAP R A} {b₂ b₃ : MAP Q A} (e : Evaluation ρ b b₁ b₂ b₃) :
+    Type :=
+  (direct e ∙ Single.restriction_route ρ b) =₂ staged_route e
+
+private def restriction_route_eq_single {A : CAT Γ} (b : MAP X A) :
+    restriction_route ρ b =₂ Single.restriction_route ρ b :=
+  comp₂_cong (id₂ (b ◁ ρ.commutes)) (const_over_terminal (comp_assoc ρ.inner ρ.outer b))
+
+def Single.of_compatible {A : CAT Γ} {b : MAP X A} {b₁ : MAP R A} {b₂ b₃ : MAP Q A} {e : Evaluation ρ b b₁ b₂ b₃} (compatible : RestrictionDiagrams.Compatible ρ e) :
+    Single.Compatible ρ e :=
+  compatible ∙ comp₂_cong (id₂ (direct e)) ((restriction_route_eq_single ρ b) ⁻¹)
+
+def Single.to_compatible {A : CAT Γ} {b : MAP X A} {b₁ : MAP R A} {b₂ b₃ : MAP Q A} {e : Evaluation ρ b b₁ b₂ b₃} (compatible : Single.Compatible ρ e) :
+    RestrictionDiagrams.Compatible ρ e :=
+  compatible ∙ comp₂_cong (id₂ (direct e)) (restriction_route_eq_single ρ b)
+
+def post_evaluation {A B : CAT Γ} (F : MAP A B) {b : MAP X A} {b₁ : MAP R A} {b₂ b₃ : MAP Q A} (e : Evaluation ρ b b₁ b₂ b₃) :
+    Evaluation ρ (F ◦ b) (F ◦ b₁) (F ◦ b₂) (F ◦ b₃) :=
+  Evaluation.evaluation
+  (post_triangle F b ρ.composite (direct e))
+  (post_triangle F b ρ.outer (first_stage e))
+  (post_triangle F b₁ ρ.inner (second_stage e))
+  (F ◁ finish e)
+
+def post_compatible {A B : CAT Γ} (F : MAP A B) {b : MAP X A} {b₁ : MAP R A} {b₂ b₃ : MAP Q A} (e : Evaluation ρ b b₁ b₂ b₃) (compatible : Single.Compatible ρ e) :
+    Single.Compatible ρ (post_evaluation ρ F e) :=
+  post_changed_restriction F b ρ.outer ρ.inner ρ.composite ρ.commutes
+  (first_stage e) (second_stage e) (direct e) (finish e) compatible
+end
+
+end SCT.Ident.RestrictionDiagrams

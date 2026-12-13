@@ -1,0 +1,90 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS09_FamiliesAndLimits.PullbackFamilies.PullbackFamilies
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS09_FamiliesAndLimits.OverBase
+
+/-! Lift a full square over the identity of the base through a specified
+universal cone. The resulting relative transformation uses the original
+relative-functor cells and exposes the full image of its decoded arrow.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.RelativePullbackFamilies
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares SCT.Over
+open SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+section RightFamily
+variable {Γ : Context} {P : CAT Γ} {X Y : CategoryOverBase P}
+  (F G : FunctorOverBase X Y)
+
+/-- The right projected family uses the inverses of the two actual relative cells. -/
+def rightFamily : MorphismFamily (Y.map ◦ F.functor) (Y.map ◦ G.functor) :=
+  retarget_family (identity_family X.map) (F.cell ⁻¹) (G.cell ⁻¹)
+
+private def rightIdentity :
+    FamilySquare (rightFamily F G) (identity_family X.map) F.cell G.cell :=
+  ((FamilySquare.retarget (identity_family X.map) (F.cell ⁻¹) (G.cell ⁻¹)).inverse).adjust
+    (inverse_inverse F.cell) (inverse_inverse G.cell)
+
+end RightFamily
+
+section Pullback
+variable {Γ : Context} {D S P K A : CAT Γ} {q : MAP D S} {c : MAP P S}
+  (s : Cone q c K) (e : IsPullback s) (rp : MAP A P)
+  (F G : FunctorOverBase (⟨A, rp⟩ : CategoryOverBase P) ⟨K, s.right⟩)
+  (left : MorphismFamily (s.left ◦ F.functor) (s.left ◦ G.functor))
+  (given : FamilySquare (Postcomposition.map q left) (identity_family (c ◦ rp))
+    ((c ◁ F.cell) ∙ (cone_restrict F.functor s).match)
+    ((c ◁ G.cell) ∙ (cone_restrict G.functor s).match))
+
+local notation "rightInput" => rightFamily F G
+
+private def postedRightIdentity :
+    FamilySquare (Postcomposition.map c rightInput) (identity_family (c ◦ rp))
+      (c ◁ F.cell) (c ◁ G.cell) :=
+  (FamilySquare.compose
+    (FamilySquare.ofIdentification (IdentificationConversion.postIdentity c rp))
+    ((rightIdentity F G).postcompose c)).adjust
+      (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+
+/-- Both clauses of the supplied square enter the matching of the lifted cone. -/
+def matching :
+    FamilySquare (Postcomposition.map q left) (Postcomposition.map c rightInput)
+      (cone_restrict F.functor s).match (cone_restrict G.functor s).match :=
+  (FamilySquare.compose (postedRightIdentity s rp F G).inverse given).adjust
+    (inv_comp_left (c ◁ F.cell) (cone_restrict F.functor s).match)
+    (inv_comp_left (c ◁ G.cell) (cone_restrict G.functor s).match)
+
+local notation "inputMatching" => matching s rp F G left given
+local notation "liftedFamily" =>
+  PullbackFamilies.family s e (FunctorOverBase.functor F) (FunctorOverBase.functor G)
+    left rightInput inputMatching
+
+def transformation : Transformation F G where
+  family := liftedFamily
+  overBase := (FamilySquare.compose (rightIdentity F G)
+    (PullbackFamilies.rightSquare s e F.functor G.functor left rightInput inputMatching)).adjust
+      (Single.comp₂_unitR F.cell) (Single.comp₂_unitR G.cell)
+
+local notation "lifted" => transformation s e rp F G left given
+
+/-- The whole image of the actual chosen arrow includes its cone matching. -/
+def image : ConeIdentification₁
+    (cone_restrict (funUncurry (lifted).family.arrow) s)
+    (PullbackFamilies.diagram s F.functor G.functor left rightInput inputMatching).diagram :=
+  PullbackFamilies.image s e F.functor G.functor left rightInput inputMatching
+
+def leftSquare :
+    FamilySquare (Postcomposition.map s.left (lifted).family) left
+      (id₂ (s.left ◦ F.functor)) (id₂ (s.left ◦ G.functor)) :=
+  PullbackFamilies.leftSquare s e F.functor G.functor left rightInput inputMatching
+
+def rightSquare :
+    FamilySquare (Postcomposition.map s.right (lifted).family) rightInput
+      (id₂ (s.right ◦ F.functor)) (id₂ (s.right ◦ G.functor)) :=
+  PullbackFamilies.rightSquare s e F.functor G.functor left rightInput inputMatching
+
+end Pullback
+end SCT.Morphism.Family.RelativePullbackFamilies

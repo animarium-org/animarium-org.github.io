@@ -1,0 +1,102 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.ChosenLiftNativeHom
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.ChosenLiftHomInputChange
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentificationPresentations.IdentificationPostcomposition
+
+/-! The base-arrow readout in the shared Hom cone is itself an equivalence.
+The identity-target change uses one full family comparison, whose target
+image is normalized before applying endpoint-change naturality.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.ChosenLiftNativeHom.Readout
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Morphism.Family.Operations SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Isomorphism SCT.Equivalence SCT.Over
+open SCT.Triangle SCT.Square.Gluing SCT.DirectedPullback SCT.Ident.Coherence
+open SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.FunctorCategory
+open scoped SCT.Morphism.Family.Calculation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B P : CAT Γ} (f : MAP A B)
+  (given : IsCocartesianFibration f) (input : MAP P (category f (id₁ B))) (z : MAP P A)
+local notation "E" => DirectedEvaluation.source f
+local notation "a" => Cocartesian.Context.lift f given input
+local notation "t" => Cocartesian.Context.transport f given input
+local notation "w" => identityArrow ◦ z
+local notation "left" => Cone.left (Endpoint.source f)
+local notation "first" => left ◦ (E ◦ a)
+local notation "last" => left ◦ (E ◦ w)
+
+def identityFamily : Postcomposition.map f (ConstantFamily.native z) ≅ₘ ConstantFamily.native (f ◦ z) :=
+  Family.Calculation.followedBy (Postcomposition.comparison f (ConstantFamily.comparison z))
+    (Family.Calculation.followedBy (IdentificationConversion.postIdentity f z)
+      (Family.Calculation.reverse (ConstantFamily.comparison (f ◦ z))))
+
+def identityChange : last =₁ (identityArrow ◦ (f ◦ z)) :=
+  (identityFamily f z).identification ∙ projectionAt f w
+
+/-- Normalize only the arrow coordinate of the existing whole identity-input
+image. Its object coordinate and compatibility are transported together. -/
+def identityArrowImage :
+    (DirectedEvaluation.IdentityInputs.Source.image f z).left =₂ identityChange f z := by
+  let h := Cone.left (Endpoint.source f) ◦ E
+  have identityRestricted : ((id₂ h ∙ (id₂ h ∙ (id₂ h ∙ id₂ h))) ▷ w) =₂ id₂ (h ◦ w) :=
+    preWhisker_id₂ _ _ ∙ (preWhisker w ◁ (Single.comp₂_unitL _ ∙ (Single.comp₂_unitL _ ∙ Single.comp₂_unitL _)))
+  exact comp₂_cong (id₂ (identityFamily f z).identification)
+    (comp₂_cong (id₂ ((DirectedEvaluation.sourceImage f).left ▷ w))
+      (Single.comp₂_unitL _ ∙ comp₂_cong identityRestricted (id₂ _)) ∙
+      (Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)))
+
+def identityInputImage :
+    cone_restrict (E ◦ w) (Endpoint.source f) ≅ᶜ
+      DirectedEvaluation.IdentityInputs.Source.cone f z :=
+  Cone.Pasting.adjust (DirectedEvaluation.IdentityInputs.Source.image f z)
+    (identityChange f z) (DirectedEvaluation.IdentityInputs.Source.image f z).right
+    (identityArrowImage f z) (id₂ _)
+def targetFrame : ((f ◁ (ConstantFamily.native z).target_frame) ∙ projectedTargetAt f w) =₂
+    ((ConstantFamily.native (f ◦ z)).target_frame ∙ (ev₁ ◁ identityChange f z)) := by
+  calc
+    _ =₂ ((f ◁ (ConstantFamily.native z).target_frame) ∙
+        SCT.PointEvaluation.Postcomposition.point f w one) ∙ (ev₁ ◁ projectionAt f w) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (Postcomposition.map f (ConstantFamily.native z)).target_frame ∙ (ev₁ ◁ projectionAt f w) := by
+      exact comp₂_cong ((SCT.PointEvaluation.Postcomposition.frameNormalization f w one
+        (ConstantFamily.native z).target_frame) ⁻¹) (id₂ _)
+    _ =₂ ((ConstantFamily.native (f ◦ z)).target_frame ∙
+        (ev₁ ◁ (identityFamily f z).identification)) ∙ (ev₁ ◁ projectionAt f w) := by
+      exact comp₂_cong ((FamilyComparison.target (given := identityFamily f z)) ⁻¹) (id₂ _)
+    _ =₂ (ConstantFamily.native (f ◦ z)).target_frame ∙
+        ((ev₁ ◁ (identityFamily f z).identification) ∙ (ev₁ ◁ projectionAt f w)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((postWhisker_comp₂ _ _ _) ⁻¹)
+
+def baseFamily : MorphismFamily (ev₀ ◦ first) (f ◦ t) :=
+  ⟨first, id₂ _, projectedTargetAt f a⟩
+
+def readoutComparison :
+    (SCT.Adjunction.Evaluation.NativeHom.Target.map (baseFamily f given input) (f ◦ z) ◦
+      Changes.map (id₂ first) (identityChange f z)) =₁ readBase f given input z :=
+  Functoriality.InputChange.mapComparison ev₁ (id₂ first) (identityChange f z)
+    (f ◦ t) (f ◦ z) (projectedTargetAt f a)
+    ((f ◁ (ConstantFamily.native z).target_frame) ∙ projectedTargetAt f w)
+    (projectedTargetAt f a) (ConstantFamily.native (f ◦ z)).target_frame
+    (comp₂_cong (id₂ _) ((postWhisker_id₂ _ _) ⁻¹) ∙ ((Single.comp₂_unitR _) ⁻¹))
+    (targetFrame f z)
+
+variable (segalArB : IsEquiv (short_edges (Ar B)))
+  (segalOneB : IsEquiv (short_edges (Fun One B))) (segalB : IsEquiv (short_edges B))
+  (arrowSegalArB : IsEquiv (short_edges (Ar (Ar B)))) (squaresArB : SquareCondition (Ar B))
+  (arrowSegalOneB : IsEquiv (short_edges (Ar (Fun One B))))
+  (squaresOneB : SquareCondition (Fun One B)) (squaresB : SquareCondition B)
+
+def isEquiv : IsEquiv (readBase f given input z) :=
+  equiv_transport (readoutComparison f given input z)
+    (equiv_compose _ _ (Changes.isEquiv (id₂ first) (identityChange f z))
+      (SCT.Adjunction.Evaluation.NativeHom.Target.isEquiv (baseFamily f given input) (f ◦ z)
+        segalArB segalOneB segalB arrowSegalArB squaresArB arrowSegalOneB squaresOneB squaresB))
+
+end SCT.Fibration.ChosenLiftNativeHom.Readout
+
+
+

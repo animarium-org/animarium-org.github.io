@@ -1,0 +1,147 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Terminal
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.RelativeFunctors
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Inverses
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Triangles
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.OverBase
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.WhiskeringEquivalence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.Factorizations
+/-! # Inverse laws over a base
+
+Let `f : X → Y` be a functor over `S` whose underlying functor is an equivalence.
+Its inverse `g` is a functor over `S`, and both inverse laws `f ∘ g = id` and
+`g ∘ f = id` hold as identifications over `S`. The right law comes from the counit.
+The left law is obtained by cancelling `f` on the left, which works over `S`
+because postcomposition with an equivalence is an equivalence.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.InverseLaws
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+open SCT.Ident.Specialization
+open SCT.Over
+open SCT.Ident.Inverses
+open SCT.Ident.Triangle
+open SCT.Over.Identifications.OverBase
+open SCT.Equivalence.Whiskering
+open SCT.Over.Factorization
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+section
+variable {Γ : Context}
+
+/-- If `f ◁ α` is compatible with the triangles composed with `f`, then `α` is
+compatible with the original triangles. -/
+private def reflectCompatibility {W X Y S : CAT Γ} (q : MAP Y S) (f : MAP X Y) {p : MAP X S} (a : (q ◦ f) =₁ p) {u v : MAP W X} {r : MAP W S} (bu : (p ◦ u) =₁ r) (bv : (p ◦ v) =₁ r) (α : u =₁ v) (given : CompatibleOver q (compose_triangle q f a u bu) (compose_triangle q f a v bv) (f ◁ α)) :
+    CompatibleOver p bu bv α :=
+  let t := restrict_triangle q f a u
+  let t' := restrict_triangle q f a v
+  let rearrange := (comp₂_assoc bv (p ◁ α) t) ⁻¹ ∙
+        (comp₂_cong (id₂ bv) (Single.restrict_change_square q f p a α) ∙
+          comp₂_assoc bv t' (q ◁ (f ◁ α)))
+  cancel_right t (given ∙ rearrange ⁻¹)
+namespace RelativeCancellation
+variable {S : CAT Γ} {X Y Z : CategoryOverBase S} {F : FunctorOverBase X Y} {e : IsEquiv (FunctorOverBase.functor F)} {U V : FunctorOverBase Z X} {β : IdentificationOver (A := One) (comp_over F U) (comp_over F V)}
+private def f := (FunctorOverBase.functor F)
+private def q := (CategoryOverBase.map Y)
+
+private def cancellationFactorization  :
+    SCT.Over.Factorization.Factorization (postWhisker (f (F := F))) (IdentificationOver.identification β) :=
+  factor_through_postWhisker (f (F := F)) e (IdentificationOver.identification β)
+
+/-- Left cancellation of `F`: an identification `F ∘ U = F ∘ V` over `S` gives
+`U = V`, by factoring through postcomposition with the equivalence `F`. -/
+def identification  :
+    FunctorOverBase.functor U =₁ FunctorOverBase.functor V :=
+  SCT.Over.Factorization.factor (cancellationFactorization (F := F) (e := e) (β := β))
+
+/-- Whiskering the cancelled identification by `F` returns the given one. -/
+def image  :
+    ((f (F := F)) ◁ (identification (F := F) (e := e) (U := U) (V := V) (β := β))) =₂ IdentificationOver.identification β :=
+  SCT.Over.Factorization.triangle (cancellationFactorization (F := F) (e := e) (β := β))
+
+/-- The cancelled identification is over `S`. -/
+def over  :
+    IsIdentificationOver U V (identification (F := F) (e := e) (U := U) (V := V) (β := β)) :=
+  compatible_to_over
+  ((reflectCompatibility (Γ := Γ)) (q (Y := Y)) (f (F := F)) (FunctorOverBase.cell F)
+    (FunctorOverBase.cell U) (FunctorOverBase.cell V) (identification (F := F) (e := e) (U := U) (V := V) (β := β))
+    (over_to_compatible (IdentificationOver.over β) ∙
+      comp₂_cong (id₂ (FunctorOverBase.cell (comp_over F V)))
+        (postWhisker (q (Y := Y)) ◁ (image (F := F) (e := e) (U := U) (V := V) (β := β)))))
+
+/-- The cancelled identification over `S`. -/
+def value  :
+    IdentificationOver (A := One) U V :=
+  IdentificationOver.identification_over (identification (F := F) (e := e) (U := U) (V := V) (β := β)) (over (Γ := Γ) (Y := Y) (F := F) (e := e) (U := U) (V := V) (β := β))
+end RelativeCancellation
+namespace RelativeInverse
+variable {S : CAT Γ} {X Y : CategoryOverBase S} {F : FunctorOverBase X Y} {e : IsEquiv (FunctorOverBase.functor F)}
+private def f := (FunctorOverBase.functor F)
+private def g := (IsEquiv.inverse e)
+private def q := (CategoryOverBase.map Y)
+private def base_cell := (FunctorOverBase.cell F)
+private def ε := ((IsEquiv.right_inverse_law e) ⁻¹ )
+
+/-- The inverse of `F` over `S`. -/
+def inverse  :
+    FunctorOverBase Y X :=
+  inverse_over F e
+
+private def t  :
+    ((q (Y := Y)) ◦ ((f (F := F)) ◦ (g (e := e)))) =₁ (CategoryOverBase.map X ◦ (g (e := e))) :=
+  restrict_triangle (q (Y := Y)) (f (F := F)) (base_cell (F := F)) (g (e := e))
+
+private def restrictedTriangleInverse  :
+    (comp_assoc (g (e := e)) (f (F := F)) (q (Y := Y)) ∙ ((base_cell (F := F)) ⁻¹ ▷ (g (e := e)))) =₂ ((t (X := X) (Y := Y) (F := F) (e := e)) ⁻¹) :=
+  ((inverse_composite ((base_cell (F := F)) ▷ (g (e := e))) ((comp_assoc (g (e := e)) (f (F := F)) (q (Y := Y))) ⁻¹)) ⁻¹) ∙
+  comp₂_cong ((inverse_inverse (comp_assoc (g (e := e)) (f (F := F)) (q (Y := Y)))) ⁻¹) (preWhisker_inverse (base_cell (F := F)) (g (e := e)))
+
+private def inverseTriangleFormula  :
+    FunctorOverBase.cell (inverse (X := X) (Y := Y) (F := F) (e := e)) =₂ ((comp_unitR (q (Y := Y)) ∙ ((q (Y := Y)) ◁ (ε (e := e)))) ∙ ((t (X := X) (Y := Y) (F := F) (e := e)) ⁻¹)) :=
+  (comp₂_assoc (comp_unitR (q (Y := Y))) ((q (Y := Y)) ◁ (ε (e := e))) ((t (X := X) (Y := Y) (F := F) (e := e)) ⁻¹)) ⁻¹ ∙
+  comp₂_cong (id₂ (comp_unitR (q (Y := Y)))) (comp₂_cong (id₂ ((q (Y := Y)) ◁ (ε (e := e)))) (restrictedTriangleInverse (X := X) (Y := Y) (F := F) (e := e)))
+
+private def counitCompatible  :
+    CompatibleOver (q (Y := Y)) (FunctorOverBase.cell (comp_over F (inverse (X := X) (Y := Y) (F := F) (e := e)))) (comp_unitR (q (Y := Y))) (ε (e := e)) :=
+  (inv_comp_right (comp_unitR (q (Y := Y)) ∙ ((q (Y := Y)) ◁ (ε (e := e)))) (t (X := X) (Y := Y) (F := F) (e := e)) ∙
+  comp₂_cong (inverseTriangleFormula (X := X) (Y := Y) (F := F) (e := e)) (id₂ (t (X := X) (Y := Y) (F := F) (e := e)))) ⁻¹
+
+/-- The right inverse law `F ∘ g = id` over `S`; its underlying identification
+is the counit. -/
+def right_law  :
+    IdentificationOver (A := One) (comp_over F (inverse (X := X) (Y := Y) (F := F) (e := e))) (id_over Y) :=
+  IdentificationOver.identification_over (ε (e := e)) (compatible_to_over (counitCompatible (X := X) (Y := Y) (F := F) (e := e)))
+
+private def whiskeredLeftLaw  :
+    IdentificationOver (A := One) (comp_over F (comp_over (inverse (X := X) (Y := Y) (F := F) (e := e)) F)) (comp_over F (id_over X)) :=
+  IdentificationOver.identification_over
+  ((comp_unitR (f (F := F))) ⁻¹ ∙
+    (comp_unitL (f (F := F)) ∙ (((ε (e := e)) ▷ (f (F := F))) ∙ (comp_assoc (f (F := F)) (g (e := e)) (f (F := F))) ⁻¹)))
+  (identification_over_comp
+    (identification_over_inverse (identification_over_unitR F))
+    (identification_over_comp (identification_over_unitL F)
+      (identification_over_comp
+        (identification_over_pre F (IdentificationOver.over (right_law (X := X) (Y := Y) (F := F) (e := e))))
+        (identification_over_inverse (identification_over_assoc F (inverse (X := X) (Y := Y) (F := F) (e := e)) F)))))
+
+/-- The left inverse law `g ∘ F = id` over `S`, obtained by cancelling `F` from
+`F ∘ (g ∘ F) = F ∘ id`. -/
+def left_law  :
+    IdentificationOver (A := One) (comp_over (inverse (X := X) (Y := Y) (F := F) (e := e)) F) (id_over X) :=
+  RelativeCancellation.value (F := F) (e := e) (β := whiskeredLeftLaw (F := F) (e := e))
+
+/-- Whiskering the left law by `F` gives the identification it was cancelled from. -/
+def left_image  :
+    ((f (F := F)) ◁ IdentificationOver.identification (left_law (X := X) (Y := Y) (F := F) (e := e))) =₂ IdentificationOver.identification (whiskeredLeftLaw (X := X) (Y := Y) (F := F) (e := e)) :=
+  RelativeCancellation.image (F := F) (e := e) (β := whiskeredLeftLaw (F := F) (e := e))
+end RelativeInverse
+end 
+end SCT.Over.InverseLaws

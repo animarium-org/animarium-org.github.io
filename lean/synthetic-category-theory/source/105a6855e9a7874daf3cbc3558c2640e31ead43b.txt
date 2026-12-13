@@ -1,0 +1,92 @@
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS03_FullSubcategories.SpannedSubcategories.SpannedSubcategories
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.PresentedFunctoriality
+
+/-! Pulling back an object collection pulls back its presented full subcategory.
+Lift the objects of a test cone, then its functor; the embedding recovers the
+complete cone comparison.
+
+Manuscript: Section 3.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Subcategory
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Over SCT.Over.Factorization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {B C T : CAT Γ}
+
+namespace ObjectCollection
+variable (objects : ObjectCollection C) (f : MAP B C)
+
+def pullback : ObjectCollection B where
+  category := Pullback (mapPost f) objects.inclusion
+  anima := pullback_isAn _ _ (core_isAn B) objects.anima (core_isAn C)
+  inclusion := pullback₁
+  embedding := Embedding.chosenBaseChange _ _ objects.embedding
+
+def pullbackPreservation : ArrowCollection.Preserves (objects.pullback f) objects f :=
+  FunctorOverBase.functor_over pullback₂ (pullback_match ⁻¹)
+end ObjectCollection
+
+namespace ObjectPresentation.BaseChange
+variable {objects : ObjectCollection C} {f : MAP B C}
+variable (source : ObjectPresentation (objects.pullback f)) (target : ObjectPresentation objects)
+
+/-- The actual restriction induced by the canonical map of object collections. -/
+def restriction : Factorization target.inclusion (f ◦ source.inclusion) :=
+  ArrowPresentation.Functoriality.restriction source target (objects.pullbackPreservation f)
+
+def square : Cone f target.inclusion source.category where
+  left := source.inclusion
+  right := factor (restriction source target)
+  «match» := (triangle (restriction source target)) ⁻¹
+
+variable (test : Cone f target.inclusion T)
+
+/-- The objects of a cone lie in the pulled-back collection. -/
+def objectCone : Cone (mapPost (C := One) f) objects.inclusion (Core T) where
+  left := mapPost test.left
+  right := factor target.arrows ◦ mapPost test.right
+  «match» := by
+    calc
+      _ =₁ mapPost (f ◦ test.left) := by exact mapPost_comp _ _
+      _ =₁ mapPost (target.inclusion ◦ test.right) := by exact mapPost_eq test.match
+      _ =₁ mapPost target.inclusion ◦ mapPost test.right := by exact (mapPost_comp _ _) ⁻¹
+      _ =₁ (objects.inclusion ◦ factor target.arrows) ◦ mapPost test.right := by
+        exact ((triangle target.arrows) ⁻¹) ▷ mapPost test.right
+      _ =₁ _ := by exact comp_assoc _ _ _
+
+def objectMembership : Factorization (objects.pullback f).inclusion (mapPost test.left) :=
+  FunctorOverBase.functor_over (pullback_factor (objectCone target test))
+    (pullback_factor_β (objectCone target test)).left
+
+/-- The object presentation lifts the test functor. -/
+def lift : Factorization source.inclusion test.left :=
+  ArrowPresentation.Factorizations.factorization source (objectMembership target test)
+
+/-- Recover the other leg and matching together through the target embedding. -/
+def image : ConeIdentification₁
+    (cone_restrict (factor (lift source target test)) (square source target)) test :=
+  Embedding.compareCones target.isEmbedding _ _ (triangle (lift source target test))
+
+def universal : IsPullback (square source target) :=
+  Embedding.pullbackCriterion (square source target) target.isEmbedding source.isEmbedding
+    (lift source target (pullback_cone f target.inclusion))
+
+/-- Compatibility of the chosen restriction with the actual map on objects. -/
+def coreImage :
+    (factor target.arrows ◦ mapPost (C := One) (factor (restriction source target))) =₁
+      (pullback₂ ◦ factor source.arrows) :=
+  ArrowPresentation.Functoriality.arrowImage source target (objects.pullbackPreservation f)
+end ObjectPresentation.BaseChange
+
+namespace ObjectCollection
+variable (constructor : Constructor Γ) (objects : ObjectCollection C) (f : MAP B C)
+variable (sourceSegal : IsEquiv (SCT.Triangle.short_edges B))
+variable (targetSegal : IsEquiv (SCT.Triangle.short_edges C))
+
+def spannedPullback : IsPullback (ObjectPresentation.BaseChange.square
+    ((objects.pullback f).spanned constructor sourceSegal) (objects.spanned constructor targetSegal)) :=
+  ObjectPresentation.BaseChange.universal _ _
+end ObjectCollection
+end SCT.Subcategory

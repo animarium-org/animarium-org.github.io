@@ -1,0 +1,113 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.RightFibers.ProjectedFibers
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.OverBaseSquareOperations.SquareParameters
+
+/-! # Reading commutes with right fibers
+
+For a map of cospans `(p, q, π)` and a cone `top` over `(F, G)`, take a fiber of
+the right leg over `cB` and read it, or read `top` first and take the fiber of the
+read cone. The two results are identified. The right side of the read fiber uses
+the pasted square `rightTarget`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Projected.RightFibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Square SCT.Over.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B E A' B' E' P Q R K : CAT Γ}
+  (F : MAP A E) (G : MAP B E) (f : MAP A' E') (g : MAP B' E')
+  (p : MAP A A') (q : MAP B B') (π : MAP E E')
+  (beta : (π ◦ F) =₁ (f ◦ p)) (gamma : (π ◦ G) =₁ (g ◦ q))
+  (top : Cone F G Q) (cB : MAP P B') (rightFiber : Cone q cB R)
+  (inner : Cone top.right rightFiber.left K)
+
+/-- The pasted square of `γ` and a fiber of `q`, as a cone over `(π, g cB)`. -/
+def rightTarget : Cone π (g ◦ cB) R where
+  left := G ◦ rightFiber.left
+  right := rightFiber.right
+  «match» := (comp_square (Square.square G g gamma)
+    (Square.square rightFiber.left cB rightFiber.match)).cell
+
+local notation "topFiber" => Fibers.fiber top rightFiber.left inner
+local notation "rawFiber" => SCT.Cone.Pasting.flatten top.right q rightFiber inner
+local notation "readTop" => Projected.read F G f g p q π beta gamma top
+local notation "source" => Projected.read F (G ◦ rightFiber.left) f (g ◦ cB) p rightFiber.right π
+  beta (Cone.match (rightTarget G g q π gamma cB rightFiber)) topFiber
+local notation "target" => Fibers.fiber readTop cB rawFiber
+local notation "restricted" => Projected.read F G f g p q π beta gamma (cone_restrict inner.left top)
+local notation "outer" => g ◁ Cone.match (cone_restrict inner.right rightFiber)
+local notation "middle" => g ◁ (q ◁ inner.match)
+local notation "a" => comp_assoc (rightFiber.right ◦ inner.right) cB g
+
+private def sourceExpanded :
+    (a ∙ (source).match) =₂ (outer ∙ (middle ∙ (restricted).match)) := by
+  let n := Projected.rightNormal G g q π gamma (rightFiber.left ◦ inner.right)
+  let m := π ◁ (topFiber).match
+  let l := (Projected.leftNormal F f p π beta (top.left ◦ inner.left)) ⁻¹
+  let b := π ◁ comp_assoc inner.right rightFiber.left G
+  let t := π ◁ (cone_restrict inner.left top).match
+  have parameter := Parameters.composition (Square.square G g gamma)
+    (Square.square rightFiber.left cB rightFiber.match) inner.right
+  have expanded : (b ∙ m) =₂ ((π ◁ (G ◁ inner.match)) ∙ t) := by
+    calc
+      _ =₂ π ◁ (comp_assoc inner.right rightFiber.left G ∙ (topFiber).match) := by
+        exact (postWhisker_comp₂ _ _ _) ⁻¹
+      _ =₂ π ◁ (Fibers.expanded top rightFiber.left inner).match := by
+        exact postWhisker π ◁ (Fibers.expandedFiberMatching top rightFiber.left inner) ⁻¹
+      _ =₂ π ◁ ((G ◁ inner.match) ∙ (cone_restrict inner.left top).match) := by
+        exact postWhisker π ◁ Fibers.expandedMatching top rightFiber.left inner
+      _ =₂ _ := by exact postWhisker_comp₂ _ _ _
+  calc
+    _ =₂ (a ∙ Projected.rightNormal (G ◦ rightFiber.left) (g ◦ cB) rightFiber.right π
+        (rightTarget G g q π gamma cB rightFiber).match inner.right) ∙ (m ∙ l) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (outer ∙ (n ∙ b)) ∙ (m ∙ l) := by exact comp₂_cong parameter (id₂ _)
+    _ =₂ outer ∙ ((n ∙ b) ∙ (m ∙ l)) := by exact comp₂_assoc _ _ _
+    _ =₂ outer ∙ (n ∙ ((b ∙ m) ∙ l)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _)
+    _ =₂ outer ∙ (n ∙ (((π ◁ (G ◁ inner.match)) ∙ t) ∙ l)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong expanded (id₂ _)))
+    _ =₂ outer ∙ ((n ∙ (π ◁ (G ◁ inner.match))) ∙ (t ∙ l)) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _))
+    _ =₂ outer ∙ ((middle ∙ Projected.rightNormal G g q π gamma (top.right ◦ inner.left)) ∙ (t ∙ l)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (Projected.rightNatural G g q π gamma inner.match) (id₂ _))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+
+private def targetExpanded :
+    (a ∙ ((target).match ∙ (f ◁ (comp_assoc inner.left top.left p) ⁻¹))) =₂
+      (outer ∙ (middle ∙ (restricted).match)) := by
+  let l := f ◁ (comp_assoc inner.left top.left p) ⁻¹
+  let b := comp_assoc inner.left top.right q
+  let t := (cone_restrict inner.left readTop).match
+  let e := g ◁ b
+  have expanded : (a ∙ (target).match) =₂ ((g ◁ (rawFiber).match) ∙ t) :=
+    Fibers.expandedMatching readTop cB rawFiber ∙
+      (Fibers.expandedFiberMatching readTop cB rawFiber) ⁻¹
+  have restriction : (t ∙ l) =₂ ((g ◁ b ⁻¹) ∙ (restricted).match) :=
+    (Projected.restrict F G f g p q π beta gamma inner.left top).compatible
+  have raw : (g ◁ (rawFiber).match) =₂ (outer ∙ (middle ∙ e)) :=
+    comp₂_cong (id₂ _) (postWhisker_comp₂ _ _ _) ∙ postWhisker_comp₂ _ _ _
+  calc
+    _ =₂ (a ∙ (target).match) ∙ l := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((g ◁ (rawFiber).match) ∙ t) ∙ l := by exact comp₂_cong expanded (id₂ _)
+    _ =₂ (g ◁ (rawFiber).match) ∙ (t ∙ l) := by exact comp₂_assoc _ _ _
+    _ =₂ (outer ∙ (middle ∙ e)) ∙ ((g ◁ b ⁻¹) ∙ (restricted).match) := by
+      exact comp₂_cong raw restriction
+    _ =₂ outer ∙ ((middle ∙ e) ∙ (e ⁻¹ ∙ (restricted).match)) := by
+      exact comp₂_assoc _ _ _ ∙ comp₂_cong (id₂ _) (comp₂_cong (postWhisker_inverse g b) (id₂ _))
+    _ =₂ outer ∙ (middle ∙ (e ∙ (e ⁻¹ ∙ (restricted).match))) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp_inv_left _ _))
+
+/-- Reading the fiber of `top` is the fiber of the reading of `top`. -/
+def comparison : source ≅ᶜ target where
+  left := (comp_assoc inner.left top.left p) ⁻¹
+  right := id₂ (rightFiber.right ◦ inner.right)
+  compatible :=
+    ((Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) ⁻¹) ∙
+      cancel_left a ((sourceExpanded F G f g p q π beta gamma top cB rightFiber inner) ⁻¹ ∙
+        targetExpanded F G f g p q π beta gamma top cB rightFiber inner)
+
+end SCT.Cone.Projected.RightFibers

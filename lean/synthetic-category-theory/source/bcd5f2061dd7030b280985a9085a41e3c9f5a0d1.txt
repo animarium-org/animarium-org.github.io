@@ -1,0 +1,50 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.PullbackProjectionEquivalences
+
+/-! # Intersections of embeddings
+
+Being an embedding is invariant under identification of functors. If `I` is the
+pullback of `R → A` and `L → A`, and the second projections of `R ×_A I` and
+`L ×_A I` onto `I` are equivalences, then `I → A` is an embedding.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Embedding
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Pullback.Constructions SCT.Pullback.ProjectionEquivalences SCT.Equivalence
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {R L A I : CAT Γ}
+
+/-- A functor identified with an embedding is an embedding. -/
+def congr {f g : MAP I A} (change : f =₁ g) (given : IsEmbedding f) : IsEmbedding g :=
+  ofFirstProjection g (changeLeftFirst g (change ⁻¹)
+    (changeRightFirst f (change ⁻¹) (firstProjection f given)))
+
+/-- An intersection with unique fibers is an embedding. -/
+def intersection (right : MAP R A) (left : MAP L A) (cone : Cone right left I)
+    (universal : IsPullback cone)
+    (rightUnique : IsEquiv (pullback₂ (f := right) (g := right ◦ cone.left)))
+    (leftUnique : IsEquiv (pullback₂ (f := left) (g := right ◦ cone.left))) :
+    IsEmbedding (right ◦ cone.left) := by
+  let projection := right ◦ cone.left
+  let rightFiber := pullback_cone right projection
+  have changedFirst : IsEquiv (pullback₁ (f := right ◦ rightFiber.left) (g := left)) :=
+    changeLeftFirst left rightFiber.match
+      (nestedFirst rightFiber.right projection left (swapFirst left projection leftUnique))
+  let inner := pullback_cone rightFiber.left cone.left
+  let innerRectangle := SCT.Cone.Pasting.flatten rightFiber.left right cone inner
+  have innerFirst : IsEquiv inner.left :=
+    equiv_transport (pullback_factor_β innerRectangle).left
+      (equiv_compose _ _ (SCT.Pullback.Pasting.Nested.flattenIsEquiv _ _ cone universal) changedFirst)
+  have outerSecond : IsEquiv (pullback₂ (f := cone.left) (g := rightFiber.left)) :=
+    swapSecond rightFiber.left cone.left innerFirst
+  let outer := pullback_cone cone.left rightFiber.left
+  let selfRectangle := SCT.Cone.Pasting.flatten cone.left right rightFiber outer
+  have selfSecond : IsEquiv (pullback₂ (f := projection) (g := projection)) :=
+    second selfRectangle
+      (SCT.Pullback.Pasting.pasteIsPullback cone.left right rightFiber
+        (pullback_cone_isPullback _ _) outer (pullback_cone_isPullback _ _))
+      (equiv_compose outer.right rightFiber.right outerSecond rightUnique)
+  exact ofFirstProjection projection (swapFirst projection projection selfSecond)
+end SCT.Embedding

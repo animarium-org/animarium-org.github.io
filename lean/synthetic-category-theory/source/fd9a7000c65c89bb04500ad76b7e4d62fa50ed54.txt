@@ -1,0 +1,96 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.ReindexingPrecomposition
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointFunctoriality.EndpointFunctorialityLaws
+
+/-! The framed endpoint functor commutes with the actual reindexing
+map of native endpoint fibers. The identification is recovered from full
+endpoint cones, including the parameter and paired endpoint matching.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.EndpointReindexingFunctor
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Triangle SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Triangle SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P Q A B T : CAT Γ} (F : MAP A B)
+  (x y : MAP P A) (x' y' : MAP P B) (source : (F ◦ x) =₁ x') (target : (F ◦ y) =₁ y')
+  (r : MAP Q P)
+
+local notation "sx" => restrict_triangle F x source r
+local notation "sy" => restrict_triangle F y target r
+local notation "restrictedAction" => Functoriality.map F (x ◦ r) (y ◦ r) (x' ◦ r) (y' ◦ r) sx sy
+local notation "action" => Functoriality.map F x y x' y' source target
+
+private def frame (b : MAP T Q) :
+    (restrict_triangle F x source (r ◦ b) ∙ (F ◁ comp_assoc b r x)) =₂
+      (comp_assoc b r x' ∙ restrict_triangle F (x ◦ r) sx b) :=
+  comp₂_assoc _ _ _ ∙ (restrict_triangle_twice F x source r b) ⁻¹
+
+/-- On a represented family the two operations agree with the specified
+associator at each endpoint. -/
+def coneComparison (s : Cone (endpointMap A) (pair (x ◦ r) (y ◦ r)) T) :
+    ReindexingConeImage.onCone x' y' r
+      (Functoriality.onCone F (x ◦ r) (y ◦ r) (x' ◦ r) (y' ◦ r) sx sy s) ≅ᶜ
+    Functoriality.onCone F x y x' y' source target (ReindexingConeImage.onCone x y r s) := by
+  let b := s.right
+  let a := familyOfCone s
+  let al := comp_assoc b r x
+  let ar := comp_assoc b r y
+  let left := restrict_triangle F (x ◦ r) sx b
+  let right := restrict_triangle F (y ◦ r) sy b
+  let left' := restrict_triangle F x source (r ◦ b)
+  let right' := restrict_triangle F y target (r ◦ b)
+  let given := (FamilySquare.retarget a al ar).postcompose F
+  let cmp := given.reframe left right left' right' (comp_assoc b r x') (comp_assoc b r y')
+    (frame F x x' source r b) (frame F y y' target r b)
+  let raw := boundary_cone (r ◦ b) (retarget_family a al ar)
+  have read : ReindexingConeImage.onCone x y r s ≅ᶜ raw := cone_compose
+    (ReindexingConeImage.boundaryImage x y r b a)
+    (ReindexingConeImage.compare x y r (cone_inverse (reencode s)))
+  calc
+    _ ≅ᶜ boundary_cone (r ◦ b)
+        (retarget_family (retarget_family (Postcomposition.map F a) left right)
+          (comp_assoc b r x') (comp_assoc b r y')) := by
+      exact ReindexingConeImage.boundaryImage x' y' r b _
+    _ ≅ᶜ boundary_cone (r ◦ b)
+        (retarget_family (Postcomposition.map F (retarget_family a al ar)) left' right') := by
+      exact boundaryComparison _ cmp.comparison
+    _ ≅ᶜ Functoriality.onCone F x y x' y' source target raw := by
+      exact boundaryComparison _ (retarget_family_comparison left' right'
+        (Postcomposition.comparison F (Family.Calculation.reverse (boundaryImage _ _))))
+    _ ≅ᶜ _ := cone_inverse (Functoriality.onComparison F x y x' y' source target read)
+
+local notation "targetCone" => universal (f := x') (g := y')
+def matchingConeImage :
+    cone_restrict (EndpointReindexing.map x' y' r ◦ restrictedAction) targetCone ≅ᶜ
+      cone_restrict (action ◦ EndpointReindexing.map x y r) targetCone := by
+  calc
+    _ ≅ᶜ ReindexingConeImage.onCone x' y' r
+        (cone_restrict restrictedAction (universal (f := x' ◦ r) (g := y' ◦ r))) := by
+      exact ReindexingPrecomposition.imageAt x' y' r _
+    _ ≅ᶜ ReindexingConeImage.onCone x' y' r
+        (Functoriality.onCone F (x ◦ r) (y ◦ r) (x' ◦ r) (y' ◦ r) sx sy
+          (universal (f := x ◦ r) (g := y ◦ r))) := by
+      exact ReindexingConeImage.compare x' y' r (Functoriality.image _ _ _ _ _ _ _)
+    _ ≅ᶜ Functoriality.onCone F x y x' y' source target
+        (ReindexingConeImage.onCone x y r (universal (f := x ◦ r) (g := y ◦ r))) := by
+      exact coneComparison F x y x' y' source target r _
+    _ ≅ᶜ _ := cone_inverse (cone_compose
+      (Functoriality.onComparison F x y x' y' source target (ReindexingConeImage.ambientImage x y r))
+      ((Functoriality.operation F x y x' y' source target).imageAt (EndpointReindexing.map x y r)))
+
+def matching : (EndpointReindexing.map x' y' r ◦ restrictedAction) =₁
+    (action ◦ EndpointReindexing.map x y r) :=
+  pullback_reflect _ _ (matchingConeImage F x y x' y' source target r)
+
+def matchingImage : ConeIdentificationEquality
+    (cone_action targetCone (matching F x y x' y' source target r))
+    (cone_identification (matchingConeImage F x y x' y' source target r)) :=
+  PullbackRecovery.recovery_law
+
+
+end SCT.Fibration.Pointwise.EndpointReindexingFunctor

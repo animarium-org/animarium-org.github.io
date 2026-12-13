@@ -1,0 +1,130 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.ConeFibers.ConeFiberImages
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.ConeFibers.ConeRightFibers
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFibers.BaseChangeCartesianFibers
+
+/-! # Coordinates for the fibers of a pullback cube
+
+A cube consists of a cone `top` over `(F, G)`, a cone `bottom` over `(f, g)`, a map
+of cospans `(p, q, π)` and an identification of the reading of `top` with `bottom`
+restricted along `h`. Over a point `v` of the bottom vertex this file sets up the
+fibers: the two vertices as categories over `B'`, the cartesian base-change map
+between them, the point section and the base fiber, each with its image.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pullback.CubeFibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over SCT.Over.BaseChange
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B E A' B' E' Q S P R U : CAT Γ}
+  {F : MAP A E} {G : MAP B E} {f : MAP A' E'} {g : MAP B' E'}
+  {p : MAP A A'} {q : MAP B B'} {π : MAP E E'} {h : MAP Q S}
+  {beta : (π ◦ F) =₁ (f ◦ p)} {gamma : (π ◦ G) =₁ (g ◦ q)}
+  (top : Cone F G Q) (bottom : Cone f g S)
+  (cube : Projected.read F G f g p q π beta gamma top ≅ᶜ cone_restrict h bottom)
+  (v : MAP P S)
+  (rightFiber : Cone q (bottom.right ◦ v) R) (rightUniversal : IsPullback rightFiber)
+
+/-- The top vertex over `B'`, through `q` and the right leg. -/
+def sourceOver : CategoryOverBase B' := ⟨Q, q ◦ top.right⟩
+/-- The bottom vertex over `B'`. -/
+def targetOver : CategoryOverBase B' := ⟨S, bottom.right⟩
+
+/-- `h` as a functor over `B'`. -/
+def relativeMap : FunctorOverBase (sourceOver (q := q) top) (targetOver bottom) :=
+  ⟨h, cube.right ⁻¹⟩
+
+/-- The fiber of the top vertex over the point, given by `rightFiber`. -/
+def topPresentation : Presentation (bottom.right ◦ v) (sourceOver (q := q) top) :=
+  ⟨RightFibers.intermediate top q (bottom.right ◦ v) rightFiber,
+    RightFibers.rectangle top q (bottom.right ◦ v) rightFiber,
+    RightFibers.rectangleUniversal top q (bottom.right ◦ v) rightFiber rightUniversal⟩
+
+/-- The chosen fiber of the bottom vertex over the point. -/
+def bottomPresentation : Presentation (bottom.right ◦ v) (targetOver bottom) :=
+  canonical (bottom.right ◦ v) (targetOver bottom)
+
+/-- The cartesian base-change map between the two fibers. -/
+def canonicalMap : MAP (topPresentation top bottom v rightFiber rightUniversal).category
+    (bottomPresentation bottom v).category :=
+  (Cartesian.map (topPresentation top bottom v rightFiber rightUniversal)
+    (bottomPresentation bottom v) (relativeMap top bottom cube)).functor
+
+/-- The point `v` as a cone over the right leg of `bottom`. -/
+def pointCone : Cone bottom.right (bottom.right ◦ v) P :=
+  ⟨v, id₁ P, (comp_unitR (bottom.right ◦ v)) ⁻¹⟩
+
+/-- The section of the bottom fiber given by `v`. -/
+def pointSection : MAP P (bottomPresentation bottom v).category :=
+  pullback_factor (pointCone bottom v)
+
+def pointImage : cone_restrict (pointSection bottom v) (bottomPresentation bottom v).cone ≅ᶜ
+    pointCone bottom v := pullback_factor_β _
+
+/-- The fiber of `bottom` over its right leg, a cone over `(f, g …)`. -/
+def base : Cone f (g ◦ (bottom.right ◦ v)) (bottomPresentation bottom v).category :=
+  Projected.Fibers.fiber bottom (bottom.right ◦ v) (bottomPresentation bottom v).cone
+
+/-- It is a pullback. -/
+def baseUniversal (bottomUniversal : IsPullback bottom) : IsPullback (base bottom v) :=
+  SwappedCone.isPullback (e := Pasting.pasteIsPullback (bottom.right ◦ v) g
+    (cone_swap bottom) (SwappedCone.isPullback (e := bottomUniversal)) _
+    (SwappedCone.isPullback (e := (bottomPresentation bottom v).universal)))
+
+/-- The fiber of `bottom` over the point cone. -/
+def basePoint : Cone f (g ◦ (bottom.right ◦ v)) P :=
+  Projected.Fibers.fiber bottom (bottom.right ◦ v) (pointCone bottom v)
+
+/-- The base fiber at the point section is `basePoint`. -/
+def basePointImage : cone_restrict (pointSection bottom v) (base bottom v) ≅ᶜ basePoint bottom v := by
+  calc
+    _ ≅ᶜ cone_swap (cone_restrict (pointSection bottom v)
+        (Pasting.flatten (bottom.right ◦ v) g (cone_swap bottom)
+          (cone_swap (bottomPresentation bottom v).cone))) := by
+      exact cone_swap_restrict _ _
+    _ ≅ᶜ cone_swap (Pasting.flatten (bottom.right ◦ v) g (cone_swap bottom)
+        (cone_restrict (pointSection bottom v) (cone_swap (bottomPresentation bottom v).cone))) := by
+      exact cone_swap_identification (Pasting.restrict _ _ _ _ _)
+    _ ≅ᶜ cone_swap (Pasting.flatten (bottom.right ◦ v) g (cone_swap bottom)
+        (cone_swap (cone_restrict (pointSection bottom v) (bottomPresentation bottom v).cone))) := by
+      exact cone_swap_identification (Pasting.compare _ _ _ (cone_swap_restrict _ _))
+    _ ≅ᶜ _ := by
+      exact cone_swap_identification (Pasting.compare _ _ _ (cone_swap_identification (pointImage bottom v)))
+
+/-- The left leg of the base fiber at the point section. -/
+def pointLeft : (base bottom v).left ◦ pointSection bottom v =₁ bottom.left ◦ v :=
+  (basePointImage bottom v).left
+
+/-- The fiber of the read top cone is the base fiber restricted along the canonical map. -/
+def canonicalImage :
+    Projected.Fibers.fiber (Projected.read F G f g p q π beta gamma top) (bottom.right ◦ v)
+      (topPresentation top bottom v rightFiber rightUniversal).cone ≅ᶜ
+      cone_restrict (canonicalMap top bottom cube v rightFiber rightUniversal) (base bottom v) :=
+  FiberImages.image _ bottom h cube _ _ _ (bottomPresentation bottom v).universal
+
+variable (fiber : Cone h v U)
+
+/-- The fiber of the canonical map over the point section, built from the fiber of `h`. -/
+def canonicalFiber : Cone (canonicalMap top bottom cube v rightFiber rightUniversal)
+    (pointSection bottom v) U :=
+  Cartesian.Fibers.cone (topPresentation top bottom v rightFiber rightUniversal)
+    (bottomPresentation bottom v) (relativeMap top bottom cube)
+    (pointCone bottom v) (pointSection bottom v) (pointImage bottom v) fiber
+
+def canonicalFiberUniversal (fiberUniversal : IsPullback fiber) :
+    IsPullback (canonicalFiber top bottom cube v rightFiber rightUniversal fiber) :=
+  Cartesian.Fibers.isPullback _ _ _ _ _ _ _ fiberUniversal
+
+def canonicalFiberImage :
+    cone_restrict (canonicalFiber top bottom cube v rightFiber rightUniversal fiber).left
+      (cone_swap (Cartesian.square (topPresentation top bottom v rightFiber rightUniversal)
+        (bottomPresentation bottom v) (relativeMap top bottom cube))) ≅ᶜ
+      Composite.cone (pointSection bottom v) (bottomPresentation bottom v).cone.left
+        (Cartesian.Fibers.rectangle (bottomPresentation bottom v) (relativeMap top bottom cube)
+          (pointCone bottom v) (pointSection bottom v) (pointImage bottom v) fiber) :=
+  Cartesian.Fibers.image _ _ _ _ _ _ _
+
+end SCT.Pullback.CubeFibers

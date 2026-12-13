@@ -1,0 +1,73 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalCylinderCrossing
+
+/-! Restrict a global local diagonal to the product of a parameter with
+the interval. The two projections of the named lifted diagram recover
+the original diagonal and the original total arrow, over that parameter.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.IntervalTest.ParameterDiagonal
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Morphism.Family SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun SCT.FunctorCategory.Currying
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Fibration.Pointwise SCT.Ident.Coherence SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B : CAT Γ} (p : MAP A B) (alpha : MAP One (Ar A)) (Q : CAT Γ)
+local notation "u" => Points.decode alpha
+local notation "b" => p ◦ u
+local notation "outer" => cone_swap (pullback_cone p b)
+local notation "inner" => pullback_cone (pr₂ (C := Q) (D := «[1]»)) (LocalArrow.projection p u)
+local notation "dia" => LocalArrow.diagonal p u
+local notation "pr" => (pr₂ (C := Q) (D := «[1]»))
+
+def square := ComparisonSquarePasting.paste outer inner
+def universal : IsPullback (square p alpha Q) :=
+  ComparisonSquarePasting.pasteUniversal _ _ (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))
+    (pullback_cone_isPullback _ _)
+
+def cone : Cone pr (LocalArrow.projection p u) (Q ×ₛ «[1]») :=
+  ⟨id₁ _, dia ◦ pr,
+    comp_assoc _ _ _ ∙ (((LocalArrow.image p u).right ⁻¹ ▷ pr) ∙ ((comp_unitL pr) ⁻¹ ∙ comp_unitR pr))⟩
+
+def arrow := funCurry (pullback_factor (cone p alpha Q))
+private def total : ((square p alpha Q).right ◦ pullback_factor (cone p alpha Q)) =₁ (u ◦ pr) := by
+  let c := cone p alpha Q
+  calc
+    _ =₁ (outer).right ◦ ((inner).right ◦ pullback_factor c) := by exact comp_assoc _ _ _
+    _ =₁ (outer).right ◦ (dia ◦ pr) := by exact (outer).right ◁ (pullback_factor_β c).right
+    _ =₁ ((outer).right ◦ dia) ◦ pr := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact (LocalArrow.image p u).left ▷ pr
+
+open SCT.FunctorCategory.Evaluation SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+  SCT.Product.ProductPairing in
+/-- A constant family of a named diagram evaluates to that diagram,
+independently of its parameter. -/
+def namedEvaluation {Y C P : CAT Γ} (diagram : MAP Y C) :
+    funUncurry (const (P := P) (funName diagram)) =₁ (diagram ◦ (pr₂ : MAP (P ×ₛ Y) Y)) := by
+  calc
+    _ =₁ funUncurry (funName diagram) ◦ productMap (terminate P) (id₁ Y) := by
+      exact evaluate_restrict _ _ _
+    _ =₁ (diagram ◦ pr₂) ◦ productMap (terminate P) (id₁ Y) := by exact funName_β diagram ▷ _
+    _ =₁ diagram ◦ (pr₂ ◦ productMap (terminate P) (id₁ Y)) := by exact comp_assoc _ _ _
+    _ =₁ _ := by exact diagram ◁ (comp_unitL _ ∙ pair_β₂ _ _)
+
+private def named {H E : CAT Γ} (a : MAP H E) (v : MAP (Q ×ₛ «[1]») H) (t : MAP «[1]» E)
+    (h : (a ◦ v) =₁ (t ◦ pr)) : (funPost a ◦ funCurry v) =₁ const (funName t) := by
+  apply Currying.reflect funEval (funUniversal _ _) _ _
+  exact (namedEvaluation t) ⁻¹ ∙
+    (h ∙ ((a ◁ funCurry_β v) ∙ funPost_uncurry a (funCurry v)))
+
+def diagonalImage : (funPost (inner).right ◦ arrow p alpha Q) =₁ const (funName dia) :=
+  named Q _ _ dia (pullback_factor_β (cone p alpha Q)).right
+def arrowImage : (funPost (square p alpha Q).right ◦ arrow p alpha Q) =₁ const alpha :=
+  (Realization.Objectwise.nameDecode alpha ▷ terminate Q) ∙ named Q _ _ u (total p alpha Q)
+
+def genuine (h : IsLocallyCocartesianArrow p alpha) : IsCocartesianArrowOver (square p alpha Q).left (arrow p alpha Q) := by
+  apply Cocartesian.LocalBaseChange.over (inner).left (LocalArrow.projection p u) (inner).right pr (inner).match
+    (pullback_cone_isPullback _ _) (arrow p alpha Q)
+  intro P an r z
+  exact Functoriality.inputIsEquiv (DirectedEvaluation.source (LocalArrow.projection p u))
+    (const_pre (funName dia) r ∙ (diagonalImage p alpha Q ▷ r)) (id₂ _) (h P an z)
+end SCT.Fibration.IntervalTest.ParameterDiagonal
+end

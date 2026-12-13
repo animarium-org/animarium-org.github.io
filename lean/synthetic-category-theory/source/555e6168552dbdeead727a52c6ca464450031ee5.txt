@@ -1,0 +1,127 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS08_LocalArrows.LocalCocartesianHomFibers
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS08_LocalArrows.LocalCocartesianTail
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS05_EvaluationNaturality.DirectedEvaluationBaseChange
+
+/-! The literal directed fiber for the original arrow at a prescribed
+datum is a pullback of the directed fiber over the chosen triangle as
+soon as its base-arrow component lifts. The latter is a condition only
+on squares of base arrows.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.TriangleFibers
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Equivalence SCT.Theory SCT.UniversalArrows.RelativeSliceHom
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+
+open SCT.Triangle SCT.Triangle.Walking SCT.Triangle.Segal SCT.FunctorCategory.CoreOfFun SCT.DirectedPullback
+open SCT.Over.Factorization SCT.Fibration.Pointwise SCT.Isomorphism
+variable {Γ : Context} {A B P T : CAT Γ} (S : SegalTheory) (p : MAP A B) {x y w : MAP One A}
+  (alpha : MorphismFamily x y) (beta : MorphismFamily y w)
+local notation "ed" => TrianglePresentation.edges (compositionPresentation (S.segal A) alpha beta)
+local notation "lift" => Points.decode (TriangleEdgePresentation.diagram ed)
+local notation "path" => p ◦ lift
+local notation "fc" => pullback_cone p path
+local notation "q" => TriangleCancellation.projection S p alpha beta
+local notation "obj" => Cone.left fc
+local notation "baseCell" => (Cone.«match» fc) ⁻¹
+local notation "unit" => DirectedEvaluation.Naturality.unitCell path
+local notation "r" => Change.PullbackSquares.diagramCone q (id₁ _) p (id₁ _) obj path path baseCell unit
+local notation "s" => DirectedEvaluation.BaseChange.sourceCone q p obj path baseCell
+local notation "pb" => SwappedCone.isPullback (e := pullback_cone_isPullback p path)
+local notation "us" => DirectedEvaluation.BaseChange.sourceIsPullback q p obj path baseCell pb
+local notation "first" => TriangleCancellation.liftedFirst S p alpha beta
+local notation "U" => const (P := P) first
+local notation "E" => DirectedEvaluation.source p
+local notation "Eu" => DirectedEvaluation.source q
+local notation "X" => const (P := P) alpha.arrow
+
+private def baseUniversal : IsPullback r := by
+  apply Change.PullbackSquares.diagramIsPullback
+  exact ProductSquares.isPullback (cone_swap fc) (⟨id₁ _, path, unit⟩ : Cone path (id₁ _) «[2]»)
+    pb (isPullback_from_left_isEquiv (id_isEquiv _) _ (id_isEquiv _))
+
+variable (z : MAP P A) (zp : MAP P (Pullback p (p ◦ Points.decode (compositionPresentation (S.segal A) alpha beta).edges.diagram)))
+  (total : (pullback₁ ◦ zp) =₁ z) (over : (TriangleCancellation.projection S p alpha beta ◦ zp) =₁ const vertex₂)
+local notation "V" => identityArrow ◦ zp
+local notation "Y" => identityArrow ◦ z
+local notation "down" => CocartesianArrow.homMap p X z
+
+private def totalSource : ((s).right ◦ U) =₁ X :=
+  restrict_triangle (funPost obj) first (TriangleCancellation.totalFirst S p alpha beta) (terminate P)
+
+private def totalTarget : ((s).right ◦ V) =₁ Y :=
+  (identityArrow ◁ total) ∙ (ChosenLiftNativeHom.Readout.identityFamily obj zp).identification
+
+private def baseSource : ((r).left ◦ (Eu ◦ U)) =₁ const (funName (d₂ (Γ := Γ))) :=
+  restrict_triangle (funPost q) first (TriangleCancellation.baseFirst S p alpha beta) (terminate P) ∙
+    restrict_triangle (DirectedPullback.diagram q (id₁ _)) Eu (DirectedEvaluation.sourceImage q).left U
+
+private def baseTarget : ((r).left ◦ (Eu ◦ V)) =₁ (identityArrow ◦ const vertex₂) :=
+  (identityArrow ◁ over) ∙ ((ChosenLiftNativeHom.Readout.identityFamily q zp).identification ∙
+    restrict_triangle (DirectedPullback.diagram q (id₁ _)) Eu (DirectedEvaluation.sourceImage q).left V)
+
+local notation "sa" => totalSource (P := P) S p alpha beta
+local notation "sb" => totalTarget S p alpha beta z zp total
+local notation "ra" => baseSource (P := P) S p alpha beta
+local notation "rb" => baseTarget S p alpha beta zp over
+
+def baseMap := DirectedHomFibers.baseHom r s U V sa sb ra rb
+
+def projection := CompositionFunctoriality.map (DirectedPullback.diagram p (id₁ B)) (E ◦ X) (E ◦ Y)
+
+variable (datum : MAP T (EndpointFiber.category (f := DirectedEvaluation.source p ◦ const (P := P) alpha.arrow)
+  (g := DirectedEvaluation.source p ◦ (identityArrow ◦ z))))
+
+def fiber (an : isAn P) (tail : IsLocallyCocartesianArrow p beta.arrow)
+    (composite : IsLocallyCocartesianArrow p (compose (S.segal A) alpha beta).arrow)
+    (baseLift : Factorization (baseMap S p alpha beta z zp total over) (projection p alpha z ◦ datum)) :
+    IsEquiv (pullback₂ (f := down) (g := datum)) :=
+  DirectedHomFibers.fiber r (baseUniversal S p alpha beta) s us U V sa sb ra rb datum
+    (TriangleCancellation.directed S p alpha beta zp over an tail composite) baseLift
+
+local notation "k₀" => const (P := P) (funName (d₂ (Γ := Γ)))
+local notation "k₁" => identityArrow ◦ const (P := P) (vertex₂ (Γ := Γ))
+local notation "g₀" => DirectedPullback.diagram p (id₁ B) ◦ (E ◦ X)
+local notation "g₁" => DirectedPullback.diagram p (id₁ B) ◦ (E ◦ Y)
+
+def parameter : IsEquiv (EndpointFiber.base (f := k₀) (g := k₁)) := by
+  have e := TriangleHoms.targetEvaluation S k₀ k₁ (const vertex₂) (id₂ _)
+  exact equiv_transport (Functoriality.baseImage ev₁ k₀ k₁ _ _ (id₂ _) (id₂ _))
+    (equiv_compose _ _ e (TriangleTerminal.hom S _ _ (ConstantFamily.native (const vertex₂)).target_frame))
+
+def baseMapParameter : (EndpointFiber.base (f := g₀) (g := g₁) ◦ baseMap S p alpha beta z zp total over) =₁
+    EndpointFiber.base (f := k₀) (g := k₁) := Functoriality.baseImage _ _ _ _ _ _ _
+
+def identityTarget : g₁ =₁ (identityArrow ◦ (p ◦ z)) :=
+  (ChosenLiftNativeHom.Readout.identityFamily p z).identification ∙
+    restrict_triangle (DirectedPullback.diagram p (id₁ B)) E (DirectedEvaluation.sourceImage p).left Y
+
+def targetReadout := CompositionFunctoriality.map ev₁ g₀ g₁
+
+def targetReadoutEquiv : IsEquiv (targetReadout p alpha z) := by
+  exact TriangleHoms.targetEvaluation S _ _ (p ◦ z) (identityTarget p z)
+
+/-- The unique upstream base square at each parameter, read at its final vertex. -/
+def baseArrow := targetReadout p alpha z ◦
+  (baseMap S p alpha beta z zp total over ◦ IsEquiv.inverse (parameter (P := P) S))
+
+/-- It suffices to compare the prescribed and chosen terminal arrows in the
+base Hom. The upstairs square is supplied by the terminality of vertex two. -/
+def fiberOfBaseArrow (an : isAn P) (tail : IsLocallyCocartesianArrow p beta.arrow)
+    (composite : IsLocallyCocartesianArrow p (compose (S.segal A) alpha beta).arrow)
+    (v : MAP T P) (agrees : (baseArrow S p alpha beta z zp total over ◦ v) =₁
+      (targetReadout p alpha z ◦ (projection p alpha z ◦ datum))) :
+    IsEquiv (pullback₂ (f := down) (g := datum)) := by
+  let m := baseMap S p alpha beta z zp total over
+  let i := IsEquiv.inverse (parameter (P := P) S)
+  let e := targetReadout p alpha z
+  apply fiber S p alpha beta z zp total over datum an tail composite
+  refine ⟨i ◦ v, equiv_reflect (targetReadoutEquiv S p alpha z) _ _ ?_⟩
+  exact agrees ∙ ((comp_assoc v (m ◦ i) e) ⁻¹ ∙ (e ◁ (comp_assoc v i m) ⁻¹))
+
+end SCT.Fibration.Cocartesian.TriangleFibers

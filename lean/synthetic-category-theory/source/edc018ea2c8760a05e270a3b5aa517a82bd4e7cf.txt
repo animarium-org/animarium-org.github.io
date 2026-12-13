@@ -1,0 +1,90 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS07_InternalComposition.Evaluation
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.EvaluatedCones
+
+/-! # Currying cones of mapping animae
+
+A cone over postcomposition `f_*`, `g_*` on mapping animae `Map(I, -)` with
+vertex `P` uncurries to a cone over `(f, g)` with vertex `P × I`. When `P` is an
+anima, identifications of uncurried cones come from identifications of cones,
+and every cone over `(f, g)` with vertex `P × I` is identified with an uncurried
+cone.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.CurriedCones
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {I C D E P : CAT Γ} {f : MAP C E} {g : MAP D E}
+
+/-- Naturality of the uncurrying of postcomposition. -/
+def postInputs (f : MAP C E) {a b : MAP P (Map I C)} (α : a =₁ b) :
+    SquareCell₂ (evaluate_eq mapEval (mapPost f ◁ α)) (f ◁ evaluate_eq mapEval α)
+      (mapPost_uncurry f a) (mapPost_uncurry f b) := Evaluation.postInputs f α
+
+/-- Postcomposition with `f` as an evaluated leg. -/
+def evaluatedLeg (f : MAP C E) : SCT.Cone.Evaluation.Leg
+    (mapEval (C := I) (D := C)) mapEval (mapPost f) f P where
+  frame := mapPost_uncurry f
+  naturality := postInputs f
+
+/-- Uncurry a cone over `(f_*, g_*)`. -/
+def uncurry (s : Cone (mapPost (C := I) f) (mapPost g) P) : Cone f g (P ×ₛ I) :=
+  SCT.Cone.Evaluation.cone (evaluatedLeg f) (evaluatedLeg g) s
+
+/-- Identified cones have identified uncurryings. -/
+def compare {s t : Cone (mapPost (C := I) f) (mapPost g) P} (given : s ≅ᶜ t) :
+    uncurry s ≅ᶜ uncurry t :=
+  SCT.Cone.Evaluation.compare (evaluatedLeg f) (evaluatedLeg g) given
+
+/-- For an anima `P`, an identification of uncurried cones lifts. -/
+def reflect (pAn : isAn P) {s t : Cone (mapPost (C := I) f) (mapPost g) P} (given : uncurry s ≅ᶜ uncurry t) :
+    s ≅ᶜ t :=
+  SCT.Cone.Evaluation.reflect (evaluatedLeg f) (evaluatedLeg g)
+    (Evaluation.reflectEquality pAn) given
+    (Evaluation.reflect pAn _ _ given.left) (Evaluation.reflect pAn _ _ given.right)
+    (Evaluation.image pAn _ _ _) (Evaluation.image pAn _ _ _)
+
+/-- The left leg of the reflected identification uncurries to the given one. -/
+def reflect_leftImage (pAn : isAn P) {s t : Cone (mapPost (C := I) f) (mapPost g) P}
+    (given : uncurry s ≅ᶜ uncurry t) :
+    evaluate_eq mapEval (reflect pAn given).left =₂ given.left := Evaluation.image pAn _ _ _
+
+/-- The right leg of the reflected identification uncurries to the given one. -/
+def reflect_rightImage (pAn : isAn P) {s t : Cone (mapPost (C := I) f) (mapPost g) P}
+    (given : uncurry s ≅ᶜ uncurry t) :
+    evaluate_eq mapEval (reflect pAn given).right =₂ given.right := Evaluation.image pAn _ _ _
+
+namespace Curry
+variable (pAn : isAn P) (s : Cone f g (P ×ₛ I))
+def left := mapCurry pAn s.left
+def right := mapCurry pAn s.right
+def leftFrame : SCT.MappingAnima.uncurry (left pAn s) =₁ s.left := mapCurry_β pAn s.left
+def rightFrame : SCT.MappingAnima.uncurry (right pAn s) =₁ s.right := mapCurry_β pAn s.right
+
+def matching : (f ◦ SCT.MappingAnima.uncurry (left pAn s)) =₁ (g ◦ SCT.MappingAnima.uncurry (right pAn s)) :=
+  (g ◁ rightFrame pAn s) ⁻¹ ∙ (s.match ∙ (f ◁ leftFrame pAn s))
+def rawMatching : SCT.MappingAnima.uncurry (mapPost f ◦ left pAn s) =₁ SCT.MappingAnima.uncurry (mapPost g ◦ right pAn s) :=
+  (mapPost_uncurry g (right pAn s)) ⁻¹ ∙ (matching pAn s ∙ mapPost_uncurry f (left pAn s))
+
+/-- The curried cone of a cone with vertex `P × I`. -/
+def cone : Cone (mapPost (C := I) f) (mapPost g) P where
+  left := left pAn s
+  right := right pAn s
+  «match» := Evaluation.reflect pAn _ _ (rawMatching pAn s)
+
+/-- Its uncurried matching. -/
+def matchingImage : (uncurry (cone pAn s)).match =₂ matching pAn s :=
+  restore_boundaries _ _ _ _ (Evaluation.image pAn _ _ (rawMatching pAn s))
+
+/-- Uncurrying the curried cone gives back the cone. -/
+def image : uncurry (cone pAn s) ≅ᶜ s where
+  left := leftFrame pAn s
+  right := rightFrame pAn s
+  compatible := comp₂_cong (id₂ _) ((matchingImage pAn s) ⁻¹) ∙ (comp_inv_left _ _) ⁻¹
+end Curry
+end SCT.MappingAnima.CurriedCones

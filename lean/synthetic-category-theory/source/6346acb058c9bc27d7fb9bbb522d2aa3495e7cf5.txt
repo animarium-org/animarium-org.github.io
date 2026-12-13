@@ -1,0 +1,123 @@
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS01_GenericPoint.GenericFiber
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS02_Recovery.ContextualFiberTotal
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+
+/-! Substitution for the generic-fiber square. The comparisons below are the
+instances of con:Reindexing_Categories_In_Context used in the object clause
+of prop:Substitution_And_Total_Categories.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Equivalence
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open SCT.Over SCT.Contexts.Recovery SCT.Cone.Transport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+/-- Transport uses the actual inverse functor and both given inverse laws. -/
+def mapEquivalence {Γ Δ : Context} (G : Core Γ Δ) {X Y : CAT Γ}
+    {f : MAP X Y} (e : IsEquiv f) : IsEquiv (G.map f) where
+  inverse := G.map e.inverse
+  left_inverse_law := by
+    calc
+      _ =₁ G.map (id₁ X) := by exact (G.unit X) ⁻¹
+      _ =₁ G.map (e.inverse ◦ f) := by exact G.point e.left_inverse_law
+      _ =₁ _ := by exact G.comp _ _
+  right_inverse_law := by
+    calc
+      _ =₁ G.map (id₁ Y) := by exact (G.unit Y) ⁻¹
+      _ =₁ G.map (f ◦ e.inverse) := by exact G.point e.right_inverse_law
+      _ =₁ _ := by exact G.comp _ _
+
+variable {Γ : Context} {A B : AN Γ}
+  {WA : Core Γ (extend Γ A)} {WB : Core Γ (extend Γ B)}
+  {G : Core (extend Γ A) (extend Γ B)}
+
+/-- Constant categories and absolute functors under a change of context. -/
+structure Constants (WA : Core Γ (extend Γ A)) (WB : Core Γ (extend Γ B))
+    (G : Core (extend Γ A) (extend Γ B)) where
+  component : (X : CAT Γ) → Equiv (G.obj (WA.obj X)) (WB.obj X)
+  naturality : {X Y : CAT Γ} → (f : MAP X Y) →
+    (component Y).functor ◦ G.map (WA.map f) =₁ WB.map f ◦ (component X).functor
+
+variable (L : Constants WA WB G) (SA : Sums.Data WA) (SB : Sums.Data WB)
+  (eA : Equiv (SA.total (One : CAT (extend Γ A))) A.category)
+  (eB : Equiv (SB.total (One : CAT (extend Γ B))) B.category)
+  (g : MAP B.category A.category)
+  (pointImage : (L.component A.category).functor ◦ (G.map (generic SA eA) ◦ G.back) =₁
+    WB.map g ◦ generic SB eB)
+  (C : CAT (extend Γ A))
+
+local notation "p" => projection SA eA C
+local notation "a" => generic SA eA
+
+def fiberData : GenericFiber.Data WA WB G p g where
+  C := C
+  eta := SA.pair C
+  pointA := a
+  pointB := generic SB eB
+  matching := projectionBeta SA eA C
+  lambdaX := L.component (SA.total C)
+  lambdaA := L.component A.category
+  naturalityP := L.naturality p
+  genericPoint := pointImage
+
+local notation "d" => fiberData L SA SB eA eB g pointImage C
+variable (O : FamilyOperations.Finite G)
+  (localRecoveryEquiv : IsEquiv (localRecovery SA eA C))
+  (preserves : IsPullback (ConeTransport.cone G
+    (pullback_cone (WA.map (projection SA eA C)) (generic SA eA))))
+
+/-- The input on substitution concerns the primitive pullback constructor at
+this cospan. Universality of the substituted recovery cone follows by
+restriction along the image of local recovery and comparison of whole cones. -/
+def fiberIsPullback : IsPullback (GenericFiber.square d) := by
+  let source := Internal.ConeTransport.cone G (pullback_cone (WA.map p) a)
+  have transported : IsPullback (GenericFiber.read d source) :=
+    EquivalentCospans.preserves _ _ _ _ _ _ _ (d).naturalityP (GenericFiber.genericSquare d)
+      (d).lambdaX.isEquiv G.terminal.isEquiv (d).lambdaA.isEquiv source preserves
+  exact isPullback_cone_identification (GenericFiber.sourceFactorImage d O)
+    (restrictIsPullback _ _ transported (mapEquivalence G localRecoveryEquiv))
+
+local notation "factorMap" => GenericFiber.chosenFactor d
+local notation "q" => (pullback₁ : MAP (Pullback g p) B.category)
+variable (P : Products.Data WB) (PU : Products.Universal WB P)
+  (U : Sums.Universal WB P SB) (OB : FamilyOperations.Finite WB)
+  (totalRecoveryEquiv : IsEquiv (total SB eB
+    (pullback₁ : MAP (Pullback g (projection SA eA C)) B.category)))
+
+/-- Totalize the full fiber comparison over B, then use total recovery at
+the absolute pullback projection. -/
+def equivalence : EquivalenceOver (totalOver SB eB (G.obj C)) ⟨Pullback g p, q⟩ :=
+  comp_equivalence_over
+    (ContextualFiber.Total.equivalence P PU SB U OB eB p g totalRecoveryEquiv)
+    ⟨totalFunctor P SB U eB factorMap,
+      Sums.Action.mapIsEquiv P SB U factorMap
+        (fiberIsPullback L SA SB eA eB g pointImage C O localRecoveryEquiv preserves)⟩
+
+local notation "comparison" =>
+  equivalence L SA SB eA eB g pointImage C O localRecoveryEquiv preserves
+    P PU U OB totalRecoveryEquiv
+local notation "F" => EquivalenceOver.functor_over_base comparison
+local notation "restricted" => cone_restrict (FunctorOverBase.functor F) (pullback_cone g p)
+
+/-- The left leg is literally the specified contextual projection to B. -/
+def square : Cone g p (SB.total (G.obj C)) :=
+  cone_change_legs restricted (projection SB eB (G.obj C)) (restricted).right
+    (F).cell (id₂ _)
+
+def squareImage : restricted ≅ᶜ square L SA SB eA eB g pointImage C O localRecoveryEquiv
+    preserves P PU U OB totalRecoveryEquiv :=
+  cone_change_legs_β restricted _ _ (F).cell (id₂ _)
+
+def isPullback : IsPullback (square L SA SB eA eB g pointImage C O localRecoveryEquiv
+    preserves P PU U OB totalRecoveryEquiv) :=
+  isPullback_cone_identification
+    (squareImage L SA SB eA eB g pointImage C O localRecoveryEquiv preserves
+      P PU U OB totalRecoveryEquiv)
+    (restrictIsPullback _ (F).functor (SCT.Pullback.Constructions.pullback_cone_isPullback g p)
+      (comparison).isEquiv)
+
+end SCT.Contexts.Substitution
+end

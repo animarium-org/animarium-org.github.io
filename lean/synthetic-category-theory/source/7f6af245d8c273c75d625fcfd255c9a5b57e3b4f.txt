@@ -1,0 +1,106 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS06_ExponentialsAndExchange.ParameterExchangeComposition
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS06_ExponentialsAndExchange.CoconeParameterExchange
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS06_ExponentialsAndExchange.ExponentialCocones
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.ProductCocones
+
+/-! # Swapping a product cocone
+
+The product cocone `s × P`, with the parameter moved to the left by the swap, is the
+product cocone `P × s` followed by the swap `P × T → T × P`. The proof uses the
+naturality of the swap square and its compatibility with composition.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cocone.ParameterExchange.Product
+open SCT SCT.Operations SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductRestriction
+open SCT.Product.ProductPairing
+open SCT.Product.ProductFunctorCoherence
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C T P : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+/-- The functor `f × P`. -/
+private abbrev productMapRight {X Y : CAT Γ} (f : MAP X Y) := productMap f (id₁ P)
+/-- The restriction identification of the swap restriction for a leg `g × P`. -/
+private def frame (f : MAP A B) (g : MAP B T) :=
+  Restriction.frame (product_restriction (P := P) f) (productMapRight f)
+    (swap) (swap) (square P f)
+    (productMapRight g)
+
+/-- On one leg, the swap squares are compatible with composition. -/
+private def legSquare (f : MAP A B) (g : MAP B T) :
+    SquareCell₂ (square P (g ◦ f))
+      (square P g ▷ product_restriction (P := P) f)
+      ((frame (P := P) f g) ⁻¹ ∙ ((productMap_first_comp g f) ⁻¹ ▷ swap))
+      ((comp_assoc (product_restriction (P := P) f) (product_restriction g) (swap)) ⁻¹ ∙
+        (swap ◁ (restriction_compositor (P := P) f g) ⁻¹)) := by
+  let source := productMap_first_comp (C := P) g f ▷ swap
+  let target := swap ◁ restriction_compositor (P := P) f g
+  let assoc := comp_assoc (product_restriction (P := P) f) (product_restriction g) (swap)
+  let edge := square P g ▷ product_restriction (P := P) f
+  let corner := SCT.Ident.Triangle.post_square_cell (productMapRight g)
+    (product_restriction (P := P) f) (swap) (productMapRight f)
+    (swap) (square P f)
+  have rectangle : SquareCell₂ source target (assoc ∙ (edge ∙ corner)) (square P (g ◦ f)) :=
+    Composition.compatibility (P := P) f g
+  have solved := inverse_square₂ (transpose_square₂ rectangle)
+  calc
+    _ =₂ assoc ⁻¹ ∙ (target ⁻¹ ∙ square P (g ◦ f)) := by
+      exact comp₂_assoc _ _ _ ∙ comp₂_cong
+        (comp₂_cong (id₂ _) (postWhisker_inverse _ _)) (id₂ _)
+    _ =₂ assoc ⁻¹ ∙ ((assoc ∙ (edge ∙ corner)) ∙ source ⁻¹) := by
+      exact comp₂_cong (id₂ _) solved
+    _ =₂ edge ∙ (corner ∙ source ⁻¹) := by
+      exact comp₂_assoc _ _ _ ∙ (comp₂_cong (inv_comp_left _ _) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((Restriction.frame_inverse _ _ _ _ _ _) ⁻¹)
+        ((preWhisker_inverse _ _) ⁻¹))
+
+/-- Moving the parameter of `s × P` to the left gives `swap ∘ (P × s)`. -/
+def comparison (s : Cocone u v T) :
+    CoconeIdentification₁ (toLeft (Exponential.Product.value P s))
+      (cocone_postcompose (swap) (SCT.Cocone.Product.value P s)) := by
+  let left := restriction_compositor (P := P) u s.left
+  let right := restriction_compositor (P := P) v s.right
+  let sourceLeft := (frame (P := P) u s.left) ⁻¹ ∙ ((productMap_first_comp s.left u) ⁻¹ ▷ swap)
+  let sourceRight := (frame (P := P) v s.right) ⁻¹ ∙ ((productMap_first_comp s.right v) ⁻¹ ▷ swap)
+  let targetLeft := (comp_assoc (product_restriction (P := P) u) (product_restriction s.left) (swap)) ⁻¹ ∙
+    (swap ◁ left ⁻¹)
+  let targetRight := (comp_assoc (product_restriction (P := P) v) (product_restriction s.right) (swap)) ⁻¹ ∙
+    (swap ◁ right ⁻¹)
+  have sourceNormal : (toLeft (Exponential.Product.value P s)).match =₂ changeEndpoints sourceLeft sourceRight
+      (productMap_cong s.match (id₂ (id₁ P)) ▷ swap) := by
+    calc
+      _ =₂ changeEndpoints ((frame (P := P) u s.left) ⁻¹) ((frame (P := P) v s.right) ⁻¹)
+          ((Exponential.Product.value P s).match ▷ swap) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))
+      _ =₂ changeEndpoints ((frame (P := P) u s.left) ⁻¹) ((frame (P := P) v s.right) ⁻¹)
+          (changeEndpoints ((productMap_first_comp s.left u) ⁻¹ ▷ swap)
+            ((productMap_first_comp s.right v) ⁻¹ ▷ swap)
+            (productMap_cong s.match (id₂ (id₁ P)) ▷ swap)) := by
+        apply changeEndpoints_cong
+        exact restrictEndpoints _ _ _ _ ∙ (preWhisker _ ◁ comp₂_cong (id₂ _)
+          (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹)))
+      _ =₂ _ := by exact changeEndpoints_iterated _ _ _ _ _
+  have targetNormal : (cocone_postcompose (swap) (SCT.Cocone.Product.value P s)).match =₂
+      changeEndpoints targetLeft targetRight (swap ◁ productMap_cong (id₂ (id₁ P)) s.match) := by
+    calc
+      _ =₂ changeEndpoints
+          ((comp_assoc (product_restriction (P := P) u) (product_restriction s.left) (swap)) ⁻¹)
+          ((comp_assoc (product_restriction (P := P) v) (product_restriction s.right) (swap)) ⁻¹)
+          (swap ◁ (SCT.Cocone.Product.value P s).match) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))
+      _ =₂ _ := by
+        exact changeEndpoints_iterated _ _ _ _ _ ∙ changeEndpoints_cong _ _
+          (postWhisker_changeEndpoints _ _ _ _ ∙ (postWhisker _ ◁ comp₂_cong (id₂ _)
+            (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))))
+  refine ⟨square P s.left, square P s.right, ?_⟩
+  have middle := square_natural P s.match
+  have transported := transport_square sourceLeft targetLeft sourceRight targetRight _ _ _ _ _ _
+    (legSquare u s.left) (legSquare v s.right) (transpose_square₂ middle)
+  exact replace_sides₂ (sourceNormal ⁻¹) (targetNormal ⁻¹) transported
+
+end SCT.Cocone.ParameterExchange.Product

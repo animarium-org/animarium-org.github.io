@@ -1,0 +1,94 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS03_EvaluationTransport.EvaluationTransport
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.ConstantDiagrams
+
+/-! Arrow transport through the actual weakening of functor categories.
+The interval equivalence suffices: its vertex images are not used to transport
+constant arrows or postcomposition. Both laws expose their evaluated images.
+
+Manuscript: Section 5.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.ArrowTransport
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Equivalence
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.Product.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ Δ : Context} {W : Core Γ Δ} (Q : PreservesProducts W)
+  (I : Equiv (W.obj («[1]» : CAT Γ)) («[1]» : CAT Δ))
+
+local notation "j" => I.isEquiv.inverse
+
+def map (C : CAT Γ) : MAP (W.obj (Ar C)) (Ar (W.obj C)) :=
+  funPre j ◦ FunctorComparison.comparison Q «[1]» C
+
+def mapIsEquiv (C : CAT Γ)
+    (given : IsEquiv (FunctorComparison.comparison Q «[1]» C)) :
+    IsEquiv (map Q I C) :=
+  equiv_compose _ _ given (funPre_isEquiv j (equiv_inverse I.isEquiv))
+
+def constantRoute (C : CAT Γ) :
+    funUncurry (map Q I C ◦ W.map (identityArrow (C := C))) =₁
+      funUncurry (identityArrow (C := W.obj C)) := by
+  let F := FunctorComparison.comparison Q «[1]» C
+  let r := productMap (id₁ (W.obj C)) j
+  calc
+    _ =₁ funUncurry (funPre j ◦ (F ◦ W.map (identityArrow (C := C)))) := by
+      exact evaluate_cong funEval (comp_assoc _ _ _)
+    _ =₁ funUncurry (F ◦ W.map (identityArrow (C := C))) ◦ r := by
+      exact funPre_uncurry j _
+    _ =₁ Q.evaluation (funUncurry (identityArrow (C := C))) ◦ r := by
+      exact FunctorComparison.restrict Q (identityArrow (C := C)) ▷ r
+    _ =₁ (W.map (pr₁ : MAP (C ×ₛ («[1]» : CAT Γ)) C) ◦ Q.inverse C «[1]») ◦ r := by
+      exact (W.point (constantArrow_image «[1]» C) ▷ Q.inverse C «[1]») ▷ r
+    _ =₁ pr₁ ◦ r := by exact Q.inverseFirst C «[1]» ▷ r
+    _ =₁ id₁ (W.obj C) ◦ pr₁ := by exact pair_β₁ _ _
+    _ =₁ pr₁ := by exact comp_unitL _
+    _ =₁ _ := by exact (constantArrow_image «[1]» (W.obj C)) ⁻¹
+
+def constant (C : CAT Γ) :
+    map Q I C ◦ W.map (identityArrow (C := C)) =₁ identityArrow (C := W.obj C) :=
+  reflect funEval (funUniversal «[1]» (W.obj C)) _ _ (constantRoute Q I C)
+
+def constantImage (C : CAT Γ) :
+    evaluate_cong funEval (constant Q I C) =₂ constantRoute Q I C :=
+  reflect_cong_β funEval (funUniversal «[1]» (W.obj C)) _ _ _
+
+def postRoute {C D : CAT Γ} (f : MAP C D) :
+    funUncurry (map Q I D ◦ W.map (funPost (C := «[1]») f)) =₁
+      funUncurry (funPost (W.map f) ◦ map Q I C) := by
+  let F := FunctorComparison.comparison Q «[1]» C
+  let G := FunctorComparison.comparison Q «[1]» D
+  let r := productMap (id₁ (W.obj (Ar C))) j
+  calc
+    _ =₁ funUncurry (funPre j ◦ (G ◦ W.map (funPost (C := «[1]») f))) := by
+      exact evaluate_cong funEval (comp_assoc _ _ _)
+    _ =₁ funUncurry (G ◦ W.map (funPost (C := «[1]») f)) ◦ r := by
+      exact funPre_uncurry j _
+    _ =₁ Q.evaluation (funUncurry (funPost (C := «[1]») f)) ◦ r := by
+      exact FunctorComparison.restrict Q (funPost (C := «[1]») f) ▷ r
+    _ =₁ (W.map (f ◦ funEval (C := «[1]»)) ◦ Q.inverse (Ar C) «[1]») ◦ r := by
+      exact (W.point (funPost_β (C := «[1]») f) ▷ Q.inverse (Ar C) «[1]») ▷ r
+    _ =₁ ((W.map f ◦ W.map (funEval (C := «[1]»))) ◦ Q.inverse (Ar C) «[1]») ◦ r := by
+      exact (W.comp f (funEval (C := «[1]»)) ▷ Q.inverse (Ar C) «[1]») ▷ r
+    _ =₁ (W.map f ◦ Q.evaluation (funEval (C := «[1]»))) ◦ r := by
+      exact comp_assoc _ _ _ ▷ r
+    _ =₁ W.map f ◦ (Q.evaluation (funEval (C := «[1]»)) ◦ r) := by
+      exact comp_assoc _ _ _
+    _ =₁ W.map f ◦ (funUncurry F ◦ r) := by
+      exact W.map f ◁ ((FunctorComparison.evaluation Q «[1]» C) ⁻¹ ▷ r)
+    _ =₁ W.map f ◦ funUncurry (funPre j ◦ F) := by
+      exact W.map f ◁ (funPre_uncurry j F) ⁻¹
+    _ =₁ _ := by exact (funPost_uncurry (W.map f) (map Q I C)) ⁻¹
+
+def post {C D : CAT Γ} (f : MAP C D) :
+    map Q I D ◦ W.map (funPost (C := «[1]») f) =₁
+      funPost (W.map f) ◦ map Q I C :=
+  reflect funEval (funUniversal «[1]» (W.obj D)) _ _ (postRoute Q I f)
+
+def postImage {C D : CAT Γ} (f : MAP C D) :
+    evaluate_cong funEval (post Q I f) =₂ postRoute Q I f :=
+  reflect_cong_β funEval (funUniversal «[1]» (W.obj D)) _ _ _
+
+end SCT.Contexts.ArrowTransport
+end

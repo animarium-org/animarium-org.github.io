@@ -1,0 +1,112 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.FramedCones.FramedCones
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.WhiskeringEquivalence
+
+/-! # Reflection in a pullback square, with its legs
+
+For a pullback square `universal` on `T` and functors `h, k : P → T`, an
+identification of the restricted cones gives `h = k`. This is moved to the
+chosen pullback, recovered there by the axiom, and lifted back through the
+comparison. Whiskering the result with either leg of the square gives the
+corresponding leg of the given identification.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Framed.Universal
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Triangle SCT.Ident.Inverses
+open SCT.Equivalence.Whiskering SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A C P T : CAT Γ} {source target : MAP A C}
+  {x y z : MAP P C} (universal : Cone target source T)
+
+namespace Recovery
+variable {A' B' Z : CAT Γ} {f : MAP A' Z} {g : MAP B' Z}
+  {universal : Cone f g T} {h k : MAP P T}
+  (given : ConeIdentification₁ (cone_restrict h universal) (cone_restrict k universal))
+
+/-- Restriction of the original factorization beta. -/
+def bridge (map : MAP P T) : ConeIdentification₁
+    (cone_restrict (pullback_factor universal ◦ map) (pullback_cone f g))
+    (cone_restrict map universal) :=
+  cone_restrict_image map (pullback_factor_β universal)
+
+/-- The given identification, moved to the chosen pullback. -/
+def pullbackComparison : ConeIdentification₁
+    (cone_restrict (pullback_factor universal ◦ h) (pullback_cone f g))
+    (cone_restrict (pullback_factor universal ◦ k) (pullback_cone f g)) :=
+  cone_compose (cone_inverse (bridge (universal := universal) k))
+    (cone_compose given (bridge (universal := universal) h))
+
+/-- The identification of the composites with the comparison, recovered there. -/
+def shortComparison :
+    (pullback_factor universal ◦ h) =₁ (pullback_factor universal ◦ k) :=
+  PullbackRecovery.identification (Φ := cone_identification (pullbackComparison given))
+
+/-- Its action on the universal cone is the moved identification. -/
+def shortRecovery : ConeIdentificationEquality
+    (cone_action (pullback_cone f g) (shortComparison given))
+    (cone_identification (pullbackComparison given)) :=
+  PullbackRecovery.recovery_law (Φ := cone_identification (pullbackComparison given))
+
+/-- Lift through the comparison, an equivalence. -/
+def reflected (equivalence : IsPullback universal) :
+    Factorization (postWhisker (pullback_factor universal)) (shortComparison given) :=
+  factor_through_postWhisker (pullback_factor universal) equivalence (shortComparison given)
+
+/-- The reflected identification `h = k`. -/
+def identification (equivalence : IsPullback universal) : h =₁ k :=
+  factor (reflected given equivalence)
+
+/-- Whiskered with the comparison, it is the recovered identification. -/
+def identificationImage (equivalence : IsPullback universal) :
+    (pullback_factor universal ◁ identification given equivalence) =₂ shortComparison given :=
+  triangle (reflected given equivalence)
+
+/-- Cancel a native projection beta after reflecting its prescribed image. -/
+def recoverLeg {K D : CAT Γ} (projection : MAP K D) (map : MAP T K) (leg : MAP T D)
+    (beta : (projection ◦ map) =₁ leg) {h k : MAP P T} (delta : h =₁ k)
+    (expected : (leg ◦ h) =₁ (leg ◦ k))
+    (image : (projection ◁ (map ◁ delta)) =₂
+      ((restrict_triangle projection map beta k) ⁻¹ ∙
+        (expected ∙ restrict_triangle projection map beta h))) :
+    (leg ◁ delta) =₂ expected := by
+  apply cancel_right (restrict_triangle projection map beta h)
+  calc
+    _ =₂ restrict_triangle projection map beta k ∙ (projection ◁ (map ◁ delta)) := by
+      exact (Single.restrict_change_square projection map leg beta delta) ⁻¹
+    _ =₂ restrict_triangle projection map beta k ∙
+        ((restrict_triangle projection map beta k) ⁻¹ ∙
+          (expected ∙ restrict_triangle projection map beta h)) := by
+      exact comp₂_cong (id₂ _) image
+    _ =₂ _ := by exact comp_inv_left _ _
+
+/-- The left leg of the reflected identification is the given one. -/
+def leftImage (equivalence : IsPullback universal) :
+    (universal.left ◁ identification given equivalence) =₂ given.left :=
+  recoverLeg pullback₁ (pullback_factor universal) universal.left (pullback_factor_β universal).left
+    (identification given equivalence) _
+    ((shortRecovery given).left ∙
+      (postWhisker pullback₁ ◁ identificationImage given equivalence))
+
+/-- The right leg of the reflected identification is the given one. -/
+def rightImage (equivalence : IsPullback universal) :
+    (universal.right ◁ identification given equivalence) =₂ given.right :=
+  recoverLeg pullback₂ (pullback_factor universal) universal.right (pullback_factor_β universal).right
+    (identification given equivalence) _
+    ((shortRecovery given).right ∙
+      (postWhisker pullback₂ ◁ identificationImage given equivalence))
+
+end Recovery
+
+/-- The inverse of the comparison of a pullback square restricts it to the
+universal cone. -/
+def inverseImage (equivalence : IsPullback universal) :
+    ConeIdentification₁ (cone_restrict equivalence.inverse universal) (pullback_cone target source) :=
+  cone_compose (cone_restrict_id (pullback_cone target source))
+    (cone_compose (cone_action_One (pullback_cone target source) (equivalence.right_inverse_law ⁻¹))
+      (cone_compose (cone_restrict_assoc equivalence.inverse (pullback_factor universal)
+        (pullback_cone target source))
+        (cone_inverse (cone_identification_restrict_One equivalence.inverse (pullback_factor_β universal)))))
+
+end SCT.Cone.Framed.Universal

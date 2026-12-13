@@ -1,0 +1,91 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareCornerTransfers.SquareCornerTransfers
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.CornerPasting
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.VertexTransport.CornerNormalization
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.TriangleCorners.TriangleFaceAssembly
+
+/-! Restrict the six corner transfers to a square family, retaining shared face legs.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Square.DiagramTransfers
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Triangle.Walking SCT.Triangle.Unit
+open SCT.Cone SCT.Cone.Identifications SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.PointEvaluation SCT.PointEvaluation.CornerRestriction SCT.Square.Faces
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context}
+
+/-- Transfer from the framed geometric corner to the actual restricted triangle corner. -/
+def fromGeometry {A B D T Q P : CAT Γ} {f : MAP A D} {g : MAP B D}
+    (corner : Cone f g T) (restriction : MAP Q T) {left : MAP Q A} {right : MAP Q B}
+    {vertex : MAP Q D} (p : (f ◦ left) =₁ vertex) (q : (g ◦ right) =₁ vertex)
+    (given : ConeIdentification₁ (cone_restrict restriction corner) (framedCone f g left right p q))
+    (parameters : MAP P Q) :
+    ConeIdentification₁
+      (framedCone f g (left ◦ parameters) (right ◦ parameters)
+        (restrict_triangle f left p parameters) (restrict_triangle g right q parameters))
+      (cone_restrict (restriction ◦ parameters) corner) :=
+  cone_compose (cone_restrict_assoc parameters restriction corner)
+    (cone_inverse (CornerPasting.reframeTarget (cone_identification_restrict_One parameters given) _ _
+      (VertexFrames.quotient _ _ _
+        (VertexFrames.restrict (framedCone f g left right p q) p q (comp_inv_left q p) parameters))))
+
+variable {P C : CAT Γ} (square : MAP P (Gluing.Squares C))
+
+def vertexFrame (edge : MAP «[1]» («[1]» ×ₛ «[1]»)) (point : MAP One «[1]»)
+    {vertex : MAP One («[1]» ×ₛ «[1]»)} (finish : (edge ◦ point) =₁ vertex) :=
+  restrict_triangle (evAt point) (funPre edge) (pointFrame (C := C) edge point finish) square
+
+def topSource := vertexFrame square (Coordinates.coinsert zero) zero (Corners.horizontalVertex zero zero)
+def topTarget := vertexFrame square (Coordinates.coinsert zero) one (Corners.horizontalVertex zero one)
+def rightSource := vertexFrame square (insert one) zero (Corners.verticalVertex zero one)
+def rightTarget := vertexFrame square (insert one) one (Corners.verticalVertex one one)
+def leftSource := vertexFrame square (insert zero) zero (Corners.verticalVertex zero zero)
+def leftTarget := vertexFrame square (insert zero) one (Corners.verticalVertex one zero)
+def bottomSource := vertexFrame square (Coordinates.coinsert one) zero (Corners.horizontalVertex one zero)
+def bottomTarget := vertexFrame square (Coordinates.coinsert one) one (Corners.horizontalVertex one one)
+def diagonalSource := vertexFrame square diagonal zero (diagonalVertex zero)
+def diagonalTarget := vertexFrame square diagonal one (diagonalVertex one)
+
+def upperMiddle := fromGeometry (Corner.evaluate triangle_edges) (funPre Gluing.upper) _ _ (CornerTransfers.upperMiddle C) square
+def upperSource := fromGeometry (Corner.evaluate triangle_source) (funPre Gluing.upper) _ _ (CornerTransfers.upperSource C) square
+def upperTarget := fromGeometry (Corner.evaluate triangle_target) (funPre Gluing.upper) _ _ (CornerTransfers.upperTarget C) square
+def lowerMiddle := fromGeometry (Corner.evaluate triangle_edges) (funPre Gluing.lower) _ _ (CornerTransfers.lowerMiddle C) square
+def lowerSource := fromGeometry (Corner.evaluate triangle_source) (funPre Gluing.lower) _ _ (CornerTransfers.lowerSource C) square
+def lowerTarget := fromGeometry (Corner.evaluate triangle_target) (funPre Gluing.lower) _ _ (CornerTransfers.lowerTarget C) square
+
+/-- Recover the actual square matching from its two restricted native vertex frames. -/
+def nativeMatching (a b : MAP One «[1]») :
+    (cone_restrict square (Corner.evaluate (Corners.shape a b))).match =₂
+      ((vertexFrame square (insert b) a (Corners.verticalVertex a b)) ⁻¹ ∙
+        vertexFrame square (Coordinates.coinsert a) b (Corners.horizontalVertex a b)) :=
+  VertexFrames.quotient _ _ _
+    (VertexFrames.restrict (Corner.evaluate (Corners.shape a b)) _ _
+      (VertexFrames.native (Corners.shape a b) (Corners.horizontalVertex a b) (Corners.verticalVertex a b)
+        (comp_inv_left _ _)) square)
+
+/-- The native matching and its vertex frames are normalized once at this boundary. -/
+def normalization (a b : MAP One «[1]») :
+    Cone.Normalization (cone_restrict square (Corner.evaluate (Corners.shape a b))) where
+  vertex := _
+  leftFrame := vertexFrame square (Coordinates.coinsert a) b (Corners.horizontalVertex a b)
+  rightFrame := vertexFrame square (insert b) a (Corners.verticalVertex a b)
+  matching := nativeMatching square a b
+
+def upperFace : SCT.Triangle.Segal.TriangleFace (funPre Gluing.upper ◦ square) where
+  middle := _
+  source := _
+  target := _
+  middleRestriction := cone_inverse (upperMiddle square)
+  sourceRestriction := cone_inverse (upperSource square)
+  targetRestriction := cone_inverse (upperTarget square)
+
+def lowerFace : SCT.Triangle.Segal.TriangleFace (funPre Gluing.lower ◦ square) where
+  middle := _
+  source := _
+  target := _
+  middleRestriction := cone_inverse (lowerMiddle square)
+  sourceRestriction := cone_inverse (lowerSource square)
+  targetRestriction := cone_inverse (lowerTarget square)
+end SCT.Square.DiagramTransfers

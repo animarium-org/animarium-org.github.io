@@ -1,0 +1,161 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS02_RelativeCurrying.RelativeCurrying.RelativeCurrying
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.RelativeMappingAnimae.RelativeMappingAnima
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS02_RelativeCurrying.RelativeCurrying.RelativeCurryingFamilies
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+
+/-! # Currying relative mapping animae
+
+Evaluation `Map(P, Fun(I, -)) ≃ Map(P × I, -)` maps the cospan that defines
+`Map_{Fun(I, S)}(P, Fun(I, Y))` to the cospan that defines `Map_S(P × I, Y)`. Its
+two squares are chosen by evaluation reflection, so the induced map of fibers is an
+equivalence. The file computes this map on families.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeCurrying.Native
+open SCT SCT.Operations SCT.Over SCT.Ident.Coherence
+open SCT.Ident.Coherence.Boundaries
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.MappingAnima SCT.MappingAnima.Currying
+open SCT.MappingAnima.Points SCT.MappingAnima.Functoriality
+open SCT.Product.Constructions SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I S P : CAT Γ} (Y : CategoryOverBase S) (base : MAP P (Fun I S))
+
+/-- The postcomposition square, evaluated: uncurrying commutes with postcomposition by
+`q`. -/
+def postEvaluation :
+    MappingAnima.uncurry
+      (evaluation_forward (funEval (C := I) (D := S)) P ◦ mapPost (funPost Y.map)) =₁
+    MappingAnima.uncurry
+      (mapPost Y.map ◦ evaluation_forward (funEval (C := I) (D := Y.category)) P) := by
+  calc
+    _ =₁ funUncurry (MappingAnima.uncurry (mapPost (funPost Y.map))) ◦ Associativity.backward := by
+      exact evaluation_represents funEval P _
+    _ =₁ funUncurry (funPost Y.map ◦ mapEval) ◦ Associativity.backward := by
+      exact evaluate_cong funEval (mapPost_β (funPost Y.map)) ▷ _
+    _ =₁ (Y.map ◦ funUncurry mapEval) ◦ Associativity.backward := by
+      exact funPost_uncurry Y.map mapEval ▷ _
+    _ =₁ Y.map ◦ evaluation_universal funEval P := by exact comp_assoc _ _ _
+    _ =₁ Y.map ◦ MappingAnima.uncurry (evaluation_forward funEval P) := by
+      exact Y.map ◁ (mapCurry_β (map_isAn P (Fun I Y.category)) _) ⁻¹
+    _ =₁ _ := by exact (mapPost_uncurry Y.map (evaluation_forward funEval P)) ⁻¹
+
+/-- The postcomposition square of the map of cospans, reflected from `postEvaluation`. -/
+def postSquare :
+    (evaluation_forward (funEval (C := I) (D := S)) P ◦ mapPost (funPost Y.map)) =₁
+      (mapPost Y.map ◦ evaluation_forward (funEval (C := I) (D := Y.category)) P) :=
+  MappingAnima.Evaluation.reflect (map_isAn P (Fun I Y.category)) _ _ (postEvaluation Y)
+
+/-- The square evaluates to `postEvaluation`. -/
+def postSquareImage :
+    evaluate_eq mapEval (postSquare (I := I) (P := P) Y) =₂ postEvaluation Y :=
+  MappingAnima.Evaluation.image (map_isAn P (Fun I Y.category)) _ _ (postEvaluation Y)
+
+/-- The same after restriction along a family `h`. -/
+def postSquareFamilyImage {W : CAT Γ} (h : MAP W (Map P (Fun I Y.category))) :
+    SquareCell₂ (evaluate_eq mapEval (postSquare Y ▷ h))
+      (postEvaluation Y ▷ productMap h (id₁ (P ×ₛ I)))
+      (evaluate_restrict mapEval _ h) (evaluate_restrict mapEval _ h) :=
+  SCT.Ident.Square.replace_edges₂ (id₂ _)
+    (preWhisker (productMap h (id₁ (P ×ₛ I))) ◁ postSquareImage Y)
+    (SCT.Ident.Square.unconst_sides₂
+      (SCT.FunctorCategory.EvaluationRepresentation.evaluate_restrict_inputs mapEval (postSquare Y) h))
+
+/-- The point square, evaluated: uncurrying the name of `base` is the name of the
+uncurried `base`. -/
+def pointEvaluation :
+    MappingAnima.uncurry (evaluation_forward funEval P ◦ name base) =₁
+      MappingAnima.uncurry (name (funUncurry base) ◦ id₁ One) := by
+  calc
+    _ =₁ funUncurry (MappingAnima.uncurry (name base)) ◦ Associativity.backward :=
+      evaluation_represents funEval P (name base)
+    _ =₁ funUncurry (base ◦ pr₂) ◦ Associativity.backward :=
+      evaluate_eq funEval (name_representation base).evaluation ▷ _
+    _ =₁ funUncurry base ◦ pr₂ := Families.sourceFrame base
+    _ =₁ _ :=
+      ((funUncurry base ◁ RelativeMapping.sourceProjection (id₁ One)) ∙
+        (RelativeMapping.namedLeg (RelativeCurrying.source base)).frame (id₁ One)) ⁻¹
+
+/-- The point square of the map of cospans, reflected from `pointEvaluation`. -/
+def pointSquare :
+    (evaluation_forward (funEval (C := I) (D := S)) P ◦ name base) =₁
+      (name (funUncurry base) ◦ id₁ One) := by
+  exact MappingAnima.Evaluation.reflect SCT.one_isAn _ _ (pointEvaluation base)
+
+/-- The square evaluates to `pointEvaluation`. -/
+def pointSquareImage :
+    evaluate_eq mapEval (pointSquare base) =₂ pointEvaluation base :=
+  MappingAnima.Evaluation.image SCT.one_isAn _ _ (pointEvaluation base)
+
+/-- The same after restriction along a map to the terminal category. -/
+def pointSquareFamilyImage {W : CAT Γ} (z : MAP W One) :
+    SquareCell₂ (evaluate_eq mapEval (pointSquare base ▷ z))
+      (pointEvaluation base ▷ productMap z (id₁ (P ×ₛ I)))
+      (evaluate_restrict mapEval _ z) (evaluate_restrict mapEval _ z) :=
+  SCT.Ident.Square.replace_edges₂ (id₂ _)
+    (preWhisker (productMap z (id₁ (P ×ₛ I))) ◁ pointSquareImage base)
+    (SCT.Ident.Square.unconst_sides₂
+      (SCT.FunctorCategory.EvaluationRepresentation.evaluate_restrict_inputs mapEval (pointSquare base) z))
+
+local notation "inputPost" => mapPost (funPost (C := I) Y.map)
+local notation "inputPoint" => name base
+local notation "outputPost" => mapPost (C := P ×ₛ I) Y.map
+local notation "outputPoint" => name (funUncurry base)
+local notation "leftEvaluation" => evaluation_forward (funEval (C := I) (D := Y.category)) P
+local notation "baseEvaluation" => evaluation_forward (funEval (C := I) (D := S)) P
+
+/-- The pullback cone of `Map_{Fun(I, S)}(P, Fun(I, Y))` mapped into the cospan of
+`Map_S(P × I, Y)`. -/
+def cone : Cone outputPost outputPoint
+    (RelativeMapping.object ⟨P, base⟩ (RelativeCurrying.target Y)) :=
+  Cone.Projected.read inputPost inputPoint outputPost outputPoint
+    leftEvaluation (id₁ One) baseEvaluation (postSquare Y) (pointSquare base)
+    (pullback_cone inputPost inputPoint)
+
+/-- The currying map `Map_{Fun(I, S)}(P, Fun(I, Y)) → Map_S(P × I, Y)`. -/
+def comparison : MAP (RelativeMapping.object ⟨P, base⟩ (RelativeCurrying.target Y))
+    (RelativeMapping.object (RelativeCurrying.source base) Y) :=
+  pullback_factor (cone Y base)
+
+/-- The comparison restricts the pullback cone to the mapped cone. -/
+def image : ConeIdentification₁
+    (cone_restrict (comparison Y base) (pullback_cone outputPost outputPoint)) (cone Y base) :=
+  pullback_factor_β _
+
+/-- The currying map is an equivalence. -/
+def isEquiv : IsEquiv (comparison Y base) :=
+  Cone.EquivalentCospans.preserves inputPost inputPoint outputPost outputPoint
+    leftEvaluation (id₁ One) baseEvaluation (postSquare Y) (pointSquare base)
+    (funUniversal I Y.category P) (SCT.Equivalence.id_isEquiv One) (funUniversal I S P)
+    (pullback_cone inputPost inputPoint) (pullback_cone_isPullback _ _)
+
+/-- The comparison acts on the cone of a family by mapping it along the cospan map. -/
+def familyConeImage {W : CAT Γ}
+    (h : MAP W (RelativeMapping.object ⟨P, base⟩ (RelativeCurrying.target Y))) :
+    ConeIdentification₁
+      (cone_restrict (comparison Y base ◦ h) (pullback_cone outputPost outputPoint))
+      (Cone.Projected.read inputPost inputPoint outputPost outputPoint
+        leftEvaluation (id₁ One) baseEvaluation (postSquare Y) (pointSquare base)
+        (cone_restrict h (pullback_cone inputPost inputPoint))) := by
+  open scoped SCT.Cone.Calculation in
+  calc
+    _ ≅ᶜ cone_restrict h (cone_restrict (comparison Y base) (pullback_cone outputPost outputPoint)) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict h (cone Y base) := by exact cone_identification_restrict_One h (image Y base)
+    _ ≅ᶜ _ := by exact cone_inverse (Cone.Projected.restrict _ _ _ _ _ _ _ _ _ h _)
+
+/-- The underlying functor of the curried family is the uncurried family, regrouped. -/
+def underlyingFamilyImage {W : CAT Γ}
+    (h : MAP W (RelativeMapping.object ⟨P, base⟩ (RelativeCurrying.target Y))) :
+    (RelativeMapping.evaluate (RelativeCurrying.source base) Y (comparison Y base ◦ h)).functor =₁
+      (funUncurry (RelativeMapping.evaluate ⟨P, base⟩ (RelativeCurrying.target Y) h).functor ◦
+        Associativity.backward) := by
+  calc
+    _ =₁ MappingAnima.uncurry (leftEvaluation ◦ (pullback₁ ◦ h)) := by
+      exact MappingAnima.Currying.uncurry_eq (familyConeImage Y base h).left
+    _ =₁ _ := by exact evaluation_represents funEval P (pullback₁ ◦ h)
+
+end SCT.Over.RelativeCurrying.Native

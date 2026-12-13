@@ -1,0 +1,135 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS01_DependentProducts.EvaluationAtPullback
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS02_Exponentiability.Exponentiable
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeSourceTransport
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS02_RelativeCurrying.RelativeFamilyBaseChange
+
+/-! A dependent product along the identity is its target. Normalize the
+identity pullback sources first, then use evaluation, beta and uniqueness.
+Both inverse laws are identifications over the base.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DependentProduct.Identity
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ}
+
+def source (X : CategoryOverBase S) : Over.BaseChange.Presentation (id₁ S) X :=
+  DependentProduct.BaseChange.identitySquare X.map
+
+private def sourceFrame {X Y : CategoryOverBase S} (a : FunctorOverBase X Y) :
+    (comp_unitL X.map ∙ (postcompose_over (id₁ S) a).cell) =₂
+      (a.cell ∙ (comp_unitL Y.map ▷ a.functor)) := by
+  calc
+    _ =₂ (comp_unitL X.map ∙ (id₁ S ◁ a.cell)) ∙ comp_assoc a.functor Y.map (id₁ S) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (a.cell ∙ comp_unitL (Y.map ◦ a.functor)) ∙ comp_assoc a.functor Y.map (id₁ S) := by
+      exact comp₂_cong (Single.postWhisker_id a.cell) (id₂ _)
+    _ =₂ a.cell ∙ (comp_unitL (Y.map ◦ a.functor) ∙ comp_assoc a.functor Y.map (id₁ S)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (left_unitor_comp _ _)
+
+private def projectionNaturality {X Y : CategoryOverBase S} (a : FunctorOverBase X Y) :
+    IdentificationOver (A := One)
+      (comp_over_map (id₁ S) (source Y).projection a)
+      (comp_over a (source X).projection) := by
+  let projected := comp_over_map (id₁ S) (source Y).projection a
+  have normalized : IdentificationOver (A := One)
+      (SourceTransport.transport (comp_unitL X.map) projected) a := by
+    calc
+      IdentificationOver (A := One) _
+          (SourceTransport.transport (comp_unitL X.map)
+            (comp_over (source Y).projection (postcompose_over (id₁ S) a))) := by
+        exact SourceTransport.compare _ (ChangeOfBase.compositionComparison _ _ _)
+      IdentificationOver (A := One) _
+          (comp_over (SourceTransport.transport (comp_unitL Y.map) (source Y).projection) a) := by
+        exact SourceTransport.substitution _ _ (postcompose_over (id₁ S) a) a.cell (sourceFrame a) _
+      IdentificationOver (A := One) _ (comp_over (id_over Y) a) := by
+        exact (SourceTransport.reverseRoundtrip (comp_unitL Y.map) (id_over Y)).precompose a
+      IdentificationOver (A := One) _ _ := by exact IdentificationOver.leftUnit a
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport ((comp_unitL X.map) ⁻¹)
+          (SourceTransport.transport (comp_unitL X.map) projected)) := by
+      exact (SourceTransport.roundtrip (comp_unitL X.map) projected).symm
+    IdentificationOver (A := One) _ (SourceTransport.transport ((comp_unitL X.map) ⁻¹) a) := by
+      exact SourceTransport.compare _ normalized
+    IdentificationOver (A := One) _
+        (SourceTransport.transport ((comp_unitL X.map) ⁻¹) (comp_over a (id_over X))) := by
+      exact SourceTransport.compare _ (IdentificationOver.rightUnit a).symm
+    IdentificationOver (A := One) _ _ := by exact SourceTransport.postcompose _ _ _
+
+/-- Identity base change acts as the original relative functor, including its frame. -/
+def sourceMap {X Y : CategoryOverBase S} (a : FunctorOverBase X Y) :
+    IdentificationOver (A := One) (Over.BaseChange.map (source X) (source Y) a) a := by
+  calc
+    IdentificationOver (A := One) _
+        (Over.BaseChange.lift (source Y) (comp_over_map (id₁ S) (source Y).projection a)) := by
+      exact Over.BaseChange.liftComparison _ (projectionNaturality a).symm
+    IdentificationOver (A := One) _ _ := by exact Over.BaseChange.liftProjection (source Y) a
+
+variable {C : CategoryOverBase S} (P : Presentation (id₁ S) C)
+
+/-- Evaluate at the literal identity pullback source. -/
+def evaluation : FunctorOverBase P.product C :=
+  P.toEvaluation.atSource (source P.product) (id_over P.product)
+
+/-- Evaluation on a relative map is composition with the displayed evaluation. -/
+def evaluationImage {X : CategoryOverBase S} (a : FunctorOverBase X P.product) :
+    IdentificationOver (A := One) (P.toEvaluation.atSource (source X) a)
+      (comp_over (evaluation P) a) := by
+  calc
+    IdentificationOver (A := One) _
+        (P.toEvaluation.atSource (source X) (comp_over (id_over P.product) a)) := by
+      exact (Over.BaseChange.mapComparison _ _ (IdentificationOver.leftUnit a)).symm.postcompose P.evaluation
+    IdentificationOver (A := One) _
+        (comp_over (evaluation P) (Over.BaseChange.map (source X) (source P.product) a)) := by
+      exact P.toEvaluation.atSourcePrecompose _ _ _ _
+    IdentificationOver (A := One) _ _ := by exact (sourceMap a).postcompose _
+
+/-- The normalization carries the dependent-product map to the original map. -/
+def naturality {D : CategoryOverBase S} (Q : Presentation (id₁ S) D)
+    (a : FunctorOverBase C D) : IdentificationOver (A := One)
+      (comp_over (evaluation Q) (DependentProduct.map P Q a))
+      (comp_over a (evaluation P)) := by
+  calc
+    IdentificationOver (A := One) _
+        (Q.toEvaluation.atSource (source P.product) (DependentProduct.map P Q a)) := by
+      exact (evaluationImage Q _).symm
+    IdentificationOver (A := One) _
+        (comp_over (uncurry Q.toEvaluation (DependentProduct.map P Q a))
+          (Over.BaseChange.comparison (source P.product) (Over.BaseChange.canonical (id₁ S) P.product))) := by
+      exact Q.toEvaluation.atSourceComparison _ _ _
+    IdentificationOver (A := One) _
+        (comp_over (comp_over a P.evaluation)
+          (Over.BaseChange.comparison (source P.product) (Over.BaseChange.canonical (id₁ S) P.product))) := by
+      exact (mapEvaluation P Q a).precompose _
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.associator _ _ _
+
+def inverse : FunctorOverBase C P.product := curryAtSource P (source C) (id_over C)
+
+def rightTriangle : IdentificationOver (A := One)
+    (comp_over (evaluation P) (inverse P)) (id_over C) := by
+  calc
+    IdentificationOver (A := One) _ (P.toEvaluation.atSource (source C) (inverse P)) := by
+      exact (evaluationImage P _).symm
+    IdentificationOver (A := One) _ _ := by exact betaAtSource P _ _
+
+def leftTriangle : IdentificationOver (A := One)
+    (comp_over (inverse P) (evaluation P)) (id_over P.product) := by
+  apply uniqueAtSource P (source P.product)
+  calc
+    IdentificationOver (A := One) _ (comp_over (evaluation P) (comp_over (inverse P) (evaluation P))) := by
+      exact evaluationImage P _
+    IdentificationOver (A := One) _ (comp_over (comp_over (evaluation P) (inverse P)) (evaluation P)) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ (comp_over (id_over C) (evaluation P)) := by
+      exact (rightTriangle P).precompose _
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.leftUnit _
+
+def equivalence : EquivalenceOver P.product C :=
+  ⟨evaluation P, ⟨(inverse P).functor, (leftTriangle P).identification ⁻¹,
+    (rightTriangle P).identification ⁻¹⟩⟩
+end SCT.DependentProduct.Identity

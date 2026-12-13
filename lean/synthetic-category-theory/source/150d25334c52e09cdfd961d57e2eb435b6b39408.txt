@@ -1,0 +1,82 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.RepresentedShapeCorners.ShapeVertexPostcomposition
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS07_PushoutsByFunctorCategories.FunctorMappingInterchange.FunctorMappingInterchange
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappedPullbackPasting
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS06_FunctorCategories.FunctorExchangeCones
+
+/-! Pasting the restriction to an edge with evaluation at its endpoint
+computes the restriction to the specified vertex. Both the endpoint
+identification in the shape and the native postcomposition cell are retained.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.VertexRestriction
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.PointEvaluation SCT.Fibration.FunctorExchangeCones SCT.MappingAnima.Pullbacks SCT.Over.Square
+open SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Triangle SCT.Ident.Inverses SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {K X Y : CAT Γ} (e : MAP «[1]» K) (a : MAP One («[1]» (Γ := Γ)))
+  {v : MAP One K} (τ : (e ◦ a) =₁ v) (p : MAP X Y)
+local notation "F" => funPost (C := «[1]») p
+local notation "H" => funPost (C := K) p
+local notation "G" => funPre (D := Y) e
+local notation "A" => funPre (D := X) e
+local notation "N" => Presentations.squareCone (Square.square H F (funPost_funPre e p))
+local notation "outer" => native a p
+local notation "δ" => CornerRestriction.pointFrame (C := Y) e a τ
+local notation "whole" => Pasting.flatten G (evAt a) outer N
+local notation "U[" h "]" => Pasting.flatten G (evAt a) outer (cone_restrict h N)
+local notation "i" => id₁ (Fun K X)
+
+private def atFamily {P : CAT Γ} (h : MAP P (Fun K X)) :
+    cone_change_left δ U[h] ≅ᶜ cone_restrict h (native v p) := by
+  let m := ShapeVertices.native h e a τ
+  let base := H ◦ h
+  let z := PointEvaluation.Postcomposition.point p h v
+  let b := comp_assoc base G (evAt a)
+  let d := δ ▷ base
+  let r := PostRestriction.comparison p e h
+  let s := PointEvaluation.Postcomposition.point p (A ◦ h) a
+  let t := (cone_restrict h N).match
+  have cmp : t =₂ r := PrePostRestriction.comparison e p h
+  have vertex : (p ◁ m) ∙ (s ∙ (evAt a ◁ r)) =₂ z ∙ (d ∙ b ⁻¹) :=
+    ShapeVertices.postcomposition p h e a τ
+  have wholeMatch : (U[h]).match =₂ (s ∙ (evAt a ◁ r)) ∙ b := by
+    change s ∙ ((evAt a ◁ t) ∙ b) =₂ _
+    exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_cong (postWhisker (evAt a) ◁ cmp) (id₂ _))
+  have changed := cone_change_left_matching δ U[h]
+  refine ⟨id₂ base, m, ?_⟩
+  calc
+    _ =₂ z := by change z ∙ (evAt v ◁ id₂ base) =₂ _; normalize_ident_whiskering
+    _ =₂ (z ∙ (d ∙ b ⁻¹)) ∙ (b ∙ d ⁻¹) := by normalize_ident_whiskering
+    _ =₂ ((p ◁ m) ∙ (s ∙ (evAt a ◁ r))) ∙ (b ∙ d ⁻¹) := comp₂_cong (vertex ⁻¹) (id₂ _)
+    _ =₂ (p ◁ m) ∙ (((s ∙ (evAt a ◁ r)) ∙ b) ∙ d ⁻¹) := by normalize_ident_whiskering
+    _ =₂ (p ◁ m) ∙ ((U[h]).match ∙ d ⁻¹) := comp₂_cong (id₂ _) (comp₂_cong (wholeMatch ⁻¹) (id₂ _))
+    _ =₂ _ := comp₂_cong (id₂ _) (changed ⁻¹)
+
+def image : cone_change_left δ whole ≅ᶜ native v p := by
+  calc
+    _ ≅ᶜ cone_restrict i (cone_change_left δ whole) := cone_inverse (cone_restrict_id _)
+    _ ≅ᶜ cone_change_left δ (cone_restrict i whole) := cone_change_left_restrict _ _ _
+    _ ≅ᶜ cone_change_left δ U[i] := cone_change_left_identification _ (Pasting.restrict _ _ _ _ i)
+    _ ≅ᶜ cone_restrict i (native v p) := atFamily e a τ p i
+    _ ≅ᶜ _ := cone_restrict_id _
+
+def vertexOfEdge {Q : CAT Γ} (endpoint : IsPullback (mappedCone Q outer)) (edge : IsPullback (mappedCone Q N)) :
+    IsPullback (mappedCone Q (native v p)) :=
+  isPullback_cone_identification (MappingAnima.Pullbacks.compare (image e a τ p))
+    (Presentations.changeLeft _ _ (Presentations.pasteMapped _ _ _ endpoint edge))
+
+def edgeOfVertex {Q : CAT Γ} (endpoint : IsPullback (mappedCone Q outer)) (atVertex : IsPullback (mappedCone Q (native v p))) :
+    IsPullback (mappedCone Q N) := by
+  have changed := isPullback_cone_identification (MappingAnima.Pullbacks.compare (cone_inverse (image e a τ p))) atVertex
+  have full := isPullback_cone_identification (MappingAnima.Pullbacks.compare (cone_change_left_inverse δ whole))
+    (Presentations.changeLeft (δ ⁻¹) _ changed)
+  let op := Pasting.operation G (evAt a) outer
+  have good := Presentations.factor (op.act (SCT.Pullback.pullback_cone G (outer).left))
+    (Presentations.pasteMapped G outer _ endpoint (preserves Q _ (SCT.Pullback.Constructions.pullback_cone_isPullback _ _)))
+  exact Presentations.reflectOperation op good N full
+
+end SCT.Fibration.VertexRestriction

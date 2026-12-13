@@ -1,0 +1,161 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS07_PushoutsByFunctorCategories.FunctorMappingInterchange.FunctorMappingInterchange
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS02_PostcompositionAndPrecomposition.PrecompositionCompositionImages.PrecompositionIdentificationAction
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappedPullbackPasting
+
+/-! # Interchange squares and composition
+
+For `f : I → J`, `g : J → K` with an identification `τ : g ∘ f = n`, and `p : X → Y`,
+the interchange square of `p_*` with `n^*` is the pasting of the interchange squares
+for `f` and `g`, changed along `τ`. Hence if the pasted square of functor categories
+becomes a pullback after mapping into it from `P`, so does the square for `n`.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.FunctorCategory.RestrictionSquares
+open SCT.Pullback.Squares
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.Pushout.FunctorMapping SCT.MappingAnima.Pullbacks
+open SCT.Product.ProductFunctor SCT.Product.Constructions SCT.Product.ProductFunctorCoherence SCT.Product.ProductRestriction
+open SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Triangle SCT.Ident.Triangle.Coherence SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {I J K X Y : CAT Γ} (f : MAP I J) (g : MAP J K)
+  {n : MAP I K} (τ : (g ◦ f) =₁ n) (p : MAP X Y)
+local notation "U" => funEval (C := K) (D := X)
+local notation "H" => funPost (C := K) p
+local notation "V" => funUncurry H
+local notation "R[" k "]" => product_restriction (P := Fun K X) k
+local notation "a[" Z "]" => funPre_eq (D := Z) τ ∙ funPre_comp f g
+local notation "c[" k "]" => funPre (D := X) k
+local notation "b[" k "]" => funPre (D := Y) k
+local notation "u[" k "]" => funPost_funPre k p
+local notation "β" => funPost_β (C := K) p
+local notation "lo[" k "]" => (p ◁ funPre_β (D := X) k) ∙ funPost_uncurry p c[k]
+local notation "hi[" k "]" => comp_assoc R[k] U p ∙ ((β ▷ R[k]) ∙ funPre_uncurry k H)
+local notation "eval" => evaluate_eq (funEval (C := I) (D := Y))
+local notation "σ" => productMap_cong (id₂ (id₁ (Fun K X))) τ ∙ restriction_compositor f g
+local notation "T[" e "]" => post_triangle e R[g] R[f] σ
+local notation "Dtail" => (funPre_uncurry g H ▷ R[f]) ∙ funPre_uncurry f (b[g] ◦ H)
+local notation "r" => Postcomposition.restriction p f c[g]
+local notation "shortLo" => (p ◁ funPre_uncurry f c[g]) ∙ funPost_uncurry p (c[f] ◦ c[g])
+local notation "shortHi" => (comp_assoc R[f] (funUncurry c[g]) p ∙ (funPost_uncurry p c[g] ▷ R[f])) ∙
+  funPre_uncurry f (funPost p ◦ c[g])
+local notation "F" => funPost (C := I) p
+local notation "targetFrame" => restrict_triangle b[f] b[g] a[Y] H
+
+/-- The lower route of the uncurried interchange for `n`, rewritten through `f` and `g`. -/
+private def lowerChange : lo[n] ∙ eval (F ◁ a[X]) =₂
+    (p ◁ T[U]) ∙ ((p ◁ (funPre_β (D := X) g ▷ R[f])) ∙ shortLo) := by
+  let en := evaluate_eq (funEval (C := I) (D := X)) a[X]
+  have inputs := unconst_sides₂ (funPost_uncurry_inputs p a[X])
+  have change := PrecompositionImages.compositionChange (D := X) f g τ
+  calc
+    _ =₂ (p ◁ funPre_β (D := X) n) ∙ (funPost_uncurry p c[n] ∙ eval (F ◁ a[X])) := by normalize_ident_whiskering
+    _ =₂ (p ◁ funPre_β (D := X) n) ∙ ((p ◁ en) ∙ funPost_uncurry p (c[f] ◦ c[g])) :=
+      comp₂_cong (id₂ _) inputs
+    _ =₂ (p ◁ (funPre_β n ∙ en)) ∙ funPost_uncurry p (c[f] ◦ c[g]) := by normalize_ident_whiskering
+    _ =₂ _ := by
+      refine ?_ ∙ comp₂_cong (postWhisker p ◁ change) (id₂ _)
+      change (p ◁ ((U ◁ σ) ∙ (comp_assoc R[f] R[g] U ∙ ((funPre_β g ▷ R[f]) ∙ funPre_uncurry f c[g])))) ∙
+        funPost_uncurry p (c[f] ◦ c[g]) =₂ _
+      dsimp only [post_triangle]
+      normalize_ident_whiskering
+
+/-- The upper route, rewritten in the same way. -/
+private def upperChange : hi[n] ∙ eval targetFrame =₂
+    comp_assoc R[n] U p ∙ ((β ▷ R[n]) ∙ (T[V] ∙ Dtail)) := by
+  calc
+    _ =₂ comp_assoc R[n] U p ∙ ((β ▷ R[n]) ∙ (funPre_uncurry n H ∙ eval targetFrame)) := by normalize_ident_whiskering
+    _ =₂ _ := comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (PrecompositionImages.compositionChangeAction f g τ H))
+
+/-- The uncurried pasting of the interchanges for `f` and `g`. -/
+private def shortPasting : (p ◁ (funPre_β (D := X) g ▷ R[f])) ∙ (shortLo ∙ (eval r ∙ eval (b[f] ◁ u[g]))) =₂
+    comp_assoc R[f] (U ◦ R[g]) p ∙ ((comp_assoc R[g] U p ▷ R[f]) ∙ (((β ▷ R[g]) ▷ R[f]) ∙ Dtail)) := by
+  let v := funPre_β (D := X) g
+  let e := evaluate_eq (funEval (C := J) (D := Y)) u[g]
+  let q := funPre_uncurry f (b[g] ◦ H)
+  let a := comp_assoc R[f] (funUncurry c[g]) p
+  let a' := comp_assoc R[f] (U ◦ R[g]) p
+  have short : shortLo ∙ eval r =₂ shortHi := comp_inv_left _ _ ∙ comp₂_cong (id₂ _) (Postcomposition.restrictionImage p f c[g])
+  have inputs := unconst_sides₂ (funPre_uncurry_inputs f u[g])
+  have move := Single.whisker_assoc v R[f] p
+  have glob : e =₂ lo[g] ⁻¹ ∙ hi[g] := reflect_β funEval (funUniversal J Y) _ _ _
+  have mid : lo[g] ∙ e =₂ hi[g] := comp_inv_left _ _ ∙ comp₂_cong (id₂ _) glob
+  calc
+    _ =₂ (p ◁ (v ▷ R[f])) ∙ ((shortLo ∙ eval r) ∙ eval (b[f] ◁ u[g])) := by normalize_ident_whiskering
+    _ =₂ (p ◁ (v ▷ R[f])) ∙ (shortHi ∙ eval (b[f] ◁ u[g])) := comp₂_cong (id₂ _) (comp₂_cong short (id₂ _))
+    _ =₂ ((p ◁ (v ▷ R[f])) ∙ a) ∙ ((funPost_uncurry p c[g] ▷ R[f]) ∙ (funPre_uncurry f (funPost p ◦ c[g]) ∙ eval (b[f] ◁ u[g]))) := by
+      dsimp only [a]; normalize_ident_whiskering
+    _ =₂ (a' ∙ ((p ◁ v) ▷ R[f])) ∙ ((funPost_uncurry p c[g] ▷ R[f]) ∙ ((e ▷ R[f]) ∙ q)) :=
+      comp₂_cong (move ⁻¹) (comp₂_cong (id₂ _) inputs)
+    _ =₂ a' ∙ (((lo[g] ∙ e) ▷ R[f]) ∙ q) := by dsimp only [v]; normalize_ident_whiskering
+    _ =₂ a' ∙ ((hi[g] ▷ R[f]) ∙ q) := comp₂_cong (id₂ _) (comp₂_cong (preWhisker R[f] ◁ mid) (id₂ _))
+    _ =₂ _ := by dsimp only [q, a']; normalize_ident_whiskering
+
+/-- The equation of the two uncurried routes. -/
+private def total : lo[n] ∙ eval ((F ◁ a[X]) ∙ (r ∙ (b[f] ◁ u[g]))) =₂ hi[n] ∙ eval targetFrame := by
+  let xs := eval (F ◁ a[X])
+  let ys := eval r ∙ eval (b[f] ◁ u[g])
+  let l := p ◁ T[U]
+  let d := comp_assoc R[f] (U ◦ R[g]) p
+  let e := comp_assoc R[g] U p ▷ R[f]
+  let v := (β ▷ R[g]) ▷ R[f]
+  let a := comp_assoc R[n] U p
+  have split : eval ((F ◁ a[X]) ∙ (r ∙ (b[f] ◁ u[g]))) =₂ xs ∙ ys :=
+    comp₂_cong (id₂ _) (evaluate_eq_composition funEval _ _) ∙ evaluate_eq_composition funEval _ _
+  have triangles := post_triangle_comp p U R[g] R[f] σ
+  have outer := unconst_sides₂ (post_triangle_outer β R[g] R[f] σ)
+  calc
+    _ =₂ lo[n] ∙ (xs ∙ ys) := comp₂_cong (id₂ _) split
+    _ =₂ (lo[n] ∙ xs) ∙ ys := by normalize_ident_whiskering
+    _ =₂ (l ∙ ((p ◁ (funPre_β (D := X) g ▷ R[f])) ∙ shortLo)) ∙ ys := comp₂_cong (lowerChange f g τ p) (id₂ _)
+    _ =₂ l ∙ ((p ◁ (funPre_β (D := X) g ▷ R[f])) ∙ (shortLo ∙ ys)) := by normalize_ident_whiskering
+    _ =₂ l ∙ (d ∙ (e ∙ (v ∙ Dtail))) := comp₂_cong (id₂ _) (shortPasting f g p)
+    _ =₂ (l ∙ (d ∙ e)) ∙ (v ∙ Dtail) := by normalize_ident_whiskering
+    _ =₂ (a ∙ T[p ◦ U]) ∙ (v ∙ Dtail) := comp₂_cong (triangles ⁻¹) (id₂ _)
+    _ =₂ a ∙ ((T[p ◦ U] ∙ v) ∙ Dtail) := by normalize_ident_whiskering
+    _ =₂ a ∙ (((β ▷ R[n]) ∙ T[V]) ∙ Dtail) := comp₂_cong (id₂ _) (comp₂_cong outer (id₂ _))
+    _ =₂ _ := by refine (upperChange f g τ p) ⁻¹ ∙ ?_; dsimp only [a]; normalize_ident_whiskering
+
+/-- The interchange for `n`, changed along `τ`, is the pasting of the interchanges for `f` and `g`. -/
+def matching : u[n] ∙ targetFrame =₂ (F ◁ a[X]) ∙ (r ∙ (b[f] ◁ u[g])) := by
+  apply evaluation_reflect₂ funEval (funUniversal I Y)
+  apply cancel_left lo[n]
+  have glob : eval u[n] =₂ lo[n] ⁻¹ ∙ hi[n] := reflect_β funEval (funUniversal I Y) _ _ _
+  calc
+    _ =₂ lo[n] ∙ (eval u[n] ∙ eval targetFrame) := comp₂_cong (id₂ _) (evaluate_eq_composition funEval _ _)
+    _ =₂ (lo[n] ∙ eval u[n]) ∙ eval targetFrame := by normalize_ident_whiskering
+    _ =₂ hi[n] ∙ eval targetFrame := comp₂_cong (comp_inv_left _ _ ∙ comp₂_cong (id₂ _) glob) (id₂ _)
+    _ =₂ _ := (total f g τ p) ⁻¹
+
+local notation "N[" k "]" => Presentations.squareCone (Over.Square.Square.square (funPost p) (funPost p) u[k])
+local notation "whole" => Pasting.flatten b[g] b[f] N[f] N[g]
+
+/-- The pasted interchange square, with its left map changed along `τ`, is identified
+with the interchange square for `n`. -/
+def image : cone_change_left a[Y] whole ≅ᶜ N[n] := by
+  refine ⟨id₂ H, a[X], ?_⟩
+  let z := r ∙ (b[f] ◁ u[g])
+  let assoc := comp_assoc H b[g] b[f]
+  let t := a[Y] ▷ H
+  have pasted : (whole).match =₂ z ∙ assoc := by
+    change (cone_restrict c[g] N[f]).match ∙ ((b[f] ◁ u[g]) ∙ assoc) =₂ _
+    exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (PrePostRestriction.comparison f p c[g]) (id₂ _)
+  have change := cone_change_left_matching a[Y] whole
+  calc
+    _ =₂ u[n] := by change u[n] ∙ (b[n] ◁ id₂ H) =₂ _; normalize_ident_whiskering
+    _ =₂ (u[n] ∙ targetFrame) ∙ (assoc ∙ t ⁻¹) := by dsimp only [restrict_triangle, assoc, t]; normalize_ident_whiskering
+    _ =₂ ((F ◁ a[X]) ∙ z) ∙ (assoc ∙ t ⁻¹) := comp₂_cong (matching f g τ p) (id₂ _)
+    _ =₂ (F ◁ a[X]) ∙ ((z ∙ assoc) ∙ t ⁻¹) := by normalize_ident_whiskering
+    _ =₂ (F ◁ a[X]) ∙ ((whole).match ∙ t ⁻¹) := comp₂_cong (id₂ _) (comp₂_cong (pasted ⁻¹) (id₂ _))
+    _ =₂ _ := comp₂_cong (id₂ _) (change ⁻¹)
+
+/-- If the pasted square is a pullback after mapping in from `P`, so is the square for `n`. -/
+def ofPasting {P : CAT Γ} (pb : IsPullback (mappedCone P whole)) : IsPullback (mappedCone P N[n]) :=
+  isPullback_cone_identification (compare (image f g τ p)) (Presentations.changeLeft _ _ pb)
+
+end SCT.FunctorCategory.RestrictionSquares

@@ -1,0 +1,142 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationSquareImages.DiagramComparisons
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationRestriction.PresentationRestriction
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS04_PairingAndParameters.DiagramPairing
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PostcompositionLaws.FunctorChanges
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PostcompositionLaws.PostcompositionLaws
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentityFamilies.IdentityTransport
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentificationPresentations.IdentificationPostcomposition
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductPairingRestriction
+
+/-! Functor and parameter changes of full diagram squares. The existing
+represented-family calculus supplies coherent comparisons without changing the
+specified diagrams or their endpoint frames. Pairing uses the product's actual
+paired restriction comparison.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.DiagramFamilySquare
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Product.ProductPairing SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.Whiskering SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P Q C D E : CAT Γ} {x y x' y' : MAP P C}
+  {first : DiagramFamily x y} {second : DiagramFamily x' y'}
+  {source : x =₁ x'} {target : y =₁ y'}
+
+def refl (given : DiagramFamily x y) : DiagramFamilySquare given given (id₂ x) (id₂ y) :=
+  ofIdentification (DiagramComparison.refl given)
+
+def encode (given : DiagramFamilySquare first second source target) :
+    FamilySquare (SCT.Morphism.encode first) (SCT.Morphism.encode second) source target :=
+  Presentation.square (encodedPresentation first) (encodedPresentation second)
+    given.identification source target given.sourceSquare given.targetSquare
+
+def postcompose (F : MAP C D) (given : DiagramFamilySquare first second source target) :
+    DiagramFamilySquare (imageDiagram F first) (imageDiagram F second)
+      (F ◁ source) (F ◁ target) where
+  identification := F ◁ given.identification
+  sourceSquare := paste_square₂
+    (unconst_sides₂ (whisker_assoc given.identification (insert zero) F))
+    (post_square₂ F given.sourceSquare)
+  targetSquare := paste_square₂
+    (unconst_sides₂ (whisker_assoc given.identification (insert one) F))
+    (post_square₂ F given.targetSquare)
+
+def restrict (given : DiagramFamilySquare first second source target) (r : MAP Q P) :
+    DiagramFamilySquare (restrictDiagram first r) (restrictDiagram second r)
+      (source ▷ r) (target ▷ r) :=
+  ((encodedPresentation first).restrict r).diagramSquare
+    ((encodedPresentation second).restrict r) (given.encode.restrict r)
+
+def parameter (given : DiagramFamily x y) {r s : MAP Q P} (change : r =₁ s) :
+    DiagramFamilySquare (restrictDiagram given r) (restrictDiagram given s)
+      (x ◁ change) (y ◁ change) :=
+  ((encodedPresentation given).restrict r).diagramSquare
+    ((encodedPresentation given).restrict s) (FamilySquare.parameter (SCT.Morphism.encode given) change)
+
+def restrictTwice {R : CAT Γ} (given : DiagramFamily x y) (r : MAP Q P) (s : MAP R Q) :
+    DiagramFamilySquare (restrictDiagram (restrictDiagram given r) s)
+      (restrictDiagram given (r ◦ s)) (comp_assoc s r x) (comp_assoc s r y) :=
+  (((encodedPresentation given).restrict r).restrict s).diagramSquare
+    ((encodedPresentation given).restrict (r ◦ s)) (FamilySquare.restrictTwice (SCT.Morphism.encode given) r s)
+
+def constantChange (change : x =₁ y) :
+    DiagramFamilySquare (constantDiagram x) (constantDiagram y) change change :=
+  (identityPresentation x).diagramSquare (identityPresentation y)
+    (FamilySquare.ofComparison (IdentityTransport.change change))
+
+def constantRestriction (x : MAP P C) (r : MAP Q P) :
+    DiagramFamilySquare (restrictDiagram (constantDiagram x) r) (constantDiagram (x ◦ r))
+      (id₂ (x ◦ r)) (id₂ (x ◦ r)) :=
+  ((identityPresentation x).restrict r).diagramSquare (identityPresentation (x ◦ r))
+    (FamilySquare.ofIdentification (IdentityTransport.restriction x r))
+
+def constantImage (F : MAP C D) (x : MAP P C) :
+    DiagramFamilySquare (imageDiagram F (constantDiagram x)) (constantDiagram (F ◦ x))
+      (id₂ (F ◦ x)) (id₂ (F ◦ x)) :=
+  ((identityPresentation x).postcompose F).diagramSquare (identityPresentation (F ◦ x))
+    (FamilySquare.ofIdentification (IdentificationConversion.postIdentity F x))
+
+def identityImage (given : DiagramFamily x y) :
+    DiagramFamilySquare (imageDiagram (id₁ C) given) given (comp_unitL x) (comp_unitL y) :=
+  ((encodedPresentation given).postcompose (id₁ C)).diagramSquare (encodedPresentation given)
+    (FamilySquare.ofComparison (Postcomposition.identity (SCT.Morphism.encode given)))
+
+def postRestriction (F : MAP C D) (given : DiagramFamily x y) (r : MAP Q P) :
+    DiagramFamilySquare (restrictDiagram (imageDiagram F given) r)
+      (imageDiagram F (restrictDiagram given r)) (comp_assoc r x F) (comp_assoc r y F) :=
+  (((encodedPresentation given).postcompose F).restrict r).diagramSquare
+    (((encodedPresentation given).restrict r).postcompose F)
+    (FamilySquare.postRestriction F (SCT.Morphism.encode given) r)
+
+def postComposition (F : MAP C D) (G : MAP D E) (given : DiagramFamily x y) :
+    DiagramFamilySquare (imageDiagram G (imageDiagram F given)) (imageDiagram (G ◦ F) given)
+      ((comp_assoc x F G) ⁻¹) ((comp_assoc y F G) ⁻¹) :=
+  (((encodedPresentation given).postcompose F).postcompose G).diagramSquare
+    ((encodedPresentation given).postcompose (G ◦ F))
+    (Postcomposition.composition F G (SCT.Morphism.encode given))
+
+def changeFunctor {F G : MAP C D} (change : F =₁ G) (given : DiagramFamily x y) :
+    DiagramFamilySquare (imageDiagram F given) (imageDiagram G given)
+      (change ▷ x) (change ▷ y) :=
+  ((encodedPresentation given).postcompose F).diagramSquare
+    ((encodedPresentation given).postcompose G)
+    (FamilySquare.postcomposeChange change (SCT.Morphism.encode given))
+
+def pair {u v u' v' : MAP P D} {left : DiagramFamily u v} {right : DiagramFamily u' v'}
+    {leftVertex : u =₁ u'} {rightVertex : v =₁ v'}
+    (a : DiagramFamilySquare first second source target)
+    (b : DiagramFamilySquare left right leftVertex rightVertex) :
+    DiagramFamilySquare (DiagramPairing.family first left) (DiagramPairing.family second right)
+      (pair_eq source leftVertex) (pair_eq target rightVertex) where
+  identification := pair_eq a.identification b.identification
+  sourceSquare := DiagramPairing.pointSquare a.identification b.identification zero source leftVertex
+    _ _ _ _ a.sourceSquare b.sourceSquare
+  targetSquare := DiagramPairing.pointSquare a.identification b.identification one target rightVertex
+    _ _ _ _ a.targetSquare b.targetSquare
+
+def pairImage {A B : CAT Γ} (F : MAP C A) (G : MAP D B)
+    (left : DiagramFamily x y) {u v : MAP P D} (right : DiagramFamily u v) :
+    DiagramFamilySquare (imageDiagram (productMap F G) (DiagramPairing.family left right))
+      (DiagramPairing.family (imageDiagram F left) (imageDiagram G right))
+      (productMap_pair F G x u) (productMap_pair F G y v) where
+  identification := productMap_pair F G left.diagram right.diagram
+  sourceSquare := (framedRestriction F G left.diagram right.diagram (insert zero)
+    left.source_frame right.source_frame) ⁻¹
+  targetSquare := (framedRestriction F G left.diagram right.diagram (insert one)
+    left.target_frame right.target_frame) ⁻¹
+
+def pairImageSecond (G : MAP D E) (left : DiagramFamily x y)
+    {u v : MAP P D} (right : DiagramFamily u v) :
+    DiagramFamilySquare (imageDiagram (productMap (id₁ C) G) (DiagramPairing.family left right))
+      (DiagramPairing.family left (imageDiagram G right))
+      (secondFactorAtPair G x u) (secondFactorAtPair G y v) where
+  identification := secondFactorAtPair G left.diagram right.diagram
+  sourceSquare := (secondFactorRestriction G left.diagram right.diagram (insert zero)
+    left.source_frame right.source_frame) ⁻¹
+  targetSquare := (secondFactorRestriction G left.diagram right.diagram (insert one)
+    left.target_frame right.target_frame) ⁻¹
+
+end SCT.Morphism.Family.DiagramFamilySquare

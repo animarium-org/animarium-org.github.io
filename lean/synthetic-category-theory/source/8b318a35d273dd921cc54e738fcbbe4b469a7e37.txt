@@ -1,0 +1,146 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS05_RelativeFunctorCategories.RelativeFunctors
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.BaseChangeEquivalences
+
+/-! Postcomposition in relative functor categories. The operation is constructed
+by pullback and dependent product, and checked against actual relative evaluation.
+All comparisons retain the structural triangle over the base.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeFunctor
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} {C D E F : CategoryOverBase S}
+
+/-- Postcomposition by a functor over S. -/
+def post (H : Presentation C D) (K : Presentation C E) (a : FunctorOverBase D E) :
+    FunctorOverBase H.product K.product :=
+  DependentProduct.map H K
+    (Over.BaseChange.map (Over.BaseChange.canonical C.map D) (Over.BaseChange.canonical C.map E) a)
+
+def postEvaluation (H : Presentation C D) (K : Presentation C E) (a : FunctorOverBase D E) :
+    IdentificationOver (A := One) (uncurry C E K (post H K a))
+      (comp_over a (evaluation C D H)) := by
+  let target := Over.BaseChange.canonical C.map E
+  let original := Over.BaseChange.canonical C.map D
+  let pulled := Over.BaseChange.map original target a
+  let evaluated : FunctorOverBase (source C H.product) E :=
+    comp_over_map C.map target.projection (comp_over pulled H.evaluation)
+  let projected : FunctorOverBase (source C H.product) E :=
+    comp_over_map C.map (comp_over_map C.map target.projection pulled) H.evaluation
+  let postcomposed : FunctorOverBase (source C H.product) E :=
+    comp_over_map C.map (comp_over a original.projection) H.evaluation
+  calc
+    IdentificationOver (A := One) _ evaluated := by
+      exact ChangeOfBase.postAlong C.map target.projection (DependentProduct.mapEvaluation H K pulled)
+    IdentificationOver (A := One) _ projected := by
+      exact (ChangeOfBase.associatorAlong C.map target.projection pulled H.evaluation).symm
+    IdentificationOver (A := One) _ postcomposed := by
+      exact ChangeOfBase.preAlong C.map (Over.BaseChange.projectionLift target _) H.evaluation
+    IdentificationOver (A := One) _ _ := by
+      exact ChangeOfBase.associativity C.map a original.projection H.evaluation
+
+/-- Substitution in the test category commutes with relative uncurrying. -/
+def uncurryPrecompose (H : Presentation C D) {X Y : CategoryOverBase S}
+    (a : FunctorOverBase X H.product) (b : FunctorOverBase Y X) :
+    IdentificationOver (A := One) (uncurry C D H (comp_over a b))
+      (comp_over_map C.map (uncurry C D H a)
+        (Over.BaseChange.map (Over.BaseChange.canonical C.map Y) (Over.BaseChange.canonical C.map X) b)) := by
+  let pulled := Over.BaseChange.map (Over.BaseChange.canonical C.map Y)
+    (Over.BaseChange.canonical C.map X) b
+  let substituted : FunctorOverBase (source C Y) D :=
+    comp_over_map C.map (Over.BaseChange.canonical C.map D).projection
+      (comp_over (DependentProduct.uncurry H.toEvaluation a) pulled)
+  let reassociated : FunctorOverBase (source C Y) D :=
+    comp_over_map C.map (uncurry C D H a) pulled
+  change IdentificationOver (A := One) _ reassociated
+  calc
+    IdentificationOver (A := One) _ substituted := by
+      exact ChangeOfBase.postAlong C.map _ (DependentProduct.uncurryPrecompose H.toEvaluation a b)
+    IdentificationOver (A := One) _ _ := by
+      exact (ChangeOfBase.associatorAlong C.map _ _ _).symm
+
+/-- Postcomposition has the expected effect on each evaluated relative map. -/
+def postUncurry (H : Presentation C D) (K : Presentation C E) (a : FunctorOverBase D E)
+    {X : CategoryOverBase S} (h : FunctorOverBase X H.product) :
+    IdentificationOver (A := One) (uncurry C E K (comp_over (post H K a) h))
+      (comp_over a (uncurry C D H h)) := by
+  let pulled := Over.BaseChange.map (Over.BaseChange.canonical C.map X)
+    (Over.BaseChange.canonical C.map H.product) h
+  let substituted : FunctorOverBase (source C X) E :=
+    comp_over_map C.map (uncurry C E K (post H K a)) pulled
+  let evaluated : FunctorOverBase (source C X) E :=
+    comp_over_map C.map (comp_over a (evaluation C D H)) pulled
+  let reassociated : FunctorOverBase (source C X) E :=
+    comp_over a (comp_over_map C.map (evaluation C D H) pulled)
+  calc
+    IdentificationOver (A := One) _ substituted := by exact uncurryPrecompose K _ h
+    IdentificationOver (A := One) _ evaluated := by
+      exact ChangeOfBase.preAlong C.map (postEvaluation H K a) pulled
+    IdentificationOver (A := One) _ reassociated := by
+      exact ChangeOfBase.associativity C.map a (evaluation C D H) pulled
+    IdentificationOver (A := One) _ _ := by exact (evaluationImage C D H h).symm.postcompose a
+
+def postComparison (H : Presentation C D) (K : Presentation C E)
+    {a b : FunctorOverBase D E} (given : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (post H K a) (post H K b) :=
+  DependentProduct.mapComparison H K (Over.BaseChange.mapComparison _ _ given)
+
+def postIdentity (H : Presentation C D) :
+    IdentificationOver (A := One) (post H H (id_over D)) (id_over H.product) := by
+  calc
+    IdentificationOver (A := One) _ (DependentProduct.map H H (id_over _)) := by
+      exact DependentProduct.mapComparison H H (Over.BaseChange.mapIdentity _)
+    IdentificationOver (A := One) _ _ := DependentProduct.mapIdentity H
+
+def postComposition (H : Presentation C D) (K : Presentation C E) (L : Presentation C F)
+    (a : FunctorOverBase D E) (b : FunctorOverBase E F) :
+    IdentificationOver (A := One) (comp_over (post K L b) (post H K a))
+      (post H L (comp_over b a)) := by
+  calc
+    IdentificationOver (A := One) _
+        (DependentProduct.map H L (comp_over
+          (Over.BaseChange.map (Over.BaseChange.canonical C.map E) (Over.BaseChange.canonical C.map F) b)
+          (Over.BaseChange.map (Over.BaseChange.canonical C.map D) (Over.BaseChange.canonical C.map E) a))) := by
+      exact DependentProduct.mapComposition H K L _ _
+    IdentificationOver (A := One) _ _ := by
+      exact DependentProduct.mapComparison H L (Over.BaseChange.mapComposition _ _ _ a b)
+
+def postEquivalence (H : Presentation C D) (K : Presentation C E) (a : EquivalenceOver D E) :
+    EquivalenceOver H.product K.product :=
+  DependentProduct.mapEquivalence H K
+    (Over.BaseChange.mapEquivalence (Over.BaseChange.canonical C.map D) (Over.BaseChange.canonical C.map E) a)
+
+/-- Two presentations give equivalent categories with the same relative evaluation. -/
+def presentationComparison (H K : Presentation C D) : FunctorOverBase H.product K.product :=
+  DependentProduct.comparison H K
+
+def presentationEvaluation (H K : Presentation C D) :
+    IdentificationOver (A := One) (uncurry C D K (presentationComparison H K)) (evaluation C D H) :=
+  ChangeOfBase.postAlong C.map (Over.BaseChange.canonical C.map D).projection
+    (DependentProduct.comparisonEvaluation H K)
+
+def presentationEquivalence (H K : Presentation C D) : EquivalenceOver H.product K.product :=
+  DependentProduct.comparisonEquivalence H K
+
+/-- Postcomposition is independent of both supplied presentations, with the
+specified presentation comparisons on the two sides. -/
+def postPresentation (H H' : Presentation C D) (K K' : Presentation C E)
+    (a : FunctorOverBase D E) :
+    IdentificationOver (A := One)
+      (comp_over (presentationComparison K K') (post H K a))
+      (comp_over (post H' K' a) (presentationComparison H H')) := by
+  let pulled := Over.BaseChange.map (Over.BaseChange.canonical C.map D)
+    (Over.BaseChange.canonical C.map E) a
+  calc
+    IdentificationOver (A := One) _ (DependentProduct.map H K' (comp_over (id_over _) pulled)) := by
+      exact DependentProduct.mapComposition H K K' pulled (id_over _)
+    IdentificationOver (A := One) _ (DependentProduct.map H K' pulled) := by
+      exact DependentProduct.mapComparison H K' (IdentificationOver.leftUnit pulled)
+    IdentificationOver (A := One) _ (DependentProduct.map H K' (comp_over pulled (id_over _))) := by
+      exact DependentProduct.mapComparison H K' (IdentificationOver.rightUnit pulled).symm
+    IdentificationOver (A := One) _ _ := by
+      exact (DependentProduct.mapComposition H H' K' (id_over _) pulled).symm
+
+end SCT.RelativeFunctor

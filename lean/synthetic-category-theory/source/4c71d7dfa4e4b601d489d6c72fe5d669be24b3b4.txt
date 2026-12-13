@@ -1,0 +1,131 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.ReindexingConeImage
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionLaws
+
+/-! Native precomposition commutes with the actual insertion-defined
+reindexing map. Entire cone images transport the chosen base frames, without
+identifying them with a separately named projection witness.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.ReindexingPrecomposition
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Triangle SCT.Triangle.Segal SCT.Ident.Coherence
+open SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P Q C T U : CAT Γ}
+
+section Action
+variable (x y : MAP P C) (r : MAP Q P)
+
+/-- Parameter restriction keeps the geometric reindexing cone's full frame. -/
+def onRestriction (s : Cone (endpointMap C) (pair (x ◦ r) (y ◦ r)) T) (k : MAP U T) :
+    cone_restrict k (ReindexingConeImage.onCone x y r s) ≅ᶜ
+      ReindexingConeImage.onCone x y r (cone_restrict k s) := by
+  let frame := (pair_pre x y r) ⁻¹
+  let rectangle := cone_change_left frame (cone_swap s)
+  calc
+    _ ≅ᶜ cone_swap (cone_restrict k (Composite.cone r (pair x y) rectangle)) := by
+      exact cone_swap_restrict _ _
+    _ ≅ᶜ cone_swap (Composite.cone r (pair x y) (cone_restrict k rectangle)) := by
+      exact cone_swap_identification (Composite.restrict _ _ _ _)
+    _ ≅ᶜ cone_swap (Composite.cone r (pair x y)
+        (cone_change_left frame (cone_restrict k (cone_swap s)))) := by
+      exact cone_swap_identification (Composite.compare _ _ (cone_change_left_restrict _ _ _))
+    _ ≅ᶜ _ := by
+      exact cone_swap_identification (Composite.compare _ _
+        (cone_change_left_identification _ (cone_swap_restrict _ _)))
+
+private def encodedImage (s : Cone (endpointMap C) (pair (x ◦ r) (y ◦ r)) T) :
+    ReindexingConeImage.onCone x y r s ≅ᶜ
+    boundary_cone (r ◦ s.right) (retarget_family (familyOfCone s)
+      (comp_assoc s.right r x) (comp_assoc s.right r y)) := by
+  calc
+    _ ≅ᶜ ReindexingConeImage.onCone x y r (boundary_cone s.right (familyOfCone s)) := by
+      exact ReindexingConeImage.compare x y r (cone_inverse (reencode s))
+    _ ≅ᶜ _ := by exact ReindexingConeImage.boundaryImage x y r _ _
+
+/-- The actual reindexing map acts on every represented family by this cone
+operation, with its chosen right cell and matching transported together. -/
+def imageAt (k : MAP T (category (f := x ◦ r) (g := y ◦ r))) :
+    cone_restrict (EndpointReindexing.map x y r ◦ k) (universal (f := x) (g := y)) ≅ᶜ
+    ReindexingConeImage.onCone x y r (cone_restrict k (universal (f := x ◦ r) (g := y ◦ r))) := by
+  calc
+    _ ≅ᶜ cone_restrict k (cone_restrict (EndpointReindexing.map x y r)
+        (universal (f := x) (g := y))) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict k (ReindexingConeImage.onCone x y r
+        (universal (f := x ◦ r) (g := y ◦ r))) := by
+      exact cone_identification_restrict_One _ (ReindexingConeImage.ambientImage x y r)
+    _ ≅ᶜ _ := by exact onRestriction x y r _ _
+end Action
+
+variable (segal : IsEquiv (short_edges C)) (x y z : MAP P C) (r : MAP Q P)
+  (alpha : MorphismFamily x y)
+
+/-- Re-encoding is transported by the whole precomposition operation. Its
+right cell is used explicitly, rather than replaced by another base image. -/
+def coneComparison (s : Cone (endpointMap C) (pair (y ◦ r) (z ◦ r)) T) :
+    ReindexingConeImage.onCone x z r
+      (Composition.Precompose.onCone segal (x ◦ r) (y ◦ r) (z ◦ r) (restrict_family alpha r) s) ≅ᶜ
+    Composition.Precompose.onCone segal x y z alpha (ReindexingConeImage.onCone y z r s) := by
+  let targetFamily := retarget_family (familyOfCone s)
+    (comp_assoc s.right r y) (comp_assoc s.right r z)
+  calc
+    _ ≅ᶜ boundary_cone (r ◦ s.right)
+        (retarget_family (compose segal
+          (restrict_family (restrict_family alpha r) s.right) (familyOfCone s))
+          (comp_assoc s.right r x) (comp_assoc s.right r z)) := by
+      exact ReindexingConeImage.boundaryImage x z r _ _
+    _ ≅ᶜ boundary_cone (r ◦ s.right)
+        (compose segal (restrict_family alpha (r ◦ s.right)) targetFamily) := by
+      apply boundaryComparison
+      exact (compositionSquare segal (FamilySquare.restrictTwice alpha r s.right)
+        (FamilySquare.retarget (familyOfCone s) (comp_assoc s.right r y)
+          (comp_assoc s.right r z))).comparison
+    _ ≅ᶜ Composition.Precompose.onCone segal x y z alpha
+        (boundary_cone (r ◦ s.right) targetFamily) := by
+      apply boundaryComparison
+      exact composeComparison segal (Family.Calculation.refl _)
+        (familyInverse (EndpointFiber.boundaryImage _ _))
+    _ ≅ᶜ _ := by
+      exact cone_inverse (Composition.Precompose.onComparison segal x y z alpha
+        (encodedImage y z r s))
+
+local notation "before" => Composition.Precompose.map segal
+  (x ◦ r) (y ◦ r) (z ◦ r) (restrict_family alpha r)
+local notation "after" => Composition.Precompose.map segal x y z alpha
+local notation "targetCone" => universal (f := x) (g := z)
+
+def matchingConeImage :
+    cone_restrict (EndpointReindexing.map x z r ◦ before) targetCone ≅ᶜ
+      cone_restrict (after ◦ EndpointReindexing.map y z r) targetCone := by
+  calc
+    _ ≅ᶜ ReindexingConeImage.onCone x z r
+        (cone_restrict before (universal (f := x ◦ r) (g := z ◦ r))) := by
+      exact imageAt x z r before
+    _ ≅ᶜ ReindexingConeImage.onCone x z r
+        (Composition.Precompose.onCone segal (x ◦ r) (y ◦ r) (z ◦ r)
+          (restrict_family alpha r) (universal (f := y ◦ r) (g := z ◦ r))) := by
+      exact ReindexingConeImage.compare x z r
+        (Composition.Precompose.image segal (x ◦ r) (y ◦ r) (z ◦ r) (restrict_family alpha r))
+    _ ≅ᶜ Composition.Precompose.onCone segal x y z alpha
+        (ReindexingConeImage.onCone y z r (universal (f := y ◦ r) (g := z ◦ r))) := by
+      exact coneComparison segal x y z r alpha _
+    _ ≅ᶜ _ := by
+      exact cone_inverse (cone_compose
+        (Composition.Precompose.onComparison segal x y z alpha (ReindexingConeImage.ambientImage y z r))
+        ((Composition.Precompose.operation segal x y z alpha).imageAt (EndpointReindexing.map y z r)))
+
+def matching : (EndpointReindexing.map x z r ◦ before) =₁
+    (after ◦ EndpointReindexing.map y z r) :=
+  pullback_reflect _ _ (matchingConeImage segal x y z r alpha)
+
+def matchingImage : ConeIdentificationEquality
+    (cone_action targetCone (matching segal x y z r alpha))
+    (cone_identification (matchingConeImage segal x y z r alpha)) :=
+  PullbackRecovery.recovery_law
+end SCT.Fibration.Pointwise.ReindexingPrecomposition

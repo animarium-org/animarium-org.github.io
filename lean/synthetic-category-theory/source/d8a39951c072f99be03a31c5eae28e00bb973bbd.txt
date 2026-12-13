@@ -1,0 +1,78 @@
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.PresentedSubcategories
+
+/-! Stability under precomposition supplies the missing inverse to the arrow
+map of a universal presentation. The construction retains the entire cone image
+and both inverse triangles over the ambient mapping anima.
+
+Manuscript: Section 3.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Subcategory
+open SCT SCT.Operations SCT.Terminal SCT.Cone SCT.Cone.Identifications SCT.Pullback.Squares
+open SCT.Over SCT.Over.Factorization SCT.Over.Identifications.OverBase
+open SCT.MappingAnima SCT.MappingAnima.Functoriality SCT.MappingAnima.InternalPostcomposition
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I C : CAT Γ}
+
+/-- All endomorphisms of the test category act on the collection, with their
+actual postcomposition image. No action laws are assumed. -/
+abbrev ArrowCollection.EndomorphismStable (collection : ArrowCollection I C) :=
+  Factorization (mapPost (C := Map I I) collection.inclusion) (post I I C ◦ collection.inclusion)
+
+namespace ArrowCollection
+/-- Curry an evaluated action that lands in the collection. -/
+def stabilityFromEvaluation (collection : ArrowCollection I C)
+    (evaluated : Factorization collection.inclusion (uncurry (post I I C ◦ collection.inclusion))) :
+    collection.EndomorphismStable := by
+  let lifted := mapCurry collection.anima (factor evaluated)
+  refine FunctorOverBase.functor_over lifted ?_
+  apply SCT.MappingAnima.Currying.uncurry_reflect collection.anima
+  calc
+    _ =₁ collection.inclusion ◦ uncurry lifted := by exact mapPost_uncurry _ _
+    _ =₁ collection.inclusion ◦ factor evaluated := by
+      exact collection.inclusion ◁ mapCurry_β collection.anima _
+    _ =₁ _ := by exact triangle evaluated
+end ArrowCollection
+
+namespace ArrowPresentation.Endomorphisms
+variable {collection : ArrowCollection I C} (presentation : ArrowPresentation collection)
+variable (stability : collection.EndomorphismStable)
+
+def cone : Cone (post I I C) (mapPost (C := Map I I) collection.inclusion) collection.category where
+  left := collection.inclusion
+  right := factor stability
+  «match» := (triangle stability) ⁻¹
+
+def inverse : MAP collection.category (Map I presentation.category) :=
+  UniversalCone.factor (s := square presentation.inclusion collection.inclusion presentation.arrows I)
+    (e := presentation.universal I) (cone stability)
+
+def image : ConeIdentification₁
+    (cone_restrict (inverse presentation stability)
+      (square presentation.inclusion collection.inclusion presentation.arrows I)) (cone stability) :=
+  UniversalCone.β (s := square presentation.inclusion collection.inclusion presentation.arrows I)
+    (e := presentation.universal I) (cone stability)
+
+def backward : Factorization (mapPost (C := I) presentation.inclusion) collection.inclusion :=
+  FunctorOverBase.functor_over (inverse presentation stability) (image presentation stability).left
+
+def leftTriangle : IdentificationOver (A := One)
+    (comp_over (backward presentation stability) presentation.arrows)
+    (id_over (CategoryOverBase.category_over (Map I presentation.category) (mapPost presentation.inclusion))) :=
+  Embedding.Comparisons.leftTriangle (Embedding.mapPreserves I _ presentation.isEmbedding)
+    presentation.arrows (backward presentation stability)
+
+def rightTriangle : IdentificationOver (A := One)
+    (comp_over presentation.arrows (backward presentation stability))
+    (id_over (CategoryOverBase.category_over collection.category collection.inclusion)) :=
+  Embedding.Comparisons.rightTriangle collection.embedding presentation.arrows (backward presentation stability)
+
+def arrowEquivalence : IsEquiv (factor presentation.arrows) :=
+  Embedding.Comparisons.equivalence (Embedding.mapPreserves I _ presentation.isEmbedding)
+    collection.embedding presentation.arrows (backward presentation stability)
+
+def subcategory : Condition I presentation.inclusion :=
+  presentation.asSubcategory (arrowEquivalence presentation stability)
+end ArrowPresentation.Endomorphisms
+end SCT.Subcategory

@@ -1,0 +1,121 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS03_HomOfPullbacks.EndpointPullbackRightMap
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointConeFraming.EndpointConeFraming
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS05_ProductsOfSquares.ProductSquares.ProductConePointMatching
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS09_PullbackCubes.PullbackCubeLeftImages
+
+/-! The derived left cospan map is the native functor-induced endpoint map,
+framed by the original cone matching at both endpoints. The supplied base-point
+paste and both coordinate matching laws are retained before map recovery.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomAndSlices.EndpointFiber.Pullbacks
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Product.Constructions SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B C K P : CAT Γ} {f : MAP A C} {g : MAP B C}
+  (s : Cone f g K) (given : IsPullback s) (x y : MAP P K)
+local notation "bottom" => SCT.Pullback.Product.cone s s
+local notation "v" => pair x y
+local notation "x₀" => s.left ◦ x
+local notation "x₁" => s.left ◦ y
+local notation "y₀" => g ◦ (s.right ◦ x)
+local notation "y₁" => g ◦ (s.right ◦ y)
+local notation "d₀" => Cone.match (cone_restrict x s)
+local notation "d₁" => Cone.match (cone_restrict y s)
+local notation "d" => pair_eq d₀ d₁
+local notation "m" => Cone.match (cone_restrict v bottom)
+local notation "change" => PullbackInputs.Left.frame s x y
+local notation "H" => productMap f f
+local notation "paired" => productMap_pair f f x₀ x₁
+local notation "betaFrame" => SCT.PointEvaluation.PairedCones.frame zero one f
+local notation "nativeSource" => EndpointFiber.universal (f := x₀) (g := x₁)
+local notation "nativeTarget" => Projected.RightFibers.rightTarget (funPost f) H (endpointMap A)
+  (endpointMap C) betaFrame (pair x₀ x₁) nativeSource
+local notation "nativeMap" => Functoriality.map f x₀ x₁ y₀ y₁ d₀ d₁
+local notation "universalTarget" => EndpointFiber.universal (f := y₀) (g := y₁)
+
+def leftFrameNormalization : ((targetFrame s x y ∙ m) ∙ (H ◁ change ⁻¹)) =₂ (d ∙ paired) := by
+  calc
+    _ =₂ ((SCT.Pullback.Product.PointMatching.frame g s.right x y ∙ m) ∙ (H ◁ change ⁻¹)) :=
+      comp₂_cong (comp₂_cong (targetFrameNormalization s x y) (id₂ _)) (id₂ _)
+    _ =₂ ((d ∙ SCT.Pullback.Product.PointMatching.frame f s.left x y) ∙ (H ◁ change ⁻¹)) :=
+      comp₂_cong (SCT.Pullback.Product.PointMatching.matching s x y) (id₂ _)
+    _ =₂ (d ∙ (paired ∙ (H ◁ change))) ∙ (H ◁ change) ⁻¹ :=
+      comp₂_cong (id₂ _) (postWhisker_inverse H change)
+    _ =₂ d ∙ ((paired ∙ (H ◁ change)) ∙ (H ◁ change) ⁻¹) := comp₂_assoc _ _ _
+    _ =₂ _ := comp₂_cong (id₂ _) (comp_inv_right _ _)
+
+private def leftSourceNormalization :
+    cone_change_right (targetFrame s x y)
+      (cone_change_right m (Projected.RightFibers.rightTarget (funPost f) H (endpointMap A)
+        (endpointMap C) betaFrame ((bottom).left ◦ v) (PullbackInputs.Left.cone s x y))) ≅ᶜ
+    cone_change_right d (PostCone.cone f x₀ x₁ nativeSource) := by
+  calc
+    _ ≅ᶜ cone_change_right (targetFrame s x y)
+        (cone_change_right m (cone_change_right (H ◁ change ⁻¹) nativeTarget)) :=
+      cone_change_right_identification _ (cone_change_right_identification _ (cone_inverse
+        (Projected.RightFibers.changeRight (funPost f) H (endpointMap A) (endpointMap C)
+          betaFrame (change ⁻¹) nativeSource)))
+    _ ≅ᶜ _ := by
+      apply cone_retarget_match_identification
+      let r := Cone.right nativeTarget
+      calc
+        _ =₂ (targetFrame s x y ▷ r) ∙
+            (((m ▷ r) ∙ ((H ◁ change ⁻¹) ▷ r)) ∙ Cone.match nativeTarget) :=
+          comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+        _ =₂ ((targetFrame s x y ▷ r) ∙ ((m ▷ r) ∙ ((H ◁ change ⁻¹) ▷ r))) ∙ Cone.match nativeTarget :=
+          (comp₂_assoc _ _ _) ⁻¹
+        _ =₂ (((targetFrame s x y ▷ r) ∙ (m ▷ r)) ∙ ((H ◁ change ⁻¹) ▷ r)) ∙ Cone.match nativeTarget :=
+          comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+        _ =₂ (((targetFrame s x y ∙ m) ▷ r) ∙ ((H ◁ change ⁻¹) ▷ r)) ∙ Cone.match nativeTarget :=
+          comp₂_cong (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)) (id₂ _)
+        _ =₂ (((targetFrame s x y ∙ m) ∙ (H ◁ change ⁻¹)) ▷ r) ∙ Cone.match nativeTarget :=
+          comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+        _ =₂ ((d ∙ paired) ▷ r) ∙ Cone.match nativeTarget :=
+          comp₂_cong (preWhisker r ◁ leftFrameNormalization s x y) (id₂ _)
+        _ =₂ ((d ▷ r) ∙ (paired ▷ r)) ∙ Cone.match nativeTarget :=
+          comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _)
+        _ =₂ _ := comp₂_assoc _ _ _
+
+def normalizedLeftImage : cone_restrict (leftMap s given x y) universalTarget ≅ᶜ
+    cone_change_right d (PostCone.cone f x₀ x₁ nativeSource) := by
+  calc
+    _ ≅ᶜ cone_restrict (leftMap s given x y) (cone_change_right (targetFrame s x y) (targetCone s x y)) :=
+      cone_identification_restrict_One _ (cone_inverse (targetImage s x y))
+    _ ≅ᶜ cone_change_right (targetFrame s x y) (cone_restrict (leftMap s given x y) (targetCone s x y)) :=
+      cone_change_right_restrict _ _ _
+    _ ≅ᶜ cone_change_right (targetFrame s x y)
+        (CubeFibers.leftTarget (F := funPost f) (beta := betaFrame) bottom v (PullbackInputs.Left.cone s x y)) :=
+      cone_change_right_identification _ (CubeFibers.leftTargetImage (F := funPost f) (beta := betaFrame)
+        bottom v (SCT.Pullback.Product.isPullback s s given given) (targetCone s x y)
+        (targetUniversal s x y) (PullbackInputs.Left.cone s x y))
+    _ ≅ᶜ cone_change_right (targetFrame s x y)
+        (cone_change_right m (Projected.RightFibers.rightTarget (funPost f) H (endpointMap A)
+          (endpointMap C) betaFrame ((bottom).left ◦ v) (PullbackInputs.Left.cone s x y))) :=
+      cone_change_right_identification _ (CubeFibers.leftTargetComparison (F := funPost f) (beta := betaFrame)
+        bottom v (PullbackInputs.Left.cone s x y))
+    _ ≅ᶜ _ := leftSourceNormalization s x y
+
+def leftNativeConeComparison : cone_restrict (leftMap s given x y) universalTarget ≅ᶜ
+    cone_restrict nativeMap universalTarget := by
+  calc
+    _ ≅ᶜ cone_change_right d (PostCone.cone f x₀ x₁ nativeSource) := normalizedLeftImage s given x y
+    _ ≅ᶜ Functoriality.onCone f x₀ x₁ y₀ y₁ d₀ d₁ nativeSource :=
+      PostCone.framedComparison f x₀ x₁ y₀ y₁ d₀ d₁ nativeSource
+    _ ≅ᶜ _ := cone_inverse (Functoriality.image f x₀ x₁ y₀ y₁ d₀ d₁)
+
+def leftMapComparison : leftMap s given x y =₁ nativeMap :=
+  pullback_reflect _ _ (leftNativeConeComparison s given x y)
+
+def leftMapRecovery : ConeIdentificationEquality
+    (cone_action universalTarget (leftMapComparison s given x y))
+    (cone_identification (leftNativeConeComparison s given x y)) :=
+  PullbackRecovery.recovery_law
+
+end SCT.Morphism.HomAndSlices.EndpointFiber.Pullbacks

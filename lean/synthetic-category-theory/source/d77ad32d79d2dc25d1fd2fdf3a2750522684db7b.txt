@@ -1,0 +1,190 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.BaseChangeEquivalences
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS02_RelativeCurrying.RelativeFamilyBaseChange
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.OverBaseChangeOfBase.ChangeOfBaseCalculus
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeSourceTransport
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFunctoriality.BaseChangeCalculus
+
+/-! # Base change of a postcomposed category
+
+Given a pullback square of bases, pulling a category over `T'` back and then
+postcomposing gives the base change of its postcomposition. The identification
+is natural in functors over `T'`.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.BaseChange.SourcePasting
+open SCT SCT.Operations SCT.Cone SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T T' : CAT Γ} {f : MAP S T} {g : MAP T' T}
+  (square : Presentation g (⟨S, f⟩ : CategoryOverBase T))
+
+/-- Pasting the pullback square of bases with the base change of `X` along `k`. -/
+def sourceCone (X : CategoryOverBase T') :
+    Cone (g ◦ X.map) f (object square.over.map X).category :=
+  Cone.Pasting.flatten X.map g (cone_swap square.cone) (canonical square.over.map X).cone
+
+/-- The pasted rectangle presents the base change of `X`, postcomposed with `g`, along `f`. -/
+def sourcePresentation (X : CategoryOverBase T') : Presentation f (postcompose_base g X) :=
+  ⟨(object square.over.map X).category, sourceCone square X,
+    SCT.Pullback.Pasting.pasteIsPullback X.map g (cone_swap square.cone)
+      (SwappedCone.isPullback (e := square.universal)) _ (canonical square.over.map X).universal⟩
+
+/-- Hence the two are equivalent over `S`. -/
+def sourceEquivalence (X : CategoryOverBase T') :
+    EquivalenceOver (postcompose_base square.cone.left (object square.over.map X))
+      (object f (postcompose_base g X)) :=
+  comparisonEquivalence (sourcePresentation square X) (canonical f (postcompose_base g X))
+
+/-- The square of bases, restricted along the structural functor of `Y`. -/
+def domainFrame (Y : CategoryOverBase square.category) :
+    (g ◦ (square.over.map ◦ Y.map)) =₁ (f ◦ (square.cone.left ◦ Y.map)) :=
+  (comp_assoc Y.map square.cone.left f) ∙
+    ((square.cone.match ⁻¹ ▷ Y.map) ∙ (comp_assoc Y.map square.over.map g) ⁻¹)
+
+/-- A functor over `k` gives a functor over `f` after postcomposing with `g` and `v`. -/
+def rebase {Y : CategoryOverBase square.category} {X : CategoryOverBase T'}
+    (a : FunctorOverMap square.over.map Y X) :
+    FunctorOverMap f (postcompose_base square.cone.left Y) (postcompose_base g X) :=
+  SourceTransport.transport (domainFrame square Y) (postcompose_over g a)
+
+/-- The filling of the pasted rectangle is the triangle of the rebased projection. -/
+def sourceMatching (X : CategoryOverBase T') : (sourceCone square X).match =₂
+    (rebase square (canonical square.over.map X).projection).cell := id₂ _
+
+/-- The projection of the pasted rectangle is the rebased projection. -/
+def sourceProjection (X : CategoryOverBase T') : IdentificationOver (A := One)
+    (sourcePresentation square X).projection (rebase square (canonical square.over.map X).projection) :=
+  ⟨id₂ _, compatible_to_over ((sourceMatching square X) ⁻¹ ∙
+    (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))⟩
+end SCT.Over.BaseChange.SourcePasting
+
+/-! ## Naturality in functors over the base -/
+
+namespace SCT.Over
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.Ident.Square SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+
+
+namespace BaseChange.SourcePasting
+variable {S T T' : CAT Γ} {f : MAP S T} {g : MAP T' T}
+  (square : Presentation g (⟨S, f⟩ : CategoryOverBase T))
+
+/-- The square of bases is natural in functors over the base. -/
+def frameNaturality {Y Z : CategoryOverBase square.category} (a : FunctorOverBase Y Z) :
+    (domainFrame square Y ∙ (postcompose_over g (postcompose_over square.over.map a)).cell) =₂
+      ((postcompose_over f (postcompose_over square.cone.left a)).cell ∙
+        (domainFrame square Z ▷ a.functor)) := by
+  let k := square.over.map
+  let v := square.cone.left
+  let change := square.cone.match ⁻¹
+  have sourceAssociativity : SCT.Ident.Coherence.Boundaries.SquareCell₂
+      (comp_assoc Z.map k g ▷ a.functor) (comp_assoc Y.map k g)
+      (postcompose_over (g ◦ k) a).cell (postcompose_over g (postcompose_over k a)).cell :=
+    transpose_square₂ (ChangeOfBase.associativityFrame g k a)
+  have targetAssociativity : SCT.Ident.Coherence.Boundaries.SquareCell₂
+      (comp_assoc Z.map v f ▷ a.functor) (comp_assoc Y.map v f)
+      (postcompose_over (f ◦ v) a).cell (postcompose_over f (postcompose_over v a)).cell :=
+    transpose_square₂ (ChangeOfBase.associativityFrame f v a)
+  have associateSource := transpose_square₂ (inverse_square₂ (transpose_square₂ sourceAssociativity))
+  have changeSquare : SCT.Ident.Coherence.Boundaries.SquareCell₂
+      ((change ▷ Z.map) ▷ a.functor) (change ▷ Y.map)
+      (postcompose_over (g ◦ k) a).cell (postcompose_over (f ◦ v) a).cell :=
+    unconst_sides₂ (post_triangle_outer change Z.map a.functor a.cell)
+  have assemble := adjoin_square₂ (adjoin_square₂ associateSource changeSquare) targetAssociativity
+  have top : ((comp_assoc Z.map v f ▷ a.functor) ∙
+      (((change ▷ Z.map) ▷ a.functor) ∙ (comp_assoc Z.map k g ▷ a.functor) ⁻¹)) =₂
+      (domainFrame square Z ▷ a.functor) := by
+    calc
+      _ =₂ (comp_assoc Z.map v f ▷ a.functor) ∙
+          (((change ▷ Z.map) ▷ a.functor) ∙ ((comp_assoc Z.map k g) ⁻¹ ▷ a.functor)) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((preWhisker_inverse _ _) ⁻¹))
+      _ =₂ _ := by
+        exact (preWhisker_comp₂ (comp_assoc Z.map v f) ((change ▷ Z.map) ∙ (comp_assoc Z.map k g) ⁻¹) a.functor) ⁻¹ ∙
+          comp₂_cong (id₂ _) ((preWhisker_comp₂ (change ▷ Z.map) ((comp_assoc Z.map k g) ⁻¹) a.functor) ⁻¹)
+  have result : SCT.Ident.Coherence.Boundaries.SquareCell₂
+      (domainFrame square Z ▷ a.functor) (domainFrame square Y)
+      (postcompose_over g (postcompose_over k a)).cell
+      (postcompose_over f (postcompose_over v a)).cell :=
+    replace_edges₂ top (id₂ _) assemble
+  exact result ⁻¹
+
+/-- Rebasing preserves identifications over the base. -/
+def rebaseComparison {Y : CategoryOverBase square.category} {X : CategoryOverBase T'}
+    {a b : FunctorOverMap square.over.map Y X} (given : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (rebase square a) (rebase square b) :=
+  SourceTransport.compare _ (ChangeOfBase.compare g given)
+
+/-- Rebasing commutes with postcomposition. -/
+def rebasePost {Y : CategoryOverBase square.category} {X Z : CategoryOverBase T'}
+    (b : FunctorOverBase X Z) (a : FunctorOverMap square.over.map Y X) :
+    IdentificationOver (A := One) (rebase square (comp_over b a))
+      (comp_over (postcompose_over g b) (rebase square a)) := by
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (domainFrame square Y)
+          (comp_over (postcompose_over g b) (postcompose_over g a))) := by
+      exact SourceTransport.compare _ (ChangeOfBase.composition g b a)
+    IdentificationOver (A := One) _ _ := by exact SourceTransport.postcompose _ _ _
+
+/-- Rebasing commutes with precomposition. -/
+def rebaseSubstitution {Y Z : CategoryOverBase square.category} {X : CategoryOverBase T'}
+    (b : FunctorOverMap square.over.map Z X) (a : FunctorOverBase Y Z) :
+    IdentificationOver (A := One) (rebase square (comp_over_map square.over.map b a))
+      (comp_over_map f (rebase square b) (postcompose_over square.cone.left a)) := by
+  apply comp_identification_over ?_
+    (rebaseComparison square (ChangeOfBase.compositionComparison square.over.map b a))
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (domainFrame square Y)
+          (comp_over (postcompose_over g b) (postcompose_over g (postcompose_over square.over.map a)))) := by
+      exact SourceTransport.compare _ (ChangeOfBase.composition g b _)
+    IdentificationOver (A := One) _
+        (comp_over (rebase square b) (postcompose_over f (postcompose_over square.cone.left a))) := by
+      exact SourceTransport.substitution (domainFrame square Y) (domainFrame square Z)
+        (postcompose_over g (postcompose_over square.over.map a)) _ (frameNaturality square a) _
+    IdentificationOver (A := One) _ _ := by
+      exact (ChangeOfBase.compositionComparison f (rebase square b) _).symm
+end BaseChange.SourcePasting
+end SCT.Over
+
+/-! ## Base change of functors commutes with source pasting -/
+
+namespace SCT.Over.BaseChange.SourcePasting
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T T' : CAT Γ} {f : MAP S T} {g : MAP T' T}
+  (square : Presentation g (⟨S, f⟩ : CategoryOverBase T))
+  {X Y : CategoryOverBase T'} (a : FunctorOverBase X Y)
+
+/-- Projecting the rebased base change of `a` agrees with `a` after the projection. -/
+def mapProjection : IdentificationOver (A := One)
+    (comp_over_map f (sourcePresentation square Y).projection
+      (postcompose_over square.cone.left (map (canonical square.over.map X) (canonical square.over.map Y) a)))
+    (comp_over (postcompose_over g a) (sourcePresentation square X).projection) := by
+  let lifted := map (canonical square.over.map X) (canonical square.over.map Y) a
+  apply comp_identification_over ?_
+    (ChangeOfBase.preAlong f (sourceProjection square Y) (postcompose_over square.cone.left lifted))
+  apply comp_identification_over ?_ (rebaseSubstitution square _ lifted).symm
+  apply comp_identification_over ?_
+    (rebaseComparison square (projectionLift (canonical square.over.map Y) _))
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (postcompose_over g a) (rebase square (canonical square.over.map X).projection)) := by
+      exact rebasePost square a _
+    IdentificationOver (A := One) _ _ := by
+      exact (sourceProjection square X).symm.postcompose (postcompose_over g a)
+
+/-- Rebasing the base change of `a` is the base change of the postcomposed `a`. -/
+def mapComparison : IdentificationOver (A := One)
+    (postcompose_over square.cone.left (map (canonical square.over.map X) (canonical square.over.map Y) a))
+    (map (sourcePresentation square X) (sourcePresentation square Y) (postcompose_over g a)) :=
+  liftFromProjection (sourcePresentation square Y) _ _ (mapProjection square a)
+
+end SCT.Over.BaseChange.SourcePasting

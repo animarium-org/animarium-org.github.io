@@ -1,0 +1,181 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS04_CompositionLaws.RelativeEvaluation
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS03_FunctorsOfTwoVariables.ConstructionRecipes.ConstructionNaturality
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.FixedSideSquares
+
+/-! # Naturality of evaluation
+
+The identifications relating application, uncurrying and internal composition are natural
+in all their arguments. The main result, `compositionNatural`, says that evaluating a
+composite of two families is natural in both families, as an identification over the
+parameter.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.EvaluationNaturality
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Product.UniversalProperty
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Product.Pairing SCT.Product.ProductPairing SCT.Product.ProductFunctor
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Whiskering SCT.Ident.Square
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Composition
+open SCT.MappingAnima.RelativeEvaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q C D X : CAT Γ}
+local infix:10 " ＝ " => Equalities.EqA X
+
+/-- Whiskering the identity of `id_C` with `x` is the identity of `x`, up to unitors. -/
+def identityInput (x : MAP Q C) :
+    FixedSides.Square (const (P := X) (id₂ (id₁ C)) ▷ x) (const (id₂ x))
+      (comp_unitL x) (comp_unitL x) :=
+  replace_edges₂ ((pre_constant (id₂ (id₁ C)) x) ⁻¹) (id₂ _)
+    (constant_square₂ ((Single.comp₂_unitL (comp_unitL x)) ⁻¹ ∙
+      (Single.comp₂_unitR (comp_unitL x) ∙
+        comp₂_cong (id₂ (comp_unitL x)) (preWhisker_id₂ (id₁ C) x))))
+
+/-- Pair two naturality squares without changing their fixed frames. -/
+def pairSquares {A B R : CAT Γ} {a b a' b' : MAP R A} {c d c' d' : MAP R B}
+    {top₁ : a ＝ b} {bottom₁ : a' ＝ b'} {left₁ : a =₁ a'} {right₁ : b =₁ b'}
+    {top₂ : c ＝ d} {bottom₂ : c' ＝ d'} {left₂ : c =₁ c'} {right₂ : d =₁ d'}
+    (first : FixedSides.Square top₁ bottom₁ left₁ right₁)
+    (second : FixedSides.Square top₂ bottom₂ left₂ right₂) :
+    FixedSides.Square (pair_eq top₁ top₂) (pair_eq bottom₁ bottom₂)
+      (pair_eq left₁ left₂) (pair_eq right₁ right₂) :=
+  replace_sides₂ (pair_eq_constant left₁ left₂) (pair_eq_constant right₁ right₂)
+    (pair_eq_square first second)
+
+/-- The identification `uncurryApplication` is natural in the family. -/
+def uncurryApplicationNatural {f g : MAP P (Map C D)} (α : f ＝ g) :
+    FixedSides.Square (uncurry_eq α) (applyAction (α ▷ pr₁) (const (id₂ pr₂)))
+      (uncurryApplication f) (uncurryApplication g) :=
+  replace_edges₂ ((uncurry_eq_evaluate α) ⁻¹) (id₂ _)
+    (FixedSides.post mapEval (pairSquares (identity_square₂ (α ▷ pr₁)) (identityInput pr₂)))
+
+/-- Vary the curried family while fixing its parameter and argument. -/
+def uncurryAtOuter {f g : MAP P (Map C D)} (α : f ＝ g) (parameter : MAP Q P) (argument : MAP Q C) :
+    FixedSides.Square (uncurry_eq α ▷ pair parameter argument)
+      (applyAction (α ▷ parameter) (const (id₂ argument)))
+      (uncurryAt f parameter argument) (uncurryAt g parameter argument) := by
+  let associate := whisker_assoc (productMap_cong α (const (id₂ (id₁ C))))
+    (pair parameter argument) mapEval
+  let evaluatePair := FixedSides.post mapEval
+    (productMap_pair_outer α (const (id₂ (id₁ C))) parameter argument)
+  let normalizeUnit := FixedSides.post mapEval
+    (pairSquares (identity_square₂ (α ▷ parameter)) (identityInput argument))
+  exact replace_edges₂ ((preWhisker (pair parameter argument) ◁ uncurry_eq_evaluate α) ⁻¹) (id₂ _)
+    (FixedSides.followedBy (FixedSides.followedBy associate evaluatePair) normalizeUnit)
+/-- Vary the parameter and argument while keeping the curried family fixed. -/
+def uncurryAtInner (f : MAP P (Map C D)) {p p' : MAP Q P} {x x' : MAP Q C}
+    (σ : p ＝ p') (τ : x ＝ x') :
+    FixedSides.Square (uncurry f ◁ pair_eq σ τ) (applyAction (f ◁ σ) τ)
+      (uncurryAt f p x) (uncurryAt f p' x') := by
+  let associate := postWhisker_comp (pair_eq σ τ) (productMap f (id₁ C)) mapEval
+  let evaluatePair := FixedSides.post mapEval (productMap_pair_inner f (id₁ C) σ τ)
+  let normalizeUnit := FixedSides.post mapEval
+    (pairSquares (identity_square₂ (f ◁ σ)) (postWhisker_id τ))
+  exact FixedSides.followedBy (FixedSides.followedBy associate evaluatePair) normalizeUnit
+
+/-- Application of two naturality squares. -/
+def applySquares {R : CAT Γ} {f g f' g' : MAP R (Map C D)} {x y x' y' : MAP R C}
+    {top₁ : f ＝ g} {bottom₁ : f' ＝ g'} {left₁ : f =₁ f'} {right₁ : g =₁ g'}
+    {top₂ : x ＝ y} {bottom₂ : x' ＝ y'} {left₂ : x =₁ x'} {right₂ : y =₁ y'}
+    (first : FixedSides.Square top₁ bottom₁ left₁ right₁)
+    (second : FixedSides.Square top₂ bottom₂ left₂ right₂) :
+    FixedSides.Square (applyAction top₁ top₂) (applyAction bottom₁ bottom₂)
+      (applyAction left₁ left₂) (applyAction right₁ right₂) :=
+  FixedSides.post mapEval (pairSquares first second)
+
+/-- Projection of a changing triple, including the chosen associativity frame. -/
+def firstTriple {A B R : CAT Γ} {f f' : MAP R C} {g g' : MAP R B} {x x' : MAP R A}
+    (α : f ＝ f') (β : g ＝ g') (τ : x ＝ x') :
+    FixedSides.Square ((pr₁ ◦ pr₁) ◁ pair_eq (pair_eq α β) τ) α
+      (Triple.first f g x) (Triple.first f' g' x') :=
+  FixedSides.followedBy
+    (FixedSides.followedBy (postWhisker_comp (pair_eq (pair_eq α β) τ) pr₁ pr₁)
+      (FixedSides.post pr₁ (pair_eq_triangle₁ (pair_eq α β) τ)))
+    (pair_eq_triangle₁ α β)
+
+/-- Projection of a changing triple to its second entry. -/
+def secondTriple {A B R : CAT Γ} {f f' : MAP R C} {g g' : MAP R B} {x x' : MAP R A}
+    (α : f ＝ f') (β : g ＝ g') (τ : x ＝ x') :
+    FixedSides.Square ((pr₂ ◦ pr₁) ◁ pair_eq (pair_eq α β) τ) β
+      (Triple.second f g x) (Triple.second f' g' x') :=
+  FixedSides.followedBy
+    (FixedSides.followedBy (postWhisker_comp (pair_eq (pair_eq α β) τ) pr₁ pr₂)
+      (FixedSides.post pr₂ (pair_eq_triangle₁ (pair_eq α β) τ)))
+    (pair_eq_triangle₂ α β)
+
+/-- The evaluation of double application is natural in all three arguments. -/
+def doubleApplicationImageNatural {E : CAT Γ} {g g' : MAP P (Map D E)}
+    {f f' : MAP P (Map C D)} {x x' : MAP P C}
+    (α : g ＝ g') (β : f ＝ f') (τ : x ＝ x') :
+    FixedSides.Square (Composition.doubleEvaluation ◁ pair_eq (pair_eq α β) τ)
+      (applyAction α (applyAction β τ))
+      (Composition.doubleApplication.image g f x) (Composition.doubleApplication.image g' f' x') := by
+  exact SCT.Construction.Naturality.recipeImageNatural
+    (Composition.doubleApplication.values g f x) (Composition.doubleApplication.values g' f' x')
+    (fun v => match v with
+      | .prev (.prev .single) => α
+      | .prev .last => β
+      | .last => τ)
+    Composition.doubleApplication.recipe
+
+/-- The identification `(g ∘ f)(x) = g(f(x))` is natural in `g`, `f` and `x`. -/
+def applyCompositeNatural {E : CAT Γ} {g g' : MAP P (Map D E)}
+    {f f' : MAP P (Map C D)} {x x' : MAP P C}
+    (α : g ＝ g') (β : f ＝ f') (τ : x ＝ x') :
+    FixedSides.Square (applyAction (composeAction α β) τ) (applyAction α (applyAction β τ))
+      (applyComposite g f x) (applyComposite g' f' x') := by
+  let changed := pair_eq (pair_eq α β) τ
+  let expose := FixedSides.reverse (uncurryAtInner Composition.composition (pair_eq α β) τ)
+  let beta := interchange_fixedOuter Composition.compositionImage changed
+  exact FixedSides.followedBy (FixedSides.followedBy expose beta)
+    (doubleApplicationImageNatural α β τ)
+/-- Changing the argument and then the family is changing both at once. -/
+def applySeparately {R : CAT Γ} {f g : MAP R (Map C D)} {x y : MAP R C}
+    (α : f ＝ g) (β : x ＝ y) :
+    (applyAction α (const (id₂ y)) ∙ applyAction (const (id₂ f)) β) =₁ applyAction α β :=
+  SCT.Product.BinaryFunctors.binary_cong₂ mapEval (comp₂_unitR α) (comp₂_unitL β) ∙
+    (SCT.Product.BinaryFunctors.binary_cong_comp mapEval α (const (id₂ f)) (const (id₂ y)) β) ⁻¹
+
+/-- Naturality of `uncurryAt` in the family and the argument, for a fixed parameter. -/
+def uncurryAtMixed {f g : MAP P (Map C D)} (α : f ＝ g) (parameter : MAP Q P)
+    {x y : MAP Q C} (β : x ＝ y) :
+    FixedSides.Square (uncurry_eq α ⋆ pair_eq (const (id₂ parameter)) β)
+      (applyAction (α ▷ parameter) β) (uncurryAt f parameter x) (uncurryAt g parameter y) := by
+  have identityParameter : (f ◁ const (P := X) (id₂ parameter)) =₁ const (id₂ (f ◦ parameter)) :=
+    const_cong (postWhisker_id₂ f parameter) ∙ post_constant f (id₂ parameter)
+  let changeArgument := replace_edges₂ (id₂ _)
+    (SCT.Product.BinaryFunctors.binary_cong₂ mapEval identityParameter (id₂ β))
+    (uncurryAtInner f (const (id₂ parameter)) β)
+  exact replace_edges₂ (id₂ _) (applySeparately (α ▷ parameter) β)
+    (adjoin_square₂ changeArgument (uncurryAtOuter α parameter y))
+
+/-- The comparison with external composition is natural in both mapping families. -/
+def compositionImageNatural {E : CAT Γ} {g g' : MAP P (Map D E)} {f f' : MAP P (Map C D)}
+    (α : g ＝ g') (β : f ＝ f') :
+    FixedSides.Square (uncurry_eq (composeAction α β))
+      (uncurry_eq α ⋆ (RelativeEvaluation.action β).identification)
+      (RelativeEvaluation.compositionImage g f) (RelativeEvaluation.compositionImage g' f') := by
+  let expose := uncurryApplicationNatural (composeAction α β)
+  let restrict := applySquares
+    (SCT.Product.BinaryFunctors.binary_pre_inputs Composition.composition α β pr₁)
+    (identity_square₂ (const (id₂ pr₂)))
+  let double := applyCompositeNatural (α ▷ pr₁) (β ▷ pr₁) (const (id₂ pr₂))
+  let reassembleArgument := applySquares (identity_square₂ (α ▷ pr₁))
+    (FixedSides.reverse (uncurryApplicationNatural β))
+  let reassembleFamily := FixedSides.reverse (uncurryAtMixed α pr₁ (uncurry_eq β))
+  exact FixedSides.followedBy
+    (FixedSides.followedBy (FixedSides.followedBy (FixedSides.followedBy expose restrict) double)
+      reassembleArgument) reassembleFamily
+/-- Full naturality over the parameter, including the first projection. -/
+def compositionNatural {E : CAT Γ} {g g' : MAP P (Map D E)} {f f' : MAP P (Map C D)}
+    (α : g ＝ g') (β : f ＝ f') :
+    FixedSides.Square (RelativeEvaluation.action (composeAction α β)).identification
+      ((RelativeEvaluation.action α).identification ⋆ (RelativeEvaluation.action β).identification)
+      (RelativeEvaluation.composition g f).identification (RelativeEvaluation.composition g' f').identification :=
+  FixedSides.followedBy
+    (pairSquares (identity_square₂ (const (id₂ pr₁))) (compositionImageNatural α β))
+    (FixedSides.reverse (SCT.Over.ProductFamilies.compositionNatural (uncurry_eq α) (uncurry_eq β)))
+end SCT.MappingAnima.EvaluationNaturality

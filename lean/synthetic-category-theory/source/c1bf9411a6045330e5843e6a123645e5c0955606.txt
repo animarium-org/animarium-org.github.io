@@ -1,0 +1,261 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS02_DependentSums.RestrictionImages
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS01_DependentProducts.UniversalComparison
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+
+/-! Complete cones under contextual Π evaluation. The postcomposition frames
+and their naturality share the same curry beta.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Products.Cones
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.EndpointTransport
+open SCT.Ident.FunctorCoherence
+open SCT.Equivalence SCT.Equivalence.Whiskering SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Data W) (U : Universal W P) (K : FamilyOperations.Finite W)
+
+def action {R : CAT Γ} {C : CAT (extend Γ A)} {h k : MAP R (P.product C)}
+    (d : h =₁ k) : P.uncurry h =₁ P.uncurry k := P.evaluation C ◁ W.point d
+
+def actionImage {R : CAT Γ} {C : CAT (extend Γ A)} {h k : MAP R (P.product C)} (d : h =₁ k) :
+    Reflection.action P d =₂ action P d := Sums.Restriction.Along.productActionImage P d
+
+def recoveryImage {R : CAT Γ} {C : CAT (extend Γ A)} {h k : MAP R (P.product C)}
+    (d : P.uncurry h =₁ P.uncurry k) : action P (Reflection.point P U d) =₂ d :=
+  Reflection.pointImage P U d ∙ (actionImage P _) ⁻¹
+
+def actionReflect {R : CAT Γ} {C : CAT (extend Γ A)} {h k : MAP R (P.product C)}
+    {d e : h =₁ k} (v : action P d =₂ action P e) : d =₂ e := by
+  apply Sums.Restriction.Along.reflect P U (P.uncurryFamily h k) (U.identification h k)
+  exact (preWhisker_isEquiv W.back (equiv_inverse W.terminal.isEquiv) _ _).inverse ◦
+    ((actionImage P e) ⁻¹ ∙ (v ∙ actionImage P d))
+
+def vertical {R : CAT Γ} {C : CAT (extend Γ A)} {h k l : MAP R (P.product C)}
+    (e : k =₁ l) (d : h =₁ k) : action P (e ∙ d) =₂ action P e ∙ action P d := by
+  calc
+    _ =₂ P.evaluation C ◁ (W.point e ∙ W.point d) := by
+      exact postWhisker (P.evaluation C) ◁ K.scalarInstances.vertical e d
+    _ =₂ _ := by exact postWhisker_comp₂ _ _ _
+
+def square {R : CAT Γ} {C : CAT (extend Γ A)} {h k h' k' : MAP R (P.product C)}
+    {d : h =₁ k} {e : h' =₁ k'} {l : h =₁ h'} {r : k =₁ k'} (v : SquareCell₂ d e l r) :
+    SquareCell₂ (action P d) (action P e) (action P l) (action P r) :=
+  post_square₂ (P.evaluation C) (K.scalarInstances.square v)
+
+def postFrame {R : CAT Γ} {C D : CAT (extend Γ A)} (u : MAP C D) (h : MAP R (P.product C)) :
+    P.uncurry (Functoriality.map P u ◦ h) =₁ u ◦ P.uncurry h :=
+  comp_assoc (W.map h) (P.evaluation C) u ∙
+    Sums.Restriction.Along.image P (u ◦ P.evaluation C) h
+
+def postSquare {R : CAT Γ} {C D : CAT (extend Γ A)} (u : MAP C D)
+    {h k : MAP R (P.product C)} (d : h =₁ k) :
+    SquareCell₂ (action P (Functoriality.map P u ◁ d)) (u ◁ action P d)
+      (postFrame P u h) (postFrame P u k) :=
+  paste_square₂
+    (replace_edges₂ (actionImage P _) (id₂ _)
+      (Sums.Restriction.Along.imageNaturality P K (u ◦ P.evaluation C) d))
+    (Single.postWhisker_comp (W.point d) (P.evaluation C) u)
+
+
+def uncurryPreSquare {R T : CAT Γ} {D : CAT (extend Γ A)}
+    {h k : MAP R (P.product D)} (d : h =₁ k) (r : MAP T R) :
+    SquareCell₂ (action P (d ▷ r)) (action P d ▷ W.map r)
+      (Functoriality.uncurryComposite P h r) (Functoriality.uncurryComposite P k r) :=
+  paste_square₂ (post_square₂ (P.evaluation D) (K.scalarInstances.pre d r))
+    (inverse_square₂ (Single.whisker_assoc (W.point d) (W.map r) (P.evaluation D)))
+
+section UncurryAssociativity
+variable {X Y R : CAT Γ} {D : CAT (extend Γ A)}
+  (a : MAP X (P.product D)) (b : MAP Y X) (r : MAP R Y)
+
+def uncurryAssociator :
+    (P.uncurry a ◁ W.comp b r) ∙
+      (Functoriality.uncurryComposite P a (b ◦ r) ∙ action P (comp_assoc r b a)) =₂
+    comp_assoc (W.map r) (W.map b) (P.uncurry a) ∙
+      ((Functoriality.uncurryComposite P a b ▷ W.map r) ∙
+        Functoriality.uncurryComposite P (a ◦ b) r) := by
+  let ep := P.evaluation D
+  let ar := W.map a
+  let br := W.map b
+  let rr := W.map r
+  let ca := W.comp a b
+  let cb := W.comp (a ◦ b) r
+  let cc := W.comp a (b ◦ r)
+  let cd := W.comp b r
+  let x := W.point (comp_assoc r b a)
+  let ab := comp_assoc br ar ep
+  let ac := comp_assoc rr (W.map (a ◦ b)) ep
+  let mid := comp_assoc rr (ar ◦ br) ep
+  let outer := comp_assoc (br ◦ rr) ar ep
+  let src := comp_assoc (W.map (b ◦ r)) ar ep
+  let inner := comp_assoc rr br ar
+  let final := comp_assoc rr br (ep ◦ ar)
+  let ua := Functoriality.uncurryComposite P a b
+  let ub := Functoriality.uncurryComposite P (a ◦ b) r
+  have cancelAB : (ab ▷ rr) ∙ (ua ▷ rr) =₂ (ep ◁ ca) ▷ rr := by
+    calc
+      _ =₂ (ab ∙ ua) ▷ rr := by exact (preWhisker_comp₂ _ _ _) ⁻¹
+      _ =₂ _ := by exact preWhisker rr ◁ comp_inv_left ab (ep ◁ ca)
+  have tail : (mid ∙ (ab ▷ rr)) ∙ ((ua ▷ rr) ∙ ub) =₂
+      (ep ◁ (ca ▷ rr)) ∙ (ep ◁ cb) := by
+    calc
+      _ =₂ mid ∙ ((ab ▷ rr) ∙ ((ua ▷ rr) ∙ ub)) := by exact comp₂_assoc _ _ _
+      _ =₂ mid ∙ (((ab ▷ rr) ∙ (ua ▷ rr)) ∙ ub) := by
+        exact comp₂_cong (id₂ mid) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ mid ∙ (((ep ◁ ca) ▷ rr) ∙ ub) := by
+        exact comp₂_cong (id₂ mid) (comp₂_cong cancelAB (id₂ ub))
+      _ =₂ (mid ∙ ((ep ◁ ca) ▷ rr)) ∙ ub := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((ep ◁ (ca ▷ rr)) ∙ ac) ∙ ub := by
+        exact comp₂_cong (Single.whisker_assoc ca rr ep) (id₂ ub)
+      _ =₂ (ep ◁ (ca ▷ rr)) ∙ (ac ∙ ub) := by exact comp₂_assoc _ _ _
+      _ =₂ _ := by exact comp₂_cong (id₂ _) (comp_inv_left ac (ep ◁ cb))
+  apply cancel_left outer
+  have left : outer ∙ ((P.uncurry a ◁ cd) ∙
+      (Functoriality.uncurryComposite P a (b ◦ r) ∙ action P (comp_assoc r b a))) =₂
+      ep ◁ (((ar ◁ cd) ∙ cc) ∙ x) := by
+    calc
+      _ =₂ (outer ∙ ((ep ◦ ar) ◁ cd)) ∙ ((src ⁻¹ ∙ (ep ◁ cc)) ∙ (ep ◁ x)) := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((ep ◁ (ar ◁ cd)) ∙ src) ∙ ((src ⁻¹ ∙ (ep ◁ cc)) ∙ (ep ◁ x)) := by
+        exact comp₂_cong (Single.postWhisker_comp cd ar ep) (id₂ _)
+      _ =₂ (ep ◁ (ar ◁ cd)) ∙ (src ∙ ((src ⁻¹ ∙ (ep ◁ cc)) ∙ (ep ◁ x))) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ (ep ◁ (ar ◁ cd)) ∙ ((src ∙ (src ⁻¹ ∙ (ep ◁ cc))) ∙ (ep ◁ x)) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ (ep ◁ (ar ◁ cd)) ∙ ((ep ◁ cc) ∙ (ep ◁ x)) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (comp_inv_left _ _) (id₂ _))
+      _ =₂ ((ep ◁ (ar ◁ cd)) ∙ (ep ◁ cc)) ∙ (ep ◁ x) := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (ep ◁ ((ar ◁ cd) ∙ cc)) ∙ (ep ◁ x) := by
+        exact comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact (postWhisker_comp₂ _ _ _) ⁻¹
+  have right : outer ∙ (final ∙ ((ua ▷ rr) ∙ ub)) =₂
+      ep ◁ (inner ∙ ((ca ▷ rr) ∙ cb)) := by
+    calc
+      _ =₂ (outer ∙ final) ∙ ((ua ▷ rr) ∙ ub) := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((ep ◁ inner) ∙ (mid ∙ (ab ▷ rr))) ∙ ((ua ▷ rr) ∙ ub) := by
+        exact comp₂_cong (Whiskered.pentagon_regrouped rr br ar ep) (id₂ _)
+      _ =₂ (ep ◁ inner) ∙ ((mid ∙ (ab ▷ rr)) ∙ ((ua ▷ rr) ∙ ub)) := by exact comp₂_assoc _ _ _
+      _ =₂ (ep ◁ inner) ∙ ((ep ◁ (ca ▷ rr)) ∙ (ep ◁ cb)) := by exact comp₂_cong (id₂ _) tail
+      _ =₂ (ep ◁ inner) ∙ (ep ◁ ((ca ▷ rr) ∙ cb)) := by
+        exact comp₂_cong (id₂ _) ((postWhisker_comp₂ _ _ _) ⁻¹)
+      _ =₂ _ := by exact (postWhisker_comp₂ _ _ _) ⁻¹
+  calc
+    _ =₂ ep ◁ (((ar ◁ cd) ∙ cc) ∙ x) := by exact left
+    _ =₂ ep ◁ (inner ∙ ((ca ▷ rr) ∙ cb)) := by
+      exact postWhisker ep ◁ K.scalarInstances.associator r b a
+    _ =₂ _ := by exact right ⁻¹
+
+end UncurryAssociativity
+
+section RestrictedTriangles
+open SCT.Ident.Triangle
+variable {X Y R : CAT Γ} {D : CAT (extend Γ A)}
+  (a : MAP Y (P.product D)) (z : MAP X Y) (x : MAP X (P.product D))
+  (beta : (a ◦ z) =₁ x) (r : MAP R X)
+
+/-- Evaluate the original restricted triangle with its actual compositor.
+The proof cancels the source associator before using the evaluated square. -/
+def evaluateRestrictedTriangle :
+    Functoriality.uncurryComposite P x r ∙ action P (restrict_triangle a z beta r) =₂
+    restrict_triangle (P.uncurry a) (W.map z)
+      (action P beta ∙ (Functoriality.uncurryComposite P a z) ⁻¹) (W.map r) ∙
+      ((P.uncurry a ◁ W.comp z r) ∙ Functoriality.uncurryComposite P a (z ◦ r)) := by
+  let A := comp_assoc r z a
+  let L := comp_assoc (W.map r) (W.map z) (P.uncurry a)
+  let u := Functoriality.uncurryComposite P a z
+  let v := Functoriality.uncurryComposite P (a ◦ z) r
+  let c := (P.uncurry a ◁ W.comp z r) ∙ Functoriality.uncurryComposite P a (z ◦ r)
+  let h := action P beta ∙ u ⁻¹
+  have source : (Functoriality.uncurryComposite P x r ∙
+      action P (restrict_triangle a z beta r)) ∙ action P A =₂
+      (action P beta ▷ W.map r) ∙ v := by
+    calc
+      _ =₂ Functoriality.uncurryComposite P x r ∙
+          (action P (restrict_triangle a z beta r) ∙ action P A) := by exact comp₂_assoc _ _ _
+      _ =₂ Functoriality.uncurryComposite P x r ∙
+          action P (restrict_triangle a z beta r ∙ A) := by
+        exact comp₂_cong (id₂ _) ((vertical P K _ _) ⁻¹)
+      _ =₂ Functoriality.uncurryComposite P x r ∙ action P (beta ▷ r) := by
+        exact comp₂_cong (id₂ _) (postWhisker (P.evaluation D) ◁ W.cell (inv_comp_right (beta ▷ r) A))
+      _ =₂ _ := by exact uncurryPreSquare P K beta r
+  have target : (((h ▷ W.map r) ∙ L ⁻¹) ∙ c) ∙ action P A =₂
+      (action P beta ▷ W.map r) ∙ v := by
+    calc
+      _ =₂ ((h ▷ W.map r) ∙ L ⁻¹) ∙ (c ∙ action P A) := by exact comp₂_assoc _ _ _
+      _ =₂ ((h ▷ W.map r) ∙ L ⁻¹) ∙ (L ∙ ((u ▷ W.map r) ∙ v)) := by
+        exact comp₂_cong (id₂ _) (uncurryAssociator P K a z r ∙ comp₂_assoc _ _ _)
+      _ =₂ (h ▷ W.map r) ∙ (L ⁻¹ ∙ (L ∙ ((u ▷ W.map r) ∙ v))) := by exact comp₂_assoc _ _ _
+      _ =₂ (h ▷ W.map r) ∙ ((u ▷ W.map r) ∙ v) := by
+        exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+      _ =₂ ((h ▷ W.map r) ∙ (u ▷ W.map r)) ∙ v := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((h ∙ u) ▷ W.map r) ∙ v := by
+        exact comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ v)
+      _ =₂ _ := by exact comp₂_cong (preWhisker (W.map r) ◁ inv_comp_right (action P beta) u) (id₂ v)
+  apply cancel_right (action P A)
+  exact target ⁻¹ ∙ source
+
+end RestrictedTriangles
+
+variable {C D E : CAT (extend Γ A)} (f : MAP C E) (g : MAP D E)
+local notation "F" => Functoriality.map P f
+local notation "G" => Functoriality.map P g
+
+def uncurry {R : CAT Γ} (s : Cone F G R) : Cone f g (W.obj R) where
+  left := P.uncurry s.left
+  right := P.uncurry s.right
+  «match» := changeEndpoints (postFrame P f s.left) (postFrame P g s.right) (action P s.match)
+
+def compare {R : CAT Γ} {s t : Cone F G R} (v : s ≅ᶜ t) : uncurry P f g s ≅ᶜ uncurry P f g t where
+  left := action P v.left
+  right := action P v.right
+  compatible := transport_square _ _ _ _ _ _ _ _ _ _
+    (postSquare P K f v.left) (postSquare P K g v.right) (square P K v.compatible)
+
+/-- A complete comparison after evaluation lifts with the prescribed leg
+images. The matching is reflected, not discarded. -/
+def reflect {R : CAT Γ} {s t : Cone F G R} (v : uncurry P f g s ≅ᶜ uncurry P f g t) : s ≅ᶜ t := by
+  let l := Reflection.point P U v.left
+  let r := Reflection.point P U v.right
+  refine ⟨l, r, ?_⟩
+  apply actionReflect P U
+  have transported : SquareCell₂ (f ◁ action P l) (g ◁ action P r)
+      (uncurry P f g s).match (uncurry P f g t).match :=
+    replace_edges₂ ((postWhisker f ◁ recoveryImage P U v.left) ⁻¹)
+      ((postWhisker g ◁ recoveryImage P U v.right) ⁻¹) v.compatible
+  calc
+    _ =₂ action P t.match ∙ action P (F ◁ l) := by exact vertical P K _ _
+    _ =₂ action P (G ◁ r) ∙ action P s.match := by
+      exact reflect_transported_square _ _ _ _ _ _ _ _ _ _
+        (postSquare P K f l) (postSquare P K g r) transported
+    _ =₂ _ := by exact (vertical P K _ _) ⁻¹
+
+section LiftMatching
+variable {R : CAT Γ} (l : MAP R (P.product C)) (r : MAP R (P.product D))
+  (s : Cone f g (W.obj R)) (left : P.uncurry l =₁ s.left) (right : P.uncurry r =₁ s.right)
+local notation "normalized" => cone_change_legs s (P.uncurry l) (P.uncurry r) (left ⁻¹) (right ⁻¹)
+local notation "lf" => postFrame P f l
+local notation "rf" => postFrame P g r
+
+def lift : Cone F G R where
+  left := l
+  right := r
+  «match» := Reflection.point P U (rf ⁻¹ ∙ ((normalized).match ∙ lf))
+
+def image : uncurry P f g (lift P U f g l r s left right) ≅ᶜ s := by
+  have matching : (uncurry P f g (lift P U f g l r s left right)).match =₂ (normalized).match := by
+    calc
+      _ =₂ rf ∙ ((rf ⁻¹ ∙ ((normalized).match ∙ lf)) ∙ lf ⁻¹) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (recoveryImage P U _) (id₂ _))
+      _ =₂ (rf ∙ (rf ⁻¹ ∙ ((normalized).match ∙ lf))) ∙ lf ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((normalized).match ∙ lf) ∙ lf ⁻¹ := by exact comp₂_cong (comp_inv_left _ _) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  exact cone_compose (cone_inverse (cone_change_legs_β s _ _ _ _))
+    (cone_retarget_match_identification (uncurry P f g (lift P U f g l r s left right)) (normalized).match matching)
+
+end LiftMatching
+end SCT.Contexts.Products.Cones
+end

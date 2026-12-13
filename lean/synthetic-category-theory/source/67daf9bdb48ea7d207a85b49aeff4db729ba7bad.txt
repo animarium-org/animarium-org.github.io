@@ -1,0 +1,149 @@
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS01_BeckChevalley.BeckChevalley
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS05_Comparisons.CounitComparisons
+
+/-! Evaluating the actual Beck-Chevalley family at its source and target.
+The target component has a full square over the actual changed base input.
+Identification with the separately constructed fiber-transport functors is not asserted.
+
+Manuscript: Section 4.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.CocartesianFunctor.Components
+open SCT SCT.Operations SCT.DirectedPullback SCT.Adjunction SCT.Morphism SCT.Morphism.Walking
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Isomorphism SCT.Triangle SCT.Square.Gluing
+open SCT.FunctorCategory.Functoriality SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D S P : CAT Γ} (p : MAP C S) (q : MAP D S) (a : MAP C D)
+  (h : (id₁ S ◦ p) =₁ (q ◦ a))
+  (rezkP : RezkCondition (category p (id₁ S)))
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+  (input : MAP P (category p (id₁ S)))
+local notation "V" => Change.map p (id₁ S) q (id₁ S) a (id₁ S) (id₁ S) h
+  (DirectedEvaluation.Naturality.unitCell (id₁ S))
+local notation "Eq" => DirectedEvaluation.source q
+local notation "base" => V ◦ input
+local notation "src" => second.sectionFunctor ◦ base
+local notation "dst" => funPost a ◦ (first.sectionFunctor ◦ input)
+local notation "bc" => atInput p q a h rezkP first second input
+
+/-- Source evaluation of the same arrow-valued transformation. -/
+def source : MorphismFamily (ev₀ ◦ src) (ev₀ ◦ dst) := Postcomposition.map ev₀ bc
+
+/-- Target evaluation of the same arrow-valued transformation. -/
+def target : MorphismFamily (ev₁ ◦ src) (ev₁ ◦ dst) := Postcomposition.map ev₁ bc
+
+/-- Inverse data for BC give inverse data for its actual target component. -/
+def targetInverse (given : IsCocartesian p q a h rezkP first second) :
+    InverseData (target p q a h rezkP first second input) :=
+  (atInputInverse p q a h rezkP first second given input).postcompose ev₁
+
+variable (rezkQ : RezkCondition (category q (id₁ S)))
+  (segalQ : IsEquiv (short_edges (category q (id₁ S))))
+  (arrowSegalQ : IsEquiv (short_edges (Ar (category q (id₁ S)))))
+  (squaresQ : SquareCondition (category q (id₁ S)))
+local notation "lambda" => SCT.Adjunction.SectionContractions.contraction Eq second.sectionFunctor
+  (second.unitIdentification rezkQ) base
+local notation "rho" => evaluationAt p q a h rezkP first input
+
+/-- Project the full identity square through a specified functor triangle.
+The source and target instances below use the same prescribed BC square. -/
+private def project {T : CAT Γ} (K : MAP (category q (id₁ S)) T)
+    {F : MAP (Ar D) T} (chi : (K ◦ Eq) =₁ F) :
+    FamilySquare (Postcomposition.map F bc) (identity_family (K ◦ base))
+      ((K ◁ lambda) ∙ (restrict_triangle K Eq chi src) ⁻¹)
+      ((K ◁ rho) ∙ (restrict_triangle K Eq chi dst) ⁻¹) := by
+  let posted := FamilySquare.compose
+    (FamilySquare.ofIdentification (IdentificationConversion.postIdentity K base))
+    ((projectedAt p q a h rezkP first second rezkQ segalQ arrowSegalQ squaresQ input).postcompose K)
+  let normalized := posted.adjust (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+  exact FamilySquare.compose normalized
+    (FamilySquare.ofComparison (FunctorTriangle.action Eq K chi bc)).inverse
+
+local notation "L" => left q (id₁ S)
+local notation "R" => right q (id₁ S)
+local notation "chi0" => SCT.Fibration.Cocartesian.CounitComparison.sourceEndpoint q
+local notation "chi1" => SCT.Fibration.Cocartesian.CounitComparison.targetEndpoint q
+
+def sourceInputFrame : (ev₀ ◦ src) =₁ (L ◦ base) :=
+  (L ◁ lambda) ∙ (restrict_triangle L Eq chi0 src) ⁻¹
+
+def sourceOutputFrame : (ev₀ ◦ dst) =₁ (L ◦ base) :=
+  (L ◁ rho) ∙ (restrict_triangle L Eq chi0 dst) ⁻¹
+
+/-- Both components of this full square make source evaluation an identity family. -/
+def sourceSquare : FamilySquare (source p q a h rezkP first second input)
+    (identity_family (L ◦ base)) (sourceInputFrame p q a h second input rezkQ)
+      (sourceOutputFrame p q a h rezkP first input) :=
+  project p q a h rezkP first second input rezkQ segalQ arrowSegalQ squaresQ L chi0
+
+/-- The source component is invertible without assuming that BC itself is invertible. -/
+def sourceInverse : InverseData (source p q a h rezkP first second input) :=
+  InverseData.ofSquare (sourceSquare p q a h rezkP first second input rezkQ segalQ arrowSegalQ squaresQ)
+    ((InverseData.identification (id₂ (L ◦ base))).change (IdentificationConversion.identity _))
+
+def targetInputBase : (q ◦ (ev₁ ◦ src)) =₁ (R ◦ base) :=
+  ((R ◁ lambda) ∙ (restrict_triangle R Eq chi1 src) ⁻¹) ∙ (comp_assoc src ev₁ q) ⁻¹
+
+def targetOutputBase : (q ◦ (ev₁ ◦ dst)) =₁ (R ◦ base) :=
+  ((R ◁ rho) ∙ (restrict_triangle R Eq chi1 dst) ⁻¹) ∙ (comp_assoc dst ev₁ q) ⁻¹
+
+/-- Full q-base square for the actual target family, with its selected base cells. -/
+def targetBaseSquare : FamilySquare
+    (Postcomposition.map q (target p q a h rezkP first second input))
+    (identity_family (R ◦ base)) (targetInputBase p q a h second input rezkQ)
+      (targetOutputBase p q a h rezkP first input) :=
+  FamilySquare.compose
+    (project p q a h rezkP first second input rezkQ segalQ arrowSegalQ squaresQ R chi1)
+    (Postcomposition.composition ev₁ q bc)
+
+open SCT.Cone SCT.Cone.Identifications
+open scoped SCT.Cone.Calculation
+variable (x : MAP P C) (y : MAP P S) (alpha : MorphismFamily (p ◦ x) (id₁ S ◦ y))
+local notation "encoded" => SCT.DirectedPullback.lift p (id₁ S) (arrowCone p (id₁ S) x y alpha)
+local notation "changed" => Change.ArrowImages.family (id₁ S) p (id₁ S) q (id₁ S)
+  a (id₁ S) h (DirectedEvaluation.Naturality.unitCell (id₁ S)) x y alpha
+
+/-- Complete directed-cone image of the original framed input after the actual change map. -/
+def changedInputImage :
+    cone_restrict (V ◦ encoded) (cone q (id₁ S)) ≅ᶜ
+      arrowCone q (id₁ S) (a ◦ x) (id₁ S ◦ y) changed :=
+  Change.ArrowImages.computation (id₁ S) p (id₁ S) q (id₁ S)
+    a (id₁ S) h (DirectedEvaluation.Naturality.unitCell (id₁ S)) x y alpha
+
+/-- Read the original changed source from that full input image. -/
+def framedSource : (L ◦ (V ◦ encoded)) =₁ (a ◦ x) := by
+  calc
+    _ =₁ pr₁ ◦ ((cone q (id₁ S)).right ◦ (V ◦ encoded)) := by exact comp_assoc _ _ _
+    _ =₁ pr₁ ◦ pair (a ◦ x) (id₁ S ◦ y) := by
+      exact pr₁ ◁ (changedInputImage p q a h x y alpha).right
+    _ =₁ _ := by exact pair_β₁ _ _
+
+/-- Read the literal original target, including the identity-base unitor. -/
+def framedTarget : (R ◦ (V ◦ encoded)) =₁ y := by
+  calc
+    _ =₁ pr₂ ◦ ((cone q (id₁ S)).right ◦ (V ◦ encoded)) := by exact comp_assoc _ _ _
+    _ =₁ pr₂ ◦ pair (a ◦ x) (id₁ S ◦ y) := by
+      exact pr₂ ◁ (changedInputImage p q a h x y alpha).right
+    _ =₁ id₁ S ◦ y := by exact pair_β₂ _ _
+    _ =₁ _ := by exact comp_unitL y
+
+/-- Actual source identity square over a of the original framed source. -/
+def framedSourceSquare : FamilySquare (source p q a h rezkP first second encoded)
+    (identity_family (a ◦ x))
+    (framedSource p q a h x y alpha ∙ sourceInputFrame p q a h second encoded rezkQ)
+    (framedSource p q a h x y alpha ∙ sourceOutputFrame p q a h rezkP first encoded) :=
+  FamilySquare.compose (FamilySquare.ofComparison (IdentityTransport.change (framedSource p q a h x y alpha)))
+    (sourceSquare p q a h rezkP first second encoded rezkQ segalQ arrowSegalQ squaresQ)
+
+/-- Actual target family has a full q-base square over the original target y.
+This does not identify its vertices with the separately chosen fiber-transport maps. -/
+def framedTargetBaseSquare : FamilySquare
+    (Postcomposition.map q (target p q a h rezkP first second encoded))
+    (identity_family y)
+    (framedTarget p q a h x y alpha ∙ targetInputBase p q a h second encoded rezkQ)
+    (framedTarget p q a h x y alpha ∙ targetOutputBase p q a h rezkP first encoded) :=
+  FamilySquare.compose (FamilySquare.ofComparison (IdentityTransport.change (framedTarget p q a h x y alpha)))
+    (targetBaseSquare p q a h rezkP first second encoded rezkQ segalQ arrowSegalQ squaresQ)
+
+end SCT.Fibration.CocartesianFunctor.Components

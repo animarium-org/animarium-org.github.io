@@ -1,0 +1,217 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedRetractions
+
+/-! # Composing maps of cospans
+
+Reading a cone through two successive maps of cospans is identified with
+reading it through the composite map, whose squares are the pasted squares.
+Identified maps of cospans, sharing the identification of the base, give
+identified readings. The last part restates composition for squares written
+in the orientation used by `read`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Projected.Pasting
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Over.Square
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Ident.FunctorCoherence SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A Z A' Z' A'' Z'' T : CAT Γ}
+  {F : MAP A Z} {H : MAP A' Z'} {K : MAP A'' Z''}
+
+/-- Endpoint corrections compose along pasted squares. -/
+def frameComposition (P : Square F H) (Q : Square H K) (u : MAP T A) :
+    ((K ◁ (comp_assoc u P.source_map Q.source_map) ⁻¹) ∙
+      (Retractions.frame Q (P.source_map ◦ u) ∙ (Q.target_map ◁ Retractions.frame P u))) =₂
+    (Retractions.frame (comp_square Q P) u ∙
+      (comp_assoc (F ◦ u) P.target_map Q.target_map) ⁻¹) := by
+  let l := comp_assoc u P.source_map Q.source_map
+  let r := comp_assoc (F ◦ u) P.target_map Q.target_map
+  let c := Parameters.cell (comp_square Q P) u
+  let p := Parameters.cell P u
+  let q := Parameters.cell Q (P.source_map ◦ u)
+  have calculation : (Retractions.frame (comp_square Q P) u ∙ r ⁻¹) =₂
+      ((K ◁ l ⁻¹) ∙ (Retractions.frame Q (P.source_map ◦ u) ∙
+        (Q.target_map ◁ Retractions.frame P u))) := by
+    calc
+      _ =₂ c ⁻¹ ∙ r ⁻¹ := by exact comp₂_cong (Retractions.frameInverse _ _) (id₂ _)
+      _ =₂ (r ∙ c) ⁻¹ := by exact (inverse_composite _ _) ⁻¹
+      _ =₂ ((Q.target_map ◁ p) ∙ (q ∙ (K ◁ l))) ⁻¹ := by
+        exact inv₂ ◁ Parameters.composition Q P u
+      _ =₂ (q ∙ (K ◁ l)) ⁻¹ ∙ (Q.target_map ◁ p) ⁻¹ := by exact inverse_composite _ _
+      _ =₂ ((K ◁ l) ⁻¹ ∙ q ⁻¹) ∙ (Q.target_map ◁ p) ⁻¹ := by
+        exact comp₂_cong (inverse_composite _ _) (id₂ _)
+      _ =₂ (K ◁ l) ⁻¹ ∙ (q ⁻¹ ∙ (Q.target_map ◁ p) ⁻¹) := by exact comp₂_assoc _ _ _
+      _ =₂ _ := by
+        exact comp₂_cong ((postWhisker_inverse K l) ⁻¹)
+          (comp₂_cong ((Retractions.frameInverse Q _) ⁻¹)
+            ((postWhisker Q.target_map ◁ (Retractions.frameInverse P u) ⁻¹) ∙
+              (postWhisker_inverse Q.target_map p) ⁻¹))
+  exact calculation ⁻¹
+
+variable {B B' B'' : CAT Γ} {G : MAP B Z} {L : MAP B' Z'} {M : MAP B'' Z''}
+  (p : MAP A A') (q : MAP B B') (π : MAP Z Z')
+  (r : MAP A' A'') (s : MAP B' B'') (ρ : MAP Z' Z'')
+  (β : (H ◦ p) =₁ (π ◦ F)) (γ : (L ◦ q) =₁ (π ◦ G))
+  (δ : (K ◦ r) =₁ (ρ ◦ H)) (ε : (M ◦ s) =₁ (ρ ◦ L))
+local notation "PL" => Square.square p π β
+local notation "PR" => Square.square q π γ
+local notation "QL" => Square.square r ρ δ
+local notation "QR" => Square.square s ρ ε
+local notation "first" => Projected.operation F G H L p q π β γ
+local notation "second" => Projected.operation H L K M r s ρ δ ε
+local notation "whole" => Projected.operation F G K M (r ◦ p) (s ◦ q) (ρ ◦ π)
+  (Square.cell (comp_square QL PL)) (Square.cell (comp_square QR PR))
+
+/-- Two successive maps of cospans act as their composite. -/
+def composition (c : Cone F G T) : (second).act ((first).act c) ≅ᶜ (whole).act c := by
+  let left := (comp_assoc c.left p r) ⁻¹
+  let right := (comp_assoc c.right q s) ⁻¹
+  let leftFrame := Retractions.frame QL (p ◦ c.left) ∙ (ρ ◁ Retractions.frame PL c.left)
+  let rightFrame := Retractions.frame QR (q ◦ c.right) ∙ (ρ ◁ Retractions.frame PR c.right)
+  have normalization : ((second).act ((first).act c)).match =₂
+      changeEndpoints leftFrame rightFrame (ρ ◁ (π ◁ c.match)) := by
+    calc
+      _ =₂ changeEndpoints (Retractions.frame QL (p ◦ c.left)) (Retractions.frame QR (q ◦ c.right))
+          (changeEndpoints (ρ ◁ Retractions.frame PL c.left) (ρ ◁ Retractions.frame PR c.right)
+            (ρ ◁ (π ◁ c.match))) := by
+        exact changeEndpoints_cong _ _ (postWhisker_changeEndpoints ρ _ _ _)
+      _ =₂ _ := by exact changeEndpoints_iterated _ _ _ _ _
+  refine ⟨left, right, ?_⟩
+  exact replace_sides₂ (normalization ⁻¹) (id₂ _)
+    (transport_square _ _ _ _ _ _ _ _ _ _
+      ((frameComposition PL QL c.left) ⁻¹) ((frameComposition PR QR c.right) ⁻¹)
+      (transpose_square₂ (inverse_square₂ (Single.postWhisker_comp c.match π ρ))))
+
+end SCT.Cone.Projected.Pasting
+
+namespace SCT.Cone.Projected.Change
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Over.Square
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Ident.FunctorCoherence SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B Z A' B' Z' T : CAT Γ}
+  {F : MAP A Z} {G : MAP B Z} {H : MAP A' Z'} {K : MAP B' Z'}
+
+/-- Identified squares have identified endpoint corrections. -/
+def frame {P Q : Square F H} (change : SquareEquality P Q) (u : MAP T A) :
+    SquareCell₂ (change.target_identification ▷ (F ◦ u))
+      (H ◁ (change.source_identification ▷ u))
+      (Retractions.frame P u) (Retractions.frame Q u) :=
+  replace_sides₂ ((Retractions.frameInverse P u) ⁻¹) ((Retractions.frameInverse Q u) ⁻¹)
+    (inverse_square₂ (transpose_square₂ (Parameters.compare change u)))
+
+variable (p p' : MAP A A') (q q' : MAP B B') (π π' : MAP Z Z')
+  (β : (H ◦ p) =₁ (π ◦ F)) (γ : (K ◦ q) =₁ (π ◦ G))
+  (β' : (H ◦ p') =₁ (π' ◦ F)) (γ' : (K ◦ q') =₁ (π' ◦ G))
+  (left : SquareEquality (Square.square p π β) (Square.square p' π' β'))
+  (right : SquareEquality (Square.square q π γ) (Square.square q' π' γ'))
+  (sharedTarget : right.target_identification =₂ left.target_identification)
+
+/-- Identified maps of cospans, sharing the base identification, act by identified cones. -/
+def comparison (c : Cone F G T) :
+    (Projected.operation F G H K p q π β γ).act c ≅ᶜ
+      (Projected.operation F G H K p' q' π' β' γ').act c where
+  left := left.source_identification ▷ c.left
+  right := right.source_identification ▷ c.right
+  compatible := transport_square _ _ _ _ _ _ _ _ _ _ (frame left c.left)
+    (replace_edges₂ (preWhisker (G ◦ c.right) ◁ sharedTarget) (id₂ _) (frame right c.right))
+    (transpose_square₂ (interchange left.target_identification c.match))
+
+end SCT.Cone.Projected.Change
+
+/-! ## Composition in the reading orientation
+
+The squares of `read` point the other way. Converting them gives the same
+composition law, with explicit inverse squares. -/
+namespace SCT.Cone.Projected.ReadPasting
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B Z A' B' Z' T : CAT Γ}
+  {F : MAP A Z} {G : MAP B Z} {H : MAP A' Z'} {K : MAP B' Z'}
+
+/-- Reading through `β` is acting through the inverse square `β⁻¹`. -/
+def operationImage (p : MAP A A') (q : MAP B B') (π : MAP Z Z')
+    (β : π ◦ F =₁ H ◦ p) (γ : π ◦ G =₁ K ◦ q) (s : Cone F G T) :
+    Projected.read F G H K p q π β γ s ≅ᶜ
+      (Projected.operation F G H K p q π (β ⁻¹) (γ ⁻¹)).act s := by
+  have left : Projected.leftNormal F H p π β s.left =₂
+      Projected.leftNormal F H p π ((β ⁻¹) ⁻¹) s.left :=
+    comp₂_cong (id₂ _) (comp₂_cong (preWhisker s.left ◁ (inverse_inverse β) ⁻¹) (id₂ _))
+  have right : Projected.rightNormal G K q π γ s.right =₂
+      Projected.rightNormal G K q π ((γ ⁻¹) ⁻¹) s.right :=
+    comp₂_cong (id₂ _) (comp₂_cong (preWhisker s.right ◁ (inverse_inverse γ) ⁻¹) (id₂ _))
+  exact cone_retarget_match_identification _ _
+    (comp₂_cong right (comp₂_cong (id₂ _) (inv₂ ◁ left)))
+
+variable {A'' B'' Z'' : CAT Γ} {L : MAP A'' Z''} {M : MAP B'' Z''}
+  (p : MAP A A') (q : MAP B B') (π : MAP Z Z')
+  (r : MAP A' A'') (s : MAP B' B'') (ρ : MAP Z' Z'')
+  (β : π ◦ F =₁ H ◦ p) (γ : π ◦ G =₁ K ◦ q)
+  (δ : ρ ◦ H =₁ L ◦ r) (ε : ρ ◦ K =₁ M ◦ s)
+
+/-- The inverse of the composite square, in the orientation of `read`. -/
+def compositionFrame :
+    ((comp_square (Square.square r ρ (δ ⁻¹)) (Square.square p π (β ⁻¹))).cell) ⁻¹ =₂
+      Projected.leftNormal H L r ρ δ p ∙ ((ρ ◁ β) ∙ comp_assoc F π ρ) := by
+  let a := comp_assoc F π ρ
+  let b := ρ ◁ β
+  let c := comp_assoc p H ρ
+  let d := δ ▷ p
+  let e := comp_assoc p r L
+  have cell : (comp_square (Square.square r ρ (δ ⁻¹)) (Square.square p π (β ⁻¹))).cell =₂
+      a ⁻¹ ∙ (b ⁻¹ ∙ (c ∙ (d ⁻¹ ∙ e ⁻¹))) := by
+    exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker_inverse _ _)
+      (comp₂_cong (id₂ _) (comp₂_cong (preWhisker_inverse _ _) (id₂ _))))
+  have inner : (c ∙ (d ⁻¹ ∙ e ⁻¹)) ⁻¹ =₂ e ∙ (d ∙ c ⁻¹) := by
+    calc
+      _ =₂ ((d ⁻¹ ∙ e ⁻¹) ⁻¹) ∙ c ⁻¹ := by exact inverse_composite _ _
+      _ =₂ (e ∙ d) ∙ c ⁻¹ := by
+        exact comp₂_cong (comp₂_cong (inverse_inverse e) (inverse_inverse d) ∙ inverse_composite _ _) (id₂ _)
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+  calc
+    _ =₂ (a ⁻¹ ∙ (b ⁻¹ ∙ (c ∙ (d ⁻¹ ∙ e ⁻¹)))) ⁻¹ := by exact inv₂ ◁ cell
+    _ =₂ ((b ⁻¹ ∙ (c ∙ (d ⁻¹ ∙ e ⁻¹))) ⁻¹) ∙ a := by
+      exact comp₂_cong (id₂ _) (inverse_inverse a) ∙ inverse_composite _ _
+    _ =₂ (((c ∙ (d ⁻¹ ∙ e ⁻¹)) ⁻¹) ∙ b) ∙ a := by
+      exact comp₂_cong (comp₂_cong (id₂ _) (inverse_inverse b) ∙ inverse_composite _ _) (id₂ _)
+    _ =₂ (e ∙ (d ∙ c ⁻¹)) ∙ (b ∙ a) := by
+      exact comp₂_cong inner (id₂ _) ∙ comp₂_assoc _ _ _
+
+/-- Two successive readings act as the composite map of cospans. -/
+def composition (c : Cone F G T) :
+    Projected.read H K L M r s ρ δ ε (Projected.read F G H K p q π β γ c) ≅ᶜ
+      (Projected.operation F G L M (r ◦ p) (s ◦ q) (ρ ◦ π)
+        (comp_square (Square.square r ρ (δ ⁻¹)) (Square.square p π (β ⁻¹))).cell
+        (comp_square (Square.square s ρ (ε ⁻¹)) (Square.square q π (γ ⁻¹))).cell).act c := by
+  calc
+    _ ≅ᶜ Projected.read H K L M r s ρ δ ε
+        ((Projected.operation F G H K p q π (β ⁻¹) (γ ⁻¹)).act c) := by
+      exact Projected.compare H K L M r s ρ δ ε (operationImage p q π β γ c)
+    _ ≅ᶜ (Projected.operation H K L M r s ρ (δ ⁻¹) (ε ⁻¹)).act
+        ((Projected.operation F G H K p q π (β ⁻¹) (γ ⁻¹)).act c) := by
+      exact operationImage r s ρ δ ε _
+    _ ≅ᶜ _ := by
+      exact Pasting.composition p q π r s ρ (β ⁻¹) (γ ⁻¹) (δ ⁻¹) (ε ⁻¹) c
+
+/-- The comparison adds only identities to the first leg. -/
+def compositionLeft (c : Cone F G T) :
+    (composition p q π r s ρ β γ δ ε c).left =₂ (comp_assoc c.left p r) ⁻¹ := by
+  let a := (comp_assoc c.left p r) ⁻¹
+  calc
+    _ =₂ a ∙ (r ◁ id₂ (p ◦ c.left)) := by exact comp₂_cong (id₂ _) (Single.comp₂_unitL _)
+    _ =₂ a ∙ id₂ _ := by exact comp₂_cong (id₂ _) (postWhisker_id₂ r _)
+    _ =₂ _ := by exact Single.comp₂_unitR _
+
+/-- The comparison adds only identities to the second leg. -/
+def compositionRight (c : Cone F G T) :
+    (composition p q π r s ρ β γ δ ε c).right =₂ (comp_assoc c.right q s) ⁻¹ := by
+  let a := (comp_assoc c.right q s) ⁻¹
+  calc
+    _ =₂ a ∙ (s ◁ id₂ (q ◦ c.right)) := by exact comp₂_cong (id₂ _) (Single.comp₂_unitL _)
+    _ =₂ a ∙ id₂ _ := by exact comp₂_cong (id₂ _) (postWhisker_id₂ s _)
+    _ =₂ _ := by exact Single.comp₂_unitR _
+
+end SCT.Cone.Projected.ReadPasting

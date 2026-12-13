@@ -1,0 +1,148 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS11_RelativeAdjunctions.RelativeBaseChange
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS05_Unitality.IdentificationComposition.IdentificationTriangleDiagrams
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.ConstantBaseDiagrams
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS02_IdentificationsInGroupoids.IdentityFamilyDescent.IdentityFamilyComparison
+
+/-! For a triangle of relative transformations, the two short-edge base
+squares determine a comparison with a constant triangle by Segal reflection.
+The comparison constructs a cone for the entire old triangle.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.Relative.BaseChange
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Triangle SCT.Triangle.Segal SCT.Triangle.Walking SCT.Ident.Coherence
+open SCT.Ident.Specialization SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Functoriality SCT.FunctorCategory.Evaluation
+open SCT.Cone SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T : CAT Γ} {X Y : CategoryOverBase S}
+
+namespace Triangle
+variable {F G H : FunctorOverBase X Y}
+  (a : Transformation F G) (b : Transformation G H) (c : Transformation F H)
+  (p : TrianglePresentation a.family b.family c.family)
+
+def overBase : TrianglePresentation (identity_family X.map) (identity_family X.map)
+    (identity_family X.map) :=
+  ((p.edges.postcompose Y.map).retarget F.cell G.cell H.cell).presentation.changeEdges
+    a.overBase.comparison b.overBase.comparison c.overBase.comparison
+
+variable (segal : IsEquiv (short_edges S))
+local notation "normalized" => overBase a b c p
+local notation "constant" => Unit.FamilyPresentations.source (identity_family X.map)
+
+def baseComparison : FramedTriangle.Comparison (normalized).triangle (constant).triangle :=
+  FramedTriangle.reflect segal ((constant).boundary.inverse.compose (normalized).boundary)
+
+/-- Segal recovery takes these two specified edge maps as its input. -/
+def firstAgreement :
+    ((constant).boundary.cone.left ∙
+      (edge₂ ◁ (baseComparison a b c p segal).identification)) =₂
+      (normalized).boundary.cone.left := by
+  let boundary := (constant).boundary.inverse.compose (normalized).boundary
+  calc
+    _ =₂ (constant).boundary.cone.left ∙ boundary.cone.left := by
+      exact comp₂_cong (id₂ _) (Cone.Framed.Universal.Recovery.leftImage boundary.cone segal)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+def secondAgreement :
+    ((constant).boundary.cone.right ∙
+      (edge₀ ◁ (baseComparison a b c p segal).identification)) =₂
+      (normalized).boundary.cone.right := by
+  let boundary := (constant).boundary.inverse.compose (normalized).boundary
+  calc
+    _ =₂ (constant).boundary.cone.right ∙ boundary.cone.right := by
+      exact comp₂_cong (id₂ _) (Cone.Framed.Universal.Recovery.rightImage boundary.cone segal)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+/-- Two identifications to the same native identity family agree on the arrow
+map. Descent uses their full source frames. -/
+private def atIdentity {P : CAT Γ} {x : MAP P S} {h : MorphismFamily x x}
+    (embedding : Embedding.IsEmbedding (identityArrow (C := S)))
+    (first second : MorphismFamilyIdentification One h (identity_family x)) :
+    first.identification =₂ second.identification := by
+  let α := familyTrans (familyInverse second) first
+  let β := familyTrans (familyInverse second) second
+  have paired : α.identification =₂ β.identification := by
+    apply Groupoid.IdentityFamilyDescent.sourceDetermines embedding
+    apply Ident.Inverses.cancel_left (identity_family x).source_frame
+    exact (FamilyComparison.source (given := β)) ⁻¹ ∙ FamilyComparison.source (given := α)
+  exact Ident.Inverses.cancel_right (familyInverse second).identification paired
+
+/-- The independently specified long-edge arrow image follows by descent to
+the source of the native identity family. -/
+def longAgreement (embedding : Embedding.IsEmbedding (identityArrow (C := S))) :
+    ((constant).long.identification ∙ (edge₁ ◁ (baseComparison a b c p segal).identification)) =₂
+      (normalized).long.identification :=
+  atIdentity embedding
+    (familyTrans (baseComparison a b c p segal).long (constant).long) (normalized).long
+
+def constantImage :
+    Y.map ◦ funUncurry p.triangle.map =₁ X.map ◦ (pr₁ : MAP (X.category ×ₛ «[2]») X.category) := by
+  calc
+    _ =₁ funUncurry (normalized).triangle.map := by exact (funPost_uncurry Y.map p.triangle.map) ⁻¹
+    _ =₁ funUncurry (constant).triangle.map := by
+      exact evaluate_eq funEval (baseComparison a b c p segal).identification
+    _ =₁ _ := by exact IdentificationConversion.compositionDiagramImage (id₂ X.map) (id₂ X.map)
+
+variable {v : MAP T S} (B : Over.BaseChange.Presentation v X) (D : Over.BaseChange.Presentation v Y)
+
+def cone : Cone Y.map v (B.category ×ₛ «[2]») :=
+  Over.BaseChange.ConstantDiagram.cone (funUncurry p.triangle.map) X.map
+    (constantImage a b c p segal) B.cone.left B.cone.right B.cone.match
+
+def lift : MAP (B.category ×ₛ «[2]») D.category :=
+  UniversalCone.factor (e := D.universal) (cone a b c p segal B)
+
+def liftImage : ConeIdentification₁
+    (cone_restrict (lift a b c p segal B D) D.cone) (cone a b c p segal B) :=
+  UniversalCone.β (e := D.universal) _
+end Triangle
+
+variable (L : FunctorOverBase X Y) (R : FunctorOverBase Y X)
+  (segal : IsEquiv (short_edges S)) (given : CounitPresentation L R)
+private def oldUnit : Transformation (id_over X) (comp_over R L) :=
+  ⟨given.adjunction.unit, unitOfCounit L R segal given.adjunction given.counitOver⟩
+private def oldCounit : Transformation (comp_over L R) (id_over Y) :=
+  ⟨given.adjunction.counit, given.counitOver⟩
+
+private def relativeRefl {U V : CategoryOverBase S} (h : FunctorOverBase U V) :=
+  (id_identification_over h).replace (const_over_terminal _)
+
+private def leftFirstOver : Transformation L (comp_over L (comp_over R L)) :=
+  ((oldUnit L R segal given).postcompose L).retarget (IdentificationOver.rightUnit L)
+    (relativeRefl _)
+
+private def leftSecondOver : Transformation (comp_over L (comp_over R L)) L :=
+  ((oldCounit L R given).precompose L).retarget (IdentificationOver.associator L R L)
+    (IdentificationOver.leftUnit L)
+
+private def rightFirstOver : Transformation R (comp_over R (comp_over L R)) :=
+  ((oldUnit L R segal given).precompose R).retarget (IdentificationOver.leftUnit R)
+    (IdentificationOver.associator R L R)
+
+private def rightSecondOver : Transformation (comp_over R (comp_over L R)) R :=
+  ((oldCounit L R given).postcompose R).retarget (relativeRefl _) (IdentificationOver.rightUnit R)
+
+variable {v : MAP T S} (B : Over.BaseChange.Presentation v X) (D : Over.BaseChange.Presentation v Y)
+
+def leftTriangleLift :=
+  Triangle.lift (leftFirstOver L R segal given) (leftSecondOver L R given)
+    (Transformation.identity L) given.adjunction.leftTriangle segal B D
+
+def leftTriangleLiftImage :=
+  Triangle.liftImage (leftFirstOver L R segal given) (leftSecondOver L R given)
+    (Transformation.identity L) given.adjunction.leftTriangle segal B D
+
+def rightTriangleLift :=
+  Triangle.lift (rightFirstOver L R segal given) (rightSecondOver L R given)
+    (Transformation.identity R) given.adjunction.rightTriangle segal D B
+
+def rightTriangleLiftImage :=
+  Triangle.liftImage (rightFirstOver L R segal given) (rightSecondOver L R given)
+    (Transformation.identity R) given.adjunction.rightTriangle segal D B
+
+end SCT.Adjunction.Relative.BaseChange

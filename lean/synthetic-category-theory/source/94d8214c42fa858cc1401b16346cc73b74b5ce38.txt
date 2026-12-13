@@ -1,0 +1,149 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.RelativeMappingFamilies
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeIdentificationObjects.RelativeIdentificationObjects
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+
+/-! # Identification cones of relative mapping animae
+
+Identifications between two cones into the cospan defining `Map_S(X, Y)` form a
+pullback (Section 1.6). This file maps its cospan to the cospan of
+`RelativeIdentificationObjects` that defines identifications over `S` between the
+evaluated families: evaluation on the two legs and on the middle vertex, with the
+two commuting squares `leftSquare` and `rightSquare`.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping.Paths
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Terminal SCT.Terminal.Constructions SCT.MappingAnima SCT.MappingAnima.Currying
+open SCT.MappingAnima.Points SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.EndpointTransport
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.Coherence.Boundaries
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S P A : CAT Γ} (X Y : CategoryOverBase S)
+local notation "F" => mapPost (C := X.category) Y.map
+local notation "G" => name X.map
+variable (s t : Cone (mapPost Y.map) (name X.map) P)
+
+/-- Evaluating `q_* ∘ s.left` gives `q` composed with the uncurried left leg. -/
+def evaluationLeftFrame : FunctorCategory.Evaluation.evaluate mapEval (F ◦ s.left) =₁ (Y.map ◦ uncurry s.left) :=
+  (Families.postLeg X Y (P := P)).frame s.left
+/-- Evaluating the constant name of `p` gives `p ∘ pr₂`. -/
+def evaluationRightFrame : FunctorCategory.Evaluation.evaluate mapEval (G ◦ s.right) =₁ (X.map ◦ pr₂) :=
+  (X.map ◁ sourceProjection s.right) ∙ (Families.namedLeg X (P := P)).frame s.right
+
+/-- The evaluated matching of `s`, between these frames, is the triangle of its family. -/
+def matchingFrame :
+    changeEndpoints (SCT.Over.RelativeMapping.Paths.evaluationLeftFrame X Y s) (SCT.Over.RelativeMapping.Paths.evaluationRightFrame X Y s) (evaluate_eq mapEval s.match) =₂
+      (coneFamily X Y s).cell :=
+  comp₂_assoc _ _ _
+
+/-- The constant-family version of `matchingFrame`. -/
+def constantMatching :
+    changeEndpoints (const (P := A) (evaluationLeftFrame X Y s)) (const (evaluationRightFrame X Y s))
+      (evaluate_eq mapEval (const s.match)) =₁ const (coneFamily X Y s).cell :=
+  const_cong (matchingFrame X Y s) ∙
+    (Cone.Evaluation.constantEndpoints _ _ _ ∙
+      changeEndpoints_cong _ _ (Cone.Evaluation.constantImage s.match))
+
+/-- The left boundary map, evaluated, is the boundary map of identifications over `S`. -/
+def leftBoundary (α : MAP A (Ident s.left t.left)) :
+    changeEndpoints (const (evaluationLeftFrame X Y s)) (const (evaluationRightFrame X Y t))
+      (evaluate_eq mapEval (const t.match ∙ (F ◁ α))) =₁
+        (const (coneFamily X Y t).cell ∙ (Y.map ◁ evaluate_eq mapEval α)) := by
+  calc
+    _ =₁ changeEndpoints (const (evaluationLeftFrame X Y s)) (const (evaluationRightFrame X Y t))
+        (evaluate_eq mapEval (const t.match) ∙ evaluate_eq mapEval (F ◁ α)) := by
+      exact changeEndpoints_cong _ _ (evaluate_eq_composition mapEval _ _)
+    _ =₁ changeEndpoints (const (evaluationLeftFrame X Y t)) (const (evaluationRightFrame X Y t))
+        (evaluate_eq mapEval (const t.match)) ∙
+        changeEndpoints (const (evaluationLeftFrame X Y s)) (const (evaluationLeftFrame X Y t))
+          (evaluate_eq mapEval (F ◁ α)) := by
+      exact (changeEndpoints_comp _ _ _ _ _) ⁻¹
+    _ =₁ _ := by
+      exact comp₂_cong (constantMatching X Y t)
+        (square_to_changeEndpoints _ _ _ _ ((Families.postLeg X Y).naturality α))
+
+/-- Evaluating the name of `p` along an identification of maps to `*` changes nothing. -/
+def rightNaturality (β : MAP A (Ident s.right t.right)) :
+    (const (evaluationRightFrame X Y t) ∙ evaluate_eq mapEval (G ◁ β)) =₁
+      const (evaluationRightFrame X Y s) := by
+  have square := FixedSides.followedBy ((Families.namedLeg X).naturality β)
+    (FixedSides.post X.map (Families.sourceProjectionSquare β))
+  have normalized := replace_edges₂ (id₂ _)
+    (const_cong (postWhisker_id₂ X.map pr₂) ∙
+      post_constant X.map (id₂ pr₂)) square
+  exact comp₂_unitL _ ∙ normalized
+
+/-- The right boundary map, evaluated, is constant at the triangle of the family of `s`. -/
+def rightBoundary (β : MAP A (Ident s.right t.right)) :
+    changeEndpoints (const (evaluationLeftFrame X Y s)) (const (evaluationRightFrame X Y t))
+      (evaluate_eq mapEval ((G ◁ β) ∙ const s.match)) =₁
+        const (coneFamily X Y s).cell := by
+  calc
+    _ =₁ changeEndpoints (const (evaluationLeftFrame X Y s)) (const (evaluationRightFrame X Y t))
+        (evaluate_eq mapEval (G ◁ β) ∙ evaluate_eq mapEval (const s.match)) := by
+      exact changeEndpoints_cong _ _ (evaluate_eq_composition mapEval _ _)
+    _ =₁ (const (evaluationRightFrame X Y t) ∙ evaluate_eq mapEval (G ◁ β)) ∙
+        (evaluate_eq mapEval (const s.match) ∙ (const (evaluationLeftFrame X Y s)) ⁻¹) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₁ changeEndpoints (const (evaluationLeftFrame X Y s)) (const (evaluationRightFrame X Y s))
+        (evaluate_eq mapEval (const s.match)) := by
+      exact comp₂_cong (rightNaturality X Y s t β) (id₂ _)
+    _ =₁ _ := by exact constantMatching X Y s
+
+/-- Evaluation on the middle vertex of the identification cospan. -/
+def middleMap :
+    MAP (Ident (F ◦ s.left) (G ◦ t.right))
+      (Ident (Y.map ◦ (coneFamily X Y s).functor) (familySource P X).map) :=
+  changeEndpoints₂ (evaluationLeftFrame X Y s) (evaluationRightFrame X Y t) ◦
+    uncurry_eq_functor (F ◦ s.left) (G ◦ t.right)
+
+/-- `middleMap` evaluated at a family. -/
+def middleEvaluation (u : MAP A (Ident (F ◦ s.left) (G ◦ t.right))) :
+    (middleMap X Y s t ◦ u) =₁
+      changeEndpoints (const (evaluationLeftFrame X Y s)) (const (evaluationRightFrame X Y t))
+        (evaluate_eq mapEval u) :=
+  changeEndpoints_cong _ _ (uncurry_eq_evaluate u) ∙
+    (changeEndpoints₂_evaluate _ _ _ ∙ comp_assoc _ _ _)
+
+/-- The left square of the map of cospans. -/
+def leftSquare :
+    (middleMap X Y s t ◦ IdentificationBoundary.left_map (s := s) (t := t)) =₁
+      (RelativeIdentification.boundary (coneFamily X Y s) (coneFamily X Y t) ◦
+        uncurry_eq_functor s.left t.left) := by
+  let identity := id₁ (Ident s.left t.left)
+  have evaluatedIdentity : evaluate_eq mapEval identity =₁ uncurry_eq_functor s.left t.left :=
+    comp_unitR _ ∙ (uncurry_eq_evaluate identity) ⁻¹
+  calc
+    _ =₁ middleMap X Y s t ◦ (IdentificationBoundary.left_map (s := s) (t := t) ◦ identity) := by
+      exact middleMap X Y s t ◁ (comp_unitR _) ⁻¹
+    _ =₁ middleMap X Y s t ◦ (const t.match ∙ (F ◁ identity)) := by
+      exact middleMap X Y s t ◁ IdentificationBoundary.left_evaluation identity
+    _ =₁ changeEndpoints (const (evaluationLeftFrame X Y s)) (const (evaluationRightFrame X Y t))
+        (evaluate_eq mapEval (const t.match ∙ (F ◁ identity))) := by
+      exact middleEvaluation X Y s t _
+    _ =₁ const (coneFamily X Y t).cell ∙ (Y.map ◁ evaluate_eq mapEval identity) := by
+      exact leftBoundary X Y s t identity
+    _ =₁ const (coneFamily X Y t).cell ∙ (Y.map ◁ uncurry_eq_functor s.left t.left) := by
+      exact comp₂_cong (id₂ _) (postWhisker Y.map ◁ evaluatedIdentity)
+    _ =₁ _ := by exact (RelativeIdentification.boundaryEvaluation _ _ _) ⁻¹
+
+/-- The right square of the map of cospans. -/
+def rightSquare :
+    (middleMap X Y s t ◦ IdentificationBoundary.right_map (s := s) (t := t)) =₁
+      ((coneFamily X Y s).cell ◦ terminate (Ident s.right t.right)) := by
+  let identity := id₁ (Ident s.right t.right)
+  calc
+    _ =₁ middleMap X Y s t ◦ (IdentificationBoundary.right_map (s := s) (t := t) ◦ identity) := by
+      exact middleMap X Y s t ◁ (comp_unitR _) ⁻¹
+    _ =₁ middleMap X Y s t ◦ ((G ◁ identity) ∙ const s.match) := by
+      exact middleMap X Y s t ◁ IdentificationBoundary.right_evaluation identity
+    _ =₁ changeEndpoints (const (evaluationLeftFrame X Y s)) (const (evaluationRightFrame X Y t))
+        (evaluate_eq mapEval ((G ◁ identity) ∙ const s.match)) := by
+      exact middleEvaluation X Y s t _
+    _ =₁ _ := by exact rightBoundary X Y s t identity
+
+end SCT.Over.RelativeMapping.Paths

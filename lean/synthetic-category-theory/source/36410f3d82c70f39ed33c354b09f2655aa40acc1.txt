@@ -1,0 +1,101 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS08_LocalArrows.LocalCocartesianTriangleCancellation
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.FramedHomAction
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.RightFibers.ProjectedFibers
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.PullbackProjectionEquivalences
+
+/-! Two consecutive pullback squares reduce the native directed fiber at
+a prescribed target to factorization of its base-arrow component. Both
+squares use native Hom actions with the same middle endpoint frames.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.DirectedHomFibers
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Equivalence SCT.Theory SCT.UniversalArrows.RelativeSliceHom
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+
+open SCT.Fibration.Pointwise SCT.Over.Factorization
+variable {Γ : Context} {A B D H K P Z J T : CAT Γ}
+
+def fiberAtFactorization {g : MAP A D} {f : MAP B D} (s : Cone g f H) (us : IsPullback s)
+    (left : IsEquiv s.left) (q : MAP T D) (factorization : Factorization g q) :
+    IsEquiv (pullback₂ (f := f) (g := q)) := by
+  let t := factor factorization
+  let c := Projected.Fibers.fiber (cone_swap s) t (pullback_cone s.left t)
+  have universal : IsPullback c := SwappedCone.isPullback (e := Pullback.Pasting.pasteIsPullback t g
+    (cone_swap (cone_swap s)) (SwappedCone.isPullback (e := SwappedCone.isPullback (e := us)))
+    (cone_swap (pullback_cone s.left t)) (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)))
+  exact ProjectionEquivalences.second (cone_change_right (triangle factorization) c)
+    (RightArrowChange.isPullback (δ := triangle factorization) (e := universal))
+    (pullback₂_isEquiv _ _ left)
+
+variable {baseMap : MAP K Z} {projection : MAP D Z} (r : Cone baseMap projection J) (ur : IsPullback r)
+  {evaluation : MAP B D} (s : Cone r.right evaluation H) (us : IsPullback s)
+  (a b : MAP P H) {a' b' : MAP P B} (sa : (s.right ◦ a) =₁ a') (sb : (s.right ◦ b) =₁ b')
+
+private def fixed {J' K' Z' H' : CAT Γ} {f : MAP J' Z'} {g : MAP K' Z'} (c : Cone f g H')
+    (x : MAP P H') {y : MAP P K'} (change : (c.right ◦ x) =₁ y) :=
+  cone_change_legs (cone_restrict x c) (c.left ◦ x) y (id₂ _) change
+
+private def fixedImage {J' K' Z' H' : CAT Γ} {f : MAP J' Z'} {g : MAP K' Z'} (c : Cone f g H')
+    (x : MAP P H') {y : MAP P K'} (change : (c.right ◦ x) =₁ y) :
+    cone_restrict x c ≅ᶜ fixed c x change :=
+  cone_change_legs_β _ _ _ _ _
+
+local notation "U" => fixedImage s a sa
+local notation "V" => fixedImage s b sb
+local notation "ua" => Cone.«match» (fixed s a sa)
+local notation "vb" => Cone.«match» (fixed s b sb)
+local notation "Khom" => Functoriality.map (Cone.right r) (s.left ◦ a) (s.left ◦ b)
+  (evaluation ◦ a') (evaluation ◦ b') ua vb
+local notation "upper" => FramedPullbackHoms.square s us a b U V
+local notation "upperPB" => FramedPullbackHoms.universal s us a b U V
+local notation "G" => CompositionFunctoriality.map projection (evaluation ◦ a') (evaluation ◦ b')
+
+variable {a₀ b₀ : MAP P K} (ra : (r.left ◦ (s.left ◦ a)) =₁ a₀)
+  (rb : (r.left ◦ (s.left ◦ b)) =₁ b₀)
+
+private def baseInput {u : MAP P H} {u' : MAP P B} (su : (s.right ◦ u) =₁ u')
+    {k : MAP P K} (ch : (r.left ◦ (s.left ◦ u)) =₁ k) :=
+  cone_change_legs (cone_restrict (s.left ◦ u) r) k (evaluation ◦ u') ch (fixed s u su).match
+
+private def baseInputImage {u : MAP P H} {u' : MAP P B} (su : (s.right ◦ u) =₁ u')
+    {k : MAP P K} (ch : (r.left ◦ (s.left ◦ u)) =₁ k) :
+    cone_restrict (s.left ◦ u) r ≅ᶜ baseInput r s su ch :=
+  cone_change_legs_β _ _ _ _ _
+
+def baseHom := Functoriality.map baseMap a₀ b₀ (projection ◦ (evaluation ◦ a')) (projection ◦ (evaluation ◦ b'))
+  (baseInput r s sa ra).match (baseInput r s sb rb).match
+
+local notation "lower" => FramedPullbackHoms.square r ur (s.left ◦ a) (s.left ◦ b)
+  (baseInputImage r s sa ra) (baseInputImage r s sb rb)
+local notation "lowerPB" => FramedPullbackHoms.universal r ur (s.left ◦ a) (s.left ◦ b)
+  (baseInputImage r s sa ra) (baseInputImage r s sb rb)
+
+def square : Cone (baseHom r s a b sa sb ra rb) G (category (f := s.left ◦ a) (g := s.left ◦ b)) :=
+  cone_change_legs lower (lower).left Khom (id₂ _) (FramedHomAction.output r.right _ _ ua vb)
+
+def squareUniversal : IsPullback (square r ur s a b sa sb ra rb) :=
+  isPullback_cone_identification (cone_change_legs_β _ _ _ _ _) lowerPB
+
+variable (datum : MAP T (category (f := evaluation ◦ a') (g := evaluation ◦ b')))
+
+/-- A lift of the base-arrow component supplies a contractible native
+directed lift fiber over each parameter of the datum. -/
+def fiber (h : IsEquiv (CompositionFunctoriality.map s.left a b))
+    (lift : Factorization (baseHom r s a b sa sb ra rb) (G ◦ datum)) :
+    IsEquiv (pullback₂ (f := CompositionFunctoriality.map evaluation a' b') (g := datum)) := by
+  let sectionCone : Cone (baseHom r s a b sa sb ra rb) G T := ⟨factor lift, datum, triangle lift⟩
+  let c := square r ur s a b sa sb ra rb
+  let uc := squareUniversal r ur s a b sa sb ra rb
+  let point := UniversalCone.factor (s := c) (e := uc) sectionCone
+  have upperLeft : IsEquiv (upper).left :=
+    equiv_compose _ _ h (Changes.isEquiv (U).left (V).left)
+  exact fiberAtFactorization upper upperPB upperLeft datum
+    ⟨point, (UniversalCone.β (s := c) (e := uc) sectionCone).right⟩
+
+end SCT.Fibration.Cocartesian.DirectedHomFibers

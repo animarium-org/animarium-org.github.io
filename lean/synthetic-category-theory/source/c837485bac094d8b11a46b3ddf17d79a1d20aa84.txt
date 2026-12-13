@@ -1,0 +1,110 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS05_RelativeFunctorCategories.RelativeFunctorPullback
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS02_RelativeCurrying.RelativeCurryingFrames.RelativeCurryingBaseImage
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativePullbackTarget.RelativeMappingPullbackTarget
+
+/-! Native mapping equivalences for the relative functor pullback. These use
+the complete fiber comparisons for pullback projection and ordinary currying.
+Their family computation laws identify these native equivalences with external
+evaluation, including the structural triangles.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeFunctorPullback.Native
+open SCT SCT.Operations SCT.Over SCT.FunctorCategory SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations
+variable {Γ : Context} {I S T : CAT Γ} (family : MAP S (Fun I T)) (Y : CategoryOverBase T)
+  (H : Presentation family Y) (X : CategoryOverBase S)
+
+def mapping : MAP (RelativeMapping.object X H.over) (RelativeMapping.object (source family X) Y) :=
+  RelativeCurrying.Native.comparison Y (family ◦ X.map) ◦
+    RelativeMapping.PullbackTarget.projection H X
+
+def isEquiv : IsEquiv (mapping family Y H X) :=
+  SCT.Equivalence.equiv_compose _ _ (RelativeMapping.PullbackTarget.projectionIsEquiv H X)
+    (RelativeCurrying.Native.isEquiv Y (family ◦ X.map))
+
+/-- External evaluation first projects the relative family to the functor
+category, then uncurries and regroups its parameter. -/
+def evaluateFamily {W : CAT Γ}
+    (a : FunctorOverBase (RelativeMapping.familySource W X) H.over) :
+    FunctorOverBase (RelativeMapping.familySource W (source family X)) Y :=
+  RelativeCurrying.Families.uncurry Y (family ◦ X.map)
+    (RelativeMapping.PullbackTarget.projectFamily H X a)
+
+def familyImage {W : CAT Γ} (h : MAP W (RelativeMapping.object X H.over)) :
+    IdentificationOver (A := One)
+      (RelativeMapping.evaluate (source family X) Y (mapping family Y H X ◦ h))
+      (evaluateFamily family Y H X (RelativeMapping.evaluate X H.over h)) := by
+  calc
+    IdentificationOver (A := One) _
+        (RelativeMapping.evaluate (source family X) Y
+          (RelativeCurrying.Native.comparison Y (family ◦ X.map) ◦
+            (RelativeMapping.PullbackTarget.projection H X ◦ h))) :=
+      RelativeMapping.Families.action (SCT.Ident.Coherence.comp_assoc _ _ _)
+    IdentificationOver (A := One) _
+        (RelativeCurrying.Families.uncurry Y (family ◦ X.map)
+          (RelativeMapping.evaluate ⟨X.category, family ◦ X.map⟩ (RelativeCurrying.target Y)
+            (RelativeMapping.PullbackTarget.projection H X ◦ h))) :=
+      RelativeCurrying.Native.familyImage Y (family ◦ X.map) _
+    IdentificationOver (A := One) _ _ :=
+      RelativeCurrying.Families.compare Y (family ◦ X.map)
+        (RelativeMapping.PullbackTarget.projectionEvaluation H X h)
+
+end SCT.RelativeFunctorPullback.Native
+
+namespace SCT.RelativeFunctorPullback.Constant
+open SCT SCT.Operations SCT.Over
+open SCT.Ident.Coherence SCT.Over.Identifications.OverBase SCT.Product.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I S : CAT Γ} (Y : CategoryOverBase S)
+  (H : Presentation (classifyingMap I S) Y) (X : CategoryOverBase S)
+
+def nativeMapping : MAP (RelativeMapping.object X H.over)
+    (RelativeMapping.object (productSource (I := I) X) Y) :=
+  SourceTransport.Native.mapping (sourceFrame I S X) Y ◦
+    Native.mapping (classifyingMap I S) Y H X
+
+def nativeIsEquiv : IsEquiv (nativeMapping Y H X) :=
+  SCT.Equivalence.equiv_compose _ _ (Native.isEquiv (classifyingMap I S) Y H X)
+    (SourceTransport.Native.isEquiv (sourceFrame I S X) Y)
+
+/-- The final source normalization computes on whole relative families. -/
+def sourceImage {W : CAT Γ} (h : MAP W (RelativeMapping.object X H.over)) :
+    IdentificationOver (A := One)
+      (RelativeMapping.evaluate (productSource (I := I) X) Y (nativeMapping Y H X ◦ h))
+      (SourceTransport.transport (sourceFrame I S X ▷ pr₂)
+        (RelativeMapping.evaluate (source (classifyingMap I S) X) Y
+          (Native.mapping (classifyingMap I S) Y H X ◦ h))) := by
+  calc
+    IdentificationOver (A := One) _
+        (RelativeMapping.evaluate (productSource (I := I) X) Y
+          (SourceTransport.Native.mapping (sourceFrame I S X) Y ◦
+            (Native.mapping (classifyingMap I S) Y H X ◦ h))) :=
+      RelativeMapping.Families.action (comp_assoc _ _ _)
+    IdentificationOver (A := One) _ _ := SourceTransport.Native.familyImage _ _ _
+
+/-- External constant-source evaluation, with the literal product structural
+map restored after projection and uncurrying. -/
+def evaluateFamily {W : CAT Γ}
+    (a : FunctorOverBase (RelativeMapping.familySource W X) H.over) :
+    FunctorOverBase (RelativeMapping.familySource W (productSource (I := I) X)) Y :=
+  SourceTransport.transport (sourceFrame I S X ▷ pr₂)
+    (Native.evaluateFamily (classifyingMap I S) Y H X a)
+
+/-- The native mapping equivalence computes as actual constant-source
+evaluation. This comparison includes the complete triangle over S. -/
+def familyImage {W : CAT Γ} (h : MAP W (RelativeMapping.object X H.over)) :
+    IdentificationOver (A := One)
+      (RelativeMapping.evaluate (productSource (I := I) X) Y (nativeMapping Y H X ◦ h))
+      (evaluateFamily Y H X (RelativeMapping.evaluate X H.over h)) := by
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (sourceFrame I S X ▷ pr₂)
+          (RelativeMapping.evaluate (source (classifyingMap I S) X) Y
+            (Native.mapping (classifyingMap I S) Y H X ◦ h))) :=
+      sourceImage Y H X h
+    IdentificationOver (A := One) _ _ :=
+      SourceTransport.compare _ (Native.familyImage (classifyingMap I S) Y H X h)
+
+end SCT.RelativeFunctorPullback.Constant

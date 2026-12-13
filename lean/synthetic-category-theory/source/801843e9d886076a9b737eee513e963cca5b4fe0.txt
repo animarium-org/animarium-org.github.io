@@ -1,0 +1,95 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.CartesianHomTransport
+
+/-! Transport a Hom equivalence forwards along a cocartesian arrow and its
+cocartesian image under a functor over a fixed base.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.CocartesianHomTransport
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Product.Constructions SCT.DirectedPullback SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Theory SCT.Ident.Coherence SCT.Adjunction.Evaluation SCT.UniversalArrows.RelativeSliceHom SCT.Isomorphism
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B C P : CAT Γ} (q : MAP A C) (p : MAP B C)
+    (L : MAP A B) (over : (id₁ C ◦ q) =₁ (p ◦ L))
+local notation "n" => DirectedEvaluation.Naturality.unitCell (id₁ C)
+local notation "H" => Change.map q (id₁ C) p (id₁ C) L (id₁ C) (id₁ C) over n
+local notation "im" => Change.image q (id₁ C) p (id₁ C) L (id₁ C) (id₁ C) over n
+local notation "old" => DirectedPullback.cone q (id₁ C)
+local notation "newCone" => DirectedPullback.cone p (id₁ C)
+local notation "vertex" => productMap L (id₁ C)
+
+private def vertices : Cone vertex (Cone.right newCone) (DirectedPullback.category q (id₁ C)) :=
+  ⟨(old).right, H, (im).right ⁻¹⟩
+
+private def verticesUniversal : IsPullback (vertices q p L over) := by
+  apply BaseChangeCube.rightIsPullback (F := DirectedPullback.endpoints C) (G := productMap q (id₁ C))
+    (f := DirectedPullback.endpoints C) (g := productMap p (id₁ C)) (p := funPost (C := «[1]») (id₁ C))
+    (q := vertex) (π := productMap (id₁ C) (id₁ C)) (beta := Change.arrowSquare (id₁ C))
+    (gamma := Change.baseSquare q (id₁ C) p (id₁ C) L (id₁ C) (id₁ C) over n)
+    (t := old) (s := newCone) (e := H) (cube := cone_inverse im)
+    (pullback_cone_isPullback _ _) (pullback_cone_isPullback _ _)
+  exact PastingEquivalences.rightEdges _ (SCT.Product.Equivalences.mapIsEquiv _ _ (id_isEquiv C) (id_isEquiv C))
+    (funPost_isEquiv _ (id_isEquiv C))
+
+/-- Changing the left vertex over the same base is a pullback along L,
+with the complete matching of the original change of directed cospan. -/
+def leftSquare : Cone (DirectedPullback.left p (id₁ C)) L (DirectedPullback.category q (id₁ C)) :=
+  Cone.Pasting.flatten (Cone.right newCone) pr₁ (cone_swap (ProductProjection.first L))
+    (cone_swap (vertices q p L over))
+
+def leftUniversal : IsPullback (leftSquare q p L over) :=
+  Pasting.pasteIsPullback _ _ _ (SwappedCone.isPullback (e := ProductProjection.firstIsPullback L)) _
+    (SwappedCone.isPullback (e := verticesUniversal q p L over))
+
+private def sourceVertex (v : MAP P (Ar A)) :
+    (DirectedPullback.left q (id₁ C) ◦ (DirectedEvaluation.source q ◦ v)) =₁ (ev₀ ◦ v) :=
+  ((CosliceEvaluationFrames.evaluationImage q).right ▷ v) ∙ (comp_assoc _ _ _) ⁻¹
+
+variable {x y : MAP P A} (w : MorphismFamily x y) (z : MAP P A)
+local notation "act" => CompositionFunctoriality.map
+local notation "idZ" => identityArrow ◦ z
+local notation "oldEval" => DirectedEvaluation.source q
+local notation "newEval" => DirectedEvaluation.source p
+local notation "firstInput" => oldEval ◦ w.arrow
+local notation "lastInput" => oldEval ◦ idZ
+
+private def onComma (atSource : IsEquiv (act L x z)) : IsEquiv (act H firstInput lastInput) := by
+  let s := leftSquare q p L over
+  have h := Functoriality.inputIsEquiv L
+    (w.source_frame ∙ sourceVertex q w.arrow)
+    ((ConstantFamily.native z).source_frame ∙ sourceVertex q idZ) atSource
+  exact left_isEquiv_from_isPullback h
+    (NativeSquare.square s (leftUniversal q p L over) firstInput lastInput)
+    (NativeSquare.universal s (leftUniversal q p L over) firstInput lastInput)
+
+private def targetEquivalence (S : SegalTheory) :
+    IsEquiv (act ev₁ w.arrow idZ) :=
+  Functoriality.unframeIsEquiv _ _ _ _ _ _ _ (NativeHom.Target.isEquiv w z
+    (S.segal _) (S.segal _) (S.segal _) (S.segal _) (S.squares _) (S.segal _) (S.squares _) (S.squares _))
+
+/-- A functor over a fixed base carries the Hom equivalence at the source
+of w to its target when w and its image pass the two cocartesian tests. -/
+def atTarget (S : SegalTheory) (atSource : IsEquiv (act L x z))
+    (cocart : IsEquiv (CocartesianArrow.homMap q w.arrow z))
+    (imageCocart : IsEquiv (CocartesianArrow.homMap p (funPost L ◦ w.arrow) (L ◦ z))) :
+    IsEquiv (act L y z) := by
+  let idFrame := (ChosenLiftNativeHom.Readout.identityFamily L z).identification
+  have cocart' := Functoriality.inputIsEquiv newEval (id₂ _) idFrame imageCocart
+  have throughComma := CartesianHomTransport.across oldEval H (funPost L) newEval
+    (DirectedEvaluation.Naturality.sourceLaw q p L (id₁ C) over) w.arrow idZ cocart
+    (onComma q p L over w z atSource)
+  have squares := equiv_cancel_left _ _ cocart' throughComma
+  have eval' := Functoriality.inputIsEquiv (ev₁ (C := B)) (id₂ _) idFrame
+    (targetEquivalence (Postcomposition.map L w) (L ◦ z) S)
+  have throughTarget := CartesianHomTransport.across (funPost L) ev₁ ev₁ L (Postcomposition.evaluation one L)
+    w.arrow idZ squares eval'
+  have target := equiv_cancel_right _ _ (targetEquivalence w z S) throughTarget
+  exact Functoriality.inputIsEquiv L (w.target_frame ⁻¹) ((ConstantFamily.native z).target_frame ⁻¹) target
+
+end SCT.Fibration.Pointwise.CocartesianHomTransport
+end

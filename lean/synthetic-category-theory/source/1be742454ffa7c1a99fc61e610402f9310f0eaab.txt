@@ -1,0 +1,128 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS05_CounitCriterion.CocartesianLiftImage
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS06_Closure.CocartesianFunctorCategories.FunctorCategoryClosureTheory
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS06_FunctorCategories.ExchangeOppositeEndpoint
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseIsomorphisms
+
+/-! Pointwise cocartesian transformations, for a whole family of transformations.
+Exchange the walking arrow with the diagram index. Under this equivalence the
+chosen section is pointwise postcomposition with the original lift section.
+Thus factorizations through either section correspond, in both directions.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.DiagramLifts
+open SCT SCT.Operations SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.ArgumentExchange SCT.Morphism SCT.Morphism.Walking SCT.Adjunction
+open SCT.DirectedPullback SCT.Over SCT.Over.Factorization SCT.Equivalence SCT.Ident.Coherence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B P : CAT Γ} (p : MAP A B) (I : CAT Γ)
+  (given : IsCocartesianFibration p) (U : UnivalentTheory)
+local notation "ex" => exchange «[1]» I A
+local notation "back" => exchange I «[1]» A
+local notation "change" => FunctorCategoryCocartesian.comparison p I
+local notation "s" => given.sectionFunctor
+local notation "sI" => (U.cocartesianOnFunctorCategory p I given).sectionFunctor
+
+/-- Components of a P-family of transformations form a single (P × I)-family of arrows. -/
+def components (a : MAP P (Ar (Fun I A))) : MAP (P ×ₛ I) (Ar A) :=
+  funUncurry (ex ◦ a)
+
+private def sectionImage (u : MAP P (category (funPost (C := I) p) (id₁ (Fun I B)))) :
+    (ex ◦ (sI ◦ u)) =₁ (funPost s ◦ (change ◦ u)) := by
+  let m := funPost (C := I) s
+  change (ex ◦ (((back ◦ m) ◦ change) ◦ u)) =₁ _
+  calc
+    _ =₁ ex ◦ ((back ◦ m) ◦ (change ◦ u)) := by exact ex ◁ comp_assoc _ _ _
+    _ =₁ ex ◦ (back ◦ (m ◦ (change ◦ u))) := by exact ex ◁ comp_assoc _ _ _
+    _ =₁ _ := by exact roundtrip _
+
+variable (a : MAP P (Ar (Fun I A)))
+
+/-- Reading a factorization of the transformation gives a factorization of every component. -/
+def componentFactor (lift : Factorization sI a) :
+    Factorization s (components I a) := by
+  let u := factor lift
+  refine FunctorOverBase.functor_over (funUncurry (change ◦ u)) ?_
+  calc
+    _ =₁ funUncurry (funPost s ◦ (change ◦ u)) := by exact (funPost_uncurry _ _) ⁻¹
+    _ =₁ funUncurry (ex ◦ (sI ◦ u)) := by exact evaluate_eq funEval ((sectionImage p I given U u) ⁻¹)
+    _ =₁ _ := by exact evaluate_eq funEval (ex ◁ triangle lift)
+
+/-- Curry the component lifts and use the equivalence on directed inputs to
+recover a lift of the prescribed transformation. -/
+def diagramFactor (lift : Factorization s (components I a)) : Factorization sI a := by
+  let t := factor_through_equiv (FunctorCategoryCocartesian.comparisonIsEquiv p I) (funCurry (factor lift))
+  refine FunctorOverBase.functor_over (factor t) (equiv_reflect (exchangeIsEquiv «[1]» I A) _ _ ?_)
+  refine ?_ ∙ (sectionImage p I given U (factor t))
+  apply reflect funEval (funUniversal I (Ar A))
+  calc
+    _ =₁ s ◦ funUncurry (change ◦ factor t) := by exact funPost_uncurry _ _
+    _ =₁ s ◦ funUncurry (funCurry (factor lift)) := by exact s ◁ evaluate_eq funEval (triangle t)
+    _ =₁ s ◦ factor lift := by exact s ◁ funCurry_β _
+    _ =₁ _ := by exact triangle lift
+
+variable (L : LocalizationTheory) (finite : SCT.Coproduct.Universality Γ)
+
+/-- A family of cocartesian transformations has cocartesian components. -/
+def toComponents (h : IsCocartesianArrowOver (funPost (C := I) p) a) :
+    IsCocartesianArrowOver p (components I a) :=
+  LiftImage.cocartesianOfFactor p given _ L.toUnivalentTheory.toSegalTheory
+    (componentFactor p I given L.toUnivalentTheory a
+      (LiftImage.factorOfCocartesian _ (L.toUnivalentTheory.cocartesianOnFunctorCategory p I given) a L finite h))
+
+/-- A transformation is cocartesian when its components are cocartesian
+after every anima substitution into the family of indices. -/
+def ofComponents (h : IsCocartesianArrowOver p (components I a)) :
+    IsCocartesianArrowOver (funPost (C := I) p) a :=
+  LiftImage.cocartesianOfFactor _ (L.toUnivalentTheory.cocartesianOnFunctorCategory p I given) a
+    L.toUnivalentTheory.toSegalTheory
+    (diagramFactor p I given L.toUnivalentTheory a (LiftImage.factorOfCocartesian p given _ L finite h))
+
+section Transformation
+open SCT.Terminal SCT.Terminal.Constructions SCT.FunctorCategory.CoreOfFun SCT.Product.Constructions SCT.Morphism.HomAndSlices
+variable (alpha : MAP One (Ar (Fun I A)))
+
+/-- The diagram I → Ar A of all components of one transformation. -/
+def componentDiagram : MAP I (Ar A) := Points.decode (ex ◦ alpha)
+
+/-- Its value at i is the literal postcomposition of alpha by evaluation at i. -/
+def evaluation (i : MAP One I) :
+    (componentDiagram I alpha ◦ i) =₁ (funPost (evAt (C := A) i) ◦ alpha) := by
+  let d := ex ◦ alpha
+  calc
+    _ =₁ evAt i ◦ funName (Points.decode d) := by exact (Realization.Objectwise.nameEvaluation _ i) ⁻¹
+    _ =₁ evAt i ◦ d := by exact evAt i ◁ Realization.Objectwise.nameDecode d
+    _ =₁ (evAt i ◦ ex) ◦ alpha := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact ExchangeOppositeEndpoint.endpoint «[1]» A i ▷ alpha
+
+/-- External form of the pointwise criterion. The right-hand condition tests
+all anima families of objects of I, including its generic object over the core. -/
+def criterion :
+    (IsCocartesianArrow (funPost (C := I) p) alpha → IsCocartesianArrowOver p (componentDiagram I alpha)) ×
+    (IsCocartesianArrowOver p (componentDiagram I alpha) → IsCocartesianArrow (funPost (C := I) p) alpha) := by
+  let unit := product_unitL_inverse I
+  let d := components I alpha
+  constructor
+  · intro h
+    have family : IsCocartesianArrowOver (funPost (C := I) p) alpha :=
+      fun Q an r z => EndpointFiber.Functoriality.inputIsEquiv _ (alpha ◁ terminal_identification r (terminate Q))
+        (id₂ _) (h Q an z)
+    let all := toComponents p I given alpha L finite family
+    exact fun Q an r z => EndpointFiber.Functoriality.inputIsEquiv _ (comp_assoc r unit d)
+      (id₂ _) (all Q an (unit ◦ r) z)
+  · intro h
+    have family : IsCocartesianArrowOver p d := by
+      intro Q an r z
+      have image : (d ◦ r) =₁ ((d ◦ unit) ◦ (pr₂ ◦ r)) := by
+        calc
+          _ =₁ d ◦ (id₁ _ ◦ r) := by exact d ◁ (comp_unitL r) ⁻¹
+          _ =₁ d ◦ ((unit ◦ pr₂) ◦ r) := by exact d ◁ ((product_unitL_inverse_pr₂ I) ⁻¹ ▷ r)
+          _ =₁ d ◦ (unit ◦ (pr₂ ◦ r)) := by exact d ◁ comp_assoc _ _ _
+          _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+      exact EndpointFiber.Functoriality.inputIsEquiv _ image (id₂ _) (h Q an (pr₂ ◦ r) z)
+    exact fun Q an => ofComponents p I given alpha L finite family Q an (terminate Q)
+end Transformation
+
+end SCT.Fibration.Cocartesian.DiagramLifts

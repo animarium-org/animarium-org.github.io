@@ -1,0 +1,102 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.EndpointChanges.EndpointChanges
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointConeFraming.EndpointConeFraming
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+
+/-! Remove prescribed endpoint adapters from a Hom lift problem. The base
+arrow is transported through the inverse of the same endpoint-change map;
+the lift comparison retains the complete cospan matching and parameter.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.FramedHomLifts
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Equivalence SCT.Over.Factorization
+open SCT.Ident.Coherence SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+/-- Use the inverse of the authoritative endpoint change, not a separately
+chosen conjugation formula. Its complete image is the factorization triangle. -/
+def baseLift {Γ : Context} {P B T : CAT Γ} {u v u' v' : MAP P B}
+    (source : u =₁ u') (target : v =₁ v') (beta : MAP T (category (f := u') (g := v'))) :
+    Factorization (Changes.map source target) beta :=
+  factor_through_equiv (Changes.isEquiv source target) beta
+
+def baseLiftFrame {Γ : Context} {P B T : CAT Γ} {u v u' v' : MAP P B}
+    (source : u =₁ u') (target : v =₁ v') (beta : MAP T (category (f := u') (g := v'))) :
+    Changes.map source target ◦ factor (baseLift source target beta) =₁ beta ◦ id₁ T :=
+  (comp_unitR beta) ⁻¹ ∙ triangle (baseLift source target beta)
+
+variable {Γ : Context} {P A B T : CAT Γ} (f : MAP A B)
+  (x z : MAP P A) (x' z' : MAP P B)
+  (source : f ◦ x =₁ x') (target : f ◦ z =₁ z')
+
+local notation "raw" => Functoriality.map f x z (f ◦ x) (f ◦ z) (id₂ _) (id₂ _)
+local notation "framed" => Functoriality.map f x z x' z' source target
+local notation "change" => Changes.map source target
+local notation "output" => universal (f := x') (g := z')
+local notation "middle" => universal (f := f ◦ x) (g := f ◦ z)
+local notation "input" => universal (f := x) (g := z)
+
+/-- Compare the actual endpoint-change composite through its entire image. -/
+def fullImage : cone_restrict (change ◦ raw) output ≅ᶜ cone_restrict framed output := by
+  calc
+    _ ≅ᶜ cone_restrict raw (cone_restrict change output) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict raw (Changes.cone source target) := by
+      exact cone_identification_restrict_One _ (Changes.image source target)
+    _ ≅ᶜ cone_change_right (pair_eq source target) (cone_restrict raw middle) := by
+      exact cone_change_right_restrict _ _ _
+    _ ≅ᶜ cone_change_right (pair_eq source target)
+        (Functoriality.onCone f x z (f ◦ x) (f ◦ z) (id₂ _) (id₂ _) input) := by
+      exact cone_change_right_identification _ (Functoriality.image f x z (f ◦ x) (f ◦ z) (id₂ _) (id₂ _))
+    _ ≅ᶜ Functoriality.onCone f x z x' z' source target input := by
+      exact Functoriality.retargetCone f x z x' z' source target input
+    _ ≅ᶜ _ := by exact cone_inverse (Functoriality.image f x z x' z' source target)
+
+def mapImage : change ◦ raw =₁ framed :=
+  pullback_reflect _ _ (fullImage f x z x' z' source target)
+
+/-- Recovery of the map comparison has the prescribed complete cone image. -/
+def mapImageRecovery : ConeIdentificationEquality
+    (cone_action output (mapImage f x z x' z' source target))
+    (cone_identification (fullImage f x z x' z' source target)) :=
+  PullbackRecovery.recovery_law
+
+variable (beta : MAP T (category (f := x') (g := z')))
+
+local notation "rawBeta" => factor (baseLift source target beta)
+
+def leftFrame : change ◦ raw =₁ framed ◦ id₁ (category (f := x) (g := z)) :=
+  (comp_unitR framed) ⁻¹ ∙ mapImage f x z x' z' source target
+
+def cone : Cone framed beta (Pullback raw rawBeta) :=
+  Projected.read raw rawBeta framed beta (id₁ _) (id₁ _) change
+    (leftFrame f x z x' z' source target) (baseLiftFrame source target beta)
+    (pullback_cone raw rawBeta)
+
+def comparison : MAP (Pullback raw rawBeta) (Pullback framed beta) :=
+  pullback_factor (cone f x z x' z' source target beta)
+
+def comparisonImage : cone_restrict (comparison f x z x' z' source target beta)
+    (pullback_cone framed beta) ≅ᶜ cone f x z x' z' source target beta :=
+  pullback_factor_β _
+
+def isEquiv : IsEquiv (comparison f x z x' z' source target beta) :=
+  EquivalentCospans.preserves raw rawBeta framed beta (id₁ _) (id₁ _) change
+    (leftFrame f x z x' z' source target) (baseLiftFrame source target beta)
+    (id_isEquiv _) (id_isEquiv _) (Changes.isEquiv source target)
+    (pullback_cone raw rawBeta) (SCT.Pullback.Constructions.pullback_cone_isPullback _ _)
+
+def baseImage : (pullback_cone framed beta).right ◦ comparison f x z x' z' source target beta =₁
+    (pullback_cone raw rawBeta).right :=
+  comp_unitL _ ∙ (comparisonImage f x z x' z' source target beta).right
+
+/-- Fiberwise uniqueness is invariant under the specified endpoint adapters. -/
+def uniqueRawLifts (given : IsEquiv (pullback_cone framed beta).right) :
+    IsEquiv (pullback_cone raw rawBeta).right :=
+  equiv_transport (baseImage f x z x' z' source target beta)
+    (equiv_compose _ _ (isEquiv f x z x' z' source target beta) given)
+
+end SCT.FunctorialityUniversals.FramedHomLifts

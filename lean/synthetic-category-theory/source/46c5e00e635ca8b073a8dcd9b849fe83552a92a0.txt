@@ -1,0 +1,232 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.IdentificationSquares
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Inverses
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.FunctorCoherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.EndpointTransport
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeIdentifications
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.Cones
+/-! # Transporting cones along changes of the cospan
+
+Operations on a single cone over `f : C → E ← D : g`: changing `g` or `f` along
+an identification, swapping the cone to one over `g, f`, replacing the matching
+by an identified one, and replacing the legs by identified functors. Each
+operation preserves identifications of cones, commutes with restriction, and
+is undone by its inverse operation.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Transport
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+open SCT.Ident.Specialization
+open SCT.Ident.Square
+open SCT.Ident.Inverses
+open SCT.Ident.FunctorCoherence
+open SCT.Ident.EndpointTransport
+open SCT.Cone.Identifications
+open SCT.Cone
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+section
+variable {Γ : Context}
+
+/-- Change the right map of the cospan along `δ : g = g'`: the legs stay and
+the matching is composed with `δ ⋆ right`. -/
+def cone_change_right {C D E T : CAT Γ} {f : MAP C E} {g g' : MAP D E} (δ : g =₁ g') (s : Cone f g T) :
+    Cone f g' T :=
+  { left := Cone.left s
+  , right := Cone.right s
+  , «match» := (δ ▷ Cone.right s) ∙ Cone.«match» s }
+
+/-- Changing the right map preserves identifications of cones. -/
+def cone_change_right_identification {C D E T : CAT Γ} {f : MAP C E} {g g' : MAP D E} (δ : g =₁ g') {s t : Cone f g T} (Φ : ConeIdentification₁ s t) :
+    ConeIdentification₁ ((cone_change_right (Γ := Γ)) δ s) ((cone_change_right (Γ := Γ)) δ t) :=
+  { left := ConeIdentification₁.left (s := s) (t := t) Φ
+  , right := ConeIdentification₁.right (s := s) (t := t) Φ
+  , compatible := paste_square₂ (ConeIdentification₁.compatible Φ)
+      (unconst_sides₂ (interchange_fixedOuter δ (ConeIdentification₁.right (s := s) (t := t) Φ))) }
+
+/-- Replace the matching of a cone by another identification `ν`. -/
+def cone_retarget_match {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} (s : Cone f g T) (ν : (f ◦ Cone.left s) =₁ (g ◦ Cone.right s)) :
+    Cone f g T :=
+  { left := Cone.left s, right := Cone.right s, «match» := ν }
+
+/-- If the new matching `ν` is identified with the old one, the cones are
+identified, with identity legs. -/
+def cone_retarget_match_identification {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} (s : Cone f g T) (ν : (f ◦ Cone.left s) =₁ (g ◦ Cone.right s)) (q : Cone.«match» s =₂ ν) :
+    ConeIdentification₁ s ((cone_retarget_match (Γ := Γ)) s ν) :=
+  let normalize_left : (ν ∙ (f ◁ id₂ (Cone.left s))) =₂ ν := Single.comp₂_unitR ν ∙
+    comp₂_cong (id₂ ν) (postWhisker_id₂ f (Cone.left s))
+  let normalize_right : ((g ◁ id₂ (Cone.right s)) ∙ Cone.«match» s) =₂ Cone.«match» s := Single.comp₂_unitL (Cone.«match» s) ∙
+    comp₂_cong (postWhisker_id₂ g (Cone.right s)) (id₂ (Cone.«match» s))
+  { left := id₂ (Cone.left s)
+  , right := id₂ (Cone.right s)
+  , compatible := normalize_right ⁻¹ ∙ (q ⁻¹ ∙ normalize_left) }
+
+/-- Changing along `δ` and then along `δ⁻¹` gives back the cone. -/
+def cone_change_right_inverse {C D E T : CAT Γ} {f : MAP C E} {g g' : MAP D E} (δ : g =₁ g') (s : Cone f g T) :
+    ConeIdentification₁ ((cone_change_right (Γ := Γ)) (δ ⁻¹) ((cone_change_right (Γ := Γ)) δ s)) s :=
+  (cone_retarget_match_identification (Γ := Γ)) (cone_change_right (δ ⁻¹) (cone_change_right δ s)) (Cone.«match» s)
+  (Single.comp₂_unitL (Cone.«match» s) ∙
+    (comp₂_cong (Single.comp₂_inverseL (δ ▷ Cone.right s)) (id₂ (Cone.«match» s)) ∙
+      ((comp₂_assoc ((δ ▷ Cone.right s) ⁻¹) (δ ▷ Cone.right s) (Cone.«match» s)) ⁻¹ ∙
+        comp₂_cong (preWhisker_inverse δ (Cone.right s))
+          (id₂ ((δ ▷ Cone.right s) ∙ Cone.«match» s)))))
+
+/-- Changing along `δ⁻¹` and then along `δ` gives back the cone. -/
+def cone_change_right_inverseR {C D E T : CAT Γ} {f : MAP C E} {g g' : MAP D E} (δ : g =₁ g') (s : Cone f g' T) :
+    ConeIdentification₁ ((cone_change_right (Γ := Γ)) δ ((cone_change_right (Γ := Γ)) (δ ⁻¹) s)) s :=
+  (cone_retarget_match_identification (Γ := Γ)) (cone_change_right δ (cone_change_right (δ ⁻¹) s)) (Cone.«match» s)
+  (Single.comp₂_unitL (Cone.«match» s) ∙
+    (comp₂_cong (Single.comp₂_inverseR (δ ▷ Cone.right s)) (id₂ (Cone.«match» s)) ∙
+      ((comp₂_assoc (δ ▷ Cone.right s) ((δ ▷ Cone.right s) ⁻¹) (Cone.«match» s)) ⁻¹ ∙
+        comp₂_cong (id₂ (δ ▷ Cone.right s))
+          (comp₂_cong (preWhisker_inverse δ (Cone.right s)) (id₂ (Cone.«match» s))))))
+
+/-- Changing the right map commutes with restriction. -/
+def cone_change_right_restrict {C D E R T : CAT Γ} {f : MAP C E} {g g' : MAP D E} (δ : g =₁ g') (r : MAP R T) (s : Cone f g T) :
+    ConeIdentification₁ (cone_restrict r ((cone_change_right (Γ := Γ)) δ s)) ((cone_change_right (Γ := Γ)) δ (cone_restrict r s)) :=
+  let changed_associator := comp_assoc r (Cone.right s) g'
+  let original_associator := comp_assoc r (Cone.right s) g
+  let arrow_restricted := (δ ▷ Cone.right s) ▷ r
+  let match_restricted := Cone.«match» s ▷ r
+  let inverse_left_associator := (comp_assoc r (Cone.left s) f) ⁻¹
+  let tail := match_restricted ∙ inverse_left_associator
+  let normalization : Cone.«match» (cone_restrict r ((cone_change_right (Γ := Γ)) δ s)) =₂
+    Cone.«match» ((cone_change_right (Γ := Γ)) δ (cone_restrict r s)) := comp₂_assoc (δ ▷ (Cone.right s ◦ r)) original_associator tail ∙
+    (comp₂_cong (Single.preWhisker_comp δ (Cone.right s) r) (id₂ tail) ∙
+      ((comp₂_assoc changed_associator arrow_restricted tail) ⁻¹ ∙
+        comp₂_cong (id₂ changed_associator)
+          (comp₂_assoc arrow_restricted match_restricted inverse_left_associator ∙
+            comp₂_cong (preWhisker_comp₂ (δ ▷ Cone.right s) (Cone.«match» s) r)
+              (id₂ inverse_left_associator))))
+  (cone_retarget_match_identification (Γ := Γ)) _ _ normalization
+
+/-- The swapped cone over `g, f`: exchange the legs and invert the matching. -/
+def cone_swap {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} (s : Cone f g T) :
+    Cone g f T :=
+  { left := Cone.right s, right := Cone.left s, «match» := (Cone.«match» s) ⁻¹ }
+
+/-- Swapping preserves identifications of cones. -/
+def cone_swap_identification {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} {s t : Cone f g T} (Φ : ConeIdentification₁ s t) :
+    ConeIdentification₁ ((cone_swap (Γ := Γ)) s) ((cone_swap (Γ := Γ)) t) :=
+  { left := ConeIdentification₁.right (s := s) (t := t) Φ
+  , right := ConeIdentification₁.left (s := s) (t := t) Φ
+  , compatible := inverse_square₂ (ConeIdentification₁.compatible Φ) }
+
+/-- Change the left map of the cospan, by swapping, changing the right map and
+swapping back. -/
+def cone_change_left {C D E T : CAT Γ} {f f' : MAP C E} {g : MAP D E} (δ : f =₁ f') (s : Cone f g T) :
+    Cone f' g T :=
+  (cone_swap (Γ := Γ)) ((cone_change_right (Γ := Γ)) δ ((cone_swap (Γ := Γ)) s))
+
+/-- Changing the left map preserves identifications of cones. -/
+def cone_change_left_identification {C D E T : CAT Γ} {f f' : MAP C E} {g : MAP D E} (δ : f =₁ f') {s t : Cone f g T} (Φ : ConeIdentification₁ s t) :
+    ConeIdentification₁ ((cone_change_left (Γ := Γ)) δ s) ((cone_change_left (Γ := Γ)) δ t) :=
+  (cone_swap_identification (Γ := Γ))
+  ((cone_change_right_identification (Γ := Γ)) δ ((cone_swap_identification (Γ := Γ)) Φ))
+
+/-- Swapping twice gives back the cone. -/
+def cone_swap_twice {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} (s : Cone f g T) :
+    ConeIdentification₁ ((cone_swap (Γ := Γ)) ((cone_swap (Γ := Γ)) s)) s :=
+  (cone_retarget_match_identification (Γ := Γ)) (cone_swap (cone_swap s)) (Cone.«match» s)
+  (inverse_inverse (Cone.«match» s))
+
+/-- Swapping commutes with restriction. -/
+def cone_swap_restrict {C D E R T : CAT Γ} {f : MAP C E} {g : MAP D E} (r : MAP R T) (s : Cone f g T) :
+    ConeIdentification₁ (cone_restrict r ((cone_swap (Γ := Γ)) s)) ((cone_swap (Γ := Γ)) (cone_restrict r s)) :=
+  let left_associator := comp_assoc r (Cone.left s) f
+  let right_associator := comp_assoc r (Cone.right s) g
+  let restricted_match := Cone.«match» s ▷ r
+  let normalization : Cone.«match» ((cone_swap (Γ := Γ)) (cone_restrict r s)) =₂
+    Cone.«match» (cone_restrict r ((cone_swap (Γ := Γ)) s)) :=
+    comp₂_cong (id₂ left_associator)
+      (comp₂_cong ((preWhisker_inverse (Cone.«match» s) r) ⁻¹) (id₂ (right_associator ⁻¹))) ∙
+    (comp₂_assoc left_associator (restricted_match ⁻¹) (right_associator ⁻¹) ∙
+      (comp₂_cong
+        (comp₂_cong (inverse_inverse left_associator) (id₂ (restricted_match ⁻¹)) ∙
+          inverse_composite restricted_match (left_associator ⁻¹))
+        (id₂ (right_associator ⁻¹)) ∙
+        inverse_composite right_associator (restricted_match ∙ left_associator ⁻¹)))
+  (cone_retarget_match_identification (Γ := Γ)) _ _ (normalization ⁻¹)
+
+/-- Swap a cone image. An image `Φ` of `s` under `r` gives the image of the
+swapped cone under `r`: compare restriction with swapping, then swap `Φ`
+(exchanging its two projection identifications). -/
+def cone_swap_image {C D E R T : CAT Γ} {f : MAP C E} {g : MAP D E} {r : MAP R T}
+    {s : Cone f g T} {t : Cone f g R} (Φ : ConeIdentification₁ (cone_restrict r s) t) :
+    ConeIdentification₁ (cone_restrict r ((cone_swap (Γ := Γ)) s)) ((cone_swap (Γ := Γ)) t) :=
+  cone_compose ((cone_swap_identification (Γ := Γ)) Φ) ((cone_swap_restrict (Γ := Γ)) r s)
+
+/-- The matching of a cone with changed left map is `match s ∘ (δ ⋆ left)⁻¹`. -/
+def cone_change_left_matching {C D E T : CAT Γ} {f f' : MAP C E} {g : MAP D E} (δ : f =₁ f') (s : Cone f g T) :
+    Cone.«match» ((cone_change_left (Γ := Γ)) δ s) =₂ (Cone.«match» s ∙ (δ ▷ Cone.left s) ⁻¹) :=
+  comp₂_cong (inverse_inverse (Cone.«match» s)) (id₂ ((δ ▷ Cone.left s) ⁻¹)) ∙
+  inverse_composite (δ ▷ Cone.left s) ((Cone.«match» s) ⁻¹)
+
+/-- Replace the legs along identifications `α : left s = p` and `β : right s = q`,
+transporting the matching. -/
+def cone_change_legs {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} (s : Cone f g T) (p : MAP T C) (q : MAP T D) (α : Cone.left s =₁ p) (β : Cone.right s =₁ q) :
+    Cone f g T :=
+  { left := p, right := q
+  , «match» := changeEndpoints (f ◁ α) (g ◁ β) (Cone.«match» s) }
+
+/-- The original cone is identified with the one with changed legs. -/
+def cone_change_legs_β {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} (s : Cone f g T) (p : MAP T C) (q : MAP T D) (α : Cone.left s =₁ p) (β : Cone.right s =₁ q) :
+    ConeIdentification₁ s ((cone_change_legs (Γ := Γ)) s p q α β) :=
+  { left := α, right := β
+  , compatible := transpose_square₂ (changeEndpoints_to_square
+      (f ◁ α) (g ◁ β) (Cone.«match» s) (Cone.«match» ((cone_change_legs (Γ := Γ)) s p q α β))
+      (id₂ (Cone.«match» ((cone_change_legs (Γ := Γ)) s p q α β)))) }
+
+/-- Changing the legs of `s` along an identification `s = t` gives the matching of `t`. -/
+def cone_change_legs_match {C D E T : CAT Γ} {f : MAP C E} {g : MAP D E} {s t : Cone f g T} (Φ : ConeIdentification₁ s t) :
+    Cone.«match» ((cone_change_legs (Γ := Γ)) s (Cone.left t) (Cone.right t) (ConeIdentification₁.left (s := s) (t := t) Φ) (ConeIdentification₁.right (s := s) (t := t) Φ)) =₂ Cone.«match» t :=
+  square_to_changeEndpoints
+  (f ◁ ConeIdentification₁.left (s := s) (t := t) Φ) (g ◁ ConeIdentification₁.right (s := s) (t := t) Φ)
+  (Cone.«match» s) (Cone.«match» t) (transpose_square₂ (ConeIdentification₁.compatible Φ))
+
+/-- Changing the left map along `δ` and back gives back the cone. -/
+def cone_change_left_inverse {C D E T : CAT Γ} {f f' : MAP C E} {g : MAP D E} (δ : f =₁ f') (s : Cone f g T) :
+    ConeIdentification₁ ((cone_change_left (Γ := Γ)) (δ ⁻¹) ((cone_change_left (Γ := Γ)) δ s)) s :=
+  cone_compose ((cone_swap_twice (Γ := Γ)) s)
+  (cone_compose ((cone_swap_identification (Γ := Γ)) ((cone_change_right_inverse (Γ := Γ)) δ ((cone_swap (Γ := Γ)) s)))
+    ((cone_swap_identification (Γ := Γ)) ((cone_change_right_identification (Γ := Γ)) (δ ⁻¹)
+      ((cone_swap_twice (Γ := Γ)) ((cone_change_right (Γ := Γ)) δ ((cone_swap (Γ := Γ)) s))))))
+
+/-- Changing the left map along `δ⁻¹` and back gives back the cone. -/
+def cone_change_left_inverseR {C D E T : CAT Γ} {f f' : MAP C E} {g : MAP D E} (δ : f =₁ f') (s : Cone f' g T) :
+    ConeIdentification₁ ((cone_change_left (Γ := Γ)) δ ((cone_change_left (Γ := Γ)) (δ ⁻¹) s)) s :=
+  cone_compose ((cone_swap_twice (Γ := Γ)) s)
+  (cone_compose ((cone_swap_identification (Γ := Γ)) ((cone_change_right_inverseR (Γ := Γ)) δ ((cone_swap (Γ := Γ)) s)))
+    ((cone_swap_identification (Γ := Γ)) ((cone_change_right_identification (Γ := Γ)) δ
+      ((cone_swap_twice (Γ := Γ)) ((cone_change_right (Γ := Γ)) (δ ⁻¹) ((cone_swap (Γ := Γ)) s))))))
+
+/-- Changing the left map commutes with restriction. -/
+def cone_change_left_restrict {C D E R T : CAT Γ} {f f' : MAP C E} {g : MAP D E} (δ : f =₁ f') (r : MAP R T) (s : Cone f g T) :
+    ConeIdentification₁ (cone_restrict r ((cone_change_left (Γ := Γ)) δ s)) ((cone_change_left (Γ := Γ)) δ (cone_restrict r s)) :=
+  cone_compose
+  ((cone_swap_identification (Γ := Γ)) ((cone_change_right_identification (Γ := Γ)) δ ((cone_swap_restrict (Γ := Γ)) r s)))
+  (cone_compose ((cone_swap_identification (Γ := Γ)) ((cone_change_right_restrict (Γ := Γ)) δ r ((cone_swap (Γ := Γ)) s)))
+    ((cone_swap_restrict (Γ := Γ)) r ((cone_change_right (Γ := Γ)) δ ((cone_swap (Γ := Γ)) s))))
+end 
+/-- Restriction preserves the inverse matching of a swapped cone. -/
+def swappedRestrictionInverse {A B Z P Q : CAT Γ} {a : MAP A Z} {b : MAP B Z}
+    (s : Cone a b P) (r : MAP Q P) :
+    (cone_restrict r s).match =₂ (cone_restrict r (cone_swap s)).match ⁻¹ := by
+  let image := cone_swap_restrict r s
+  have matching : (cone_restrict r s).match ⁻¹ =₂ (cone_restrict r (cone_swap s)).match := by
+    calc
+      _ =₂ (cone_swap (cone_restrict r s)).match ∙ (b ◁ id₂ _) := by
+        exact (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)) ⁻¹
+      _ =₂ (a ◁ id₂ _) ∙ (cone_restrict r (cone_swap s)).match := by exact image.compatible
+      _ =₂ _ := by exact Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)
+  exact (inv₂ ◁ matching) ∙ (inverse_inverse _) ⁻¹
+
+end SCT.Cone.Transport

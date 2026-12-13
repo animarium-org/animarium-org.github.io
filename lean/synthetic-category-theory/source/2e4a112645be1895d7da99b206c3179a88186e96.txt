@@ -1,0 +1,105 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedCones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.CompositeCones
+
+/-! # Maps of cospans over the identity
+
+When a map of cospans is the identity on the common base, reading a cone only
+corrects the endpoints of its matching. If moreover the right side is the
+identity, the reading is the cone obtained by changing the left functor along
+`δ : F = H p` and composing the left leg with `p`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Projected.IdentityBase
+open SCT SCT.Operations SCT.Cone SCT.Cone.Transport SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle.Coherence SCT.Ident.FunctorCoherence SCT.Ident.EndpointTransport
+open SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A A' Z T : CAT Γ}
+  (F : MAP A Z) (H : MAP A' Z) (p : MAP A A') (δ : F =₁ (H ◦ p))
+
+/-- Over the identity base, the left correction is `δ` followed by a unitor. -/
+def frame (u : MAP T A) :
+    leftNormal F H p (id₁ Z) (δ ∙ comp_unitL F) u =₂
+      ((comp_assoc u p H ∙ (δ ▷ u)) ∙ comp_unitL (F ◦ u)) := by
+  calc
+    _ =₂ comp_assoc u p H ∙ (((δ ▷ u) ∙ (comp_unitL F ▷ u)) ∙
+        (comp_assoc u F (id₁ Z)) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _))
+    _ =₂ comp_assoc u p H ∙ ((δ ▷ u) ∙
+        ((comp_unitL F ▷ u) ∙ (comp_assoc u F (id₁ Z)) ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ comp_assoc u p H ∙ ((δ ▷ u) ∙ comp_unitL (F ◦ u)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (unit_corner u F))
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+/-- The right endpoint correction for the identity of `B`. -/
+private def rightUnit {B : CAT Γ} (G : MAP B Z) (v : MAP T B) :
+    (comp_assoc v (id₁ B) G ∙ ((comp_unitR G) ⁻¹ ▷ v)) =₂ (G ◁ comp_unitL v) ⁻¹ := by
+  calc
+    _ =₂ comp_assoc v (id₁ B) G ∙ (comp_unitR G ▷ v) ⁻¹ := by
+      exact comp₂_cong (id₂ _) (preWhisker_inverse _ _)
+    _ =₂ comp_assoc v (id₁ B) G ∙
+        ((G ◁ comp_unitL v) ∙ comp_assoc v (id₁ B) G) ⁻¹ := by
+      exact comp₂_cong (id₂ _) (inv₂ ◁ Whiskered.triangle v G)
+    _ =₂ comp_assoc v (id₁ B) G ∙
+        ((comp_assoc v (id₁ B) G) ⁻¹ ∙ (G ◁ comp_unitL v) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (inverse_composite _ _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+variable {B B' : CAT Γ} (G : MAP B Z) (K : MAP B' Z)
+  (q : MAP B B') (ε : G =₁ (K ◦ q))
+
+/-- Reading over the identity base corrects the endpoints of the matching by `δ` and `ε`. -/
+def matching (t : Cone F G T) :
+    (read F G H K p q (id₁ Z) (δ ∙ comp_unitL F) (ε ∙ comp_unitL G) t).match =₂
+      changeEndpoints (comp_assoc t.left p H ∙ (δ ▷ t.left))
+        (comp_assoc t.right q K ∙ (ε ▷ t.right)) t.match := by
+  let l := comp_assoc t.left p H ∙ (δ ▷ t.left)
+  let r := comp_assoc t.right q K ∙ (ε ▷ t.right)
+  have unitImage : changeEndpoints (comp_unitL (F ◦ t.left)) (comp_unitL (G ◦ t.right))
+      (id₁ Z ◁ t.match) =₂ t.match :=
+    square_to_changeEndpoints _ _ _ _ (Single.postWhisker_id t.match)
+  calc
+    _ =₂ changeEndpoints (l ∙ comp_unitL (F ◦ t.left))
+        (r ∙ comp_unitL (G ◦ t.right)) (id₁ Z ◁ t.match) := by
+      exact comp₂_cong (frame G K q ε t.right)
+        (comp₂_cong (id₂ _) (inv₂ ◁ frame F H p δ t.left))
+    _ =₂ changeEndpoints l r
+        (changeEndpoints (comp_unitL (F ◦ t.left)) (comp_unitL (G ◦ t.right)) (id₁ Z ◁ t.match)) := by
+      exact (changeEndpoints_iterated _ _ _ _ _) ⁻¹
+    _ =₂ _ := by exact changeEndpoints_cong l r unitImage
+
+/-- With identity on the right, reading is changing `F` along `δ` and composing with `p`. -/
+def composite (t : Cone F G T) :
+    read F G H G p (id₁ B) (id₁ Z) (δ ∙ comp_unitL F)
+      ((comp_unitR G) ⁻¹ ∙ comp_unitL G) t ≅ᶜ
+      Composite.cone p H (cone_change_left δ t) := by
+  let s := read F G H G p (id₁ B) (id₁ Z) (δ ∙ comp_unitL F)
+    ((comp_unitR G) ⁻¹ ∙ comp_unitL G) t
+  let target := Composite.cone p H (cone_change_left δ t)
+  let l := comp_assoc t.left p H ∙ (δ ▷ t.left)
+  let r := G ◁ comp_unitL t.right
+  have recovered : (r ∙ s.match) =₂ target.match := by
+    calc
+      _ =₂ r ∙ changeEndpoints l
+          (comp_assoc t.right (id₁ B) G ∙ ((comp_unitR G) ⁻¹ ▷ t.right)) t.match := by
+        exact comp₂_cong (id₂ _) (matching F H p δ G G (id₁ B) ((comp_unitR G) ⁻¹) t)
+      _ =₂ r ∙ (r ⁻¹ ∙ (t.match ∙ l ⁻¹)) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (rightUnit G t.right) (id₂ _))
+      _ =₂ t.match ∙ l ⁻¹ := by exact comp_inv_left _ _
+      _ =₂ t.match ∙ ((δ ▷ t.left) ⁻¹ ∙ (comp_assoc t.left p H) ⁻¹) := by
+        exact comp₂_cong (id₂ _) (inverse_composite _ _)
+      _ =₂ (t.match ∙ (δ ▷ t.left) ⁻¹) ∙ (comp_assoc t.left p H) ⁻¹ := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong ((cone_change_left_matching δ t) ⁻¹) (id₂ _)
+  refine ⟨id₂ _, comp_unitL t.right, ?_⟩
+  calc
+    _ =₂ target.match ∙ id₂ _ := by exact comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+    _ =₂ target.match := by exact Single.comp₂_unitR _
+    _ =₂ _ := by exact recovered ⁻¹
+
+end SCT.Cone.Projected.IdentityBase
+

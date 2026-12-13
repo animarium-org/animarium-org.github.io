@@ -1,0 +1,66 @@
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS03_FullSubcategories.EndpointCollections.EndpointCollection
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS01_Substitution.PostcompositionRestriction
+
+/-! A family whose objects lie in the collection has both ends of every
+arrow in the collection. Lift those arrows, then use the arrow presentation.
+
+Manuscript: Section 3.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Subcategory.ObjectCollection.Families
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Morphism.Walking
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.InternalPostcomposition SCT.Over SCT.Over.Factorization
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback.Squares
+open SCT.Product.Constructions SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D P : CAT Γ} {objects : ObjectCollection C}
+variable (pAn : isAn P) (h : MAP P (Map D C))
+variable (onObjects : Factorization (mapPost (C := Core D) objects.inclusion) (post One D C ◦ h))
+
+/-- Evaluate the supplied factorization of the action on objects. -/
+def evaluatedObjects : Factorization objects.inclusion (uncurry (post One D C ◦ h)) :=
+  FunctorOverBase.functor_over (uncurry (factor onObjects))
+    (uncurry_eq (triangle onObjects) ∙ (mapPost_uncurry objects.inclusion (factor onObjects)) ⁻¹)
+
+def endpoint (vertex : MAP One «[1]») : Factorization objects.inclusion
+    (mapPre vertex ◦ uncurry (post «[1]» D C ◦ h)) :=
+  factorization_retarget ((restrictArgument pAn vertex h) ⁻¹)
+    (factorization_restrict (evaluatedObjects h onObjects) (productMap (id₁ P) (mapPre vertex)))
+
+/-- A single endpoint-membership cone assembles the evaluated arrow lift. -/
+def evaluatedArrows : Factorization objects.endpointCollection.inclusion (uncurry (post «[1]» D C ◦ h)) :=
+  Membership.lift _ (endpoint pAn h onObjects zero) (endpoint pAn h onObjects one)
+
+def onArrows : Factorization (mapPost (C := Map «[1]» D) objects.endpointCollection.inclusion)
+    (post «[1]» D C ◦ h) := by
+  let evaluated := evaluatedArrows pAn h onObjects
+  refine FunctorOverBase.functor_over (mapCurry pAn (factor evaluated)) ?_
+  apply uncurry_reflect pAn
+  calc
+    _ =₁ objects.endpointCollection.inclusion ◦ uncurry (mapCurry pAn (factor evaluated)) := by
+      exact mapPost_uncurry _ _
+    _ =₁ objects.endpointCollection.inclusion ◦ factor evaluated := by
+      exact objects.endpointCollection.inclusion ◁ mapCurry_β pAn _
+    _ =₁ _ := by exact triangle evaluated
+
+variable (presentation : ArrowPresentation objects.endpointCollection)
+
+def cone : Cone (post «[1]» D C) (mapPost (C := Map «[1]» D) objects.endpointCollection.inclusion) P where
+  left := h
+  right := factor (onArrows pAn h onObjects)
+  «match» := (triangle (onArrows pAn h onObjects)) ⁻¹
+
+def lift : Factorization (mapPost (C := D) presentation.inclusion) h :=
+  FunctorOverBase.functor_over
+    (UniversalCone.factor (s := ArrowPresentation.square presentation.inclusion _ presentation.arrows D)
+      (e := presentation.universal D) (cone pAn h onObjects))
+    (UniversalCone.β (s := ArrowPresentation.square presentation.inclusion _ presentation.arrows D)
+      (e := presentation.universal D) (cone pAn h onObjects)).left
+
+def image : ConeIdentification₁
+    (cone_restrict (factor (lift pAn h onObjects presentation))
+      (ArrowPresentation.square presentation.inclusion _ presentation.arrows D)) (cone pAn h onObjects) :=
+  UniversalCone.β (s := ArrowPresentation.square presentation.inclusion _ presentation.arrows D)
+    (e := presentation.universal D) _
+end SCT.Subcategory.ObjectCollection.Families

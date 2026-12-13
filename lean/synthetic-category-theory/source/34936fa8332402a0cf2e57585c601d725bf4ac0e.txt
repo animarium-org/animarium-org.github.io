@@ -1,0 +1,51 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.Operations
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.Functoriality
+
+/-! Functors act on framed arrow families. The endpoint frames are composed
+relative triangles, so their comparison laws use the general over-base calculus.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.Postcomposition
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family.Operations
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Ident.Coherence SCT.Ident.Triangle SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {I P C D : CAT Γ}
+
+/-- Evaluation commutes with postcomposition, using the specified curry beta. -/
+def evaluation (a : MAP One I) (F : MAP C D) :
+    (evAt a ◦ funPost F) =₁ (F ◦ evAt a) :=
+  comp_assoc (insert a) (funEval (C := I) (D := C)) F ∙
+    ((funPost_β (C := I) F ▷ insert a) ∙ AtPoint.uncurry_image (a := a) (funPost F))
+
+def frame (F : MAP C D) (a : MAP One I) (arrow : MAP P (Fun I C))
+    {vertex : MAP P C} (given : (evAt a ◦ arrow) =₁ vertex) :
+    (evAt a ◦ (funPost F ◦ arrow)) =₁ (F ◦ vertex) :=
+  compose_triangle (evAt a) (funPost F) (evaluation a F) arrow
+    (post_triangle F (evAt a) arrow given)
+
+def map (F : MAP C D) {x y : MAP P C} (given : MorphismFamily x y) :
+    MorphismFamily (F ◦ x) (F ◦ y) where
+  arrow := funPost F ◦ given.arrow
+  source_frame := frame F zero given.arrow given.source_frame
+  target_frame := frame F one given.arrow given.target_frame
+
+def frameComparison (F : MAP C D) (a : MAP One I)
+    {before after : MAP P (Fun I C)} {vertex : MAP P C}
+    {first : (evAt a ◦ before) =₁ vertex} {second : (evAt a ◦ after) =₁ vertex}
+    (change : before =₁ after) (given : CompatibleOver (evAt a) first second change) :
+    CompatibleOver (evAt a) (frame F a before first) (frame F a after second)
+      (funPost F ◁ change) :=
+  compatible_post (evAt a) (funPost F) (evaluation a F)
+    (post_triangle F (evAt a) before first) (post_triangle F (evAt a) after second) change
+    (compatible_postcompose F (evAt a) first second change given)
+
+def comparison (F : MAP C D) {x y : MAP P C} {first second : MorphismFamily x y}
+    (given : MorphismFamilyIdentification One first second) :
+    MorphismFamilyIdentification One (map F first) (map F second) :=
+  family_comparison _ _ (funPost F ◁ given.identification)
+    (frameComparison F zero given.identification (FamilyComparison.source (given := given)))
+    (frameComparison F one given.identification (FamilyComparison.target (given := given)))
+end SCT.Morphism.Family.Postcomposition

@@ -1,0 +1,106 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS04_RegroupingProducts.RegroupingSubstitution.RegroupingComposition
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductPairingComposition
+
+/-! # The regrouping and a composite substitution: the action
+
+The substitution `(g × id) × id` applied to the regrouped tuple, and its
+compatibility with the composition law along `g` and `r`.
+
+Manuscript: Section 1.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Product.FirstFactorSubstitution.Backward.Composition
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Coherence.Composition SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.FunctorCoherence SCT.Ident.Triangle
+open SCT.Product.UniversalProperty SCT.Product.UniversalProperty.Calculus
+open SCT.Product.UniversalProperty.Coordinates SCT.Product.Constructions
+open SCT.Product.Pairing SCT.Product.ProductPairing SCT.Product.ProductFunctor
+open SCT.Product.ProductFunctorCoherence SCT.Product.ProductPairingComposition
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {Q R Y X C : CAT Γ} (g : MAP R Y) (r : MAP Q R)
+
+local notation "inputFirst" => (pr₁ : MAP (Q ×ₛ (X ×ₛ C)) Q)
+local notation "inputSecond" => (pr₁ ◦ (pr₂ : MAP (Q ×ₛ (X ×ₛ C)) (X ×ₛ C)))
+local notation "c" => (pr₂ ◦ (pr₂ : MAP (Q ×ₛ (X ×ₛ C)) (X ×ₛ C)))
+local notation "Jg" => productMap g (id₁ X)
+local notation "Jr" => productMap r (id₁ X)
+local notation "Jgr" => productMap (g ◦ r) (id₁ X)
+
+/-- `((g r) pr₁, pr₁ pr₂) = (g (r pr₁), pr₁ pr₂)`, by the associator. -/
+def innerFinish : pair ((g ◦ r) ◦ inputFirst) inputSecond =₁ pair (g ◦ (r ◦ inputFirst)) inputSecond :=
+  pair_eq (comp_assoc inputFirst r g) (id₂ inputSecond)
+
+/-- `(g × id)(r pr₁, pr₁ pr₂) = ((g r) pr₁, pr₁ pr₂)`. -/
+def innerAction : (Jg ◦ pair (r ◦ inputFirst) inputSecond) =₁ pair ((g ◦ r) ◦ inputFirst) inputSecond :=
+  (innerFinish (X := X) (C := C) g r) ⁻¹ ∙
+    PairInput.at_pair (f := g) (p := r ◦ inputFirst) (x := inputSecond)
+
+/-- `innerAction` agrees with the composite of the inner substitutions. -/
+def innerActionComposition :
+    (innerAction (X := X) (C := C) g r ∙
+      ((Jg ◁ Coordinates.innerRight (X := X) (C := C) r) ∙ comp_assoc (pair inputFirst inputSecond) Jr Jg)) =₂
+    (Coordinates.innerRight (X := X) (C := C) (g ◦ r) ∙
+      (productMap_first_comp (C := X) g r ▷ pair inputFirst inputSecond)) := by
+  let finish := innerFinish (X := X) (C := C) g r
+  let raw := PairInput.at_pair (f := g) (p := r ◦ inputFirst) (x := inputSecond)
+  let path := (Jg ◁ Coordinates.innerRight (X := X) (C := C) r) ∙ comp_assoc (pair inputFirst inputSecond) Jr Jg
+  let result := Coordinates.innerRight (X := X) (C := C) (g ◦ r) ∙
+    (productMap_first_comp (C := X) g r ▷ pair inputFirst inputSecond)
+  change ((finish ⁻¹ ∙ raw) ∙ path) =₂ result
+  calc
+    (finish ⁻¹ ∙ raw) ∙ path =₂ finish ⁻¹ ∙ (raw ∙ path) := comp₂_assoc _ _ _
+    _ =₂ finish ⁻¹ ∙ (finish ∙ result) :=
+      comp₂_cong (id₂ (finish ⁻¹)) (at_pair_input_change g r inputFirst inputSecond)
+    _ =₂ result := inv_comp_left finish result
+
+/-- The composition law of `((− × id) × id)` along `g` and `r`. -/
+def actionCompositor :
+    (leftChange (X := X) (C := C) g ◦ leftChange (X := X) (C := C) r) =₁
+      leftChange (X := X) (C := C) (g ◦ r) :=
+  NormalizedComposition.compositor
+    (σ := productMap_first_comp (C := X) g r) (τ := comp_unitL (id₁ C))
+
+/-- `((g × id) × id)((r pr₁, pr₁ pr₂), pr₂ pr₂) = (((g r) pr₁, pr₁ pr₂), pr₂ pr₂)`. -/
+def outerAction :
+    (leftChange (X := X) (C := C) g ◦ pair (pair (r ◦ inputFirst) inputSecond) c) =₁
+      pair (pair ((g ◦ r) ◦ inputFirst) inputSecond) c :=
+  pair_eq (innerAction (X := X) (C := C) g r) (comp_unitL c) ∙
+    productMap_pair Jg (id₁ C) (pair (r ◦ inputFirst) inputSecond) c
+
+/-- `actionCompositor` agrees with `leftCompositor`. -/
+def compositorAgreement : actionCompositor (X := X) (C := C) g r =₂
+    leftCompositor (X := X) (C := C) g r := by
+  let inner := productMap_first_comp (C := X) g r
+  let unit := comp_unitL (id₁ C)
+  let raw := productMap_comp Jr Jg (id₁ C) (id₁ C)
+  calc
+    productMap_cong inner unit ∙ raw
+        =₂ productMap_cong (inner ∙ id₂ (Jg ◦ Jr)) (id₂ (id₁ C) ∙ unit) ∙ raw :=
+      comp₂_cong (productMap_cong₂ ((Single.comp₂_unitR inner) ⁻¹) ((Single.comp₂_unitL unit) ⁻¹)) (id₂ raw)
+    _ =₂ (productMap_cong inner (id₂ (id₁ C)) ∙
+        productMap_cong (id₂ (Jg ◦ Jr)) unit) ∙ raw :=
+      comp₂_cong (productMap_cong_comp inner (id₂ (Jg ◦ Jr)) (id₂ (id₁ C)) unit) (id₂ raw)
+    _ =₂ productMap_cong inner (id₂ (id₁ C)) ∙
+        (productMap_cong (id₂ (Jg ◦ Jr)) unit ∙ raw) := comp₂_assoc _ _ _
+
+/-- `outerAction` is compatible with the composition law. -/
+def rightCompatible :
+    (outerAction (X := X) (C := C) g r ∙
+      ((leftChange (X := X) (C := C) g ◁ Coordinates.rightNormal (X := X) (C := C) r) ∙
+        comp_assoc (Associativity.backward (C := Q) (D := X) (E := C))
+          (leftChange (X := X) (C := C) r) (leftChange (X := X) (C := C) g))) =₂
+    (Coordinates.rightNormal (X := X) (C := C) (g ◦ r) ∙
+      (actionCompositor (X := X) (C := C) g r ▷
+        Associativity.backward (C := Q) (D := X) (E := C))) :=
+  NormalizedComposition.composition
+    (α := Coordinates.innerRight (X := X) (C := C) r) (β := comp_unitL c)
+    (γ := innerAction (X := X) (C := C) g r) (δ := comp_unitL c)
+    (ε := Coordinates.innerRight (X := X) (C := C) (g ◦ r)) (ζ := comp_unitL c)
+    (σ := productMap_first_comp (C := X) g r) (τ := comp_unitL (id₁ C))
+    (innerActionComposition (X := X) (C := C) g r ∙ comp₂_assoc _ _ _)
+    (comp₂_cong (id₂ (comp_unitL c))
+      ((preWhisker c ◁ identity_unitors C) ∙ (Whiskered.triangle c (id₁ C)) ⁻¹) ∙
+        comp₂_assoc _ _ _)
+end SCT.Product.FirstFactorSubstitution.Backward.Composition

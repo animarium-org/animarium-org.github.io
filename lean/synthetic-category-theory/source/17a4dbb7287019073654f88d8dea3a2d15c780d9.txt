@@ -1,0 +1,119 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.CosliceDirectedHom
+
+/-! The two coordinates of the *actual* directed Hom action into an
+identity. One is source evaluation on the square; the other is the functor
+on Hom applied to its target evaluation.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.CosliceDirectedAction
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction.Evaluation
+open SCT.Fibration SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Equivalence SCT.Triangle SCT.Isomorphism SCT.DirectedPullback SCT.FunctorCategory
+open SCT.FunctorCategory.Functoriality SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P A B : CAT Γ}
+
+private def composed {C : CAT Γ} (F : MAP A B) (G : MAP B C)
+    (x y : MAP P A) (a b : MAP P B) (p q : MAP P C)
+    (sx : (F ◦ x) =₁ a) (sy : (F ◦ y) =₁ b) (tx : (G ◦ a) =₁ p) (ty : (G ◦ b) =₁ q) :
+    (Functoriality.map G a b p q tx ty ◦ Functoriality.map F x y a b sx sy) =₁
+      Functoriality.map (G ◦ F) x y p q (tx ∙ post_triangle G F x sx) (ty ∙ post_triangle G F y sy) := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ Functoriality.onCone G a b p q tx ty
+        (Functoriality.onCone F x y a b sx sy EndpointFiber.universal) := by
+      exact Functoriality.computation G a b p q tx ty _
+    _ ≅ᶜ Functoriality.onCone (G ◦ F) x y p q
+        (tx ∙ post_triangle G F x sx) (ty ∙ post_triangle G F y sy) EndpointFiber.universal := by
+      exact ChosenLiftNativeHom.framedComposition F G _ _ _ _ _ _ sx sy tx ty _
+    _ ≅ᶜ _ := by exact cone_inverse (Functoriality.image _ _ _ _ _ _ _)
+
+private def identified {C : CAT Γ} {G H : MAP A C} (h : G =₁ H)
+    (x y : MAP P A) (p q : MAP P C) (sx : (G ◦ x) =₁ p) (sy : (G ◦ y) =₁ q)
+    (tx : (H ◦ x) =₁ p) (ty : (H ◦ y) =₁ q)
+    (cx : sx =₂ (tx ∙ (h ▷ x))) (cy : sy =₂ (ty ∙ (h ▷ y))) :
+    Functoriality.map G x y p q sx sy =₁ Functoriality.map H x y p q tx ty := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ Functoriality.onCone G x y p q sx sy EndpointFiber.universal := Functoriality.image _ _ _ _ _ _ _
+    _ ≅ᶜ Functoriality.onCone H x y p q tx ty EndpointFiber.universal :=
+      ChosenLiftNativeHom.framedFunctorChange h _ _ _ _ sx sy tx ty cx cy _
+    _ ≅ᶜ _ := cone_inverse (Functoriality.image _ _ _ _ _ _ _)
+
+variable (F : MAP A B) {x y : MAP P A} (alpha : MorphismFamily x y) (z : MAP P A)
+local notation "E" => DirectedEvaluation.source F
+local notation "S" => Endpoint.source F
+local notation "w" => ConstantFamily.native z
+local notation "wb" => ConstantFamily.native (F ◦ z)
+local notation "a" => Postcomposition.map F alpha
+local notation "action" => CompositionFunctoriality.map E alpha.arrow (MorphismFamily.arrow w)
+local notation "input" => CosliceEvaluationFrames.arrowInput F alpha
+local notation "output" => CosliceEvaluationFrames.identityInput F z
+local notation "objectChange" => Changes.map (ConeIdentification₁.right input) (ConeIdentification₁.right output)
+local notation "arrowChange" => Changes.map (ConeIdentification₁.left input) (ConeIdentification₁.left output)
+local notation "j" => CosliceEvaluationFrames.evaluationImage F
+local notation "rawRight" => Cone.right S
+local notation "rawLeft" => Cone.left S
+local notation "idChange" => MorphismFamilyIdentification.identification (ChosenLiftNativeHom.Readout.identityFamily F z)
+local notation "objectAct" => Functoriality.map ev₀ alpha.arrow (MorphismFamily.arrow w) x z
+  alpha.source_frame (MorphismFamily.source_frame w)
+local notation "arrowAct" => Functoriality.map (funPost F) alpha.arrow (MorphismFamily.arrow w)
+  (MorphismFamily.arrow a) (MorphismFamily.arrow wb) (id₂ _) idChange
+local notation "inpoint" => E ◦ alpha.arrow
+local notation "outpoint" => E ◦ (MorphismFamily.arrow w)
+variable (segal : IsEquiv (short_edges B))
+local notation "target" => CosliceDirectedHom.cone F alpha z segal
+
+def objectProjection : ((target).left ◦ action) =₁ objectAct := by
+  exact CosliceEvaluationFrames.mapComparison E rawRight ev₀ (j).right alpha.arrow alpha.source_frame
+    (MorphismFamily.arrow w) (w).source_frame
+
+private def arrowProjection :
+    ((arrowChange ◦ CompositionFunctoriality.map rawLeft inpoint outpoint) ◦ action) =₁ arrowAct := by
+  exact CosliceEvaluationFrames.mapComparison E rawLeft (funPost F) (j).left alpha.arrow (id₂ _)
+    (MorphismFamily.arrow w) idChange
+
+private def evaluationFrame (k : MAP P (Ar A)) {y' : MAP P A} (s : (ev₁ ◦ k) =₁ y')
+    {v : MAP P (Ar B)} (h : (funPost F ◦ k) =₁ v) (t : (ev₁ ◦ v) =₁ F ◦ y')
+    (law : (t ∙ (ev₁ ◁ h)) =₂ Postcomposition.frame F one k s) :
+    (t ∙ post_triangle ev₁ (funPost F) k h) =₂
+      ((id₂ _ ∙ post_triangle F ev₁ k s) ∙ (Postcomposition.evaluation one F ▷ k)) := by
+  let c := Postcomposition.evaluation one F ▷ k
+  let p := post_triangle F ev₁ k s
+  let r := comp_assoc k (funPost F) ev₁
+  calc
+    _ =₂ (t ∙ (ev₁ ◁ h)) ∙ r := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (p ∙ (c ∙ r ⁻¹)) ∙ r := by exact comp₂_cong law (id₂ _)
+    _ =₂ p ∙ ((c ∙ r ⁻¹) ∙ r) := by exact comp₂_assoc _ _ _
+    _ =₂ p ∙ c := by exact comp₂_cong (id₂ _) (inv_comp_right _ _)
+    _ =₂ _ := by exact comp₂_cong ((Single.comp₂_unitL _) ⁻¹) (id₂ _)
+
+local notation "last" => NativeHom.Target.map a (F ◦ z)
+local notation "after" => CompositionFunctoriality.map F y z
+local notation "eval" => NativeHom.Target.map alpha z
+
+private def evaluateArrow : (last ◦ arrowAct) =₁ (after ◦ eval) := by
+  have sourceLaw := evaluationFrame F alpha.arrow alpha.target_frame (id₂ _) (a).target_frame
+    (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+  have targetLaw := evaluationFrame F (w).arrow (w).target_frame idChange (wb).target_frame
+    (FamilyComparison.target (given := ChosenLiftNativeHom.Readout.identityFamily F z))
+  exact (composed ev₁ F alpha.arrow (w).arrow y z _ _ alpha.target_frame (w).target_frame (id₂ _) (id₂ _)) ⁻¹ ∙
+    (identified (Postcomposition.evaluation one F) alpha.arrow (w).arrow _ _ _ _ _ _ sourceLaw targetLaw ∙
+      composed (funPost F) ev₁ _ _ (a).arrow (wb).arrow _ _ (id₂ _) idChange (a).target_frame (wb).target_frame)
+
+def baseProjection : ((target).right ◦ action) =₁ (after ◦ eval) := by
+  calc
+    _ =₁ last ◦ ((arrowChange ◦ CompositionFunctoriality.map rawLeft inpoint outpoint) ◦ action) := by exact comp_assoc _ _ _
+    _ =₁ last ◦ arrowAct := by exact _ ◁ arrowProjection F alpha z
+    _ =₁ _ := by exact evaluateArrow F alpha z
+
+/-- On the A-side the surviving target edge followed after alpha is exactly
+the source edge of the original square. -/
+def precomposeProjection (segalA : IsEquiv (short_edges A)) :
+    ((target).left ◦ action) =₁ (Composition.Precompose.map segalA x y z alpha ◦ eval) :=
+  (HomIdentityComposition.Target.mapComparison z alpha segalA) ⁻¹ ∙ objectProjection F alpha z segal
+
+end SCT.Fibration.Pointwise.CosliceDirectedAction

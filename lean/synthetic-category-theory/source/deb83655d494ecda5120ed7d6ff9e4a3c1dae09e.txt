@@ -1,0 +1,119 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS02_RelativeCurrying.RelativeCurrying.RelativeCurrying
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFunctoriality.BaseChangeCalculus
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeSourceTransport
+
+/-! Pull back a functor category along a specified family of structural maps.
+Relative currying and pullback lifting are performed together, retaining their
+computation laws. Constant families and product projections specialize this
+same construction.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeFunctorPullback
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.Ident.Coherence SCT.Product.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I S T : CAT Γ} (family : MAP S (Fun I T)) (Y : CategoryOverBase T)
+
+abbrev Presentation := BaseChange.Presentation family (RelativeCurrying.target (I := I) Y)
+
+def canonical : Presentation family Y := BaseChange.canonical family (RelativeCurrying.target Y)
+
+/-- The family on the test category, with its actual uncurried structural map. -/
+def source (X : CategoryOverBase S) : CategoryOverBase T :=
+  RelativeCurrying.source (family ◦ X.map)
+
+variable (H : Presentation family Y)
+
+def uncurry {X : CategoryOverBase S} (a : FunctorOverBase X H.over) :
+    FunctorOverBase (source family X) Y :=
+  RelativeCurrying.uncurry Y (family ◦ X.map) (comp_over_map family H.projection a)
+
+def curry {X : CategoryOverBase S} (a : FunctorOverBase (source family X) Y) :
+    FunctorOverBase X H.over :=
+  BaseChange.lift H (RelativeCurrying.curry Y (family ◦ X.map) a)
+
+def beta {X : CategoryOverBase S} (a : FunctorOverBase (source family X) Y) :
+    IdentificationOver (A := One) (uncurry family Y H (curry family Y H a)) a := by
+  calc
+    IdentificationOver (A := One) _
+        (RelativeCurrying.uncurry Y (family ◦ X.map) (RelativeCurrying.curry Y (family ◦ X.map) a)) := by
+      exact RelativeCurrying.uncurryComparison Y (family ◦ X.map) (BaseChange.projectionLift H _)
+    IdentificationOver (A := One) _ _ := by exact RelativeCurrying.beta Y (family ◦ X.map) a
+
+def eta {X : CategoryOverBase S} (a : FunctorOverBase X H.over) :
+    IdentificationOver (A := One) (curry family Y H (uncurry family Y H a)) a := by
+  calc
+    IdentificationOver (A := One) _ (BaseChange.lift H (comp_over_map family H.projection a)) := by
+      exact BaseChange.liftComparison H (RelativeCurrying.eta Y (family ◦ X.map) _)
+    IdentificationOver (A := One) _ _ := by exact BaseChange.liftProjection H a
+
+def uncurryComparison {X : CategoryOverBase S} {a b : FunctorOverBase X H.over}
+    (given : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (uncurry family Y H a) (uncurry family Y H b) :=
+  RelativeCurrying.uncurryComparison Y (family ◦ X.map) (ChangeOfBase.postAlong family H.projection given)
+
+/-- Evaluation detects relative comparisons, including their base triangles. -/
+def reflect {X : CategoryOverBase S} {a b : FunctorOverBase X H.over}
+    (given : IdentificationOver (A := One) (uncurry family Y H a) (uncurry family Y H b)) :
+    IdentificationOver (A := One) a b := by
+  calc
+    IdentificationOver (A := One) _ (BaseChange.lift H (comp_over_map family H.projection a)) := by
+      exact (BaseChange.liftProjection H a).symm
+    IdentificationOver (A := One) _ (BaseChange.lift H (comp_over_map family H.projection b)) := by
+      exact BaseChange.liftComparison H (RelativeCurrying.reflect Y (family ◦ X.map) given)
+    IdentificationOver (A := One) _ _ := by exact BaseChange.liftProjection H b
+
+namespace Constant
+variable (I S)
+
+def classifyingMap : MAP S (Fun I S) := funCurry (pr₁ : MAP (S ×ₛ I) S)
+
+/-- The displayed source is the ordinary constant-source product over S. -/
+def sourceFrame (X : CategoryOverBase S) :
+    (source (classifyingMap I S) X).map =₁ (X.map ◦ (pr₁ : MAP (X.category ×ₛ I) X.category)) := by
+  calc
+    _ =₁ funUncurry (classifyingMap I S) ◦ productMap X.map (id₁ I) := by
+      exact evaluate_restrict funEval (classifyingMap I S) X.map
+    _ =₁ pr₁ ◦ productMap X.map (id₁ I) := by exact funCurry_β pr₁ ▷ _
+    _ =₁ _ := by exact pair_β₁ _ _
+
+variable {I S} (Y : CategoryOverBase S)
+  (H : Presentation (classifyingMap I S) Y)
+
+def productSource (X : CategoryOverBase S) : CategoryOverBase S :=
+  ⟨X.category ×ₛ I, X.map ◦ pr₁⟩
+
+/-- Evaluation has the literal structural map of the product over S. -/
+def evaluate {X : CategoryOverBase S} (a : FunctorOverBase X H.over) :
+    FunctorOverBase (productSource (I := I) X) Y :=
+  SourceTransport.transport (sourceFrame I S X) (uncurry (classifyingMap I S) Y H a)
+
+def classify {X : CategoryOverBase S} (a : FunctorOverBase (productSource (I := I) X) Y) :
+    FunctorOverBase X H.over :=
+  curry (classifyingMap I S) Y H (SourceTransport.transport ((sourceFrame I S X) ⁻¹) a)
+
+def classifyBeta {X : CategoryOverBase S} (a : FunctorOverBase (productSource (I := I) X) Y) :
+    IdentificationOver (A := One) (Constant.evaluate Y H (classify Y H a)) a := by
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport (sourceFrame I S X)
+          (SourceTransport.transport ((sourceFrame I S X) ⁻¹) a)) := by
+      exact SourceTransport.compare _ (beta (classifyingMap I S) Y H _)
+    IdentificationOver (A := One) _ _ := by exact SourceTransport.reverseRoundtrip _ a
+
+def classifyEta {X : CategoryOverBase S} (a : FunctorOverBase X H.over) :
+    IdentificationOver (A := One) (classify Y H (Constant.evaluate Y H a)) a := by
+  apply RelativeFunctorPullback.reflect (classifyingMap I S) Y H
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport ((sourceFrame I S X) ⁻¹)
+          (SourceTransport.transport (sourceFrame I S X) (uncurry (classifyingMap I S) Y H a))) := by
+      exact beta (classifyingMap I S) Y H _
+    IdentificationOver (A := One) _ _ := by exact SourceTransport.roundtrip _ _
+
+end Constant
+end SCT.RelativeFunctorPullback

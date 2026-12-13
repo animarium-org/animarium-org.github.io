@@ -1,0 +1,75 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.OverBase
+
+/-! # Functors over a map of bases
+
+A functor over `r : S → T` from `U` over `S` to `W` over `T` is a functor over
+`T` after postcomposing the structural functor of `U` with `r`. This file
+compares composition over `r` with ordinary composition over `T`, and proves
+associativity, postcomposition with identifications, pasting of squares and the
+right unit law for such functors.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.ChangeOfBase
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.FunctorCoherence
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Over.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T X : CAT Γ} (r : MAP S T)
+
+/-- Composition over `r` agrees with composition over `T` after postcomposing the base. -/
+def compositionFrame {U V : CategoryOverBase S} {W : CategoryOverBase T}
+    (K : FunctorOverMap r V W) (F : FunctorOverBase U V) :
+    (comp_over_map r K F).cell =₂ (comp_over K (postcompose_over r F)).cell :=
+  (comp₂_assoc (r ◁ F.cell) (comp_assoc F.functor V.map r)
+    ((K.cell ▷ F.functor) ∙ (comp_assoc F.functor K.functor W.map) ⁻¹)) ⁻¹
+
+/-- Associativity for a functor over `r` between two functors over the bases. -/
+def associativity {U V : CategoryOverBase S} {W Z : CategoryOverBase T}
+    (H : FunctorOverBase W Z) (K : FunctorOverMap r V W) (F : FunctorOverBase U V) :
+    IdentificationOver (A := One) (comp_over_map r (comp_over H K) F)
+      (comp_over H (comp_over_map r K F)) :=
+  ⟨comp_assoc _ _ _, replace_sides₂
+    (const_cong ((compositionFrame r (comp_over H K) F) ⁻¹))
+    (const_cong ((comp₂_cong (compositionFrame r K F) (id₂ _)) ⁻¹))
+    (identification_over_assoc H K (postcompose_over r F))⟩
+
+/-- Postcomposing with a functor over `r` preserves identifications over the base. -/
+def postAlong {U V : CategoryOverBase S} {W : CategoryOverBase T}
+    (K : FunctorOverMap r V W) {F G : FunctorOverBase U V}
+    (α : IdentificationOver (A := X) F G) :
+    IdentificationOver (A := X) (comp_over_map r K F) (comp_over_map r K G) :=
+  ⟨K.functor ◁ α.identification,
+    replace_sides₂ (const_cong ((compositionFrame r K F) ⁻¹)) (const_cong ((compositionFrame r K G) ⁻¹))
+      (identification_over_post K (identification_over_postcompose r α.over))⟩
+
+/-- Pasting two squares of functors over `r`. -/
+def paste {U V W : CategoryOverBase S} {U' V' W' : CategoryOverBase T}
+    (source : FunctorOverMap r U U') (middle : FunctorOverMap r V V') (target : FunctorOverMap r W W')
+    (F : FunctorOverBase U V) (G : FunctorOverBase V W)
+    (F' : FunctorOverBase U' V') (G' : FunctorOverBase V' W')
+    (first : IdentificationOver (A := One) (comp_over_map r middle F) (comp_over F' source))
+    (second : IdentificationOver (A := One) (comp_over_map r target G) (comp_over G' middle)) :
+    IdentificationOver (A := One) (comp_over_map r target (comp_over G F))
+      (comp_over (comp_over G' F') source) := by
+  let cell := Square.cell (comp_square
+    (Square.square G.functor G'.functor second.identification)
+    (Square.square F.functor F'.functor first.identification))
+  have compositeFrame : (comp_over_map r target (comp_over G F)).cell =₂
+      (comp_over target (comp_over (postcompose_over r G) (postcompose_over r F))).cell :=
+    comp₂_cong ((postcompose_compose r W.map G.functor F.functor G.cell F.cell) ⁻¹) (id₂ _) ∙
+      compositionFrame r target (comp_over G F)
+  exact ⟨cell, replace_sides₂ (const_cong (compositeFrame ⁻¹)) (id₂ _)
+    (identification_over_paste source middle target (postcompose_over r F) (postcompose_over r G) F' G'
+      (replace_sides₂ (const_cong (compositionFrame r middle F)) (id₂ _) first.over)
+      (replace_sides₂ (const_cong (compositionFrame r target G)) (id₂ _) second.over))⟩
+/-- Composing a functor over `r` with an identity is identified with it. -/
+def rightUnit {U : CategoryOverBase S} {V : CategoryOverBase T} (K : FunctorOverMap r U V) :
+    IdentificationOver (A := One) (comp_over_map r K (id_over U)) K := by
+  have frame : (comp_over_map r K (id_over U)).cell =₂
+      (comp_over K (id_over (postcompose_base r U))).cell :=
+    comp₂_cong ((right_unitor_comp U.map r) ⁻¹) (id₂ _) ∙ compositionFrame r K (id_over U)
+  exact ⟨comp_unitR K.functor, compatible_to_over
+    (frame ⁻¹ ∙ compatible_unitR V.map K.functor K.cell)⟩
+end SCT.Over.ChangeOfBase

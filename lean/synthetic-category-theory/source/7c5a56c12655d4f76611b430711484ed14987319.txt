@@ -1,0 +1,92 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationOperations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.RepresentedShapeCorners.RepresentedShapeCorners
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS04_EvaluatingPrecomposition.ShapeInsertionFrames
+
+/-! Restrict a constant diagram along a shape map, retaining its actual
+vertex images. These equations allow constant triangles to use the same
+vertex frames as their three interval faces.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.ConstantShape
+open SCT SCT.Operations SCT.Morphism SCT.Product.Constructions SCT.Product.Pairing
+open SCT.Product.UniversalProperty SCT.Terminal.Constructions SCT.PointEvaluation
+open SCT.PointEvaluation.Composition SCT.PointEvaluation.Parameters
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Triangle SCT.Ident.Triangle.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P C I J : CAT Γ}
+
+def parameterImage (edge : MAP J I) :
+    pr₁ ◦ productMap (id₁ P) edge =₁ (pr₁ : MAP (P ×ₛ J) P) :=
+  comp_unitL pr₁ ∙ pair_β₁ _ _
+
+def comparison (x : MAP P C) (edge : MAP J I) :
+    (x ◦ pr₁) ◦ productMap (id₁ P) edge =₁ x ◦ (pr₁ : MAP (P ×ₛ J) P) :=
+  post_triangle x pr₁ (productMap (id₁ P) edge) (parameterImage edge)
+
+def restrictionPoint (x : MAP P C) (edge : MAP J I) (point : MAP One J) :
+    (constantFrame x (edge ◦ point) ∙
+      post_triangle (x ◦ pr₁) (productMap (id₁ P) edge) (insert point) (InsertionComposition.χ edge point)) =₂
+      (constantFrame x point ∙ (comparison x edge ▷ insert point)) := by
+  let S := productMap (id₁ P) edge
+  let i := insert (P := P) point
+  let j := insert (P := P) (edge ◦ point)
+  let b := pair_β₁ (id₁ P) (const point)
+  let c := pair_β₁ (id₁ P) (const (edge ◦ point))
+  have change := post_triangle_change x pr₁ S i j (InsertionComposition.χ edge point)
+    (parameterImage edge) c b (ShapeInsertionFrames.compatibility P edge point)
+  calc
+    _ =₂ comp_unitR x ∙ (post_triangle x pr₁ j c ∙
+        post_triangle (x ◦ pr₁) S i (InsertionComposition.χ edge point)) := by exact comp₂_assoc _ _ _
+    _ =₂ comp_unitR x ∙ ((x ◁ b) ∙ (comp_assoc i pr₁ x ∙ (comparison x edge ▷ i))) := by
+      exact comp₂_cong (id₂ _) change
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+
+def pointChange (x : MAP P C) {a b : MAP One I} (change : a =₁ b) :
+    (constantFrame x b ∙ ((x ◦ pr₁) ◁ PointNaturality.insertion_action change)) =₂
+      constantFrame x a := by
+  let first := pair_β₁ (id₁ P) (const a)
+  let second := pair_β₁ (id₁ P) (const b)
+  have projected : (second ∙ (pr₁ ◁ PointNaturality.insertion_action (Q := P) change)) =₂ first := by
+    calc
+      _ =₂ const (id₂ (id₁ P)) ∙ first := by
+        exact pair_eq_triangle₁_One _ _
+      _ =₂ id₂ (id₁ P) ∙ first := by exact comp₂_cong (const_over_terminal _) (id₂ _)
+      _ =₂ _ := by exact Single.comp₂_unitL _
+  have square := unconst_sides₂ (post_triangle_inner x pr₁
+    (PointNaturality.insertion_action (Q := P) change) (id₂ (id₁ P)) first second
+    (const_sides₂ ((Single.comp₂_unitL _) ⁻¹ ∙ projected)))
+  calc
+    _ =₂ comp_unitR x ∙ (post_triangle x pr₁ (insert b) second ∙
+        ((x ◦ pr₁) ◁ PointNaturality.insertion_action change)) := by exact comp₂_assoc _ _ _
+    _ =₂ comp_unitR x ∙ ((x ◁ id₂ (id₁ P)) ∙ post_triangle x pr₁ (insert a) first) := by
+      exact comp₂_cong (id₂ _) square
+    _ =₂ comp_unitR x ∙ (id₂ (x ◦ id₁ P) ∙ post_triangle x pr₁ (insert a) first) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker_id₂ _ _) (id₂ _))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (Single.comp₂_unitL _)
+
+/-- Changing the shape point and restricting the constant diagram give the
+same endpoint frame, including the prescribed path to the vertex. -/
+def edgePoint (x : MAP P C) (edge : MAP J I) (point : MAP One J)
+    {vertex : MAP One I} (finish : edge ◦ point =₁ vertex) :
+    Representations.edgeDiagramFrame (x ◦ pr₁) edge point finish (constantFrame x vertex) =₂
+      (constantFrame x point ∙ (comparison x edge ▷ insert point)) := by
+  calc
+    _ =₂ constantFrame x (edge ◦ point) ∙
+        post_triangle (x ◦ pr₁) (productMap (id₁ P) edge) (insert point) (InsertionComposition.χ edge point) := by
+      exact comp₂_cong (pointChange x finish) (id₂ _)
+    _ =₂ _ := by exact restrictionPoint x edge point
+
+def retargetedEdgePoint {x y : MAP P C} (change : x =₁ y)
+    (edge : MAP J I) (point : MAP One J) {vertex : MAP One I} (finish : edge ◦ point =₁ vertex) :
+    Representations.edgeDiagramFrame (x ◦ pr₁) edge point finish (change ∙ constantFrame x vertex) =₂
+      ((change ∙ constantFrame x point) ∙ (comparison x edge ▷ insert point)) := by
+  calc
+    _ =₂ change ∙ Representations.edgeDiagramFrame (x ◦ pr₁) edge point finish (constantFrame x vertex) := by
+      exact comp₂_assoc _ _ _ ∙ comp₂_cong (comp₂_assoc _ _ _) (id₂ _)
+    _ =₂ change ∙ (constantFrame x point ∙ (comparison x edge ▷ insert point)) := by
+      exact comp₂_cong (id₂ _) (edgePoint x edge point finish)
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+end SCT.Morphism.Family.ConstantShape

@@ -1,0 +1,78 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS06_FiberwiseEquivalences.FiberwisePullbackCriterion
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS06_FiberwiseEquivalences.FiberSquareProjection
+
+/-! The fiber test from Corollary 1863, built directly from the supplied
+square by insertion. Pasting compares its rectangle with the restriction
+of the universal rectangle along the actual fiber comparison.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.Fiberwise.PullbackCriterion
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.CocartesianFunctor SCT.Over SCT.Over.BaseChange
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Identifications SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Contexts SCT.Theory SCT.Ident.Coherence SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D E S Z : CAT Γ} (r : MAP E S) (g : MAP C E) (h : MAP D E) (z : MAP Z S)
+local notation "π" => (r ◦ h) ◦ pullback₂ (f := g) (g := h)
+local notation "A" => FiberInput.overBase (r ◦ g) r g (comp_unitL (r ◦ g))
+local notation "B" => FiberInput.overBase (r ◦ h) r h (comp_unitL (r ◦ h))
+local notation "X" => (CategoryOverBase.category_over C (r ◦ g))
+local notation "Y" => (CategoryOverBase.category_over D (r ◦ h))
+local notation "O" => (CategoryOverBase.category_over E r)
+local notation "V" => (CategoryOverBase.category_over Z z)
+local notation "U" => (CategoryOverBase.category_over (Pullback g h) π)
+
+local notation "s" => pullbackOver r g h
+local notation "pb" => pullback_cone_isPullback g h
+
+variable (t : RelativePullback.Cone (FiberInput.overBase (r ◦ g) r g (comp_unitL (r ◦ g)))
+  (FiberInput.overBase (r ◦ h) r h (comp_unitL (r ◦ h))) (CategoryOverBase.category_over Z z))
+local notation "j" => RelativePullback.lift s pb t
+local notation "left" => RelativePullback.liftLeft s pb t
+local notation "right" => RelativePullback.liftRight s pb t
+variable (T : ContextTheory) (K : AN Γ) (i : MAP One ((T.extension K).weakening.obj S))
+local notation "ex" => T.extension K
+local notation "W" => ContextExtension.weakening ex
+local notation "fi" => ContextExtension.finite ex
+local notation "wk" => RelativeFamilies.functor («W» := W)
+local notation "obj" => RelativeFamilies.object («W» := W)
+local notation "fib" => BaseChange.canonical i
+local notation "ws" => RelativeSquareWeakening.cone fi s
+local notation "wt" => RelativeSquareWeakening.cone fi t
+
+/-- Form the fiber square directly from the weakened input, independently
+of its comparison map to the total pullback. -/
+def intrinsicFiberSquare : Cone (BaseChange.map (fib (obj X)) (fib (obj O)) (wk A)).functor
+    (BaseChange.map (fib (obj Y)) (fib (obj O)) (wk B)).functor (Pullback ((W).map z) i) :=
+  FiberSquare.square wt (fib (obj V)) (fib (obj X)) (fib (obj Y)) (fib (obj O))
+
+def ofIntrinsicFiberSquare (test : IsPullback (intrinsicFiberSquare r g h z t T K i)) :
+    IsPullback (fiberSquare r g h z t T K i) := by
+  let image := cone_compose (ConeTransport.compare fi (RelativePullback.liftImage s pb t))
+    (cone_inverse (ConeTransport.restrict fi (j).functor (s).underlying))
+  let vl := RelativeSquareWeakening.composite fi left
+  have wu : IsPullback (ws).underlying := isPullback_cone_identification (RelativeSquareWeakening.image fi s)
+    (Sums.WeakeningPullback.universal (ex).products (ex).productUniversal (ex).sums (ex).sumUniversal fi g h)
+  let e := FiberSquare.Projection.equivalence ws wt (fib (obj U)) (fib (obj V)) (fib (obj X))
+    (wk j) vl image (id₂ _) (fib (obj Y)) (fib (obj O)) wu test
+  exact isPullback_cone_identification (cone_change_legs_β _ _ _ _ _)
+    (restrictIsPullback _ _ (FiberSquare.universal ws _ _ _ _ wu) e)
+
+variable (F : FunctorialityTheory) (L : LocalizationTheory) (finite : InitialCoproductTheory)
+  (fibC : IsCocartesianFibration (r ◦ g)) (fibD : IsCocartesianFibration (r ◦ h))
+  (fibE : IsCocartesianFibration r) (fibZ : IsCocartesianFibration z)
+  (functorG : IsCocartesian (r ◦ g) r g (comp_unitL (r ◦ g)) (F.toUnivalentTheory.rezk _) fibC fibE)
+  (functorH : IsCocartesian (r ◦ h) r h (comp_unitL (r ◦ h)) (F.toUnivalentTheory.rezk _) fibD fibE)
+  (functorLeft : IsCocartesian z (r ◦ g) t.left.functor (RelativeSquareWeakening.triangleOf t.left)
+    (F.toUnivalentTheory.rezk _) fibZ fibC)
+  (functorRight : IsCocartesian z (r ◦ h) t.right.functor (RelativeSquareWeakening.triangleOf t.right)
+    (F.toUnivalentTheory.rezk _) fibZ fibD)
+
+/-- Corollary 1863 with the independently inserted square in each fiber. -/
+def ofFiberSquares (test : (K : AN Γ) → (i : MAP One ((F.toSubstitutionTheory.toContextTheory.extension K).weakening.obj S)) →
+      IsPullback (intrinsicFiberSquare r g h z t F.toSubstitutionTheory.toContextTheory K i)) : IsPullback t.underlying :=
+  isPullback r g h z t F L finite fibC fibD fibE fibZ functorG functorH functorLeft functorRight
+    (fun K i => ofIntrinsicFiberSquare r g h z t F.toSubstitutionTheory.toContextTheory K i (test K i))
+end SCT.Fibration.Fiberwise.PullbackCriterion

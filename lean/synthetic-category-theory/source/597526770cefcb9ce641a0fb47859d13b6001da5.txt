@@ -1,0 +1,144 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS07_PushoutsByFunctorCategories.ProductSpanRestriction
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.EvaluatedMappingCocones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedCones
+
+/-! # Mapping cones and maps of spans
+
+A map of spans `i`, `j`, `k` from `u`, `v` to `u'`, `v'` induces, by precomposition, a
+map of cospans between the mapping-anima cospans. The mapping cone of a restricted
+cocone is the mapping cone of the original cocone read along this map of cospans
+(in the sense of `Section06_Pullbacks/ProjectedCones.lean`).
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pushout.Span
+open SCT SCT.Operations SCT.Cocone SCT.Cone SCT.Terminal.Constructions
+open SCT.MappingAnima SCT.MappingAnima.Functoriality SCT.MappingAnima.Evaluation
+open SCT.Product.Constructions SCT.Product.ProductRestriction
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.EndpointTransport
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C A' B' C' D T P : CAT Γ}
+  (u : MAP A B) (v : MAP A C) (u' : MAP A' B') (v' : MAP A' C')
+  (i : MAP A A') (j : MAP B B') (k : MAP C C')
+  (upper : (u' ◦ i) =₁ (j ◦ u)) (lower : (v' ◦ i) =₁ (k ◦ v))
+
+/-- The upper face of the map of spans, as a cocone. -/
+def face := Product.Span.edge u u' i j upper
+/-- The square of the induced map of cospans: the inverse matching of the face's mapping cone. -/
+def crossing := (mappingCone (face u u' i j upper) D).match ⁻¹
+
+/-- Read a cone over `u'^*`, `v'^*` along the induced map of cospans, as a cone over `u^*`, `v^*`. -/
+def read (s : Cone (mapPre (D := D) u') (mapPre v') P) :=
+  Projected.read (mapPre u') (mapPre v') (mapPre u) (mapPre v)
+    (mapPre j) (mapPre k) (mapPre i) (crossing u u' i j upper) (crossing v v' i k lower) s
+
+/-- The identification used by reading a leg `h` is the inverse matching of the restricted face cone. -/
+private def normalInverse (h : MAP P (Map B' D)) :
+    Projected.leftNormal (mapPre u') (mapPre u) (mapPre j) (mapPre i)
+      (crossing u u' i j upper) h =₂
+      (cone_restrict h (mappingCone (face u u' i j upper) D)).match ⁻¹ := by
+  let a := comp_assoc h (mapPre (D := D) j) (mapPre u)
+  let b := comp_assoc h (mapPre (D := D) u') (mapPre i)
+  let m := (mappingCone (face u u' i j upper) D).match
+  calc
+    _ =₂ (a ∙ (m ▷ h) ⁻¹) ∙ b ⁻¹ := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_cong (preWhisker_inverse _ _) (id₂ _))
+    _ =₂ ((m ▷ h) ∙ a ⁻¹) ⁻¹ ∙ b ⁻¹ := by
+      exact comp₂_cong ((inverse_composite _ _) ⁻¹ ∙ comp₂_cong ((inverse_inverse _) ⁻¹) (id₂ _)) (id₂ _)
+    _ =₂ _ := by exact (inverse_composite _ _) ⁻¹
+
+/-- On one leg, uncurrying the read cone agrees with restricting the uncurried cocone. -/
+private def legSquare (h : MAP P (Map B' D)) :
+    SquareCell₂ (mapPre_uncurry i (mapPre u' ◦ h))
+      (mapPre_uncurry j h ▷ product_restriction u)
+      (mapPre_uncurry u (mapPre j ◦ h) ∙ action
+        (Projected.leftNormal (mapPre u') (mapPre u) (mapPre j) (mapPre i)
+          (crossing u u' i j upper) h))
+      ((Restriction.frame (product_restriction (P := P) u) (product_restriction u')
+          (product_restriction i) (product_restriction j)
+          ((Product.value P (face u u' i j upper)).match ⁻¹) (SCT.MappingAnima.uncurry h)) ⁻¹ ∙
+        (mapPre_uncurry u' h ▷ product_restriction i)) := by
+  let small := face u u' i j upper
+  let family := cone_restrict h (mappingCone small D)
+  let evaluated := EvaluatedMappingCocones.evaluation small h
+  let left := mapPre_uncurry u (mapPre j ◦ h)
+  let right := mapPre_uncurry i (mapPre u' ◦ h)
+  let target := (cocone_postcompose (SCT.MappingAnima.uncurry h) (Product.value P small)).match
+  have image := paste_square₂
+    (changeEndpoints_to_square left right (action family.match) _ (id₂ _)) (transpose_square₂ evaluated.compatible)
+  have solved := inverse_square₂ (transpose_square₂ image)
+  have frame : Restriction.frame (product_restriction (P := P) u) (product_restriction u')
+      (product_restriction i) (product_restriction j) ((Product.value P small).match ⁻¹)
+      (SCT.MappingAnima.uncurry h) =₂ target := by
+    exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker _ ◁ inverse_inverse _) (id₂ _))
+  calc
+    _ =₂ target ⁻¹ ∙ ((mapPre_uncurry u' h ▷ product_restriction i) ∙ right) := by
+      exact comp₂_assoc _ _ _ ∙ comp₂_cong (comp₂_cong (inv₂ ◁ frame) (id₂ _)) (id₂ _)
+    _ =₂ ((mapPre_uncurry j h ▷ product_restriction u) ∙ left) ∙ (action family.match) ⁻¹ := by
+      exact solved
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (evaluate_eq_cong mapEval ((normalInverse u u' i j upper h) ⁻¹) ∙ (evaluate_eq_inverse mapEval _) ⁻¹)) ∙
+        comp₂_assoc _ _ _
+/-- Uncurrying the read cone gives the uncurried cone restricted along the product map of spans. -/
+def evaluatedRead (s : Cone (mapPre (D := D) u') (mapPre v') P) :
+    CoconeIdentification₁ (CurriedCocones.uncurry (read u v u' v' i j k upper lower s))
+      (Restriction.value (product_restriction (P := P) u) (product_restriction v)
+        (product_restriction u') (product_restriction v')
+        (product_restriction i) (product_restriction j) (product_restriction k)
+        ((Product.value P (face u u' i j upper)).match ⁻¹)
+        ((Product.value P (face v v' i k lower)).match ⁻¹) (CurriedCocones.uncurry s)) := by
+  let sourceLeft := mapPre_uncurry u (mapPre j ◦ s.left) ∙ action
+    (Projected.leftNormal (mapPre u') (mapPre u) (mapPre j) (mapPre i) (crossing u u' i j upper) s.left)
+  let sourceRight := mapPre_uncurry v (mapPre k ◦ s.right) ∙ action
+    (Projected.leftNormal (mapPre v') (mapPre v) (mapPre k) (mapPre i) (crossing v v' i k lower) s.right)
+  let leftFrame := Restriction.frame (product_restriction (P := P) u) (product_restriction u')
+    (product_restriction i) (product_restriction j) ((Product.value P (face u u' i j upper)).match ⁻¹)
+    (SCT.MappingAnima.uncurry s.left)
+  let rightFrame := Restriction.frame (product_restriction (P := P) v) (product_restriction v')
+    (product_restriction i) (product_restriction k) ((Product.value P (face v v' i k lower)).match ⁻¹)
+    (SCT.MappingAnima.uncurry s.right)
+  let targetLeft := leftFrame ⁻¹ ∙ (mapPre_uncurry u' s.left ▷ product_restriction i)
+  let targetRight := rightFrame ⁻¹ ∙ (mapPre_uncurry v' s.right ▷ product_restriction i)
+  have sourceNormal : (CurriedCocones.uncurry (read u v u' v' i j k upper lower s)).match =₂
+      changeEndpoints sourceLeft sourceRight (action (mapPre i ◁ s.match)) := by
+    exact changeEndpoints_iterated _ _ _ _ _ ∙ changeEndpoints_cong _ _ (evaluate_eq_endpoints mapEval _ _ _)
+  have targetNormal : rightFrame ⁻¹ ∙
+      (((CurriedCocones.uncurry s).match ▷ product_restriction i) ∙ leftFrame) =₂
+      changeEndpoints targetLeft targetRight (action s.match ▷ product_restriction i) := by
+    calc
+      _ =₂ changeEndpoints (leftFrame ⁻¹) (rightFrame ⁻¹)
+          ((CurriedCocones.uncurry s).match ▷ product_restriction i) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))
+      _ =₂ _ := by
+        exact changeEndpoints_iterated _ _ _ _ _ ∙ changeEndpoints_cong _ _ (restrictEndpoints _ _ _ _)
+  refine ⟨mapPre_uncurry j s.left, mapPre_uncurry k s.right, ?_⟩
+  have transported := transport_square sourceLeft targetLeft sourceRight targetRight _ _ _ _ _ _
+    (legSquare u u' i j upper s.left) (legSquare v v' i k lower s.right)
+    (transpose_square₂ (PrecompositionEvaluation.inputs i s.match))
+  exact replace_sides₂ (sourceNormal ⁻¹) (targetNormal ⁻¹) transported
+
+/-- The mapping cone of the restricted cocone is the read mapping cone. -/
+def comparison (s : Cocone u' v' T) (D : CAT Γ) :
+    ConeIdentification₁ (mappingCone (Restriction.value u v u' v' i j k upper lower s) D)
+      (read u v u' v' i j k upper lower (mappingCone s D)) := by
+  apply CurriedCocones.reflect (map_isAn T D)
+  let native := EvaluatedMappingCocones.comparison (Restriction.value u v u' v' i j k upper lower s) D
+  let product := post_compare mapEval (Product.Span.comparison (P := Map T D) u v u' v' i j k upper lower s)
+  let post := compare_inverse (Restriction.post (product_restriction (P := Map T D) u) (product_restriction v)
+    (product_restriction u') (product_restriction v')
+    (product_restriction i) (product_restriction j) (product_restriction k)
+    ((Product.value (Map T D) (face u u' i j upper)).match ⁻¹)
+    ((Product.value (Map T D) (face v v' i k lower)).match ⁻¹) mapEval (Product.value (Map T D) s))
+  let evaluated := Restriction.compare (product_restriction (P := Map T D) u) (product_restriction v)
+    (product_restriction u') (product_restriction v')
+    (product_restriction i) (product_restriction j) (product_restriction k)
+    ((Product.value (Map T D) (face u u' i j upper)).match ⁻¹)
+    ((Product.value (Map T D) (face v v' i k lower)).match ⁻¹)
+    (compare_inverse (EvaluatedMappingCocones.comparison s D))
+  exact compare_compose (compare_inverse (evaluatedRead u v u' v' i j k upper lower (mappingCone s D)))
+    (compare_compose evaluated (compare_compose post (compare_compose product native)))
+end SCT.Pushout.Span

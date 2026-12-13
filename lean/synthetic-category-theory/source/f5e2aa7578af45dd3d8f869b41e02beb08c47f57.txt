@@ -1,0 +1,116 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS02_CoproductsAndFiniteCategories.ParameterizedCases
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.Functoriality
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS08_Coproducts.Coproducts
+/-! # Functors out of a coproduct
+
+Restricting along the two coproduct inclusions gives an equivalence
+`Fun(C ⊔ D, E) → Fun(C, E) × Fun(D, E)` (`lem:Functors_Out_Of_Coproduct`). The
+inverse glues two families by cases. The file ends with how this restriction interacts
+with precomposition by `copair a b` and `a ⊔ b`.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.Coproducts
+open SCT SCT.Operations SCT.Coproduct SCT.Coproduct.Copairing
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.Product.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D E P : CAT Γ} (universality : Universality Γ)
+
+/-- Glue two families into `Fun(C, E)` and `Fun(D, E)` to a family into `Fun(C ⊔ D, E)`:
+combine the uncurried families by cases and curry. -/
+def glue (left : MAP P (Fun C E)) (right : MAP P (Fun D E)) : MAP P (Fun (C ⊔ D) E) :=
+  funCurry (ParameterizedCases.cases universality (funUncurry left) (funUncurry right))
+
+/-- Restricting the glued family along `in₁` gives back the first family. -/
+def leftRestriction (left : MAP P (Fun C E)) (right : MAP P (Fun D E)) :
+    (funPre in₁ ◦ glue universality left right) =₁ left := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal C E)
+  exact ParameterizedCases.leftRestriction universality _ _ ∙
+    ((funCurry_β _ ▷ productMap (id₁ P) in₁) ∙ funPre_uncurry in₁ _)
+
+/-- Restricting the glued family along `in₂` gives back the second family. -/
+def rightRestriction (left : MAP P (Fun C E)) (right : MAP P (Fun D E)) :
+    (funPre in₂ ◦ glue universality left right) =₁ right := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal D E)
+  exact ParameterizedCases.rightRestriction universality _ _ ∙
+    ((funCurry_β _ ▷ productMap (id₁ P) in₂) ∙ funPre_uncurry in₂ _)
+
+/-- Two families into `Fun(C ⊔ D, E)` are identified once both of their restrictions
+are. -/
+def reflect (h k : MAP P (Fun (C ⊔ D) E))
+    (left : (funPre in₁ ◦ h) =₁ (funPre in₁ ◦ k))
+    (right : (funPre in₂ ◦ h) =₁ (funPre in₂ ◦ k)) : h =₁ k := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal (C ⊔ D) E)
+  exact ParameterizedCases.reflect universality (funUncurry h) (funUncurry k)
+    (funPre_uncurry in₁ k ∙ (evaluate_eq funEval left ∙ (funPre_uncurry in₁ h) ⁻¹))
+    (funPre_uncurry in₂ k ∙ (evaluate_eq funEval right ∙ (funPre_uncurry in₂ h) ⁻¹))
+
+/-- The functor `(i_C^*, i_D^*) : Fun(C ⊔ D, E) → Fun(C, E) × Fun(D, E)`. -/
+def restriction (C D E : CAT Γ) : MAP (Fun (C ⊔ D) E) (Fun C E ×ₛ Fun D E) :=
+  pair (funPre in₁) (funPre in₂)
+
+/-- The inverse of `restriction`: glue the two projections. -/
+def assembly (C D E : CAT Γ) : MAP (Fun C E ×ₛ Fun D E) (Fun (C ⊔ D) E) :=
+  glue universality pr₁ pr₂
+
+/-- `restriction ◦ assembly = id`. -/
+def restrictionAssembly (C D E : CAT Γ) :
+    (restriction C D E ◦ assembly universality C D E) =₁ id₁ _ :=
+  pair_projections ∙ (pair_eq (leftRestriction universality pr₁ pr₂)
+    (rightRestriction universality pr₁ pr₂) ∙ pair_pre _ _ _)
+
+/-- `assembly ◦ restriction = id`. -/
+def assemblyRestriction (C D E : CAT Γ) :
+    (assembly universality C D E ◦ restriction C D E) =₁ id₁ _ := by
+  apply reflect universality
+  · exact (comp_unitR _) ⁻¹ ∙ (pair_β₁ _ _ ∙
+      ((leftRestriction universality pr₁ pr₂ ▷ restriction C D E) ∙ (comp_assoc _ _ _) ⁻¹))
+  · exact (comp_unitR _) ⁻¹ ∙ (pair_β₂ _ _ ∙
+      ((rightRestriction universality pr₁ pr₂ ▷ restriction C D E) ∙ (comp_assoc _ _ _) ⁻¹))
+
+/-- Restriction along the coproduct inclusions `Fun(C ⊔ D, E) → Fun(C, E) × Fun(D, E)`
+is an equivalence (`lem:Functors_Out_Of_Coproduct`). -/
+def restrictionIsEquiv (C D E : CAT Γ) : IsEquiv (restriction C D E) where
+  inverse := assembly universality C D E
+  left_inverse_law := (assemblyRestriction universality C D E) ⁻¹
+  right_inverse_law := (restrictionAssembly universality C D E) ⁻¹
+end SCT.FunctorCategory.Coproducts
+
+/-! ## Restriction and precomposition -/
+namespace SCT.FunctorCategory.Coproducts
+open SCT SCT.Operations SCT.Coproduct SCT.Coproduct.Copairing SCT.Coproduct.Calculus
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Product.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Product.ProductPairing SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D T E : CAT Γ}
+
+/-- Restricting `(copair a b)^*` along the inclusions gives `(a^*, b^*)`. -/
+def copairRestriction (a : MAP A T) (b : MAP B T) :
+    (restriction A B E ◦ funPre (copair a b)) =₁ pair (funPre a) (funPre b) := by
+  calc
+    _ =₁ pair (funPre in₁ ◦ funPre (copair a b)) (funPre in₂ ◦ funPre (copair a b)) := by
+      exact pair_pre _ _ _
+    _ =₁ _ := by
+      exact pair_eq (funPre_cong (copair_β₁ a b) ∙ funPre_comp _ _)
+        (funPre_cong (copair_β₂ a b) ∙ funPre_comp _ _)
+
+/-- Restriction commutes with precomposition by `f ⊔ g`. -/
+def mapRestriction (f : MAP A B) (g : MAP C D) :
+    (restriction A C E ◦ funPre (map f g)) =₁
+      (productMap (funPre f) (funPre g) ◦ restriction B D E) := by
+  have left : (funPre in₁ ◦ funPre (D := E) (map f g)) =₁ (funPre f ◦ funPre in₁) := by
+    calc
+      _ =₁ funPre (map f g ◦ in₁) := by exact funPre_comp _ _
+      _ =₁ funPre (in₁ ◦ f) := by exact funPre_cong (copair_β₁ (in₁ ◦ f) (in₂ ◦ g))
+      _ =₁ _ := by exact (funPre_comp _ _) ⁻¹
+  have right : (funPre in₂ ◦ funPre (D := E) (map f g)) =₁ (funPre g ◦ funPre in₂) := by
+    calc
+      _ =₁ funPre (map f g ◦ in₂) := by exact funPre_comp _ _
+      _ =₁ funPre (in₂ ◦ g) := by exact funPre_cong (copair_β₂ (in₁ ◦ f) (in₂ ◦ g))
+      _ =₁ _ := by exact (funPre_comp _ _) ⁻¹
+  exact (productMap_pair _ _ _ _) ⁻¹ ∙ (pair_eq left right ∙ pair_pre _ _ _)
+
+end SCT.FunctorCategory.Coproducts

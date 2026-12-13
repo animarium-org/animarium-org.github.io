@@ -1,0 +1,198 @@
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS04_HomAndTransport.HomTransport
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.HomCompositionLaws
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS03_FiberTransport.FiberTransportRestriction
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS02_CovariantTransport.FramedTransportCandidates
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.FiberFamilies.FiberFamilies
+
+/-! The earlier chosen fiber transport, conjugated through the universal
+Hom fiber presentations. The comparison retains the full output cone.
+
+Manuscript: Section 4.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.HomTransport
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.Family.Calculation
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C P : CAT Γ}
+
+private def terminalTriangle (x : MAP One C) {Q : CAT Γ} (t : MAP P Q)
+    (delta : (terminate Q ◦ t) =₁ terminate P) :
+    ((x ◁ delta) ∙ comp_assoc t (terminate Q) x) =₂ const_pre x t :=
+  comp₂_cong (postWhisker x ◁ terminal_unique₂ _ _) (id₂ _)
+
+namespace Coslice
+variable (x y : MAP One C)
+
+def readFiberImage (t : MAP P (Hom C x y)) (v : MAP P (Coslice C x))
+    (over : (coslice_projection x ◦ v) =₁ const y)
+    (given : cone_restrict t (inputSquare x y) ≅ᶜ Cone.mk v (terminate P) over) :
+    HomComposition.read x y t ≅ₘ
+      retarget_family (restrict_family (cosliceFamily x) v) (const_pre x v) over := by
+  let restricted := retarget_family_comparison (const_pre x t) (const_pre y t)
+    (restrict_family_comparison t (inputFamily x y))
+  let square := (FamilySquare.compose
+    (Fibers.Source.image x (coslice_projection x) y (cosliceFamily x) given)
+    (Fibers.Source.restriction x (coslice_projection x) y (cosliceFamily x) (inputSquare x y) t)).adjust
+      (Single.comp₂_unitL _) (terminalTriangle y t given.right)
+  exact followedBy (reverse restricted) square.comparison
+
+def toFiber : MAP (Hom C x y) (Pullback (coslice_projection x) y) :=
+  pullback_factor (inputSquare x y)
+
+def fromFiber : MAP (Pullback (coslice_projection x) y) (Hom C x y) :=
+  UniversalCone.factor (s := inputSquare x y) (e := inputUniversal x y) (pullback_cone _ _)
+
+def fromFiberImage : cone_restrict (fromFiber x y) (inputSquare x y) ≅ᶜ pullback_cone _ _ :=
+  UniversalCone.β (s := inputSquare x y) (e := inputUniversal x y) (pullback_cone _ _)
+
+def toFiberIsEquiv : IsEquiv (toFiber x y) :=
+  isPullback_from_factor_and_reflection (inputSquare x y) (fromFiber x y) (fromFiberImage x y)
+    (UniversalCone.reflect (s := inputSquare x y) (e := inputUniversal x y))
+
+def fromFiberIsEquiv : IsEquiv (fromFiber x y) :=
+  equiv_cancel_left _ _ (inputUniversal x y)
+    (equiv_transport ((UniversalCone.factor_triangle (s := inputSquare x y) (e := inputUniversal x y)
+      (pullback_cone _ _)) ⁻¹) (pullback_cone_isPullback _ _))
+
+variable (z : MAP One C) (arrow : MorphismFamily y z)
+  (given : IsLeftFibration (coslice_projection x))
+local notation "projection" => coslice_projection x
+local notation "I" => inputSquare x y
+local notation "J" => inputSquare x z
+local notation "e" => toFiber x y
+local notation "eImage" => pullback_factor_β I
+local notation "n" => FiberTransport.Covariant.map projection y z arrow given
+local notation "candidate" => FiberTransportRestriction.Covariant.first projection y z arrow given I e eImage
+local notation "candidateOver" => FiberTransportRestriction.Covariant.firstOver projection y z arrow given I e eImage
+local notation "candidateSquare" => FiberTransportRestriction.Covariant.firstSquare projection y z arrow given I e eImage
+local notation "restrictedOutput" => FiberTransportRestriction.Covariant.firstOutput projection y z arrow given I e eImage
+local notation "baseArrow" => restrict_family arrow (terminate (Hom C x y))
+local notation "input" => FramedTransport.Covariant.inputOf projection (inputObject x y) baseArrow (ConeIdentification₁.right (inputImage x y))
+local notation "v" => Fibration.Covariant.transport projection given (inputObject x y) (const z) input
+local notation "over" => Fibration.Covariant.baseTriangle projection given (inputObject x y) (const z) input
+
+def chosenFiberMap : MAP (Hom C x y) (Hom C x z) := fromFiber x z ◦ (n ◦ e)
+
+private def outputComparison : Cone.mk v (terminate (Hom C x y)) over ≅ᶜ restrictedOutput where
+  left := FramedTransportCandidates.Covariant.vertex projection baseArrow (ConeIdentification₁.right (inputImage x y))
+    candidate candidateOver candidateSquare given
+  right := id₂ _
+  compatible := (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ z _) (id₂ _)) ⁻¹ ∙
+    FramedTransportCandidates.Covariant.vertexOver projection baseArrow (ConeIdentification₁.right (inputImage x y))
+      candidate candidateOver candidateSquare given
+
+def chosenFiberImage : cone_restrict (chosenFiberMap x y z arrow given) J ≅ᶜ
+    Cone.mk v (terminate (Hom C x y)) over := by
+  calc
+    _ ≅ᶜ cone_restrict (n ◦ e) (cone_restrict (fromFiber x z) J) :=
+      cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (n ◦ e) (pullback_cone projection z) :=
+      cone_identification_restrict_One _ (fromFiberImage x z)
+    _ ≅ᶜ restrictedOutput := FiberTransportRestriction.Covariant.firstImage projection y z arrow given I e eImage
+    _ ≅ᶜ _ := cone_inverse (outputComparison x y z arrow given)
+
+def chosenFiberComparison : chosenFiberMap x y z arrow given =₁ map x y z arrow given :=
+  HomComposition.reflect x z _ _ (readFiberImage x z _ v over (chosenFiberImage x y z arrow given))
+
+def chosenFiberComposition (segal : IsEquiv (Triangle.short_edges C)) :
+    chosenFiberMap x y z arrow given =₁ HomComposition.postcompose x y z segal arrow :=
+  comparison x y z arrow segal given ∙ chosenFiberComparison x y z arrow given
+
+def chosenFiberIdentity (segal : IsEquiv (Triangle.short_edges C)) :
+    chosenFiberMap x y y (identity_family y) given =₁ id₁ (Hom C x y) :=
+  HomComposition.postcomposeIdentity x y segal ∙
+    chosenFiberComposition x y y (identity_family y) given segal
+end Coslice
+
+namespace Slice
+variable (x y : MAP One C)
+
+def readFiberImage (t : MAP P (Hom C x y)) (u : MAP P (Slice C y))
+    (over : (slice_projection y ◦ u) =₁ const x)
+    (given : cone_restrict t (inputSquare x y) ≅ᶜ Cone.mk u (terminate P) over) :
+    HomComposition.read x y t ≅ₘ
+      retarget_family (restrict_family (sliceFamily y) u) over (const_pre y u) := by
+  let restricted := retarget_family_comparison (const_pre x t) (const_pre y t)
+    (restrict_family_comparison t (inputFamily x y))
+  let square := (FamilySquare.compose
+    (Fibers.Target.image y (slice_projection y) x (sliceFamily y) given)
+    (Fibers.Target.restriction y (slice_projection y) x (sliceFamily y) (inputSquare x y) t)).adjust
+      (terminalTriangle x t given.right) (Single.comp₂_unitL _)
+  exact followedBy (reverse restricted) square.comparison
+
+def toFiber : MAP (Hom C x y) (Pullback (slice_projection y) x) :=
+  pullback_factor (inputSquare x y)
+
+def fromFiber : MAP (Pullback (slice_projection y) x) (Hom C x y) :=
+  UniversalCone.factor (s := inputSquare x y) (e := inputUniversal x y) (pullback_cone _ _)
+
+def fromFiberImage : cone_restrict (fromFiber x y) (inputSquare x y) ≅ᶜ pullback_cone _ _ :=
+  UniversalCone.β (s := inputSquare x y) (e := inputUniversal x y) (pullback_cone _ _)
+
+def toFiberIsEquiv : IsEquiv (toFiber x y) :=
+  isPullback_from_factor_and_reflection (inputSquare x y) (fromFiber x y) (fromFiberImage x y)
+    (UniversalCone.reflect (s := inputSquare x y) (e := inputUniversal x y))
+
+def fromFiberIsEquiv : IsEquiv (fromFiber x y) :=
+  equiv_cancel_left _ _ (inputUniversal x y)
+    (equiv_transport ((UniversalCone.factor_triangle (s := inputSquare x y) (e := inputUniversal x y)
+      (pullback_cone _ _)) ⁻¹) (pullback_cone_isPullback _ _))
+
+variable (z : MAP One C) (arrow : MorphismFamily x y)
+  (given : IsRightFibration (slice_projection z))
+local notation "projection" => slice_projection z
+local notation "I" => inputSquare y z
+local notation "J" => inputSquare x z
+local notation "e" => toFiber y z
+local notation "eImage" => pullback_factor_β I
+local notation "n" => FiberTransport.Contravariant.map projection x y arrow given
+local notation "candidate" => FiberTransportRestriction.Contravariant.first projection x y arrow given I e eImage
+local notation "candidateOver" => FiberTransportRestriction.Contravariant.firstOver projection x y arrow given I e eImage
+local notation "candidateSquare" => FiberTransportRestriction.Contravariant.firstSquare projection x y arrow given I e eImage
+local notation "restrictedOutput" => FiberTransportRestriction.Contravariant.firstOutput projection x y arrow given I e eImage
+local notation "baseArrow" => restrict_family arrow (terminate (Hom C y z))
+local notation "input" => FramedTransport.Contravariant.inputOf projection (inputObject y z) baseArrow
+  (ConeIdentification₁.right (inputImage y z))
+local notation "u" => Fibration.Contravariant.transport projection given (const x) (inputObject y z) input
+local notation "over" => Fibration.Contravariant.baseTriangle projection given (const x) (inputObject y z) input
+
+def chosenFiberMap : MAP (Hom C y z) (Hom C x z) := fromFiber x z ◦ (n ◦ e)
+
+private def outputComparison : Cone.mk u (terminate (Hom C y z)) over ≅ᶜ restrictedOutput where
+  left := FramedTransportCandidates.Contravariant.vertex projection baseArrow (inputImage y z).right
+    candidate candidateOver candidateSquare given
+  right := id₂ _
+  compatible := (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ x _) (id₂ _)) ⁻¹ ∙
+    FramedTransportCandidates.Contravariant.vertexOver projection baseArrow (inputImage y z).right
+      candidate candidateOver candidateSquare given
+
+def chosenFiberImage : cone_restrict (chosenFiberMap x y z arrow given) J ≅ᶜ
+    Cone.mk u (terminate (Hom C y z)) over := by
+  calc
+    _ ≅ᶜ cone_restrict (n ◦ e) (cone_restrict (fromFiber x z) J) :=
+      cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (n ◦ e) (pullback_cone projection x) :=
+      cone_identification_restrict_One _ (fromFiberImage x z)
+    _ ≅ᶜ restrictedOutput := FiberTransportRestriction.Contravariant.firstImage projection x y arrow given I e eImage
+    _ ≅ᶜ _ := cone_inverse (outputComparison x y z arrow given)
+
+def chosenFiberComparison : chosenFiberMap x y z arrow given =₁ map x y z arrow given :=
+  HomComposition.reflect x z _ _ (readFiberImage x z _ u over (chosenFiberImage x y z arrow given))
+
+def chosenFiberComposition (segal : IsEquiv (Triangle.short_edges C)) :
+    chosenFiberMap x y z arrow given =₁ HomComposition.precompose x y z segal arrow :=
+  comparison x y z arrow segal given ∙ chosenFiberComparison x y z arrow given
+
+def chosenFiberIdentity (segal : IsEquiv (Triangle.short_edges C))
+    (fibration : IsRightFibration (slice_projection y)) :
+    chosenFiberMap x x y (identity_family x) fibration =₁ id₁ (Hom C x y) :=
+  HomComposition.precomposeIdentity x y segal ∙
+    chosenFiberComposition x x y (identity_family x) fibration segal
+end Slice
+
+end SCT.Fibration.HomTransport

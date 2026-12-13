@@ -1,0 +1,93 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS02_CovariantTransport.TransportFunctorSquares
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.PullbackConstructions.PullbackConstructions
+
+/-! The actual map on fibers induced by a commuting square. Its action on
+entire cones is obtained by pasting; the matching is normalized to the same
+boundary used by transport functoriality. No pullback hypothesis is needed.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FiberBaseChangeCones
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle
+open SCT.Pullback.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B T S P Q R : CAT Γ} {f : MAP A B} {g : MAP T B}
+  (s : Cone f g S) (b : MAP P T)
+
+def boundary (x : MAP Q S) :
+    TransportFunctorSquares.boundary f s.right s.left g s.match x =₂ (cone_restrict x s).match := by
+  have unit : restrict_triangle g s.right (id₂ (g ◦ s.right)) x =₂
+      (comp_assoc x s.right g) ⁻¹ :=
+    Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)
+  exact comp₂_cong (inverse_inverse _ ∙ (inv₂ ◁ unit)) (id₂ _)
+
+def cone (t : Cone s.right b Q) : Cone f (g ◦ b) Q where
+  left := s.left ◦ t.left
+  right := t.right
+  «match» := (comp_assoc t.right b g) ⁻¹ ∙
+    ((g ◁ t.match) ∙ TransportFunctorSquares.boundary f s.right s.left g s.match t.left)
+
+private def pasted (t : Cone s.right b Q) : Cone f (g ◦ b) Q :=
+  cone_swap (Pasting.flatten b g (cone_swap s) (cone_swap t))
+
+private def matching (t : Cone s.right b Q) : (pasted s b t).match =₂ (cone s b t).match := by
+  let outer := (cone_restrict t.left (cone_swap s)).match
+  let frame := comp_assoc t.right b g
+  calc
+    _ =₂ ((g ◁ t.match ⁻¹) ∙ frame) ⁻¹ ∙ outer ⁻¹ := by exact inverse_composite _ _
+    _ =₂ (frame ⁻¹ ∙ (g ◁ t.match ⁻¹) ⁻¹) ∙ outer ⁻¹ := by
+      exact comp₂_cong (inverse_composite _ _) (id₂ _)
+    _ =₂ (frame ⁻¹ ∙ (g ◁ t.match)) ∙ (cone_restrict t.left s).match := by
+      exact comp₂_cong (comp₂_cong (id₂ _) (inverse_inverse _ ∙ (inv₂ ◁ postWhisker_inverse g t.match)))
+        ((swappedRestrictionInverse s t.left) ⁻¹)
+    _ =₂ frame ⁻¹ ∙ ((g ◁ t.match) ∙ (cone_restrict t.left s).match) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((boundary s t.left) ⁻¹))
+
+private def normalization (t : Cone s.right b Q) : pasted s b t ≅ᶜ cone s b t :=
+  cone_retarget_match_identification _ _ (matching s b t)
+
+private def pastedCompare {t w : Cone s.right b Q} (change : t ≅ᶜ w) :
+    pasted s b t ≅ᶜ pasted s b w :=
+  cone_swap_identification (Pasting.compare b g (cone_swap s) (cone_swap_identification change))
+
+private def pastedRestrict (t : Cone s.right b Q) (r : MAP R Q) :
+    cone_restrict r (pasted s b t) ≅ᶜ pasted s b (cone_restrict r t) := by
+  calc
+    _ ≅ᶜ cone_swap (cone_restrict r (Pasting.flatten b g (cone_swap s) (cone_swap t))) := by
+      exact cone_swap_restrict r _
+    _ ≅ᶜ cone_swap (Pasting.flatten b g (cone_swap s) (cone_restrict r (cone_swap t))) := by
+      exact cone_swap_identification (Pasting.restrict b g (cone_swap s) (cone_swap t) r)
+    _ ≅ᶜ _ := by
+      exact cone_swap_identification (Pasting.compare b g (cone_swap s) (cone_swap_restrict r t))
+
+def operation : ConeOperation s.right b f (g ◦ b) where
+  act := cone s b
+  compare := fun change => cone_compose (normalization s b _)
+    (cone_compose (pastedCompare s b change) (cone_inverse (normalization s b _)))
+  restrict := fun t r => cone_compose (normalization s b _)
+    (cone_compose (pastedRestrict s b t r)
+      (cone_identification_restrict_One r (cone_inverse (normalization s b t))))
+
+def map : MAP (Pullback s.right b) (Pullback f (g ◦ b)) := (operation s b).realize
+def image : cone_restrict (map s b) (pullback_cone f (g ◦ b)) ≅ᶜ
+    cone s b (pullback_cone s.right b) := pullback_factor_β _
+def computation (t : Cone s.right b Q) :
+    cone_restrict (map s b ◦ pullback_factor t) (pullback_cone f (g ◦ b)) ≅ᶜ cone s b t :=
+  (operation s b).computation t
+
+def preservesPullback (universal : IsPullback s) (t : Cone s.right b Q)
+    (given : IsPullback t) : IsPullback (cone s b t) :=
+  SCT.Cone.Universality.isPullback_cone_identification (normalization s b t)
+    (SCT.Cone.Universality.SwappedCone.isPullback
+      (e := SCT.Pullback.Pasting.pasteIsPullback b g (cone_swap s)
+        (SCT.Cone.Universality.SwappedCone.isPullback (e := universal)) (cone_swap t)
+        (SCT.Cone.Universality.SwappedCone.isPullback (e := given))))
+
+/-- Base change identifies the actual presented fibers. -/
+def isEquiv (universal : IsPullback s) : IsEquiv (map s b) :=
+  preservesPullback s b universal (pullback_cone s.right b) (pullback_cone_isPullback _ _)
+end SCT.Fibration.FiberBaseChangeCones

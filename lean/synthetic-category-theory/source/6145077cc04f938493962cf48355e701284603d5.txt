@@ -1,0 +1,133 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.Presentations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS06_RepresentedDiagrams.RepresentedDiagrams.Representations
+
+/-! Transport represented families by functors and by changes of diagram.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory
+open SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.PointEvaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P C D : CAT Γ} {x y : MAP P C}
+
+def imageDiagram (F : MAP C D) (diagram : DiagramFamily x y) : DiagramFamily (F ◦ x) (F ◦ y) where
+  diagram := F ◦ diagram.diagram
+  source_frame := post_triangle F diagram.diagram (insert zero) diagram.source_frame
+  target_frame := post_triangle F diagram.diagram (insert one) diagram.target_frame
+
+private def decodedFrame (arrow : MAP P (Ar C)) (a : MAP One «[1]»)
+    {vertex : MAP P C} (frame : (evAt a ◦ arrow) =₁ vertex) :
+    frame =₂ (frame ∙ (AtPoint.uncurry_image (a := a) arrow) ⁻¹) ∙
+      AtPoint.represented_point arrow (funUncurry arrow) (id₂ (funUncurry arrow)) := by
+  calc
+    frame =₂ (frame ∙ (AtPoint.uncurry_image (a := a) arrow) ⁻¹) ∙ AtPoint.uncurry_image (a := a) arrow := by
+      exact (inv_comp_right _ _) ⁻¹
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) ((Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)) ⁻¹)
+
+def decodedPresentation (family : MorphismFamily x y) : Presentation family (decode family) where
+  representation := id₂ _
+  source_image := decodedFrame family.arrow zero family.source_frame
+  target_image := decodedFrame family.arrow one family.target_frame
+
+def encodedPresentation (diagram : DiagramFamily x y) : Presentation (encode diagram) diagram where
+  representation := funCurry_β diagram.diagram
+  source_image := id₂ _
+  target_image := id₂ _
+
+private def decodedComparisonFrame (arrow : MAP P (Ar C))
+    (diagram : MAP (P ×ₛ «[1]») C) (beta : funUncurry arrow =₁ diagram)
+    (a : MAP One «[1]») {vertex : MAP P C}
+    (frame : evAt a ◦ arrow =₁ vertex) (output : diagram ◦ insert a =₁ vertex)
+    (image : frame =₂ output ∙ AtPoint.represented_point arrow diagram beta) :
+    output ∙ (beta ▷ insert a) =₂ frame ∙ (AtPoint.uncurry_image (a := a) arrow) ⁻¹ := by
+  calc
+    _ =₂ ((output ∙ (beta ▷ insert a)) ∙ AtPoint.uncurry_image (a := a) arrow) ∙
+        (AtPoint.uncurry_image (a := a) arrow) ⁻¹ := by
+      exact (comp_inv_right _ _) ⁻¹
+    _ =₂ (output ∙ AtPoint.represented_point arrow diagram beta) ∙
+        (AtPoint.uncurry_image (a := a) arrow) ⁻¹ := by
+      exact comp₂_cong (comp₂_assoc _ _ _) (id₂ _)
+    _ =₂ _ := by exact comp₂_cong (image ⁻¹) (id₂ _)
+
+/-- A specified presentation compares its diagram with the decoded family,
+including the two original endpoint images. -/
+def Presentation.decodeComparison {family : MorphismFamily x y} {diagram : DiagramFamily x y}
+    (given : Presentation family diagram) : DiagramFamilyIdentification One (decode family) diagram where
+  identification := given.representation
+  source_compatible := by
+    refine ((const_over_terminal _) ⁻¹) ∙ (?_ ∙ comp₂_cong (const_over_terminal _) (id₂ _))
+    exact decodedComparisonFrame family.arrow diagram.diagram given.representation zero
+      family.source_frame diagram.source_frame given.source_image
+  target_compatible := by
+    refine ((const_over_terminal _) ⁻¹) ∙ (?_ ∙ comp₂_cong (const_over_terminal _) (id₂ _))
+    exact decodedComparisonFrame family.arrow diagram.diagram given.representation one
+      family.target_frame diagram.target_frame given.target_image
+
+private def postFrame (F : MAP C D) (arrow : MAP P (Ar C)) (diagram : MAP (P ×ₛ «[1]») C)
+    (beta : funUncurry arrow =₁ diagram) (a : MAP One «[1]») {vertex : MAP P C}
+    (frame : (evAt a ◦ arrow) =₁ vertex) (diagramFrame : (diagram ◦ insert a) =₁ vertex)
+    (image : frame =₂ diagramFrame ∙ AtPoint.represented_point arrow diagram beta) :
+    Postcomposition.frame F a arrow frame =₂
+      post_triangle F diagram (insert a) diagramFrame ∙
+        AtPoint.represented_point (funPost F ◦ arrow) (F ◦ diagram)
+          (Representations.postcompose F arrow diagram beta) := by
+  calc
+    _ =₂ (F ◁ frame) ∙ PointEvaluation.Postcomposition.point F arrow a := by
+      exact PointEvaluation.Postcomposition.frameNormalization F arrow a frame
+    _ =₂ (F ◁ (diagramFrame ∙ AtPoint.represented_point arrow diagram beta)) ∙ PointEvaluation.Postcomposition.point F arrow a := by
+      exact comp₂_cong (postWhisker F ◁ image) (id₂ _)
+    _ =₂ (F ◁ diagramFrame) ∙ ((F ◁ AtPoint.represented_point arrow diagram beta) ∙ PointEvaluation.Postcomposition.point F arrow a) := by
+      exact comp₂_assoc _ _ _ ∙ comp₂_cong (postWhisker_comp₂ F _ _) (id₂ _)
+    _ =₂ (F ◁ diagramFrame) ∙ (comp_assoc (insert a) diagram F ∙ _) := by
+      exact comp₂_cong (id₂ _) ((Representations.postcomposePoint F arrow diagram beta a) ⁻¹)
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+def Presentation.postcompose {family : MorphismFamily x y} {diagram : DiagramFamily x y}
+    (given : Presentation family diagram) (F : MAP C D) :
+    Presentation (Postcomposition.map F family) (imageDiagram F diagram) where
+  representation := Representations.postcompose F family.arrow diagram.diagram given.representation
+  source_image := postFrame F family.arrow diagram.diagram given.representation zero _ _ given.source_image
+  target_image := postFrame F family.arrow diagram.diagram given.representation one _ _ given.target_image
+
+private def changeFrame (arrow : MAP P (Ar C)) {before after : MAP (P ×ₛ «[1]») C}
+    (beta : funUncurry arrow =₁ before) (change : before =₁ after) (a : MAP One «[1]»)
+    {vertex : MAP P C} (frame : (before ◦ insert a) =₁ vertex)
+    (frame' : (after ◦ insert a) =₁ vertex) (compatible : (frame' ∙ (change ▷ insert a)) =₂ frame) :
+    (frame ∙ AtPoint.represented_point arrow before beta) =₂
+      (frame' ∙ AtPoint.represented_point arrow after (change ∙ beta)) := by
+  calc
+    _ =₂ (frame' ∙ (change ▷ insert a)) ∙ AtPoint.represented_point arrow before beta := by
+      exact comp₂_cong (compatible ⁻¹) (id₂ _)
+    _ =₂ frame' ∙ ((change ▷ insert a) ∙ ((beta ▷ insert a) ∙ AtPoint.uncurry_image (a := a) arrow)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ change beta (insert a)) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹)
+
+def Presentation.changeDiagram {family : MorphismFamily x y} {before after : DiagramFamily x y}
+    (given : Presentation family before) (change : before.diagram =₁ after.diagram)
+    (source : (after.source_frame ∙ (change ▷ insert zero)) =₂ before.source_frame)
+    (target : (after.target_frame ∙ (change ▷ insert one)) =₂ before.target_frame) :
+    Presentation family after where
+  representation := change ∙ given.representation
+  source_image := changeFrame family.arrow given.representation change zero _ _ source ∙ given.source_image
+  target_image := changeFrame family.arrow given.representation change one _ _ target ∙ given.target_image
+
+def retargetDiagram {x' y' : MAP P C} (diagram : DiagramFamily x y)
+    (source : x =₁ x') (target : y =₁ y') : DiagramFamily x' y' where
+  diagram := diagram.diagram
+  source_frame := source ∙ diagram.source_frame
+  target_frame := target ∙ diagram.target_frame
+
+def Presentation.retarget {family : MorphismFamily x y} {diagram : DiagramFamily x y}
+    (given : Presentation family diagram) {x' y' : MAP P C}
+    (source : x =₁ x') (target : y =₁ y') :
+    Presentation (Operations.retarget_family family source target) (retargetDiagram diagram source target) where
+  representation := given.representation
+  source_image := (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ source) given.source_image
+  target_image := (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ target) given.target_image
+end SCT.Morphism.Family

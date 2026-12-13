@@ -1,0 +1,67 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS03_GeometricSquares.GluedGeometricSquares.GeometricSquareVertices
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareDiagramTransfers.SquareDiagramTransfers
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.VertexTransport.VertexTransport
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.FamilyCalculations.Calculations
+
+/-! Both faces of a geometric square present the same fully framed diagonal.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Square.GeometricSquare
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.PointEvaluation SCT.PointEvaluation.CornerRestriction
+open SCT.Triangle SCT.Triangle.Segal SCT.Triangle.Unit SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+open SCT.Morphism.Family.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P C : CAT Γ} {x y z w : MAP P C}
+  {top : MorphismFamily x y} {right : MorphismFamily y z}
+  {left : MorphismFamily x w} {bottom : MorphismFamily w z}
+  (given : GeometricSquare top right left bottom)
+local notation "sigma" => given.diagram
+
+private def sourceChange : Vertex.Change (DiagramTransfers.topSource sigma) top.source_frame where
+  identification := given.topEdge
+
+private def targetChange : Vertex.Change (DiagramTransfers.bottomTarget sigma) bottom.target_frame where
+  identification := given.bottomEdge
+
+/-- Carry the source from the top edge and the target from the bottom edge to one diagonal. -/
+def diagonal : MorphismFamily x z where
+  arrow := funPre Faces.diagonal ◦ sigma
+  source_frame := (sourceChange given).carry (DiagramTransfers.diagonalSource sigma)
+  target_frame := (targetChange given).carry (DiagramTransfers.diagonalTarget sigma)
+
+private def diagonalTop := (sourceChange given).extend (DiagramTransfers.diagonalSource sigma)
+private def diagonalBottom := (targetChange given).extend (DiagramTransfers.diagonalTarget sigma)
+private def diagonalLeft := Vertex.paste
+  (Vertex.swap (diagonalTop given)) given.sourceVertex (id₂ given.topEdge)
+private def diagonalRight := Vertex.paste
+  (Vertex.swap (diagonalBottom given)) given.targetVertex (id₂ given.bottomEdge)
+
+/-- Restrict the upper face, then prescribe its three compatible corners. -/
+def upperPresentation : TriangleEdgePresentation top right (diagonal given) :=
+  (DiagramTransfers.upperFace sigma).present
+    given.upperVertex (diagonalTop given) (Vertex.swap (diagonalRight given))
+    (sameFirst := by exact id₂ _)
+    (sameSecond := by exact id₂ _)
+    (sameLong := by exact id₂ _)
+
+/-- The lower face uses the same diagonal with the same source and target frames. -/
+def lowerPresentation : TriangleEdgePresentation left bottom (diagonal given) :=
+  (DiagramTransfers.lowerFace sigma).present
+    given.lowerVertex (diagonalLeft given) (Vertex.swap (diagonalBottom given))
+    (sameFirst := by exact id₂ _)
+    (sameSecond := by exact id₂ _)
+    (sameLong := by exact id₂ _)
+
+/-- Segal compares the two boundary composites through their shared diagonal. -/
+def commutativity (segal : IsEquiv (short_edges C)) :
+    MorphismFamilyIdentification One (compose segal top right) (compose segal left bottom) := by
+  calc
+    compose segal top right ≅ₘ diagonal given := by
+      exact (upperPresentation given).presentation.comparison segal
+    _ ≅ₘ compose segal left bottom := by
+      exact reverse ((lowerPresentation given).presentation.comparison segal)
+end SCT.Square.GeometricSquare

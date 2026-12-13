@@ -1,0 +1,138 @@
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS01_ArrowCoreSquares.CoreEndpointPresentation
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointConeFraming.EndpointConeFraming
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointEquivalences.EndpointSquareAction
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.EquivalentLegs
+import SCT.Tactics.IdentificationNormalization
+
+/-! A right fiber with its displayed endpoint frame agrees with the literal
+cospan read. The identity parameter leg is removed by its actual unitor, and
+the entire matching is compared before any pullback factor is reflected.
+
+Manuscript: Section 6.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.CoreEndpointRead
+open SCT.Equivalence SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Cone.Universality
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.Ident.FunctorCoherence
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Product.Constructions SCT.Product.ProductPairing SCT.Product.UniversalProperty.Calculus
+open SCT.MappingAnima SCT.MappingAnima.Core
+open SCT.Morphism SCT.Morphism.HomAndSlices
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization
+variable {Γ : Context}
+
+section Generic
+variable {A B Z Q P T : CAT Γ} {f : MAP A Z} {g : MAP B Z}
+  (c : Cone f g Q) (x : MAP P B) (y : MAP P Z) (delta : (g ◦ x) =₁ y)
+  (s : Cone c.right x T)
+local notation "read" => Projected.read c.right x f y c.left (id₁ P) g
+  (c.match ⁻¹) ((comp_unitR y) ⁻¹ ∙ delta) s
+local notation "target" => cone_change_right delta
+  (Projected.RightFibers.rightTarget c.left g c.right f c.match x s)
+
+/-- Full comparison, retaining the literal identity-parameter correction. -/
+def fiberRead : read ≅ᶜ cone_change_right delta (Projected.Fibers.fiber c x s) := by
+  let u := y ◁ comp_unitL s.right
+  let a := comp_assoc s.right (id₁ P) y
+  let w := comp_unitR y ▷ s.right
+  let l := Projected.leftNormal c.right f c.left g (c.match ⁻¹) s.left
+  let tail := (delta ▷ s.right) ∙
+    ((comp_assoc s.right x g) ⁻¹ ∙ ((g ◁ s.match) ∙ l ⁻¹))
+  have unit : (u ∙ a) =₂ w := (Whiskered.triangle s.right y) ⁻¹
+  have normalized : (u ∙ (Cone.match read)) =₂ tail := by
+    calc
+      _ =₂ (u ∙ a) ∙ (((comp_unitR y) ⁻¹ ▷ s.right) ∙
+          ((delta ▷ s.right) ∙ ((comp_assoc s.right x g) ⁻¹ ∙ ((g ◁ s.match) ∙ l ⁻¹)))) := by
+        change (u ∙ ((a ∙ restrict_triangle g x ((comp_unitR y) ⁻¹ ∙ delta) s.right) ∙
+          ((g ◁ s.match) ∙ l ⁻¹))) =₂ _
+        unfold restrict_triangle
+        normalize_ident_whiskering
+      _ =₂ w ∙ (((comp_unitR y) ⁻¹ ▷ s.right) ∙
+          ((delta ▷ s.right) ∙ ((comp_assoc s.right x g) ⁻¹ ∙ ((g ◁ s.match) ∙ l ⁻¹)))) := by
+        exact comp₂_cong unit (id₂ _)
+      _ =₂ _ := by
+        unfold tail w
+        normalize_ident_whiskering
+  have tailImage : tail =₂ (Cone.match target) := by
+    change tail =₂ (delta ▷ s.right) ∙
+      ((comp_assoc s.right x g) ⁻¹ ∙ ((g ◁ s.match) ∙
+        (comp_assoc s.left c.right g ∙ ((c.match ▷ s.left) ∙ (comp_assoc s.left c.left f) ⁻¹))))
+    unfold tail l Projected.leftNormal restrict_triangle
+    normalize_ident_whiskering
+  have whole : read ≅ᶜ target := by
+    refine ⟨id₂ _, comp_unitL s.right, ?_⟩
+    calc
+      _ =₂ (Cone.match target) := by
+        exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+      _ =₂ _ := by exact (tailImage ∙ normalized) ⁻¹
+  exact cone_compose
+    (cone_inverse (cone_change_right_identification delta (Projected.Fibers.asRightTarget c x s))) whole
+
+/-- The same comparison with the explicit pasted right-fiber cone. -/
+def rightTargetRead : read ≅ᶜ target :=
+  cone_compose (cone_change_right_identification delta (Projected.Fibers.asRightTarget c x s))
+    (fiberRead c x y delta s)
+/-- A fiber over an equivalence of parameter objects detects universality of
+the original cone. The pasted comparison includes its matching. -/
+def reflectFiber {c : Cone f g Q} (x : MAP P B) (parameter : IsEquiv x)
+    (test : IsPullback (Projected.Fibers.fiber c x (pullback_cone c.right x))) :
+    IsPullback c := by
+  let outer := cone_swap c
+  let inner := cone_swap (pullback_cone c.right x)
+  have joined := swapReflectsPullback (SCT.Cone.Pasting.flatten x g outer inner) test
+  have restricted : IsPullback (cone_restrict inner.right outer) :=
+    isPullback_cone_identification (SCT.Cone.Pasting.composite x g outer inner)
+      (EquivalentLegs.compositeIsPullback x g f parameter _ joined)
+  have projection : IsEquiv inner.right := pullback₁_isEquiv c.right x parameter
+  apply swapReflectsPullback
+  exact equiv_cancel_right inner.right (pullback_factor outer) projection
+    (equiv_transport (pullback_factor_restrict inner.right outer) restricted)
+end Generic
+
+section Presentation
+variable {C P T : CAT Γ} (x y : MAP P (Core C))
+  (s : Cone (Realization.Endpoints.square C).right (pair x y) T)
+local notation "cores" => productMap (coreInclusion C) (coreInclusion C)
+local notation "objects" => pair (coreInclusion C ◦ x) (coreInclusion C ◦ y)
+
+/-- The generic native endpoint presentation is the specified complete read. -/
+def presentation :
+    Projected.read (Realization.Endpoints.square C).right (pair x y) (endpointMap C) objects
+      (Realization.Endpoints.square C).left (id₁ P) cores
+      ((Realization.Endpoints.square C).match ⁻¹)
+      ((comp_unitR objects) ⁻¹ ∙ productMap_pair (coreInclusion C) (coreInclusion C) x y) s ≅ᶜ
+      CoreEndpointPresentation.onCone x y s :=
+  fiberRead (Realization.Endpoints.square C) (pair x y) objects
+    (productMap_pair (coreInclusion C) (coreInclusion C) x y) s
+end Presentation
+
+section NativeAction
+variable {A B P T : CAT Γ} (F : MAP A B) (x y : MAP P A) (x' y' : MAP P B)
+  (source : (F ◦ x) =₁ x') (target : (F ◦ y) =₁ y')
+  (s : Cone (endpointMap A) (pair x y) T)
+local notation "outer" => EndpointFiber.Functoriality.EndpointSquare.square F
+local notation "delta" => pair_eq source target ∙ productMap_pair F F x y
+
+/-- The literal read uses the complete native action, with the given endpoint
+identifications rather than newly chosen frames. -/
+def nativeAction :
+    Projected.read (endpointMap A) (pair x y) (endpointMap B) (pair x' y')
+      (Cone.left outer) (id₁ P) (productMap F F) ((Cone.match outer) ⁻¹)
+      ((comp_unitR (pair x' y')) ⁻¹ ∙ delta) s ≅ᶜ
+      EndpointFiber.Functoriality.onCone F x y x' y' source target s := by
+  let pasted := Projected.RightFibers.rightTarget (Cone.left outer) (productMap F F)
+    (endpointMap A) (endpointMap B) (Cone.match outer) (pair x y) s
+  have split : cone_change_right delta pasted ≅ᶜ
+      cone_change_right (pair_eq source target) (EndpointFiber.PostCone.cone F x y s) := by
+    apply cone_retarget_match_identification
+    change ((delta ▷ s.right) ∙ pasted.match) =₂
+      ((pair_eq source target ▷ s.right) ∙
+        ((productMap_pair F F x y ▷ s.right) ∙ pasted.match))
+    normalize_ident_whiskering
+  exact cone_compose (EndpointFiber.PostCone.framedComparison F x y x' y' source target s)
+    (cone_compose split (rightTargetRead outer (pair x y) (pair x' y') delta s))
+end NativeAction
+
+end SCT.FunctorialityUniversals.CoreEndpointRead

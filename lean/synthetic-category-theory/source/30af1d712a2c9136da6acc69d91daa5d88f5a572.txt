@@ -1,0 +1,116 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.FramedCones.UniversalFramedCones
+
+/-! # Identifications between identifications into a pullback
+
+Two families of identifications `α, β : h = k` of functors into a pullback are
+identified as soon as their actions on the universal cone are identified, as
+cone identifications (legs and matching). This uses the axiom's description of
+`(h = k)` as a pullback once more, one level up, together with the fact that
+decoding reflects identifications. The file also records the action of the
+reflected identifications of `UniversalFramedCones` on the chosen pullback.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Identifications.IdentificationBoundary
+open SCT SCT.Operations SCT.Cone
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.EndpointTransport SCT.Ident.FunctorCoherence SCT.Product.PairingRestriction
+open SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D E T X : CAT Γ} {f : MAP C E} {g : MAP D E} {s t : Cone f g T}
+
+/-- Decoding reflects identifications: cones over the boundary cospan whose
+decodings are identified are identified. -/
+def reflectDecoding
+    {z z' : Cone (left_map (s := s) (t := t)) (right_map (s := s) (t := t)) X}
+    (image : ConeIdentificationEquality (decode z) (decode z')) : ConeIdentification₁ z z' :=
+  { left := image.left
+  , right := image.right
+  , compatible := reflect_transported_square
+      ((left_evaluation (f := f) (g := g) (s := s) (t := t)) (Cone.left z)) ((right_evaluation (f := f) (g := g) (s := s) (t := t)) (Cone.right z))
+      ((left_evaluation (f := f) (g := g) (s := s) (t := t)) (Cone.left z')) ((right_evaluation (f := f) (g := g) (s := s) (t := t)) (Cone.right z'))
+      (Cone.«match» z) (Cone.«match» z')
+      ((left_map (f := f) (g := g) (s := s) (t := t)) ◁ image.left) ((right_map (f := f) (g := g) (s := s) (t := t)) ◁ image.right)
+      (comp₂_cong (id₂ (const (Cone.«match» t))) (postWhisker f ◁ image.left))
+      (comp₂_cong (postWhisker g ◁ image.right) (id₂ (const (Cone.«match» s))))
+      (comp₂_evaluate_natural_One (const (Cone.«match» t)) (postWhisker f)
+        (image.left)
+        (const_pre (Cone.«match» t) (Cone.left z)) (const_pre (Cone.«match» t) (Cone.left z'))
+        (id₂ _) (id₂ _) (id₂ (const (Cone.«match» t))) (postWhisker f ◁ image.left)
+        (constant_restriction_square (Cone.«match» t) (image.left))
+        (unconst_sides₂ (identity_square₂ (postWhisker f ◁ image.left))))
+      (comp₂_evaluate_natural_One (postWhisker g) (const (Cone.«match» s))
+        (image.right) (id₂ _) (id₂ _)
+        (const_pre (Cone.«match» s) (Cone.right z)) (const_pre (Cone.«match» s) (Cone.right z'))
+        (postWhisker g ◁ image.right) (id₂ (const (Cone.«match» s)))
+        (unconst_sides₂ (identity_square₂ (postWhisker g ◁ image.right)))
+        (constant_restriction_square (Cone.«match» s) (image.right)))
+      image.compatible }
+end SCT.Cone.Identifications.IdentificationBoundary
+
+namespace SCT.Pullback.Squares.PullbackRecovery
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback
+open scoped SCT SCT.Operations
+variable {Γ : Context} {C D E P X : CAT Γ} {f : MAP C E} {g : MAP D E}
+  {h k : MAP P (Pullback f g)}
+
+/-- Families `α, β : h = k` into the chosen pullback with identified actions on
+the universal cone are identified. -/
+def reflectIdentification {alpha beta : MAP X (Ident h k)}
+    (image : ConeIdentificationEquality (cone_action (pullback_cone f g) alpha)
+      (cone_action (pullback_cone f g) beta)) : alpha =₁ beta :=
+  UniversalCone.reflect (s := PullbackIdentifications.identification_cone (h := h) (k := k))
+    (e := pullback_identifications_isEquiv h k) alpha beta (IdentificationBoundary.reflectDecoding image)
+end SCT.Pullback.Squares.PullbackRecovery
+
+namespace SCT.Cone.Framed.Universal.Recovery
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Inverses SCT.Equivalence SCT.Equivalence.Whiskering
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D E K P X : CAT Γ} {f : MAP C E} {g : MAP D E}
+  {universal : Cone f g K} (e : IsPullback universal) {h k : MAP P K}
+
+/-- The same in any pullback square, through its comparison. -/
+def reflectCanonical {alpha beta : MAP X (Ident h k)}
+    (image : ConeIdentificationEquality
+      (cone_action (pullback_cone f g) (pullback_factor universal ◁ alpha))
+      (cone_action (pullback_cone f g) (pullback_factor universal ◁ beta))) : alpha =₁ beta :=
+  equiv_reflect (postWhisker_isEquiv (pullback_factor universal) e h k) alpha beta
+    (PullbackRecovery.reflectIdentification image)
+
+/-- The reflected identification does not depend on the proof that the square is
+a pullback. -/
+def changeUniversality
+    (given : ConeIdentification₁ (cone_restrict h universal) (cone_restrict k universal))
+    (other : IsPullback universal) : identification given e =₂ identification given other :=
+  equiv_reflect (postWhisker_isEquiv (pullback_factor universal) e h k) _ _
+    ((identificationImage given other) ⁻¹ ∙ identificationImage given e)
+end SCT.Cone.Framed.Universal.Recovery
+
+/-! ## The action of a reflected identification -/
+namespace SCT.Cone.Framed.Universal.Recovery
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D E K P : CAT Γ} {f : MAP C E} {g : MAP D E}
+  {universal : Cone f g K} {h k : MAP P K}
+  (given : ConeIdentification₁ (cone_restrict h universal) (cone_restrict k universal))
+  (e : IsPullback universal)
+
+/-- Whiskered with the comparison, the reflected identification projects to the
+encoding of the moved identification. -/
+def canonicalEncodingImage : ConeIdentification₁
+    (cone_restrict (pullback_factor universal ◁ identification given e)
+      (PullbackIdentifications.identification_cone
+        (h := pullback_factor universal ◦ h) (k := pullback_factor universal ◦ k)))
+    (IdentificationBoundary.encode (cone_identification (pullbackComparison given))) :=
+  cone_compose (PullbackRecovery.boundary_law (Φ := cone_identification (pullbackComparison given)))
+    (cone_action_One _ (identificationImage given e))
+
+/-- Its action on the universal cone is the moved identification. -/
+def canonicalImage : ConeIdentificationEquality
+    (cone_action (pullback_cone f g) (pullback_factor universal ◁ identification given e))
+    (cone_identification (pullbackComparison given)) :=
+  IdentificationBoundary.decode_into _ _ (canonicalEncodingImage given e)
+end SCT.Cone.Framed.Universal.Recovery

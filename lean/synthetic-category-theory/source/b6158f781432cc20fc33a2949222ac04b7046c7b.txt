@@ -1,0 +1,91 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS04_RelativeFamilies.ConeLegChange
+import SCT.Theory.Contexts
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS04_TerminalObjects.TerminalAdjunction
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.CosliceHomPoints
+
+/-! The target frame of a prescribed unit tracks the assigned object through f.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+open scoped SCT.Tactics.IdentificationNormalization
+noncomputable section
+namespace SCT.UniversalArrows.TargetCoordinates
+open SCT.Cone.LegChange
+open SCT SCT.Operations SCT.Contexts SCT.Contexts.Substitution SCT.Theory
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+variable {Γ : Context} {C D P : CAT Γ} (f : MAP C D) (d : MAP One D)
+local notation "family" => cosliceFamily d
+
+def read (B : Cone (coslice_projection d) f P) := along (family).arrow ev₁ (family).target_frame B
+
+def ofFamily (c : MAP P C) {y : MAP P D} (eps : MorphismFamily y (f ◦ c)) : Cone ev₁ f P :=
+  ⟨eps.arrow,c,eps.target_frame⟩
+
+/-- The source change comes from the two source frames. At the target the
+square uses f applied to the object identification in the cone. -/
+def familySquare {c c' : MAP P C} {y y' : MAP P D}
+    {a : MorphismFamily y (f ◦ c)} {a' : MorphismFamily y' (f ◦ c')}
+    (h : ofFamily f c a ≅ᶜ ofFamily f c' a') :
+    Σ t : y =₁ y', FamilySquare a a' t (f ◁ h.right) := by
+  let t := (a'.source_frame ∙ (ev₀ ◁ h.left)) ∙ a.source_frame ⁻¹
+  exact ⟨t, ⟨h.left, (inv_comp_right _ _) ⁻¹, h.compatible⟩⟩
+
+section Weak
+variable {I : AN Γ} (K : ContextExtension I)
+local notation "W" => ContextExtension.weakening K
+local notation "M" => Core.map W
+local notation "A" => ArrowTransport.map K.finite.products K.interval.interval D
+local notation "end1" => TerminalSubstitution.endpoint (C := D) K.finite.products K.interval one one K.interval.oneImage
+
+def weaken (u : Cone (ev₁ (C := D)) f P) :=
+  along A ev₁ end1 (Contexts.ConeTransport.cone W u)
+
+def weakenCompare {u v : Cone (ev₁ (C := D)) f P} (h : u ≅ᶜ v) :
+    weaken f K u ≅ᶜ weaken f K v :=
+  alongCompare _ _ _ (Contexts.ConeTransport.compare K.finite h)
+
+def weakenRestrict {Q : CAT Γ} (r : MAP Q P) (u : Cone (ev₁ (C := D)) f P) :
+    cone_restrict (M r) (weaken f K u) ≅ᶜ weaken f K (cone_restrict r u) :=
+  cone_compose (alongCompare _ _ _ (cone_inverse (Contexts.ConeTransport.restrict K.finite r u)))
+    (alongRestrict _ _ _ _ _)
+
+variable (g : MAP P C) (y : MAP P D) (a : MorphismFamily y (f ◦ g))
+/-- Weaken the supplied unit and evaluate it at i with the literal target composite. -/
+def atPoint (i : MAP One (Core.obj W P)) : MorphismFamily (M y ◦ i) (M f ◦ (M g ◦ i)) :=
+  retarget_family (restrict_family (TerminalAdjunction.family K.finite.products K.interval a) i)
+    (id₂ _) (comp_assoc i (M g) (M f) ∙ ((W).comp f g ▷ i))
+
+local notation "b" => TerminalAdjunction.family K.finite.products K.interval a
+local notation "mapped" => ofFamily (M f) (M g) (retarget_family b (id₂ _) ((W).comp f g))
+
+private def mappedImage : weaken f K (ofFamily f g a) ≅ᶜ mapped := by
+  apply cone_retarget_match_identification
+  let c := (W).comp f g
+  let s := (W).point a.target_frame
+  let r := ((W).comp ev₁ a.arrow) ⁻¹
+  let t := end1 ▷ M a.arrow
+  let z := (comp_assoc (M a.arrow) A ev₁) ⁻¹
+  change ((c ∙ (s ∙ r)) ∙ (t ∙ z)) =₂ (c ∙ (s ∙ (r ∙ (t ∙ z))))
+  normalize_ident
+
+def atPointImage (i : MAP One (Core.obj W P)) :
+    cone_restrict i (weaken f K (ofFamily f g a)) ≅ᶜ
+      ofFamily (M f) (M g ◦ i) (atPoint f K g y a i) := by
+  refine cone_compose ?_ (cone_identification_restrict_One i (mappedImage f K g y a))
+  apply cone_retarget_match_identification
+  let c := (W).comp f g
+  let q := MorphismFamily.target_frame b
+  let l := comp_assoc i (M g) (M f)
+  let r := (comp_assoc i (b).arrow ev₁) ⁻¹
+  change (l ∙ (((c ∙ q) ▷ i) ∙ r)) =₂ ((l ∙ (c ▷ i)) ∙ ((q ▷ i) ∙ r))
+  normalize_ident_whiskering
+end Weak
+
+end SCT.UniversalArrows.TargetCoordinates
+end

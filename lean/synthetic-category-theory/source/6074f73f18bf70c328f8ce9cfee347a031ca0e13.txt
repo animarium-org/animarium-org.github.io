@@ -1,0 +1,149 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.IdentificationSquares
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.UniversalProperty
+/-! # Naturality of specified identifications
+
+Many constructions take functors as inputs and produce a functor, such as
+`f ↦ id ◦ f` or `(f, g, h) ↦ (h ◦ g) ◦ f`. Such an *operation* also acts on
+identifications of its inputs. A family of identifications between the outputs
+of two operations is *natural* when it commutes with these actions: this is
+the sense of the naturality squares of Axiom A.7. This file sets up operations
+and natural identifications, shows that the unitors and the associator are
+natural, and shows that naturality is preserved by the usual constructions.
+
+Manuscript: Section 1.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Ident.Naturality
+open SCT SCT.Operations
+open SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ comp_unitL comp_unitR comp_assoc)
+open SCT.Ident.Coherence.Composition SCT.Product.UniversalProperty.Calculus SCT.Ident.Specialization SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+/-! ## Operations and natural identifications -/
+/-- Pairs of inputs. -/
+structure Inputs₂ (I J : Type) where
+  inputs₂ ::
+  first : I
+  second : J
+/-- Triples of inputs. -/
+structure Inputs₃ (I J K : Type) where
+  inputs₃ ::
+  first : I
+  second : J
+  third : K
+variable {Γ : Context}
+/-- An operation from inputs `I` to functors `C → D`: a value for each input and,
+for each change of inputs parametrized by `X`, a family of identifications of the
+values parametrized by `X`. -/
+structure Operation (I : Type) (Change : CAT Γ → I → I → Type) (C D : CAT Γ) where
+  value : I → MAP C D
+  action : {X : CAT Γ} → {i j : I} → Change X i j → MAP X (Ident (value i) (value j))
+variable {I J : Type} {Change : CAT Γ → I → I → Type} {Change' : CAT Γ → J → J → Type}
+variable {B C D E : CAT Γ}
+/-- The naturality square of a family of identifications `d` between two
+operations, at one change of inputs `δ`. -/
+def NaturalityAt (F G : Operation I Change C D)
+    (d : (i : I) → F.value i =₁ G.value i) {X : CAT Γ} {i j : I} (δ : Change X i j) : Type :=
+  (const (d j) ∙ F.action δ) =₁ (G.action δ ∙ const (d i))
+def Naturality (F G : Operation I Change C D) (d : (i : I) → F.value i =₁ G.value i) : Type :=
+  {X : CAT Γ} → {i j : I} → (δ : Change X i j) → NaturalityAt F G d δ
+/-- A natural identification of operations: components together with naturality. -/
+structure NaturalIdentification (F G : Operation I Change C D) where
+  component : (i : I) → F.value i =₁ G.value i
+  naturality : Naturality F G component
+/-! ## Building operations -/
+/-- A change of a functor input is a family of identifications. -/
+def HomChange (C D : CAT Γ) (X : CAT Γ) (f g : MAP C D) : Type := MAP X (Ident f g)
+def PairChange (Δ : CAT Γ → I → I → Type) (Ε : CAT Γ → J → J → Type)
+    (X : CAT Γ) (i j : Inputs₂ I J) : Type := Inputs₂ (Δ X i.first j.first) (Ε X i.second j.second)
+def TripleChange {K : Type} (Δ : CAT Γ → I → I → Type) (Ε : CAT Γ → J → J → Type)
+    (Ζ : CAT Γ → K → K → Type) (X : CAT Γ) (i j : Inputs₃ I J K) : Type :=
+  Inputs₃ (Δ X i.first j.first) (Ε X i.second j.second) (Ζ X i.third j.third)
+def Input (C D : CAT Γ) : Operation (MAP C D) (HomChange C D) C D :=
+  { value := fun f => f, action := fun α => α }
+def Post (u : MAP C D) (F : Operation I Change B C) : Operation I Change B D :=
+  { value := fun i => u ◦ F.value i, action := fun δ => u ◁ F.action δ }
+def Pre (k : MAP B C) (F : Operation I Change C D) : Operation I Change B D :=
+  { value := fun i => F.value i ◦ k, action := fun δ => F.action δ ▷ k }
+def Compose (G : Operation I Change C D) (F : Operation I Change B C) : Operation I Change B D :=
+  { value := fun i => G.value i ◦ F.value i, action := fun δ => G.action δ ⋆ F.action δ }
+def Substitute (F : Operation I Change C D) (h : J → I)
+    (change : {X : CAT Γ} → {i j : J} → Change' X i j → Change X (h i) (h j)) :
+    Operation J Change' C D :=
+  { value := fun i => F.value (h i), action := fun δ => F.action (change δ) }
+def Pair (F : Operation I Change B C) (G : Operation I Change B D) : Operation I Change B (C ×ₛ D) :=
+  { value := fun i => pair (F.value i) (G.value i), action := fun δ => pair_eq (F.action δ) (G.action δ) }
+def PairInput₁ (B C D E : CAT Γ) :
+    Operation (Inputs₂ (MAP B C) (MAP D E)) (PairChange (HomChange B C) (HomChange D E)) B C :=
+  { value := Inputs₂.first, action := Inputs₂.first }
+def PairInput₂ (B C D E : CAT Γ) :
+    Operation (Inputs₂ (MAP B C) (MAP D E)) (PairChange (HomChange B C) (HomChange D E)) D E :=
+  { value := Inputs₂.second, action := Inputs₂.second }
+def TripleInput₁ (A B C D E F : CAT Γ) :
+    Operation (Inputs₃ (MAP A B) (MAP C D) (MAP E F))
+      (TripleChange (HomChange A B) (HomChange C D) (HomChange E F)) A B :=
+  { value := Inputs₃.first, action := Inputs₃.first }
+def TripleInput₂ (A B C D E F : CAT Γ) :
+    Operation (Inputs₃ (MAP A B) (MAP C D) (MAP E F))
+      (TripleChange (HomChange A B) (HomChange C D) (HomChange E F)) C D :=
+  { value := Inputs₃.second, action := Inputs₃.second }
+def TripleInput₃ (A B C D E F : CAT Γ) :
+    Operation (Inputs₃ (MAP A B) (MAP C D) (MAP E F))
+      (TripleChange (HomChange A B) (HomChange C D) (HomChange E F)) E F :=
+  { value := Inputs₃.third, action := Inputs₃.third }
+/-! ## The unitors and the associator are natural (Axiom A.7) -/
+def LeftUnit (C D : CAT Γ) : Operation (MAP C D) (HomChange C D) C D :=
+  { value := fun f => SCT.id₁ D ◦ f,
+    action := fun α => const (id₂ (SCT.id₁ D)) ⋆ α }
+def RightUnit (C D : CAT Γ) : Operation (MAP C D) (HomChange C D) C D :=
+  { value := fun f => f ◦ SCT.id₁ C,
+    action := fun α => α ⋆ const (id₂ (SCT.id₁ C)) }
+def AssocLeft (B C D E : CAT Γ) : Operation (Inputs₃ (MAP B C) (MAP C D) (MAP D E))
+    (TripleChange (HomChange B C) (HomChange C D) (HomChange D E)) B E :=
+  Compose (Compose (TripleInput₃ B C C D D E) (TripleInput₂ B C C D D E)) (TripleInput₁ B C C D D E)
+def AssocRight (B C D E : CAT Γ) : Operation (Inputs₃ (MAP B C) (MAP C D) (MAP D E))
+    (TripleChange (HomChange B C) (HomChange C D) (HomChange D E)) B E :=
+  Compose (TripleInput₃ B C C D D E) (Compose (TripleInput₂ B C C D D E) (TripleInput₁ B C C D D E))
+def unitL_naturality (C D : CAT Γ) : Naturality (LeftUnit C D) (Input C D) (fun f => comp_unitL f) :=
+  fun α => unitL_natural α
+def unitR_naturality (C D : CAT Γ) : Naturality (RightUnit C D) (Input C D) (fun f => comp_unitR f) :=
+  fun α => unitR_natural α
+def assoc_naturality (B C D E : CAT Γ) : Naturality (AssocLeft B C D E) (AssocRight B C D E)
+    (fun q => comp_assoc q.first q.second q.third) :=
+  fun δ => assoc_natural δ.third δ.second δ.first
+def unitL_identification (C D : CAT Γ) : NaturalIdentification (LeftUnit C D) (Input C D) :=
+  { component := fun f => comp_unitL f, naturality := unitL_naturality C D }
+def unitR_identification (C D : CAT Γ) : NaturalIdentification (RightUnit C D) (Input C D) :=
+  { component := fun f => comp_unitR f, naturality := unitR_naturality C D }
+def assoc_identification (B C D E : CAT Γ) : NaturalIdentification (AssocLeft B C D E) (AssocRight B C D E) :=
+  { component := fun q => comp_assoc q.first q.second q.third, naturality := assoc_naturality B C D E }
+/-! ## Naturality is preserved by the usual constructions -/
+def naturality_id (F : Operation I Change C D) : Naturality F F (fun i => id₂ (F.value i)) :=
+  fun δ => identity_square₂ (F.action δ)
+def naturality_compose {F G H : Operation I Change C D}
+    {d : (i : I) → F.value i =₁ G.value i} {e : (i : I) → G.value i =₁ H.value i}
+    (first : Naturality F G d) (second : Naturality G H e) : Naturality F H (fun i => e i ∙ d i) :=
+  fun {X} {i j} δ => replace_sides₂ (const_comp (e i) (d i)) (const_comp (e j) (d j))
+    (paste_square₂ (first δ) (second δ))
+def Action (F : Operation I Change C D) : Type :=
+  {X : CAT Γ} → {i j : I} → Change X i j → MAP X (Ident (F.value i) (F.value j))
+def ReAct (F : Operation I Change C D) (action' : Action F) : Operation I Change C D :=
+  { value := F.value, action := action' }
+def naturality_transport {F G : Operation I Change C D} {d : (i : I) → F.value i =₁ G.value i}
+    (top : Action F) (bottom : Action G)
+    (p : {X : CAT Γ} → {i j : I} → (δ : Change X i j) → F.action δ =₁ top δ)
+    (q : {X : CAT Γ} → {i j : I} → (δ : Change X i j) → G.action δ =₁ bottom δ)
+    (n : Naturality F G d) : Naturality (ReAct F top) (ReAct G bottom) d :=
+  fun δ => replace_edges₂ (p δ) (q δ) (n δ)
+def naturality_post {F G : Operation I Change B C} {d : (i : I) → F.value i =₁ G.value i}
+    (u : MAP C D) (n : Naturality F G d) : Naturality (Post u F) (Post u G) (fun i => u ◁ d i) :=
+  fun {X} {i j} δ => replace_sides₂ (post_constant u (d i)) (post_constant u (d j)) (post_square₂ u (n δ))
+def naturality_pre {F G : Operation I Change C D} {d : (i : I) → F.value i =₁ G.value i}
+    (k : MAP B C) (n : Naturality F G d) : Naturality (Pre k F) (Pre k G) (fun i => d i ▷ k) :=
+  fun {X} {i j} δ => replace_sides₂ (pre_constant (d i) k) (pre_constant (d j) k) (pre_square₂ k (n δ))
+def naturality_substitute {F G : Operation I Change C D} {d : (i : I) → F.value i =₁ G.value i}
+    (h : J → I) (change : {X : CAT Γ} → {i j : J} → Change' X i j → Change X (h i) (h j))
+    (n : Naturality F G d) : Naturality (Substitute F h change) (Substitute G h change) (fun i => d (h i)) :=
+  fun δ => n (change δ)
+end SCT.Ident.Naturality

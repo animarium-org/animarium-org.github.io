@@ -1,0 +1,90 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS01_Fibrations.CartesianCocartesianFibrations.Fibrations
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS01_AdjointSections.AdjointSectionRecovery
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.SectionBaseChangeEndpoints
+
+/-! The two extension operations in `def:Functoriality_Of_Universals` and
+`axiom:J_Functoriality_Of_Universals`, as explicit manuscript data. The local
+family is an adjoint section over the core, in the total-category formulation
+of the definition. Its section identification is part of the extension.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.FunctorialityUniversals.UniversalFamilies
+open SCT SCT.Operations SCT.Equivalence SCT.Adjunction SCT.Morphism.Family
+open SCT.Morphism SCT.Isomorphism SCT.MappingAnima.Core SCT.Over
+open SCT.Over.Identifications.OverBase SCT.Fibration
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {E B : CAT Γ} (p : MAP E B)
+
+/-- The counit represents the given section identification p s = id. -/
+structure TerminalSection where
+  sectionOver : FunctorOverBase (RelativeTerminal.object B) ⟨E, p⟩
+  adjunction : Data p sectionOver.functor
+  counitImage : identification_family sectionOver.cell ≅ₘ adjunction.counit
+
+/-- The unit represents the given section identification id = p s. -/
+structure InitialSection where
+  splitting : Section p
+  adjunction : Data splitting.section p
+  unitImage : identification_family splitting.section_law ≅ₘ adjunction.unit
+
+variable {p}
+
+def TerminalSection.splitting (s : TerminalSection p) : Section p :=
+  ⟨s.sectionOver.functor, s.sectionOver.cell ⁻¹⟩
+
+def TerminalSection.adjointSection (s : TerminalSection p) : RightAdjointSection p :=
+  ⟨s.sectionOver.functor, s.adjunction, (InverseData.identification s.sectionOver.cell).change s.counitImage⟩
+
+def InitialSection.adjointSection (s : InitialSection p) : LeftAdjointSection p :=
+  ⟨s.splitting.section, s.adjunction, (InverseData.identification s.splitting.section_law).change s.unitImage⟩
+
+/-- Recover the specified cell and its whole family image from a right adjoint section. -/
+def TerminalSection.ofAdjointSection (rezk : RezkCondition B) (s : RightAdjointSection p) :
+    TerminalSection p :=
+  ⟨⟨s.sectionFunctor, s.counitIdentification rezk⟩, s.adjunction, s.counitRecovery rezk⟩
+
+def InitialSection.ofAdjointSection (rezk : RezkCondition B) (s : LeftAdjointSection p) :
+    InitialSection p :=
+  ⟨s.underlyingSection rezk, s.adjunction, s.unitRecovery rezk⟩
+
+def TerminalSection.ofEquivalence (e : IsEquiv p) : TerminalSection p :=
+  ⟨⟨e.inverse, FromEquivalence.counit e e.left_inverse_law⟩,
+    FromEquivalence.ofEquivalence e, Calculation.refl _⟩
+
+def InitialSection.ofEquivalence (e : IsEquiv p) : InitialSection p :=
+  ⟨equiv_section e, FromEquivalence.adjunction (equiv_inverse e) e.right_inverse_law,
+    Calculation.refl _⟩
+
+variable (p)
+
+/-- Present Core B ×_B E in the orientation of the contextual fiber totalization. -/
+def overCore : BaseChange.Presentation (coreInclusion B) ⟨E, p⟩ :=
+  ⟨Pullback (coreInclusion B) p, cone_swap (pullback_cone (coreInclusion B) p),
+    SwappedCone.isPullback (e := pullback_cone_isPullback _ _)⟩
+
+abbrev coreProjection := Cone.right (BaseChange.Presentation.cone (overCore p))
+
+structure TerminalExtension (family : TerminalSection (coreProjection p)) where
+  extended : TerminalSection p
+  agreement : IdentificationOver (A := One)
+    (BaseChange.Section.over (BaseChange.Section.pulledBack extended.splitting (overCore p)))
+    family.sectionOver
+
+structure InitialExtension (family : InitialSection (coreProjection p)) where
+  extended : InitialSection p
+  agreement : IdentificationOver (A := One)
+    (BaseChange.Section.over (BaseChange.Section.pulledBack extended.splitting (overCore p)))
+    (BaseChange.Section.over family.splitting)
+
+/-- Functoriality of universals in one ambient context, with both variances. -/
+structure Principle (Γ : Context) where
+  terminal : {E B : CAT Γ} → (p : MAP E B) → IsCocartesianFibration p →
+    (family : TerminalSection (overCore p).cone.right) → TerminalExtension p family
+  initial : {E B : CAT Γ} → (p : MAP E B) → IsCartesianFibration p →
+    (family : InitialSection (overCore p).cone.right) → InitialExtension p family
+
+end SCT.FunctorialityUniversals.UniversalFamilies

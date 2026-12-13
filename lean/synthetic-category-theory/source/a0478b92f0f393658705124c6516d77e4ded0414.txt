@@ -1,0 +1,1144 @@
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS03_TransportFunctors.FiberInput
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS01_BeckChevalley.BeckChevalleyComponents
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS05_Comparisons.FiberTransport
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativeConeOperations.RelativeConeCells
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS09_FamiliesAndLimits.RelativePullbackFamilies.RelativePullbackFamilies
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS05_Comparisons.CocartesianSectionFrames
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS04_DirectedEvaluation.DirectedEvaluationCoordinates
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS04_DirectedEvaluation.SectionConeImages
+
+/-! Named transport functors and their existing relative cells.
+The exact frame laws and the lifted family below use these specified cells.
+
+Manuscript: Section 4.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.CocartesianFunctor.Transport
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Over
+open SCT.DirectedPullback SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Morphism.Family.Operations SCT.Isomorphism SCT.Triangle SCT.Square.Gluing
+open SCT.FunctorCategory.Functoriality SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {C D S P : CAT Γ}
+  (p : MAP C S) (q : MAP D S) (a : MAP C D)
+  (h : (id₁ S ◦ p) =₁ (q ◦ a)) (b c : MAP P S) (v : MorphismFamily b c)
+  (rezkP : RezkCondition (category p (id₁ S)))
+  (rezkQ : RezkCondition (category q (id₁ S)))
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+
+local notation "Cp" => pullback_cone p b
+local notation "Cqc" => pullback_cone q c
+local notation "rp" => Cone.right Cp
+local notation "xp" => Cone.left Cp
+local notation "X" => Cone.left Cqc
+local notation "R" => Cone.right Cqc
+local notation "up" => FiberInput.input p b c v
+local notation "uq" => FiberInput.input q b c v
+local notation "V" => FiberInput.directedChange p q a h
+local notation "ab" => FiberInput.fiberMap p q a h b
+local notation "ac" => FiberInput.fiberMap p q a h c
+local notation "Tp" => FiberTransport.Cocartesian.map p b c v rezkP first
+local notation "Tq" => FiberTransport.Cocartesian.map q b c v rezkQ second
+local notation "Ip" => FiberTransport.Cocartesian.image p b c v rezkP first
+local notation "Iq" => FiberTransport.Cocartesian.image q b c v rezkQ second
+local notation "Ic" => FiberInput.fiberMapImage p q a h c
+local notation "sp" => first.sectionFunctor
+local notation "sq" => second.sectionFunctor
+
+def sourceFunctor : FunctorOverBase
+    (⟨Pullback p b, rp⟩ : CategoryOverBase P) ⟨Pullback q c, R⟩ :=
+  comp_over (FiberTransport.Cocartesian.functorOver q b c v rezkQ second)
+    (Over.BaseChange.map (Over.BaseChange.canonical b (CategoryOverBase.category_over C p))
+      (Over.BaseChange.canonical b (CategoryOverBase.category_over D q))
+      (FiberInput.overBase p q a h))
+
+def targetFunctor : FunctorOverBase
+    (⟨Pullback p b, rp⟩ : CategoryOverBase P) ⟨Pullback q c, R⟩ :=
+  comp_over
+    (Over.BaseChange.map (Over.BaseChange.canonical c (CategoryOverBase.category_over C p))
+      (Over.BaseChange.canonical c (CategoryOverBase.category_over D q))
+      (FiberInput.overBase p q a h))
+    (FiberTransport.Cocartesian.functorOver p b c v rezkP first)
+
+local notation "F" => sourceFunctor p q a h b c v rezkQ second
+local notation "G" => targetFunctor p q a h b c v rezkP first
+
+def sourceChange : (sq ◦ (V ◦ up)) =₁ ((sq ◦ uq) ◦ ab) :=
+  (comp_assoc ab uq sq) ⁻¹ ∙ (sq ◁ FiberInput.delta p q a h b c v)
+
+def sourceVertex : (ev₁ ◦ (sq ◦ (V ◦ up))) =₁ (X ◦ (F).functor) := by
+  calc
+    _ =₁ ev₁ ◦ ((sq ◦ uq) ◦ ab) := by
+      exact ev₁ ◁ sourceChange p q a h b c v second
+    _ =₁ (ev₁ ◦ (sq ◦ uq)) ◦ ab := by exact (comp_assoc ab (sq ◦ uq) ev₁) ⁻¹
+    _ =₁ (X ◦ Tq) ◦ ab := by exact ((Iq).left) ⁻¹ ▷ ab
+    _ =₁ _ := by exact comp_assoc ab Tq X
+
+def targetVertex : (ev₁ ◦ (funPost a ◦ (sp ◦ up))) =₁ (X ◦ (G).functor) := by
+  calc
+    _ =₁ (ev₁ ◦ funPost a) ◦ (sp ◦ up) := by exact (comp_assoc (sp ◦ up) (funPost a) ev₁) ⁻¹
+    _ =₁ (a ◦ ev₁) ◦ (sp ◦ up) := by exact Postcomposition.evaluation one a ▷ (sp ◦ up)
+    _ =₁ a ◦ (ev₁ ◦ (sp ◦ up)) := by exact comp_assoc (sp ◦ up) ev₁ a
+    _ =₁ a ◦ ((pullback_cone p c).left ◦ Tp) := by exact a ◁ ((Ip).left) ⁻¹
+    _ =₁ (a ◦ (pullback_cone p c).left) ◦ Tp := by exact (comp_assoc Tp (pullback_cone p c).left a) ⁻¹
+    _ =₁ (X ◦ ac) ◦ Tp := by exact ((Ic).left) ⁻¹ ▷ Tp
+    _ =₁ _ := by exact comp_assoc Tp ac X
+
+def inputTarget : (DirectedPullback.right q (id₁ S) ◦ (V ◦ up)) =₁ (c ◦ rp) :=
+  Components.framedTarget p q a h xp (c ◦ rp) (FiberTransport.Covariant.input p b c v)
+
+def sourceBase : (q ◦ (ev₁ ◦ (sq ◦ (V ◦ up)))) =₁ (c ◦ rp) :=
+  inputTarget p q a h b c v ∙ Components.targetInputBase p q a h second up rezkQ
+
+def targetBase : (q ◦ (ev₁ ◦ (funPost a ◦ (sp ◦ up)))) =₁ (c ◦ rp) :=
+  inputTarget p q a h b c v ∙ Components.targetOutputBase p q a h rezkP first up
+
+def sourceFiberBase : (q ◦ (X ◦ (F).functor)) =₁ (c ◦ rp) :=
+  (c ◁ (F).cell) ∙ (cone_restrict (F).functor Cqc).match
+
+def targetFiberBase : (q ◦ (X ◦ (G).functor)) =₁ (c ◦ rp) :=
+  (c ◁ (G).cell) ∙ (cone_restrict (G).functor Cqc).match
+
+def SourceFrameEquation : Type :=
+  sourceBase p q a h b c v rezkQ second =₂
+    sourceFiberBase p q a h b c v rezkQ second ∙
+      (q ◁ sourceVertex p q a h b c v rezkQ second)
+
+def TargetFrameEquation : Type :=
+  targetBase p q a h b c v rezkP first =₂
+    targetFiberBase p q a h b c v rezkP first ∙
+      (q ◁ targetVertex p q a h b c v rezkP first)
+
+
+
+open SCT.Over.Identifications.OverBase
+
+local notation "tp" => ev₁ ◦ (sp ◦ up)
+local notation "tauP" => SCT.Fibration.Cocartesian.baseTriangle p rezkP first xp
+  (c ◦ rp) (FiberTransport.Covariant.input p b c v)
+local notation "kappa" => FunctorOverBase.cell (FiberInput.overBase p q a h)
+local notation "mpc" => Cone.match (pullback_cone p c)
+local notation "xpc" => Cone.left (pullback_cone p c)
+local notation "rpc" => Cone.right (pullback_cone p c)
+local notation "baseP" => SCT.Cone.RelativeBase.cell (pullback_cone p c) Tp (ConeIdentification₁.right Ip)
+local notation "baseA" => SCT.Cone.RelativeBase.cell Cqc ac (ConeIdentification₁.right Ic)
+local notation "postR" => post_triangle c rpc Tp (ConeIdentification₁.right Ip)
+local notation "aCell" => compose_triangle q a kappa xpc mpc
+
+def postedVertex : (ev₁ ◦ (funPost a ◦ (sp ◦ up))) =₁ (a ◦ tp) :=
+  comp_assoc (sp ◦ up) ev₁ a ∙
+    ((Postcomposition.evaluation one a ▷ (sp ◦ up)) ∙
+      (comp_assoc (sp ◦ up) (funPost a) ev₁) ⁻¹)
+
+def postedBase : (q ◦ (ev₁ ◦ (funPost a ◦ (sp ◦ up)))) =₁ (c ◦ rp) :=
+  tauP ∙ ((kappa ▷ tp) ∙ ((comp_assoc tp a q) ⁻¹ ∙
+    (q ◁ postedVertex p a b c v first)))
+
+def targetFiberNormalization :
+    (targetFiberBase p q a h b c v rezkP first ∙
+      (q ◁ targetVertex p q a h b c v rezkP first)) =₂
+    postedBase p q a h b c v rezkP first := by
+  have pImage : CompatibleOver p baseP tauP (Ip).left := (Ip).compatible
+  have aImage : CompatibleOver q baseA aCell (Ic).left := (Ic).compatible
+  have pInverse := compatible_inverse p baseP tauP (Ip).left pImage
+  have posted := compatible_post q a kappa tauP baseP (((Ip).left) ⁻¹) pInverse
+  have pFormula := SCT.Cone.RelativeBase.formula (pullback_cone p c) Tp (Ip).right
+  have associator := compatible_assoc q a xpc Tp kappa mpc postR
+  have associatorInverse := compatible_inverse q _ _ (comp_assoc Tp xpc a) associator
+  have middle : CompatibleOver q
+      (compose_triangle q a kappa (xpc ◦ Tp) baseP)
+      (compose_triangle q (a ◦ xpc) aCell Tp postR)
+      ((comp_assoc Tp xpc a) ⁻¹) := by
+    calc
+      _ =₂ compose_triangle q a kappa (xpc ◦ Tp)
+          (compose_triangle p xpc mpc Tp postR) := by exact associatorInverse
+      _ =₂ _ := by exact comp₂_cong (pFormula ⁻¹) (id₂ _)
+  have aInverse := compatible_inverse q baseA aCell (Ic).left aImage
+  have restricted := compatible_pre q Tp aCell baseA postR (((Ic).left) ⁻¹) aInverse
+  have last := SCT.Cone.RelativeBase.precompose Cqc ac (Ic).right Tp (Ip).right
+  have afterP := compatible_comp q _ _ _ (a ◁ ((Ip).left) ⁻¹)
+    (postedVertex p a b c v first) posted (id₂ _)
+  have afterAssoc := compatible_comp q _ _ _ ((comp_assoc Tp xpc a) ⁻¹)
+    ((a ◁ ((Ip).left) ⁻¹) ∙ postedVertex p a b c v first) middle afterP
+  have afterA := compatible_comp q _ _ _ (((Ic).left) ⁻¹ ▷ Tp)
+    ((comp_assoc Tp xpc a) ⁻¹ ∙ ((a ◁ ((Ip).left) ⁻¹) ∙ postedVertex p a b c v first))
+    restricted afterAssoc
+  have full := compatible_comp q _ _ _ (comp_assoc Tp ac X)
+    ((((Ic).left) ⁻¹ ▷ Tp) ∙ ((comp_assoc Tp xpc a) ⁻¹ ∙
+      ((a ◁ ((Ip).left) ⁻¹) ∙ postedVertex p a b c v first))) last afterA
+  calc
+    _ =₂ compose_triangle q a kappa tp tauP ∙ (q ◁ postedVertex p a b c v first) := by exact full
+    _ =₂ tauP ∙ (((kappa ▷ tp) ∙ (comp_assoc tp a q) ⁻¹) ∙
+        (q ◁ postedVertex p a b c v first)) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+
+local notation "tq" => ev₁ ◦ (sq ◦ uq)
+local notation "tauQ" => SCT.Fibration.Cocartesian.baseTriangle q rezkQ second
+  (Cone.left (pullback_cone q b)) (c ◦ Cone.right (pullback_cone q b))
+  (FiberTransport.Covariant.input q b c v)
+local notation "rqb" => Cone.right (pullback_cone q b)
+local notation "Ib" => FiberInput.fiberMapImage p q a h b
+local notation "baseQ" => SCT.Cone.RelativeBase.cell Cqc Tq (ConeIdentification₁.right Iq)
+local notation "postB" => post_triangle c rqb ab (ConeIdentification₁.right Ib)
+
+def sourcePostedVertex : (ev₁ ◦ (sq ◦ (V ◦ up))) =₁ (tq ◦ ab) :=
+  (comp_assoc ab (sq ◦ uq) ev₁) ⁻¹ ∙ (ev₁ ◁ sourceChange p q a h b c v second)
+
+def sourcePostedBase : (q ◦ (ev₁ ◦ (sq ◦ (V ◦ up)))) =₁ (c ◦ rp) :=
+  compose_triangle q tq tauQ ab postB ∙ (q ◁ sourcePostedVertex p q a h b c v second)
+
+def sourceFiberNormalization :
+    (sourceFiberBase p q a h b c v rezkQ second ∙
+      (q ◁ sourceVertex p q a h b c v rezkQ second)) =₂
+    sourcePostedBase p q a h b c v rezkQ second := by
+  have qImage : CompatibleOver q baseQ tauQ (Iq).left := (Iq).compatible
+  have qInverse := compatible_inverse q baseQ tauQ (Iq).left qImage
+  have restricted := compatible_pre q ab tauQ baseQ postB (((Iq).left) ⁻¹) qInverse
+  have last := SCT.Cone.RelativeBase.precompose Cqc Tq (Iq).right ab (Ib).right
+  have firstStep := compatible_comp q _ _ _ (((Iq).left) ⁻¹ ▷ ab)
+    (sourcePostedVertex p q a h b c v second) restricted (id₂ _)
+  exact compatible_comp q _ _ _ (comp_assoc ab Tq X)
+    ((((Iq).left) ⁻¹ ▷ ab) ∙ sourcePostedVertex p q a h b c v second) last firstStep
+
+
+namespace InputImage
+open SCT.Product.Constructions SCT.Product.Pairing SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Square SCT.Ident.FunctorCoherence
+
+section Coordinates
+variable {A0 B0 Z0 P0 Q0 : CAT Γ}
+
+private def secondRecovery (base0 : MAP Z0 (A0 ×ₛ B0)) {h0 k0 : MAP P0 Z0}
+    {x0 x1 : MAP P0 A0} {y0 y1 : MAP P0 B0}
+    (alpha0 : x0 =₁ x1) (alpha1 : y0 =₁ y1)
+    (i0 : (base0 ◦ h0) =₁ pair x0 y0) (i1 : (base0 ◦ k0) =₁ pair x1 y1)
+    (eta0 : h0 =₁ k0) (given0 : (base0 ◁ eta0) =₂ (i1 ⁻¹ ∙ (pair_eq alpha0 alpha1 ∙ i0))) :
+    ((pair_β₂ x1 y1 ∙ post_triangle pr₂ base0 k0 i1) ∙ ((pr₂ ◦ base0) ◁ eta0)) =₂
+      (alpha1 ∙ (pair_β₂ x0 y0 ∙ post_triangle pr₂ base0 h0 i0)) := by
+  have square : (i1 ∙ (base0 ◁ eta0)) =₂ (pair_eq alpha0 alpha1 ∙ i0) :=
+    comp_inv_left _ _ ∙ comp₂_cong (id₂ i1) given0
+  have projected := unconst_sides₂
+    (post_triangle_inner pr₂ base0 eta0 (pair_eq alpha0 alpha1) i0 i1 (const_sides₂ square))
+  calc
+    _ =₂ pair_β₂ x1 y1 ∙ (post_triangle pr₂ base0 k0 i1 ∙ ((pr₂ ◦ base0) ◁ eta0)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ pair_β₂ x1 y1 ∙ ((pr₂ ◁ pair_eq alpha0 alpha1) ∙ post_triangle pr₂ base0 h0 i0) := by
+      exact comp₂_cong (id₂ _) projected
+    _ =₂ (pair_β₂ x1 y1 ∙ (pr₂ ◁ pair_eq alpha0 alpha1)) ∙ post_triangle pr₂ base0 h0 i0 := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (alpha1 ∙ pair_β₂ x0 y0) ∙ post_triangle pr₂ base0 h0 i0 := by
+      exact comp₂_cong (pair_eq_triangle₂_One alpha0 alpha1) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+private def restrictSecond (base0 : MAP Z0 (A0 ×ₛ B0)) (h0 : MAP Q0 Z0)
+    (x0 : MAP Q0 A0) (y0 : MAP Q0 B0) (i0 : (base0 ◦ h0) =₁ pair x0 y0) (k0 : MAP P0 Q0) :
+    (pair_β₂ (x0 ◦ k0) (y0 ◦ k0) ∙ post_triangle pr₂ base0 (h0 ◦ k0)
+      (pair_pre x0 y0 k0 ∙ restrict_triangle base0 h0 i0 k0)) =₂
+      restrict_triangle (pr₂ ◦ base0) h0 (pair_β₂ x0 y0 ∙ post_triangle pr₂ base0 h0 i0) k0 := by
+  let tail := restrict_triangle (pr₂ ◦ base0) h0 (post_triangle pr₂ base0 h0 i0) k0
+  have coordinate : (pair_β₂ (x0 ◦ k0) (y0 ◦ k0) ∙
+      post_triangle pr₂ (pair x0 y0) k0 (pair_pre x0 y0 k0)) =₂ (pair_β₂ x0 y0 ▷ k0) := by
+    calc
+      _ =₂ project_pair₂ x0 y0 k0 ∙ comp_assoc k0 (pair x0 y0) pr₂ := by
+        exact comp₂_cong (pair_pre_triangle₂ x0 y0 k0) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ _ := by exact inv_comp_right _ _
+  calc
+    _ =₂ pair_β₂ (x0 ◦ k0) (y0 ◦ k0) ∙
+        (post_triangle pr₂ (pair x0 y0) k0 (pair_pre x0 y0 k0) ∙ tail) := by
+      exact comp₂_cong (id₂ _)
+        ((postcompose_compose pr₂ base0 h0 k0 i0 (pair_pre x0 y0 k0)) ⁻¹)
+    _ =₂ (pair_β₂ x0 y0 ▷ k0) ∙ tail := by
+      exact comp₂_cong coordinate (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((pair_β₂ x0 y0 ▷ k0) ∙ (post_triangle pr₂ base0 h0 i0 ▷ k0)) ∙
+        (comp_assoc k0 h0 (pr₂ ◦ base0)) ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+end Coordinates
+
+local notation "qBase" => DirectedPullback.base q (id₁ S)
+local notation "qRight" => DirectedPullback.right q (id₁ S)
+local notation "xb" => Cone.left (pullback_cone q b)
+local notation "yb" => c ◦ Cone.right (pullback_cone q b)
+local notation "alphaQ" => FiberTransport.Covariant.input q b c v
+local notation "betaQ" => DirectedPullback.liftImage q (id₁ S) (arrowCone q (id₁ S) xb yb alphaQ)
+local notation "betaV" => Components.changedInputImage p q a h xp (c ◦ rp)
+  (FiberTransport.Covariant.input p b c v)
+
+def rightInput : (qRight ◦ uq) =₁ yb :=
+  ArrowConeFamilies.rightVertex q (id₁ S) xb yb alphaQ uq betaQ
+
+def inputTargetImage : inputTarget p q a h b c v =₂
+    postB ∙ (restrict_triangle qRight uq (rightInput q b c v) ab ∙
+      (qRight ◁ FiberInput.delta p q a h b c v)) := by
+  let i0 := (betaV).right
+  let i1 := pair_pre xb yb ab ∙ restrict_triangle qBase uq (betaQ).right ab
+  let ell := ((FiberInput.fiberMapImage p q a h b).left) ⁻¹
+  let psi := (comp_assoc ab rqb c) ⁻¹ ∙ ((c ◁ ((Ib).right) ⁻¹) ∙ comp_unitL (c ◦ rp))
+  have fullImage : (qBase ◁ FiberInput.delta p q a h b c v) =₂
+      (i1 ⁻¹ ∙ (pair_eq ell psi ∙ i0)) := (FiberInput.deltaImage p q a h b c v).right
+  have recovered := secondRecovery qBase ell psi i0 i1
+    (FiberInput.delta p q a h b c v) fullImage
+  have restricted := restrictSecond qBase uq xb yb (betaQ).right ab
+  have cancelBase : (postB ∙ psi) =₂ comp_unitL (c ◦ rp) := by
+    calc
+      _ =₂ (c ◁ (Ib).right) ∙
+          (comp_assoc ab rqb c ∙ ((comp_assoc ab rqb c) ⁻¹ ∙
+            ((c ◁ ((Ib).right) ⁻¹) ∙ comp_unitL (c ◦ rp)))) := by exact comp₂_assoc _ _ _
+      _ =₂ (c ◁ (Ib).right) ∙ ((c ◁ ((Ib).right) ⁻¹) ∙ comp_unitL (c ◦ rp)) := by
+        exact comp₂_cong (id₂ _) (comp_inv_left _ _)
+      _ =₂ (c ◁ (Ib).right) ∙ (((c ◁ (Ib).right) ⁻¹) ∙ comp_unitL (c ◦ rp)) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker_inverse _ _) (id₂ _))
+      _ =₂ _ := by exact comp_inv_left _ _
+  calc
+    _ =₂ (postB ∙ psi) ∙ (pair_β₂ (a ◦ xp) (id₁ S ◦ (c ◦ rp)) ∙
+        post_triangle pr₂ qBase (V ◦ up) i0) := by
+      exact comp₂_cong (cancelBase ⁻¹) (id₂ _)
+    _ =₂ postB ∙ (psi ∙ (pair_β₂ (a ◦ xp) (id₁ S ◦ (c ◦ rp)) ∙
+        post_triangle pr₂ qBase (V ◦ up) i0)) := by exact comp₂_assoc _ _ _
+    _ =₂ postB ∙ ((pair_β₂ (xb ◦ ab) (yb ◦ ab) ∙ post_triangle pr₂ qBase (uq ◦ ab) i1) ∙
+        (qRight ◁ FiberInput.delta p q a h b c v)) := by
+      exact comp₂_cong (id₂ _) (recovered ⁻¹)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong restricted (id₂ _))
+end InputImage
+
+
+
+open SCT.Over.Identifications.OverBase
+
+def sourcePostedNormalization : sourceBase p q a h b c v rezkQ second =₂
+    sourcePostedBase p q a h b c v rezkQ second := by
+  let Rdir := DirectedPullback.right q (id₁ S)
+  let eta0 := SCT.Fibration.Cocartesian.SectionFrames.projectedSectionBase q rezkQ second (V ◦ up)
+  let etaQ := SCT.Fibration.Cocartesian.SectionFrames.projectedSectionBase q rezkQ second uq
+  let rhoQ := InputImage.rightInput q b c v
+  let delta0 := FiberInput.delta p q a h b c v
+  let A := comp_assoc ab uq Rdir
+  let rhoRestricted := restrict_triangle Rdir uq rhoQ ab
+  let etaRestricted := restrict_triangle q tq etaQ ab
+  have nativeQ : tauQ =₂ (rhoQ ∙ etaQ) :=
+    SCT.Fibration.Cocartesian.SectionFrames.native q rezkQ second (Cone.left (pullback_cone q b))
+      (c ◦ Cone.right (pullback_cone q b)) (FiberTransport.Covariant.input q b c v)
+  have changed :
+      ((A ∙ etaRestricted) ∙ (q ◁ sourcePostedVertex p q a h b c v second)) =₂
+        ((Rdir ◁ delta0) ∙ eta0) :=
+    SCT.Fibration.Cocartesian.SectionFrames.projectedChange q rezkQ second (V ◦ up) uq ab delta0
+  have outputFrame : ((postB ∙ rhoRestricted) ∙ (A ∙ etaRestricted)) =₂
+      compose_triangle q tq tauQ ab postB := by
+    calc
+      _ =₂ postB ∙ ((rhoQ ▷ ab) ∙ (A ⁻¹ ∙ (A ∙ etaRestricted))) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+      _ =₂ postB ∙ ((rhoQ ▷ ab) ∙ etaRestricted) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (inv_comp_left _ _))
+      _ =₂ postB ∙ (((rhoQ ▷ ab) ∙ (etaQ ▷ ab)) ∙ (comp_assoc ab tq q) ⁻¹) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ postB ∙ (((rhoQ ∙ etaQ) ▷ ab) ∙ (comp_assoc ab tq q) ⁻¹) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+      _ =₂ _ := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker ab ◁ nativeQ ⁻¹) (id₂ _))
+  calc
+    _ =₂ (postB ∙ (rhoRestricted ∙ (Rdir ◁ delta0))) ∙ eta0 := by
+      exact comp₂_cong (InputImage.inputTargetImage p q a h b c v) (id₂ _)
+    _ =₂ (postB ∙ rhoRestricted) ∙ ((Rdir ◁ delta0) ∙ eta0) := by
+      exact comp₂_assoc _ _ _ ∙ comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₂ (postB ∙ rhoRestricted) ∙
+        ((A ∙ etaRestricted) ∙ (q ◁ sourcePostedVertex p q a h b c v second)) := by
+      exact comp₂_cong (id₂ _) (changed ⁻¹)
+    _ =₂ ((postB ∙ rhoRestricted) ∙ (A ∙ etaRestricted)) ∙
+        (q ◁ sourcePostedVertex p q a h b c v second) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong outputFrame (id₂ _)
+
+def sourceNormalization : SourceFrameEquation p q a h b c v rezkQ second :=
+  (sourceFiberNormalization p q a h b c v rezkQ second) ⁻¹ ∙
+    sourcePostedNormalization p q a h b c v rezkQ second
+
+
+open SCT.Ident.FunctorCoherence SCT.Product.UniversalProperty.Calculus
+
+/- The target base equation first reads the original source-law image. -/
+private def sourceLawBaseImage :
+    (((DirectedEvaluation.sourceImage q).right ▷ funPost a) ∙
+      (comp_assoc (funPost a) (DirectedEvaluation.source q)
+        (DirectedPullback.base q (id₁ S))) ⁻¹) ∙
+      (DirectedPullback.base q (id₁ S) ◁
+        DirectedEvaluation.Naturality.sourceLaw p q a (id₁ S) h) =₂
+      (DirectedEvaluation.Naturality.sourceConeImage p q a (id₁ S) h).right := by
+  let I := (DirectedEvaluation.sourceImage q).right ▷ funPost a
+  let A := comp_assoc (funPost a) (DirectedEvaluation.source q)
+    (DirectedPullback.base q (id₁ S))
+  let J := (DirectedEvaluation.Naturality.sourceConeImage p q a (id₁ S) h).right
+  have recovered :
+      (DirectedPullback.base q (id₁ S) ◁
+        DirectedEvaluation.Naturality.sourceLaw p q a (id₁ S) h) =₂
+      (A ∙ (((DirectedEvaluation.sourceImage q).right ⁻¹ ▷ funPost a) ∙ J)) :=
+    (DirectedEvaluation.Naturality.sourceLawImage p q a (id₁ S) h).right
+  calc
+    _ =₂ (I ∙ A ⁻¹) ∙
+        (A ∙ (((DirectedEvaluation.sourceImage q).right ⁻¹ ▷ funPost a) ∙ J)) := by
+      exact comp₂_cong (id₂ _) recovered
+    _ =₂ I ∙ (A ⁻¹ ∙
+        (A ∙ (((DirectedEvaluation.sourceImage q).right ⁻¹ ▷ funPost a) ∙ J))) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ I ∙ (((DirectedEvaluation.sourceImage q).right ⁻¹ ▷ funPost a) ∙ J) := by
+      exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+    _ =₂ I ∙ (I ⁻¹ ∙ J) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker_inverse _ _) (id₂ _))
+    _ =₂ J := by exact comp_inv_left _ _
+
+open SCT.Ident.Triangle.Coherence
+
+private def targetProjectRestriction {K U W Z Q : CAT Γ}
+    (e : MAP U Z) (B : MAP K U) (E : MAP W K) (F0 : MAP Q W)
+    (w : MAP W U) (beta : (B ◦ E) =₁ w) :
+    post_triangle e B (E ◦ F0) (restrict_triangle B E beta F0) =₂
+      (comp_assoc F0 w e ∙
+        restrict_triangle (e ◦ B) E (post_triangle e B E beta) F0) := by
+  apply cancel_right (comp_assoc F0 E (e ◦ B))
+  calc
+    _ =₂ (e ◁ restrict_triangle B E beta F0) ∙
+        (comp_assoc (E ◦ F0) B e ∙ comp_assoc F0 E (e ◦ B)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (e ◁ (id₂ (w ◦ F0) ∙ restrict_triangle B E beta F0)) ∙
+        (comp_assoc (E ◦ F0) B e ∙ comp_assoc F0 E (e ◦ B)) := by
+      exact comp₂_cong (postWhisker e ◁ (Single.comp₂_unitL _) ⁻¹) (id₂ _)
+    _ =₂ (e ◁ id₂ (w ◦ F0)) ∙
+        (comp_assoc F0 w e ∙ (post_triangle e B E beta ▷ F0)) := by
+      exact post_restrict_triangle e B E F0 beta (id₂ _)
+    _ =₂ comp_assoc F0 w e ∙ (post_triangle e B E beta ▷ F0) := by
+      exact Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)
+    _ =₂ _ := by
+      exact (comp₂_cong (id₂ _) (inv_comp_right _ _) ∙ comp₂_assoc _ _ _) ⁻¹
+
+private def sourceLawTargetImage :
+    (((pair_β₂ (ev₀ : MAP (Ar D) D) (q ◦ ev₁)) ▷ funPost a) ∙
+      ((comp_assoc (funPost a) (DirectedEvaluation.sourceCone q).right pr₂) ⁻¹ ∙
+        post_triangle pr₂ (DirectedPullback.base q (id₁ S))
+          (V ◦ DirectedEvaluation.source p)
+          (DirectedEvaluation.Naturality.sourceConeImage p q a (id₁ S) h).right)) =₂
+      (restrict_triangle (DirectedPullback.right q (id₁ S)) (DirectedEvaluation.source q)
+        (Cocartesian.CounitComparison.targetEndpoint q) (funPost a) ∙
+        (DirectedPullback.right q (id₁ S) ◁
+          DirectedEvaluation.Naturality.sourceLaw p q a (id₁ S) h)) := by
+  let B := DirectedPullback.base q (id₁ S)
+  let E := DirectedEvaluation.source q
+  let F0 := funPost (C := SCT.Morphism.Walking.«[1]») a
+  let u := V ◦ DirectedEvaluation.source p
+  let nu := DirectedEvaluation.Naturality.sourceLaw p q a (id₁ S) h
+  let beta := (DirectedEvaluation.sourceImage q).right
+  let J := (DirectedEvaluation.Naturality.sourceConeImage p q a (id₁ S) h).right
+  let w := (DirectedEvaluation.sourceCone q).right
+  let d := pair_β₂ (ev₀ : MAP (Ar D) D) (q ◦ ev₁)
+  let t := restrict_triangle B E beta F0
+  let C := comp_assoc F0 w pr₂
+  let Rq := DirectedPullback.right q (id₁ S)
+  let projected := post_triangle pr₂ B E beta
+  let restricted := restrict_triangle Rq E projected F0
+  have core : J =₂ (t ∙ (B ◁ nu)) := (sourceLawBaseImage p q a h) ⁻¹
+  have projection : post_triangle pr₂ B u J =₂
+      ((C ∙ restricted) ∙ (Rq ◁ nu)) := by
+    calc
+      _ =₂ (pr₂ ◁ (t ∙ (B ◁ nu))) ∙ comp_assoc u B pr₂ := by
+        exact comp₂_cong (postWhisker pr₂ ◁ core) (id₂ _)
+      _ =₂ ((pr₂ ◁ t) ∙ (pr₂ ◁ (B ◁ nu))) ∙ comp_assoc u B pr₂ := by
+        exact comp₂_cong (postWhisker_comp₂ _ _ _) (id₂ _)
+      _ =₂ (pr₂ ◁ t) ∙ ((pr₂ ◁ (B ◁ nu)) ∙ comp_assoc u B pr₂) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ (pr₂ ◁ t) ∙ (comp_assoc (E ◦ F0) B pr₂ ∙ (Rq ◁ nu)) := by
+        exact comp₂_cong (id₂ _) ((Single.postWhisker_comp nu B pr₂) ⁻¹)
+      _ =₂ post_triangle pr₂ B (E ◦ F0) t ∙ (Rq ◁ nu) := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ _ := by
+        exact comp₂_cong (targetProjectRestriction pr₂ B E F0 w beta) (id₂ _)
+  calc
+    _ =₂ (d ▷ F0) ∙ (C ⁻¹ ∙ ((C ∙ restricted) ∙ (Rq ◁ nu))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) projection)
+    _ =₂ (d ▷ F0) ∙ (C ⁻¹ ∙ (C ∙ (restricted ∙ (Rq ◁ nu)))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_assoc _ _ _))
+    _ =₂ (d ▷ F0) ∙ (restricted ∙ (Rq ◁ nu)) := by
+      exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+    _ =₂ ((d ▷ F0) ∙ restricted) ∙ (Rq ◁ nu) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (((d ▷ F0) ∙ (projected ▷ F0)) ∙
+        (comp_assoc F0 E Rq) ⁻¹) ∙ (Rq ◁ nu) := by
+      exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := by
+      exact comp₂_cong (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)) (id₂ _)
+
+private def targetSourceInput :
+    MorphismFamily (p ◦ (ev₀ : MAP (Ar C) C)) (id₁ S ◦ (p ◦ ev₁)) where
+  arrow := funPost p
+  source_frame := Postcomposition.evaluation zero p
+  target_frame := (comp_unitL (p ◦ ev₁)) ⁻¹ ∙ Postcomposition.evaluation one p
+
+private def targetOpposite : (id₁ S ◦ (p ◦ (ev₁ : MAP (Ar C) C))) =₁
+    ((q ◦ ev₁) ◦ funPost a) :=
+  (comp_assoc (funPost a) ev₁ q) ⁻¹ ∙
+    ((q ◁ (Postcomposition.evaluation one a) ⁻¹) ∙
+      Change.ArrowImages.sourceAdapter (id₁ S) p q a h ev₁)
+
+private def targetSourceRight :
+    (DirectedPullback.right q (id₁ S) ◦ (V ◦ DirectedEvaluation.source p)) =₁
+      (id₁ S ◦ (p ◦ ev₁)) :=
+  pair_β₂ (a ◦ (ev₀ : MAP (Ar C) C)) (id₁ S ◦ (p ◦ ev₁)) ∙
+    post_triangle pr₂ (DirectedPullback.base q (id₁ S))
+      (V ◦ DirectedEvaluation.source p)
+      (Components.changedInputImage p q a h ev₀ (p ◦ ev₁) (targetSourceInput p)).right
+
+private def sourceLawTargetFormula :
+    (restrict_triangle (DirectedPullback.right q (id₁ S)) (DirectedEvaluation.source q)
+      (Cocartesian.CounitComparison.targetEndpoint q) (funPost a) ∙
+      (DirectedPullback.right q (id₁ S) ◁
+        DirectedEvaluation.Naturality.sourceLaw p q a (id₁ S) h)) =₂
+      (targetOpposite p q a h ∙ targetSourceRight p q a h) := by
+  let F0 := funPost (C := SCT.Morphism.Walking.«[1]») a
+  let B := DirectedPullback.base q (id₁ S)
+  let u := V ◦ DirectedEvaluation.source p
+  let oldX := (ev₀ : MAP (Ar D) D)
+  let oldY := q ◦ (ev₁ : MAP (Ar D) D)
+  let newX := a ◦ (ev₀ : MAP (Ar C) C)
+  let newY := id₁ S ◦ (p ◦ (ev₁ : MAP (Ar C) C))
+  let alpha := (Postcomposition.evaluation zero a) ⁻¹
+  let sigma := targetOpposite p q a h
+  let T := (Components.changedInputImage p q a h ev₀ (p ◦ ev₁) (targetSourceInput p)).right
+  let J := (DirectedEvaluation.Naturality.sourceConeImage p q a (id₁ S) h).right
+  let L := pair_pre oldX oldY F0
+  let C0 := comp_assoc F0 (pair oldX oldY) pr₂
+  let A0 := comp_assoc u B pr₂
+  let d := pair_β₂ oldX oldY
+  let dn := pair_β₂ (oldX ◦ F0) (oldY ◦ F0)
+  let ds := pair_β₂ newX newY
+  have projection :
+      ((d ▷ F0) ∙ (C0 ⁻¹ ∙ post_triangle pr₂ B u J)) =₂
+      (sigma ∙ targetSourceRight p q a h) := by
+    calc
+      _ =₂ (((d ▷ F0) ∙ C0 ⁻¹) ∙ (pr₂ ◁ J)) ∙ A0 := by
+        exact (comp₂_assoc _ _ _) ⁻¹ ∙ (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((dn ∙ (pr₂ ◁ L)) ∙ (pr₂ ◁ J)) ∙ A0 := by
+        exact comp₂_cong (comp₂_cong ((SCT.Product.Pairing.pair_pre_triangle₂ oldX oldY F0) ⁻¹) (id₂ _)) (id₂ _)
+      _ =₂ (dn ∙ ((pr₂ ◁ L) ∙ (pr₂ ◁ J))) ∙ A0 := by
+        exact comp₂_cong (comp₂_assoc _ _ _) (id₂ _)
+      _ =₂ (dn ∙ (pr₂ ◁ (L ∙ J))) ∙ A0 := by
+        exact comp₂_cong (comp₂_cong (id₂ _) ((postWhisker_comp₂ _ _ _) ⁻¹)) (id₂ _)
+      _ =₂ (dn ∙ (pr₂ ◁ (pair_eq alpha sigma ∙ T))) ∙ A0 := by
+        exact comp₂_cong (comp₂_cong (id₂ _)
+          (postWhisker pr₂ ◁ comp_inv_left L (pair_eq alpha sigma ∙ T))) (id₂ _)
+      _ =₂ (dn ∙ ((pr₂ ◁ pair_eq alpha sigma) ∙ (pr₂ ◁ T))) ∙ A0 := by
+        exact comp₂_cong (comp₂_cong (id₂ _) (postWhisker_comp₂ _ _ _)) (id₂ _)
+      _ =₂ ((dn ∙ (pr₂ ◁ pair_eq alpha sigma)) ∙ (pr₂ ◁ T)) ∙ A0 := by
+        exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+      _ =₂ ((sigma ∙ ds) ∙ (pr₂ ◁ T)) ∙ A0 := by
+        exact comp₂_cong (comp₂_cong
+          (SCT.Product.Pairing.pair_eq_triangle₂_One alpha sigma) (id₂ _)) (id₂ _)
+      _ =₂ sigma ∙ (ds ∙ ((pr₂ ◁ T) ∙ A0)) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙
+          comp₂_assoc _ _ _ ∙ comp₂_cong (comp₂_assoc _ _ _) (id₂ _)
+      _ =₂ _ := by exact id₂ _
+  exact projection ∙ (sourceLawTargetImage p q a h) ⁻¹
+
+/- Local second-coordinate instance of the existing first-coordinate triangle
+calculation. It uses the original product-map and pairing cells. -/
+namespace TargetCoordinates
+open SCT.Product.Constructions SCT.Product.ProductPairing SCT.Product.Pairing
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Ident.FunctorCoherence SCT.Ident.Square
+variable {A B : CAT Γ}
+
+private def productSecond (f : MAP A C) (g : MAP B D) (x : MAP P A) (y : MAP P B) :
+    (pair_β₂ (f ◦ x) (g ◦ y) ∙ (pr₂ ◁ productMap_pair f g x y)) =₂
+      ((g ◁ pair_β₂ x y) ∙ project_product₂ f g (pair x y)) := by
+  let l := post_triangle f pr₁ (pair x y) (pair_β₁ x y)
+  let r := post_triangle g pr₂ (pair x y) (pair_β₂ x y)
+  let pre := pair_pre (f ◦ pr₁) (g ◦ pr₂) (pair x y)
+  calc
+    _ =₂ pair_β₂ (f ◦ x) (g ◦ y) ∙ ((pr₂ ◁ pair_eq l r) ∙ (pr₂ ◁ pre)) := by
+      exact comp₂_cong (id₂ _) (postWhisker_comp₂ _ _ _)
+    _ =₂ (r ∙ pair_β₂ ((f ◦ pr₁) ◦ pair x y) ((g ◦ pr₂) ◦ pair x y)) ∙ (pr₂ ◁ pre) := by
+      exact comp₂_cong (pair_eq_triangle₂_One l r) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ r ∙ project_pair₂ (f ◦ pr₁) (g ◦ pr₂) (pair x y) := by
+      exact comp₂_cong (id₂ r) (pair_pre_triangle₂ _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+private def postCompose {Q R0 K U V0 : CAT Γ} (F0 : MAP U V0) (base : MAP K U)
+    (h : MAP R0 K) (k : MAP Q R0) {q : MAP R0 U} {v : MAP Q U}
+    (b : (base ◦ h) =₁ q) (c : (q ◦ k) =₁ v) :
+    post_triangle F0 base (h ◦ k) (c ∙ restrict_triangle base h b k) =₂
+      (post_triangle F0 q k c ∙ restrict_triangle (F0 ◦ base) h (post_triangle F0 base h b) k) := by
+  apply cancel_right (comp_assoc k h (F0 ◦ base))
+  calc
+    _ =₂ (F0 ◁ c) ∙ (comp_assoc k q F0 ∙ (post_triangle F0 base h b ▷ k)) := by
+      exact post_restrict_triangle F0 base h k b c ∙ comp₂_assoc _ _ _
+    _ =₂ ((F0 ◁ c) ∙ comp_assoc k q F0) ∙ (post_triangle F0 base h b ▷ k) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact (comp₂_cong (id₂ _) (inv_comp_right _ _) ∙ comp₂_assoc _ _ _) ⁻¹
+
+private def vertexRetarget {Z : CAT Γ} (base : MAP Z (C ×ₛ D)) (h : MAP P Z)
+    {u v : MAP P (C ×ₛ D)} {z : MAP P D}
+    (i : (base ◦ h) =₁ u) (j : u =₁ v) (b : (pr₂ ◦ v) =₁ z) :
+    (b ∙ post_triangle pr₂ base h (j ∙ i)) =₂
+      ((b ∙ (pr₂ ◁ j)) ∙ post_triangle pr₂ base h i) := by
+  calc
+    _ =₂ b ∙ (((pr₂ ◁ j) ∙ (pr₂ ◁ i)) ∙ comp_assoc h base pr₂) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker_comp₂ _ _ _) (id₂ _))
+    _ =₂ b ∙ ((pr₂ ◁ j) ∙ post_triangle pr₂ base h i) := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+private def projectedTriangle {X0 Y Z R0 Q : CAT Γ} (F0 : MAP Y Z) (G0 : MAP X0 Y)
+    (L : MAP X0 Z) (theta : (F0 ◦ G0) =₁ L) (base : MAP R0 X0) (h : MAP Q R0)
+    {v : MAP Q X0} (i : (base ◦ h) =₁ v) :
+    (restrict_triangle F0 G0 theta v ∙ post_triangle F0 (G0 ◦ base) h (post_triangle G0 base h i)) =₂
+      (post_triangle L base h i ∙ (restrict_triangle F0 G0 theta base ▷ h)) := by
+  let edge := comp_assoc base G0 F0
+  have posted : (post_triangle F0 (G0 ◦ base) h (post_triangle G0 base h i) ∙ (edge ▷ h)) =₂
+      (comp_assoc v G0 F0 ∙ post_triangle (F0 ◦ G0) base h i) :=
+    (post_triangle_comp F0 G0 base h i) ⁻¹ ∙ comp₂_assoc _ _ _
+  have normalized : ((restrict_triangle F0 G0 theta base ▷ h) ∙ (edge ▷ h)) =₂ ((theta ▷ base) ▷ h) :=
+    (preWhisker h ◁ inv_comp_right (theta ▷ base) edge) ∙ (preWhisker_comp₂ _ _ _) ⁻¹
+  have naturality := unconst_sides₂ (post_triangle_outer theta base h i)
+  apply cancel_right (edge ▷ h)
+  calc
+    _ =₂ restrict_triangle F0 G0 theta v ∙ (comp_assoc v G0 F0 ∙ post_triangle (F0 ◦ G0) base h i) := by
+      exact comp₂_cong (id₂ _) posted ∙ comp₂_assoc _ _ _
+    _ =₂ (theta ▷ v) ∙ post_triangle (F0 ◦ G0) base h i := by
+      exact comp₂_cong (inv_comp_right _ _) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ post_triangle L base h i ∙ ((theta ▷ base) ▷ h) := by exact naturality ⁻¹
+    _ =₂ _ := by exact (comp₂_cong (id₂ _) normalized ∙ comp₂_assoc _ _ _) ⁻¹
+
+private def postedVertex {R0 : CAT Γ} (f : MAP A C) (g : MAP B D) (base : MAP R0 (A ×ₛ B))
+    (h : MAP P R0) (x : MAP P A) (y : MAP P B) (i : (base ◦ h) =₁ pair x y) :
+    (pair_β₂ (f ◦ x) (g ◦ y) ∙ post_triangle pr₂ (productMap f g ◦ base) h
+      (productMap_pair f g x y ∙ post_triangle (productMap f g) base h i)) =₂
+      ((g ◁ (pair_β₂ x y ∙ post_triangle pr₂ base h i)) ∙
+        (comp_assoc h (pr₂ ◦ base) g ∙ (project_product₂ f g base ▷ h))) := by
+  let pt := post_triangle pr₂ (productMap f g ◦ base) h (post_triangle (productMap f g) base h i)
+  let a := comp_assoc (pair x y) pr₂ g
+  let b := post_triangle (g ◦ pr₂) base h i
+  let q := project_pair₂ (f ◦ pr₁) (g ◦ pr₂) base
+  have paired : (project_pair₂ (f ◦ pr₁) (g ◦ pr₂) (pair x y) ∙ pt) =₂ (b ∙ (q ▷ h)) :=
+    projectedTriangle pr₂ (productMap f g) (g ◦ pr₂) (pair_β₂ (f ◦ pr₁) (g ◦ pr₂)) base h i
+  calc
+    _ =₂ ((g ◁ pair_β₂ x y) ∙ project_product₂ f g (pair x y)) ∙ pt := by
+      exact comp₂_cong (productSecond f g x y) (id₂ _) ∙ vertexRetarget _ _ _ _ _
+    _ =₂ (g ◁ pair_β₂ x y) ∙ (a ∙ (project_pair₂ (f ◦ pr₁) (g ◦ pr₂) (pair x y) ∙ pt)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ (g ◁ pair_β₂ x y) ∙ (a ∙ (b ∙ (q ▷ h))) := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) paired)
+    _ =₂ (g ◁ pair_β₂ x y) ∙ ((a ∙ b) ∙ (q ▷ h)) := by exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (g ◁ pair_β₂ x y) ∙ (((g ◁ post_triangle pr₂ base h i) ∙
+      (comp_assoc h (pr₂ ◦ base) g ∙ (comp_assoc base pr₂ g ▷ h))) ∙ (q ▷ h)) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (post_triangle_comp g pr₂ base h i) (id₂ _))
+    _ =₂ (g ◁ pair_β₂ x y) ∙ ((g ◁ post_triangle pr₂ base h i) ∙
+      (comp_assoc h (pr₂ ◦ base) g ∙ ((comp_assoc base pr₂ g ▷ h) ∙ (q ▷ h)))) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _)
+    _ =₂ ((g ◁ pair_β₂ x y) ∙ (g ◁ post_triangle pr₂ base h i)) ∙
+      (comp_assoc h (pr₂ ◦ base) g ∙ (project_product₂ f g base ▷ h)) := by
+        exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((preWhisker_comp₂ _ _ _) ⁻¹)))
+    _ =₂ _ := by exact comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+
+private def compositeSecond {R0 Z : CAT Γ} (f : MAP A C) (g : MAP B D)
+    (base : MAP R0 (A ×ₛ B)) (out : MAP Z (C ×ₛ D)) (k : MAP R0 Z) (h : MAP P R0)
+    (x : MAP P A) (y : MAP P B) (i : (base ◦ h) =₁ pair x y)
+    (j : (out ◦ k) =₁ (productMap f g ◦ base)) :
+    (pair_β₂ (f ◦ x) (g ◦ y) ∙ post_triangle pr₂ out (k ◦ h)
+      ((productMap_pair f g x y ∙ post_triangle (productMap f g) base h i) ∙ restrict_triangle out k j h)) =₂
+      ((g ◁ (pair_β₂ x y ∙ post_triangle pr₂ base h i)) ∙
+        (comp_assoc h (pr₂ ◦ base) g ∙ restrict_triangle (pr₂ ◦ out) k
+          (project_product₂ f g base ∙ post_triangle pr₂ out k j) h)) := by
+  let v := g ◁ (pair_β₂ x y ∙ post_triangle pr₂ base h i)
+  let a := comp_assoc h (pr₂ ◦ base) g
+  let b := project_product₂ f g base
+  let c := post_triangle pr₂ out k j
+  let r := restrict_triangle (pr₂ ◦ out) k c h
+  calc
+    _ =₂ pair_β₂ (f ◦ x) (g ◦ y) ∙
+      (post_triangle pr₂ (productMap f g ◦ base) h (productMap_pair f g x y ∙ post_triangle (productMap f g) base h i) ∙ r) := by
+        exact comp₂_cong (id₂ _) (postCompose pr₂ out k h j _)
+    _ =₂ (v ∙ (a ∙ (b ▷ h))) ∙ r := by exact comp₂_cong (postedVertex f g base h x y i) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ v ∙ (a ∙ ((b ▷ h) ∙ r)) := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ v ∙ (a ∙ (((b ▷ h) ∙ (c ▷ h)) ∙ (comp_assoc h k (pr₂ ◦ out)) ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)))
+
+end TargetCoordinates
+
+open SCT.Product.Constructions SCT.Product.ProductPairing SCT.Product.Pairing
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+
+/-- The chosen base triangle of directed change, read from its original image. -/
+private def targetChangeTriangle :
+    (DirectedPullback.right q (id₁ S) ◦ V) =₁ DirectedPullback.right p (id₁ S) :=
+  comp_unitL (DirectedPullback.right p (id₁ S)) ∙
+    (project_product₂ a (id₁ S) (DirectedPullback.base p (id₁ S)) ∙
+      post_triangle pr₂ (DirectedPullback.base q (id₁ S)) V
+        (Change.image p (id₁ S) q (id₁ S) a (id₁ S) (id₁ S) h
+          (DirectedEvaluation.Naturality.unitCell (id₁ S))).right)
+
+private def targetChangeImageRight {T : CAT Γ} (x : MAP T C) (y : MAP T S)
+    (alpha : MorphismFamily (p ◦ x) (id₁ S ◦ y)) :
+    (Components.changedInputImage p q a h x y alpha).right =₂
+      ((productMap_pair a (id₁ S) x y ∙
+        post_triangle (productMap a (id₁ S)) (DirectedPullback.base p (id₁ S))
+          (DirectedPullback.lift p (id₁ S) (arrowCone p (id₁ S) x y alpha))
+          (DirectedPullback.liftImage p (id₁ S) (arrowCone p (id₁ S) x y alpha)).right) ∙
+        restrict_triangle (DirectedPullback.base q (id₁ S)) V
+          (Change.image p (id₁ S) q (id₁ S) a (id₁ S) (id₁ S) h
+            (DirectedEvaluation.Naturality.unitCell (id₁ S))).right
+          (DirectedPullback.lift p (id₁ S) (arrowCone p (id₁ S) x y alpha))) := by
+  let u := DirectedPullback.lift p (id₁ S) (arrowCone p (id₁ S) x y alpha)
+  let i := (DirectedPullback.liftImage p (id₁ S) (arrowCone p (id₁ S) x y alpha)).right
+  let j := (Change.image p (id₁ S) q (id₁ S) a (id₁ S) (id₁ S) h
+    (DirectedEvaluation.Naturality.unitCell (id₁ S))).right
+  let m := productMap a (id₁ S)
+  let w := DirectedPullback.base p (id₁ S)
+  let out := DirectedPullback.base q (id₁ S)
+  let pairing := productMap_pair a (id₁ S) x y
+  let assoc := comp_assoc u w m
+  let tail := restrict_triangle out V j u
+  calc
+    _ =₂ pairing ∙ ((m ◁ i) ∙ (assoc ∙ tail)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (comp₂_cong (inverse_inverse assoc) (id₂ _)))
+    _ =₂ pairing ∙ (((m ◁ i) ∙ assoc) ∙ tail) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+private def targetChangeReadout {T : CAT Γ} (x : MAP T C) (y : MAP T S)
+    (alpha : MorphismFamily (p ◦ x) (id₁ S ◦ y)) :
+    Components.framedTarget p q a h x y alpha =₂
+      (ArrowConeFamilies.rightVertex p (id₁ S) x y alpha
+        (DirectedPullback.lift p (id₁ S) (arrowCone p (id₁ S) x y alpha))
+        (DirectedPullback.liftImage p (id₁ S) (arrowCone p (id₁ S) x y alpha)) ∙
+        restrict_triangle (DirectedPullback.right q (id₁ S)) V (targetChangeTriangle p q a h)
+          (DirectedPullback.lift p (id₁ S) (arrowCone p (id₁ S) x y alpha))) := by
+  let u := DirectedPullback.lift p (id₁ S) (arrowCone p (id₁ S) x y alpha)
+  let i := (DirectedPullback.liftImage p (id₁ S) (arrowCone p (id₁ S) x y alpha)).right
+  let j := (Change.image p (id₁ S) q (id₁ S) a (id₁ S) (id₁ S) h
+    (DirectedEvaluation.Naturality.unitCell (id₁ S))).right
+  let Bp := DirectedPullback.base p (id₁ S)
+  let Bq := DirectedPullback.base q (id₁ S)
+  let Rp := DirectedPullback.right p (id₁ S)
+  let Rq := DirectedPullback.right q (id₁ S)
+  let rho := pair_β₂ x y ∙ post_triangle pr₂ Bp u i
+  let chi := project_product₂ a (id₁ S) Bp ∙ post_triangle pr₂ Bq V j
+  let tail := restrict_triangle Rq V chi u
+  have projection :
+      (pair_β₂ (a ◦ x) (id₁ S ◦ y) ∙
+        post_triangle pr₂ Bq (V ◦ u) (Components.changedInputImage p q a h x y alpha).right) =₂
+      ((id₁ S ◁ rho) ∙ (comp_assoc u Rp (id₁ S) ∙ tail)) := by
+    calc
+      _ =₂ pair_β₂ (a ◦ x) (id₁ S ◦ y) ∙
+          post_triangle pr₂ Bq (V ◦ u)
+            ((productMap_pair a (id₁ S) x y ∙ post_triangle (productMap a (id₁ S)) Bp u i) ∙
+              restrict_triangle Bq V j u) := by
+        exact comp₂_cong (id₂ _)
+          (comp₂_cong (postWhisker pr₂ ◁ targetChangeImageRight p q a h x y alpha) (id₂ _))
+      _ =₂ _ := by exact TargetCoordinates.compositeSecond a (id₁ S) Bp Bq V u x y i j
+  calc
+    _ =₂ comp_unitL y ∙ ((id₁ S ◁ rho) ∙ (comp_assoc u Rp (id₁ S) ∙ tail)) := by
+      exact comp₂_cong (id₂ _) projection
+    _ =₂ (comp_unitL y ∙ (id₁ S ◁ rho)) ∙ (comp_assoc u Rp (id₁ S) ∙ tail) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (rho ∙ comp_unitL (Rp ◦ u)) ∙ (comp_assoc u Rp (id₁ S) ∙ tail) := by
+      exact comp₂_cong (Single.postWhisker_id rho) (id₂ _)
+    _ =₂ rho ∙ ((comp_unitL (Rp ◦ u) ∙ comp_assoc u Rp (id₁ S)) ∙ tail) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ rho ∙ ((comp_unitL Rp ▷ u) ∙ tail) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (left_unitor_comp u Rp) (id₂ _))
+    _ =₂ rho ∙ (((comp_unitL Rp ▷ u) ∙ (chi ▷ u)) ∙ (comp_assoc u V Rq) ⁻¹) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+
+private def targetPostedUniversalBase :
+    (comp_unitL (p ◦ (ev₁ : MAP (Ar C) C)) ∙ (targetOpposite p q a h) ⁻¹) =₂
+      (restrict_triangle q a (FiberInput.overBase p q a h).cell ev₁ ∙
+        ((q ◁ Postcomposition.evaluation one a) ∙ comp_assoc (funPost a) ev₁ q)) := by
+  let e := (ev₁ : MAP (Ar C) C)
+  let E := Postcomposition.evaluation one a
+  let A0 := comp_assoc e p (id₁ S)
+  let A1 := comp_assoc e a q
+  let A2 := comp_assoc (funPost a) ev₁ q
+  let H := Change.ArrowImages.sourceAdapter (id₁ S) p q a h e
+  have adapterInverse : H ⁻¹ =₂ (A0 ∙ ((h ⁻¹ ▷ e) ∙ A1 ⁻¹)) := by
+    calc
+      _ =₂ (((h ▷ e) ∙ A0 ⁻¹) ⁻¹ ∙ A1 ⁻¹) := by exact inverse_composite _ _
+      _ =₂ ((A0 ∙ (h ⁻¹ ▷ e)) ∙ A1 ⁻¹) := by
+        exact comp₂_cong
+          (comp₂_cong (inverse_inverse _) ((preWhisker_inverse _ _) ⁻¹) ∙ inverse_composite _ _)
+          (id₂ _)
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+  have adapted : (comp_unitL (p ◦ e) ∙ H ⁻¹) =₂
+      restrict_triangle q a (FiberInput.overBase p q a h).cell e := by
+    calc
+      _ =₂ comp_unitL (p ◦ e) ∙ (A0 ∙ ((h ⁻¹ ▷ e) ∙ A1 ⁻¹)) := by
+        exact comp₂_cong (id₂ _) adapterInverse
+      _ =₂ (comp_unitL (p ◦ e) ∙ A0) ∙ ((h ⁻¹ ▷ e) ∙ A1 ⁻¹) := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (comp_unitL p ▷ e) ∙ ((h ⁻¹ ▷ e) ∙ A1 ⁻¹) := by
+        exact comp₂_cong (left_unitor_comp e p) (id₂ _)
+      _ =₂ ((comp_unitL p ▷ e) ∙ (h ⁻¹ ▷ e)) ∙ A1 ⁻¹ := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+  have oppositeInverse : (targetOpposite p q a h) ⁻¹ =₂
+      ((H ⁻¹ ∙ (q ◁ E)) ∙ A2) := by
+    calc
+      _ =₂ (((q ◁ E ⁻¹) ∙ H) ⁻¹ ∙ (A2 ⁻¹) ⁻¹) := by exact inverse_composite _ _
+      _ =₂ ((H ⁻¹ ∙ (q ◁ E ⁻¹) ⁻¹) ∙ A2) := by
+        exact comp₂_cong (inverse_composite _ _) (inverse_inverse _)
+      _ =₂ _ := by
+        exact comp₂_cong (comp₂_cong (id₂ _)
+          (inverse_inverse _ ∙ (inv₂ ◁ postWhisker_inverse q E))) (id₂ _)
+  calc
+    _ =₂ comp_unitL (p ◦ e) ∙ ((H ⁻¹ ∙ (q ◁ E)) ∙ A2) := by
+      exact comp₂_cong (id₂ _) oppositeInverse
+    _ =₂ (comp_unitL (p ◦ e) ∙ H ⁻¹) ∙ ((q ◁ E) ∙ A2) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := by exact comp₂_cong adapted (id₂ _)
+
+private def sourceLawTargetOver :
+    ((restrict_triangle q a (FiberInput.overBase p q a h).cell ev₁ ∙
+      ((q ◁ Postcomposition.evaluation one a) ∙ comp_assoc (funPost a) ev₁ q)) ∙
+      (restrict_triangle (DirectedPullback.right q (id₁ S)) (DirectedEvaluation.source q)
+        (Cocartesian.CounitComparison.targetEndpoint q) (funPost a) ∙
+        (DirectedPullback.right q (id₁ S) ◁
+          DirectedEvaluation.Naturality.sourceLaw p q a (id₁ S) h))) =₂
+      (Cocartesian.CounitComparison.targetEndpoint p ∙
+        restrict_triangle (DirectedPullback.right q (id₁ S)) V (targetChangeTriangle p q a h)
+          (DirectedEvaluation.source p)) := by
+  let sigma := targetOpposite p q a h
+  let rho := targetSourceRight p q a h
+  calc
+    _ =₂ (comp_unitL (p ◦ ev₁) ∙ sigma ⁻¹) ∙ (sigma ∙ rho) := by
+      exact comp₂_cong ((targetPostedUniversalBase p q a h) ⁻¹) (sourceLawTargetFormula p q a h)
+    _ =₂ comp_unitL (p ◦ ev₁) ∙ (sigma ⁻¹ ∙ (sigma ∙ rho)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ comp_unitL (p ◦ ev₁) ∙ rho := by exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+    _ =₂ _ := by
+      exact targetChangeReadout p q a h ev₀ (p ◦ ev₁) (targetSourceInput p)
+
+
+open SCT.Adjunction SCT.Ident.FunctorCoherence SCT.Over.Identifications.OverBase
+
+/-- Restrict the already selected evaluation, including its specified associators. -/
+def evaluationRestriction :
+    evaluationAt p q a h rezkP first up =₂
+      ((V ◁ SectionContractions.contraction (DirectedEvaluation.source p) sp
+          (first.unitIdentification rezkP) up) ∙
+        (comp_assoc (sp ◦ up) (DirectedEvaluation.source p) V ∙
+          (((DirectedEvaluation.Naturality.sourceLaw p q a (id₁ S) h) ⁻¹ ▷ (sp ◦ up)) ∙
+            (comp_assoc (sp ◦ up) (funPost a) (DirectedEvaluation.source q)) ⁻¹))) := by
+  let Ep := DirectedEvaluation.source p
+  let Eq := DirectedEvaluation.source q
+  let Fa := funPost (C := SCT.Morphism.Walking.«[1]») a
+  let sigma := (first.unitIdentification rezkP) ⁻¹
+  let nu := DirectedEvaluation.Naturality.sourceLaw p q a (id₁ S) h
+  let lambda := SectionContractions.contraction Ep sp (first.unitIdentification rezkP) up
+  let posted := post_triangle V Ep sp sigma
+  let sectionBase := comp_unitR V ∙ posted
+  let globalBase := compose_triangle Eq Fa (nu ⁻¹) sp sectionBase
+  let restrictedBase := restrict_triangle (V ◦ Ep) sp sectionBase up
+  let pointBase := (id₂ (V ◦ up) ∙ restrictedBase) ∙
+    restrict_triangle Eq Fa (nu ⁻¹) (sp ◦ up)
+  let outer := Eq ◁ comp_assoc up sp Fa
+  have globalFormula : evaluation p q a h rezkP first =₂ globalBase := by
+    calc
+      _ =₂ comp_unitR V ∙ (posted ∙ restrict_triangle Eq Fa (nu ⁻¹) sp) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+  have sectionRestriction : restrictedBase =₂ post_triangle V Ep (sp ◦ up) lambda := by
+    calc
+      _ =₂ ((comp_unitR V ▷ up) ∙ (posted ▷ up)) ∙
+          (comp_assoc up sp (V ◦ Ep)) ⁻¹ := by
+        exact comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _)
+      _ =₂ (comp_unitR V ▷ up) ∙ restrict_triangle (V ◦ Ep) sp posted up := by
+        exact comp₂_assoc _ _ _
+      _ =₂ post_triangle V (id₁ (category p (id₁ S))) up (comp_unitL up) ∙
+          restrict_triangle (V ◦ Ep) sp posted up := by
+        exact comp₂_cong (Whiskered.triangle up V) (id₂ _)
+      _ =₂ _ := by exact postcompose_compose V Ep sp up sigma (comp_unitL up)
+  have associativity : (pointBase ∙ outer) =₂
+      (id₂ (V ◦ up) ∙ restrict_triangle Eq (Fa ◦ sp) globalBase up) :=
+    compatible_assoc Eq Fa sp up (nu ⁻¹) sectionBase (id₂ (V ◦ up))
+  have restrictedFormula : restrict_triangle Eq (Fa ◦ sp)
+      (evaluation p q a h rezkP first) up =₂ (pointBase ∙ outer) := by
+    calc
+      _ =₂ restrict_triangle Eq (Fa ◦ sp) globalBase up := by
+        exact comp₂_cong (preWhisker up ◁ globalFormula) (id₂ _)
+      _ =₂ id₂ (V ◦ up) ∙ restrict_triangle Eq (Fa ◦ sp) globalBase up := by
+        exact (Single.comp₂_unitL _) ⁻¹
+      _ =₂ _ := by exact associativity ⁻¹
+  calc
+    _ =₂ (pointBase ∙ outer) ∙ outer ⁻¹ := by
+      exact comp₂_cong restrictedFormula (id₂ _)
+    _ =₂ pointBase := by exact comp_inv_right _ _
+    _ =₂ restrictedBase ∙ restrict_triangle Eq Fa (nu ⁻¹) (sp ◦ up) := by
+      exact comp₂_cong (Single.comp₂_unitL _) (id₂ _)
+    _ =₂ post_triangle V Ep (sp ◦ up) lambda ∙
+        restrict_triangle Eq Fa (nu ⁻¹) (sp ◦ up) := by
+      exact comp₂_cong sectionRestriction (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+
+open SCT.Adjunction SCT.Over.Identifications.OverBase
+
+local notation "targetEp" => DirectedEvaluation.source p
+local notation "targetEq" => DirectedEvaluation.source q
+local notation "targetRp" => DirectedPullback.right p (id₁ S)
+local notation "targetRq" => DirectedPullback.right q (id₁ S)
+local notation "targetChiP" => Cocartesian.CounitComparison.targetEndpoint p
+local notation "targetChiQ" => Cocartesian.CounitComparison.targetEndpoint q
+local notation "targetChiV" => targetChangeTriangle p q a h
+local notation "targetNu" => DirectedEvaluation.Naturality.sourceLaw p q a (id₁ S) h
+local notation "targetL" => sp ◦ up
+local notation "targetLambda" => SectionContractions.contraction targetEp sp (first.unitIdentification rezkP) up
+local notation "targetSectionCell" => (targetRp ◁ targetLambda) ∙
+  (restrict_triangle targetRp targetEp targetChiP targetL) ⁻¹
+local notation "targetPostCell" => restrict_triangle q a (FunctorOverBase.cell (FiberInput.overBase p q a h)) ev₁ ∙
+  ((q ◁ Postcomposition.evaluation one a) ∙ comp_assoc (funPost a) ev₁ q)
+local notation "targetPointEvaluation" => (V ◁ targetLambda) ∙
+  (comp_assoc targetL targetEp V ∙ ((targetNu ⁻¹ ▷ targetL) ∙
+    (comp_assoc targetL (funPost a) targetEq) ⁻¹))
+
+private def targetDirectEvaluationOver : CompatibleOver targetRq
+    (compose_triangle targetRq targetEq targetChiQ (funPost a ◦ targetL)
+      (compose_triangle (q ◦ ev₁) (funPost a) targetPostCell targetL targetSectionCell))
+    (restrict_triangle targetRq V targetChiV up) targetPointEvaluation := by
+  let oldGlobal := compose_triangle targetRq V targetChiV targetEp targetChiP
+  let newGlobal := compose_triangle targetRq targetEq targetChiQ (funPost a) targetPostCell
+  let oldRestricted := compose_triangle targetRq (V ◦ targetEp) oldGlobal targetL targetSectionCell
+  let newRestricted := compose_triangle targetRq (targetEq ◦ funPost a) newGlobal targetL targetSectionCell
+  let pSection := compose_triangle targetRp targetEp targetChiP targetL targetSectionCell
+  let oldNested := compose_triangle targetRq V targetChiV (targetEp ◦ targetL) pSection
+  let newNested := compose_triangle targetRq targetEq targetChiQ (funPost a ◦ targetL)
+    (compose_triangle (q ◦ ev₁) (funPost a) targetPostCell targetL targetSectionCell)
+  let out := restrict_triangle targetRq V targetChiV up
+  have universal : CompatibleOver targetRq oldGlobal newGlobal targetNu :=
+    sourceLawTargetOver p q a h ∙ comp₂_assoc _ _ _
+  have universalInverse := compatible_inverse targetRq oldGlobal newGlobal targetNu universal
+  have restricted : CompatibleOver targetRq newRestricted oldRestricted (targetNu ⁻¹ ▷ targetL) :=
+    compatible_pre targetRq targetL newGlobal oldGlobal targetSectionCell (targetNu ⁻¹) universalInverse
+  have firstAssoc : CompatibleOver targetRq newRestricted newNested
+      (comp_assoc targetL (funPost a) targetEq) :=
+    compatible_assoc targetRq targetEq (funPost a) targetL targetChiQ targetPostCell targetSectionCell
+  have lastAssoc : CompatibleOver targetRq oldRestricted oldNested
+      (comp_assoc targetL targetEp V) :=
+    compatible_assoc targetRq V targetEp targetL targetChiV targetChiP targetSectionCell
+  have sectionOver : CompatibleOver targetRp pSection (id₂ (targetRp ◦ up)) targetLambda := by
+    calc
+      _ =₂ targetRp ◁ targetLambda := by exact Single.comp₂_unitL _
+      _ =₂ _ := by exact (inv_comp_right _ _) ⁻¹
+  have postedSection : CompatibleOver targetRq oldNested out (V ◁ targetLambda) := by
+    have posted := compatible_post targetRq V targetChiV pSection
+      (id₂ (targetRp ◦ up)) targetLambda sectionOver
+    calc
+      _ =₂ (id₂ (targetRp ◦ up) ∙ out) ∙ (targetRq ◁ (V ◁ targetLambda)) := by
+        exact comp₂_cong ((Single.comp₂_unitL _) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact posted
+  have before : CompatibleOver targetRq newNested oldRestricted
+      ((targetNu ⁻¹ ▷ targetL) ∙ (comp_assoc targetL (funPost a) targetEq) ⁻¹) :=
+    compatible_comp targetRq newNested newRestricted oldRestricted
+      (targetNu ⁻¹ ▷ targetL) ((comp_assoc targetL (funPost a) targetEq) ⁻¹) restricted
+      (compatible_inverse targetRq newRestricted newNested
+        (comp_assoc targetL (funPost a) targetEq) firstAssoc)
+  have middle : CompatibleOver targetRq newNested oldNested
+      (comp_assoc targetL targetEp V ∙
+        ((targetNu ⁻¹ ▷ targetL) ∙ (comp_assoc targetL (funPost a) targetEq) ⁻¹)) :=
+    compatible_comp targetRq newNested oldRestricted oldNested
+      (comp_assoc targetL targetEp V) _ lastAssoc before
+  exact compatible_comp targetRq newNested oldNested out (V ◁ targetLambda) _ postedSection middle
+
+private def targetRestrictIdentity {A0 B0 T0 U0 : CAT Γ}
+    (f0 : MAP A0 B0) (g0 : MAP T0 A0) (u0 : MAP U0 T0) :
+    restrict_triangle f0 g0 (id₂ (f0 ◦ g0)) u0 =₂ (comp_assoc u0 g0 f0) ⁻¹ :=
+  Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)
+
+private def targetPostedProjection :
+    ((compose_triangle (q ◦ ev₁) (funPost a) targetPostCell targetL targetSectionCell) ∙
+      (comp_assoc (funPost a ◦ targetL) ev₁ q) ⁻¹) =₂
+      (compose_triangle q a (FiberInput.overBase p q a h).cell tp
+        (SCT.Fibration.Cocartesian.SectionFrames.projectedSectionBase p rezkP first up) ∙
+          (q ◁ postedVertex p a b c v first)) := by
+  let F0 := funPost (C := SCT.Morphism.Walking.«[1]») a
+  let E0 := Postcomposition.evaluation one a
+  let k0 := (FiberInput.overBase p q a h).cell
+  let inner := restrict_triangle q a k0 (ev₁ : MAP (Ar C) C)
+  let before := compose_triangle q (ev₁ : MAP (Ar D) D) (id₂ (q ◦ ev₁)) F0 targetPostCell
+  let after := compose_triangle q a k0 (ev₁ : MAP (Ar C) C) (id₂ (p ◦ ev₁))
+  let beforeRestricted := compose_triangle q (ev₁ ◦ F0) before targetL targetSectionCell
+  let afterRestricted := compose_triangle q (a ◦ ev₁) after targetL targetSectionCell
+  let sourceFrame := compose_triangle q ev₁ (id₂ (q ◦ ev₁)) (F0 ◦ targetL)
+    (compose_triangle (q ◦ ev₁) F0 targetPostCell targetL targetSectionCell)
+  let targetFrame := compose_triangle q a k0 (ev₁ ◦ targetL)
+    (compose_triangle p ev₁ (id₂ (p ◦ ev₁)) targetL targetSectionCell)
+  let projected := (compose_triangle (q ◦ ev₁) F0 targetPostCell targetL targetSectionCell) ∙
+    (comp_assoc (F0 ◦ targetL) ev₁ q) ⁻¹
+  let native := compose_triangle q a k0 tp (SCT.Fibration.Cocartesian.SectionFrames.projectedSectionBase p rezkP first up)
+  have beforeNormal : before =₂ (inner ∙ (q ◁ E0)) := by
+    calc
+      _ =₂ targetPostCell ∙ (comp_assoc F0 ev₁ q) ⁻¹ := by
+        exact comp₂_cong (id₂ _) (targetRestrictIdentity q ev₁ F0)
+      _ =₂ ((inner ∙ (q ◁ E0)) ∙ comp_assoc F0 ev₁ q) ∙
+          (comp_assoc F0 ev₁ q) ⁻¹ := by
+        exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  have afterNormal : after =₂ inner := Single.comp₂_unitL _
+  have evaluated : CompatibleOver q before after E0 :=
+    beforeNormal ⁻¹ ∙ comp₂_cong afterNormal (id₂ _)
+  have restricted : CompatibleOver q beforeRestricted afterRestricted (E0 ▷ targetL) :=
+    compatible_pre q targetL before after targetSectionCell E0 evaluated
+  have sourceAssoc : CompatibleOver q beforeRestricted sourceFrame (comp_assoc targetL F0 ev₁) :=
+    compatible_assoc q ev₁ F0 targetL (id₂ (q ◦ ev₁)) targetPostCell targetSectionCell
+  have targetAssoc : CompatibleOver q afterRestricted targetFrame (comp_assoc targetL ev₁ a) :=
+    compatible_assoc q a ev₁ targetL k0 (id₂ (p ◦ ev₁)) targetSectionCell
+  have firstStep : CompatibleOver q sourceFrame afterRestricted
+      ((E0 ▷ targetL) ∙ (comp_assoc targetL F0 ev₁) ⁻¹) :=
+    compatible_comp q sourceFrame beforeRestricted afterRestricted (E0 ▷ targetL)
+      ((comp_assoc targetL F0 ev₁) ⁻¹) restricted
+      (compatible_inverse q beforeRestricted sourceFrame (comp_assoc targetL F0 ev₁) sourceAssoc)
+  have full : CompatibleOver q sourceFrame targetFrame (postedVertex p a b c v first) :=
+    compatible_comp q sourceFrame afterRestricted targetFrame (comp_assoc targetL ev₁ a) _ targetAssoc firstStep
+  have sourceNormal : sourceFrame =₂ projected :=
+    comp₂_cong (id₂ _) (targetRestrictIdentity q ev₁ (F0 ◦ targetL))
+  have targetNormal : targetFrame =₂ native :=
+    comp₂_cong (comp₂_cong (id₂ _) (targetRestrictIdentity p ev₁ targetL)) (id₂ _)
+  exact (sourceNormal ∙ full ∙ comp₂_cong (targetNormal ⁻¹) (id₂ _)) ⁻¹
+
+private def targetProjectedAt :
+    (restrict_triangle targetRq V targetChiV up ∙
+      Components.targetOutputBase p q a h rezkP first up) =₂
+      (compose_triangle q a (FiberInput.overBase p q a h).cell tp
+        (SCT.Fibration.Cocartesian.SectionFrames.projectedSectionBase p rezkP first up) ∙
+          (q ◁ postedVertex p a b c v first)) := by
+  let out := restrict_triangle targetRq V targetChiV up
+  let eval := evaluationAt p q a h rezkP first up
+  let frame := restrict_triangle targetRq targetEq targetChiQ (funPost a ◦ targetL)
+  let post := compose_triangle (q ◦ ev₁) (funPost a) targetPostCell targetL targetSectionCell
+  let assoc := comp_assoc (funPost a ◦ targetL) ev₁ q
+  have evaluationOver : (out ∙ (targetRq ◁ eval)) =₂ (post ∙ frame) :=
+    targetDirectEvaluationOver p q a h b c v rezkP first ∙
+      comp₂_cong (id₂ _)
+        (postWhisker targetRq ◁ evaluationRestriction p q a h b c v rezkP first)
+  calc
+    _ =₂ (out ∙ ((targetRq ◁ eval) ∙ frame ⁻¹)) ∙ assoc ⁻¹ := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((out ∙ (targetRq ◁ eval)) ∙ frame ⁻¹) ∙ assoc ⁻¹ := by
+      exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₂ ((post ∙ frame) ∙ frame ⁻¹) ∙ assoc ⁻¹ := by
+      exact comp₂_cong (comp₂_cong evaluationOver (id₂ _)) (id₂ _)
+    _ =₂ post ∙ assoc ⁻¹ := by exact comp₂_cong (comp_inv_right _ _) (id₂ _)
+    _ =₂ _ := by exact targetPostedProjection p q a h b c v rezkP first
+
+/-- The actual BC output frame equals the original native posted p-transport frame. -/
+def targetPostedNormalization : targetBase p q a h b c v rezkP first =₂
+    postedBase p q a h b c v rezkP first := by
+  let rhoInput := ArrowConeFamilies.rightVertex p (id₁ S) xp (c ◦ rp)
+    (FiberTransport.Covariant.input p b c v) up
+    (DirectedPullback.liftImage p (id₁ S)
+      (arrowCone p (id₁ S) xp (c ◦ rp) (FiberTransport.Covariant.input p b c v)))
+  let out := restrict_triangle targetRq V targetChiV up
+  let pFrame := SCT.Fibration.Cocartesian.SectionFrames.projectedSectionBase p rezkP first up
+  let point := postedVertex p a b c v first
+  let restriction := restrict_triangle q a (FiberInput.overBase p q a h).cell tp
+  have readout : inputTarget p q a h b c v =₂ (rhoInput ∙ out) :=
+    targetChangeReadout p q a h xp (c ◦ rp) (FiberTransport.Covariant.input p b c v)
+  have nativeP : tauP =₂ (rhoInput ∙ pFrame) :=
+    SCT.Fibration.Cocartesian.SectionFrames.native p rezkP first xp (c ◦ rp) (FiberTransport.Covariant.input p b c v)
+  calc
+    _ =₂ (rhoInput ∙ out) ∙ Components.targetOutputBase p q a h rezkP first up := by
+      exact comp₂_cong readout (id₂ _)
+    _ =₂ rhoInput ∙ (out ∙ Components.targetOutputBase p q a h rezkP first up) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ rhoInput ∙ ((pFrame ∙ restriction) ∙ (q ◁ point)) := by
+      exact comp₂_cong (id₂ _) (targetProjectedAt p q a h b c v rezkP first)
+    _ =₂ (rhoInput ∙ pFrame) ∙ (restriction ∙ (q ◁ point)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ tauP ∙ (restriction ∙ (q ◁ point)) := by
+      exact comp₂_cong (nativeP ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+
+/-- Compatibility with the prescribed relative cell of the actual target functor. -/
+def targetNormalization : TargetFrameEquation p q a h b c v rezkP first :=
+  (targetFiberNormalization p q a h b c v rezkP first) ⁻¹ ∙
+    targetPostedNormalization p q a h b c v rezkP first
+
+
+open SCT.FunctorCategory.Currying SCT.Pullback.Constructions
+
+local notation "originalComponent" => Components.target p q a h rezkP first second up
+local notation "xi" => sourceVertex p q a h b c v rezkQ second
+local notation "zeta" => targetVertex p q a h b c v rezkP first
+
+/-- The actual BC target component with the two named transport vertices. -/
+def ambientFamily : MorphismFamily (X ◦ (F).functor) (X ◦ (G).functor) :=
+  retarget_family originalComponent xi zeta
+
+def ambientSquare : FamilySquare originalComponent
+    (ambientFamily p q a h b c v rezkP rezkQ first second) xi zeta :=
+  FamilySquare.retarget originalComponent xi zeta
+
+variable
+  (segalQ : IsEquiv (short_edges (category q (id₁ S))))
+  (arrowSegalQ : IsEquiv (short_edges (Ar (category q (id₁ S)))))
+  (squaresQ : SquareCondition (category q (id₁ S)))
+
+/-- Both proven frame equations are used in this full square over the original target. -/
+def ambientBaseSquare : FamilySquare
+    (Postcomposition.map q (ambientFamily p q a h b c v rezkP rezkQ first second))
+    (identity_family (c ◦ rp))
+    (sourceFiberBase p q a h b c v rezkQ second)
+    (targetFiberBase p q a h b c v rezkP first) := by
+  let original := Components.framedTargetBaseSquare p q a h rezkP first second
+    rezkQ segalQ arrowSegalQ squaresQ xp (c ◦ rp)
+    (FiberTransport.Covariant.input p b c v)
+  let changed := (ambientSquare p q a h b c v rezkP rezkQ first second).postcompose q
+  refine (FamilySquare.compose original changed.inverse).adjust ?_ ?_
+  · calc
+      _ =₂ (sourceFiberBase p q a h b c v rezkQ second ∙ (q ◁ xi)) ∙ (q ◁ xi) ⁻¹ := by
+        exact comp₂_cong (sourceNormalization p q a h b c v rezkQ second) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  · calc
+      _ =₂ (targetFiberBase p q a h b c v rezkP first ∙ (q ◁ zeta)) ∙ (q ◁ zeta) ⁻¹ := by
+        exact comp₂_cong (targetNormalization p q a h b c v rezkP first) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+
+local notation "transportLeft" => ambientFamily p q a h b c v rezkP rezkQ first second
+local notation "transportMatching" => ambientBaseSquare p q a h b c v rezkP rezkQ first second
+  segalQ arrowSegalQ squaresQ
+
+/-- The BC transformation between the original composite transport functors over P. -/
+def fiberTransformation : SCT.Over.Transformation F G :=
+  RelativePullbackFamilies.transformation Cqc (pullback_cone_isPullback q c) rp
+    F G transportLeft transportMatching
+
+local notation "transportResult" => fiberTransformation p q a h b c v rezkP rezkQ first second
+  segalQ arrowSegalQ squaresQ
+
+/-- Full cone image of the decoded arrow of this same transformation. -/
+def fiberImage : ConeIdentification₁
+    (cone_restrict (funUncurry (SCT.Over.Transformation.family transportResult).arrow) Cqc)
+    (PullbackFamilies.diagram Cqc (F).functor (G).functor transportLeft
+      (RelativePullbackFamilies.rightFamily F G)
+      (RelativePullbackFamilies.matching Cqc rp F G transportLeft transportMatching)).diagram :=
+  RelativePullbackFamilies.image Cqc (pullback_cone_isPullback q c) rp
+    F G transportLeft transportMatching
+
+def fiberLeftSquare : FamilySquare
+    (Postcomposition.map X (SCT.Over.Transformation.family transportResult)) transportLeft
+    (id₂ (X ◦ (F).functor)) (id₂ (X ◦ (G).functor)) :=
+  RelativePullbackFamilies.leftSquare Cqc (pullback_cone_isPullback q c) rp
+    F G transportLeft transportMatching
+
+def fiberRightSquare : FamilySquare
+    (Postcomposition.map R (SCT.Over.Transformation.family transportResult))
+    (RelativePullbackFamilies.rightFamily F G)
+    (id₂ (R ◦ (F).functor)) (id₂ (R ◦ (G).functor)) :=
+  RelativePullbackFamilies.rightSquare Cqc (pullback_cone_isPullback q c) rp
+    F G transportLeft transportMatching
+
+/-- The first projection is related to the original, unretargeted BC component. -/
+def originalComponentSquare : FamilySquare
+    (Postcomposition.map X (SCT.Over.Transformation.family transportResult))
+    originalComponent (xi ⁻¹) (zeta ⁻¹) :=
+  (FamilySquare.compose
+    (ambientSquare p q a h b c v rezkP rezkQ first second).inverse
+    (fiberLeftSquare p q a h b c v rezkP rezkQ first second segalQ arrowSegalQ squaresQ)).adjust
+      (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+
+end SCT.Fibration.CocartesianFunctor.Transport

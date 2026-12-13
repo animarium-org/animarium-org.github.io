@@ -1,0 +1,83 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.CurriedCocones.CurriedCocones
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS04_PushoutAxiom.CoconeTransport
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS01_Substitution.PrecompositionRestriction
+
+/-! # Uncurried cocones and restriction of the parameter
+
+Restricting a cone of mapping animae along `r : P → Q` and then uncurrying agrees
+with uncurrying and then restricting the cocone along `r × id`.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.CurriedCocones
+open SCT SCT.Operations SCT.Cone SCT.Cocone SCT.Terminal.Constructions
+open SCT.MappingAnima.Functoriality SCT.MappingAnima.Evaluation
+open SCT.Product.Constructions SCT.Product.ProductFunctorCoherence SCT.Product.ProductRestriction
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D P Q : CAT Γ} {u : MAP A B} {v : MAP A C}
+
+/-- Restrict a cocone under `Q × u`, `Q × v` to one under `P × u`, `P × v` along `r × id`. -/
+def parameterRestriction (r : MAP P Q)
+    (s : Cocone (product_restriction (P := Q) u) (product_restriction v) D) :=
+  Restriction.value (product_restriction (P := P) u) (product_restriction v)
+    (product_restriction (P := Q) u) (product_restriction v)
+    (productMap r (id₁ A)) (productMap r (id₁ B)) (productMap r (id₁ C))
+    (productMap_separate r u) (productMap_separate r v) s
+
+/-- The restriction identification of `parameterRestriction` for a leg `uncurry k`. -/
+private def parameterFrame (r : MAP P Q) (f : MAP A B) (k : MAP Q (Map B D)) :=
+  Restriction.frame (product_restriction (P := P) f) (product_restriction (P := Q) f)
+    (productMap r (id₁ A)) (productMap r (id₁ B)) (productMap_separate r f)
+    (SCT.MappingAnima.uncurry k)
+
+/-- The compatibility of uncurrying with parameter restriction on one leg. -/
+private def legSquare (r : MAP P Q) (f : MAP A B) (k : MAP Q (Map B D)) :
+    SquareCell₂ (evaluate_restrict mapEval (mapPre f ◦ k) r)
+      (evaluate_restrict mapEval k r ▷ product_restriction (P := P) f)
+      (mapPre_uncurry f (k ◦ r) ∙ action (comp_assoc r k (mapPre f)))
+      ((parameterFrame r f k) ⁻¹ ∙ (mapPre_uncurry f k ▷ productMap r (id₁ A))) := by
+  have result : ((evaluate_restrict mapEval k r ▷ product_restriction (P := P) f) ∙
+      (mapPre_uncurry f (k ◦ r) ∙ action (comp_assoc r k (mapPre f)))) =₂
+      (((parameterFrame r f k) ⁻¹ ∙ (mapPre_uncurry f k ▷ productMap r (id₁ A))) ∙
+        evaluate_restrict mapEval (mapPre f ◦ k) r) :=
+    (comp₂_assoc _ _ _) ⁻¹ ∙
+      (comp₂_cong ((Restriction.frame_inverse _ _ _ _ _ _) ⁻¹) (id₂ _) ∙
+        PrecompositionRestriction.restrict f k r)
+  exact result ⁻¹
+
+/-- Uncurrying the restricted cone gives the restricted uncurried cocone. -/
+def restrict (r : MAP P Q) (s : Cone (mapPre (D := D) u) (mapPre v) Q) :
+    CoconeIdentification₁ (uncurry (cone_restrict r s)) (parameterRestriction r (uncurry s)) := by
+  let sourceLeft := mapPre_uncurry u (s.left ◦ r) ∙ action (comp_assoc r s.left (mapPre u))
+  let sourceRight := mapPre_uncurry v (s.right ◦ r) ∙ action (comp_assoc r s.right (mapPre v))
+  let targetLeft := (parameterFrame r u s.left) ⁻¹ ∙ (mapPre_uncurry u s.left ▷ productMap r (id₁ A))
+  let targetRight := (parameterFrame r v s.right) ⁻¹ ∙ (mapPre_uncurry v s.right ▷ productMap r (id₁ A))
+  let sourceMatch := action (s.match ▷ r)
+  let targetMatch := action s.match ▷ productMap r (id₁ A)
+  have sourceNormal : (uncurry (cone_restrict r s)).match =₂
+      changeEndpoints sourceLeft sourceRight sourceMatch := by
+    exact changeEndpoints_iterated _ _ _ _ _ ∙
+      changeEndpoints_cong _ _ (evaluate_eq_endpoints mapEval _ _ _)
+  have targetNormal : (parameterRestriction r (uncurry s)).match =₂
+      changeEndpoints targetLeft targetRight targetMatch := by
+    calc
+      _ =₂ changeEndpoints ((parameterFrame r u s.left) ⁻¹)
+          ((parameterFrame r v s.right) ⁻¹) ((uncurry s).match ▷ productMap r (id₁ A)) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹))
+      _ =₂ changeEndpoints ((parameterFrame r u s.left) ⁻¹)
+          ((parameterFrame r v s.right) ⁻¹)
+          (changeEndpoints (mapPre_uncurry u s.left ▷ productMap r (id₁ A))
+            (mapPre_uncurry v s.right ▷ productMap r (id₁ A)) targetMatch) := by
+        exact changeEndpoints_cong _ _ (restrictEndpoints _ _ _ _)
+      _ =₂ _ := by exact changeEndpoints_iterated _ _ _ _ _
+  refine ⟨evaluate_restrict mapEval s.left r, evaluate_restrict mapEval s.right r, ?_⟩
+  have middle := unconst_sides₂ (evaluate_restrict_inputs mapEval s.match r)
+  have transported := transport_square sourceLeft targetLeft sourceRight targetRight
+    sourceMatch targetMatch _ _ _ _ (legSquare r u s.left) (legSquare r v s.right)
+    (transpose_square₂ middle)
+  exact replace_sides₂ (sourceNormal ⁻¹) (targetNormal ⁻¹) transported
+end SCT.MappingAnima.CurriedCocones

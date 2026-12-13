@@ -1,0 +1,81 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS08_InitialTerminal.CriteriaTheory
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS06_TransportCounit.TransportCounitVerticalInverse
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS06_TransportCounit.TransportCounitRetraction
+
+/-! The section constructed from the transport counit is right adjoint to
+target evaluation. Its Hom equivalence supplies the opposite inverse law on
+the actual universal cone and the contextual prescribed-counit test.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.FiberTransport.CounitUniversality
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Adjunction.HomComparison
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory.Functoriality
+open SCT.Equivalence SCT.Equivalence.Triangles SCT.Isomorphism SCT.Embedding
+open SCT.Pullback SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C B H P : CAT Γ} (U : UnivalentTheory) (an : isAn H)
+  (p : MAP C B) (given : IsCocartesianFibration p) {s t : MAP H B} (v : MorphismFamily s t) (emb : IsEmbedding v.arrow)
+variable {r : MAP (Pullback p t) (Pullback p s)} (adj : Data (Cocartesian.map p s t v (U.rezk _) given) r)
+local notation "tar" => LiftFiber.Target.evaluation p s t v
+local notation "sec" => AnimaLiftAssembly.counitSection U an p given v adj
+local notation "S" => (sec).section
+local notation "I" => id₁ (Pullback (funPost (C := «[1]») p) v.arrow)
+local notation "e" => id₁ (Pullback p t)
+local notation "edge" => identification_family (comp_unitR tar)
+local notation "unit" => CounitInverse.lift U an p given v emb adj I tar edge
+local notation "image" => CounitInverse.evaluation U an p given v emb adj I tar edge
+local notation "q" => SectionHomLifting.frame tar sec tar
+
+private def normal : leftFirst tar S unit ≅ₘ identification_family (q ⁻¹) := by
+  let row := FamilySquare.compose (IdentificationConversion.targetIdentitySquare (comp_unitR tar)) image
+  exact IdentificationConversion.fromIdentitySquareAtTarget
+    (row.adjust (Single.comp₂_unitR _) (Single.comp₂_unitL _))
+
+variable (L : LocalizationTheory) (finite : SCT.Coproduct.Universality Γ)
+
+def adjointSection : RightAdjointSection tar := by
+  let inv := InverseData.ofSquare image (InverseData.identification (comp_unitR tar))
+  let restricted := InverseData.ofSquare (FamilySquare.postRestriction tar unit S).inverse (inv.restrict S)
+  let a : (I ◦ S) =₁ (S ◦ e) := (comp_unitR S) ⁻¹ ∙ comp_unitL S
+  let q' : ((S ◦ tar) ◦ S) =₁ (S ◦ (tar ◦ S)) := comp_assoc _ _ _
+  let sectionInverse := CounitVerticalInverse.inverse U an p given v emb adj a q'
+    (restrict_family unit S) restricted L finite
+  exact U.relaxRightAdjointSection unit sectionInverse ((sec).section_law ⁻¹) (normal U an p given v emb adj)
+
+def native (k : MAP P (Pullback (funPost (C := «[1]») p) v.arrow)) (y : MAP P (Pullback p t)) :
+    IsEquiv (CompositionFunctoriality.map tar k (S ◦ y)) := by
+  let result := adjointSection U an p given v emb adj L finite
+  exact NativeEndpoints.leftMapIsEquiv k y result.adjunction (U.segal _) (U.segal _) (U.segal _) (U.segal _)
+    (U.squares _) (U.squares _) (NativeEndpoints.counitInverseAt y result.adjunction result.counitInverse)
+end SCT.Fibration.FiberTransport.CounitUniversality
+
+namespace SCT.Fibration.FiberTransport.CounitSectionCriterion
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Morphism SCT.Morphism.Walking
+open SCT.Morphism.HomAndSlices SCT.MappingAnima.Core SCT.Pullback SCT.Ident.Coherence SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {E B : CAT Γ} (p : MAP E B) (U : FunctorialityTheory)
+  (L : LocalizationTheory) (finite : InitialCoproductTheory) (given : IsCocartesianFibration p)
+local notation "V" => U.toUnivalentTheory
+local notation "u" => coreInclusion (Ar B)
+local notation "v" => CoreArrowTargetEvaluation.arrow (B := B)
+local notation "an" => core_isAn (Ar B)
+local notation "emb" => Anima.coreIsEmbedding ((V).recognition Γ) (Ar B) ((V).identityEmbedding _)
+variable {r : MAP (Pullback p (ev₁ ◦ coreInclusion (Ar B))) (Pullback p (ev₀ ◦ coreInclusion (Ar B)))}
+  (adj : Data (Cocartesian.map p (ev₀ ◦ coreInclusion (Ar B)) (ev₁ ◦ coreInclusion (Ar B))
+    (CoreArrowTargetEvaluation.arrow (B := B)) (U.toUnivalentTheory.rezk _) given) r)
+
+def oppositeMatching {P : CAT Γ} (k : MAP P (Pullback (funPost (C := «[1]») p) (coreInclusion (Ar B))))
+    (y : MAP P (Pullback p (ev₁ ◦ coreInclusion (Ar B)))) : OppositeMatching p U given adj k y :=
+  matchingOfEquivalence p U given adj k y
+    (CounitUniversality.native V an p given v emb adj L (finite.coproducts Γ) k y)
+
+def prescribedHom : HomCriterion p U given adj :=
+  ofOppositeMatching p U given adj (fun _ _ => oppositeMatching p U L finite given adj)
+
+def cartesianOfTransportAdjunction : IsCartesianFibration p :=
+  ofHom p U L finite given adj (prescribedHom p U L finite given adj)
+end SCT.Fibration.FiberTransport.CounitSectionCriterion

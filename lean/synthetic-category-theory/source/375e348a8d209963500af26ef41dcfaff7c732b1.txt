@@ -1,0 +1,98 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.CocartesianTriangleLongEdge
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.LocalCocartesianBaseChange
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS05_Unitality.FamilyUnitTriangles.FamilyUnitPresentations
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.CompositionParameterChanges.CompositionParameterChanges
+
+/-! Genuine cocartesian morphisms are closed under composition for every
+functor. Each external anima-parameter test is obtained by composing the
+actual directed tests for its two short edges. This gives implication
+(2) ⇒ (3) of the local composition criterion.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.CompositionClosure
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.Pointwise SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Triangle SCT.Triangle.Walking
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Over SCT.Over.BaseChange
+open SCT.UniversalArrows.RelativeSliceHom SCT.Equivalence SCT.Ident.Coherence SCT.Ident.Specialization SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open SCT.Fibration.Cocartesian.TriangleStages SCT.Ident.Inverses SCT.Ident.Triangle
+variable {Γ : Context} {A B P : CAT Γ} (p : MAP A B) (S : SegalTheory)
+local notation "E" => DirectedEvaluation.source p
+local notation "D" => DirectedPullback.category p (id₁ B)
+local notation "ep" => DirectedPullback.Endpoint.source p
+local notation "up" => DirectedPullback.Endpoint.sourceIsPullback p
+local notation "evImage" => CosliceEvaluationFrames.evaluationImage p
+local notation "firstTarget" => ev₁ ◦ Cone.left ep
+
+
+open SCT.Fibration.Cocartesian SCT.Isomorphism SCT.Morphism.Family.Operations
+open SCT.Terminal SCT.Terminal.Constructions SCT.Triangle.Segal
+
+private def cancelPre {J K L : CAT Γ} (F : MAP J K) (G : MAP K L) (x y : MAP P J)
+    (first : IsEquiv (CompositionFunctoriality.map F x y))
+    (whole : IsEquiv (CompositionFunctoriality.map (G ◦ F) x y)) :
+    IsEquiv (CompositionFunctoriality.map G (F ◦ x) (F ◦ y)) :=
+  Functoriality.unframeIsEquiv G (F ◦ x) (F ◦ y) _ _ ((comp_assoc x F G) ⁻¹)
+    ((comp_assoc y F G) ⁻¹)
+    (equiv_cancel_right _ _ first (equiv_transport ((Functoriality.Composite.mapComparison F G x y) ⁻¹) whole))
+
+def triangle (tau kappa : MAP P (Triangles A)) (z : MAP P A)
+    (first : (edge₂ ◦ kappa) =₁ (identityArrow ◦ z))
+    (last : (edge₀ ◦ kappa) =₁ (identityArrow ◦ z))
+    (long : (edge₁ ◦ kappa) =₁ (identityArrow ◦ z))
+    (alpha : IsEquiv (CompositionFunctoriality.map E (edge₂ ◦ tau) (edge₂ ◦ kappa)))
+    (beta : IsEquiv (CompositionFunctoriality.map E (edge₀ ◦ tau) (edge₀ ◦ kappa))) :
+    IsEquiv (CompositionFunctoriality.map E (edge₁ ◦ tau) (edge₁ ◦ kappa)) := by
+  let j := TriangleStages.evaluation p S
+  let q := TriangleLongEdge.read p
+  have whole := Functoriality.composeIsEquiv j q tau kappa
+    (TriangleStages.homEquivalence p S tau kappa alpha beta)
+    (TriangleLongEdge.onHoms p S tau kappa z first last long)
+  exact cancelPre edge₁ E tau kappa (TriangleHoms.longEdge S tau kappa z first last long)
+    (Functoriality.Identified.isEquiv (TriangleLongEdge.naturality p S) tau kappa whole)
+
+section Restriction
+variable {Q : CAT Γ} {x y w : MAP Q A} (a : MorphismFamily x y) (b : MorphismFamily y w)
+  (r : MAP P Q) (z : MAP P A)
+
+/-- The native composition test at one substitution into the arrow family. -/
+def afterRestriction (left : IsEquiv (CocartesianArrow.homMap p (a.arrow ◦ r) z))
+    (right : IsEquiv (CocartesianArrow.homMap p (b.arrow ◦ r) z)) :
+    IsEquiv (CocartesianArrow.homMap p ((compose (S.segal A) a b).arrow ◦ r) z) := by
+  let source := (compositionPresentation (S.segal A) (restrict_family a r) (restrict_family b r)).edges
+  let target := (SCT.Triangle.Unit.FamilyPresentations.source (ConstantFamily.native z)).edges
+  let targetFirst := (ConstantFamily.comparison z).identification ⁻¹ ∙ target.firstEdge
+  have first := Functoriality.inputIsEquiv E source.firstEdge targetFirst left
+  have last := Functoriality.inputIsEquiv E source.secondEdge target.secondEdge right
+  have long := triangle p S source.diagram target.diagram z targetFirst target.secondEdge target.longEdge first last
+  let sourceLong := (restrictComposition (S.segal A) a b r).identification ∙ source.longEdge
+  exact Functoriality.inputIsEquiv E (sourceLong ⁻¹) (target.longEdge ⁻¹) long
+
+/-- The family predicate is closed under composition at every permitted substitution. -/
+def cocartesianOver (left : IsCocartesianArrowOver p a.arrow) (right : IsCocartesianArrowOver p b.arrow) :
+    IsCocartesianArrowOver p (compose (S.segal A) a b).arrow :=
+  fun T an q t => afterRestriction p S a b q t (left T an q t) (right T an q t)
+end Restriction
+
+variable {x y w : MAP One A} (a : MorphismFamily x y) (b : MorphismFamily y w)
+
+/-- Closure of the corrected directed predicate, with its original external
+anima quantifier. No fibration hypothesis on p is required. -/
+def cocartesian (left : IsCocartesianArrow p a.arrow) (right : IsCocartesianArrow p b.arrow) :
+    IsCocartesianArrow p (compose (S.segal A) a b).arrow :=
+  fun Q an z => afterRestriction p S a b (terminate Q) z (left Q an z) (right Q an z)
+
+/-- If all locally cocartesian arrows are genuine, then the local arrows
+are closed under Segal composition. -/
+def localOfRecognition
+    (recognize : (u : MAP One (Ar A)) → IsLocallyCocartesianArrow p u → IsCocartesianArrow p u)
+    (left : IsLocallyCocartesianArrow p a.arrow) (right : IsLocallyCocartesianArrow p b.arrow) :
+    IsLocallyCocartesianArrow p (compose (S.segal A) a b).arrow :=
+  LocalBaseChange.localOfCocartesian p _
+    (cocartesian p S a b (recognize a.arrow left) (recognize b.arrow right))
+
+end SCT.Fibration.Cocartesian.CompositionClosure

@@ -1,0 +1,110 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativeMappingPullbacks.RelativeMappingPostEvaluation
+
+/-! # Evaluating functors over a mapping anima
+
+A category `W` over `Map(E, S)` gives `W × E` over `S` by evaluation, and a functor
+`u : W → Map(E, X)` over `Map(E, S)` evaluates to a functor `W × E → X` over `S`.
+When `W` is an anima, an identification of two such `u` is over `Map(E, S)` as soon
+as its evaluation is over `S` (`reflectOver`). Evaluation turns postcomposition
+with `a_*` into composition with `a`.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping.Pullbacks.Evaluation
+open SCT SCT.Operations SCT.MappingAnima SCT.MappingAnima.Currying
+open SCT.MappingAnima.Functoriality SCT.FunctorCategory.Evaluation
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} (E : CategoryOverBase S)
+  (W : CategoryOverBase (Map E.category S)) {X : CategoryOverBase S}
+
+/-- `W × E` over `S` through the uncurried structural functor of `W`. -/
+def source : CategoryOverBase S := ⟨W.category ×ₛ E.category, uncurry W.map⟩
+
+/-- A functor `W → Map(E, X)` over `Map(E, S)` evaluates to `W × E → X` over `S`. -/
+def family (u : FunctorOverBase W (mappingCategory E X)) : FunctorOverBase (source E W) X :=
+  ⟨uncurry u.functor, evaluate_eq mapEval u.cell ∙ (mapPost_uncurry X.map u.functor) ⁻¹⟩
+
+/-- For an anima `W`, an identification of functors over `Map(E, S)` is over
+`Map(E, S)` if its evaluation is over `S`. -/
+def reflectOver (wAn : isAn W.category)
+    {u v : FunctorOverBase W (mappingCategory E X)} (alpha : u.functor =₁ v.functor)
+    (given : IsIdentificationOver (family E W u) (family E W v) (evaluate_eq mapEval alpha)) :
+    IdentificationOver (A := One) u v := by
+  let first := mapPost_uncurry X.map u.functor
+  let second := mapPost_uncurry X.map v.functor
+  let top := evaluate_eq mapEval (mapPost X.map ◁ alpha)
+  let bottom := X.map ◁ evaluate_eq mapEval alpha
+  have square : (second ∙ top) =₂ (bottom ∙ first) :=
+    MappingAnima.Evaluation.postInputs X.map alpha
+  refine ⟨alpha, compatible_to_over ?_⟩
+  apply MappingAnima.Evaluation.reflectEquality wAn
+  calc
+    _ =₂ evaluate_eq mapEval v.cell ∙ top := by exact evaluate_eq_composition mapEval _ _
+    _ =₂ (evaluate_eq mapEval v.cell ∙ second ⁻¹) ∙ (second ∙ top) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((inv_comp_left _ _) ⁻¹)
+    _ =₂ (family E W v).cell ∙ (bottom ∙ first) := by exact comp₂_cong (id₂ _) square
+    _ =₂ ((family E W v).cell ∙ bottom) ∙ first := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (family E W u).cell ∙ first := by exact comp₂_cong (over_to_compatible given) (id₂ _)
+    _ =₂ _ := by exact inv_comp_right _ _
+
+/-- Evaluating `a_* ∘ u` gives `a` after the evaluation of `u`, over `S`. -/
+def postcompose {Y : CategoryOverBase S} (a : FunctorOverBase X Y)
+    (u : FunctorOverBase W (mappingCategory E X)) : IdentificationOver (A := One)
+    (family E W (comp_over (mappingFunctor E a) u)) (comp_over a (family E W u)) := by
+  let cell := evaluate_eq mapEval u.cell
+  let first := mapPost_uncurry X.map u.functor
+  let second := mapPost_uncurry Y.map (mapPost a.functor ◦ u.functor)
+  let comparison := Y.map ◁ mapPost_uncurry a.functor u.functor
+  let triangle := SCT.Ident.Triangle.restrict_triangle Y.map a.functor a.cell (uncurry u.functor)
+  let nativeTriangle := SCT.Ident.Triangle.restrict_triangle (mapPost Y.map) (mapPost a.functor)
+    (mappingFunctor E a).cell u.functor
+  have image : evaluate_eq mapEval nativeTriangle =₂ (first ⁻¹ ∙ (triangle ∙ (comparison ∙ second))) :=
+    comp₂_cong (id₂ _) (restrictedTriangleEvaluation E a u.functor) ∙ (inv_comp_left _ _) ⁻¹
+  refine ⟨mapPost_uncurry a.functor u.functor, compatible_to_over ?_⟩
+  refine (show (family E W (comp_over (mappingFunctor E a) u)).cell =₂
+    ((comp_over a (family E W u)).cell ∙ comparison) from ?_) ⁻¹
+  calc
+    _ =₂ (cell ∙ evaluate_eq mapEval nativeTriangle) ∙ second ⁻¹ := by
+      exact comp₂_cong (evaluate_eq_composition mapEval _ _) (id₂ _)
+    _ =₂ (cell ∙ (first ⁻¹ ∙ (triangle ∙ (comparison ∙ second)))) ∙ second ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (id₂ _) image) (id₂ _)
+    _ =₂ cell ∙ (first ⁻¹ ∙ (triangle ∙ ((comparison ∙ second) ∙ second ⁻¹))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ cell ∙ (first ⁻¹ ∙ (triangle ∙ comparison)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp_inv_right _ _)))
+    _ =₂ (cell ∙ first ⁻¹) ∙ (triangle ∙ comparison) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+/-- The universal evaluation `Map(E, V) × E → V` over `S`. -/
+def universal (V : CategoryOverBase S) : FunctorOverBase (source E (mappingCategory E V)) V :=
+  ⟨mapEval, (mapPost_β V.map) ⁻¹⟩
+
+/-- `a_*` evaluates to `a` after the universal evaluation, over `S`. -/
+def mappingFunctor {V : CategoryOverBase S} (a : FunctorOverBase V X) : IdentificationOver (A := One)
+    (family E (Pullbacks.mappingCategory E V) (Pullbacks.mappingFunctor E a))
+    (comp_over a (universal E V)) := by
+  let base := mapPost_β (C := E.category) V.map
+  let frame := mapPost_uncurry X.map (mapPost (C := E.category) a.functor)
+  let triangle := SCT.Ident.Triangle.restrict_triangle X.map a.functor a.cell (mapEval (C := E.category))
+  let comparison := X.map ◁ mapPost_β (C := E.category) a.functor
+  let cell := evaluate_eq mapEval (Pullbacks.mappingFunctor E a).cell
+  have image : (base ∙ cell) =₂ (triangle ∙ (comparison ∙ frame)) :=
+    (comp₂_assoc _ _ _) ⁻¹ ∙ structuralTriangleImage E a
+  refine ⟨mapPost_β a.functor, compatible_to_over ?_⟩
+  refine (show (family E (Pullbacks.mappingCategory E V) (Pullbacks.mappingFunctor E a)).cell =₂
+    ((comp_over a (universal E V)).cell ∙ comparison) from ?_) ⁻¹
+  calc
+    _ =₂ (base ⁻¹ ∙ (base ∙ cell)) ∙ frame ⁻¹ := by
+      exact comp₂_cong ((inv_comp_left _ _) ⁻¹) (id₂ _)
+    _ =₂ (base ⁻¹ ∙ (triangle ∙ (comparison ∙ frame))) ∙ frame ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (id₂ _) image) (id₂ _)
+    _ =₂ base ⁻¹ ∙ (triangle ∙ ((comparison ∙ frame) ∙ frame ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ base ⁻¹ ∙ (triangle ∙ comparison) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp_inv_right _ _))
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+end SCT.Over.RelativeMapping.Pullbacks.Evaluation

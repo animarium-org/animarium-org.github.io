@@ -1,0 +1,346 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS01_DirectedPullbacks.ArrowConeRestriction
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.FunctorialityArrowImages
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS04_DirectedEvaluation.DirectedEvaluation
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.EndpointSquares
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.PostcomposedEvaluation.Postcomposition
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS01_DirectedPullbacks.ArrowConeComparisons
+
+/-! Naturality of the actual source and target evaluation maps. Shared endpoint
+and unit calculations retain both original cone matchings and recovery images.
+
+Manuscript: Section 4.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DirectedEvaluation.Naturality
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Morphism.Family.Operations SCT.DirectedPullback SCT.Cone SCT.Cone.Identifications
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Over.Square
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Fibration
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B A' B' : CAT Γ}
+  (f : MAP A B) (f' : MAP A' B') (a : MAP A A') (c : MAP B B')
+  (first : (c ◦ f) =₁ (f' ◦ a))
+
+private def square : Square f f' := ⟨a, c, first ⁻¹⟩
+
+variable (point : MAP One «[1]»)
+local notation "e" => evAt (C := A) point
+local notation "e'" => evAt (C := A') point
+local notation "v" => evAt (C := B') point
+local notation "r" => funPost (C := «[1]») a
+local notation "old" => comp_square (EndpointSquares.square point c) (EndpointSquares.square point f)
+local notation "new" => comp_square (EndpointSquares.square point f') (EndpointSquares.square point a)
+local notation "naturality" => EndpointSquares.naturality point (square f f' a c first)
+local notation "kappa" => SquareEquality.source_identification naturality
+local notation "input" => Postcomposition.evaluation point f
+local notation "evaluation" => Postcomposition.evaluation point a
+local notation "before" => Change.ArrowImages.sourceAdapter c f f' a first e ∙ Postcomposition.frame c point (funPost f) input
+local notation "after" => comp_assoc r e' f' ∙ restrict_triangle v (funPost f') (Postcomposition.evaluation point f') r
+
+private def endpointArrow : (funPost (C := «[1]») c ◦ funPost f) =₁ (funPost f' ◦ funPost a) := kappa
+
+private def beforeNormalization : before =₂
+    comp_assoc e a f' ∙ ((first ▷ e) ∙ Square.cell old) := by
+  let oldA := comp_assoc e f c
+  let newA := comp_assoc e a f'
+  let tail := Postcomposition.frame c point (funPost f) input
+  have expanded : tail =₂ (oldA ∙ Square.cell old) := by
+    calc
+      _ =₂ (c ◁ input) ∙ (comp_assoc (funPost f) (evAt (C := B) point) c ∙
+          ((Postcomposition.evaluation point c ▷ funPost f) ∙ (comp_assoc (funPost f) (funPost c) v) ⁻¹)) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ _ := by exact (comp_inv_left _ _) ⁻¹
+  calc
+    _ =₂ newA ∙ (((first ▷ e) ∙ oldA ⁻¹) ∙ tail) := by exact comp₂_assoc _ _ _
+    _ =₂ newA ∙ ((first ▷ e) ∙ (oldA ⁻¹ ∙ tail)) := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ newA ∙ ((first ▷ e) ∙ (oldA ⁻¹ ∙ (oldA ∙ Square.cell old))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) expanded))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (inv_comp_left _ _))
+
+private def afterNormalization :
+    (comp_assoc e a f' ∙ Square.cell new) =₂ ((f' ◁ evaluation) ∙ after) :=
+  comp_inv_left _ _
+
+/-- Exact endpoint clause, retaining the chosen naturality arrow and frames. -/
+private def endpointCompatibility :
+    (after ∙ (v ◁ endpointArrow f f' a c first point)) =₂
+      ((f' ◁ evaluation ⁻¹) ∙ before) := by
+  have target : SquareEquality.target_identification naturality =₂ first :=
+    inverse_inverse first ∙ EndpointSquares.naturalityTarget point (square f f' a c first)
+  have cell : ((first ▷ e) ∙ Square.cell old) =₂ (Square.cell new ∙ (v ◁ kappa)) :=
+    (naturality).compatibility ∙ comp₂_cong (preWhisker e ◁ target ⁻¹) (id₂ _)
+  have normalized : before =₂ (((f' ◁ evaluation) ∙ after) ∙ (v ◁ kappa)) := by
+    calc
+      _ =₂ comp_assoc e a f' ∙ ((first ▷ e) ∙ Square.cell old) := by exact beforeNormalization f f' a c first point
+      _ =₂ comp_assoc e a f' ∙ (Square.cell new ∙ (v ◁ kappa)) := by exact comp₂_cong (id₂ _) cell
+      _ =₂ (comp_assoc e a f' ∙ Square.cell new) ∙ (v ◁ kappa) := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong (afterNormalization f' a point) (id₂ _)
+  calc
+    _ =₂ (f' ◁ evaluation) ⁻¹ ∙ ((f' ◁ evaluation) ∙ (after ∙ (v ◁ kappa))) := by exact (inv_comp_left _ _) ⁻¹
+    _ =₂ (f' ◁ evaluation) ⁻¹ ∙ (((f' ◁ evaluation) ∙ after) ∙ (v ◁ kappa)) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (f' ◁ evaluation) ⁻¹ ∙ before := by exact comp₂_cong (id₂ _) (normalized ⁻¹)
+    _ =₂ _ := by exact comp₂_cong ((postWhisker_inverse _ _) ⁻¹) (id₂ _)
+
+/-- The literal identity-side cospan cell. -/
+def unitCell : (c ◦ id₁ B) =₁ (id₁ B' ◦ c) :=
+  (comp_unitL c) ⁻¹ ∙ comp_unitR c
+
+private def sourceInput : MorphismFamily (f ◦ ev₀) (id₁ B ◦ (f ◦ ev₁)) where
+  arrow := funPost f
+  source_frame := Postcomposition.evaluation zero f
+  target_frame := (comp_unitL _) ⁻¹ ∙ Postcomposition.evaluation one f
+
+private def changedSource : MorphismFamily (f' ◦ (a ◦ ev₀)) (id₁ B' ◦ (c ◦ (f ◦ ev₁))) :=
+  Change.ArrowImages.family c f (id₁ B) f' (id₁ B') a c first (unitCell c)
+    ev₀ (f ◦ ev₁) (sourceInput f)
+
+private def restrictedSource : MorphismFamily (f' ◦ (ev₀ ◦ funPost a))
+    (id₁ B' ◦ ((f' ◦ ev₁) ◦ funPost a)) :=
+  retarget_family (restrict_family (sourceInput f') (funPost a))
+    (comp_assoc (funPost a) ev₀ f') (comp_assoc (funPost a) (f' ◦ ev₁) (id₁ B'))
+
+/-- The approved gate at the actual source evaluation families. -/
+private def sourceClause :
+    ((restrictedSource f' a).source_frame ∙ (ev₀ ◁ endpointArrow f f' a c first zero)) =₂
+      ((f' ◁ (Postcomposition.evaluation zero a) ⁻¹) ∙ (changedSource f f' a c first).source_frame) :=
+  endpointCompatibility f f' a c first zero
+
+example : arrowCone f (id₁ B) ev₀ (f ◦ ev₁) (sourceInput f) = DirectedEvaluation.sourceCone f := rfl
+example : endpointArrow f f' a c first zero = endpointArrow f f' a c first one := rfl
+
+end SCT.DirectedEvaluation.Naturality
+
+
+
+namespace SCT.DirectedEvaluation.Naturality
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Morphism.Family.Operations SCT.DirectedPullback SCT.Cone SCT.Cone.Identifications
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Over.Square
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B A' B' P : CAT Γ}
+  (f : MAP A B) (f' : MAP A' B') (a : MAP A A') (c : MAP B B')
+  (first : (c ◦ f) =₁ (f' ◦ a))
+
+private def unitAdapter (y : MAP P B) :
+    (comp_unitL (c ◦ y) ∙ Change.ArrowImages.sourceAdapter c (id₁ B) (id₁ B') c (unitCell c) y) =₂
+      (c ◁ comp_unitL y) := by
+  calc
+    _ =₂ (comp_unitL (c ◦ y) ∙ comp_assoc y c (id₁ B')) ∙
+        ((unitCell c ▷ y) ∙ (comp_assoc y (id₁ B) c) ⁻¹) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (comp_unitL c ▷ y) ∙ ((unitCell c ▷ y) ∙ (comp_assoc y (id₁ B) c) ⁻¹) := by
+      exact comp₂_cong (left_unitor_comp y c) (id₂ _)
+    _ =₂ ((comp_unitL c ∙ unitCell c) ▷ y) ∙ (comp_assoc y (id₁ B) c) ⁻¹ := by
+      exact comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (comp_unitR c ▷ y) ∙ (comp_assoc y (id₁ B) c) ⁻¹ := by
+      exact comp₂_cong (preWhisker y ◁ comp_inv_left (comp_unitL c) (comp_unitR c)) (id₂ _)
+    _ =₂ ((c ◁ comp_unitL y) ∙ comp_assoc y (id₁ B) c) ∙ (comp_assoc y (id₁ B) c) ⁻¹ := by
+      exact comp₂_cong (Whiskered.triangle y c) (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+private def frameChange (point : MAP One «[1]») (u : MAP P (Ar B))
+    {y z : MAP P B} (given : (evAt point ◦ u) =₁ y) (delta : y =₁ z) :
+    Postcomposition.frame c point u (delta ∙ given) =₂
+      ((c ◁ delta) ∙ Postcomposition.frame c point u given) := by
+  calc
+    _ =₂ (c ◁ (delta ∙ given)) ∙ SCT.PointEvaluation.Postcomposition.point c u point := by
+      exact SCT.PointEvaluation.Postcomposition.frameNormalization c u point _
+    _ =₂ ((c ◁ delta) ∙ (c ◁ given)) ∙ SCT.PointEvaluation.Postcomposition.point c u point := by
+      exact comp₂_cong (postWhisker_comp₂ _ _ _) (id₂ _)
+    _ =₂ (c ◁ delta) ∙ ((c ◁ given) ∙ SCT.PointEvaluation.Postcomposition.point c u point) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((SCT.PointEvaluation.Postcomposition.frameNormalization c u point _) ⁻¹)
+
+private def changedUnitFrame (point : MAP One «[1]») :
+    (comp_unitL (c ◦ (f ◦ evAt point)) ∙
+      (Change.ArrowImages.sourceAdapter c (id₁ B) (id₁ B') c (unitCell c) (f ◦ evAt point) ∙
+        Postcomposition.frame c point (funPost f) ((comp_unitL (f ◦ evAt point)) ⁻¹ ∙ Postcomposition.evaluation point f))) =₂
+      Postcomposition.frame c point (funPost f) (Postcomposition.evaluation point f) := by
+  let y := f ◦ (evAt point)
+  let delta := Change.ArrowImages.sourceAdapter c (id₁ B) (id₁ B') c (unitCell c) y
+  let plain := Postcomposition.frame c point (funPost f) (Postcomposition.evaluation point f)
+  calc
+    _ =₂ (comp_unitL (c ◦ y) ∙ delta) ∙
+        Postcomposition.frame c point (funPost f) ((comp_unitL y) ⁻¹ ∙ Postcomposition.evaluation point f) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (c ◁ comp_unitL y) ∙
+        Postcomposition.frame c point (funPost f) ((comp_unitL y) ⁻¹ ∙ Postcomposition.evaluation point f) := by
+      exact comp₂_cong (unitAdapter c y) (id₂ _)
+    _ =₂ (c ◁ comp_unitL y) ∙ ((c ◁ (comp_unitL y) ⁻¹) ∙ plain) := by
+      exact comp₂_cong (id₂ _) (frameChange c point (funPost f) _ _)
+    _ =₂ (c ◁ comp_unitL y) ∙ ((c ◁ comp_unitL y) ⁻¹ ∙ plain) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker_inverse _ _) (id₂ _))
+    _ =₂ _ := by exact comp_inv_left _ _
+
+private def restrictedUnitFrame (point : MAP One «[1]») :
+    (comp_unitL ((f' ◦ evAt point) ◦ funPost a) ∙
+      (comp_assoc (funPost a) (f' ◦ evAt point) (id₁ B') ∙
+        restrict_triangle (evAt point) (funPost f') ((comp_unitL (f' ◦ evAt point)) ⁻¹ ∙ Postcomposition.evaluation point f') (funPost a))) =₂
+      restrict_triangle (evAt point) (funPost f') (Postcomposition.evaluation point f') (funPost a) := by
+  let y := f' ◦ (evAt point)
+  let r := funPost (C := «[1]») a
+  let E := Postcomposition.evaluation point f'
+  let tail := (comp_assoc r (funPost f') (evAt point)) ⁻¹
+  calc
+    _ =₂ (comp_unitL (y ◦ r) ∙ comp_assoc r y (id₁ B')) ∙
+        ((((comp_unitL y) ⁻¹ ∙ E) ▷ r) ∙ tail) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (comp_unitL y ▷ r) ∙ ((((comp_unitL y) ⁻¹ ∙ E) ▷ r) ∙ tail) := by
+      exact comp₂_cong (left_unitor_comp r y) (id₂ _)
+    _ =₂ ((comp_unitL y ∙ ((comp_unitL y) ⁻¹ ∙ E)) ▷ r) ∙ tail := by
+      exact comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong (preWhisker r ◁ comp_inv_left (comp_unitL y) E) (id₂ _)
+
+private def oppositeAt (point : MAP One «[1]») : (c ◦ (f ◦ (evAt point))) =₁ ((f' ◦ (evAt point)) ◦ funPost a) :=
+  (comp_assoc (funPost a) (evAt point) f') ⁻¹ ∙
+    ((f' ◁ (Postcomposition.evaluation point a) ⁻¹) ∙ Change.ArrowImages.sourceAdapter c f f' a first (evAt point))
+
+private def oppositeVertex : (c ◦ (f ◦ ev₁)) =₁ ((f' ◦ ev₁) ◦ funPost a) :=
+  (comp_assoc (funPost a) ev₁ f') ⁻¹ ∙
+    ((f' ◁ (Postcomposition.evaluation one a) ⁻¹) ∙ Change.ArrowImages.sourceAdapter c f f' a first ev₁)
+
+private def paddedChange (point : MAP One «[1]») :=
+  Change.ArrowImages.sourceAdapter c (id₁ B) (id₁ B') c (unitCell c) (f ◦ evAt point) ∙
+    Postcomposition.frame c point (funPost f) ((comp_unitL (f ◦ evAt point)) ⁻¹ ∙ Postcomposition.evaluation point f)
+
+private def paddedRestriction (point : MAP One «[1]») :=
+  comp_assoc (funPost (C := «[1]») a) (f' ◦ evAt point) (id₁ B') ∙
+    restrict_triangle (evAt point) (funPost f') ((comp_unitL (f' ◦ evAt point)) ⁻¹ ∙ Postcomposition.evaluation point f') (funPost a)
+
+private def paddedClause (point : MAP One «[1]») :
+    (paddedRestriction f' a point ∙ ((evAt point) ◁ endpointArrow f f' a c first zero)) =₂
+      ((id₁ B' ◁ oppositeAt f f' a c first point) ∙ paddedChange f c point) := by
+  let r := funPost (C := «[1]») a
+  let newY := (f' ◦ (evAt point)) ◦ r
+  let oldY := c ◦ (f ◦ (evAt point))
+  let sigma := oppositeAt f f' a c first point
+  let kappa := endpointArrow f f' a c first zero
+  let A := comp_assoc r (evAt point) f'
+  let E := restrict_triangle (evAt point) (funPost f') (Postcomposition.evaluation point f') r
+  let D := Change.ArrowImages.sourceAdapter c f f' a first (evAt point)
+  let plain := Postcomposition.frame c point (funPost f) (Postcomposition.evaluation point f)
+  apply cancel_left (comp_unitL newY)
+  calc
+    _ =₂ (comp_unitL newY ∙ paddedRestriction f' a point) ∙ ((evAt point) ◁ kappa) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ E ∙ ((evAt point) ◁ kappa) := by exact comp₂_cong (restrictedUnitFrame f' a point) (id₂ _)
+    _ =₂ A ⁻¹ ∙ (A ∙ (E ∙ ((evAt point) ◁ kappa))) := by exact (inv_comp_left _ _) ⁻¹
+    _ =₂ A ⁻¹ ∙ ((A ∙ E) ∙ ((evAt point) ◁ kappa)) := by exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ A ⁻¹ ∙ ((f' ◁ (Postcomposition.evaluation point a) ⁻¹) ∙ (D ∙ plain)) := by
+      exact comp₂_cong (id₂ _) (endpointCompatibility f f' a c first point)
+    _ =₂ sigma ∙ plain := by exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ sigma ∙ (comp_unitL oldY ∙ paddedChange f c point) := by
+      exact comp₂_cong (id₂ _) ((changedUnitFrame f c point) ⁻¹)
+    _ =₂ (sigma ∙ comp_unitL oldY) ∙ paddedChange f c point := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (comp_unitL newY ∙ (id₁ B' ◁ sigma)) ∙ paddedChange f c point := by
+      exact comp₂_cong ((Single.postWhisker_id sigma) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+private def targetClause :
+    ((restrictedSource f' a).target_frame ∙ (ev₁ ◁ endpointArrow f f' a c first zero)) =₂
+      ((id₁ B' ◁ oppositeVertex f f' a c first) ∙ (changedSource f f' a c first).target_frame) :=
+  paddedClause f f' a c first one
+
+private def sourceArrowComparison :
+    arrowCone f' (id₁ B') (a ◦ ev₀) (c ◦ (f ◦ ev₁)) (changedSource f f' a c first) ≅ᶜ
+      arrowCone f' (id₁ B') (ev₀ ◦ funPost a) ((f' ◦ ev₁) ◦ funPost a) (restrictedSource f' a) :=
+  ArrowConeComparisons.compare f' (id₁ B') (changedSource f f' a c first) (restrictedSource f' a)
+    (endpointArrow f f' a c first zero) ((Postcomposition.evaluation zero a) ⁻¹)
+    (oppositeVertex f f' a c first) (sourceClause f f' a c first) (targetClause f f' a c first)
+
+def sourceConeImage :
+    cone_restrict (Change.map f (id₁ B) f' (id₁ B') a c c first (unitCell c) ◦ DirectedEvaluation.source f)
+      (cone f' (id₁ B')) ≅ᶜ cone_restrict (funPost a) (DirectedEvaluation.sourceCone f') := by
+  calc
+    _ ≅ᶜ arrowCone f' (id₁ B') (a ◦ ev₀) (c ◦ (f ◦ ev₁)) (changedSource f f' a c first) := by
+      exact Change.ArrowImages.computation c f (id₁ B) f' (id₁ B') a c first (unitCell c) ev₀ (f ◦ ev₁) (sourceInput f)
+    _ ≅ᶜ arrowCone f' (id₁ B') (ev₀ ◦ funPost a) ((f' ◦ ev₁) ◦ funPost a) (restrictedSource f' a) := by
+      exact sourceArrowComparison f f' a c first
+    _ ≅ᶜ _ := by
+      exact cone_inverse (SCT.DirectedPullback.ArrowConeRestriction.comparison f' (id₁ B') ev₀ (f' ◦ ev₁) (sourceInput f') (funPost a))
+
+def sourceMapComparison :
+    cone_restrict (Change.map f (id₁ B) f' (id₁ B') a c c first (unitCell c) ◦ DirectedEvaluation.source f)
+      (cone f' (id₁ B')) ≅ᶜ
+    cone_restrict (DirectedEvaluation.source f' ◦ funPost a) (cone f' (id₁ B')) := by
+  calc
+    _ ≅ᶜ cone_restrict (funPost a) (DirectedEvaluation.sourceCone f') := by exact sourceConeImage f f' a c first
+    _ ≅ᶜ cone_restrict (funPost a) (cone_restrict (DirectedEvaluation.source f') (cone f' (id₁ B'))) := by
+      exact cone_identification_restrict_One _ (cone_inverse (DirectedEvaluation.sourceImage f'))
+    _ ≅ᶜ _ := by exact cone_restrict_assoc _ _ _
+
+def sourceLaw :
+    (Change.map f (id₁ B) f' (id₁ B') a c c first (unitCell c) ◦ DirectedEvaluation.source f) =₁
+      (DirectedEvaluation.source f' ◦ funPost a) :=
+  DirectedPullback.compare f' (id₁ B') (cone_identification (sourceMapComparison f f' a c first))
+
+def sourceLawImage : ConeIdentificationEquality
+    (cone_action (cone f' (id₁ B')) (sourceLaw f f' a c first))
+    (cone_identification (sourceMapComparison f f' a c first)) :=
+  DirectedPullback.compareImage f' (id₁ B') (cone_identification (sourceMapComparison f f' a c first))
+
+private def targetInput : MorphismFamily (id₁ B ◦ (f ◦ ev₀)) (f ◦ ev₁) where
+  arrow := funPost f
+  source_frame := (comp_unitL _) ⁻¹ ∙ Postcomposition.evaluation zero f
+  target_frame := Postcomposition.evaluation one f
+
+private def changedTargetFamily : MorphismFamily (id₁ B' ◦ (c ◦ (f ◦ ev₀))) (f' ◦ (a ◦ ev₁)) :=
+  Change.ArrowImages.family c (id₁ B) f (id₁ B') f' c a (unitCell c) first
+    (f ◦ ev₀) ev₁ (targetInput f)
+
+private def restrictedTargetFamily : MorphismFamily (id₁ B' ◦ ((f' ◦ ev₀) ◦ funPost a))
+    (f' ◦ (ev₁ ◦ funPost a)) :=
+  retarget_family (restrict_family (targetInput f') (funPost a))
+    (comp_assoc (funPost a) (f' ◦ ev₀) (id₁ B')) (comp_assoc (funPost a) ev₁ f')
+
+private def targetSourceClause :
+    ((restrictedTargetFamily f' a).source_frame ∙ (ev₀ ◁ endpointArrow f f' a c first zero)) =₂
+      ((id₁ B' ◁ oppositeAt f f' a c first zero) ∙ (changedTargetFamily f f' a c first).source_frame) :=
+  paddedClause f f' a c first zero
+
+private def targetTargetClause :
+    ((restrictedTargetFamily f' a).target_frame ∙ (ev₁ ◁ endpointArrow f f' a c first zero)) =₂
+      ((f' ◁ (Postcomposition.evaluation one a) ⁻¹) ∙ (changedTargetFamily f f' a c first).target_frame) :=
+  endpointCompatibility f f' a c first one
+
+private def targetArrowComparison :
+    arrowCone (id₁ B') f' (c ◦ (f ◦ ev₀)) (a ◦ ev₁) (changedTargetFamily f f' a c first) ≅ᶜ
+      arrowCone (id₁ B') f' ((f' ◦ ev₀) ◦ funPost a) (ev₁ ◦ funPost a) (restrictedTargetFamily f' a) :=
+  ArrowConeComparisons.compare (id₁ B') f' (changedTargetFamily f f' a c first) (restrictedTargetFamily f' a)
+    (endpointArrow f f' a c first zero) (oppositeAt f f' a c first zero)
+    ((Postcomposition.evaluation one a) ⁻¹) (targetSourceClause f f' a c first) (targetTargetClause f f' a c first)
+
+def targetConeImage :
+    cone_restrict (Change.map (id₁ B) f (id₁ B') f' c a c (unitCell c) first ◦ DirectedEvaluation.target f)
+      (cone (id₁ B') f') ≅ᶜ cone_restrict (funPost a) (DirectedEvaluation.targetCone f') := by
+  calc
+    _ ≅ᶜ arrowCone (id₁ B') f' (c ◦ (f ◦ ev₀)) (a ◦ ev₁) (changedTargetFamily f f' a c first) := by
+      exact Change.ArrowImages.computation c (id₁ B) f (id₁ B') f' c a (unitCell c) first (f ◦ ev₀) ev₁ (targetInput f)
+    _ ≅ᶜ arrowCone (id₁ B') f' ((f' ◦ ev₀) ◦ funPost a) (ev₁ ◦ funPost a) (restrictedTargetFamily f' a) := by
+      exact targetArrowComparison f f' a c first
+    _ ≅ᶜ _ := by
+      exact cone_inverse (SCT.DirectedPullback.ArrowConeRestriction.comparison (id₁ B') f' (f' ◦ ev₀) ev₁ (targetInput f') (funPost a))
+
+def targetMapComparison :
+    cone_restrict (Change.map (id₁ B) f (id₁ B') f' c a c (unitCell c) first ◦ DirectedEvaluation.target f)
+      (cone (id₁ B') f') ≅ᶜ
+    cone_restrict (DirectedEvaluation.target f' ◦ funPost a) (cone (id₁ B') f') := by
+  calc
+    _ ≅ᶜ cone_restrict (funPost a) (DirectedEvaluation.targetCone f') := by exact targetConeImage f f' a c first
+    _ ≅ᶜ cone_restrict (funPost a) (cone_restrict (DirectedEvaluation.target f') (cone (id₁ B') f')) := by
+      exact cone_identification_restrict_One _ (cone_inverse (DirectedEvaluation.targetImage f'))
+    _ ≅ᶜ _ := by exact cone_restrict_assoc _ _ _
+
+def targetLaw :
+    (Change.map (id₁ B) f (id₁ B') f' c a c (unitCell c) first ◦ DirectedEvaluation.target f) =₁
+      (DirectedEvaluation.target f' ◦ funPost a) :=
+  DirectedPullback.compare (id₁ B') f' (cone_identification (targetMapComparison f f' a c first))
+
+def targetLawImage : ConeIdentificationEquality
+    (cone_action (cone (id₁ B') f') (targetLaw f f' a c first))
+    (cone_identification (targetMapComparison f f' a c first)) :=
+  DirectedPullback.compareImage (id₁ B') f' (cone_identification (targetMapComparison f f' a c first))
+
+example : arrowCone (id₁ B) f (f ◦ ev₀) ev₁ (targetInput f) = DirectedEvaluation.targetCone f := rfl
+
+end SCT.DirectedEvaluation.Naturality

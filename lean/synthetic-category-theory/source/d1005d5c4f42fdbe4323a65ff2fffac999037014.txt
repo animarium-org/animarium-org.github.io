@@ -1,0 +1,114 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.CosliceMaps
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.EndpointReindexing
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.FramedPrecomposition
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS02_CocartesianMorphisms.MorphismHomSquares
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.EndpointChanges.EndpointChanges
+
+/-! The coslice square over the source parameter, before identifying its
+lower two vertices with the base changes of the target coslices.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.NativeCosliceSquare
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Triangle SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B : CAT Γ} (F : MAP A B)
+  (segalA : IsEquiv (short_edges A)) (segalB : IsEquiv (short_edges B))
+  {x y : MAP One A} (alpha : MorphismFamily x y)
+
+local notation "constantArrow" => restrict_family alpha (terminate A)
+
+/-- Its lower vertices classify arrows with variable target F(a), before
+normalizing the constant sources. -/
+def square : Cone
+    (CompositionFunctoriality.map F (const x) (id₁ A))
+    (Composition.Precompose.map segalB (F ◦ const x) (F ◦ const y) (F ◦ id₁ A)
+      (Postcomposition.map F constantArrow)) (Coslice A y) :=
+  CocartesianMorphism.square F segalA segalB (const x) (const y) (id₁ A) constantArrow
+
+/-- The matching is recovered from a comparison of entire endpoint cones. -/
+def matchingImage : ConeIdentificationEquality
+    (cone_action (universal (f := F ◦ const x) (g := F ◦ id₁ A))
+      (square F segalA segalB alpha).match)
+    (cone_identification
+      (CompositionFunctoriality.Precompose.matchingConeComparison F segalA segalB
+        (const x) (const y) (id₁ A) constantArrow)) :=
+  CompositionFunctoriality.Precompose.matchingImage F segalA segalB
+    (const x) (const y) (id₁ A) constantArrow
+namespace TargetVertex
+open SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization
+variable (a : MAP One A)
+
+private def sourceFrame : (F ◦ const (P := A) a) =₁ (const (F ◦ a) ◦ F) := by
+  calc
+    _ =₁ const (F ◦ a) := by exact (comp_assoc (terminate A) a F) ⁻¹
+    _ =₁ _ := by exact (const_pre (F ◦ a) F) ⁻¹
+
+private def targetFrame : (F ◦ id₁ A) =₁ (id₁ B ◦ F) := by
+  calc
+    _ =₁ F := by exact comp_unitR F
+    _ =₁ _ := by exact (comp_unitL F) ⁻¹
+
+local notation "normal" => Changes.map (sourceFrame F a) (targetFrame F)
+local notation "raw" => EndpointReindexing.square (const (F ◦ a)) (id₁ B) F
+local notation "restricted" => cone_restrict normal raw
+local notation "oldBase" => base (f := F ◦ const (P := A) a) (g := F ◦ id₁ A)
+
+/-- The lower vertex of the native square is a pullback of the actual target
+coslice. Its parameter map is the original native base projection. -/
+def square : Cone (coslice_projection (F ◦ a)) F
+    (category (f := F ◦ const (P := A) a) (g := F ◦ id₁ A)) :=
+  cone_change_legs restricted (restricted).left oldBase (id₂ _)
+    (Changes.image (sourceFrame F a) (targetFrame F)).right
+
+def image : restricted ≅ᶜ square F a :=
+  cone_change_legs_β restricted (restricted).left oldBase (id₂ _)
+    (Changes.image (sourceFrame F a) (targetFrame F)).right
+
+def universal : IsPullback (square F a) :=
+  isPullback_cone_identification (image F a)
+    (restrictIsPullback raw normal
+      (EndpointReindexing.isPullback (const (F ◦ a)) (id₁ B) F)
+      (Changes.isEquiv (sourceFrame F a) (targetFrame F)))
+
+/-- The original postcomposed constant family, with precisely the frames used
+by the two target-vertex presentations. -/
+def normalizedArrow : MorphismFamily
+    (const (F ◦ x) ◦ F) (const (F ◦ y) ◦ F) :=
+  retarget_family (Postcomposition.map F constantArrow)
+    (sourceFrame F x) (sourceFrame F y)
+
+local notation "oldHorizontal" => Composition.Precompose.map segalB
+  (F ◦ const x) (F ◦ const y) (F ◦ id₁ A) (Postcomposition.map F constantArrow)
+local notation "newHorizontal" => Composition.Precompose.map segalB
+  (const (F ◦ x) ◦ F) (const (F ◦ y) ◦ F) (id₁ B ◦ F) (normalizedArrow F alpha)
+local notation "sourceNormal" => Changes.map (sourceFrame F x) (targetFrame F)
+local notation "targetNormal" => Changes.map (sourceFrame F y) (targetFrame F)
+local notation "normalizedCone" => EndpointFiber.universal
+  (f := const (F ◦ x) ◦ F) (g := id₁ B ◦ F)
+
+/-- Normalize the lower horizontal map before applying reindexing along F. -/
+def lowerConeImage :
+    cone_restrict (sourceNormal ◦ oldHorizontal) normalizedCone ≅ᶜ
+      cone_restrict (newHorizontal ◦ targetNormal) normalizedCone :=
+  FramedPrecomposition.matchingConeImage segalB (sourceFrame F x) (sourceFrame F y)
+    (targetFrame F) (Postcomposition.map F constantArrow)
+
+def lowerMatching : (sourceNormal ◦ oldHorizontal) =₁ (newHorizontal ◦ targetNormal) :=
+  FramedPrecomposition.matching segalB (sourceFrame F x) (sourceFrame F y)
+    (targetFrame F) (Postcomposition.map F constantArrow)
+
+def lowerMatchingImage : ConeIdentificationEquality
+    (cone_action normalizedCone (lowerMatching F segalB alpha))
+    (cone_identification (lowerConeImage F segalB alpha)) :=
+  FramedPrecomposition.matchingImage segalB (sourceFrame F x) (sourceFrame F y)
+    (targetFrame F) (Postcomposition.map F constantArrow)
+end TargetVertex
+end SCT.Fibration.Pointwise.NativeCosliceSquare
+
+
+

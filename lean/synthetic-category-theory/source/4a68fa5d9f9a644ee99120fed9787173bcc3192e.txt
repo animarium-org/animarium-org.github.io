@@ -1,0 +1,74 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS01_AdjointSections.AdjointSectionRecovery
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS01_AdjunctionData.IdentificationData.IdentificationData
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS08_NaturalityAndInterchange.InverseTriangleComparison.InverseTriangleComparison
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.ConvertedIdentificationSquares.IdentificationSquares
+
+/-! The opposite transformation of an adjoint section lies over its base.
+The full framed comparison is derived from the original adjunction triangle,
+not supplied as an additional assumption.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Isomorphism SCT.Equivalence.Triangles SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C D : CAT Γ} {f : MAP C D}
+  (rezk : RezkCondition D) (segal : IsEquiv (short_edges D))
+  (arrowSegal : IsEquiv (short_edges (Ar D))) (squares : SquareCondition D)
+
+namespace LeftAdjointSection
+variable (given : LeftAdjointSection f)
+local notation "s" => given.sectionFunctor
+local notation "eta" => unitIdentification rezk given
+
+def counitBaseFrame : (f ◦ (s ◦ f)) =₁ f :=
+  comp_unitL f ∙ ((eta ⁻¹ ▷ f) ∙ (comp_assoc f s f) ⁻¹)
+
+def counitBaseFrameImage : (rightUnit eta) ⁻¹ =₂ counitBaseFrame rezk given := by
+  calc
+    _ =₂ ((eta ▷ f) ∙ (comp_unitL f) ⁻¹) ⁻¹ ∙ (comp_assoc f s f) ⁻¹ := by
+      exact inverse_composite _ _
+    _ =₂ (((comp_unitL f) ⁻¹) ⁻¹ ∙ (eta ▷ f) ⁻¹) ∙ (comp_assoc f s f) ⁻¹ := by
+      exact comp₂_cong (inverse_composite _ _) (id₂ _)
+    _ =₂ (comp_unitL f ∙ (eta ⁻¹ ▷ f)) ∙ (comp_assoc f s f) ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (inverse_inverse _) ((preWhisker_inverse _ _) ⁻¹)) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+def normalizedCounit : rightSecond s f given.adjunction.counit ≅ₘ
+    identification_family ((rightUnit eta) ⁻¹) :=
+  TrianglePresentation.cancelFirstIdentification segal arrowSegal squares (rightUnit eta)
+    (((withIdentifiedUnit rezk given).rightTriangle).changeEdges
+      (IdentificationData.rightUnitImage eta) (Calculation.refl _) (Calculation.refl _))
+
+/-- Both endpoint adapters are those induced by the recovered section. -/
+def counitOverBase : FamilySquare (Postcomposition.map f given.adjunction.counit)
+    (identity_family f) (counitBaseFrame rezk given) (comp_unitR f) :=
+  (FamilySquare.compose (IdentificationConversion.targetIdentitySquare ((rightUnit eta) ⁻¹))
+    (FamilySquare.ofComparison (normalizedCounit rezk segal arrowSegal squares given))).adjust
+      (counitBaseFrameImage rezk given ∙ Single.comp₂_unitR _) (Single.comp₂_unitL _)
+end LeftAdjointSection
+
+namespace RightAdjointSection
+variable (given : RightAdjointSection f)
+local notation "s" => given.sectionFunctor
+local notation "epsilon" => counitIdentification rezk given
+
+def unitBaseFrame : (f ◦ (s ◦ f)) =₁ f := leftCounit epsilon
+
+def normalizedUnit : leftFirst f s given.adjunction.unit ≅ₘ
+    identification_family ((leftCounit epsilon) ⁻¹) :=
+  TrianglePresentation.cancelSecondIdentification segal arrowSegal squares (leftCounit epsilon)
+    (((withIdentifiedCounit rezk given).leftTriangle).changeEdges
+      (Calculation.refl _) (IdentificationData.leftCounitImage epsilon) (Calculation.refl _))
+
+def unitOverBase : FamilySquare (Postcomposition.map f given.adjunction.unit)
+    (identity_family f) (comp_unitR f) (unitBaseFrame rezk given) :=
+  (FamilySquare.compose (IdentificationConversion.sourceIdentitySquare ((leftCounit epsilon) ⁻¹))
+    (FamilySquare.ofComparison (normalizedUnit rezk segal arrowSegal squares given))).adjust
+      (Single.comp₂_unitL _) (inverse_inverse _ ∙ Single.comp₂_unitR _)
+end RightAdjointSection
+
+end SCT.Adjunction

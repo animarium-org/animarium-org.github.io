@@ -1,0 +1,115 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.Embeddings.Embeddings
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Inverses
+
+/-! # Embeddings lift identifications
+
+For an embedding `f`, every identification `f a = f b` is the image of an
+identification `a = b`. Conversely, if the matching of the self-pullback of `f`
+lifts, then `f` is an embedding.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Embedding
+open SCT SCT.Operations SCT.Cone SCT.Pullback SCT.Pullback.Squares
+open SCT.Cone.Identifications SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Whiskering
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D T : CAT Γ} {f : MAP C D} {a b : MAP T C}
+
+/-- An identification `a = b` whose image under `f` is the given one. -/
+structure IdentificationLift (f : MAP C D) {a b : MAP T C} (image : (f ◦ a) =₁ (f ◦ b)) where
+  identification : a =₁ b
+  image_law : (f ◁ identification) =₂ image
+
+namespace DiagonalLifting
+variable (f : MAP C D)
+
+/-- The diagonal cone, restricted, still has reflexive matching. -/
+def matching (h : MAP T C) : (cone_restrict h (diagonalCone f)).match =₂
+    id₂ (f ◦ (id₁ C ◦ h)) := by
+  let assoc := comp_assoc h (id₁ C) f
+  calc
+    _ =₂ assoc ∙ (id₂ ((f ◦ id₁ C) ◦ h) ∙ assoc ⁻¹) := by
+      exact comp₂_cong (id₂ assoc) (comp₂_cong (preWhisker_id₂ _ _) (id₂ _))
+    _ =₂ assoc ∙ assoc ⁻¹ := by exact comp₂_cong (id₂ _) (Single.comp₂_unitL _)
+    _ =₂ _ := by exact Single.comp₂_inverseR _
+
+end DiagonalLifting
+
+namespace Lift
+variable (embedding : IsEmbedding f) (given : (f ◦ a) =₁ (f ◦ b))
+
+/-- The cone over `(f, f)` with legs `a`, `b` and the given matching. -/
+def cone : Cone f f T := ⟨a, b, given⟩
+/-- Its factorization through the diagonal. -/
+def center : MAP T C := UniversalCone.factor (s := diagonalCone f) (e := embedding) (cone given)
+def comparison : ConeIdentification₁ (cone_restrict (center embedding given) (diagonalCone f)) (cone given) :=
+  UniversalCone.β (s := diagonalCone f) (e := embedding) (cone given)
+
+def diagonalMatching : (cone_restrict (center embedding given) (diagonalCone f)).match =₂
+    id₂ (f ◦ (id₁ C ◦ center embedding given)) :=
+  DiagonalLifting.matching f (center embedding given)
+
+/-- The lifted identification `a = b`. -/
+def identification : a =₁ b := (comparison embedding given).right ∙ (comparison embedding given).left ⁻¹
+
+/-- Its image under `f` is the given identification. -/
+def image : (f ◁ identification embedding given) =₂ given := by
+  let left := (comparison embedding given).left
+  let right := (comparison embedding given).right
+  have square : (given ∙ (f ◁ left)) =₂ (f ◁ right) := by
+    calc
+      _ =₂ (f ◁ right) ∙ (cone_restrict (center embedding given) (diagonalCone f)).match := by
+        exact (comparison embedding given).compatible
+      _ =₂ (f ◁ right) ∙ id₂ _ := by exact comp₂_cong (id₂ _) (diagonalMatching embedding given)
+      _ =₂ _ := by exact Single.comp₂_unitR _
+  calc
+    _ =₂ (f ◁ right) ∙ (f ◁ left ⁻¹) := by exact postWhisker_comp₂ _ _ _
+    _ =₂ (given ∙ (f ◁ left)) ∙ (f ◁ left) ⁻¹ := by
+      exact comp₂_cong (square ⁻¹) (postWhisker_inverse f left)
+    _ =₂ given ∙ ((f ◁ left) ∙ (f ◁ left) ⁻¹) := by exact comp₂_assoc _ _ _
+    _ =₂ given ∙ id₂ _ := by exact comp₂_cong (id₂ _) (Single.comp₂_inverseR _)
+    _ =₂ given := by exact Single.comp₂_unitR _
+end Lift
+
+/-- An embedding lifts identifications between image maps. -/
+def liftIdentification (embedding : IsEmbedding f) (given : (f ◦ a) =₁ (f ◦ b)) :
+    IdentificationLift f given := ⟨Lift.identification embedding given, Lift.image embedding given⟩
+
+namespace DiagonalLifting
+variable (f : MAP C D)
+
+/-- A cone over `(f, f)` whose matching lifts is the diagonal cone restricted. -/
+def comparison (s : Cone f f T) (lift : IdentificationLift f s.match) :
+    ConeIdentification₁ (cone_restrict s.left (diagonalCone f)) s where
+  left := comp_unitL s.left
+  right := lift.identification ∙ comp_unitL s.left
+  compatible := by
+    calc
+      _ =₂ (f ◁ lift.identification) ∙ (f ◁ comp_unitL s.left) := by
+        exact comp₂_cong (lift.image_law ⁻¹) (id₂ _)
+      _ =₂ f ◁ (lift.identification ∙ comp_unitL s.left) := by
+        exact (postWhisker_comp₂ _ _ _) ⁻¹
+      _ =₂ _ := by
+        exact comp₂_cong (id₂ _) ((matching f s.left) ⁻¹) ∙ (Single.comp₂_unitR _) ⁻¹
+end DiagonalLifting
+
+/-- If the matching of the self-pullback lifts, `f` is an embedding. -/
+def ofSelfPullbackLift (f : MAP C D)
+    (lift : IdentificationLift f (pullback_cone f f).match) : IsEmbedding f := by
+  let s := pullback_cone f f
+  have image : ConeIdentification₁ (cone_restrict (diagonal f ◦ pullback₁) s)
+      (cone_restrict (id₁ (Pullback f f)) s) := by
+    calc
+      _ ≅ᶜ cone_restrict pullback₁ (cone_restrict (diagonal f) s) := by
+        exact cone_inverse (cone_restrict_assoc _ _ _)
+      _ ≅ᶜ cone_restrict pullback₁ (diagonalCone f) := by
+        exact cone_identification_restrict_One _ (pullback_factor_β _)
+      _ ≅ᶜ s := by exact DiagonalLifting.comparison f s lift
+      _ ≅ᶜ _ := by exact cone_inverse (cone_restrict_id s)
+  exact SCT.Equivalence.section_retraction_isEquiv
+    ⟨pullback₁, (pullback_reflect _ _ image) ⁻¹⟩ ⟨pullback₁, (diagonalFirst f) ⁻¹⟩
+end SCT.Embedding

@@ -1,0 +1,491 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS06_FunctorCategories.FunctorExchangeEndpoints.FunctorExchangeEndpoints
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairedTriangles.PairedTriangles
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS03_FunctorsOfTwoVariables.FirstFactorSquares.FramedPairRestriction
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS03_InsertingPoints.InsertionImages.InsertionImages
+
+/-! Common coordinate frames for the chosen insertion and permutation laws.
+The frames expose the existing witnesses before comparing their restrictions.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FunctorExchangeCoordinates
+open SCT SCT.Operations SCT.Morphism SCT.Terminal.Constructions
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Product.Pairing SCT.Product.PairingRestriction SCT.Product.ProductPairing
+open SCT.Product.PairedTriangles SCT.Product.FirstFactorSubstitution
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.Ident.Square SCT.Over.Identifications.OverBase
+open SCT.PointEvaluation.Parameters SCT.FunctorCategory.ArgumentExchange
+open SCT.Fibration.FunctorExchangeEndpoints
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q I E : CAT Γ} (a : MAP One I)
+
+private def nestedPaired {X Y A B C : CAT Γ}
+    (x : MAP X A) (y : MAP X B) (z : MAP X C) (r : MAP Y X)
+    {x' : MAP Y A} {y' : MAP Y B} {z' : MAP Y C}
+    (u : (x ◦ r) =₁ x') (v : (y ◦ r) =₁ y') (w : (z ◦ r) =₁ z') :
+    (pair (pair x y) z ◦ r) =₁ pair (pair x' y') z' :=
+  paired (pair x y) z r (paired x y r u v) w
+
+private def nestedComposition {X Y Z A B C : CAT Γ}
+    (x : MAP X A) (y : MAP X B) (z : MAP X C) (r : MAP Y X) (s : MAP Z Y)
+    {x' : MAP Y A} {y' : MAP Y B} {z' : MAP Y C}
+    {x'' : MAP Z A} {y'' : MAP Z B} {z'' : MAP Z C}
+    (u : (x ◦ r) =₁ x') (v : (y ◦ r) =₁ y') (w : (z ◦ r) =₁ z')
+    (p : (x' ◦ s) =₁ x'') (q : (y' ◦ s) =₁ y'') (t : (z' ◦ s) =₁ z'') :
+    compose_triangle (pair (pair x y) z) r (nestedPaired x y z r u v w) s
+      (nestedPaired x' y' z' s p q t) =₂
+    nestedPaired x y z (r ◦ s) (compose_triangle x r u s p)
+      (compose_triangle y r v s q) (compose_triangle z r w s t) :=
+  comp₂_cong (pair_eq_cong (SCT.Product.PairedTriangles.composition x y r s u v p q) (id₂ _)) (id₂ _) ∙
+    SCT.Product.PairedTriangles.composition (pair x y) z r s (paired x y r u v) w (paired x' y' s p q) t
+
+private def pairedFixed {X Y A B : CAT Γ} (x : MAP X A) (y : MAP X B)
+    {r s : MAP Y X} (delta : r =₁ s) {u : MAP Y A} {v : MAP Y B}
+    (a : (x ◦ r) =₁ u) (b : (x ◦ s) =₁ u) (c : (y ◦ r) =₁ v) (d : (y ◦ s) =₁ v)
+    (first : (b ∙ (x ◁ delta)) =₂ a) (second : (d ∙ (y ◁ delta)) =₂ c) :
+    (paired x y s b d ∙ (pair x y ◁ delta)) =₂ paired x y r a c :=
+  Single.comp₂_unitL _ ∙ comp₂_cong (pair_eq_id_One _ _) (id₂ _) ∙
+    pair_evaluation_natural_One x y delta a b c d (id₂ u) (id₂ v)
+      ((Single.comp₂_unitL _) ⁻¹ ∙ first) ((Single.comp₂_unitL _) ⁻¹ ∙ second)
+
+def insertFirst : ((pr₁ ◦ pr₁) ◦ insert (P := P ×ₛ E) a) =₁ (pr₁ : MAP (P ×ₛ E) P) :=
+  comp_unitR _ ∙ ((pr₁ ◁ pair_β₁ _ _) ∙ comp_assoc _ _ _)
+
+def insertLast : ((pr₂ ◦ pr₁) ◦ insert (P := P ×ₛ E) a) =₁ (pr₂ : MAP (P ×ₛ E) E) :=
+  comp_unitR _ ∙ ((pr₂ ◁ pair_β₁ _ _) ∙ comp_assoc _ _ _)
+
+def normal : MAP (P ×ₛ E) ((P ×ₛ I) ×ₛ E) := pair (pair pr₁ (const a)) pr₂
+
+def insertionFront : (permutation P E I ◦ insert a) =₁ normal a :=
+  pair_eq (pair_eq (insertFirst a) (pair_β₂ _ _) ∙ pair_pre _ _ _) (insertLast a) ∙
+    pair_pre _ _ _
+
+def insertionBack : productMap (insert (P := P) a) (id₁ E) =₁ normal a :=
+  pair_eq (ParameterInsertion.front (a := a) pr₁) (comp_unitL pr₂)
+
+def insertionFactorization :
+    (insertionBack (P := P) (E := E) a ∙ insertPermutation a) =₂ insertionFront a := by
+  let u := ParameterInsertion.front (a := a) (pr₁ : MAP (P ×ₛ E) P)
+  let v := comp_unitL (pr₂ : MAP (P ×ₛ E) E)
+  let front := insertionFront (P := P) (E := E) a
+  calc
+    _ =₂ pair_eq u v ∙ (pair_eq (u ⁻¹) (v ⁻¹) ∙ front) :=
+      comp₂_cong (id₂ _) (Single.comp₂_unitL _)
+    _ =₂ (pair_eq u v ∙ pair_eq (u ⁻¹) (v ⁻¹)) ∙ front := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ pair_eq (u ∙ u ⁻¹) (v ∙ v ⁻¹) ∙ front :=
+      comp₂_cong ((pair_eq_comp _ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ pair_eq (id₂ _) (id₂ _) ∙ front :=
+      comp₂_cong (pair_eq_cong (Single.comp₂_inverseR u) (Single.comp₂_inverseR v)) (id₂ _)
+    _ =₂ _ := Single.comp₂_unitL front ∙ comp₂_cong (pair_eq_id_One _ _) (id₂ _)
+
+variable (r : MAP Q P)
+local notation "R" => productMap r (id₁ E)
+
+def parameterNormal : MAP (Q ×ₛ E) ((P ×ₛ I) ×ₛ E) :=
+  pair (pair (r ◦ pr₁) (const a)) pr₂
+
+def normalRestriction : (normal (P := P) a ◦ R) =₁ parameterNormal a r :=
+  paired (pair pr₁ (const a)) pr₂ R
+    (paired pr₁ (const a) R (pair_β₁ _ _) (const_pre a R))
+    (comp_unitL _ ∙ pair_β₂ _ _)
+
+def targetFrame :
+    (productMap (insert (P := P) a) (id₁ E) ◦ R) =₁ parameterNormal a r :=
+  normalRestriction a r ∙ (insertionBack a ▷ R)
+
+local notation "L" => productMap R (id₁ I)
+local notation "K" => productMap (productMap r (id₁ I)) (id₁ E)
+
+def parameterFirst : ((pr₁ ◦ pr₁) ◦ L) =₁ (r ◦ (pr₁ ◦ pr₁)) :=
+  comp_assoc _ _ _ ∙ ((pair_β₁ _ _ ▷ pr₁) ∙
+    ((comp_assoc _ _ _) ⁻¹ ∙ ((pr₁ ◁ pair_β₁ _ _) ∙ comp_assoc _ _ _)))
+
+def parameterLast : ((pr₂ ◦ pr₁) ◦ L) =₁ (pr₂ ◦ pr₁) :=
+  (comp_unitL _ ▷ pr₁) ∙ ((pair_β₂ _ _ ▷ pr₁) ∙
+    ((comp_assoc _ _ _) ⁻¹ ∙ ((pr₂ ◁ pair_β₁ _ _) ∙ comp_assoc _ _ _)))
+
+def permutationNormal : MAP ((Q ×ₛ E) ×ₛ I) ((P ×ₛ I) ×ₛ E) :=
+  pair (pair (r ◦ (pr₁ ◦ pr₁)) pr₂) (pr₂ ◦ pr₁)
+
+def permutationFront : (K ◦ permutation Q E I) =₁ permutationNormal (I := I) r :=
+  pair_eq (pair_eq (id₂ _) (comp_unitL _) ∙ productMap_pair _ _ _ _) (comp_unitL _) ∙
+    productMap_pair _ _ _ _
+
+def permutationBack : (permutation P E I ◦ L) =₁ permutationNormal (I := I) r :=
+  pair_eq (pair_eq (parameterFirst (I := I) r) (comp_unitL _ ∙ pair_β₂ _ _))
+    (parameterLast (I := I) r) ∙
+      (pair_eq (pair_pre _ _ _) (id₂ _) ∙ pair_pre _ _ _)
+
+def permutationFactorization :
+    (permutationBack (I := I) (E := E) r ∙ permutationParameter r) =₂ permutationFront r := by
+  let p := pair_eq (pair_eq (parameterFirst (I := I) (E := E) r)
+    (comp_unitL (pr₂ : MAP ((Q ×ₛ E) ×ₛ I) I) ∙ pair_β₂ (R ◦ pr₁) (id₁ I ◦ pr₂)))
+    (parameterLast (I := I) (E := E) r)
+  let q := pair_eq (pair_pre (pr₁ ◦ pr₁) pr₂ L) (id₂ ((pr₂ ◦ pr₁) ◦ L)) ∙
+    pair_pre (pair (pr₁ ◦ pr₁) pr₂) (pr₂ ◦ pr₁) L
+  let front := permutationFront (I := I) (E := E) r
+  calc
+    _ =₂ p ∙ (q ∙ (q ⁻¹ ∙ (p ⁻¹ ∙ front))) := comp₂_assoc _ _ _
+    _ =₂ p ∙ (p ⁻¹ ∙ front) := comp₂_cong (id₂ _) (comp_inv_left _ _)
+    _ =₂ _ := comp_inv_left _ _
+
+def permutationRestriction :
+    (permutationNormal (I := I) r ◦ insert (P := Q ×ₛ E) a) =₁ parameterNormal a r :=
+  paired (pair (r ◦ (pr₁ ◦ pr₁)) pr₂) (pr₂ ◦ pr₁) (insert a)
+    (paired (r ◦ (pr₁ ◦ pr₁)) pr₂ (insert a)
+      ((r ◁ insertFirst a) ∙ comp_assoc _ _ _) (pair_β₂ _ _)) (insertLast a)
+
+def sourceFrame : ((K ◦ permutation Q E I) ◦ insert a) =₁ parameterNormal a r :=
+  permutationRestriction a r ∙ (permutationFront r ▷ insert a)
+
+def insertionRestrictedCoordinates :
+    (permutation P E I ◦ (insert (P := P ×ₛ E) a ◦ R)) =₁ parameterNormal a r :=
+  nestedPaired (pr₁ ◦ pr₁) pr₂ (pr₂ ◦ pr₁) (insert a ◦ R)
+    (compose_triangle (pr₁ ◦ pr₁) (insert a) (insertFirst a) R (pair_β₁ _ _))
+    (compose_triangle pr₂ (insert a) (pair_β₂ _ _) R (const_pre a R))
+    (compose_triangle (pr₂ ◦ pr₁) (insert a) (insertLast a) R (comp_unitL _ ∙ pair_β₂ _ _))
+
+def insertionRestriction :
+    (normalRestriction a r ∙ ((insertionFront a ▷ R) ∙
+      (comp_assoc R (insert a) (permutation P E I)) ⁻¹)) =₂ insertionRestrictedCoordinates a r :=
+  nestedComposition (pr₁ ◦ pr₁) pr₂ (pr₂ ◦ pr₁) (insert a) R
+    (insertFirst a) (pair_β₂ _ _) (insertLast a) (pair_β₁ _ _) (const_pre a R)
+    (comp_unitL _ ∙ pair_β₂ _ _)
+
+private def permutationBackPaired : permutationBack (I := I) (E := E) r =₂
+    nestedPaired (pr₁ ◦ pr₁) pr₂ (pr₂ ◦ pr₁) L (parameterFirst r)
+      (comp_unitL _ ∙ pair_β₂ _ _) (parameterLast r) := by
+  let p := pair_eq (parameterFirst (I := I) (E := E) r)
+    (comp_unitL (pr₂ : MAP ((Q ×ₛ E) ×ₛ I) I) ∙ pair_β₂ (R ◦ pr₁) (id₁ I ◦ pr₂))
+  let q := pair_pre (pr₁ ◦ pr₁) pr₂ L
+  let z := parameterLast (I := I) (E := E) r
+  calc
+    _ =₂ (pair_eq p z ∙ pair_eq q (id₂ _)) ∙ pair_pre _ _ _ := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ pair_eq (p ∙ q) (z ∙ id₂ _) ∙ pair_pre _ _ _ :=
+      comp₂_cong ((pair_eq_comp _ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := comp₂_cong (pair_eq_cong (id₂ _) (Single.comp₂_unitR z)) (id₂ _)
+
+def permutationRestrictedCoordinates :
+    (permutation P E I ◦ (L ◦ insert (P := Q ×ₛ E) a)) =₁ parameterNormal a r :=
+  nestedPaired (pr₁ ◦ pr₁) pr₂ (pr₂ ◦ pr₁) (L ◦ insert a)
+    (compose_triangle (pr₁ ◦ pr₁) L (parameterFirst r) (insert a)
+      ((r ◁ insertFirst a) ∙ comp_assoc _ _ _))
+    (compose_triangle pr₂ L (comp_unitL _ ∙ pair_β₂ _ _) (insert a) (pair_β₂ _ _))
+    (compose_triangle (pr₂ ◦ pr₁) L (parameterLast r) (insert a) (insertLast a))
+
+def permutationRestrictionImage :
+    (permutationRestriction a r ∙ ((permutationBack r ▷ insert a) ∙
+      (comp_assoc (insert a) L (permutation P E I)) ⁻¹)) =₂ permutationRestrictedCoordinates a r :=
+  nestedComposition (pr₁ ◦ pr₁) pr₂ (pr₂ ◦ pr₁) L (insert a)
+    (parameterFirst r) (comp_unitL _ ∙ pair_β₂ _ _) (parameterLast r)
+    ((r ◁ insertFirst a) ∙ comp_assoc _ _ _) (pair_β₂ _ _) (insertLast a) ∙
+      comp₂_cong (id₂ _) (comp₂_cong (preWhisker (insert a) ◁ permutationBackPaired r) (id₂ _))
+
+def insertionMiddleImage :
+    (compose_triangle pr₂ L (comp_unitL _ ∙ pair_β₂ _ _) (insert a) (pair_β₂ _ _) ∙
+      (pr₂ ◁ ParameterInsertion.value (a := a) R)) =₂
+    compose_triangle pr₂ (insert a) (pair_β₂ _ _) R (const_pre a R) :=
+  SCT.PointEvaluation.InsertionImages.second a R ∙
+    comp₂_cong ((SCT.PointEvaluation.InsertionImages.backSecondNormalized a R) ⁻¹) (id₂ _)
+
+private def parameterLastFrame :
+    ((comp_unitL _ ∙ pair_β₂ (r ◦ pr₁) (id₁ E ◦ pr₂)) ▷ pr₁) ∙
+      ((comp_assoc pr₁ R pr₂) ⁻¹ ∙ post_triangle pr₂ pr₁ L (pair_β₁ _ _)) =₂
+    parameterLast (I := I) r :=
+  comp₂_assoc _ _ _ ∙ comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _)
+
+def permutationLastImage :
+    compose_triangle (pr₂ ◦ pr₁) L (parameterLast r) (insert a) (insertLast a) =₂
+      (comp_unitL _ ∙ pair_β₂ (r ◦ pr₁) (id₁ E ◦ pr₂)) ∙
+        post_triangle pr₂ pr₁ (L ◦ insert a) (SCT.PointEvaluation.InsertionImages.backFirst a R) :=
+  SCT.PointEvaluation.InsertionImages.backFirstOutput a R pr₂ (comp_unitL _ ∙ pair_β₂ _ _) ∙
+    comp₂_cong (id₂ _) (comp₂_cong (preWhisker (insert a) ◁ (parameterLastFrame (I := I) r) ⁻¹) (id₂ _))
+
+def insertionLastImage :
+    compose_triangle (pr₂ ◦ pr₁) (insert a) (insertLast a) R (comp_unitL _ ∙ pair_β₂ _ _) =₂
+      (comp_unitL _ ∙ pair_β₂ (r ◦ pr₁) (id₁ E ◦ pr₂)) ∙
+        post_triangle pr₂ pr₁ (insert a ◦ R) (SCT.PointEvaluation.InsertionImages.frontFirst a R) :=
+  comp₂_cong (id₂ _) ((SCT.PointEvaluation.InsertionImages.frontFirstPostcompose a R pr₂) ⁻¹)
+
+def insertionLastCompatibility :
+    (compose_triangle (pr₂ ◦ pr₁) L (parameterLast r) (insert a) (insertLast a) ∙
+      ((pr₂ ◦ pr₁) ◁ ParameterInsertion.value (a := a) R)) =₂
+    compose_triangle (pr₂ ◦ pr₁) (insert a) (insertLast a) R (comp_unitL _ ∙ pair_β₂ _ _) := by
+  let γ := comp_unitL (pr₂ : MAP (Q ×ₛ E) E) ∙ pair_β₂ (r ◦ pr₁) (id₁ E ◦ pr₂)
+  calc
+    _ =₂ (γ ∙ post_triangle pr₂ pr₁ (L ◦ insert a)
+        (SCT.PointEvaluation.InsertionImages.backFirst a R)) ∙
+          ((pr₂ ◦ pr₁) ◁ ParameterInsertion.value (a := a) R) :=
+      comp₂_cong (permutationLastImage a r) (id₂ _)
+    _ =₂ γ ∙ (post_triangle pr₂ pr₁ (L ◦ insert a)
+        (SCT.PointEvaluation.InsertionImages.backFirst a R) ∙
+          ((pr₂ ◦ pr₁) ◁ ParameterInsertion.value (a := a) R)) := comp₂_assoc _ _ _
+    _ =₂ γ ∙ post_triangle pr₂ pr₁ (insert a ◦ R)
+        (SCT.PointEvaluation.InsertionImages.frontFirst a R) :=
+      comp₂_cong (id₂ _) (compatible_postcompose pr₂ pr₁
+        (SCT.PointEvaluation.InsertionImages.frontFirst a R)
+        (SCT.PointEvaluation.InsertionImages.backFirst a R)
+        (ParameterInsertion.value R) (SCT.PointEvaluation.InsertionImages.first a R))
+    _ =₂ _ := (insertionLastImage a r) ⁻¹
+
+def permutationFirstImage :
+    compose_triangle (pr₁ ◦ pr₁) L (parameterFirst r) (insert a)
+      ((r ◁ insertFirst a) ∙ comp_assoc _ _ _) =₂
+    pair_β₁ (r ◦ pr₁) (id₁ E ◦ pr₂) ∙
+      post_triangle pr₁ pr₁ (L ◦ insert a) (SCT.PointEvaluation.InsertionImages.backFirst a R) := by
+  let c := comp_assoc (pr₁ : MAP ((Q ×ₛ E) ×ₛ I) (Q ×ₛ E)) pr₁ r
+  let θ := (pair_β₁ (r ◦ pr₁) (id₁ E ◦ pr₂) ▷ pr₁) ∙
+    ((comp_assoc pr₁ R pr₁) ⁻¹ ∙ post_triangle pr₁ pr₁ L (pair_β₁ _ _))
+  let u := (r ◁ insertFirst (P := Q) (E := E) a) ∙ comp_assoc (insert a) (pr₁ ◦ pr₁) r
+  let s := comp_unitR (r ◦ (pr₁ : MAP (Q ×ₛ E) Q)) ∙
+    post_triangle (r ◦ pr₁) pr₁ (insert a) (pair_β₁ _ _)
+  let t := (comp_assoc (insert a) L (pr₁ ◦ pr₁)) ⁻¹
+  let image : s =₂ (u ∙ (c ▷ insert a)) :=
+    SCT.Ident.SectionEvaluation.SectionEvaluation.postcompose
+      (pi := pr₁) (i := insert a) (b := pair_β₁ _ _) pr₁ r
+  calc
+    _ =₂ u ∙ (((c ▷ insert a) ∙ (θ ▷ insert a)) ∙ t) :=
+      comp₂_cong (id₂ _) (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _))
+    _ =₂ (u ∙ (c ▷ insert a)) ∙ ((θ ▷ insert a) ∙ t) :=
+      (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ s ∙ ((θ ▷ insert a) ∙ t) := comp₂_cong (image ⁻¹) (id₂ _)
+    _ =₂ _ := SCT.PointEvaluation.InsertionImages.backFirstOutput a R pr₁ (pair_β₁ _ _)
+
+def insertionFirstImage :
+    compose_triangle (pr₁ ◦ pr₁) (insert a) (insertFirst a) R (pair_β₁ _ _) =₂
+      pair_β₁ (r ◦ pr₁) (id₁ E ◦ pr₂) ∙
+        post_triangle pr₁ pr₁ (insert a ◦ R) (SCT.PointEvaluation.InsertionImages.frontFirst a R) :=
+  comp₂_cong (id₂ _) ((SCT.PointEvaluation.InsertionImages.frontFirstPostcompose a R pr₁) ⁻¹)
+
+def insertionFirstCompatibility :
+    (compose_triangle (pr₁ ◦ pr₁) L (parameterFirst r) (insert a)
+        ((r ◁ insertFirst a) ∙ comp_assoc _ _ _) ∙
+      ((pr₁ ◦ pr₁) ◁ ParameterInsertion.value (a := a) R)) =₂
+    compose_triangle (pr₁ ◦ pr₁) (insert a) (insertFirst a) R (pair_β₁ _ _) := by
+  calc
+    _ =₂ (pair_β₁ (r ◦ pr₁) (id₁ E ◦ pr₂) ∙ post_triangle pr₁ pr₁ (L ◦ insert a)
+        (SCT.PointEvaluation.InsertionImages.backFirst a R)) ∙
+          ((pr₁ ◦ pr₁) ◁ ParameterInsertion.value (a := a) R) :=
+      comp₂_cong (permutationFirstImage a r) (id₂ _)
+    _ =₂ pair_β₁ (r ◦ pr₁) (id₁ E ◦ pr₂) ∙ (post_triangle pr₁ pr₁ (L ◦ insert a)
+        (SCT.PointEvaluation.InsertionImages.backFirst a R) ∙
+          ((pr₁ ◦ pr₁) ◁ ParameterInsertion.value (a := a) R)) := comp₂_assoc _ _ _
+    _ =₂ pair_β₁ (r ◦ pr₁) (id₁ E ◦ pr₂) ∙ post_triangle pr₁ pr₁ (insert a ◦ R)
+        (SCT.PointEvaluation.InsertionImages.frontFirst a R) :=
+      comp₂_cong (id₂ _) (compatible_postcompose pr₁ pr₁
+        (SCT.PointEvaluation.InsertionImages.frontFirst a R)
+        (SCT.PointEvaluation.InsertionImages.backFirst a R)
+        (ParameterInsertion.value R) (SCT.PointEvaluation.InsertionImages.first a R))
+    _ =₂ _ := (insertionFirstImage a r) ⁻¹
+
+/-- The three coordinates agree for the specified insertion naturality witness. -/
+def insertionCompatibility :
+    (permutationRestrictedCoordinates a r ∙
+      (permutation P E I ◁ ParameterInsertion.value (a := a) R)) =₂
+    insertionRestrictedCoordinates a r :=
+  pairedFixed (pair (pr₁ ◦ pr₁) pr₂) (pr₂ ◦ pr₁) (ParameterInsertion.value R) _ _ _ _
+    (pairedFixed (pr₁ ◦ pr₁) pr₂ (ParameterInsertion.value R) _ _ _ _
+      (insertionFirstCompatibility a r) (insertionMiddleImage a r))
+    (insertionLastCompatibility a r)
+
+private def insertionFrameImage :
+    (targetFrame a r ∙ ((insertPermutation (P := P) (E := E) a ▷ R) ∙
+      (comp_assoc R (insert a) (permutation P E I)) ⁻¹)) =₂
+    insertionRestrictedCoordinates a r := by
+  calc
+    _ =₂ normalRestriction a r ∙ ((insertionBack a ▷ R) ∙
+        ((insertPermutation a ▷ R) ∙ (comp_assoc R (insert a) (permutation P E I)) ⁻¹)) :=
+      comp₂_assoc _ _ _
+    _ =₂ normalRestriction a r ∙ (((insertionBack a ▷ R) ∙ (insertPermutation a ▷ R)) ∙
+        (comp_assoc R (insert a) (permutation P E I)) ⁻¹) :=
+      comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ normalRestriction a r ∙ (((insertionBack a ∙ insertPermutation a) ▷ R) ∙
+        (comp_assoc R (insert a) (permutation P E I)) ⁻¹) :=
+      comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+    _ =₂ normalRestriction a r ∙ ((insertionFront a ▷ R) ∙
+        (comp_assoc R (insert a) (permutation P E I)) ⁻¹) :=
+      comp₂_cong (id₂ _) (comp₂_cong (preWhisker R ◁ insertionFactorization a) (id₂ _))
+    _ =₂ _ := insertionRestriction a r
+
+private def permutationFrameImage :
+    (permutationRestrictedCoordinates a r ∙
+      (comp_assoc (insert a) L (permutation P E I) ∙ (permutationParameter r ▷ insert a))) =₂
+    sourceFrame a r := by
+  let c := comp_assoc (insert (P := Q ×ₛ E) a) L (permutation P E I)
+  let b := permutationBack (I := I) (E := E) r ▷ insert a
+  let p : ((K ◦ permutation Q E I) ◦ insert a) =₁ ((permutation P E I ◦ L) ◦ insert a) :=
+    permutationParameter r ▷ insert a
+  calc
+    _ =₂ (permutationRestriction a r ∙ (b ∙ c ⁻¹)) ∙ (c ∙ p) :=
+      comp₂_cong ((permutationRestrictionImage a r) ⁻¹) (id₂ _)
+    _ =₂ permutationRestriction a r ∙ ((b ∙ c ⁻¹) ∙ (c ∙ p)) := comp₂_assoc _ _ _
+    _ =₂ permutationRestriction a r ∙ (b ∙ (c ⁻¹ ∙ (c ∙ p))) :=
+      comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ permutationRestriction a r ∙ (b ∙ p) :=
+      comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (inv_comp_left _ _))
+    _ =₂ permutationRestriction a r ∙ ((permutationBack r ∙ permutationParameter r) ▷ insert a) :=
+      comp₂_cong (id₂ _) ((preWhisker_comp₂ _ _ _) ⁻¹)
+    _ =₂ _ := comp₂_cong (id₂ _) (preWhisker (insert a) ◁ permutationFactorization r)
+
+def throughOuterInsertion :
+    ((K ◦ permutation Q E I) ◦ insert a) =₁ (productMap (insert (P := P) a) (id₁ E) ◦ R) :=
+  (insertPermutation a ▷ R) ∙
+    ((comp_assoc R (insert a) (permutation P E I)) ⁻¹ ∙
+      ((permutation P E I ◁ (ParameterInsertion.value (a := a) R) ⁻¹) ∙
+        (comp_assoc (insert a) L (permutation P E I) ∙ (permutationParameter r ▷ insert a))))
+
+/-- The outer insertion route has the common coordinate frame, with all faces retained. -/
+def outerInsertionImage : (targetFrame (E := E) a r ∙ throughOuterInsertion a r) =₂ sourceFrame a r := by
+  let n := insertPermutation (P := P) (E := E) a ▷ R
+  let b := (comp_assoc R (insert a) (permutation P E I)) ⁻¹
+  let d := permutation P E I ◁ (ParameterInsertion.value (a := a) R) ⁻¹
+  let tail := comp_assoc (insert a) L (permutation P E I) ∙ (permutationParameter r ▷ insert a)
+  have inverseImage : (insertionRestrictedCoordinates a r ∙ d) =₂ permutationRestrictedCoordinates a r :=
+    compatible_inverse (permutation P E I) (insertionRestrictedCoordinates a r)
+      (permutationRestrictedCoordinates a r) (ParameterInsertion.value R) (insertionCompatibility a r)
+  calc
+    _ =₂ targetFrame a r ∙ ((n ∙ b) ∙ (d ∙ tail)) :=
+      comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (targetFrame a r ∙ (n ∙ b)) ∙ (d ∙ tail) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ insertionRestrictedCoordinates a r ∙ (d ∙ tail) :=
+      comp₂_cong (insertionFrameImage a r) (id₂ _)
+    _ =₂ (insertionRestrictedCoordinates a r ∙ d) ∙ tail := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ permutationRestrictedCoordinates a r ∙ tail := comp₂_cong inverseImage (id₂ _)
+    _ =₂ _ := permutationFrameImage a r
+
+def innerFinish : (K ◦ normal (P := Q) a) =₁ parameterNormal a r :=
+  framed_at_pair (productMap r (id₁ I)) (pair pr₁ (const a)) pr₂
+    (PairInput.at_pair (f := r) (p := pr₁) (x := const a))
+
+/-- Restriction of the inner product evaluation, including its computed coordinates. -/
+def innerRestrictionImage :
+    (innerFinish a r ∙ ((K ◁ insertionFront (P := Q) a) ∙
+      comp_assoc (insert a) (permutation Q E I) K)) =₂ sourceFrame a r :=
+  framed_at_pair_restrict (productMap r (id₁ I)) (pair (pr₁ ◦ pr₁) pr₂) (pr₂ ◦ pr₁)
+    (insert a)
+    (paired (pr₁ ◦ pr₁) pr₂ (insert a) (insertFirst a) (pair_β₂ _ _)) (insertLast a)
+    (PairInput.at_pair (f := r) (p := pr₁ ◦ pr₁) (x := pr₂))
+    (PairInput.at_pair (f := r) (p := pr₁) (x := const a))
+    (paired (r ◦ (pr₁ ◦ pr₁)) pr₂ (insert a)
+      ((r ◁ insertFirst a) ∙ comp_assoc _ _ _) (pair_β₂ _ _))
+    ((comp₂_assoc _ _ _) ⁻¹ ∙
+      at_pair_framed_restrict r (pr₁ ◦ pr₁) pr₂ (insert a) (insertFirst a) (pair_β₂ _ _))
+
+def parameterOutput {h : MAP Q (P ×ₛ I)} (b : h =₁ pair r (const a)) :
+    productMap h (id₁ E) =₁ parameterNormal a r :=
+  pair_eq ((paired r (const a) pr₁ (id₂ _) (const_pre a pr₁)) ∙ (b ▷ pr₁)) (comp_unitL pr₂)
+
+private def frontProductCoordinate :
+    (((paired r (const a) pr₁ (id₂ _) (const_pre a pr₁)) ∙ (ParameterInsertion.front (a := a) r ▷ pr₁)) ∙
+      Coordinates.first (C := E) (f := insert a) (σ := r)) =₂
+    (paired pr₁ (const a) R (pair_β₁ _ _) (const_pre a R) ∙
+      (ParameterInsertion.front (a := a) pr₁ ▷ R)) := by
+  let c := comp_assoc (pr₁ : MAP (Q ×ₛ E) Q) r (insert (P := P) a)
+  let f := ParameterInsertion.front (a := a) (r ◦ (pr₁ : MAP (Q ×ₛ E) Q))
+  let p := post_triangle (insert (P := P) a) pr₁ R (pair_β₁ _ _)
+  have composition : (f ∙ c) =₂
+      (paired r (const a) pr₁ (id₂ _) (const_pre a pr₁) ∙ (ParameterInsertion.front (a := a) r ▷ pr₁)) :=
+    (comp₂_assoc _ _ _) ⁻¹ ∙ ParameterInsertion.front_composition (a := a) (h := r) (k := pr₁)
+  calc
+    _ =₂ (f ∙ c) ∙ (c ⁻¹ ∙ p) := comp₂_cong (composition ⁻¹) (id₂ _)
+    _ =₂ f ∙ (c ∙ (c ⁻¹ ∙ p)) := comp₂_assoc _ _ _
+    _ =₂ f ∙ p := comp₂_cong (id₂ _) (comp_inv_left _ _)
+    _ =₂ _ := SCT.PointEvaluation.InsertionImages.frontChanged a pr₁ R (r ◦ pr₁) (pair_β₁ _ _)
+
+/-- The target frame computes the specified product compositor through insertion's front face. -/
+def frontProductImage :
+    targetFrame (E := E) a r =₂
+      (parameterOutput a r (ParameterInsertion.front r) ∙
+        SCT.Product.ProductFunctorCoherence.productMap_first_comp (insert a) r) :=
+  framed_product_composition (insert a) r (ParameterInsertion.front pr₁)
+    (paired pr₁ (const a) R (pair_β₁ _ _) (const_pre a R))
+    (paired r (const a) pr₁ (id₂ _) (const_pre a pr₁) ∙ (ParameterInsertion.front r ▷ pr₁))
+    (frontProductCoordinate a r)
+
+/-- The computed inner input has the product compositor's back frame. -/
+def backProductImage :
+    (innerFinish (E := E) a r ∙ (K ◁ insertionBack (P := Q) a)) =₂
+    (parameterOutput a r (ParameterInsertion.back r) ∙
+      SCT.Product.ProductFunctorCoherence.productMap_first_comp (productMap r (id₁ I)) (insert a)) := by
+  apply framed_product_input (productMap r (id₁ I)) (insert a)
+    (ParameterInsertion.front pr₁) (PairInput.at_pair (f := r) (p := pr₁) (x := const a))
+    (paired r (const a) pr₁ (id₂ _) (const_pre a pr₁) ∙ (ParameterInsertion.back r ▷ pr₁))
+  let c := comp_assoc (pr₁ : MAP (Q ×ₛ E) Q) (insert (P := Q) a) (productMap r (id₁ I))
+  let g := PairInput.at_pair (f := r) (p := (pr₁ : MAP (Q ×ₛ E) Q)) (x := const a)
+  let p := productMap r (id₁ I) ◁ ParameterInsertion.front (a := a) (pr₁ : MAP (Q ×ₛ E) Q)
+  calc
+    _ =₂ (g ∙ (p ∙ c)) ∙ c ⁻¹ :=
+      comp₂_cong ((SCT.PointEvaluation.InsertionImages.backRestricted a r pr₁) ⁻¹) (id₂ _)
+    _ =₂ ((g ∙ p) ∙ c) ∙ c ⁻¹ :=
+      comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := comp_inv_right _ _
+
+private def parameterOutputNatural {h k : MAP Q (P ×ₛ I)}
+    (b : h =₁ pair r (const a)) (c : k =₁ pair r (const a)) (δ : k =₁ h)
+    (compatible : (b ∙ δ) =₂ c) :
+    (parameterOutput (E := E) a r b ∙ SCT.Product.ProductFunctor.productMap_cong δ (id₂ (id₁ E))) =₂
+    parameterOutput a r c := by
+  let out := paired r (const a) (pr₁ : MAP (Q ×ₛ E) Q) (id₂ _) (const_pre a pr₁)
+  have first : ((out ∙ (b ▷ pr₁)) ∙ (δ ▷ pr₁)) =₂ (out ∙ (c ▷ pr₁)) :=
+    comp₂_cong (id₂ _) (preWhisker pr₁ ◁ compatible) ∙
+      comp₂_cong (id₂ _) ((preWhisker_comp₂ _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+  have second : (comp_unitL (pr₂ : MAP (Q ×ₛ E) E) ∙ (id₂ (id₁ E) ▷ pr₂)) =₂ comp_unitL pr₂ :=
+    Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (preWhisker_id₂ _ _)
+  exact pair_eq_cong first second ∙ (pair_eq_comp _ _ _ _) ⁻¹
+
+def insertionProduct :
+    (K ◦ productMap (insert (P := Q) a) (id₁ E)) =₁
+      (productMap (insert (P := P) a) (id₁ E) ◦ R) :=
+  (SCT.Product.ProductFunctorCoherence.productMap_first_comp (insert a) r) ⁻¹ ∙
+    (SCT.Product.ProductFunctor.productMap_cong ((ParameterInsertion.value (a := a) r) ⁻¹) (id₂ (id₁ E)) ∙
+      SCT.Product.ProductFunctorCoherence.productMap_first_comp (productMap r (id₁ I)) (insert a))
+
+def insertionProductImage :
+    (targetFrame (E := E) a r ∙ insertionProduct a r) =₂
+      (innerFinish a r ∙ (K ◁ insertionBack (P := Q) a)) := by
+  let u := SCT.Product.ProductFunctorCoherence.productMap_first_comp (C := E) (insert (P := P) a) r
+  let v := SCT.Product.ProductFunctorCoherence.productMap_first_comp (C := E) (productMap r (id₁ I)) (insert a)
+  let d := SCT.Product.ProductFunctor.productMap_cong ((ParameterInsertion.value (a := a) r) ⁻¹) (id₂ (id₁ E))
+  let front := ParameterInsertion.front (a := a) r
+  let back := ParameterInsertion.back (a := a) r
+  have inverseImage : (front ∙ (ParameterInsertion.value (a := a) r) ⁻¹) =₂ back :=
+    comp_inv_right back (ParameterInsertion.value r) ∙
+      comp₂_cong ((comp_inv_left back front) ⁻¹) (id₂ _)
+  calc
+    _ =₂ (parameterOutput a r front ∙ u) ∙ (u ⁻¹ ∙ (d ∙ v)) :=
+      comp₂_cong (frontProductImage a r) (id₂ _)
+    _ =₂ parameterOutput a r front ∙ (u ∙ (u ⁻¹ ∙ (d ∙ v))) := comp₂_assoc _ _ _
+    _ =₂ parameterOutput a r front ∙ (d ∙ v) := comp₂_cong (id₂ _) (comp_inv_left _ _)
+    _ =₂ (parameterOutput a r front ∙ d) ∙ v := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ parameterOutput a r back ∙ v :=
+      comp₂_cong (parameterOutputNatural a r front back ((ParameterInsertion.value r) ⁻¹) inverseImage) (id₂ _)
+    _ =₂ _ := (backProductImage a r) ⁻¹
+
+def throughInnerInsertion :
+    ((K ◦ permutation Q E I) ◦ insert a) =₁ (productMap (insert (P := P) a) (id₁ E) ◦ R) :=
+  insertionProduct a r ∙ ((K ◁ insertPermutation a) ∙ comp_assoc (insert a) (permutation Q E I) K)
+
+def innerInsertionImage :
+    (targetFrame (E := E) a r ∙ throughInnerInsertion a r) =₂ sourceFrame a r := by
+  let n := insertPermutation (P := Q) (E := E) a
+  let b := insertionBack (P := Q) (E := E) a
+  let c := comp_assoc (insert (P := Q ×ₛ E) a) (permutation Q E I) K
+  calc
+    _ =₂ (targetFrame a r ∙ insertionProduct a r) ∙ ((K ◁ n) ∙ c) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (innerFinish a r ∙ (K ◁ b)) ∙ ((K ◁ n) ∙ c) :=
+      comp₂_cong (insertionProductImage a r) (id₂ _)
+    _ =₂ innerFinish a r ∙ ((K ◁ b) ∙ ((K ◁ n) ∙ c)) := comp₂_assoc _ _ _
+    _ =₂ innerFinish a r ∙ (((K ◁ b) ∙ (K ◁ n)) ∙ c) :=
+      comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ innerFinish a r ∙ ((K ◁ (b ∙ n)) ∙ c) :=
+      comp₂_cong (id₂ _) (comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+    _ =₂ innerFinish a r ∙ ((K ◁ insertionFront a) ∙ c) :=
+      comp₂_cong (id₂ _) (comp₂_cong (postWhisker K ◁ insertionFactorization a) (id₂ _))
+    _ =₂ _ := innerRestrictionImage a r
+
+/-- Insertion and permutation commute for the specified parameter and product witnesses. -/
+def compatibility : throughInnerInsertion (E := E) a r =₂ throughOuterInsertion a r :=
+  cancel_left (targetFrame a r) ((outerInsertionImage a r) ⁻¹ ∙ innerInsertionImage a r)
+end SCT.Fibration.FunctorExchangeCoordinates

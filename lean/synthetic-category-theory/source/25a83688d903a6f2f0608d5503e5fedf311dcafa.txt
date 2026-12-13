@@ -1,0 +1,77 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS03_PullbacksOverBase.RelativePullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+
+/-! # Transporting cones over a base along maps of cospans
+
+A map of cospans over `S` consists of functors `p`, `q`, `base` over `S` and
+identifications over `S` making both squares commute. It sends cones over the first
+cospan to cones over the second. If `p`, `q` and `base` are equivalences, a pullback
+cone goes to a pullback cone, and the induced comparison of pullbacks is an
+equivalence.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeCospans
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Ident.Coherence SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback.Squares SCT.Cone
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ}
+  {A B Z A' B' Z' V W : CategoryOverBase S}
+  (F : FunctorOverBase A Z) (G : FunctorOverBase B Z)
+  (f : FunctorOverBase A' Z') (g : FunctorOverBase B' Z')
+  (p : FunctorOverBase A A') (q : FunctorOverBase B B') (base : FunctorOverBase Z Z')
+  (left : IdentificationOver (A := One) (comp_over base F) (comp_over f p))
+  (right : IdentificationOver (A := One) (comp_over base G) (comp_over g q))
+
+private def normalizeLeft (u : FunctorOverBase V A) : IdentificationOver (A := One)
+    (comp_over base (comp_over F u)) (comp_over f (comp_over p u)) :=
+  comp_identification_over (IdentificationOver.associator f p u)
+    (comp_identification_over (left.precompose u) (IdentificationOver.associator base F u).symm)
+
+private def normalizeRight (v : FunctorOverBase V B) : IdentificationOver (A := One)
+    (comp_over base (comp_over G v)) (comp_over g (comp_over q v)) :=
+  comp_identification_over (IdentificationOver.associator g q v)
+    (comp_identification_over (right.precompose v) (IdentificationOver.associator base G v).symm)
+
+/-- A map of cospans over `S` sends cones over `S` to cones over `S`. -/
+def read (cone : RelativePullback.Cone F G V) : RelativePullback.Cone f g V where
+  left := comp_over p cone.left
+  right := comp_over q cone.right
+  matching := comp_identification_over (normalizeRight G g q base right cone.right)
+    (comp_identification_over (cone.matching.postcompose base)
+      (normalizeLeft F f p base left cone.left).symm)
+
+/-- If `p`, `q` and `base` are equivalences, pullback cones go to pullback cones. -/
+def preserves (cone : RelativePullback.Cone F G V) (universal : IsPullback cone.underlying)
+    (ep : IsEquiv p.functor) (eq : IsEquiv q.functor) (ebase : IsEquiv base.functor) :
+    IsPullback (read F G f g p q base left right cone).underlying :=
+  SCT.Cone.EquivalentCospans.preserves F.functor G.functor f.functor g.functor
+    p.functor q.functor base.functor left.identification right.identification
+    ep eq ebase cone.underlying universal
+
+variable (cone : RelativePullback.Cone F G V)
+  (target : RelativePullback.Cone f g W) (targetUniversal : IsPullback target.underlying)
+
+/-- The induced functor over `S` between the vertices of two pullbacks. -/
+def comparison : FunctorOverBase V W :=
+  RelativePullback.lift target targetUniversal (read F G f g p q base left right cone)
+
+/-- The comparison restricts the target pullback cone to the mapped cone. -/
+def image : ConeIdentification₁
+    (SCT.Cone.cone_restrict (comparison F G f g p q base left right cone target targetUniversal).functor target.underlying)
+    (read F G f g p q base left right cone).underlying :=
+  RelativePullback.liftImage target targetUniversal _
+
+/-- If `p`, `q` and `base` are equivalences, the comparison is an equivalence. -/
+def comparisonIsEquiv (universal : IsPullback cone.underlying)
+    (ep : IsEquiv p.functor) (eq : IsEquiv q.functor) (ebase : IsEquiv base.functor) :
+    IsEquiv (comparison F G f g p q base left right cone target targetUniversal).functor :=
+  SCT.Cone.restrictionIsEquiv target.underlying _ targetUniversal
+    (isPullback_cone_identification
+      (cone_inverse (image F G f g p q base left right cone target targetUniversal))
+      (preserves F G f g p q base left right cone universal ep eq ebase))
+
+end SCT.Over.RelativeCospans

@@ -1,0 +1,92 @@
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.ArrowFactorizations.ArrowFactorizations
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.EndomorphismStability.EndomorphismStability
+
+/-! A subcategory presents its own arrows. The factorization property compares
+this presentation with any other presentation of the same collection.
+
+Manuscript: Section 3.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Subcategory
+open SCT SCT.Operations SCT.Terminal SCT.Over SCT.Over.Factorization
+open SCT.Over.Identifications.OverBase SCT.MappingAnima SCT.MappingAnima.Functoriality
+open SCT.Ident.Coherence SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I A C : CAT Γ}
+
+/-- An embedding on `I`-arrows identifies the arrows of `A` as a collection in `C`. -/
+def ArrowCollection.ofEmbeddedArrows (i : MAP A C)
+    (arrows : Embedding.IsEmbedding (mapPost (C := I) i)) : ArrowCollection I C where
+  category := Map I A
+  anima := map_isAn I A
+  inclusion := mapPost i
+  embedding := arrows
+
+/-- Precomposition by endomorphisms of `I` acts on the arrows of `A`.
+Postcomposition naturality identifies its image among the arrows of `C`. -/
+def ArrowCollection.embeddedArrowsStable (i : MAP A C)
+    (arrows : Embedding.IsEmbedding (mapPost (C := I) i)) :
+    (ArrowCollection.ofEmbeddedArrows i arrows).EndomorphismStable :=
+  FunctorOverBase.functor_over (InternalPostcomposition.post I I A)
+    ((InternalPostcomposition.natural I I i) ⁻¹)
+
+/-- The arrow collection carried by an existing subcategory. -/
+def arrowCollection {i : MAP A C} (given : Condition I i) : ArrowCollection I C :=
+  ArrowCollection.ofEmbeddedArrows i given.arrows
+
+/-- A subcategory presents its own arrows by the identity on `Map I A`. The two
+universal squares have the same first leg, so the embedding on arrows determines
+the comparison of their complete cones. -/
+def presentationOfOwnArrows {i : MAP A C} (subcategory : Condition I i) :
+    ArrowPresentation (arrowCollection subcategory) where
+  category := A
+  inclusion := i
+  arrows := id_over (CategoryOverBase.category_over (Map I A) (mapPost i))
+  universal D :=
+    let arrowFamiliesEmbed := Embedding.mapPreserves (Map I D) _ subcategory.arrows
+    Cone.Universality.isPullback_cone_identification
+      (Embedding.compareCones arrowFamiliesEmbed (Subcategory.square I D i) _ (id₂ _))
+      (subcategory.factorization D)
+
+namespace ArrowPresentation
+variable {collection : ArrowCollection I C}
+
+/-- Two presentations of the same collection factor through each other. -/
+def comparison (source target : ArrowPresentation collection) :
+    Factorization target.inclusion source.inclusion :=
+  Factorizations.factorization target source.arrows
+
+def comparisonIsEquiv (source target : ArrowPresentation collection) :
+    IsEquiv (factor (comparison source target)) :=
+  Embedding.Comparisons.equivalence (isEmbedding source) (isEmbedding target)
+    (comparison source target) (comparison target source)
+
+namespace Recovery
+variable {i : MAP A C} (subcategory : Condition I i)
+variable (presentation : ArrowPresentation (arrowCollection subcategory))
+
+/-- The constructed category `B` factors through `A`: the arrows of `B` lie in the
+arrow anima of `A`, so the subcategory `A` lets `B → C` factor through it. -/
+def forward : Factorization i presentation.inclusion :=
+  Subcategory.Factorizations.factorization presentation.arrows subcategory
+
+/-- `A` factors through the constructed category `B`: the arrows of `A` lift to the
+arrow collection by the identity, so the universal property of `B` applies. -/
+def backward : Factorization presentation.inclusion i :=
+  Factorizations.factorization presentation (id_over (CategoryOverBase.category_over (Map I A) (mapPost i)))
+
+/-- `lem:Recovering_Subcategories_From_Morphisms`: the comparison `B → A` is an
+equivalence. Both `A → C` and `B → C` are embeddings that factor through each other. -/
+def equivalence : IsEquiv (factor (forward subcategory presentation)) :=
+  Embedding.Comparisons.equivalence (isEmbedding presentation) (Subcategory.isEmbedding subcategory)
+    (forward subcategory presentation) (backward subcategory presentation)
+end Recovery
+
+/-- If the collection contains all arrows, its presentation is the ambient category. -/
+def allArrows (presentation : ArrowPresentation collection) (all : IsEquiv collection.inclusion) :
+    IsEquiv presentation.inclusion := by
+  let arrows := factor_through_equiv all (mapPost (C := I) (id₁ C))
+  let splitting := Factorizations.factorization presentation arrows
+  exact Embedding.withSection (isEmbedding presentation) ⟨factor splitting, (triangle splitting) ⁻¹⟩
+end ArrowPresentation
+end SCT.Subcategory

@@ -1,0 +1,52 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationOperations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS06_RepresentedDiagrams.RepresentationParameters
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS06_RepresentedDiagrams.RepresentedDiagrams.RestrictedRepresentations
+
+/-! Restrict a specified family presentation while retaining the chosen
+parameter-insertion comparison in both endpoint frames.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family.Operations
+open SCT.Product.Constructions SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Triangle SCT.PointEvaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P Q C : CAT Γ} {x y : MAP P C}
+
+def restrictDiagram (given : DiagramFamily x y) (r : MAP Q P) : DiagramFamily (x ◦ r) (y ◦ r) where
+  diagram := given.diagram ◦ productMap r (id₁ «[1]»)
+  source_frame := (given.source_frame ▷ r) ∙ (Representations.parameterSquare zero given.diagram r) ⁻¹
+  target_frame := (given.target_frame ▷ r) ∙ (Representations.parameterSquare one given.diagram r) ⁻¹
+
+private def restrictedFrame (h : MAP P (Ar C)) (diagram : MAP (P ×ₛ «[1]») C)
+    (beta : funUncurry h =₁ diagram) (a : MAP One «[1]») {vertex : MAP P C}
+    (frame : evAt a ◦ h =₁ vertex) (output : diagram ◦ insert a =₁ vertex)
+    (image : frame =₂ output ∙ AtPoint.represented_point h diagram beta) (r : MAP Q P) :
+    restrict_triangle (evAt a) h frame r =₂
+      ((output ▷ r) ∙ (Representations.parameterSquare a diagram r) ⁻¹) ∙
+        AtPoint.represented_point (a := a) (h ◦ r) (diagram ◦ productMap r (id₁ «[1]»))
+          (Representations.restrict h diagram beta r) := by
+  calc
+    _ =₂ ((output ∙ AtPoint.represented_point (a := a) h diagram beta) ▷ r) ∙
+        (comp_assoc r h (evAt a)) ⁻¹ := by exact comp₂_cong (preWhisker r ◁ image) (id₂ _)
+    _ =₂ ((output ▷ r) ∙ (AtPoint.represented_point (a := a) h diagram beta ▷ r)) ∙
+        (comp_assoc r h (evAt a)) ⁻¹ := by exact comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _)
+    _ =₂ (output ▷ r) ∙ ((AtPoint.represented_point (a := a) h diagram beta ▷ r) ∙
+        (comp_assoc r h (evAt a)) ⁻¹) := by exact comp₂_assoc _ _ _
+    _ =₂ (output ▷ r) ∙ ((Representations.parameterSquare a diagram r) ⁻¹ ∙
+        AtPoint.represented_point (a := a) (h ◦ r) (diagram ◦ productMap r (id₁ «[1]»))
+          (Representations.restrict h diagram beta r)) := by
+      exact comp₂_cong (id₂ _) (RepresentationParameters.restrictPoint a h diagram beta r)
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+def Presentation.restrict {family : MorphismFamily x y} {diagram : DiagramFamily x y}
+    (given : Presentation family diagram) (r : MAP Q P) :
+    Presentation (restrict_family family r) (restrictDiagram diagram r) where
+  representation := Representations.restrict family.arrow diagram.diagram given.representation r
+  source_image := restrictedFrame family.arrow diagram.diagram given.representation zero
+    family.source_frame diagram.source_frame given.source_image r
+  target_image := restrictedFrame family.arrow diagram.diagram given.representation one
+    family.target_frame diagram.target_frame given.target_image r
+end SCT.Morphism.Family

@@ -1,0 +1,55 @@
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS03_RecoveryNaturality.GenericFiberEquivalences
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+
+/-! Detect a map by pulling its weakening back along the inclusion of a
+generic fiber of its codomain. The projection from the domain is the
+composite with the given map.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Recovery.GenericFiberDetection
+open SCT SCT.Operations SCT.Equivalence SCT.Cone SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {K : AN Γ} {W : Core Γ (extend Γ K)}
+  (P : Products.Data W) (S : Sums.Data W) (U : Sums.Universal W P S)
+  (e : Equiv (S.total (One : CAT (extend Γ K))) K.category) (R : Contract S e)
+local notation "i" => generic S e
+
+/-- The total of any universal presentation of the generic fiber recovers
+the original category by extension of its first projection. -/
+def totalOfCone {Y : CAT Γ} (q : MAP Y K.category) {V : CAT (extend Γ K)}
+    (s : Cone (W.map q) i V) (hs : IsPullback s) : IsEquiv (S.extend s.left) := by
+  let k := pullback_factor s
+  have image : (total S e q ◦ S.map k) =₁ S.extend s.left := by
+    apply Sums.Reflection.point P S U
+    calc
+      _ =₁ S.flatten (total S e q) ◦ k := by exact S.flattenPre _ _
+      _ =₁ inclusion S e q ◦ k := by exact (totalBeta S e q) ⁻¹ ▷ k
+      _ =₁ s.left := by exact (pullback_factor_β s).left
+      _ =₁ _ := by exact S.beta _
+  exact equiv_transport image (equiv_compose _ _ (Sums.Action.mapIsEquiv P S U k hs) (R.totalEquivalence q))
+
+/-- It suffices to test a map on the whole generic fiber of its target
+over the indexing anima. -/
+def reflect {X Y : CAT Γ} (h : MAP X Y) (q : MAP Y K.category)
+    (test : IsEquiv (pullback₂ (f := W.map h) (g := inclusion S e q))) : IsEquiv h := by
+  let outer := pullback_cone (W.map q) i
+  let inner := pullback_cone (W.map h) (inclusion S e q)
+  let s := cone_change_left ((W.comp q h) ⁻¹) (Cone.Pasting.flatten (W.map h) (W.map q) outer inner)
+  have hs : IsPullback s := isPullback_change_left _ _
+    (Pullback.Pasting.pasteIsPullback _ _ outer (pullback_cone_isPullback _ _) inner (pullback_cone_isPullback _ _))
+  have triangle : (total S e q ◦ S.map inner.right) =₁ (h ◦ S.extend inner.left) := by
+    apply Sums.Reflection.point P S U
+    calc
+      _ =₁ S.flatten (total S e q) ◦ inner.right := by exact S.flattenPre _ _
+      _ =₁ inclusion S e q ◦ inner.right := by exact (totalBeta S e q) ⁻¹ ▷ _
+      _ =₁ W.map h ◦ inner.left := by exact inner.match ⁻¹
+      _ =₁ W.map h ◦ S.flatten (S.extend inner.left) := by exact W.map h ◁ S.beta _
+      _ =₁ _ := by exact (S.flattenPost _ _) ⁻¹
+  exact equiv_cancel_right _ _ (totalOfCone P S U e R (q ◦ h) s hs)
+    (equiv_transport triangle (equiv_compose _ _ (Sums.Action.mapIsEquiv P S U _ test) (R.totalEquivalence q)))
+
+end SCT.Contexts.Recovery.GenericFiberDetection
+end

@@ -1,0 +1,64 @@
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS03_RecoveryNaturality.GenericFiberDetection
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.LocalCocartesianWeakenedHomAction
+
+/-! Reflect a native Hom equivalence after taking the generic fiber of an
+anima parameter. The target datum supplies its own index in that fiber.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.Pointwise.GenericFamilyHomDetection
+open SCT SCT.Operations SCT.Theory SCT.Contexts SCT.Contexts.Recovery SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.Fibration.Cocartesian SCT.Cone SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} (T : ContextTheory) (K : AN Γ) {A B P : CAT Γ}
+    (F : MAP A B) (x y : MAP P A) (r : MAP P K.category)
+local notation "ext" => ContextTheory.extension T K
+local notation "W" => ContextExtension.weakening ext
+local notation "M" => Core.map W
+local notation "S" => ContextExtension.sums ext
+local notation "sumOne" => ContextExtension.terminalSum ext
+local notation "i" => Recovery.generic S sumOne
+local notation "b" => Recovery.inclusion S sumOne r
+local notation "param" => base (f := F ◦ x) (g := F ◦ y)
+local notation "j" => Recovery.inclusion S sumOne (r ◦ param)
+local notation "h" => CompositionFunctoriality.map F x y
+local notation "xw" => M x
+local notation "yw" => M y
+local notation "F'" => M F
+local notation "X" => (F' ◦ xw)
+local notation "Y" => (F' ◦ yw)
+local notation "dst" => WeakenedHomAction.targetMap T K F x y
+local notation "datum" => dst ◦ j
+
+private def indexCone : Cone (M r) i (Recovery.fiber S sumOne (r ◦ param)) :=
+  ⟨M param ◦ j, pullback₂, pullback_match ∙ (((W).comp r param) ⁻¹ ▷ j) ∙ (comp_assoc _ _ _) ⁻¹⟩
+
+private def datumCone : Cone (base (f := X) (g := Y)) b (Recovery.fiber S sumOne (r ◦ param)) := by
+  let c := indexCone T K F x y r
+  have projection : (base (f := X) (g := Y) ◦ dst) =₁ M param :=
+    comp_unitL _ ∙ (pullback_factor_β (WeakenedHomAction.targetCone T K F x y)).right
+  refine ⟨datum, pullback_factor c, ?_⟩
+  calc
+    _ =₁ (base (f := X) (g := Y) ◦ dst) ◦ j := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ M param ◦ j := by exact projection ▷ j
+    _ =₁ _ := by exact (pullback_factor_β c).left ⁻¹
+
+/-- Equivalence after restriction to the generic fiber of r detects the
+original Hom equivalence over P. -/
+def reflect (test : IsEquiv (CompositionFunctoriality.map F' (xw ◦ b) (yw ◦ b))) : IsEquiv h := by
+  apply GenericFiberDetection.reflect (ext).products S (ext).sumUniversal sumOne (ext).recovery h (r ◦ param)
+  apply ParameterizedCancellation.ascend (WeakenedHomAction.square T K F x y)
+    (WeakenedHomAction.universal T K F x y) j datum (id₂ _)
+  let c := datumCone T K F x y r
+  let v := UniversalCone.factor (e := EndpointReindexing.isPullback X Y b) c
+  let s := EndpointReindexingCartesian.actionSquare F' xw yw X Y (id₂ _) (id₂ _) b
+  apply ParameterizedCancellation.descend s
+    (EndpointReindexingCartesian.actionUniversal F' xw yw X Y (id₂ _) (id₂ _) b)
+    v datum (UniversalCone.β₁ (e := EndpointReindexing.isPullback X Y b) c)
+  exact pullback₂_isEquiv _ _ (Functoriality.retargetIsEquiv F' _ _ _ _ _ _ test)
+
+end SCT.Fibration.Pointwise.GenericFamilyHomDetection
+end

@@ -1,0 +1,87 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS08_RelativePushoutsAndGluing.EmbeddingDescent
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS06_Associativity.DegeneracyPullbacks.DegeneracyPullbacks
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentityFamilies.IdentityPresentations
+
+/-! An actual arrow family is presented by an identity when its restrictions
+to both pieces of a pushout are. Embedding descent lifts the actual seam and
+retains its full image; no agreement of the local centers is assumed.
+
+Manuscript: Section 2.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Groupoid.IdentityPresentation.Pushout
+open SCT SCT.Operations SCT.Cocone SCT.Pushout SCT.Morphism
+open SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Over.Factorization SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C T E : CAT Γ} {u : MAP A B} {v : MAP A C}
+  (square : Cocone u v T) (universal : IsPushout square)
+  (embedding : SCT.Embedding.IsEmbedding (identityArrow (C := E)))
+  {F G : MAP T E} (alpha : MorphismFamily F G)
+  {a : MAP B E} {b : MAP C E}
+  (left : (identity_family a).arrow =₁ (restrict_family alpha square.left).arrow)
+  (right : (identity_family b).arrow =₁ (restrict_family alpha square.right).arrow)
+
+private def leftFactor : Factorization identityArrow (alpha.arrow ◦ square.left) :=
+  ⟨a, left ∙ SCT.Triangle.Unit.Pullbacks.identityRestriction a⟩
+
+private def rightFactor : Factorization identityArrow (alpha.arrow ◦ square.right) :=
+  ⟨b, right ∙ SCT.Triangle.Unit.Pullbacks.identityRestriction b⟩
+
+local notation "L" => leftFactor square alpha left
+local notation "R" => rightFactor square alpha right
+
+/-- The two centers form a cocone via the uniquely lifted actual arrow seam. -/
+def cocone : Cocone u v E := EmbeddingDescent.cocone square embedding L R
+
+def center : MAP T E := EmbeddingDescent.map square universal embedding L R
+
+/-- The image of the descended center retains the lifted seam. -/
+def centerImage : CoconeIdentification₁
+    (cocone_postcompose (center square universal embedding alpha left right) square)
+    (cocone square embedding alpha left right) :=
+  EmbeddingDescent.image square universal embedding L R
+
+/-- The whole cocone comparison used to recover the global arrow identification. -/
+def comparison : CoconeIdentification₁
+    (cocone_postcompose (identityArrow ◦ center square universal embedding alpha left right) square)
+    (cocone_postcompose alpha.arrow square) :=
+  EmbeddingDescent.comparison square universal embedding L R
+
+def arrow : (identityArrow ◦ center square universal embedding alpha left right) =₁ alpha.arrow :=
+  OrdinaryUniversal.Recovery.identification square universal _ _
+    (comparison square universal embedding alpha left right)
+
+/-- This is the restriction of the same recovered global arrow, not a fresh
+comparison chosen independently on the first leg. -/
+def leftImage : (arrow square universal embedding alpha left right ▷ square.left) =₂
+    (comparison square universal embedding alpha left right).left :=
+  OrdinaryUniversal.Recovery.leftImage square universal _ _
+    (comparison square universal embedding alpha left right)
+
+def rightImage : (arrow square universal embedding alpha left right ▷ square.right) =₂
+    (comparison square universal embedding alpha left right).right :=
+  OrdinaryUniversal.Recovery.rightImage square universal _ _
+    (comparison square universal embedding alpha left right)
+
+/-- Restore the native identity-family presentation after descending through
+the actual identity-arrow functor. -/
+def presentation :
+    (identity_family (center square universal embedding alpha left right)).arrow =₁ alpha.arrow :=
+  arrow square universal embedding alpha left right ∙
+    (SCT.Triangle.Unit.Pullbacks.identityRestriction
+      (center square universal embedding alpha left right)) ⁻¹
+
+/-- Both endpoint routes come from this one native presentation. Their
+agreement with a separately prescribed contraction is a further obligation. -/
+def framed : MorphismFamilyIdentification One
+    (retarget_family (identity_family (center square universal embedding alpha left right))
+      (SCT.Morphism.Family.IdentityPresentation.source alpha
+        (presentation square universal embedding alpha left right))
+      (SCT.Morphism.Family.IdentityPresentation.target alpha
+        (presentation square universal embedding alpha left right))) alpha :=
+  SCT.Morphism.Family.IdentityPresentation.framed alpha
+    (presentation square universal embedding alpha left right)
+
+end SCT.Groupoid.IdentityPresentation.Pushout

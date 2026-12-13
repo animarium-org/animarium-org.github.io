@@ -1,0 +1,86 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS02_UniversalLifts.CartesianLiftFiberFraming
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.CartesianChosenLiftReadout
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS01_Fibrations.ChosenLiftInput
+
+/-! Recover the original prescribed gamma from the cartesian raw base arrow,
+including the source frame at the actual chosen point of its source fiber.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.CartesianChosenLiftBaseFrames
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Fibration SCT.DirectedPullback
+open SCT.Isomorphism SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : CAT Γ} (f : MAP A B)
+  (rezk : RezkCondition (DirectedPullback.category (id₁ B) f))
+  (given : IsCartesianFibration f) (d : MAP One A) (b : MAP One B)
+  (gamma : MorphismFamily b (f ◦ d))
+local notation "raw" => Cartesian.framedInputOf f d gamma (id₂ _)
+local notation "input" => DirectedPullback.lift (id₁ B) f (arrowCone (id₁ B) f b d raw)
+local notation "a" => Cartesian.Context.lift f given input
+local notation "t" => Cartesian.Context.transport f given input
+local notation "E" => DirectedEvaluation.target f
+local notation "s" => pullback_cone f b
+local notation "x" => CartesianLiftFiber.point f rezk given d b gamma
+local notation "rawImage" => ChosenLiftInput.Cartesian.image f rezk given b d raw
+local notation "beta" => Cartesian.image f rezk given b d raw
+local notation "alpha" => Cartesian.framedFamilyOf f rezk given d gamma (id₂ _)
+local notation "theta" => Cartesian.baseTriangle f rezk given b d raw
+local notation "pointImage" => LiftFiberFraming.image f b t theta
+local notation "targetMatch" => Cone.match (cone_restrict (E ◦ a) (Endpoint.target f))
+
+def family : MorphismFamily (f ◦ t) (f ◦ d) where
+  arrow := Cone.left (Endpoint.target f) ◦ (E ◦ a)
+  source_frame := CartesianChosenLiftHom.projectedSourceAt f a
+  target_frame := (f ◁ (rawImage).right) ∙ targetMatch
+
+private def originalTarget : (raw).target_frame =₂ gamma.target_frame :=
+  Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _)
+
+def targetImage : (gamma.target_frame ∙ (ev₁ ◁ (rawImage).left)) =₂
+    (id₂ (f ◦ d) ∙ (family f rezk given d b gamma).target_frame) := by
+  calc
+    _ =₂ (raw).target_frame ∙ (ev₁ ◁ (rawImage).left) := by
+      exact comp₂_cong ((originalTarget f d b gamma) ⁻¹) (id₂ _)
+    _ =₂ (f ◁ (rawImage).right) ∙ targetMatch := by exact (rawImage).compatible
+    _ =₂ _ := by exact (Single.comp₂_unitL _) ⁻¹
+
+def sourceImage : (gamma.source_frame ∙ (ev₀ ◁ (rawImage).left)) =₂
+    (theta ∙ CartesianChosenLiftHom.projectedSourceAt f a) := by
+  change (gamma.source_frame ∙ (ev₀ ◁ ((beta).left ∙ CartesianChosenLiftHom.projectionAt f a))) =₂ _
+  calc
+    _ =₂ gamma.source_frame ∙ ((ev₀ ◁ (beta).left) ∙ (ev₀ ◁ CartesianChosenLiftHom.projectionAt f a)) := by
+      exact comp₂_cong (id₂ _) (postWhisker_comp₂ _ _ _)
+    _ =₂ (gamma.source_frame ∙ (ev₀ ◁ (beta).left)) ∙ (ev₀ ◁ CartesianChosenLiftHom.projectionAt f a) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (theta ∙ (Postcomposition.map f alpha).source_frame) ∙
+        (ev₀ ◁ CartesianChosenLiftHom.projectionAt f a) := by
+      exact comp₂_cong (Cartesian.framedImageOf f rezk given d gamma (id₂ _)).sourceSquare (id₂ _)
+    _ =₂ theta ∙ ((Postcomposition.map f alpha).source_frame ∙
+        (ev₀ ◁ CartesianChosenLiftHom.projectionAt f a)) := by exact comp₂_assoc _ _ _
+    _ =₂ theta ∙ (((f ◁ id₂ t) ∙ SCT.PointEvaluation.Postcomposition.point f a zero) ∙
+        (ev₀ ◁ CartesianChosenLiftHom.projectionAt f a)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong
+        (SCT.PointEvaluation.Postcomposition.frameNormalization f a zero (id₂ t)) (id₂ _))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong
+      (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) (id₂ _))
+
+def square : FamilySquare (family f rezk given d b gamma) gamma theta (id₂ _) where
+  arrow := (rawImage).left
+  sourceSquare := sourceImage f rezk given d b gamma
+  targetSquare := targetImage f rezk given d b gamma
+
+def fiberFamily : MorphismFamily (f ◦ (Cone.left s ◦ x)) (f ◦ d) :=
+  retarget_family (family f rezk given d b gamma) (f ◁ (pointImage).left ⁻¹) (id₂ _)
+
+def fiberSquare : FamilySquare (fiberFamily f rezk given d b gamma) gamma
+    (PrescribedBaseImages.frame s x) (id₂ _) := by
+  let change := (FamilySquare.retarget (family f rezk given d b gamma)
+    (f ◁ (pointImage).left ⁻¹) (id₂ _)).inverse.adjust
+      (inverse_inverse _ ∙ (inv₂ ◁ postWhisker_inverse f (pointImage).left)) (inverse_identity _)
+  exact (FamilySquare.compose (square f rezk given d b gamma) change).adjust
+    (LiftFiberFraming.frameImage f b t theta) (Single.comp₂_unitL _)
+
+end SCT.FunctorialityUniversals.CartesianChosenLiftBaseFrames

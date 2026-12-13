@@ -1,0 +1,73 @@
+import SCT.VolumeI.Chapter06_Functoriality.S05_Subcategories.SS01_FullSubcategories.CoreEmbedding
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS01_Realizations.RealizationFullness.GroupoidSources
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.Embeddings.MappingEmbeddings
+
+/-! Full faithfulness and embeddings for maps of animae (manuscript 873).
+For an embedding into an anima, an arrow lifts as the constant arrow at its
+lifted source. The embedding recovers the other endpoint and the matching.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.FunctorialityUniversals.FullyFaithful.AnimaMaps
+open SCT SCT.Operations SCT.Cone SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Theory SCT.Morphism SCT.Morphism.Walking SCT.Equivalence SCT.Embedding
+open SCT.Over SCT.Over.Factorization SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.InternalPostcomposition SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence
+open SCT.Product.Constructions SCT.Product.ProductPairing SCT.Product.UniversalProperty.Calculus
+open SCT.FunctorialityUniversals.FundamentalTheorem
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {X Y : CAT Γ} (u : MAP X Y)
+
+/-- Lift the matching of the self-pullback through the Hom action at that anima. -/
+def embedding (T : ContextTheory) (anX : isAn X) (anY : isAn Y) (ff : ContextualArrowTest.Condition T u) :
+    IsEmbedding u := by
+  let an := pullback_isAn u u anX anX anY
+  exact ofSelfPullbackLift u (FamilyIdentifications.lift T.toUnivalentTheory u
+    (ContextualArrowTest.onAnima T u ff an) (pullback_cone u u).match)
+
+local notation "n" => mapPost (C := One) u
+local notation "m" => mapPost (C := «[1]») u
+local notation "constX" => mapPre (D := X) (terminate «[1]»)
+local notation "srcX" => mapPre (D := X) zero
+local notation "srcY" => mapPre (D := Y) zero
+
+private def sourceConstant (A : CAT Γ) :
+    (mapPre (D := A) zero ◦ mapPre (terminate «[1]»)) =₁ id₁ (Core A) :=
+  ArrowDetection.restrictionRetraction zero (terminate «[1]») (terminal_identification _ _) A
+
+private def lift {P : CAT Γ} (U : UnivalentTheory) (anY : isAn Y)
+    (t : Cone (boundary Y) (productMap n n) P) : Factorization m t.left := by
+  let x := pr₁ ◦ t.right
+  let srcEquiv := equiv_cancel_right _ _ (Realization.constantArrowsIsEquiv ((U.recognition Γ).toGroupoid anY))
+    (equiv_transport ((sourceConstant Y) ⁻¹) (id_isEquiv _))
+  have start : (srcY ◦ t.left) =₁ (n ◦ x) :=
+    project_product₁ n n t.right ∙ ((pr₁ ◁ t.match) ∙ (project_pair₁ _ _ _) ⁻¹)
+  refine FunctorOverBase.functor_over (constX ◦ x) (equiv_reflect srcEquiv _ _ ?_)
+  calc
+    _ =₁ (srcY ◦ m) ◦ (constX ◦ x) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (n ◦ srcX) ◦ (constX ◦ x) := by exact prePost zero u ▷ _
+    _ =₁ n ◦ (srcX ◦ (constX ◦ x)) := by exact comp_assoc _ _ _
+    _ =₁ n ◦ ((srcX ◦ constX) ◦ x) := by exact n ◁ (comp_assoc _ _ _) ⁻¹
+    _ =₁ n ◦ (id₁ _ ◦ x) := by exact n ◁ (sourceConstant X ▷ x)
+    _ =₁ n ◦ x := by exact n ◁ comp_unitL x
+    _ =₁ _ := by exact start ⁻¹
+
+/-- Only the target needs to be an anima in the implication from embedding. -/
+def fullyFaithful (T : ContextTheory) (L : LocalizationTheory) (finite : InitialCoproductTheory)
+    (anY : isAn Y) (mono : IsEmbedding u) : ContextualArrowTest.Condition T u := by
+  let coreMono := Embedding.mapPreserves One u mono
+  let native := L.nativeArrowCoreSquare finite u
+  have square := Embedding.pullbackCriterion native (Embedding.product n n coreMono coreMono)
+    (Embedding.mapPreserves «[1]» u mono) (lift u T.toUnivalentTheory anY (pullback_cone _ _))
+  apply ContextualArrowTest.ofCorePair
+  exact NativeArrowTest.nativeFamily u (L.endpointSquare (finite.coproducts Γ) X)
+    (NativeArrowTest.rectangleOfSquare u (L.endpointSquare (finite.coproducts Γ) Y)
+      (L.coreRestrictionEmbedding «[1]» Y) square) (ContextualArrowTest.pairAnima X).witness _ _
+
+def criterion (T : ContextTheory) (L : LocalizationTheory) (finite : InitialCoproductTheory)
+    (anX : isAn X) (anY : isAn Y) :
+    (ContextualArrowTest.Condition T u → IsEmbedding u) × (IsEmbedding u → ContextualArrowTest.Condition T u) :=
+  ⟨embedding u T anX anY, fullyFaithful u T L finite anY⟩
+end SCT.FunctorialityUniversals.FullyFaithful.AnimaMaps

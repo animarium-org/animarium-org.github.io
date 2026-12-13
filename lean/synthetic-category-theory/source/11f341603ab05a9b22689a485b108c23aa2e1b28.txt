@@ -1,0 +1,107 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS07_RelativePaths.RelativeSumExtension
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS04_RelativeFamilies.RelativeEvaluationSubstitution
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS02_DependentSums.SumFunctoriality
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.RelativeMappingOperations.RelativeMappingRestriction
+
+/-! Represent pairing restriction on the universal relative mapping family.
+The full evaluation image is part of this construction. Universality of the
+represented map is a separate obligation; it is not imported from a different
+choice of relative comparison.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Sums.RelativeRepresentation
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Over
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (K : PreservesProducts W) (P : Products.Data W) (S : Sums.Data W)
+  {B : CAT (extend Γ A)} {Z Y : CAT Γ}
+  (p : MAP (S.total B) Z) (b : MAP B (W.obj Z)) (beta : S.flatten p =₁ b)
+  (q : MAP Y Z)
+local notation "X" => (CategoryOverBase.category_over (S.total B) p)
+local notation "Yq" => (CategoryOverBase.category_over Y q)
+local notation "LB" => (CategoryOverBase.category_over B b)
+local notation "LY" => (CategoryOverBase.category_over (W.obj Y) (W.map q))
+
+def family {R : CAT Γ} (F : FunctorOverBase (RelativeMapping.familySource R X) Yq) :
+    FunctorOverBase (RelativeMapping.familySource (W.obj R) LB) LY :=
+  comp_over (RelativeEvaluationTransport.family K F)
+    (RelativeMapping.sourceMap (W.obj R) (RelativeExtension.pair S p b beta))
+
+variable (O : FamilyOperations.Finite W)
+
+def compare {R : CAT Γ} {F G : FunctorOverBase (RelativeMapping.familySource R X) Yq}
+    (d : IdentificationOver (A := One) F G) :
+    IdentificationOver (A := One) (family K S p b beta q F) (family K S p b beta q G) :=
+  (RelativeEvaluationTransport.comparePoint K O d).precompose
+    (RelativeMapping.sourceMap (W.obj R) (RelativeExtension.pair S p b beta))
+
+def substitution {R T : CAT Γ} (r : MAP T R)
+    (F : FunctorOverBase (RelativeMapping.familySource R X) Yq) :
+    IdentificationOver (A := One)
+      (comp_over (family K S p b beta q F) (RelativeMapping.Restriction.sourceMap (W.map r) LB))
+      (family K S p b beta q (comp_over F (RelativeMapping.Restriction.sourceMap r X))) := by
+  let pair := RelativeExtension.pair S p b beta
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (RelativeEvaluationTransport.family K F)
+          (comp_over (RelativeMapping.sourceMap (W.obj R) pair)
+            (RelativeMapping.Restriction.sourceMap (W.map r) LB))) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _
+        (comp_over (RelativeEvaluationTransport.family K F)
+          (comp_over (RelativeMapping.Restriction.sourceMap (W.map r) (RelativeFamilies.object X))
+            (RelativeMapping.sourceMap (W.obj T) pair))) := by
+      exact (RelativeMapping.sourceMapSubstitution (W.map r) pair).postcompose _
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (RelativeEvaluationTransport.family K F)
+          (RelativeMapping.Restriction.sourceMap (W.map r) (RelativeFamilies.object X)))
+            (RelativeMapping.sourceMap (W.obj T) pair)) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ _ := by
+      exact (RelativeEvaluationTransport.substitution O X r K F).precompose _
+
+def localMap : MAP (W.obj (RelativeMapping.object X Yq)) (RelativeMapping.object LB LY) :=
+  RelativeMapping.curry (W.anima (RelativeMapping.anima X Yq))
+    (family K S p b beta q (RelativeMapping.universalFamily X Yq))
+
+def comparison : MAP (RelativeMapping.object X Yq) (P.product (RelativeMapping.object LB LY)) :=
+  P.curry (localMap K S p b beta q)
+
+/-- The universal beta retains the complete relative triangle. -/
+def universalImage : IdentificationOver (A := One)
+    (RelativeMapping.evaluate LB LY (P.uncurry (comparison K P S p b beta q)))
+    (family K S p b beta q (RelativeMapping.universalFamily X Yq)) :=
+  comp_identification_over
+    (RelativeMapping.beta (W.anima (RelativeMapping.anima X Yq)) _)
+    (RelativeMapping.Families.action ((P.beta (localMap K S p b beta q)) ⁻¹))
+
+/-- Restrict the same universal certificate to every parameter. This is not
+yet an identification with transport of an independently evaluated family. -/
+def parameterImage {R : CAT Γ} (r : MAP R (RelativeMapping.object X Yq)) :
+    IdentificationOver (A := One)
+      (RelativeMapping.evaluate LB LY (P.uncurry (comparison K P S p b beta q ◦ r)))
+      (comp_over (family K S p b beta q (RelativeMapping.universalFamily X Yq))
+        (RelativeMapping.Restriction.sourceMap (W.map r) LB)) :=
+  comp_identification_over
+    (RelativeMapping.Restriction.beta (W.anima (RelativeMapping.anima X Yq)) _ (W.map r))
+    (RelativeMapping.Families.action
+      (Restriction.Along.image P (localMap K S p b beta q) r))
+
+/-- The represented comparison evaluates to pairing restriction of the actual
+global family, including its structural triangle, at every parameter. -/
+def evaluatedImage {R : CAT Γ} (r : MAP R (RelativeMapping.object X Yq)) :
+    IdentificationOver (A := One)
+      (RelativeMapping.evaluate LB LY (P.uncurry (comparison K P S p b beta q ◦ r)))
+      (family K S p b beta q (RelativeMapping.evaluate X Yq r)) :=
+  comp_identification_over
+    (compare K S p b beta q O (RelativeMapping.Restriction.universal r).symm)
+    (comp_identification_over
+      (substitution K S p b beta q O r (RelativeMapping.universalFamily X Yq))
+      (parameterImage K P S p b beta q r))
+
+end SCT.Contexts.Sums.RelativeRepresentation
+end
+

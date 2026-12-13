@@ -1,0 +1,124 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.EndpointUniversality
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS08_InitialTerminal.UniversalObjectRecognition
+
+/-! Universal objects in an arbitrary categorical parameter are expressed by
+the actual family of slice or coslice projections. This is a represented
+universal-arrow condition, not a conclusion about the parameter category.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.UniversalObjects
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Isomorphism
+open SCT.Product.UniversalProperty SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Triangle SCT.Triangle.Segal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {B C P : CAT Γ}
+
+def TerminalFamily (t : MAP B C) : Type :=
+  IsEquiv (EndpointFiber.base (f := (pr₂ : MAP (B ×ₛ C) C)) (g := t ◦ pr₁))
+
+def InitialFamily (t : MAP B C) : Type :=
+  IsEquiv (EndpointFiber.base (f := t ◦ pr₁) (g := (pr₂ : MAP (B ×ₛ C) C)))
+
+namespace TerminalFamily
+
+/-- An ordinary terminal object gives the constant terminal family over any
+parameter category, by actual pullback base change. -/
+def constant (B : CAT Γ) (x : MAP One C) (terminal : IsTerminal x) :
+    TerminalFamily (SCT.Terminal.Constructions.const (P := B) x) :=
+  SCT.Pullback.ProjectionEquivalences.changeRightSecond (endpointMap C)
+    (pair_eq ((comp_unitL (pr₂ : MAP (B ×ₛ C) C)) ⁻¹)
+      ((const_pre x pr₂) ⁻¹ ∙ const_pre x pr₁))
+    (EndpointFiber.Universal.restrict terminal (pr₂ : MAP (B ×ₛ C) C))
+
+variable {t : MAP B C} (given : TerminalFamily t) (b : MAP P B) (y : MAP P C)
+
+/-- Each represented member is terminal in the original slice-projection
+sense. The proof specializes the same universal family. -/
+def member (point : MAP One B) : IsTerminal (t ◦ point) := by
+  let parameter := pair (SCT.Terminal.Constructions.const (P := C) point) (id₁ C)
+  let last := (comp_assoc (SCT.Terminal.terminate C) point t) ⁻¹ ∙
+    post_triangle t pr₁ parameter (pair_β₁ _ _)
+  exact SCT.Pullback.ProjectionEquivalences.changeRightSecond (endpointMap C)
+    (pair_eq ((pair_β₂ _ _) ⁻¹) (last ⁻¹))
+    (EndpointFiber.Universal.restrict given parameter)
+
+private def target : ((t ◦ pr₁) ◦ pair b y) =₁ t ◦ b :=
+  post_triangle t pr₁ (pair b y) (pair_β₁ b y)
+
+/-- The arrow to the specified member of the terminal family. -/
+def arrow : MorphismFamily y (t ◦ b) :=
+  retarget_family (EndpointFiber.Universal.chosen given (pair b y))
+    (pair_β₂ b y) (target b y)
+
+def comparison (first second : MorphismFamily y (t ◦ b)) : first ≅ₘ second :=
+  EndpointFiber.Universal.comparisonWithFrames given (pair b y)
+    ((pair_β₂ b y) ⁻¹) ((target b y) ⁻¹) first second
+
+variable (segal : IsEquiv (short_edges C)) (a : MAP P B)
+
+/-- Every arrow between members has two full inverse triangles. -/
+def inverseBetween (family : MorphismFamily (t ◦ a) (t ◦ b)) : InverseData family where
+  left := arrow given a (t ◦ b)
+  right := arrow given a (t ◦ b)
+  leftTriangle := (compositionPresentation segal family (arrow given a (t ◦ b))).changeResult
+    (comparison given a (t ◦ a) _ _)
+  rightTriangle := (compositionPresentation segal (arrow given a (t ◦ b)) family).changeResult
+    (comparison given b (t ◦ b) _ _)
+
+def identification (rezk : RezkCondition C) : (t ◦ a) =₁ (t ◦ b) :=
+  Recovery.identification rezk (arrow given b (t ◦ a))
+    (inverseBetween given b segal a (arrow given b (t ◦ a))).lift
+
+end TerminalFamily
+
+namespace InitialFamily
+
+def constant (B : CAT Γ) (x : MAP One C) (initial : IsInitial x) :
+    InitialFamily (SCT.Terminal.Constructions.const (P := B) x) :=
+  SCT.Pullback.ProjectionEquivalences.changeRightSecond (endpointMap C)
+    (pair_eq
+      ((const_pre x pr₂) ⁻¹ ∙ const_pre x pr₁)
+      ((comp_unitL (pr₂ : MAP (B ×ₛ C) C)) ⁻¹))
+    (EndpointFiber.Universal.restrict initial (pr₂ : MAP (B ×ₛ C) C))
+
+variable {t : MAP B C} (given : InitialFamily t) (b : MAP P B) (y : MAP P C)
+
+def member (point : MAP One B) : IsInitial (t ◦ point) := by
+  let parameter := pair (SCT.Terminal.Constructions.const (P := C) point) (id₁ C)
+  let first := (comp_assoc (SCT.Terminal.terminate C) point t) ⁻¹ ∙
+    post_triangle t pr₁ parameter (pair_β₁ _ _)
+  exact SCT.Pullback.ProjectionEquivalences.changeRightSecond (endpointMap C)
+    (pair_eq (first ⁻¹) ((pair_β₂ _ _) ⁻¹))
+    (EndpointFiber.Universal.restrict given parameter)
+
+private def source : ((t ◦ pr₁) ◦ pair b y) =₁ t ◦ b :=
+  post_triangle t pr₁ (pair b y) (pair_β₁ b y)
+
+def arrow : MorphismFamily (t ◦ b) y :=
+  retarget_family (EndpointFiber.Universal.chosen given (pair b y))
+    (source b y) (pair_β₂ b y)
+
+def comparison (first second : MorphismFamily (t ◦ b) y) : first ≅ₘ second :=
+  EndpointFiber.Universal.comparisonWithFrames given (pair b y)
+    ((source b y) ⁻¹) ((pair_β₂ b y) ⁻¹) first second
+
+variable (segal : IsEquiv (short_edges C)) (a : MAP P B)
+
+def inverseBetween (family : MorphismFamily (t ◦ a) (t ◦ b)) : InverseData family where
+  left := arrow given b (t ◦ a)
+  right := arrow given b (t ◦ a)
+  leftTriangle := (compositionPresentation segal family (arrow given b (t ◦ a))).changeResult
+    (comparison given a (t ◦ a) _ _)
+  rightTriangle := (compositionPresentation segal (arrow given b (t ◦ a)) family).changeResult
+    (comparison given b (t ◦ b) _ _)
+
+def identification (rezk : RezkCondition C) : (t ◦ a) =₁ (t ◦ b) :=
+  Recovery.identification rezk (arrow given a (t ◦ b))
+    (inverseBetween given b segal a (arrow given a (t ◦ b))).lift
+
+end InitialFamily
+end SCT.Adjunction.UniversalObjects

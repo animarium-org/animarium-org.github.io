@@ -1,0 +1,65 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS02_FiberCounits.ProjectedCounit
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFunctoriality.BaseChangeCalculus
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreComparisonNaturality.CoreRestriction
+
+/-! The counit of a fiberwise adjunction, presented on total categories
+over the core of S, gives prescribed objects and a vertical counit over
+the core of Y. Both frames come from the supplied pullbacks.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.RelativeAdjunctions.FiberCounitPrescription
+open SCT SCT.Operations SCT.Over SCT.Over.BaseChange SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Adjunction SCT.Adjunction.HomComparison SCT.Isomorphism SCT.Theory SCT.UniversalArrows
+open SCT.MappingAnima.Core SCT.MappingAnima.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.Ident.Coherence SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S}
+  (B : Presentation (coreInclusion S) X) (D : Presentation (coreInclusion S) Y)
+  (L : FunctorOverBase X Y) (r : MAP D.category B.category)
+variable (adj : Data (BaseChange.map B D L).functor r)
+
+private def corePoint (Y : CategoryOverBase S) : FunctorOverMap (coreInclusion S)
+    (⟨Core Y.category, mapPost Y.map⟩ : CategoryOverBase (Core S)) Y :=
+  ⟨coreInclusion _, (coreNatural Y.map) ⁻¹⟩
+
+/-- The generic object of Y in the actual pullback over the core of S. -/
+def point := (lift D (corePoint Y)).functor
+
+def pointFrame : (D.cone.left ◦ point D) =₁ coreInclusion Y.category :=
+  (liftImage D (corePoint Y)).left
+
+def object : MAP (Core Y.category) X.category := B.cone.left ◦ (r ◦ point D)
+
+private def sourceFrame : (D.cone.left ◦ ((BaseChange.map B D L).functor ◦ (r ◦ point D))) =₁ (L.functor ◦ object B D r) :=
+  comp_assoc _ _ _ ∙ restrict_triangle D.cone.left (BaseChange.map B D L).functor (liftImage D (comp_over L B.projection)).left (r ◦ point D)
+
+def counit : MorphismFamily (L.functor ◦ object B D r) (coreInclusion Y.category) :=
+  retarget_family (Postcomposition.map D.cone.left (counitAt adj (point D)))
+    (sourceFrame B D L r) (pointFrame D)
+
+/-- Upon projection to S the fiber counit factors through the anima core of S.
+This gives inverse data even when the fiber adjunction was supplied as an
+ordinary adjunction on the two total categories over the core. -/
+def vertical (U : UnivalentTheory) : InverseData (Postcomposition.map Y.map (counit B D L r adj)) := by
+  let a := counitAt adj (point D)
+  let coreArrow := Postcomposition.map D.cone.right a
+  let lifted := Groupoid.allInvertible ((U.recognition Γ).toGroupoid (core_isAn S)) coreArrow.arrow
+  have inv : InverseData coreArrow := InverseData.ofLift ⟨lifted.lift, lifted.image⟩
+  let first := FamilySquare.ofComparison (FunctorTriangle.action D.cone.left Y.map D.cone.match a)
+  let second := FamilySquare.ofComparison (FunctorTriangle.action D.cone.right (coreInclusion S) (id₂ _) a)
+  let posted := (FamilySquare.retarget (Postcomposition.map D.cone.left a)
+    (sourceFrame B D L r) (pointFrame D)).postcompose Y.map
+  exact InverseData.ofSquare (FamilySquare.compose second.inverse (FamilySquare.compose first posted.inverse))
+    (inv.postcompose (coreInclusion S))
+
+def rightAdjoint (U : FunctorialityTheory) {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories (Walking.«[1]» (Γ := Γ)))
+    (h : PointwiseRightAdjoint.PrescribedHomCriterion U L.functor (object B D r) (counit B D L r adj)) :
+    Σ R : FunctorOverBase Y X, Σ a : Relative.CounitPresentation L R,
+      PrescribedAdjointComponents.Counit.Realization a.adjunction (U.toUnivalentTheory.segal Y.category) (counit B D L r adj) :=
+  ProjectedCounit.ofPrescribed L interval U _ _ h (vertical B D L r adj U.toUnivalentTheory)
+
+end SCT.RelativeAdjunctions.FiberCounitPrescription

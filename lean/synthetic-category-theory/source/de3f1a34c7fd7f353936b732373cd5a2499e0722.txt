@@ -1,0 +1,79 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationOperations
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairingRestriction
+
+/-! Pair diagrams with their endpoint frames. Diagram comparisons are paired
+only after both original endpoint compatibility equations have been supplied.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.DiagramPairing
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.Product.UniversalProperty.Calculus SCT.Product.Pairing SCT.Product.PairingRestriction
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P C D I : CAT Γ}
+
+def pointFrame (left : MAP (P ×ₛ I) C) (right : MAP (P ×ₛ I) D)
+    (a : MAP One I) {x : MAP P C} {y : MAP P D}
+    (first : left ◦ insert a =₁ x) (second : right ◦ insert a =₁ y) :
+    pair left right ◦ insert a =₁ pair x y :=
+  pair_eq first second ∙ pair_pre left right (insert a)
+
+def family {x y : MAP P C} {u v : MAP P D}
+    (left : DiagramFamily x y) (right : DiagramFamily u v) :
+    DiagramFamily (pair x u) (pair y v) where
+  diagram := pair left.diagram right.diagram
+  source_frame := pointFrame left.diagram right.diagram zero left.source_frame right.source_frame
+  target_frame := pointFrame left.diagram right.diagram one left.target_frame right.target_frame
+
+def pointSquare {left left' : MAP (P ×ₛ I) C} {right right' : MAP (P ×ₛ I) D}
+    (firstChange : left =₁ left') (secondChange : right =₁ right') (a : MAP One I)
+    {x x' : MAP P C} {y y' : MAP P D} (firstVertex : x =₁ x') (secondVertex : y =₁ y')
+    (first : left ◦ insert a =₁ x) (first' : left' ◦ insert a =₁ x')
+    (second : right ◦ insert a =₁ y) (second' : right' ◦ insert a =₁ y')
+    (firstSquare : SquareCell₂ (firstChange ▷ insert a) firstVertex first first')
+    (secondSquare : SquareCell₂ (secondChange ▷ insert a) secondVertex second second') :
+    SquareCell₂ (pair_eq firstChange secondChange ▷ insert a) (pair_eq firstVertex secondVertex)
+      (pointFrame left right a first second) (pointFrame left' right' a first' second') :=
+  paste_square₂ (pair_pre_natural_inputs_One firstChange secondChange (insert a))
+    (pair_eq_square firstSquare secondSquare)
+
+private def compatible {left left' : MAP (P ×ₛ I) C} {right right' : MAP (P ×ₛ I) D}
+    (firstChange : left =₁ left') (secondChange : right =₁ right') (a : MAP One I)
+    {x : MAP P C} {y : MAP P D}
+    (first : left ◦ insert a =₁ x) (first' : left' ◦ insert a =₁ x)
+    (second : right ◦ insert a =₁ y) (second' : right' ◦ insert a =₁ y)
+    (firstSquare : const first' ∙ (firstChange ▷ insert a) =₂ const first)
+    (secondSquare : const second' ∙ (secondChange ▷ insert a) =₂ const second) :
+    const (pointFrame left' right' a first' second') ∙
+      (pair_eq firstChange secondChange ▷ insert a) =₂
+        const (pointFrame left right a first second) := by
+  have firstAbsolute := const_over_terminal first ∙ (firstSquare ∙ comp₂_cong ((const_over_terminal first') ⁻¹) (id₂ _))
+  have secondAbsolute := const_over_terminal second ∙ (secondSquare ∙ comp₂_cong ((const_over_terminal second') ⁻¹) (id₂ _))
+  have paired := pointSquare firstChange secondChange a (id₂ x) (id₂ y)
+    first first' second second'
+    (((Single.comp₂_unitL _) ⁻¹) ∙ firstAbsolute)
+    (((Single.comp₂_unitL _) ⁻¹) ∙ secondAbsolute)
+  calc
+    _ =₂ pointFrame left' right' a first' second' ∙ (pair_eq firstChange secondChange ▷ insert a) := by
+      exact comp₂_cong (const_over_terminal _) (id₂ _)
+    _ =₂ pair_eq (id₂ x) (id₂ y) ∙ pointFrame left right a first second := by exact paired
+    _ =₂ id₂ _ ∙ pointFrame left right a first second := by
+      exact comp₂_cong (pair_eq_id_One _ _) (id₂ _)
+    _ =₂ pointFrame left right a first second := by exact Single.comp₂_unitL _
+    _ =₂ _ := by exact (const_over_terminal _) ⁻¹
+
+def comparison {x y : MAP P C} {u v : MAP P D}
+    {left left' : DiagramFamily x y} {right right' : DiagramFamily u v}
+    (first : DiagramFamilyIdentification One left left')
+    (second : DiagramFamilyIdentification One right right') :
+    DiagramFamilyIdentification One (family left right) (family left' right') where
+  identification := pair_eq first.identification second.identification
+  source_compatible := compatible first.identification second.identification zero _ _ _ _
+    first.source_compatible second.source_compatible
+  target_compatible := compatible first.identification second.identification one _ _ _ _
+    first.target_compatible second.target_compatible
+
+end SCT.Morphism.Family.DiagramPairing

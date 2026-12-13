@@ -1,0 +1,105 @@
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS06_HomCharacterization.HomNativeEndpointFormulas
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS02_HomMaps.HomInverseFamilies
+
+/-! The native endpoint formulas are inverse on entire cones, over the same
+parameter. Both inverse laws are derived from the actual unit, counit, and
+triangle families of the supplied adjunction.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.HomComparison.NativeEndpoints
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Morphism.Family.WhiskeringFrames
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback SCT.Pullback.Squares SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation SCT.Cone.Calculation
+variable {Γ : Context} {C D P Q : CAT Γ} {l : MAP C D} {r : MAP D C}
+  (x : MAP P C) (y : MAP P D) (adj : Data l r)
+  (segalC : IsEquiv (short_edges C)) (segalD : IsEquiv (short_edges D))
+
+def readForward (s : Cone (endpointMap D) (pair (l ◦ x) y) Q) :
+    Backward.input x y ((Forward.operation x y adj segalC).act s) ≅ₘ
+      toRight adj segalC (Forward.input x y s) := by
+  calc
+    _ ≅ₘ retarget_family (Forward.output x y adj segalC s) (id₂ _) (comp_assoc s.right y r) :=
+      retarget_family_comparison _ _ (Forward.familyFormula x y adj segalC s)
+    _ ≅ₘ _ := inverseThenRetarget _ _ _
+
+def readBackward (s : Cone (endpointMap C) (pair x (r ◦ y)) Q) :
+    Forward.input x y ((Backward.operation x y adj segalD).act s) ≅ₘ
+      toLeft adj segalD (Backward.input x y s) := by
+  calc
+    _ ≅ₘ retarget_family (Backward.output x y adj segalD s) (comp_assoc s.right x l) (id₂ _) :=
+      retarget_family_comparison _ _ (Backward.familyFormula x y adj segalD s)
+    _ ≅ₘ _ := inverseThenRetarget _ _ _
+
+def leftInverseCone (arrowSegalD : IsEquiv (short_edges (Ar D))) (squaresD : SquareCondition D)
+    (s : Cone (endpointMap D) (pair (l ◦ x) y) Q) :
+    (Backward.operation x y adj segalD).act ((Forward.operation x y adj segalC).act s) ≅ᶜ s := by
+  have family : toLeft adj segalD (Backward.input x y ((Forward.operation x y adj segalC).act s)) ≅ₘ
+      Forward.input x y s := by
+    calc
+      _ ≅ₘ toLeft adj segalD (toRight adj segalC (Forward.input x y s)) :=
+        composeComparison segalD (Postcomposition.comparison l (readForward x y adj segalC s)) (refl _)
+      _ ≅ₘ _ := HomComparison.leftInverse adj segalC segalD arrowSegalD squaresD _
+  calc
+    _ ≅ᶜ boundary_cone s.right (Backward.output x y adj segalD ((Forward.operation x y adj segalC).act s)) :=
+      Backward.coneFormula x y adj segalD _
+    _ ≅ᶜ boundary_cone s.right (familyOfCone s) := by
+      apply boundaryComparison
+      exact followedBy (retarget_family_comparison _ _ family) (retargetThenInverse _ _ _)
+    _ ≅ᶜ _ := reencode s
+
+def rightInverseCone (arrowSegalC : IsEquiv (short_edges (Ar C))) (squaresC : SquareCondition C)
+    (s : Cone (endpointMap C) (pair x (r ◦ y)) Q) :
+    (Forward.operation x y adj segalC).act ((Backward.operation x y adj segalD).act s) ≅ᶜ s := by
+  have family : toRight adj segalC (Forward.input x y ((Backward.operation x y adj segalD).act s)) ≅ₘ
+      Backward.input x y s := by
+    calc
+      _ ≅ₘ toRight adj segalC (toLeft adj segalD (Backward.input x y s)) :=
+        composeComparison segalC (refl _) (Postcomposition.comparison r (readBackward x y adj segalD s))
+      _ ≅ₘ _ := HomComparison.rightInverse adj segalC segalD arrowSegalC squaresC _
+  calc
+    _ ≅ᶜ boundary_cone s.right (Forward.output x y adj segalC ((Backward.operation x y adj segalD).act s)) :=
+      Forward.coneFormula x y adj segalC _
+    _ ≅ᶜ boundary_cone s.right (familyOfCone s) := by
+      apply boundaryComparison
+      exact followedBy (retarget_family_comparison _ _ family) (retargetThenInverse _ _ _)
+    _ ≅ᶜ _ := reencode s
+
+def leftMapCone (arrowSegalD : IsEquiv (short_edges (Ar D))) (squaresD : SquareCondition D) :
+    cone_restrict (Backward.map x y adj segalD ◦ Forward.map x y adj segalC)
+      (universal (f := l ◦ x) (g := y)) ≅ᶜ cone_restrict (id₁ _) (universal (f := l ◦ x) (g := y)) := by
+  calc
+    _ ≅ᶜ (Backward.operation x y adj segalD).act
+        ((Forward.operation x y adj segalC).act (universal (f := l ◦ x) (g := y))) :=
+      (Backward.operation x y adj segalD).computation _
+    _ ≅ᶜ universal := leftInverseCone x y adj segalC segalD arrowSegalD squaresD _
+    _ ≅ᶜ _ := cone_inverse (cone_restrict_id _)
+
+def rightMapCone (arrowSegalC : IsEquiv (short_edges (Ar C))) (squaresC : SquareCondition C) :
+    cone_restrict (Forward.map x y adj segalC ◦ Backward.map x y adj segalD)
+      (universal (f := x) (g := r ◦ y)) ≅ᶜ cone_restrict (id₁ _) (universal (f := x) (g := r ◦ y)) := by
+  calc
+    _ ≅ᶜ (Forward.operation x y adj segalC).act
+        ((Backward.operation x y adj segalD).act (universal (f := x) (g := r ◦ y))) :=
+      (Forward.operation x y adj segalC).computation _
+    _ ≅ᶜ universal := rightInverseCone x y adj segalC segalD arrowSegalC squaresC _
+    _ ≅ᶜ _ := cone_inverse (cone_restrict_id _)
+
+variable (arrowSegalC : IsEquiv (short_edges (Ar C))) (arrowSegalD : IsEquiv (short_edges (Ar D)))
+  (squaresC : SquareCondition C) (squaresD : SquareCondition D)
+
+def forwardIsEquiv : IsEquiv (Forward.map x y adj segalC) where
+  inverse := Backward.map x y adj segalD
+  left_inverse_law := (pullback_reflect _ _ (leftMapCone x y adj segalC segalD arrowSegalD squaresD)) ⁻¹
+  right_inverse_law := (pullback_reflect _ _ (rightMapCone x y adj segalC segalD arrowSegalC squaresC)) ⁻¹
+
+def backwardIsEquiv : IsEquiv (Backward.map x y adj segalD) where
+  inverse := Forward.map x y adj segalC
+  left_inverse_law := (pullback_reflect _ _ (rightMapCone x y adj segalC segalD arrowSegalC squaresC)) ⁻¹
+  right_inverse_law := (pullback_reflect _ _ (leftMapCone x y adj segalC segalD arrowSegalD squaresD)) ⁻¹
+
+end SCT.Adjunction.HomComparison.NativeEndpoints

@@ -1,0 +1,87 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.BaseChangedHoms
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS07_SourceTarget.SourceEndpointImages
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.PostcomposedEvaluation.Postcomposition
+
+/-! Naturality of directed source evaluation for the actual base change
+of a relative functor along source evaluation of base arrows.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.RelativeAdjunctions.EvaluationBaseChange
+open SCT SCT.Operations SCT.Over SCT.Over.BaseChange SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Walking SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.DirectedPullback SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.FunctorCategory.Functoriality SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {S T P : CAT Γ} {v : MAP T S} {X Y : CategoryOverBase S} (F : FunctorOverBase X Y)
+
+def push (c : Cone X.map v P) : Cone Y.map v P :=
+  ⟨F.functor ◦ c.left, c.right, c.match ∙ restrict_triangle Y.map F.functor F.cell c.left⟩
+
+def pushImage {c d : Cone X.map v P} (t : c ≅ᶜ d) : push F c ≅ᶜ push F d where
+  left := F.functor ◁ t.left
+  right := t.right
+  compatible := by
+    let a := restrict_triangle Y.map F.functor F.cell c.left
+    let b := restrict_triangle Y.map F.functor F.cell d.left
+    change (d.match ∙ b) ∙ (Y.map ◁ (F.functor ◁ t.left)) =₂ (v ◁ t.right) ∙ (c.match ∙ a)
+    calc
+      _ =₂ d.match ∙ ((X.map ◁ t.left) ∙ a) :=
+        comp₂_cong (id₂ _) (Single.restrict_change_square Y.map F.functor X.map F.cell t.left) ∙ comp₂_assoc _ _ _
+      _ =₂ _ := comp₂_assoc _ _ _ ∙ (comp₂_cong t.compatible (id₂ a) ∙ (comp₂_assoc _ _ _) ⁻¹)
+
+def mappedImage (B : Presentation v X) (D : Presentation v Y) (k : MAP P B.category)
+    {c : Cone X.map v P} (i : cone_restrict k B.cone ≅ᶜ c) :
+    cone_restrict ((BaseChange.map B D F).functor ◦ k) D.cone ≅ᶜ push F c :=
+  cone_compose (pushImage F (cone_compose i (cone_inverse (BaseChangedHoms.pointImage B k))))
+    (BaseChangedHoms.mapPointImage B D F k)
+
+def source (X : CategoryOverBase S) : Presentation (ev₀ : MAP (Ar S) S) X :=
+  ⟨DirectedPullback.category X.map (id₁ S), cone_swap (SourceEndpointPresentation.canonical X.map),
+    SwappedCone.isPullback (e := SourceEndpointPresentation.canonicalUniversal X.map)⟩
+
+variable {x y : MAP P X.category} (u : MorphismFamily x y)
+def familyCone : Cone X.map (ev₀ : MAP (Ar S) S) P :=
+  ⟨x, (Postcomposition.map X.map u).arrow, (Postcomposition.map X.map u).source_frame ⁻¹⟩
+
+private def familyImage : cone_restrict (DirectedEvaluation.source X.map ◦ u.arrow) (source X).cone ≅ᶜ familyCone u := by
+  let c : Cone ev₀ X.map P := ⟨(Postcomposition.map X.map u).arrow, x, (Postcomposition.map X.map u).source_frame⟩
+  let frame : cone_restrict u.arrow (SourceEndpointImages.native X.map) ≅ᶜ c :=
+    ⟨id₂ _, u.source_frame, PointEvaluation.Postcomposition.frameNormalization X.map u.arrow zero u.source_frame ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))⟩
+  let native := cone_compose frame (cone_restrict_image u.arrow (SourceEndpointImages.nativeImage X.map))
+  exact cone_compose (cone_swap_identification native) (cone_swap_restrict _ _)
+
+private def postedImage : familyCone (X := Y) (Postcomposition.map F.functor u) ≅ᶜ push F (familyCone u) := by
+  let square := FamilySquare.ofComparison (FunctorTriangle.action F.functor Y.map F.cell u)
+  refine ⟨id₂ _, square.arrow, ?_⟩
+  let a := (Postcomposition.map Y.map (Postcomposition.map F.functor u)).source_frame
+  let b := (Postcomposition.map X.map u).source_frame
+  let k := restrict_triangle Y.map F.functor F.cell x
+  let d := ev₀ ◁ square.arrow
+  change (b ⁻¹ ∙ k) ∙ (Y.map ◁ id₂ _) =₂ d ∙ a ⁻¹
+  have law : b ∙ d =₂ k ∙ a := square.sourceSquare
+  apply SCT.Ident.Inverses.cancel_left b
+  apply SCT.Ident.Inverses.cancel_right a
+  calc
+    _ =₂ k ∙ a := by normalize_ident_whiskering
+    _ =₂ b ∙ d := law ⁻¹
+    _ =₂ _ := by normalize_ident
+
+def sourceFamily :
+    (DirectedEvaluation.source Y.map ◦ (Postcomposition.map F.functor u).arrow) =₁
+      ((BaseChange.map (source X) (source Y) F).functor ◦ (DirectedEvaluation.source X.map ◦ u.arrow)) := by
+  apply fun given => Framed.Universal.Recovery.identification given (source Y).universal
+  exact cone_compose (cone_inverse (mappedImage F (source X) (source Y) _ (familyImage u)))
+    (cone_compose (postedImage F u) (familyImage (Postcomposition.map F.functor u)))
+
+def sourceLaw :
+    (DirectedEvaluation.source Y.map ◦ funPost (C := «[1]») F.functor) =₁
+      ((BaseChange.map (source X) (source Y) F).functor ◦ DirectedEvaluation.source X.map) := by
+  let u : MorphismFamily (ev₀ : MAP (Ar X.category) X.category) ev₁ :=
+    ⟨id₁ _, comp_unitR _, comp_unitR _⟩
+  exact ((BaseChange.map (source X) (source Y) F).functor ◁ comp_unitR _) ∙
+    (sourceFamily F u ∙ (DirectedEvaluation.source Y.map ◁ (comp_unitR _) ⁻¹))
+end SCT.RelativeAdjunctions.EvaluationBaseChange

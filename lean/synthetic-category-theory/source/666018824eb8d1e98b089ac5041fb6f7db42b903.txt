@@ -1,0 +1,127 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS06_CounitRecognition.CounitFiberRecognition
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.ArrowConePresentations
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackInsertion
+
+/-! A terminal point of the literal relative slice realizes the counit of any
+adjunction on the given functor. The projection to the comma category is
+computed from the source coordinates of the relative slice point.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.UniversalArrows.TerminalCounitRealization
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.DirectedPullback
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence SCT.Over SCT.Fibration
+open SCT.Adjunction SCT.Adjunction.UniversalObjects SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+variable {Γ : Context} {C D : CAT Γ} (f : MAP C D) (d : MAP One D)
+local notation "N" => RelativeSlices.sliceCone f d
+local notation "E" => SourceEndpointPresentation.canonical f
+local notation "ue" => SourceEndpointPresentation.canonicalUniversal f
+local notation "sl" => SliceEndpointFibers.slice d
+local notation "p" => DirectedPullback.right f (id₁ D)
+local notation "a" => (sliceFamily d).arrow
+local notation "frame" => (sliceFamily d).source_frame
+local notation "rect" => cone_change_left (frame ⁻¹) N
+local notation "inner" => Insertion.cone a ev₀ E ue rect
+local notation "change" => comp_unitL p ∙ DirectedPullback.targetFrame f (id₁ D)
+
+/-- The fiber presentation whose inclusion reads the arrow and its source
+directly from the relative slice. -/
+def presentation : BaseChange.Presentation d ⟨DirectedPullback.category f (id₁ D), p⟩ where
+  category := RelativeSlices.slice f d
+  cone := cone_change_left change (Cone.Pasting.flatten (E).left ev₁ sl (cone_swap inner))
+  universal := isPullback_change_left _ _ (Pullback.Pasting.pasteIsPullback (E).left ev₁ sl
+    (SliceEndpointFibers.sliceUniversal d) _ (SwappedCone.isPullback (e :=
+      Insertion.isPullback a ev₀ E ue rect (isPullback_change_left _ _ (pullback_cone_isPullback _ _)))))
+
+variable {P : CAT Γ} (z : MAP P (RelativeSlices.slice f d))
+
+def sourceImage : cone_restrict ((presentation f d).cone.left ◦ z) E ≅ᶜ
+    SourceCoordinates.read f d (cone_restrict z N) := by
+  calc
+    _ ≅ᶜ cone_restrict z (Composite.cone a ev₀ rect) := cone_restrict_image z (Insertion.middleImage a ev₀ E ue rect)
+    _ ≅ᶜ cone_restrict z (SourceCoordinates.read f d N) := cone_identification_restrict_One z (LegChange.alongImage _ _ _ _)
+    _ ≅ᶜ _ := LegChange.alongRestrict _ _ _ _ _
+
+section SectionImage
+variable {P : CAT Γ} (U : UnivalentTheory) {g : MAP D C} (adj : Data f g)
+  (sec : RightAdjointSection (DirectedPullback.right f (id₁ D)))
+  (c : MAP P C) (y : MAP P D) (eps : MorphismFamily (f ◦ c) y)
+
+def prescribedSource : cone_restrict (PrescribedInputs.Right.point f c y eps) E ≅ᶜ
+    SourceCoordinates.ofFamily f c eps := by
+  apply cone_compose _ (SourceEndpointPresentation.image f c y _ _ (PrescribedInputs.Right.pointImage f c y eps))
+  apply cone_retarget_match_identification
+  exact Single.comp₂_unitL _
+
+def ofSourceImage (image : cone_restrict (sec.sectionFunctor ◦ y) E ≅ᶜ SourceCoordinates.ofFamily f c eps) :
+    PrescribedAdjointComponents.Counit.Realization adj (U.segal D) eps := by
+  have point := UniversalCone.reflect (s := E) (e := ue) _ _
+    (cone_compose (cone_inverse (prescribedSource f c y eps)) image)
+  exact PrescribedCounit.realization U adj c y eps sec
+    (cone_compose (PrescribedInputs.Right.pointImage f c y eps) (cone_action_One _ point))
+end SectionImage
+
+section Point
+variable (U : UnivalentTheory) {g : MAP D C} (adj : Data f g) (c : MAP One C)
+  (eps : MorphismFamily (f ◦ c) d) (t : MAP One (RelativeSlices.slice f d)) (ut : IsTerminal t)
+  (coords : SourceCoordinates.read f d (cone_restrict t (RelativeSlices.sliceCone f d)) ≅ᶜ SourceCoordinates.ofFamily f c eps)
+local notation "B" => presentation f d
+local notation "sec" => U.rightDirectedSectionOfAdjunction adj
+local notation "r" => RightAdjointSection.baseChangeMap (U.rezk D) B sec
+local notation "given" => PrescribedInputs.Right.point f c d eps
+
+def sectionPoint : ((sec).sectionFunctor ◦ d) =₁ given := by
+  let u := U.terminalSectionFiber B sec
+  let arrow := UniversalObjects.Terminal.canonical t ut r
+  let h := Isomorphism.Recovery.identification (U.rezk _) arrow
+    (U.toSegalTheory.terminalObjectInverse u ut arrow).lift
+  have h₁ : ((sec).sectionFunctor ◦ d) =₁ ((B).cone.left ◦ t) :=
+    ((B).cone.left ◁ h) ∙ (RightAdjointSection.baseChangeImage (U.rezk D) B sec).left ⁻¹
+  apply UniversalCone.reflect (s := E) (e := ue)
+  calc
+    _ ≅ᶜ cone_restrict ((B).cone.left ◦ t) E := cone_action_One _ h₁
+    _ ≅ᶜ SourceCoordinates.read f d (cone_restrict t N) := sourceImage f d t
+    _ ≅ᶜ SourceCoordinates.ofFamily f c eps := coords
+    _ ≅ᶜ _ := cone_inverse (prescribedSource f c d eps)
+
+def realization : PrescribedAdjointComponents.Counit.Realization adj (U.segal D) eps :=
+  PrescribedCounit.realization U adj c d eps sec
+    (cone_compose (PrescribedInputs.Right.pointImage f c d eps)
+      (cone_action_One _ (sectionPoint f d U adj c eps t ut coords)))
+
+end Point
+
+section Weakening
+open SCT.Contexts SCT.Contexts.Substitution SCT.MappingAnima.Core
+variable {I : AN Γ} (K : ContextExtension I) (U : UnivalentTheory)
+  (c : MAP One C) (eps : MorphismFamily (f ◦ c) d) (B : Cone (slice_projection d) f One)
+  (source : SourceCoordinates.read f d B ≅ᶜ SourceCoordinates.ofFamily f c eps)
+  (term : IsTerminal (pullback_factor B))
+local notation "W" => ContextExtension.weakening K
+local notation "M" => Core.map W
+local notation "i" => Core.back W
+local notation "j" => WeakeningCounitFrames.map K d f
+local notation "t" => pullback_factor B
+local notation "wf" => M f
+local notation "wd" => M d ◦ i
+
+/-- After weakening a terminal point, its independently weakened family still
+realizes the counit of any adjunction on the weakened functor. -/
+def weakened {g' : MAP (Core.obj W D) (Core.obj W C)} (A' : Data wf g') :
+    PrescribedAdjointComponents.Counit.Realization A' (U.segal _)
+      (PrescribedWeakening.atPoint K f c d eps i) := by
+  let r := RelativeSlices.slice f d
+  let weakTerm := TerminalSubstitution.terminal K.finite.products K.interval t
+    (Sums.WeakeningPullback.universal K.products K.productUniversal K.sums K.sumUniversal K.finite _ _)
+    (K.functors.isEquiv Walking.«[1]» r) term
+  let e : Equiv (Core.obj W r) (RelativeSlices.slice wf wd) := ⟨j, WeakeningCounitFrames.isEquiv K d f⟩
+  let z := j ◦ (M t ◦ i)
+  have termAt : IsTerminal z := TerminalAdjunction.equivalent e _ weakTerm
+  exact realization wf wd U A' _ _ z termAt (WeakeningCounitFrames.sourceAt K d f c eps B source)
+end Weakening
+end SCT.UniversalArrows.TerminalCounitRealization

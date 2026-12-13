@@ -1,0 +1,62 @@
+import Init.Meta
+
+/-! # Construction-local aliases
+
+`local_aliases` fixes named parameters once for same-named helpers in the current
+namespace. Helpers may be declared later. One local expander serves the whole
+block. Names in the table are reserved until the enclosing section or namespace
+ends; do not reuse them as local binders. Unlisted identifiers are unaffected.
+Fixed parameter names must not themselves be aliases, including aliases in an
+earlier active block. Empty parameter lists alias the bare helper.
+-/
+
+namespace SCT.Syntax.LocalAliases
+
+open Lean
+
+private def expand (ns : Name) (entries : List (Name × List Name)) (id : Syntax) : MacroM Syntax := do
+  let some (_, params) := entries.find? (fun entry => entry.1 == id.getId)
+    | Macro.throwUnsupported
+  let head := mkIdentFrom id (ns ++ id.getId)
+  if params.isEmpty then
+    return head
+  let args := params.toArray.map fun param =>
+    let value := mkIdentFrom id param
+    mkNode `Lean.Parser.Term.namedArgument #[mkAtom "(", value, mkAtom ":=", value, mkAtom ")"]
+  pure (mkNode `Lean.Parser.Term.app #[head, mkNullNode args])
+
+syntax localAliasEntry := ident "(" ident* ")"
+
+/-- Fix parameters for construction-local helper names with one local expander. -/
+macro "local_aliases" entries:(ppLine colGt localAliasEntry)+ : command => do
+  let currentNamespace ← Macro.getCurrNamespace
+  if currentNamespace == .anonymous then
+    Macro.throwError "local_aliases requires a named namespace"
+  let mut table : List (Name × List Name) := []
+  for entry in entries do
+    let `(localAliasEntry| $name:ident ($params:ident*)) := entry
+      | Macro.throwErrorAt entry "expected an alias name followed by parenthesized parameters"
+    unless name.getId matches .str .anonymous _ do
+      Macro.throwErrorAt name "local alias names must be simple unqualified identifiers"
+    if table.any (fun previous => previous.1 == name.getId) then
+      Macro.throwErrorAt name s!"duplicate local alias '{name.getId}'"
+    let mut names : List Name := []
+    for param in params do
+      unless param.getId matches .str .anonymous _ do
+        Macro.throwErrorAt param "local alias parameters must be simple unqualified identifiers"
+      if names.contains param.getId then
+        Macro.throwErrorAt param s!"duplicate parameter '{param.getId}' in local alias '{name.getId}'"
+      names := names ++ [param.getId]
+    table := table ++ [(name.getId, names)]
+  for (_, params) in table do
+    for param in params do
+      if table.any (fun entry => entry.1 == param) then
+        Macro.throwError s!"local alias parameter '{param}' is also an alias name in this block"
+  let ns := quote currentNamespace
+  let encodedTable := quote table
+  let id := mkIdent `id
+  let kind := mkIdent `ident
+  `(local macro_rules (kind := $kind:ident)
+    | $id:ident => SCT.Syntax.LocalAliases.expand $ns $encodedTable $id)
+
+end SCT.Syntax.LocalAliases

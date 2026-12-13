@@ -1,0 +1,90 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS05_UniversalFamilies.ContractibleFibers
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS05_Closure.BaseChange
+
+/-! The total-category formulation of
+`lem:Cocartesian_Fibration_Is_Left_Fibration_Iff_Fibers_Are_Groupoids`.
+A constant image diagram over any anima parameter lifts to the pullback over
+the core. Its constant presentation there projects back to the original arrow.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.UniversalFamilies.GroupoidFibers
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.MappingAnima.Core
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.Functoriality SCT.Cone SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Constructions SCT.Over SCT.Over.Factorization
+open SCT.Fibration SCT.Isomorphism SCT.Triangle SCT.Square.Gluing SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {E B : CAT Γ} (p : MAP E B)
+local notation "i" => coreInclusion B
+local notation "T" => Pullback i p
+
+section Reflection
+variable {P : CAT Γ} (anima : isAn P) (a : MAP P (Ar E))
+    (constant : Factorization (identityArrow (C := B)) (funPost p ◦ a))
+local notation "b" => factor constant
+local notation "liftedBase" => factor_through_core anima b
+
+/-- The matching uses the actual image of the given constant factor. -/
+def arrowCone : Cone i p (P ×ₛ «[1]») where
+  left := factor liftedBase ◦ pr₁
+  right := funUncurry a
+  «match» := by
+    calc
+      _ =₁ (i ◦ factor liftedBase) ◦ pr₁ := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ b ◦ pr₁ := by exact triangle liftedBase ▷ pr₁
+      _ =₁ funUncurry (identityArrow ◦ b) := by exact (Groupoid.Constants.restriction b) ⁻¹
+      _ =₁ funUncurry (funPost p ◦ a) := by exact evaluate_cong funEval (triangle constant)
+      _ =₁ _ := by exact funPost_uncurry p a
+
+local notation "test" => arrowCone p anima a constant
+
+def reflectFamily (groupoid : Groupoid.IsGroupoid T) : Factorization identityArrow a := by
+  let presentation := Groupoid.presentConstant groupoid (pullback_factor test)
+  let vertex := pullback₂ ◦ presentation.vertex
+  refine FunctorOverBase.functor_over vertex ?_
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal «[1]» E)
+  calc
+    _ =₁ vertex ◦ pr₁ := by exact Groupoid.Constants.restriction vertex
+    _ =₁ pullback₂ ◦ (presentation.vertex ◦ pr₁) := by exact comp_assoc _ _ _
+    _ =₁ pullback₂ ◦ pullback_factor test := by exact pullback₂ ◁ presentation.image ⁻¹
+    _ =₁ _ := by exact (pullback_factor_β test).right
+end Reflection
+
+variable {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories («[1]» (Γ := Γ)))
+    (recognition : Anima.Recognition (Γ := Γ))
+
+def reflectsConstants (total : isAn T) : Conservativity.ReflectsConstants p :=
+  Conservativity.ofAnimaFamilies interval p (fun anima a constant =>
+    reflectFamily p anima a constant (recognition.toGroupoid total))
+
+def ofLeft (left : IsLeftFibration p) : isAn T :=
+  recognition.toAnima (GroupoidBases.ofLeft _ (recognition.toGroupoid (core_isAn B))
+    (BaseChange.left (overCore p).cone (overCore p).universal left))
+
+def ofRight (right : IsRightFibration p) : isAn T :=
+  recognition.toAnima (GroupoidBases.ofRight _ (recognition.toGroupoid (core_isAn B))
+    (BaseChange.right (overCore p).cone (overCore p).universal right))
+
+local notation "S" => DirectedPullback.category p (id₁ B)
+def left (given : IsCocartesianFibration p) (total : isAn T)
+    (rezk : RezkCondition S) (segal : IsEquiv (short_edges S))
+    (arrowSegal : IsEquiv (short_edges (Ar S))) (squares : SquareCondition S) :
+    IsLeftFibration p :=
+  ConservativeFibrations.leftFibration p (reflectsConstants p interval recognition total)
+    given rezk segal arrowSegal squares
+
+local notation "D" => DirectedPullback.category (id₁ B) p
+def right (given : IsCartesianFibration p) (total : isAn T)
+    (rezk : RezkCondition D) (segal : IsEquiv (short_edges D))
+    (arrowSegal : IsEquiv (short_edges (Ar D))) (squares : SquareCondition D) :
+    IsRightFibration p := by
+  have reflected : Conservativity.ReflectsConstants (DirectedEvaluation.target p) := fun {_} => Conservativity.cancelPostcomposition (DirectedEvaluation.target p)
+    (DirectedPullback.diagram (id₁ B) p) (funPost p) (DirectedEvaluation.targetImage p).left
+    (Conservativity.functor p (reflectsConstants p interval recognition total) «[1]»)
+  exact equivalenceOfRightSection rezk segal arrowSegal squares reflected
+    (TerminalSection.ofAdjointSection rezk given)
+
+end SCT.FunctorialityUniversals.UniversalFamilies.GroupoidFibers

@@ -1,0 +1,118 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Inverses
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeIdentifications
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeTransport.ConeTransport
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.Pullbacks
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Equivalences
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.Cones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.PullbackSquares.PullbackSquares
+/-! # Pullback squares under changes of the cospan
+
+Being a pullback square is invariant under identifications of cones, under
+changing either map of the cospan along an identification, and under swapping
+the cone. In each case the factorizations and the reflection of identifications
+are transported, and the cone is recognized with `pullback_recognize`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Universality
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+open SCT.Ident.Specialization
+open SCT.Ident.Inverses
+open SCT.Cone.Identifications
+open SCT.Cone.Transport
+open SCT.Pullback
+open SCT.Equivalence
+open SCT.Cone
+open SCT.Pullback.Squares
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+section
+variable {Γ : Context}
+
+/-- A cone identified with a pullback square is a pullback square. -/
+def isPullback_cone_identification {C D E S : CAT Γ} {f : MAP C E} {g : MAP D E} {s t : Cone f g S} (Φ : ConeIdentification₁ s t) (e : IsPullback s) :
+    IsPullback t :=
+  equiv_transport (pullback_factor_cong Φ) e
+/-! ## Changing the right map of a pullback square -/
+namespace RightArrowChange
+variable {C D E S : CAT Γ} {f : MAP C E} {g g' : MAP D E} {δ : g =₁ g'} {s : Cone f g S} {e : IsPullback s}
+
+/-- Changing along `δ⁻¹` and back is the identity. -/
+private def roundtrip {T : CAT Γ} (t : Cone f g' T) :
+    ConeIdentification₁ (cone_change_right δ (cone_change_right (δ ⁻¹) t)) t :=
+  cone_retarget_match_identification (cone_change_right δ (cone_change_right (δ ⁻¹) t)) (Cone.«match» t)
+  (Single.comp₂_unitL (Cone.«match» t) ∙
+    (comp₂_cong (Single.comp₂_inverseR (δ ▷ Cone.right t)) (id₂ (Cone.«match» t)) ∙
+      ((comp₂_assoc (δ ▷ Cone.right t) ((δ ▷ Cone.right t) ⁻¹) (Cone.«match» t)) ⁻¹ ∙
+        comp₂_cong (id₂ (δ ▷ Cone.right t))
+          (comp₂_cong (preWhisker_inverse δ (Cone.right t)) (id₂ (Cone.«match» t))))))
+
+/-- Factor a cone over `f, g'` after changing it back to `f, g`. -/
+def factor {T : CAT Γ} (t : Cone f g' T) :
+    MAP T S :=
+  (UniversalCone.factor (s := s) (e := e)) (cone_change_right (δ ⁻¹) t)
+
+def β {T : CAT Γ} (t : Cone f g' T) :
+    ConeIdentification₁ (cone_restrict ((factor (s := s) (e := e) (Γ := Γ) (S := S) (f := f) (g' := g') (δ := δ)) t) (cone_change_right δ s)) t :=
+  cone_compose ((roundtrip (Γ := Γ) (f := f) (g' := g') (δ := δ)) t)
+  (cone_compose (cone_change_right_identification δ ((UniversalCone.β (s := s) (e := e)) (cone_change_right (δ ⁻¹) t)))
+    (cone_change_right_restrict δ ((factor (s := s) (e := e) (Γ := Γ) (S := S) (f := f) (g' := g') (δ := δ)) t) s))
+
+def reflect {T : CAT Γ} (h k : MAP T S) (Φ : ConeIdentification₁ (cone_restrict h (cone_change_right δ s)) (cone_restrict k (cone_change_right δ s))) :
+    h =₁ k :=
+  (UniversalCone.reflect (s := s) (e := e)) h k
+  (cone_compose (cone_change_right_inverse δ (cone_restrict k s))
+    (cone_compose (cone_change_right_identification (δ ⁻¹) (cone_change_right_restrict δ k s))
+      (cone_compose (cone_change_right_identification (δ ⁻¹) Φ)
+        (cone_compose (cone_change_right_identification (δ ⁻¹)
+            (cone_inverse (cone_change_right_restrict δ h s)))
+          (cone_inverse (cone_change_right_inverse δ (cone_restrict h s)))))))
+
+/-- The changed cone is a pullback square. -/
+def isPullback  :
+    IsPullback (cone_change_right δ s) :=
+  pullback_recognize (cone_change_right δ s) (factor (s := s) (e := e) (Γ := Γ) (S := S) (f := f) (g' := g') (δ := δ)) (β (s := s) (e := e) (Γ := Γ) (S := S) (f := f) (g' := g') (δ := δ)) (reflect (s := s) (e := e) (Γ := Γ) (S := S) (δ := δ))
+end RightArrowChange
+/-! ## Swapping a pullback square -/
+namespace SwappedCone
+variable {C D E S : CAT Γ} {f : MAP C E} {g : MAP D E} {s : Cone f g S} {e : IsPullback s}
+
+def factor {T : CAT Γ} (t : Cone g f T) :
+    MAP T S :=
+  (UniversalCone.factor (s := s) (e := e)) (cone_swap t)
+
+def β {T : CAT Γ} (t : Cone g f T) :
+    ConeIdentification₁ (cone_restrict ((factor (s := s) (e := e) (Γ := Γ) (S := S) (f := f) (g := g)) t) (cone_swap s)) t :=
+  cone_compose (cone_swap_twice t)
+  (cone_swap_image ((UniversalCone.β (s := s) (e := e)) (cone_swap t)))
+
+def reflect {T : CAT Γ} (h k : MAP T S) (Φ : ConeIdentification₁ (cone_restrict h (cone_swap s)) (cone_restrict k (cone_swap s))) :
+    h =₁ k :=
+  (UniversalCone.reflect (s := s) (e := e)) h k
+  (cone_compose (cone_swap_twice (cone_restrict k s))
+    (cone_compose (cone_swap_identification (cone_swap_restrict k s))
+      (cone_compose (cone_swap_identification Φ)
+        (cone_compose (cone_swap_identification (cone_inverse (cone_swap_restrict h s)))
+          (cone_inverse (cone_swap_twice (cone_restrict h s)))))))
+
+/-- The swapped cone is a pullback square. -/
+def isPullback  :
+    IsPullback (cone_swap s) :=
+  pullback_recognize (cone_swap s) (factor (s := s) (e := e) (Γ := Γ) (S := S) (f := f) (g := g)) (β (s := s) (e := e) (Γ := Γ) (S := S) (f := f) (g := g)) (reflect (s := s) (e := e) (Γ := Γ) (S := S))
+end SwappedCone
+
+/-- Changing the left map preserves pullback squares: swap, change the right map,
+swap back. -/
+def isPullback_change_left {C D E S : CAT Γ} {f f' : MAP C E} {g : MAP D E} (δ : f =₁ f') (s : Cone f g S) (e : IsPullback s) :
+    IsPullback (cone_change_left δ s) :=
+  SwappedCone.isPullback (e := RightArrowChange.isPullback (δ := δ) (s := cone_swap s) (e := SwappedCone.isPullback (s := s) (e := e)))
+end 
+end SCT.Cone.Universality

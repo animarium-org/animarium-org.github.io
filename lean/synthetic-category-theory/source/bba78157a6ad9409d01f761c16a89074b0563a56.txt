@@ -1,0 +1,51 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS02_SquareCoordinates.SquareCurrying.SquareCurrying
+
+/-! Recover a geometric square from an arrow in the arrow category.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Square.Recovery
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.Product.UniversalProperty SCT.Product.UniversalProperty.Calculus SCT.Product.Pairing
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P C : CAT Γ}
+local notation "I" => «[1]» (Γ := Γ)
+
+def first : MAP (P ×ₛ (I ×ₛ I)) (P ×ₛ I) := pair pr₁ (pr₂ ◦ pr₂)
+def last : MAP (P ×ₛ (I ×ₛ I)) I := pr₁ ◦ pr₂
+def backward : MAP (P ×ₛ (I ×ₛ I)) ((P ×ₛ I) ×ₛ I) := pair first last
+
+private def parameter : (pr₁ ◦ Coordinates.permute P) =₁ (pr₁ ◦ pr₁) :=
+  pair_β₁ (Coordinates.parameter P) (Coordinates.rectangle P)
+private def outer : ((pr₂ ◦ pr₂) ◦ Coordinates.permute P) =₁ (pr₂ ◦ pr₁) :=
+  pair_β₂ (Coordinates.inner P) (Coordinates.outer P) ∙
+    ((pr₂ ◁ pair_β₂ (Coordinates.parameter P) (Coordinates.rectangle P)) ∙
+      comp_assoc (Coordinates.permute P) pr₂ pr₂)
+private def inner : (last ◦ Coordinates.permute P) =₁ pr₂ :=
+  pair_β₁ (Coordinates.inner P) (Coordinates.outer P) ∙
+    ((pr₁ ◁ pair_β₂ (Coordinates.parameter P) (Coordinates.rectangle P)) ∙
+      comp_assoc (Coordinates.permute P) pr₂ pr₁)
+
+def backwardForward : (backward ◦ Coordinates.permute P) =₁ id₁ ((P ×ₛ I) ×ₛ I) :=
+  pair_projections ∙ (pair_eq (pair_η pr₁) (id₂ pr₂) ∙
+    (pair_eq (pair_eq parameter outer ∙ pair_pre pr₁ (pr₂ ◦ pr₂) (Coordinates.permute P)) inner ∙
+      pair_pre first last (Coordinates.permute P)))
+
+variable (nested : MAP P (Ar (Ar C)))
+def diagram := funUncurry (funUncurry nested)
+def square := funCurry (diagram nested ◦ backward)
+
+private def raw : Currying.reordered (square nested) =₁ diagram nested :=
+  comp_unitR (diagram nested) ∙ ((diagram nested ◁ backwardForward) ∙
+    (comp_assoc (Coordinates.permute P) backward (diagram nested) ∙
+      (funCurry_β (diagram nested ◦ backward) ▷ Coordinates.permute P)))
+
+private def innerComparison : Currying.firstCurry (square nested) =₁ funUncurry nested :=
+  funCurry_η (funUncurry nested) ∙ curry_eq funEval (funUniversal I C) (raw nested)
+
+/-- Recurrying the recovered square returns the specified arrow-category arrow. -/
+def comparison : Currying.nested (square nested) =₁ nested :=
+  funCurry_η nested ∙ curry_eq funEval (funUniversal I (Ar C)) (innerComparison nested)
+end SCT.Square.Recovery

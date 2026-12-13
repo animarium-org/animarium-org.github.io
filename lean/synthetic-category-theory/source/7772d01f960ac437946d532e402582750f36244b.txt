@@ -1,0 +1,100 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS03_InsertingPoints.InsertionImages.ParameterInsertionEvaluations
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS06_ArgumentExchange.ExchangeInsertionAssembly
+
+/-! The parameter insertion cube in its common coordinate frame. Both routes
+use the original parameter insertion and the specified product compositors.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.ExchangeParameter
+open SCT SCT.Operations SCT.Morphism SCT.Product.Constructions
+open SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence
+open SCT.Product.FirstFactorSubstitution SCT.Product.Pairing SCT.Terminal.Constructions
+open SCT.Ident.RestrictionDiagrams SCT.Ident.Coherence SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.Ident.Specialization
+open SCT.PointEvaluation.Parameters SCT.PointEvaluation.ParameterInsertionEvaluations
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q B I : CAT Γ} (a : MAP One I) (r : MAP Q P)
+local notation "S" => productMap r (id₁ I)
+local notation "R" => productMap r (id₁ B)
+local notation "V" => productMap S (id₁ B)
+local notation "i" => insert (P := Q) a
+local notation "j" => insert (P := P) a
+local notation "T" => CurryingCoordinates.insertInterval Q B a
+local notation "U" => CurryingCoordinates.insertInterval P B a
+local notation "X" => CurryingCoordinates.exchange (I := I) P B
+local notation "delta" => (ParameterInsertion.value (a := a) r) ⁻¹
+
+def changedEvaluation :=
+  SCT.Product.ExchangeTriangles.framedEvaluation (B := B) S i (j ◦ r) delta
+    (parameter a r) (SCT.PointEvaluation.ParameterInsertionEvaluations.target a r)
+
+def originalEvaluation :=
+  SCT.Product.ExchangeTriangles.framedEvaluation (B := B) j r (j ◦ r) (id₂ (j ◦ r))
+    (directParameter a r) (directTarget a r)
+
+private def finishImage : Evaluation.finish (changedEvaluation (B := B) a r) =₂
+    id₂ (pair (pair (r ◦ pr₁) (pr₂ (C := Q) (D := B))) (const (P := Q) a ◦ pr₁)) :=
+  pair_eq_id_One _ _ ∙ pair_eq_cong
+    (pair_eq_id_One _ _ ∙ pair_eq_cong (preWhisker_id₂ _ _) (id₂ _)) (preWhisker_id₂ _ _)
+
+def changedCompatibility :
+    (Evaluation.direct (changedEvaluation (B := B) a r) ∙
+      post_triangle X V T (productTriangle S i (j ◦ r) delta)) =₂
+    (Evaluation.second_stage (changedEvaluation a r) ∙
+      (Evaluation.first_stage (changedEvaluation a r) ▷ T)) :=
+  Single.comp₂_unitL _ ∙ (comp₂_cong (finishImage a r) (id₂ _) ∙
+    SCT.Product.ExchangeTriangles.framedCompatibility S i (j ◦ r) delta
+      (parameter a r) (SCT.PointEvaluation.ParameterInsertionEvaluations.target a r) (parameterCompatible a r) (targetCompatible a r))
+
+def originalCompatibility :
+    (Evaluation.direct (changedEvaluation (B := B) a r) ∙
+      post_triangle X U R (productMap_first_comp j r)) =₂
+    (Evaluation.second_stage (originalEvaluation a r) ∙
+      (Evaluation.first_stage (originalEvaluation a r) ▷ R)) := by
+  have unit : productTriangle (B := B) j r (j ◦ r) (id₂ (j ◦ r)) =₂
+      productMap_first_comp j r :=
+    Single.comp₂_unitL _ ∙ comp₂_cong (productMap_cong_id_One _ _) (id₂ _)
+  have given := SCT.Product.ExchangeTriangles.framedCompatibility (B := B) j r (j ◦ r)
+    (id₂ (j ◦ r)) (directParameter a r) (directTarget a r)
+    (directParameterCompatible a r) (directTargetCompatible a r)
+  calc
+    _ =₂ Evaluation.direct (originalEvaluation (B := B) a r) ∙
+        post_triangle X U R (productTriangle j r (j ◦ r) (id₂ (j ◦ r))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker X ◁ (unit ⁻¹)) (id₂ _))
+    _ =₂ _ := by
+      exact Single.comp₂_unitL _ ∙ (comp₂_cong (finishImage a r) (id₂ _) ∙ given)
+
+def insertionProduct : V ◦ T =₁ U ◦ R :=
+  (productMap_first_comp j r) ⁻¹ ∙ productTriangle S i (j ◦ r) delta
+
+/-- The two staged evaluations agree across the actual product insertion
+square, before converting their shared coordinate frame to the native endpoint. -/
+def compatibility :
+    ((Evaluation.second_stage (originalEvaluation (B := B) a r) ∙
+      (Evaluation.first_stage (originalEvaluation a r) ▷ R)) ∙
+        post_square_cell X R U V T (insertionProduct a r)) =₂
+    (Evaluation.second_stage (changedEvaluation a r) ∙
+      (Evaluation.first_stage (changedEvaluation a r) ▷ T)) := by
+  let D := Evaluation.direct (changedEvaluation (B := B) a r)
+  let K := productMap_first_comp (C := B) j r
+  let H := productTriangle (B := B) S i (j ◦ r) delta
+  let A := comp_assoc R U X
+  let C := comp_assoc T V X
+  have cancel : ((X ◁ K) ∙ (X ◁ insertionProduct (B := B) a r)) =₂ (X ◁ H) :=
+    (postWhisker X ◁ comp_inv_left K H) ∙ ((postWhisker_comp₂ X K (insertionProduct a r)) ⁻¹)
+  calc
+    _ =₂ (D ∙ ((X ◁ K) ∙ A)) ∙ ((A ⁻¹) ∙ ((X ◁ insertionProduct a r) ∙ C)) := by
+      exact comp₂_cong ((originalCompatibility a r) ⁻¹) (id₂ _)
+    _ =₂ D ∙ ((X ◁ K) ∙ (A ∙ ((A ⁻¹) ∙ ((X ◁ insertionProduct a r) ∙ C)))) := by
+      exact comp₂_cong (id₂ D) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ D ∙ ((X ◁ K) ∙ ((X ◁ insertionProduct a r) ∙ C)) := by
+      exact comp₂_cong (id₂ D) (comp₂_cong (id₂ _) (comp_inv_left _ _))
+    _ =₂ D ∙ (((X ◁ K) ∙ (X ◁ insertionProduct a r)) ∙ C) := by
+      exact comp₂_cong (id₂ D) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ D ∙ ((X ◁ H) ∙ C) := by exact comp₂_cong (id₂ D) (comp₂_cong cancel (id₂ C))
+    _ =₂ _ := by exact changedCompatibility a r
+
+end SCT.Morphism.Family.ExchangeParameter
+

@@ -1,0 +1,131 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS04_PairingAndParameters.DiagramFunctorCalculus
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS04_PairingAndParameters.ParameterProducts.ParameterProductSquares
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS04_PairingAndParameters.DiagramPairingRestriction
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductRestriction.ProductPairingCompositors
+
+/-! Functoriality of the fixed-parameter product at the level of complete
+diagram families. The postcomposition comparison retains the product pairing
+and the associator at each endpoint.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.ParameterProducts
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Product.ProductPairing SCT.Product.ProductFunctor
+open SCT.Product.ProductFunctorCoherence SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {C D E : CAT Γ} (P : CAT Γ)
+
+def square {F G F' G' : MAP C D} {before : DiagramFamily F G} {after : DiagramFamily F' G'}
+    {source : F =₁ F'} {target : G =₁ G'} (given : DiagramFamilySquare before after source target) :
+    DiagramFamilySquare (family P before) (family P after)
+      (productMap_cong (const (id₂ (id₁ P))) source)
+      (productMap_cong (const (id₂ (id₁ P))) target) where
+  identification := diagramChange P given.identification
+  sourceSquare := pointSquare P given.identification zero source _ _ given.sourceSquare
+  targetSquare := pointSquare P given.identification one target _ _ given.targetSquare
+
+def comparison {F G : MAP C D} {before after : DiagramFamily F G}
+    (given : DiagramFamilyIdentification One before after) :
+    DiagramFamilySquare (family P before) (family P after)
+      (id₂ (productMap (id₁ P) F)) (id₂ (productMap (id₁ P) G)) :=
+  (square P (DiagramFamilySquare.ofIdentification given)).adjust
+    (productMap_cong_id_One _ _ ∙ productMap_cong₂ (const_over_terminal _) (id₂ _))
+    (productMap_cong_id_One _ _ ∙ productMap_cong₂ (const_over_terminal _) (id₂ _))
+
+def postVertex (H : MAP D E) (F : MAP C D) :
+    (productMap (id₁ P) H ◦ productMap (id₁ P) F) =₁ productMap (id₁ P) (H ◦ F) :=
+  pair_eq (id₂ (id₁ P ◦ pr₁)) ((comp_assoc pr₂ F H) ⁻¹) ∙
+    secondFactorAtPair H (id₁ P ◦ pr₁) (F ◦ pr₂)
+
+def postcompose (H : MAP D E) {F G : MAP C D} (given : DiagramFamily F G) :
+    DiagramFamilySquare (imageDiagram (productMap (id₁ P) H) (family P given))
+      (family P (imageDiagram H given)) (postVertex P H F) (postVertex P H G) :=
+  DiagramFamilySquare.compose
+    (DiagramFamilySquare.pair (DiagramFamilySquare.refl (constantDiagram (id₁ P ◦ pr₁)))
+      ((DiagramFamilySquare.postRestriction H given pr₂).inverse))
+    (DiagramFamilySquare.pairImageSecond H (constantDiagram (id₁ P ◦ pr₁))
+      (restrictDiagram given pr₂))
+
+def postcomposeNative (H : MAP D E) {F G : MAP C D} (given : DiagramFamily F G) :
+    DiagramFamilySquare (imageDiagram (productMap (id₁ P) H) (family P given))
+      (family P (imageDiagram H given))
+      (SCT.Product.ProductRestriction.restriction_compositor F H)
+      (SCT.Product.ProductRestriction.restriction_compositor G H) :=
+  (postcompose P H given).adjust ((restrictionCompositor P F H) ⁻¹) ((restrictionCompositor P G H) ⁻¹)
+
+section Parameter
+variable {Q : CAT Γ} (k : MAP Q P)
+
+private def parameterConstant :
+    DiagramFamilySquare (imageDiagram k (constantDiagram (id₁ Q ◦ pr₁ (D := C))))
+      (constantDiagram (k ◦ pr₁)) (k ◁ comp_unitL pr₁) (k ◁ comp_unitL pr₁) :=
+  (DiagramFamilySquare.compose (DiagramFamilySquare.constantChange (k ◁ comp_unitL pr₁))
+    (DiagramFamilySquare.constantImage k (id₁ Q ◦ pr₁))).adjust (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+
+def parameterImageVertex (F : MAP C D) :
+    (productMap k (id₁ D) ◦ productMap (id₁ Q) F) =₁ productMap k F :=
+  pair_eq (k ◁ comp_unitL pr₁) (comp_unitL (F ◦ pr₂)) ∙
+    productMap_pair k (id₁ D) (id₁ Q ◦ pr₁) (F ◦ pr₂)
+
+def parameterRestrictionVertex (F : MAP C D) :
+    (productMap (id₁ P) F ◦ productMap k (id₁ C)) =₁ productMap k F :=
+  pair_eq (independentChangedFirst k C) (independentChangedSecond k F) ∙
+    pair_pre (id₁ P ◦ pr₁) (F ◦ pr₂) (productMap k (id₁ C))
+
+private def parameterImage {F G : MAP C D} (given : DiagramFamily F G) :
+    DiagramFamilySquare (imageDiagram (productMap k (id₁ D)) (family Q given))
+      (DiagramPairing.family (constantDiagram (k ◦ pr₁)) (restrictDiagram given pr₂))
+      (parameterImageVertex P k F) (parameterImageVertex P k G) :=
+  DiagramFamilySquare.compose
+    (DiagramFamilySquare.pair (parameterConstant P k)
+      (DiagramFamilySquare.identityImage (restrictDiagram given pr₂)))
+    (DiagramFamilySquare.pairImage k (id₁ D) (constantDiagram (id₁ Q ◦ pr₁))
+      (restrictDiagram given pr₂))
+
+private def restrictedConstant :
+    DiagramFamilySquare (restrictDiagram (constantDiagram (id₁ P ◦ pr₁)) (productMap k (id₁ C)))
+      (constantDiagram (k ◦ pr₁)) (independentChangedFirst k C) (independentChangedFirst k C) :=
+  (DiagramFamilySquare.compose (DiagramFamilySquare.constantChange (independentChangedFirst k C))
+    (DiagramFamilySquare.constantRestriction (id₁ P ◦ pr₁) (productMap k (id₁ C)))).adjust
+      (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+
+private def restrictedVariable {F G : MAP C D} (given : DiagramFamily F G) :
+    DiagramFamilySquare (restrictDiagram (restrictDiagram given (pr₂ (C := P))) (productMap k (id₁ C)))
+      (restrictDiagram given (pr₂ (C := Q)))
+      (independentChangedSecond k F) (independentChangedSecond k G) :=
+  DiagramFamilySquare.compose
+    (DiagramFamilySquare.parameter given (comp_unitL pr₂ ∙ pair_β₂ _ _))
+    (DiagramFamilySquare.restrictTwice given pr₂ (productMap k (id₁ C)))
+
+private def parameterRestriction {F G : MAP C D} (given : DiagramFamily F G) :
+    DiagramFamilySquare (restrictDiagram (family P given) (productMap k (id₁ C)))
+      (DiagramPairing.family (constantDiagram (k ◦ pr₁)) (restrictDiagram given pr₂))
+      (parameterRestrictionVertex P k F) (parameterRestrictionVertex P k G) :=
+  DiagramFamilySquare.compose
+    (DiagramFamilySquare.pair (restrictedConstant P k) (restrictedVariable P k given))
+    (DiagramPairing.restriction (constantDiagram (id₁ P ◦ pr₁)) (restrictDiagram given pr₂)
+      (productMap k (id₁ C)))
+
+private def parameterVertex (F : MAP C D) :
+    (parameterRestrictionVertex P k F) ⁻¹ ∙ parameterImageVertex P k F =₂
+      (productMap_separate k F) ⁻¹ := by
+  calc
+    _ =₂ (parameterRestrictionVertex P k F) ⁻¹ ∙ ((parameterImageVertex P k F) ⁻¹) ⁻¹ := by
+      exact comp₂_cong (id₂ _) ((inverse_inverse _) ⁻¹)
+    _ =₂ ((parameterImageVertex P k F) ⁻¹ ∙ parameterRestrictionVertex P k F) ⁻¹ := by
+      exact (inverse_composite _ _) ⁻¹
+    _ =₂ _ := by exact (inv₂ ◁ separateAtPair k F) ⁻¹
+
+def parameter {F G : MAP C D} (given : DiagramFamily F G) :
+    DiagramFamilySquare (imageDiagram (productMap k (id₁ D)) (family Q given))
+      (restrictDiagram (family P given) (productMap k (id₁ C)))
+      ((productMap_separate k F) ⁻¹) ((productMap_separate k G) ⁻¹) :=
+  (DiagramFamilySquare.compose ((parameterRestriction P k given).inverse)
+    (parameterImage P k given)).adjust (parameterVertex P k F) (parameterVertex P k G)
+end Parameter
+
+end SCT.Morphism.Family.ParameterProducts

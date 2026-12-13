@@ -1,0 +1,105 @@
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS04_BaseChange.BaseChange
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS05_CounitCriterion.PointwiseBeckChevalley
+
+/-! The reflection half of `lem:Local_Criterion_Cocartesian_Functor`.
+
+`BaseChange.oldProjectionInverse` relates the Beck–Chevalley family of a
+pulled-back functor, pushed to the old arrow category, to the old family
+restricted along the change of directed pullbacks
+`changeC : CT ×⃗_T T → C ×⃗_S S`. Every step there is a full family square, so
+it can be read backwards: if the pulled-back functor is cocartesian, the old
+Beck–Chevalley family is invertible on every input that lifts through
+`changeC`. When the core of `C ×⃗_S S` lifts, pointwise detection
+(`cor:Pointwise_Description_Cocartesian_Functors`, `Pointwise.ofCore`) makes the
+old functor cocartesian.
+
+This is the step (3) ⇒ (1) of the manuscript, for any base change whose
+directed pullback covers the universal object of `C ×⃗_S S`; the manuscript
+takes `T = [1] × Map([1], S)`. The implication (1) ⇒ (2) is
+`BaseChange.isCocartesian`.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.CocartesianFunctor.LocalCriterion
+open SCT SCT.Operations SCT.DirectedPullback SCT.DirectedEvaluation SCT.DirectedEvaluation.Naturality
+open SCT.Adjunction SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Isomorphism SCT.FunctorCategory.Functoriality SCT.Ident.Coherence SCT.MappingAnima.Core
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D S CT DT T : CAT Γ}
+  (p : MAP C S) (q : MAP D S) (a : MAP C D) (h : (id₁ S ◦ p) =₁ (q ◦ a))
+  (pT : MAP CT T) (qT : MAP DT T) (aT : MAP CT DT) (hT : (id₁ T ◦ pT) =₁ (qT ◦ aT))
+  (cC : MAP CT C) (cD : MAP DT D)
+  (k : (cD ◦ aT) =₁ (a ◦ cC))
+local notation "L" => funPost (C := SCT.Morphism.Walking.«[1]») cD
+variable (rezkP : RezkCondition (category p (id₁ S)))
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+  (rezkPT : RezkCondition (category pT (id₁ T)))
+  (firstT : IsCocartesianFibration pT) (secondT : IsCocartesianFibration qT)
+local notation "U" => funPost (C := SCT.Morphism.Walking.«[1]») a ◦ first.sectionFunctor
+local notation "UT" => funPost (C := SCT.Morphism.Walking.«[1]») aT ◦ firstT.sectionFunctor
+local notation "bc" => transformation p q a h rezkP first second
+variable (changeC : MAP (category pT (id₁ T)) (category p (id₁ S)))
+  (sectionImage : (funPost (C := SCT.Morphism.Walking.«[1]») cC ◦ firstT.sectionFunctor) =₁
+    (first.sectionFunctor ◦ changeC))
+variable {sourceFrame : (funPost (C := SCT.Morphism.Walking.«[1]») cD ◦
+      (secondT.sectionFunctor ◦ DirectedEvaluation.source qT)) =₁
+    ((second.sectionFunctor ◦ DirectedEvaluation.source q) ◦ funPost (C := SCT.Morphism.Walking.«[1]») cD)}
+  {targetFrame : (funPost (C := SCT.Morphism.Walking.«[1]») cD ◦ id₁ (Ar DT)) =₁
+    (id₁ (Ar D) ◦ funPost (C := SCT.Morphism.Walking.«[1]») cD)}
+  (counitImage : FamilySquare
+    (Postcomposition.map (funPost (C := SCT.Morphism.Walking.«[1]») cD) secondT.adjunction.counit)
+    (restrict_family second.adjunction.counit (funPost (C := SCT.Morphism.Walking.«[1]») cD))
+    sourceFrame targetFrame)
+
+include k sectionImage counitImage in
+/-- If the pulled-back functor is cocartesian, the old Beck–Chevalley family is
+invertible after restriction along the change of directed pullbacks. The squares
+of `BaseChange.oldProjectionInverse` are traversed in the opposite direction. -/
+def changedInverse (givenT : IsCocartesian pT qT aT hT rezkPT firstT secondT) :
+    InverseData (restrict_family bc changeC) := by
+  let counit := second.adjunction.counit
+  let counitT := secondT.adjunction.counit
+  let posted := givenT.postcompose L
+  let rawT := InverseData.ofSquare
+    ((originalSquare pT qT aT hT rezkPT firstT secondT).postcompose L) posted
+  let projected := InverseData.ofSquare (FamilySquare.postRestriction L counitT UT) rawT
+  let split := InverseData.ofSquare (counitImage.restrict UT).inverse projected
+  let changed := InverseData.ofSquare (FamilySquare.restrictTwice counit L UT).inverse split
+  let combined := InverseData.ofSquare
+    (FamilySquare.parameter counit
+      (BaseChange.liftImage p a pT aT cC cD k first firstT changeC sectionImage)).inverse changed
+  let restricted := InverseData.ofSquare (FamilySquare.restrictTwice counit U changeC) combined
+  exact InverseData.ofSquare
+    ((originalSquare p q a h rezkP first second).restrict changeC).inverse restricted
+
+include k sectionImage counitImage in
+/-- The same inverse data at any input of `C ×⃗_S S` that lifts through the change
+of directed pullbacks. -/
+def inputInverse (givenT : IsCocartesian pT qT aT hT rezkPT firstT secondT)
+    {P : CAT Γ} (input : MAP P (category p (id₁ S))) (lift : MAP P (category pT (id₁ T)))
+    (cell : (changeC ◦ lift) =₁ input) :
+    InverseData (restrict_family bc input) := by
+  let restricted := (changedInverse p q a h pT qT aT hT cC cD k rezkP first second
+    rezkPT firstT secondT changeC sectionImage counitImage givenT).restrict lift
+  let composite := InverseData.ofSquare
+    (FamilySquare.restrictTwice bc changeC lift).inverse restricted
+  exact InverseData.ofSquare (FamilySquare.parameter bc cell).inverse composite
+
+variable {categories : Localization.InvertingCategories Γ}
+  (interval : Realization.Presentation categories (SCT.Morphism.Walking.«[1]» (Γ := Γ)))
+  (rezkArD : RezkCondition (Ar D))
+
+include k sectionImage counitImage in
+/-- `lem:Local_Criterion_Cocartesian_Functor`, (3) ⇒ (1), for one base change:
+if the core of `C ×⃗_S S` lifts through the change of directed pullbacks and the
+pulled-back functor is cocartesian, then the original functor is cocartesian. -/
+def reflect (givenT : IsCocartesian pT qT aT hT rezkPT firstT secondT)
+    (lift : MAP (Core (category p (id₁ S))) (category pT (id₁ T)))
+    (cell : (changeC ◦ lift) =₁ coreInclusion (category p (id₁ S))) :
+    IsCocartesian p q a h rezkP first second :=
+  Pointwise.ofCore interval p q a h rezkP first second rezkArD
+    (inputInverse p q a h pT qT aT hT cC cD k rezkP first second rezkPT firstT secondT
+      changeC sectionImage counitImage givenT _ lift cell)
+
+end SCT.Fibration.CocartesianFunctor.LocalCriterion

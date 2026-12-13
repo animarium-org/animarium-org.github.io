@@ -1,0 +1,80 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS03_SubstitutionPullback.PullbackNaturality
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.BaseChangeEquivalences
+
+/-! Recover an equivalence and a naturality square on the contextual categories
+themselves using their native recovery cones as presentations of the generic fibers.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.LocalComparisons
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Equivalence
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Contexts.Recovery SCT.Cone SCT.Cone.Identifications
+open SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {K : AN Γ} {W : Core Γ (extend Γ K)} (P : Products.Data W)
+  (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+  (e : Equiv (S.total (One : CAT (extend Γ K))) K.category)
+  {A B C D : CAT (extend Γ K)}
+
+def presentation (A : CAT (extend Γ K)) (R : IsEquiv (localRecovery S e A)) :
+    BaseChange.Presentation (generic S e) (RelativeFamilies.object (W := W) (totalOver S e A)) :=
+  ⟨A, recoveryCone S e A, R⟩
+
+def terminalMap (f : MAP A B) : FunctorOverBase ⟨A, terminate A⟩ ⟨B, terminate B⟩ :=
+  ⟨f, terminal_identification _ _⟩
+
+variable (RA : IsEquiv (localRecovery S e A)) (RB : IsEquiv (localRecovery S e B))
+  (RC : IsEquiv (localRecovery S e C)) (RD : IsEquiv (localRecovery S e D))
+local notation "pA" => presentation S e A RA
+local notation "pB" => presentation S e B RB
+local notation "pC" => presentation S e C RC
+local notation "pD" => presentation S e D RD
+local notation "weak" => RelativeFamilies.functor (W := W)
+local notation "tot" => totalFunctor P S U e
+
+def mapImage (f : MAP A B) : IdentificationOver (A := One)
+    (terminalMap f) (BaseChange.map pA pB (weak (tot f))) := by
+  apply BaseChange.liftUnique pB (comp_over (weak (tot f)) (pA).projection) (terminalMap f)
+    (cone_inverse (LocalNaturality.coneComparison P S U e f))
+  exact SCT.Equivalence.terminal_unique₂ _ _
+
+def recover (F : EquivalenceOver (totalOver S e A) (totalOver S e B)) :
+    Equiv A B := by
+  let E := BaseChange.mapEquivalence pA pB
+    (⟨weak F.functor_over_base, Substitution.mapEquivalence W F.isEquiv⟩ : EquivalenceOver _ _)
+  exact ⟨E.functor_over_base.functor, E.isEquiv⟩
+
+/-- Totalization detects equivalences using the two actual local recovery cones. -/
+def reflectEquivalence (f : MAP A B) (equivalence : IsEquiv (S.map f)) : IsEquiv f := by
+  let E := BaseChange.mapEquivalence pA pB
+    (⟨weak (tot f), Substitution.mapEquivalence W equivalence⟩ : EquivalenceOver _ _)
+  exact equiv_transport ((mapImage P S U e RA RB f).identification ⁻¹) E.isEquiv
+
+variable (F : EquivalenceOver (totalOver S e A) (totalOver S e B))
+  (G : EquivalenceOver (totalOver S e C) (totalOver S e D))
+  (u : MAP A C) (v : MAP B D)
+  (square : IdentificationOver (A := One)
+    (comp_over G.functor_over_base (totalFunctor P S U e u))
+    (comp_over (totalFunctor P S U e v) F.functor_over_base))
+
+def naturality :
+    (recover S e RC RD G).functor ◦ u =₁ v ◦ (recover S e RA RB F).functor := by
+  let L := BaseChange.map pC pD (weak G.functor_over_base)
+  let R := BaseChange.map pA pB (weak F.functor_over_base)
+  let a := mapImage P S U e RA RC u
+  let b := mapImage P S U e RB RD v
+  let w := RelativeIdentification.Parameter.restrict W.back (RelativeFamilies.family O square)
+  let s := comp_identification_over (RelativeFamilies.composition O (tot v) F.functor_over_base)
+    (comp_identification_over w (RelativeFamilies.composition O G.functor_over_base (tot u)).symm)
+  have chain : IdentificationOver (A := One) (comp_over L (terminalMap u)) (comp_over (terminalMap v) R) := by
+    calc
+      IdentificationOver (A := One) _ _ := a.postcompose L
+      IdentificationOver (A := One) _ _ := BaseChange.mapComposition pA pC pD _ _
+      IdentificationOver (A := One) _ _ := BaseChange.mapComparison pA pD s
+      IdentificationOver (A := One) _ _ := (BaseChange.mapComposition pA pB pD _ _).symm
+      IdentificationOver (A := One) _ _ := b.symm.precompose R
+  exact chain.identification
+
+end SCT.Contexts.Substitution.LocalComparisons
+end

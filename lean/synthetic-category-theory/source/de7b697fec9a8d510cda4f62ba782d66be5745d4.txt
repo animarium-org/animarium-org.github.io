@@ -1,0 +1,68 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS02_IsomorphismEmbedding.CompositionActions.CompositionActions
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS06_Associativity.Associativity.Associativity
+
+/-! Cancellation on the category of arrows with a prescribed target.
+Reassociate, use the inverse triangle, and remove the identity. The family
+calculation supplies the matching square of the resulting cone comparison.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.CompositionAtTarget
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Triangle SCT.Triangle.Segal SCT.Equivalence
+open SCT.Ident.Coherence SCT.Ident.Coherence.Composition SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation SCT.Cone.Calculation
+variable {Γ : Context} {B C P : CAT Γ} {x y : MAP B C}
+variable (segal : IsEquiv (short_edges C)) (arrowSegal : IsEquiv (short_edges (Ar C)))
+  (squares : SCT.Square.Gluing.SquareCondition C)
+
+def cancellation (forward : MorphismFamily x y) (backward : MorphismFamily y x)
+    (law : compose segal forward backward ≅ₘ identity_family x) (cone : Cone ev₁ x P) :
+    act segal backward (act segal forward cone) ≅ᶜ cone := by
+  let original := input cone
+  let first := restrict_family forward cone.right
+  let second := restrict_family backward cone.right
+  let composed := compose segal original first
+  let inputSquare : FamilySquare (input (act segal forward cone)) composed
+      composed.source_frame (id₂ (y ◦ cone.right)) := {
+    arrow := id₂ composed.arrow
+    sourceSquare := (Single.comp₂_unitR _) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+    targetSquare := (Single.comp₂_unitL _) ⁻¹ ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)) }
+  have restrictedLaw : compose segal first second ≅ₘ identity_family (x ◦ cone.right) := by
+    calc
+      _ ≅ₘ restrict_family (compose segal forward backward) cone.right := by
+        exact restrictComposition segal forward backward cone.right
+      _ ≅ₘ restrict_family (identity_family x) cone.right := by
+        exact restrict_family_comparison cone.right law
+      _ ≅ₘ identity_family (x ◦ cone.right) := by exact IdentityTransport.restriction _ _
+  have result : retarget_family (composite segal backward (act segal forward cone))
+      composed.source_frame (id₂ (x ◦ cone.right)) ≅ₘ original := by
+    calc
+      _ ≅ₘ compose segal composed second := by
+        exact (compositionSquare segal inputSquare (FamilySquare.refl second)).comparison
+      _ ≅ₘ compose segal original (compose segal first second) := by
+        exact associativity segal arrowSegal squares original first second
+      _ ≅ₘ compose segal original (identity_family (x ◦ cone.right)) := by
+        exact composeComparison segal (frameComparison original.arrow (id₂ _) (id₂ _)) restrictedLaw
+      _ ≅ₘ original := by exact SCT.Triangle.Unit.FamilyPresentations.targetUnit original segal
+  refine { left := result.identification, right := id₂ cone.right, compatible := ?_ }
+  exact comp₂_cong ((postWhisker_id₂ x cone.right) ⁻¹) (id₂ _) ∙
+    FamilyComparison.target (given := result)
+
+/-- The left and right inverses are independent. They supply a retraction
+and a section of the same composition functor. -/
+def isEquiv (arrow : MorphismFamily x y) (left right : MorphismFamily y x)
+    (leftLaw : compose segal arrow left ≅ₘ identity_family x)
+    (rightLaw : compose segal right arrow ≅ₘ identity_family y) :
+    IsEquiv (operation segal arrow).realize :=
+  section_retraction_isEquiv
+    { «section» := (operation segal right).realize
+      section_law := ((operation segal right).inverseLaw (operation segal arrow)
+        (cancellation segal arrowSegal squares right arrow rightLaw)) ⁻¹ }
+    { retraction := (operation segal left).realize
+      retraction_law := ((operation segal arrow).inverseLaw (operation segal left)
+        (cancellation segal arrowSegal squares arrow left leftLaw)) ⁻¹ }
+end SCT.Isomorphism.CompositionAtTarget

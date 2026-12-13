@@ -1,0 +1,177 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeTransport.ConeUniversality
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.PullbackConstructions.PullbackConstructions
+
+/-! # Operations on cones
+
+A cone operation sends cones over one cospan to cones over another, compatibly
+with identifications of cones and with restriction. Applied to the universal
+cone it gives a functor between the chosen pullbacks, its realization. The
+realization acts on every cone as the operation does; if it is an equivalence,
+the operation preserves and reflects pullback squares. Operations compose, and
+an inverse law on cones gives one on realizations. The file also fixes the
+notation `s ≅ᶜ t` for single identifications of cones.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Cone
+open SCT SCT.Operations SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Ident.Coherence SCT.Ident.Coherence.Composition
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B Z A' B' Z' P Q : CAT Γ}
+
+/-! The notation `s ≅ᶜ t` and chains of cone identifications. -/
+namespace Calculation
+scoped infix:20 " ≅ᶜ " => ConeIdentification₁
+scoped instance {f : MAP A Z} {g : MAP B Z} :
+    Trans (ConeIdentification₁ (T := P) (f := f) (g := g))
+      ConeIdentification₁ ConeIdentification₁ where
+  trans before after := cone_compose after before
+end Calculation
+open scoped Calculation
+
+/-- Restricting a pullback square along an equivalence gives a pullback square. -/
+def restrictIsPullback {f : MAP A Z} {g : MAP B Z}
+    (s : Cone f g P) (r : MAP Q P) (universal : IsPullback s)
+    (equivalence : IsEquiv r) : IsPullback (cone_restrict r s) :=
+  equiv_transport ((pullback_factor_restrict r s) ⁻¹)
+    (equiv_compose r (pullback_factor s) equivalence universal)
+
+/-- A cone operation from cones over `f, g` to cones over `f', g'`: an action on
+cones of every vertex, compatible with identifications of cones and with
+restriction. -/
+structure ConeOperation (f : MAP A Z) (g : MAP B Z)
+    (f' : MAP A' Z') (g' : MAP B' Z') where
+  act : {P : CAT Γ} → Cone f g P → Cone f' g' P
+  compare : {P : CAT Γ} → {s t : Cone f g P} →
+    ConeIdentification₁ s t → ConeIdentification₁ (act s) (act t)
+  restrict : {P Q : CAT Γ} → (s : Cone f g P) → (r : MAP Q P) →
+    ConeIdentification₁ (cone_restrict r (act s)) (act (cone_restrict r s))
+
+namespace ConeOperation
+variable {f : MAP A Z} {g : MAP B Z} {f' : MAP A' Z'} {g' : MAP B' Z'}
+variable (operation : ConeOperation f g f' g')
+
+/-- The realization: the factorization of the operated universal cone. -/
+def realize : MAP (Pullback f g) (Pullback f' g') :=
+  pullback_factor (operation.act (pullback_cone f g))
+
+/-- The realization acts on every cone as the operation does. -/
+def computation (s : Cone f g P) :
+    cone_restrict (operation.realize ◦ pullback_factor s) (pullback_cone f' g')
+      ≅ᶜ operation.act s := by
+  calc
+    _ ≅ᶜ cone_restrict (pullback_factor s) (operation.act (pullback_cone f g)) := by
+      exact cone_restrict_image _ (pullback_factor_β _)
+    _ ≅ᶜ operation.act (cone_restrict (pullback_factor s) (pullback_cone f g)) := by
+      exact operation.restrict _ _
+    _ ≅ᶜ operation.act s := by exact operation.compare (pullback_factor_β s)
+
+/-- An operation with invertible realization preserves pullback squares. -/
+def preservesPullback (equivalence : IsEquiv operation.realize)
+    (s : Cone f g P) (universal : IsPullback s) : IsPullback (operation.act s) :=
+  isPullback_cone_identification (operation.computation s)
+    (restrictIsPullback (pullback_cone f' g') _ (pullback_cone_isPullback f' g')
+      (equiv_compose _ _ universal equivalence))
+
+/-- An inverse law of operations on cones gives one of realizations. -/
+def inverseLaw (reverse : ConeOperation f' g' f g)
+    (law : {P : CAT Γ} → (s : Cone f g P) → reverse.act (operation.act s) ≅ᶜ s) :
+    (reverse.realize ◦ operation.realize) =₁ id₁ (Pullback f g) := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ reverse.act (operation.act (pullback_cone f g)) := by
+      exact reverse.computation _
+    _ ≅ᶜ pullback_cone f g := by exact law _
+    _ ≅ᶜ cone_restrict (id₁ _) (pullback_cone f g) := by
+      exact cone_inverse (cone_restrict_id _)
+
+end ConeOperation
+end SCT.Cone
+
+namespace SCT.Cone.ConeOperation
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context}
+/-- The realization precomposed with any `k` acts as the operation on `k^*` of
+the universal cone. -/
+def imageAt {A B Z A' B' Z' P : CAT Γ}
+    {f : MAP A Z} {g : MAP B Z} {f' : MAP A' Z'} {g' : MAP B' Z'}
+    (operation : ConeOperation f g f' g') (k : MAP P (SCT.Pullback.Pullback f g)) :
+    cone_restrict (operation.realize ◦ k) (SCT.Pullback.pullback_cone f' g') ≅ᶜ
+      operation.act (cone_restrict k (SCT.Pullback.pullback_cone f g)) := by
+  calc
+    _ ≅ᶜ cone_restrict k (operation.act (SCT.Pullback.pullback_cone f g)) := by
+      exact cone_restrict_image _ (SCT.Pullback.pullback_factor_β _)
+    _ ≅ᶜ _ := by exact operation.restrict _ _
+
+end SCT.Cone.ConeOperation
+
+/-! ## Composition of cone operations -/
+namespace SCT.Cone.ConeOperation
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B Z A' B' Z' A'' B'' Z'' : CAT Γ}
+  {f : MAP A Z} {g : MAP B Z} {f' : MAP A' Z'} {g' : MAP B' Z'}
+  {f'' : MAP A'' Z''} {g'' : MAP B'' Z''}
+  (after : ConeOperation f' g' f'' g'') (before : ConeOperation f g f' g')
+
+/-- The composite operation `after ∘ before`. -/
+def comp : ConeOperation f g f'' g'' where
+  act := fun s => after.act (before.act s)
+  compare := fun given => after.compare (before.compare given)
+  restrict := fun s r => cone_compose (after.compare (before.restrict s r))
+    (after.restrict (before.act s) r)
+
+/-- The realization of the composite restricts the universal cone as the
+composite of the realizations does. -/
+def compositionCone :
+    cone_restrict (comp after before).realize (pullback_cone f'' g'') ≅ᶜ
+      cone_restrict (after.realize ◦ before.realize) (pullback_cone f'' g'') :=
+  cone_compose (cone_inverse (after.computation (before.act (pullback_cone f g))))
+    (pullback_factor_β _)
+
+/-- The realization of the composite is the composite of the realizations. -/
+def composition : (comp after before).realize =₁ (after.realize ◦ before.realize) :=
+  pullback_reflect _ _ (compositionCone after before)
+
+end SCT.Cone.ConeOperation
+
+/-! ## Reflecting pullback squares -/
+namespace SCT.Cone
+open SCT SCT.Operations SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B Z A' B' Z' P Q : CAT Γ}
+
+/-- If a pullback square restricts along `r` to a pullback square, `r` is an
+equivalence. -/
+def restrictionIsEquiv {f : MAP A Z} {g : MAP B Z} (s : Cone f g P) (r : MAP Q P)
+    (original : IsPullback s) (restricted : IsPullback (cone_restrict r s)) : IsEquiv r :=
+  equiv_cancel_left r (pullback_factor s) original
+    (equiv_transport (pullback_factor_restrict r s) restricted)
+
+namespace ConeOperation
+variable {f : MAP A Z} {g : MAP B Z} {f' : MAP A' Z'} {g' : MAP B' Z'}
+
+/-- An operation with invertible realization reflects pullback squares. -/
+def reflectsPullback (operation : ConeOperation f g f' g') (equivalence : IsEquiv operation.realize)
+    (s : Cone f g P) (universal : IsPullback (operation.act s)) : IsPullback s :=
+  equiv_cancel_left (pullback_factor s) operation.realize equivalence
+    (restrictionIsEquiv (pullback_cone f' g') _ (pullback_cone_isPullback f' g')
+      (isPullback_cone_identification (cone_inverse (operation.computation s)) universal))
+end ConeOperation
+
+/-- Swapping and changing the right map reflect pullback squares. -/
+def swapReflectsPullback {f : MAP A Z} {g : MAP B Z} (s : Cone f g P)
+    (universal : IsPullback (cone_swap s)) : IsPullback s :=
+  isPullback_cone_identification (cone_swap_twice s) (SwappedCone.isPullback (e := universal))
+
+def changeRightReflectsPullback {f : MAP A Z} {g g' : MAP B Z} (change : g =₁ g')
+    (s : Cone f g P) (universal : IsPullback (cone_change_right change s)) : IsPullback s :=
+  isPullback_cone_identification (cone_change_right_inverse change s)
+    (RightArrowChange.isPullback (δ := change ⁻¹) (e := universal))
+end SCT.Cone

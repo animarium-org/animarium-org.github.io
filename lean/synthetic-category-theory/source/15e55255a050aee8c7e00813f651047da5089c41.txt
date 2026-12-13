@@ -1,0 +1,74 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS07_SourceTarget.EndpointMateHom
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS05_Uniqueness.HomPrecomposition
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS02_HomMaps.HomFormulaRestriction
+
+/-! The unit-law reduction for the selected endpoint mate. Restriction and
+Hom naturality keep their full endpoint frames. The remaining source left
+triangle comparison is a separate obligation, not an assumed law here.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.EndpointMateUnit
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Adjunction
+open SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing
+open SCT.Ident.Coherence SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C₀ C₁ E₀ E₁ : CAT Γ} {L : MAP C₀ C₁} {P : MAP E₀ E₁}
+  (B : MAP C₀ E₀) (b : MAP C₁ E₁)
+  (source : RightAdjointSection L) (base : RightAdjointSection P)
+  (beta : (P ◦ B) =₁ (b ◦ L))
+local notation "R" => source.sectionFunctor
+local notation "Q" => base.sectionFunctor
+
+/-- The original posted source unit, with the right-adjoint composite
+parenthesized for restriction of the selected mate. -/
+def before : MorphismFamily B ((B ◦ R) ◦ L) :=
+  retarget_family (Postcomposition.map B source.adjunction.unit)
+    (comp_unitR B) ((comp_assoc L R B) ⁻¹)
+
+/-- The actual counit input restricted to the original left adjoint. -/
+def inputAtLeft : MorphismFamily (P ◦ ((B ◦ R) ◦ L)) (b ◦ L) :=
+  retarget_family (restrict_family (EndpointMateHom.input B b source beta) L)
+    (comp_assoc L (B ◦ R) P) (id₂ _)
+
+variable (segalE₀ : IsEquiv (short_edges E₀))
+
+/-- Restrict the same chosen mate, without substituting an independent
+right comparison. -/
+def mateAtLeft : MorphismFamily ((B ◦ R) ◦ L) (Q ◦ (b ◦ L)) :=
+  retarget_family (restrict_family (EndpointMates.mate B b source base beta segalE₀) L)
+    (id₂ _) (comp_assoc L b Q)
+
+/-- The full restriction square of the Hom formula gives the normalized
+restriction comparison for this selected mate. -/
+def restriction : mateAtLeft B b source base beta segalE₀ ≅ₘ
+    HomComparison.toRight base.adjunction segalE₀ (inputAtLeft B b source beta) := by
+  let formula := ((FamilySquare.ofIdentification
+    (EndpointMateHom.formula B b source base beta segalE₀)).restrict L).adjust
+      (preWhisker_id₂ _ _) (preWhisker_id₂ _ _)
+  let restricted := HomComparison.toRightRestriction base.adjunction segalE₀
+    (EndpointMateHom.input B b source beta) L
+  exact ((FamilySquare.compose restricted formula).adjust
+    (SCT.Ident.Inverses.Single.comp₂_unitR _) (SCT.Ident.Inverses.Single.comp₂_unitR _)).comparison
+
+variable (segalE₁ : IsEquiv (short_edges E₁))
+  (arrowSegalE₀ : IsEquiv (short_edges (Ar E₀))) (squaresE₀ : SquareCondition E₀)
+
+/-- Reduce the actual unit/mate composite to a transpose of the posted
+source triangle. No unit compatibility is supplied as an input. -/
+def precomposition :
+    compose segalE₀ (before B source) (mateAtLeft B b source base beta segalE₀) ≅ₘ
+      HomComparison.toRight base.adjunction segalE₀
+        (compose segalE₁ (Postcomposition.map P (before B source))
+          (inputAtLeft B b source beta)) := by
+  calc
+    _ ≅ₘ compose segalE₀ (before B source)
+        (HomComparison.toRight base.adjunction segalE₀ (inputAtLeft B b source beta)) := by
+      exact composeComparison segalE₀ (refl _) (restriction B b source base beta segalE₀)
+    _ ≅ₘ _ := by
+      exact reverse (HomComparison.toRightPrecomposition base.adjunction segalE₀ segalE₁
+        arrowSegalE₀ squaresE₀ (before B source) (inputAtLeft B b source beta))
+
+end SCT.Fibration.EndpointMateUnit

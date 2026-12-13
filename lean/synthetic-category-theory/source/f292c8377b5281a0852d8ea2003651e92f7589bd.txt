@@ -1,0 +1,126 @@
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS04_RelativeSums.RelativeSumHomAction
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS04_RelativeSums.RelativeSumRepresentationNaturality
+
+/-! Underlying family computation for the represented hom action. The endpoint
+uses one fixed source alignment and the same global decoding frames as recovery.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Sums.RelativeRepresentation.Paths
+open SCT SCT.Operations SCT.Over SCT.Cone SCT.Cone.Identifications
+open SCT.Over.Identifications.OverBase SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.EndpointTransport SCT.Ident.Square SCT.Ident.Whiskering
+open SCT.Terminal SCT.Terminal.Constructions SCT.Pullback
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.FunctorCategory.Evaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+private def nativeEvaluationImage {Γ : Context} {Z R V : CAT Γ}
+    {X Y : CategoryOverBase Z} {h k : MAP R (RelativeMapping.object X Y)}
+    (α : MAP V (Ident h k)) :
+    (RelativeMapping.Paths.evaluatedPathCone X Y h k).left ◦ α =₁
+      (RelativeMapping.Families.action α).identification :=
+  uncurry_eq_evaluate (pullback₁ ◁ α) ∙ comp_assoc _ _ _
+
+private def decodedSquare {Γ : Context} {Z V : CAT Γ} {X Y : CategoryOverBase Z}
+    (F G : FunctorOverBase X Y) (given : IdentificationOver (A := V) F G) :
+    let α := RelativeMapping.Paths.Decoding.recover (RelativeMapping.decodeName F) (RelativeMapping.decodeName G) given
+    FixedSides.Square
+      ((RelativeMapping.Families.action α).identification ▷ (RelativeMapping.unitInverse X).functor)
+      given.identification (RelativeMapping.decodeName F).identification (RelativeMapping.decodeName G).identification := by
+  let source := RelativeMapping.decodeName F
+  let target := RelativeMapping.decodeName G
+  let α := RelativeMapping.Paths.Decoding.recover source target given
+  let j := (RelativeMapping.unitInverse X).functor
+  have computation := RelativeMapping.Paths.Decoding.computation source target α
+  have image := RelativeMapping.Paths.Decoding.recoveryCertificate source target given
+  apply changeEndpoints_to_square (const source.identification) (const target.identification)
+  calc
+    _ =₁ changeEndpoints (const source.identification) (const target.identification)
+        (((RelativeMapping.Paths.evaluatedPathCone X Y (RelativeMapping.name F) (RelativeMapping.name G)).left ◦ α) ▷ j) := by
+      exact changeEndpoints_cong _ _ ((preWhisker j ◁ nativeEvaluationImage α) ⁻¹)
+    _ =₁ _ := by
+      exact image.left ∙ (computation.left ⁻¹ ∙ (changeEndpoints₂_evaluate _ _ _) ⁻¹)
+
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (K : PreservesProducts W) (P : Products.Data W) (S : Data W)
+  {B : CAT (extend Γ A)} {Z Y : CAT Γ}
+  (p : MAP (S.total B) Z) (b : MAP B (W.obj Z)) (beta : S.flatten p =₁ b)
+  (q : MAP Y Z) (O : FamilyOperations.Finite W)
+  (F G : FunctorOverBase (CategoryOverBase.category_over (S.total B) p)
+    (CategoryOverBase.category_over Y q))
+local notation "X" => CategoryOverBase.category_over (S.total B) p
+local notation "Yq" => CategoryOverBase.category_over Y q
+local notation "LB" => CategoryOverBase.category_over B b
+local notation "LY" => CategoryOverBase.category_over (W.obj Y) (W.map q)
+local notation "E" => comparison K P S p b beta q
+local notation "h" => RelativeMapping.name F
+local notation "k" => RelativeMapping.name G
+local notation "LF" => RelativeExtension.restrict S p b beta q F
+local notation "LG" => RelativeExtension.restrict S p b beta q G
+
+/-- The endpoint square reduces the hom action to weakening of the recovered
+global identification, followed by the actual sum pair. -/
+def namedEndpointSquare {R : CAT Γ} (given : IdentificationOver (A := R) F G) :
+    let α := RelativeMapping.Paths.Decoding.recover (RelativeMapping.decodeName F) (RelativeMapping.decodeName G) given
+    FixedSides.Square
+      ((RelativeMapping.Families.action (Products.RelativePaths.localPath P LB LY E h k α)).identification ▷
+        (TerminalFamily.inverse W LB).functor)
+      (Restriction.actionFamily S given.identification)
+      (namedEndpoint K P S p b beta q O F).identification
+      (namedEndpoint K P S p b beta q O G).identification := by
+  let α := RelativeMapping.Paths.Decoding.recover (RelativeMapping.decodeName F) (RelativeMapping.decodeName G) given
+  let δ := (RelativeMapping.Families.action α).identification
+  let i := (RelativeEvaluationTransport.sourceComparison K One X).functor
+  let pair := (RelativeExtension.pair S p b beta).functor
+  let pairFamily := (RelativeMapping.sourceMap (W.obj One) (RelativeExtension.pair S p b beta)).functor
+  let t := (TerminalFamily.inverse W LB).functor
+  let j := (RelativeMapping.unitInverse X).functor
+  have a1 := FixedSides.pre t (evaluatedImageNaturality K P S p b beta q O α)
+  have a2 := FixedSides.pre t (preWhisker_comp (W.family δ) i pairFamily)
+  have a3 := preWhisker_comp (W.family δ) (i ◦ pairFamily) t
+  have a4 := (interchange_fixedInner (W.family δ) (namedSourceAlignment K S p b beta O).identification) ⁻¹
+  have a5 := FixedSides.reverse (preWhisker_comp (W.family δ) (W.map j) pair)
+  have a6 := FixedSides.pre pair (FixedSides.reverse (RelativeFamilies.preSquare O δ j))
+  have a7 := FixedSides.pre pair (RelativeFamilies.square O (decodedSquare F G given))
+  exact FixedSides.followedBy
+    (FixedSides.followedBy
+      (FixedSides.followedBy
+        (FixedSides.followedBy
+          (FixedSides.followedBy (FixedSides.followedBy a1 a2) a3) a4) a5) a6) a7
+
+/-- The actual hom-induced action has the specified absolute pairing image.
+This compares underlying families; its full compatibility is retained by the
+hom cone itself, without comparison to an independently selected path cone. -/
+def forwardUnderlying {R : CAT Γ} (given : IdentificationOver (A := R) F G) :
+    (forward K P S p b beta q O F G given).identification =₁
+      S.flattenFamily F.functor G.functor ◦ W.map given.identification := by
+  let α := RelativeMapping.Paths.Decoding.recover (RelativeMapping.decodeName F) (RelativeMapping.decodeName G) given
+  let localα := Products.RelativePaths.localPath P LB LY E h k α
+  let evalCone := RelativeMapping.Paths.evaluatedPathCone LB LY (P.uncurry (E ◦ h)) (P.uncurry (E ◦ k))
+  let source := namedEndpoint K P S p b beta q O F
+  let target := namedEndpoint K P S p b beta q O G
+  let t := (TerminalFamily.inverse W LB).functor
+  let restrictOp := RelativeIdentification.Precomposition.operation (TerminalFamily.inverse W LB)
+    (RelativeMapping.evaluate LB LY (P.uncurry (E ◦ h)))
+    (RelativeMapping.evaluate LB LY (P.uncurry (E ◦ k)))
+  let endpointOp := RelativeIdentification.EndpointTransport.operation source target
+  have computation : cone_restrict localα (cone K P S p b beta q O F G) ≅ᶜ
+      endpointOp.act (restrictOp.act (cone_restrict localα evalCone)) :=
+    cone_compose (endpointOp.compare (restrictOp.restrict evalCone localα))
+      (endpointOp.restrict (restrictOp.act evalCone) localα)
+  have normalized : (forward K P S p b beta q O F G given).identification =₁
+      Restriction.actionFamily S given.identification := by
+    calc
+      _ =₁ (endpointOp.act (restrictOp.act (cone_restrict localα evalCone))).left := by exact computation.left
+      _ =₁ changeEndpoints (const source.identification) (const target.identification)
+          ((evalCone.left ◦ localα) ▷ t) := by exact changeEndpoints₂_evaluate _ _ _
+      _ =₁ changeEndpoints (const source.identification) (const target.identification)
+          ((RelativeMapping.Families.action localα).identification ▷ t) := by
+        exact changeEndpoints_cong _ _ (preWhisker t ◁ nativeEvaluationImage localα)
+      _ =₁ Restriction.actionFamily S given.identification := by
+        exact square_to_changeEndpoints _ _ _ _ (namedEndpointSquare K P S p b beta q O F G given)
+  exact (Restriction.actionFamilyImage S given.identification) ⁻¹ ∙ normalized
+
+end SCT.Contexts.Sums.RelativeRepresentation.Paths
+end

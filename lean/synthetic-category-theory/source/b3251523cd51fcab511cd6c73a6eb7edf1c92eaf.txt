@@ -1,0 +1,116 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS02_PrescribedUniversalArrows.PrescribedCoreArrows
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS01_DirectedSections.PrescribedAdjointComponents
+
+/-! A right adjoint section of the directed projection whose whole cone
+agrees with a prescribed family realizes that family by the actual counit.
+The Hom comparison carries the section to the identity-arrow section, so
+the transpose is invertible. Rezk recovery gives one common identification
+for the object prescription and the counit prescription.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.UniversalArrows.PrescribedCounit
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Adjunction SCT.Adjunction.HomComparison SCT.Isomorphism SCT.DirectedPullback
+open SCT.Cone SCT.Cone.Identifications SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Product.UniversalProperty.Coordinates SCT.UniversalArrows.PrescribedInputs
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A C D : CAT Γ} {f : MAP C D} {g : MAP D C}
+    (theory : Theory.UnivalentTheory) (adj : Data f g) (c : MAP A C) (d : MAP A D)
+    (eps : MorphismFamily (f ◦ c) d)
+local notation "prescribed" => Right.cone f c d eps
+local notation "mate" => toRight adj (theory.segal C) eps
+local notation "F" => Forward.map adj (theory.segal C)
+local notation "G" => Backward.map adj (theory.segal D)
+local notation "i" => RightAdjointSection.sectionFunctor (theory.leftDirectedIdentitySection g)
+local notation "diag" => DirectedPullback.diagram (id₁ C) g
+
+/-- Only the source adapter must be prescribed to apply the forward Hom formula.
+The target adapter is read from the two displayed target frames of the arrow. -/
+def prescribedTranspose :
+    (Forward.act adj (theory.segal C) prescribed).left =₁ (mate).arrow := by
+  let input := ConeFrames.leftInput prescribed
+  let square := FamilySquare.compose
+    (FamilySquare.retarget eps (id₂ _) ((comp_unitL d) ⁻¹)).inverse
+    (ArrowConeFamilies.arrowImage f (id₁ D) c d (Right.input f c d eps))
+  let target := (eps.target_frame ∙ (ev₁ ◁ square.arrow)) ∙ input.target_frame ⁻¹
+  have framed : FamilySquare input eps (f ◁ pair_β₁ c d) target := {
+    arrow := square.arrow
+    sourceSquare := (comp₂_cong
+      (Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _)) (id₂ _)) ∙ square.sourceSquare
+    targetSquare := (inv_comp_right _ _) ⁻¹ }
+  exact (toRightSquare adj (theory.segal C) framed).arrow
+
+variable (s : RightAdjointSection (DirectedPullback.right f (id₁ D)))
+
+/-- Uniqueness of a right adjoint identifies the chosen section with the
+backward Hom image of the identity section of the other directed projection. -/
+private def sectionImage : (F ◦ s.sectionFunctor) =₁ i := by
+  have sectionComparison : s.sectionFunctor =₁ (G ◦ i) :=
+    theory.rightAdjointIdentification s.adjunction (theory.rightDirectedSectionOfAdjunction adj).adjunction
+  calc
+    _ =₁ F ◦ (G ◦ i) := by exact F ◁ sectionComparison
+    _ =₁ (F ◦ G) ◦ i := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ i := by
+      exact (rightMapInverse adj (theory.segal C) (theory.segal D)
+        (theory.segal (Ar C)) (theory.squares C)) ▷ i
+    _ =₁ i := by exact comp_unitL _
+
+variable (given : cone_restrict (s.sectionFunctor ◦ d) (DirectedPullback.cone f (id₁ D)) ≅ᶜ Right.cone f c d eps)
+
+def transposeInvertible : InverseData mate := by
+  let image := cone_compose (Forward.compare adj (theory.segal C) given)
+    ((Forward.operation adj (theory.segal C)).imageAt (s.sectionFunctor ◦ d))
+  have sectionDiagram : (diag ◦ i) =₁ (identityArrow ◦ g) :=
+    DirectedSection.Left.diagramImage g (theory.rezk C) (theory.toSegalTheory.targetEvaluation C)
+      (theory.toSegalTheory.targetEvaluationSection C)
+  apply InverseData.ofLift
+  refine ⟨identityIso C ◦ (g ◦ d), ?_⟩
+  calc
+    _ =₁ (projection ◦ identityIso C) ◦ (g ◦ d) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ identityArrow ◦ (g ◦ d) := by exact identityIsoArrow C ▷ (g ◦ d)
+    _ =₁ (identityArrow ◦ g) ◦ d := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (diag ◦ i) ◦ d := by exact sectionDiagram ⁻¹ ▷ d
+    _ =₁ diag ◦ (i ◦ d) := by exact comp_assoc _ _ _
+    _ =₁ diag ◦ ((F ◦ s.sectionFunctor) ◦ d) := by
+      exact diag ◁ ((sectionImage theory adj s) ⁻¹ ▷ d)
+    _ =₁ diag ◦ (F ◦ (s.sectionFunctor ◦ d)) := by exact diag ◁ comp_assoc _ _ _
+    _ =₁ (Forward.act adj (theory.segal C) prescribed).left := by exact image.left
+    _ =₁ (mate).arrow := by exact prescribedTranspose theory adj c d eps
+
+def realization : PrescribedAdjointComponents.Counit.Realization adj (theory.segal D) eps :=
+  theory.realizeCounit adj eps (transposeInvertible theory adj c d eps s given)
+
+end SCT.UniversalArrows.PrescribedCounit
+
+namespace SCT.UniversalArrows.PrescribedCoreArrows
+open SCT SCT.Operations SCT.Adjunction SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.MappingAnima.Core SCT.FunctorialityUniversals.UniversalFamilies
+open SCT.UniversalArrows.PrescribedInputs
+open scoped SCT SCT.Operations
+variable {Γ : Context} {C D : CAT Γ} (f : MAP C D) (c : MAP (Core D) C)
+    (eps : MorphismFamily (f ◦ c) (coreInclusion D)) (theory : Theory.ContextTheory)
+local notation "p" => DirectedPullback.right f (id₁ D)
+variable (terminal : IsTerminal (theory.recoveredSectionPoint (A := coreAnima D)
+    (coreProjection (DirectedPullback.right f (id₁ D))) (prescribed f c eps)))
+    (extension : TerminalExtension (DirectedPullback.right f (id₁ D)) (terminalFamily f c eps theory terminal))
+
+/-- The extension of the prescribed terminal family realizes the assigned
+objects and the assigned arrows by the counit of the same adjunction. -/
+def counitRealization := PrescribedCounit.realization theory.toUnivalentTheory
+  (adjunction f c eps theory terminal extension) c (coreInclusion D) eps extension.extended.adjointSection
+  (Right.globalConeImage f c (coreInclusion D) eps (overCore p) extension.extended.splitting extension.agreement)
+
+/-- Specializing the functoriality principle, the remaining fibration input
+is precisely the cocartesian directed right projection of Chapter 4 (2399). -/
+def rightAdjointOfCocartesianProjection (principle : Principle Γ)
+    (given : Fibration.IsCocartesianFibration p) :
+    Σ g : MAP D C, Σ A : Data f g,
+      PrescribedAdjointComponents.Counit.Realization A (theory.toUnivalentTheory.segal D) eps := by
+  let ext := principle.terminal p given (terminalFamily f c eps theory terminal)
+  exact ⟨_, adjunction f c eps theory terminal ext, counitRealization f c eps theory terminal ext⟩
+
+end SCT.UniversalArrows.PrescribedCoreArrows
+end

@@ -1,0 +1,68 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS02_ConstantComparisons.ConstantComparison
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS04_RelativeFamilies.RelativeComposition
+import SCT.Tactics.IdentificationNormalization
+
+/-! Naturality on a relative functor with its given projection cell.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.ConstantComparison
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {A B : AN Γ} {WA : Core Γ (extend Γ A)}
+  {WB : Core Γ (extend Γ B)} {G : Core (extend Γ A) (extend Γ B)}
+  (L : Constants WA WB G) (H : Cells L) (O : FamilyOperations.Finite G)
+  {Z : CAT Γ}
+
+def relativeComponent (X : CategoryOverBase Z) :
+    FunctorOverMap (L.component Z).functor
+      (RelativeFamilies.object (W := G) (RelativeFamilies.object (W := WA) X))
+      (RelativeFamilies.object (W := WB) X) :=
+  ⟨(L.component X.category).functor, (L.naturality X.map) ⁻¹⟩
+
+variable {X Y : CategoryOverBase Z} (F : FunctorOverBase X Y)
+local notation "sourceMap" => RelativeFamilies.functor (W := G) (RelativeFamilies.functor (W := WA) F)
+local notation "targetMap" => RelativeFamilies.functor (W := WB) F
+local notation "z" => Equiv.functor (L.component Z)
+
+def relativeNaturality :
+    IdentificationOver (A := One)
+      (comp_over_map z (relativeComponent L Y) sourceMap)
+      (comp_over targetMap (relativeComponent L X)) := by
+  let x := (L.component X.category).functor
+  let y := (L.component Y.category).functor
+  let f := G.map (WA.map F.functor)
+  let p := G.map (WA.map Y.map)
+  let c := G.point (WA.comp Y.map F.functor)
+  let e := G.comp (WA.map Y.map) (WA.map F.functor)
+  let t := G.point (WA.point F.cell)
+  let m := (sourceMap).cell
+  have split : m =₂ (t ∙ c ⁻¹) ∙ e ⁻¹ := by
+    exact comp₂_cong
+      (comp₂_cong (id₂ _) (O.scalarInstances.inverse (WA.comp Y.map F.functor)) ∙
+        O.scalarInstances.vertical _ _) (id₂ _)
+  have restore : t =₂ m ∙ (e ∙ c) := by
+    calc
+      _ =₂ ((t ∙ c ⁻¹) ∙ e ⁻¹) ∙ (e ∙ c) := by normalize_ident
+      _ =₂ _ := by exact comp₂_cong (split ⁻¹) (id₂ _)
+  let frame := comp_assoc f y (WB.map Y.map) ∙
+    ((L.naturality Y.map ▷ f) ∙ ((comp_assoc f p z) ⁻¹ ∙ ((z ◁ e) ∙ (z ◁ c))))
+  refine ⟨L.naturality F.functor, compatible_to_over ?_⟩
+  apply cancel_left (L.naturality X.map)
+  apply cancel_right frame
+  calc
+    _ =₂ (WB.point F.cell ▷ x) ∙ composite L Y.map F.functor := by
+      dsimp only [comp_over, relativeComponent, RelativeFamilies.functor, RelativeFamilies.object,
+        composite, frame, x, y, f, p, c, e, Trans.trans]
+      normalize_ident_whiskering
+    _ =₂ L.naturality X.map ∙ (z ◁ t) := by exact triangle L H F.cell
+    _ =₂ L.naturality X.map ∙ (z ◁ (m ∙ (e ∙ c))) := by
+      exact comp₂_cong (id₂ _) (postWhisker z ◁ restore)
+    _ =₂ _ := by
+      dsimp only [comp_over_map, frame, relativeComponent, m, f, y, p, c, e, RelativeFamilies.functor, RelativeFamilies.object]
+      normalize_ident_whiskering
+
+end SCT.Contexts.Substitution.ConstantComparison
+end

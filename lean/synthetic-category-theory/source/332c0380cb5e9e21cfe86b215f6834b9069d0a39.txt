@@ -1,0 +1,78 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS06_FunctorCategories.FunctorExchangeEndpoints.FunctorExchangeEndpoints
+
+/-! Represent the opposite endpoint of exchange directly, without passing
+through the exchange involution. Its uncurried image is part of the contract;
+compatibility with the other endpoint remains a further corner calculation.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.ExchangeOppositeEndpoint
+open SCT SCT.Operations SCT.Morphism SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.ArgumentExchange SCT.Product.Constructions
+open SCT.Product.UniversalProperty SCT.Product.UniversalProperty.Calculus
+open SCT.Terminal.Constructions SCT.PointEvaluation SCT.Ident.Coherence
+open SCT.Ident.Specialization SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P I E C : CAT Γ} (b : MAP One E)
+
+/-- Inserting the outer exchanged point removes the permutation. -/
+def insertion :
+    (permutation P E I ◦ productMap (insert (P := P) b) (id₁ I)) =₁
+      insert (P := P ×ₛ I) b := by
+  let R := productMap (insert (P := P) b) (id₁ I)
+  have first : ((pr₁ ◦ pr₁) ◦ R) =₁ (pr₁ : MAP (P ×ₛ I) P) := by
+    calc
+      _ =₁ pr₁ ◦ (insert b ◦ pr₁) := by exact (pr₁ ◁ pair_β₁ _ _) ∙ comp_assoc _ _ _
+      _ =₁ (pr₁ ◦ insert b) ◦ pr₁ := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ id₁ P ◦ pr₁ := by exact pair_β₁ _ _ ▷ pr₁
+      _ =₁ _ := by exact comp_unitL _
+  have last : ((pr₂ ◦ pr₁) ◦ R) =₁ const (P := P ×ₛ I) b := by
+    calc
+      _ =₁ pr₂ ◦ (insert b ◦ pr₁) := by exact (pr₂ ◁ pair_β₁ _ _) ∙ comp_assoc _ _ _
+      _ =₁ (pr₂ ◦ insert b) ◦ pr₁ := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ const b ◦ pr₁ := by exact pair_β₂ _ _ ▷ pr₁
+      _ =₁ _ := by exact const_pre b pr₁
+  calc
+    _ =₁ pair ((pair (pr₁ ◦ pr₁) pr₂) ◦ R) ((pr₂ ◦ pr₁) ◦ R) := by exact pair_pre _ _ _
+    _ =₁ pair (pair pr₁ pr₂) (const b) := by
+      exact pair_eq (pair_eq first (comp_unitL _ ∙ pair_β₂ _ _) ∙ pair_pre _ _ _) last
+    _ =₁ _ := by exact pair_eq pair_projections (id₂ _)
+
+variable (I C)
+local notation "χ" => exchange I E C
+local notation "P₀" => Fun I (Fun E C)
+local notation "H" => diagram (id₁ P₀)
+local notation "D" => InternalCurrying.doubleUncurry (id₁ P₀)
+local notation "R" => productMap (insert (P := P₀) b) (id₁ I)
+
+def diagramImage : funUncurry (evAt b ◦ χ) =₁ funUncurry (funPost (C := I) (evAt (C := C) b)) := by
+  have double : InternalCurrying.doubleUncurry χ =₁ (D ◦ permutation P₀ E I) :=
+    funCurry_β _ ∙ evaluate_cong funEval (funCurry_β H)
+  calc
+    _ =₁ funUncurry (funUncurry χ ◦ insert b) := by
+      exact evaluate_cong funEval (AtPoint.uncurry_image χ)
+    _ =₁ InternalCurrying.doubleUncurry χ ◦ R := by exact evaluate_restrict _ _ _
+    _ =₁ (D ◦ permutation P₀ E I) ◦ R := by exact double ▷ R
+    _ =₁ D ◦ (permutation P₀ E I ◦ R) := by exact comp_assoc _ _ _
+    _ =₁ D ◦ insert b := by exact D ◁ insertion b
+    _ =₁ evAt b ◦ funUncurry (id₁ P₀) := by exact (AtPoint.uncurry_image (funUncurry (id₁ P₀))) ⁻¹
+    _ =₁ funUncurry (funPost (evAt b) ◦ id₁ P₀) := by exact (funPost_uncurry _ _) ⁻¹
+    _ =₁ _ := by exact evaluate_cong funEval (comp_unitR _)
+
+def endpoint : (evAt b ◦ χ) =₁ funPost (C := I) (evAt (C := C) b) :=
+  SCT.FunctorCategory.Currying.reflect funEval (funUniversal I C) _ _ (diagramImage (b := b) (I := I) (C := C))
+
+def image : evaluate_eq funEval (endpoint (b := b) (I := I) (C := C)) =₂ diagramImage (b := b) (I := I) (C := C) :=
+  SCT.FunctorCategory.Currying.reflect_β funEval (funUniversal I C) _ _ _
+
+/-- The actual comparison retains its native image at the second endpoint. -/
+def pointImage (a : MAP One I) :
+    (AtPoint.uncurry_image (a := a) (funPost (C := I) (evAt (C := C) b)) ∙
+      (evAt a ◁ endpoint (b := b) (I := I) (C := C))) =₂
+      ((diagramImage (b := b) (I := I) (C := C) ▷ insert a) ∙ AtPoint.uncurry_image (a := a) (evAt b ◦ χ)) :=
+  comp₂_cong (preWhisker (insert a) ◁ image (b := b) (I := I) (C := C)) (id₂ _) ∙
+    unconst_sides₂ (AtPoint.uncurry_square (a := a) (endpoint (b := b) (I := I) (C := C)))
+
+end SCT.Fibration.ExchangeOppositeEndpoint

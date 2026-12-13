@@ -1,0 +1,154 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.BaseChangePullbacks.BaseChangePullbacks
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeCartesian.BaseChangeCartesianComparison
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.OverBaseChangeOfBase.ChangeOfBaseCalculus
+
+/-! # The legs of a base-changed pullback
+
+The right leg of the base-changed pullback square is, over `S`, the base change
+of the original right leg. The comparison is first established after
+postcomposing with the bottom functor `b`, computed from the inserted square, and
+then reflected.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.BaseChange.Pullbacks
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T : CAT Γ} {f : MAP S T} {X Y Z V : CategoryOverBase T}
+  {a : FunctorOverBase X Z} {b : FunctorOverBase Y Z}
+  (s : RelativePullback.Cone a b V)
+  (BV : Presentation f V) (BX : Presentation f X) (BY : Presentation f Y) (BZ : Presentation f Z)
+
+/-- The right leg of the base-changed square, followed by the projection. -/
+def projectedRight : FunctorOverMap f BV.over Y :=
+  comp_over_map f BY.projection (relativeCone s BV BX BY BZ).right
+
+/-- After `b`, the projected right leg agrees with the original right leg after the
+projection, by going around the square. -/
+def rightProjectionAfter : IdentificationOver (A := One)
+    (comp_over b (projectedRight s BV BX BY BZ)) (comp_over b (comp_over s.right BV.projection)) := by
+  let native := relativeCone s BV BX BY BZ
+  let rightBoundary := comp_identification_over
+    (ChangeOfBase.associatorAlong f BZ.projection (Cartesian.map BY BZ b) native.right)
+    (comp_identification_over
+      (ChangeOfBase.preAlong f (Cartesian.projection BY BZ b).symm native.right)
+      (ChangeOfBase.associativity f b BY.projection native.right).symm)
+  let across := ChangeOfBase.postAlong f BZ.projection native.matching.symm
+  let leftBoundary := comp_identification_over
+    (ChangeOfBase.associativity f a BX.projection native.left)
+    (comp_identification_over
+      (ChangeOfBase.preAlong f (Cartesian.projection BX BZ a) native.left)
+      (ChangeOfBase.associatorAlong f BZ.projection (Cartesian.map BX BZ a) native.left).symm)
+  let original := comp_identification_over (s.restrict BV.projection).matching
+    ((Cartesian.projection BV BX s.left).postcompose a)
+  exact comp_identification_over original
+    (comp_identification_over leftBoundary (comp_identification_over across rightBoundary))
+end SCT.Over.BaseChange.Pullbacks
+
+/-! ## Computing the comparison from the insertion -/
+
+namespace SCT.Over.BaseChange.Pullbacks
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+variable {S T : CAT Γ} {f : MAP S T} {X Y Z V : CategoryOverBase T}
+  {a : FunctorOverBase X Z} {b : FunctorOverBase Y Z}
+  (s : RelativePullback.Cone a b V)
+  (BV : Presentation f V) (BX : Presentation f X) (BY : Presentation f Y) (BZ : Presentation f Z)
+
+/-- The image of the inserted square. -/
+def insertionImage := Pullback.Insertion.middleImage
+  (Cartesian.map BX BZ a).functor BZ.cone.left
+  (cone_swap (Cartesian.square BY BZ b))
+  (SCT.Cone.Universality.SwappedCone.isPullback (e := Cartesian.squareUniversal BY BZ b))
+  (framedRectangle s BV BX BZ)
+
+/-- The left route around the square is the filling of the framed rectangle. -/
+def leftProjectionImage :
+    (((s.restrict BV.projection).matching.identification ∙
+        (a.functor ◁ (Cartesian.projection BV BX s.left).identification)) ∙
+      (comp_assoc (Cartesian.map BV BX s.left).functor BX.cone.left a.functor ∙
+        (((Cartesian.projection BX BZ a).identification ▷ (Cartesian.map BV BX s.left).functor) ∙
+          (comp_assoc (Cartesian.map BV BX s.left).functor (Cartesian.map BX BZ a).functor BZ.cone.left) ⁻¹))) =₂
+      (Composite.cone (Cartesian.map BX BZ a).functor BZ.cone.left (framedRectangle s BV BX BZ)).match := by
+  let L := (Cartesian.map BV BX s.left).functor
+  let p := (Cartesian.projection BX BZ a).identification
+  let q := (Cartesian.projection BV BX s.left).identification
+  let M := (s.restrict BV.projection).matching.identification
+  let A := comp_assoc L BX.cone.left a.functor
+  let U := comp_assoc L (Cartesian.map BX BZ a).functor BZ.cone.left
+  have changed : (framedRectangle s BV BX BZ).match =₂ ((M ∙ ((a.functor ◁ q) ∙ A)) ∙ (p ▷ L)) := by
+    calc
+      _ =₂ (rectangle s BV BX).match ∙ ((p ⁻¹ ▷ L) ⁻¹) := by
+        exact cone_change_left_matching _ _
+      _ =₂ (M ∙ ((a.functor ◁ q) ∙ A)) ∙ (p ▷ L) := by
+        exact comp₂_cong (comp₂_cong (id₂ _) (comp₂_cong (postWhisker a.functor ◁ inverse_inverse q) (id₂ _)))
+          (inverse_inverse _ ∙ (inv₂ ◁ preWhisker_inverse p L))
+  refine (show (Composite.cone (Cartesian.map BX BZ a).functor BZ.cone.left
+    (framedRectangle s BV BX BZ)).match =₂ _ from ?_) ⁻¹
+  calc
+    _ =₂ ((M ∙ ((a.functor ◁ q) ∙ A)) ∙ (p ▷ L)) ∙ U ⁻¹ := by
+      exact comp₂_cong changed (id₂ _)
+    _ =₂ (M ∙ ((a.functor ◁ q) ∙ A)) ∙ ((p ▷ L) ∙ U ⁻¹) := by exact comp₂_assoc _ _ _
+    _ =₂ M ∙ ((a.functor ◁ q) ∙ (A ∙ ((p ▷ L) ∙ U ⁻¹))) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+/-- After `b`, the comparison is the image of the right leg of the inserted square. -/
+def rightProjectionAfterImage : (rightProjectionAfter s BV BX BY BZ).identification =₂
+    (b.functor ◁ (insertionImage s BV BX BY BZ).right) := by
+  let image := insertionImage s BV BX BY BZ
+  let outer := cone_swap (Cartesian.square BY BZ b)
+  let R := (fiberCone s BV BX BY BZ).right
+  let result := (Composite.cone (Cartesian.map BX BZ a).functor BZ.cone.left
+    (framedRectangle s BV BX BZ)).match
+  let matching := (cone_restrict R outer).match
+  let leftRoute := ((s.restrict BV.projection).matching.identification ∙
+      (a.functor ◁ (Cartesian.projection BV BX s.left).identification)) ∙
+    (comp_assoc (Cartesian.map BV BX s.left).functor BX.cone.left a.functor ∙
+      (((Cartesian.projection BX BZ a).identification ▷ (Cartesian.map BV BX s.left).functor) ∙
+        (comp_assoc (Cartesian.map BV BX s.left).functor (Cartesian.map BX BZ a).functor BZ.cone.left) ⁻¹))
+  calc
+    _ =₂ leftRoute ∙ ((BZ.cone.left ◁ (image.left ⁻¹) ⁻¹) ∙
+        (cone_restrict R (Cartesian.square BY BZ b)).match) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ result ∙ ((BZ.cone.left ◁ image.left) ∙ matching ⁻¹) := by
+      exact comp₂_cong (leftProjectionImage s BV BX BZ)
+        (comp₂_cong (postWhisker BZ.cone.left ◁ inverse_inverse image.left)
+          (swappedRestrictionInverse (Cartesian.square BY BZ b) R))
+    _ =₂ (result ∙ (BZ.cone.left ◁ image.left)) ∙ matching ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((b.functor ◁ image.right) ∙ matching) ∙ matching ⁻¹ := by
+      exact comp₂_cong image.compatible (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+/-- The projected right leg agrees with the original right leg after the projection;
+the comparison is reflected along `b`, which needs no assumption on `b`. -/
+def rightProjection : IdentificationOver (A := One)
+    (projectedRight s BV BX BY BZ) (comp_over s.right BV.projection) :=
+  IdentificationOver.ofPost b (insertionImage s BV BX BY BZ).right
+    ((rightProjectionAfter s BV BX BY BZ).replace (rightProjectionAfterImage s BV BX BY BZ)).over
+
+/-- The cone of the right leg is the cone of the original right leg after the projection. -/
+def rightLegImage : ConeIdentification₁
+    (cone_restrict (fiberCone s BV BX BY BZ).right BY.cone)
+    (liftingCone (comp_over s.right BV.projection)) :=
+  ⟨(rightProjection s BV BX BY BZ).identification,
+    (relativeCone s BV BX BY BZ).right.cell,
+    over_to_compatible (rightProjection s BV BX BY BZ).over⟩
+
+/-- The right leg is the base change of the original right leg. -/
+def rightLegAgreement : IdentificationOver (A := One)
+    (relativeCone s BV BX BY BZ).right (BaseChange.map BV BY s.right) :=
+  liftUnique BY (comp_over s.right BV.projection) (relativeCone s BV BX BY BZ).right
+    (rightLegImage s BV BX BY BZ) (id₂ _)
+
+/-- The right leg is the induced functor of `BaseChangeCartesian.lean`. -/
+def rightCartesianAgreement : IdentificationOver (A := One)
+    (relativeCone s BV BX BY BZ).right (Cartesian.map BV BY s.right) :=
+  comp_identification_over (Cartesian.agreement BV BY s.right).symm (rightLegAgreement s BV BX BY BZ)
+
+end SCT.Over.BaseChange.Pullbacks

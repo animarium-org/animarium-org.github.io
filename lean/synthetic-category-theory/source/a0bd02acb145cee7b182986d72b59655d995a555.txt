@@ -1,0 +1,82 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreComparisonNaturality.Points
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.EndpointTransport
+
+/-! # Lifting identifications along a restriction equivalence
+
+If precomposition `u^* : Fun(B, D) → Fun(A, D)` is an equivalence, then restricting
+along `u` acts on identifications of functors `B → D` by an equivalence. So every
+identification `f ◦ u = g ◦ u` lifts to `f = g` with that restriction.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.RestrictionIdentifications
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.EvaluationRepresentation SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.Product.Constructions SCT.Equivalence SCT.Equivalence.Whiskering
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.EndpointTransport
+open SCT.Ident.Whiskering SCT.Ident.Coherence.Boundaries
+open SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D P : CAT Γ}
+
+/-- Whether restriction along `k` acts on identifications `f = g` by an equivalence is
+invariant under changing `f` and `g` along identifications. -/
+def changeEndpoints {f g f' g' : MAP B D} (k : MAP A B) (first : f =₁ f') (second : g =₁ g')
+    (given : IsEquiv (preWhisker (f := f) (g := g) k)) : IsEquiv (preWhisker (f := f') (g := g') k) :=
+  equiv_cancel_right (changeEndpoints₂ first second) _ (changeEndpoints₂_isEquiv first second)
+    (endpoint_change_preserves_isEquiv _ _ (first ▷ k) (second ▷ k)
+      (preWhisker_changeEndpoints_square k first second) given)
+
+/-- Restriction along `k ◦ l` acts by an equivalence if restriction along `k` followed
+by restriction along `l` does. -/
+def compose (f g : MAP C D) (k : MAP B C) (l : MAP A B)
+    (given : IsEquiv (preWhisker l ◦ preWhisker (f := f) (g := g) k)) :
+    IsEquiv (preWhisker (f := f) (g := g) (k ◦ l)) :=
+  endpoint_change_preserves_isEquiv _ _ (comp_assoc l k f) (comp_assoc l k g)
+    (comp₂_cong (comp_unitR (preWhisker (k ◦ l))) (id₂ _) ∙
+      (preWhisker_comp (id₁ (Ident f g)) k l ∙
+        (comp₂_cong (id₂ _) (preWhisker l ◁ comp_unitR (preWhisker k))) ⁻¹)) given
+
+variable (unit : MAP A B) (equivalence : IsEquiv (funPre (D := D) unit))
+
+/-- If `u^*` is an equivalence, restriction along `id × u` acts on identifications of
+uncurried families by an equivalence. -/
+def uncurried (first second : MAP P (Fun B D)) :
+    IsEquiv (preWhisker (f := funUncurry first) (g := funUncurry second) (productMap (id₁ P) unit)) := by
+  let before := evaluation_action funEval first second
+  let after := evaluation_action funEval (funPre unit ◦ first) (funPre unit ◦ second)
+  let action := postWhisker (f := first) (g := second) (funPre (D := D) unit)
+  have frame : SquareCell₂ (after ◦ action) (preWhisker (productMap (id₁ P) unit) ◦ before)
+      (const (funPre_uncurry unit first)) (const (funPre_uncurry unit second)) := by
+    apply replace_edges₂ ((evaluation_action_evaluate funEval action) ⁻¹ ∙
+      evaluate_eq_cong funEval (comp_unitR action)) (id₂ _)
+    exact funPre_uncurry_inputs unit (id₁ (Ident first second))
+  have topEquiv : IsEquiv (after ◦ action) := equiv_compose _ _
+    (postWhisker_isEquiv _ equivalence first second)
+    (evaluation_action_isEquiv funEval P (funUniversal A D P) _ _)
+  exact equiv_cancel_right before _ (evaluation_action_isEquiv funEval P (funUniversal B D P) first second)
+    (endpoint_change_preserves_isEquiv _ _ _ _ frame topEquiv)
+
+/-- If `u^*` is an equivalence, restriction along `u` acts on identifications `f = g` of
+functors `B → D` by an equivalence. -/
+def isEquiv (first second : MAP B D) : IsEquiv (preWhisker (f := first) (g := second) unit) := by
+  let productRestriction := productMap (id₁ One) unit
+  have onNames : IsEquiv (preWhisker (f := first ◦ (pr₂ : MAP (One ×ₛ B) B))
+      (g := second ◦ pr₂) productRestriction) :=
+    changeEndpoints productRestriction (funName_β first) (funName_β second)
+      (uncurried unit equivalence (funName first) (funName second))
+  have alongProduct : IsEquiv (preWhisker (f := first) (g := second) (pr₂ ◦ productRestriction)) :=
+    compose first second pr₂ productRestriction (equiv_compose _ _
+      (preWhisker_isEquiv _ (product_unitL_isEquiv B) first second) onNames)
+  have alongUnit : IsEquiv (preWhisker (f := first) (g := second) (unit ◦ (pr₂ : MAP (One ×ₛ A) A))) :=
+    preWhisker_transport_isEquiv ((pair_β₂ _ _) ⁻¹) first second alongProduct
+  exact equiv_cancel_left _ _ (preWhisker_isEquiv _ (product_unitL_isEquiv A) (first ◦ unit) (second ◦ unit))
+    (preWhisker_composite_isEquiv first second unit pr₂ alongUnit)
+
+/-- Lift an identification `f ◦ u = g ◦ u` to `f = g`, together with the identification
+of its restriction with the given one. -/
+def lift {first second : MAP B D} (given : (first ◦ unit) =₁ (second ◦ unit)) :
+    Factorization (preWhisker unit) given := factor_through_equiv (isEquiv unit equivalence first second) given
+end SCT.FunctorCategory.RestrictionIdentifications

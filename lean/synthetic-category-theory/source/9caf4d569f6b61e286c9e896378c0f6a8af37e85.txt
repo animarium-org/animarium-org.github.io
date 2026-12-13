@@ -1,0 +1,89 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.LocalCocartesianWeakenedDirectedHom
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.GenericFamilyHomDetection
+
+/-! Descend cocartesianness from the generic object of an anima.
+On the generic fiber of a substitution `r : P → K`, the source of the
+directed Hom test is the constant generic lift, and the identity target
+is the restriction of the given object. Generic-fiber detection then
+recovers the Hom equivalence over `P`.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.Recognition.FamilyCocartesianDescent
+open SCT SCT.Operations SCT.Theory SCT.Contexts SCT.Morphism SCT.Morphism.Family
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Fibration.Pointwise SCT.UniversalArrows.RelativeSliceHom SCT.Cone SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Ident.Coherence
+open SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} (T : ContextTheory) (K : AN Γ) {A B P : CAT Γ} (p : MAP A B)
+  (u : MAP K.category (Ar A))
+local notation "ext" => ContextTheory.extension T K
+local notation "W" => ContextExtension.weakening ext
+local notation "M" => Core.map W
+local notation "aw" => ArrowTransport.map (ContextExtension.finite ext).products (ContextExtension.interval ext).interval A
+local notation "i" => Recovery.generic (ContextExtension.sums ext) (ContextExtension.terminalSum ext)
+local notation "g" => (aw ◦ (M u ◦ i))
+local notation "E" => DirectedEvaluation.source p
+local notation "E'" => DirectedEvaluation.source (M p)
+local notation "sq" => Cocartesian.WeakenedDirectedHom.evaluation T K p
+local notation "pb" => Cocartesian.WeakenedDirectedHom.evaluationUniversal T K p
+
+variable
+  (r : MAP P K.category) (z : MAP P A)
+  {Q : CAT (extend Γ K)} (b : MAP Q ((T.extension K).weakening.obj P))
+
+local notation "X" => (M (u ◦ r) ◦ b)
+local notation "Y" => (M (identityArrow ◦ z) ◦ b)
+
+private def sourceImage (cell : (M r ◦ b) =₁ (i ◦ terminate Q)) :
+    (aw ◦ X) =₁ (g ◦ terminate Q) := by
+  calc
+    _ =₁ aw ◦ ((M u ◦ M r) ◦ b) := by exact aw ◁ ((W).comp u r ▷ b)
+    _ =₁ aw ◦ (M u ◦ (i ◦ terminate Q)) := by exact aw ◁ ((M u ◁ cell) ∙ comp_assoc _ _ _)
+    _ =₁ aw ◦ ((M u ◦ i) ◦ terminate Q) := by exact aw ◁ (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+private def targetImage : (aw ◦ Y) =₁ (identityArrow ◦ (M z ◦ b)) := by
+  calc
+    _ =₁ (aw ◦ M (identityArrow ◦ z)) ◦ b := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ ((aw ◦ M identityArrow) ◦ M z) ◦ b := by
+      exact ((comp_assoc _ _ _) ⁻¹ ∙ (aw ◁ (W).comp identityArrow z)) ▷ b
+    _ =₁ (identityArrow ◦ M z) ◦ b := by
+      exact (ArrowTransport.constant (ContextExtension.finite ext).products
+        (ContextExtension.interval ext).interval A ▷ M z) ▷ b
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+/-- Evaluate the weakened native Hom action on any anima family above the
+generic object of K. Both cospan frames are those of directed evaluation. -/
+def atParameter (h : IsCocartesianArrow (M p) g) (an : isAn Q)
+    (cell : (M r ◦ b) =₁ (i ◦ terminate Q)) :
+    IsEquiv (CompositionFunctoriality.map (M E) X Y) := by
+  have left := HomInputEquivalence.ofAfter E' (cone_restrict X sq).match (cone_restrict Y sq).match
+    (sourceImage T K u r b cell) (targetImage T K z b) (h Q an (M z ◦ b))
+  exact left_isEquiv_from_isPullback left (cone_swap (NativeSquare.square sq pb X Y))
+    (SwappedCone.isPullback (e := NativeSquare.universal sq pb X Y))
+
+local notation "fiber" => Recovery.fiber (ContextExtension.sums ext) (ContextExtension.terminalSum ext) r
+local notation "j" => Recovery.inclusion (ContextExtension.sums ext) (ContextExtension.terminalSum ext) r
+
+/-- Restrict the Hom test to the generic fiber of the substitution. -/
+def genericFiber (h : IsCocartesianArrow (M p) g) (anP : isAn P) :
+    IsEquiv (CompositionFunctoriality.map (M E) (M (u ◦ r) ◦ j) (M (identityArrow ◦ z) ◦ j)) := by
+  have anima : isAn fiber := pullback_isAn _ _ ((W).anima anP) one_isAn ((W).anima K.witness)
+  have over : (M r ◦ j) =₁ (i ◦ terminate fiber) :=
+    (i ◁ terminal_identification _ _) ∙ pullback_match
+  exact atParameter T K p u r z j h anima over
+
+/-- A family of arrows indexed by an anima is cocartesian after every
+anima substitution if its value at the generic object is cocartesian. -/
+def ofGeneric (h : IsCocartesianArrow (M p) g) : IsCocartesianArrowOver p u := by
+  intro P anP r z
+  exact GenericFamilyHomDetection.reflect T K E (u ◦ r) (identityArrow ◦ z) r
+    (genericFiber T K p u r z h anP)
+
+end SCT.Fibration.Recognition.FamilyCocartesianDescent
+end

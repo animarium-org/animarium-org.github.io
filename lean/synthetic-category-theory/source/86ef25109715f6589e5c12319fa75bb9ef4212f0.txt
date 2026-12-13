@@ -1,0 +1,77 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.PullbackProjectionEquivalences
+
+/-! # Points of a fiber lying in a section
+
+Let `cone` be a pullback square over `f : A → C` and `x : B → C`, and let `s` be
+a section of `f`. Two functors `u, v : T → P` whose left legs land in the
+section are identified as soon as their right legs are: the fiber of the left
+leg at `s` is equivalent to `B`. Over a point `x : 1 → C`, any two such
+functors are identified.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pullback.SectionFiber
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback.Squares
+open SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+section Families
+variable {Γ : Context} {A B C P T : CAT Γ} (f : MAP A C) (s : MAP C A)
+  (splitting : f ◦ s =₁ id₁ C) {x : MAP B C} (cone : Cone f x P) (universal : IsPullback cone)
+  {u v : MAP T P} {a b : MAP T C}
+  (firstImage : cone.left ◦ u =₁ s ◦ a) (secondImage : cone.left ◦ v =₁ s ◦ b)
+  (parameter : cone.right ◦ u =₁ cone.right ◦ v)
+
+/-- Functors into `P` with left legs in the section and identified right legs
+are identified. -/
+def comparisonOver : u =₁ v := by
+  let first : Cone cone.left s T := ⟨u, a, firstImage⟩
+  let second : Cone cone.left s T := ⟨v, b, secondImage⟩
+  let p := pullback₁ (f := cone.left) (g := s)
+  let projection := cone.right ◦ p
+  have lifted : pullback_factor first =₁ pullback_factor second := by
+    apply equiv_reflect (ProjectionEquivalences.fiberAtSection f s splitting cone universal)
+    calc
+      projection ◦ pullback_factor first =₁ cone.right ◦ (p ◦ pullback_factor first) := comp_assoc _ _ _
+      _ =₁ cone.right ◦ u := cone.right ◁ (pullback_factor_β first).left
+      _ =₁ cone.right ◦ v := parameter
+      _ =₁ cone.right ◦ (p ◦ pullback_factor second) := cone.right ◁ (pullback_factor_β second).left ⁻¹
+      _ =₁ projection ◦ pullback_factor second := (comp_assoc _ _ _) ⁻¹
+  exact (pullback_factor_β second).left ∙ ((p ◁ lifted) ∙ (pullback_factor_β first).left ⁻¹)
+
+end Families
+
+/-! ## Points over a point -/
+section Points
+open SCT.Terminal SCT.Terminal.Constructions
+variable {Γ : Context} {A C P T : CAT Γ} (f : MAP A C) (s : MAP C A)
+  (splitting : f ◦ s =₁ id₁ C) {x : MAP One C}
+  (cone : Cone f x P) (universal : IsPullback cone)
+  {u v : MAP T P} {a b : MAP T C}
+  (firstImage : cone.left ◦ u =₁ s ◦ a) (secondImage : cone.left ◦ v =₁ s ◦ b)
+
+/-- Over a point of `C`, functors into `P` with left legs in the section are
+identified. -/
+def comparison : u =₁ v := by
+  let first : Cone cone.left s T := ⟨u, a, firstImage⟩
+  let second : Cone cone.left s T := ⟨v, b, secondImage⟩
+  let firstLift := pullback_factor first
+  let secondLift := pullback_factor second
+  let projection := cone.right ◦ (pullback₁ (f := cone.left) (g := s))
+  have universalSection : IsEquiv projection :=
+    ProjectionEquivalences.fiberAtSection f s splitting cone universal
+  have lifted : firstLift =₁ secondLift :=
+    equiv_reflect universalSection firstLift secondLift (terminal_identification _ _)
+  calc
+    u =₁ pullback₁ ◦ firstLift := by exact (pullback_factor_β first).left ⁻¹
+    _ =₁ pullback₁ ◦ secondLift := by exact pullback₁ ◁ lifted
+    _ =₁ v := by exact (pullback_factor_β second).left
+
+/-- The corresponding identification of restricted cones. -/
+def image : ConeIdentification₁ (cone_restrict u cone) (cone_restrict v cone) :=
+  cone_action_One cone (comparison f s splitting cone universal firstImage secondImage)
+
+end Points
+
+end SCT.Pullback.SectionFiber

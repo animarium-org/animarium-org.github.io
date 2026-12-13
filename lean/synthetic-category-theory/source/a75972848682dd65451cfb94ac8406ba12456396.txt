@@ -1,0 +1,85 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS01_Substitution.SubstitutionNaturality
+
+/-! Compute the upper edge of the substitution square on the generic point.
+Its functor naturality is then obtained by reflecting the substituted pairing
+calculation along the dependent sum.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.TotalNaturality
+open SCT SCT.Operations SCT.Ident.Coherence
+open SCT.Cone SCT.Pullback SCT.Pullback.Squares SCT.Contexts.Recovery
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : AN Γ} {WA : Core Γ (extend Γ A)}
+  {WB : Core Γ (extend Γ B)} {G : Core (extend Γ A) (extend Γ B)}
+  (L : Constants WA WB G) (SA : Sums.Data WA) (SB : Sums.Data WB)
+  (eA : Equiv (SA.total (One : CAT (extend Γ A))) A.category)
+  (eB : Equiv (SB.total (One : CAT (extend Γ B))) B.category)
+  (g : MAP B.category A.category)
+  (pointImage : (L.component A.category).functor ◦ (G.map (generic SA eA) ◦ G.back) =₁
+    WB.map g ◦ generic SB eB)
+  (P : Products.Data WB) (PU : Products.Universal WB P) (U : Sums.Universal WB P SB)
+  (OB : FamilyOperations.Finite WB)
+  (C : CAT (extend Γ A))
+
+local notation "p" => projection SA eA C
+local notation "d" => fiberData L SA SB eA eB g pointImage C
+local notation "x" => GenericFiber.chosenFactor d
+local notation "t" => ContextualFiber.Total.map P PU SB U OB eB p g
+local notation "j" => ContextualFiber.inverse P PU SB U OB eB p g
+local notation "pr" => (pullback₂ : MAP (Pullback g p) (SA.total C))
+local notation "incl" => (pullback₁ : MAP (fiber SB eB (pullback₁ : MAP (Pullback g p) B.category))
+    (WB.obj (Pullback g p)))
+
+/-- The upper edge of the square, independent of the witnesses of universality. -/
+def top : MAP (SB.total (G.obj C)) (SA.total C) := pr ◦ (t ◦ SB.map x)
+
+def pair : MAP (G.obj C) (WB.obj (SA.total C)) :=
+  (L.component (SA.total C)).functor ◦ G.map (SA.pair C)
+
+def restriction : SB.flatten (top L SA SB eA eB g pointImage P PU U OB C) =₁ pair L SA C := by
+  have first : WB.map pr ◦ SB.flatten t =₁
+      (pullback₁ : MAP (Pullback (WB.map p) (WB.map g ◦ generic SB eB)) (WB.obj (SA.total C))) := by
+    calc
+      _ =₁ WB.map pr ◦ (incl ◦ j) := by
+        exact WB.map pr ◁ (ContextualFiber.Total.mapImage P PU SB U OB eB p g) ⁻¹
+      _ =₁ (WB.map pr ◦ incl) ◦ j := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ _ := by exact (ContextualFiber.inverseImage P PU SB U OB eB p g).left
+  calc
+    _ =₁ WB.map pr ◦ SB.flatten (t ◦ SB.map x) := by exact SB.flattenPost _ _
+    _ =₁ WB.map pr ◦ (SB.flatten t ◦ x) := by exact WB.map pr ◁ SB.flattenPre t x
+    _ =₁ (WB.map pr ◦ SB.flatten t) ◦ x := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ pullback₁ ◦ x := by exact first ▷ x
+    _ =₁ _ := by exact (GenericFiber.chosenFactorBeta d).left
+
+variable {D : CAT (extend Γ A)} (f : MAP C D)
+
+def pairNaturality : WB.map (SA.map f) ◦ pair L SA C =₁ pair L SA D ◦ G.map f := by
+  let l := (L.component (SA.total C)).functor
+  let m := (L.component (SA.total D)).functor
+  calc
+    _ =₁ (WB.map (SA.map f) ◦ l) ◦ G.map (SA.pair C) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (m ◦ G.map (WA.map (SA.map f))) ◦ G.map (SA.pair C) := by
+      exact (L.naturality (SA.map f)) ⁻¹ ▷ G.map (SA.pair C)
+    _ =₁ m ◦ (G.map (WA.map (SA.map f)) ◦ G.map (SA.pair C)) := by exact comp_assoc _ _ _
+    _ =₁ m ◦ G.map (SA.flatten (SA.map f)) := by exact m ◁ (G.comp _ _) ⁻¹
+    _ =₁ m ◦ G.map (SA.pair D ◦ f) := by exact m ◁ G.point ((SA.mapBeta f) ⁻¹)
+    _ =₁ m ◦ (G.map (SA.pair D) ◦ G.map f) := by exact m ◁ G.comp _ _
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+local notation "topAt" => top L SA SB eA eB g pointImage P PU U OB
+local notation "atPair" => restriction L SA SB eA eB g pointImage P PU U OB
+
+/-- Naturality on the actual upper edges. Both sides keep their specified sum maps. -/
+def naturality : SA.map f ◦ (topAt) C =₁ (topAt) D ◦ SB.map (G.map f) := by
+  apply Sums.Reflection.point P SB U
+  calc
+    _ =₁ WB.map (SA.map f) ◦ SB.flatten ((topAt) C) := by exact SB.flattenPost _ _
+    _ =₁ WB.map (SA.map f) ◦ pair L SA C := by exact WB.map (SA.map f) ◁ (atPair) C
+    _ =₁ pair L SA D ◦ G.map f := by exact pairNaturality L SA C f
+    _ =₁ SB.flatten ((topAt) D) ◦ G.map f := by exact ((atPair) D) ⁻¹ ▷ G.map f
+    _ =₁ _ := by exact (SB.flattenPre _ _) ⁻¹
+
+end SCT.Contexts.Substitution.TotalNaturality
+end

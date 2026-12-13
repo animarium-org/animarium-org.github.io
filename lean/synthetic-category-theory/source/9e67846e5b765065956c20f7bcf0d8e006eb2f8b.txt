@@ -1,0 +1,204 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS04_DirectedEvaluation.SectionContractions
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS06_Closure.Composition
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS05_EvaluationNaturality.DirectedEvaluationNaturality
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS01_Fibrations.Lifts
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS03_BaseChange.AdjointSectionBaseEquations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.FamilyCalculations.ParameterChanges
+
+/-! The original counit defines the Beck-Chevalley transformation.
+The square cell is explicit so specialization can use the original directed-change functor.
+
+Manuscript: Section 4.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.CocartesianFunctor
+open SCT SCT.Operations SCT.DirectedPullback SCT.DirectedEvaluation SCT.DirectedEvaluation.Naturality
+open SCT.Adjunction SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Isomorphism SCT.FunctorCategory.Functoriality SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D S P : CAT Γ} (p : MAP C S) (q : MAP D S) (a : MAP C D)
+
+/-- Explicit adapter from an ordinary triangle to the square convention. -/
+def squareCell (theta : p =₁ (q ◦ a)) : (id₁ S ◦ p) =₁ (q ◦ a) :=
+  theta ∙ comp_unitL p
+
+variable (h : (id₁ S ◦ p) =₁ (q ◦ a))
+local notation "Xp" => category p (id₁ S)
+local notation "Xq" => category q (id₁ S)
+local notation "V" => Change.map p (id₁ S) q (id₁ S) a (id₁ S) (id₁ S) h (unitCell (id₁ S))
+local notation "F" => funPost (C := SCT.Morphism.Walking.«[1]») a
+local notation "Ep" => DirectedEvaluation.source p
+local notation "Eq" => DirectedEvaluation.source q
+variable (rezkP : RezkCondition (category p (id₁ S)))
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+local notation "sp" => first.sectionFunctor
+local notation "sq" => second.sectionFunctor
+local notation "U" => F ◦ sp
+local notation "eta" => first.unitIdentification rezkP
+local notation "nu" => sourceLaw p q a (id₁ S) h
+
+/-- Evaluate the posted source lift using its actual section law. -/
+def evaluation : (Eq ◦ U) =₁ V := by
+  calc
+    _ =₁ (Eq ◦ F) ◦ sp := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (V ◦ Ep) ◦ sp := by exact nu ⁻¹ ▷ sp
+    _ =₁ V ◦ (Ep ◦ sp) := by exact comp_assoc _ _ _
+    _ =₁ V ◦ id₁ Xp := by exact V ◁ eta ⁻¹
+    _ =₁ _ := by exact comp_unitR V
+
+local notation "rho" => evaluation p q a h rezkP first
+local notation "raw" => restrict_family second.adjunction.counit U
+
+def sourceFrame : ((sq ◦ Eq) ◦ U) =₁ (sq ◦ V) :=
+  (sq ◁ rho) ∙ comp_assoc U Eq sq
+
+/-- The specified target counit, with only its incident frames changed. -/
+def transformation : MorphismFamily (sq ◦ V) U :=
+  retarget_family raw (sourceFrame p q a h rezkP first second) (comp_unitL U)
+
+/-- Full square relating the transformation to its original counit restriction. -/
+def originalSquare : FamilySquare raw (transformation p q a h rezkP first second)
+    (sourceFrame p q a h rezkP first second) (comp_unitL U) :=
+  FamilySquare.retarget raw _ _
+
+/-- A family over an arbitrary categorical parameter, chosen by restriction. -/
+def atInput (input : MAP P Xp) : MorphismFamily (sq ◦ (V ◦ input)) (F ◦ (sp ◦ input)) :=
+  retarget_family (restrict_family (transformation p q a h rezkP first second) input)
+    (comp_assoc input V sq) (comp_assoc input sp F)
+
+def restrictionSquare (input : MAP P Xp) :
+    FamilySquare (restrict_family (transformation p q a h rezkP first second) input)
+      (atInput p q a h rezkP first second input)
+      (comp_assoc input V sq) (comp_assoc input sp F) :=
+  FamilySquare.retarget _ _ _
+
+/-- Cocartesianness here is inverse data for this exact transformation. -/
+abbrev IsCocartesian := InverseData (transformation p q a h rezkP first second)
+
+/-- Invertibility is transported with both original inverse triangles. -/
+def ofCounitInverse (given : InverseData raw) : IsCocartesian p q a h rezkP first second :=
+  given.retarget (sourceFrame p q a h rezkP first second) (comp_unitL U)
+
+variable (rezkQ : RezkCondition (category q (id₁ S)))
+  (segalQ : IsEquiv (SCT.Triangle.short_edges (category q (id₁ S))))
+  (arrowSegalQ : IsEquiv (SCT.Triangle.short_edges (Ar (category q (id₁ S)))))
+  (squaresQ : SCT.Square.Gluing.SquareCondition (category q (id₁ S)))
+local notation "c" => second.counitBaseFrame rezkQ
+local notation "beta" => (c ▷ U) ∙ (comp_assoc U (sq ◦ Eq) Eq) ⁻¹
+local notation "betaTarget" => (comp_unitR Eq ▷ U) ∙ (comp_assoc U (id₁ (Ar D)) Eq) ⁻¹
+
+/-- The complete projected square for the original restricted counit. -/
+def rawBaseSquare : FamilySquare (Postcomposition.map Eq raw) (identity_family (Eq ◦ U))
+    beta betaTarget := by
+  let restricted := FamilySquare.compose
+    (FamilySquare.ofIdentification (IdentityTransport.restriction Eq U))
+    ((second.counitOverBase rezkQ segalQ arrowSegalQ squaresQ).restrict U)
+  let normalized := restricted.adjust (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+  exact FamilySquare.compose normalized (FamilySquare.postRestriction Eq second.adjunction.counit U).inverse
+
+/-- The target section law evaluated at the actual changed input. -/
+def prescribedBaseFrame : (Eq ◦ (sq ◦ V)) =₁ V :=
+  SCT.Adjunction.SectionContractions.contraction Eq sq (second.unitIdentification rezkQ) V
+
+/-- The projected transformation is the identity family with the prescribed
+section contraction on its source and the actual evaluation law on its target. -/
+def projectedSquare : FamilySquare
+    (Postcomposition.map Eq (transformation p q a h rezkP first second))
+    (identity_family V) (prescribedBaseFrame p q a h second rezkQ) rho := by
+  let a0 := sourceFrame p q a h rezkP first second
+  let b0 := comp_unitL U
+  let before := FamilySquare.compose
+    (FamilySquare.ofComparison (IdentityTransport.change rho))
+    (rawBaseSquare p q a first second rezkQ segalQ arrowSegalQ squaresQ)
+  let after := FamilySquare.compose before
+    ((originalSquare p q a h rezkP first second).postcompose Eq).inverse
+  refine after.adjust ?_ ?_
+  · calc
+      _ =₂ ((prescribedBaseFrame p q a h second rezkQ) ∙ (Eq ◁ a0)) ∙ (Eq ◁ a0) ⁻¹ := by
+        exact comp₂_cong
+          (SCT.Adjunction.SectionContractions.source Eq sq (second.unitIdentification rezkQ) U V rho)
+          (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  · calc
+      _ =₂ (rho ∙ (Eq ◁ b0)) ∙ (Eq ◁ b0) ⁻¹ := by
+        exact comp₂_cong (comp₂_cong (id₂ _)
+          (SCT.Adjunction.SectionContractions.target Eq U)) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+
+
+/-- The same transformation on arbitrary parameters has both inverse triangles. -/
+def atInputInverse (given : IsCocartesian p q a h rezkP first second) (input : MAP P Xp) :
+    InverseData (atInput p q a h rezkP first second input) :=
+  (given.restrict input).retarget (comp_assoc input V sq) (comp_assoc input sp F)
+
+/-- Restriction of the chosen evaluation law with its actual associators. -/
+def evaluationAt (input : MAP P Xp) : (Eq ◦ (F ◦ (sp ◦ input))) =₁ (V ◦ input) :=
+  ((rho ▷ input) ∙ (comp_assoc input U Eq) ⁻¹) ∙ (Eq ◁ comp_assoc input sp F) ⁻¹
+
+/-- Full projected square at an arbitrary input, with the prescribed q-section
+contraction at that input rather than an unrelated induced source frame. -/
+def projectedAt (input : MAP P Xp) : FamilySquare
+    (Postcomposition.map Eq (atInput p q a h rezkP first second input))
+    (identity_family (V ◦ input))
+    (SCT.Adjunction.SectionContractions.contraction Eq sq (second.unitIdentification rezkQ) (V ◦ input))
+    (evaluationAt p q a h rezkP first input) := by
+  let restricted := FamilySquare.compose
+    (FamilySquare.ofIdentification (IdentityTransport.restriction V input))
+    ((projectedSquare p q a h rezkP first second rezkQ segalQ arrowSegalQ squaresQ).restrict input)
+  let normalized := restricted.adjust (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+  let before := FamilySquare.compose normalized
+    (FamilySquare.postRestriction Eq (transformation p q a h rezkP first second) input).inverse
+  let after := FamilySquare.compose before
+    ((restrictionSquare p q a h rezkP first second input).postcompose Eq).inverse
+  refine after.adjust ?_ (id₂ _)
+  calc
+    _ =₂ (SCT.Adjunction.SectionContractions.contraction Eq sq (second.unitIdentification rezkQ)
+        (V ◦ input) ∙ (Eq ◁ comp_assoc input V sq)) ∙ (Eq ◁ comp_assoc input V sq) ⁻¹ := by
+      exact comp₂_cong
+        (SCT.Adjunction.SectionContractions.restrictInput Eq sq (second.unitIdentification rezkQ) V input)
+        (id₂ _)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+end SCT.Fibration.CocartesianFunctor
+
+namespace SCT.Fibration.CocartesianFunctor.Composite
+open SCT SCT.Operations SCT.DirectedPullback SCT.Adjunction SCT.Morphism SCT.Isomorphism
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.FunctorCategory.Functoriality
+open SCT.Triangle SCT.Square.Gluing SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C P : CAT Γ} (f : MAP A B) (g : MAP B C)
+variable (rezkZ : RezkCondition (category g (id₁ C)))
+  (first : IsCocartesianFibration f) (second : IsCocartesianFibration g)
+variable (rezkX : RezkCondition (category f (id₁ B)))
+variable (x : MAP P A) (y : MAP P C)
+  (alpha : MorphismFamily ((g ◦ f) ◦ x) (id₁ C ◦ y))
+variable (segalZ : IsEquiv (short_edges (category g (id₁ C))))
+  (arrowSegalZ : IsEquiv (short_edges (Ar (category g (id₁ C)))))
+  (squaresZ : SquareCondition (category g (id₁ C)))
+  (rezkArB : RezkCondition (Ar B)) (rezkY : RezkCondition (category (g ◦ f) (id₁ C)))
+  (segalArB : IsEquiv (short_edges (Ar B)))
+  (arrowSegalArB : IsEquiv (short_edges (Ar (Ar B)))) (squaresArB : SquareCondition (Ar B))
+  (embeddingY : SCT.Embedding.IsEmbedding (identityArrow (C := category (g ◦ f) (id₁ C))))
+variable (segalArA : IsEquiv (short_edges (Ar A)))
+  (segalX : IsEquiv (short_edges (category f (id₁ B))))
+  (segalY : IsEquiv (short_edges (category (g ◦ f) (id₁ C))))
+  (arrowSegalArA : IsEquiv (short_edges (Ar (Ar A)))) (squaresArA : SquareCondition (Ar A))
+  (arrowSegalX : IsEquiv (short_edges (Ar (category f (id₁ B)))))
+  (squaresX : SquareCondition (category f (id₁ B)))
+  (arrowSegalY : IsEquiv (short_edges (Ar (category (g ◦ f) (id₁ C)))))
+  (squaresY : SquareCondition (category (g ◦ f) (id₁ C)))
+local notation "result" => SCT.Fibration.Composition.Cocartesian.fibration f g rezkZ first second segalZ arrowSegalZ squaresZ rezkArB rezkY segalArB arrowSegalArB squaresArB embeddingY segalArA segalX segalY arrowSegalArA squaresArA arrowSegalX squaresX arrowSegalY squaresY
+
+/-- The original composite adjoint section, including its actual chosen unit,
+defines a cocartesian functor to the second fibration over the final base. -/
+def isCocartesian : SCT.Fibration.CocartesianFunctor.IsCocartesian
+    (g ◦ f) g f (comp_unitL (g ◦ f)) rezkY result second := by
+  let known := SCT.Fibration.Composition.Cocartesian.postedCounitInverse
+    f g rezkZ first second rezkX segalArB arrowSegalArB squaresArB (id₁ (category (g ◦ f) (id₁ C)))
+  have unpad : (funPost f ◦ (result).sectionFunctor) =₁
+      (funPost f ◦ ((result).sectionFunctor ◦ id₁ (category (g ◦ f) (id₁ C)))) :=
+    funPost f ◁ (comp_unitR (result).sectionFunctor) ⁻¹
+  exact SCT.Fibration.CocartesianFunctor.ofCounitInverse
+    (g ◦ f) g f (comp_unitL (g ◦ f)) rezkY result second
+    (InverseData.ofSquare (FamilySquare.parameter second.adjunction.counit unpad) known)
+end SCT.Fibration.CocartesianFunctor.Composite

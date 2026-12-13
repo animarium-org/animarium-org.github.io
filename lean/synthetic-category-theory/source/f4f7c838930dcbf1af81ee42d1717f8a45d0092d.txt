@@ -1,0 +1,111 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS03_SquareCorners.CornerEvaluation.SquareCornerEvaluation
+import SCT.VolumeI.Chapter02_InternalStructure.S04_TrianglesAndSquares.SS02_SquareCoordinates.SquareCurrying.SquareCurrying
+
+/-! Evaluation of the actual reflected side comparisons of double currying.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Square.CornerCurryingImage
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory
+open SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Triangle SCT.Ident.FunctorCoherence SCT.PointEvaluation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context}
+
+private def preChain {X Y Z : CAT Γ} {f g h : MAP Y Z} (alpha : g =₁ h) (beta : f =₁ g)
+    (r : MAP X Y) {s : MAP X Z} (tail : s =₁ (f ◦ r)) :
+    (((alpha ∙ beta) ▷ r) ∙ tail) =₂ ((alpha ▷ r) ∙ ((beta ▷ r) ∙ tail)) :=
+  comp₂_assoc _ _ _ ∙ comp₂_cong (preWhisker_comp₂ alpha beta r) (id₂ tail)
+
+private def groupRepresentation {X Y Z : CAT Γ} {f g h k : MAP Y Z}
+    (head : h =₁ k) (axis : g =₁ h) (tail : f =₁ g)
+    (r : MAP X Y) {s : MAP X Z} (point : s =₁ (f ◦ r)) :
+    (((head ∙ (axis ∙ tail)) ▷ r) ∙ point) =₂
+      (((head ∙ axis) ▷ r) ∙ ((tail ▷ r) ∙ point)) :=
+  preChain (head ∙ axis) tail r point ∙
+    comp₂_cong (preWhisker r ◁ ((comp₂_assoc head axis tail) ⁻¹)) (id₂ point)
+
+variable {P C : CAT Γ} (square : MAP P (Fun («[1]» ×ₛ «[1]») C))
+  (a b : MAP One «[1]»)
+local notation "ia" => insert (P := P) a
+local notation "ib" => insert (P := P) b
+local notation "diagram" => Currying.diagram square
+local notation "reordered" => Currying.reordered square
+local notation "firstCurry" => Currying.firstCurry square
+local notation "nested" => Currying.nested square
+local notation "horizontalSide" => Currying.Horizontal.side square a
+local notation "verticalSide" => Currying.Vertical.side square b
+local notation "horizontalComparison" => Currying.Horizontal.comparison square a
+local notation "verticalComparison" => Currying.Vertical.comparison square b
+local notation "horizontalRepresentation" => Currying.Horizontal.representation square a
+local notation "verticalRepresentation" => Currying.Vertical.representation square b
+local notation "curryEdge" => AtPoint.curry_image (a := a) reordered
+local notation "headH" => diagram ◁ Coordinates.Horizontal.comparison P a
+local notation "headV" => diagram ◁ Coordinates.Vertical.comparison P b
+local notation "axisH" => comp_assoc (Coordinates.Horizontal.step P a) (Coordinates.permute P) diagram
+local notation "axisV" => comp_assoc (Coordinates.Vertical.step P b) (Coordinates.permute P) diagram
+
+def left := AtPoint.represented_point (a := b) horizontalSide
+  (diagram ◦ Coordinates.Horizontal.restriction P a) (Currying.Horizontal.beta square a)
+def right := AtPoint.represented_point (a := a) verticalSide
+  (diagram ◦ Coordinates.Vertical.restriction P b) (Currying.Vertical.beta square b)
+def boundary := (evAt a ◁ Currying.Vertical.boundary square b) ∙ Postcomposition.point (evAt a) nested b
+local notation "left'" => left square a b
+local notation "right'" => right square a b
+local notation "boundary'" => boundary square a b
+
+/-- Both side identifications retain the represented corner square. -/
+def compatibility : (right' ∙ boundary') =₂
+    (CornerEvaluation.result diagram a b ∙ (left' ∙ (evAt b ◁ horizontalComparison))) := by
+  let outerPoint := AtPoint.uncurry_image (a := b) (Currying.Horizontal.evaluated square a)
+  let innerPoint := AtPoint.uncurry_image (a := a) (Currying.Vertical.restricted square b)
+  let outerTail := (horizontalRepresentation ▷ ib) ∙ outerPoint
+  let innerTail := (verticalRepresentation ▷ ia) ∙ innerPoint
+  let outerBoundary := (evAt a ◁ AtPoint.curry_image (a := b) firstCurry) ∙ Postcomposition.point (evAt a) nested b
+  let horizontalPoint := (Currying.Horizontal.theta square a ▷ ib) ∙ outerPoint
+  let verticalPoint := (Currying.Vertical.theta square b ▷ ia) ∙ innerPoint
+  let horizontalAxis := (headH ∙ axisH) ▷ ib
+  let verticalAxis := (headV ∙ axisV) ▷ ia
+  let horizontalTail := ((curryEdge ∙ horizontalRepresentation) ▷ ib) ∙ outerPoint
+  have horizontalRaw : (left' ∙ (evAt b ◁ horizontalComparison)) =₂ horizontalPoint :=
+    Currying.Horizontal.endpoint square a b
+  have verticalRaw : (right' ∙ (evAt a ◁ verticalComparison)) =₂ verticalPoint :=
+    Currying.Vertical.endpoint square b a
+  have boundaryImage : (right' ∙ boundary') =₂ (verticalPoint ∙ outerBoundary) :=
+    comp₂_cong verticalRaw (id₂ outerBoundary) ∙
+      ((comp₂_assoc right' (evAt a ◁ verticalComparison) outerBoundary) ⁻¹ ∙
+        comp₂_cong (id₂ right')
+          (comp₂_assoc (evAt a ◁ verticalComparison)
+            (evAt a ◁ AtPoint.curry_image (a := b) firstCurry) (Postcomposition.point (evAt a) nested b) ∙
+              comp₂_cong (postWhisker_comp₂ (evAt a) verticalComparison
+                (AtPoint.curry_image (a := b) firstCurry)) (id₂ _)))
+  have inner : (innerTail ∙ comp_assoc ib firstCurry (evAt a)) =₂
+      (CornerEvaluation.raw diagram a b ∙ (curryEdge ▷ ib)) :=
+    Representations.restrictPoint a firstCurry reordered (funCurry_β reordered) ib
+  have outer : (comp_assoc ib firstCurry (evAt a) ∙ outerTail) =₂ outerBoundary :=
+    Representations.postcomposePoint (evAt a) nested firstCurry (funCurry_β firstCurry) b
+  have interior : (innerTail ∙ outerBoundary) =₂ (CornerEvaluation.raw diagram a b ∙ horizontalTail) := by
+    calc
+      _ =₂ innerTail ∙ (comp_assoc ib firstCurry (evAt a) ∙ outerTail) := comp₂_cong (id₂ _) (outer ⁻¹)
+      _ =₂ (innerTail ∙ comp_assoc ib firstCurry (evAt a)) ∙ outerTail := (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (CornerEvaluation.raw diagram a b ∙ (curryEdge ▷ ib)) ∙ outerTail := comp₂_cong inner (id₂ _)
+      _ =₂ CornerEvaluation.raw diagram a b ∙ ((curryEdge ▷ ib) ∙ outerTail) := comp₂_assoc _ _ _
+      _ =₂ _ := comp₂_cong (id₂ _) ((preChain curryEdge horizontalRepresentation ib outerPoint) ⁻¹)
+  have horizontalGroup : horizontalPoint =₂ (horizontalAxis ∙ horizontalTail) :=
+    groupRepresentation headH axisH (curryEdge ∙ horizontalRepresentation) ib outerPoint
+  have verticalGroup : verticalPoint =₂ (verticalAxis ∙ innerTail) :=
+    groupRepresentation headV axisV verticalRepresentation ia innerPoint
+  have axes : (verticalAxis ∙ CornerEvaluation.raw diagram a b) =₂
+      (CornerEvaluation.result diagram a b ∙ horizontalAxis) :=
+    comp₂_cong (id₂ _) ((preWhisker_comp₂ headH axisH ib) ⁻¹) ∙
+      (CornerEvaluation.compatibility diagram a b ∙
+        (comp₂_assoc _ _ _ ∙ comp₂_cong (preWhisker_comp₂ headV axisV ia) (id₂ _)))
+  have corner : (verticalPoint ∙ outerBoundary) =₂ (CornerEvaluation.result diagram a b ∙ horizontalPoint) :=
+    replace_sides₂ (horizontalGroup ⁻¹) (verticalGroup ⁻¹) (paste_square₂ interior axes)
+  calc
+    _ =₂ verticalPoint ∙ outerBoundary := boundaryImage
+    _ =₂ CornerEvaluation.result diagram a b ∙ horizontalPoint := corner
+    _ =₂ _ := comp₂_cong (id₂ _) (horizontalRaw ⁻¹)
+end SCT.Square.CornerCurryingImage

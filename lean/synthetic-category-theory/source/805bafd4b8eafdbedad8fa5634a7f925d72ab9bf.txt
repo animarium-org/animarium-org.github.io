@@ -1,0 +1,132 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.WeakeningNamedArrows
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.LocalIntervalBaseChange
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalCrossingDescent
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalWeakeningEvaluation
+
+/-! The weakened interval pullback of a named arrow presents the interval
+pullback of its image. Straightening the weakened section's full cone
+takes its diagonal to the new chosen diagonal.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.LocalArrowWeakening
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices
+open SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Terminal SCT.Terminal.Constructions SCT.Contexts SCT.Theory SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} (T : ContextTheory) (K : AN Γ) {A B : CAT Γ}
+  (p : MAP A B) (alpha : MAP One (Ar A))
+local notation "W" => ContextExtension.weakening (T.extension K)
+local notation "Q" => FamilyOperations.Finite.products (ContextExtension.finite (T.extension K))
+local notation "I" => PreservesWalkingInterval.interval (ContextExtension.interval (T.extension K))
+local notation "M" => Contexts.Core.map W
+local notation "j" => Equiv.functor I
+local notation "ji" => IsEquiv.inverse (Equiv.isEquiv I)
+local notation "u" => Points.decode alpha
+local notation "b" => p ◦ u
+local notation "L" => LocalArrow.category p u
+local notation "q" => LocalArrow.projection p u
+local notation "a" => (pullback₁ (f := p) (g := b))
+local notation "d" => LocalArrow.diagonal p u
+local notation "wkPoint" => NamedArrowTransport.point Q I
+local notation "v" => Points.decode (wkPoint alpha)
+local notation "s" => M d ◦ ji
+local notation "old" => Contexts.ConeTransport.cone W (pullback_cone p b)
+local notation "baseArrow" => M b ◦ ji
+local notation "leftCell" => (comp_unitR (M p)) ⁻¹ ∙ comp_unitL (M p)
+
+private def rightCell : (id₁ _ ◦ M b) =₁ (baseArrow ◦ j) := by
+  calc
+    _ =₁ M b := by exact comp_unitL _
+    _ =₁ M b ◦ id₁ _ := by exact (comp_unitR _) ⁻¹
+    _ =₁ M b ◦ (ji ◦ j) := by exact M b ◁ (I).isEquiv.left_inverse_law
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+def cone : Cone (M p) baseArrow ((W).obj L) :=
+  Projected.read _ _ _ _ (id₁ _) j (id₁ _) leftCell (rightCell T K p alpha) old
+
+def universal : IsPullback (cone T K p alpha) := by
+  apply EquivalentCospans.preserves _ _ _ _ _ _ _ leftCell (rightCell T K p alpha)
+    (id_isEquiv _) (I).isEquiv (id_isEquiv _)
+  exact T.weakeningPullbackIsPullback (A := K) p b
+
+def totalFrame : ((cone T K p alpha).left ◦ s) =₁ v := by
+  calc
+    _ =₁ M a ◦ (M d ◦ ji) := by exact comp_unitL (M a) ▷ _
+    _ =₁ (M a ◦ M d) ◦ ji := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ M (a ◦ d) ◦ ji := by exact ((W).comp a d) ⁻¹ ▷ ji
+    _ =₁ M u ◦ ji := by exact (W).point (LocalArrow.image p u).left ▷ ji
+    _ =₁ _ := by exact (NamedArrowTransport.decode Q I alpha) ⁻¹
+
+def intervalFrame : ((cone T K p alpha).right ◦ s) =₁ id₁ _ := by
+  calc
+    _ =₁ j ◦ (M q ◦ (M d ◦ ji)) := by exact comp_assoc _ _ _
+    _ =₁ j ◦ ((M q ◦ M d) ◦ ji) := by exact j ◁ (comp_assoc _ _ _) ⁻¹
+    _ =₁ j ◦ (M (q ◦ d) ◦ ji) := by exact j ◁ (((W).comp q d) ⁻¹ ▷ ji)
+    _ =₁ j ◦ (M (id₁ _) ◦ ji) := by exact j ◁ ((W).point (LocalArrow.image p u).right ▷ ji)
+    _ =₁ j ◦ (id₁ _ ◦ ji) := by exact j ◁ ((W).unit _ ▷ ji)
+    _ =₁ j ◦ ji := by exact j ◁ comp_unitL _
+    _ =₁ _ := by exact (I).isEquiv.right_inverse_law ⁻¹
+
+local notation "c" => cone T K p alpha
+local notation "left" => totalFrame T K p alpha
+local notation "right" => intervalFrame T K p alpha
+local notation "nr" => LocalArrow.projection (M p) v
+local notation "nd" => LocalArrow.diagonal (M p) v
+
+def map := IntervalTest.Section.map c s v left right
+def mapIsEquiv : IsEquiv (map T K p alpha) := IntervalTest.Section.mapIsEquiv c s v left right (universal T K p alpha)
+def sectionImage : cone_restrict s (cone_change_right (IntervalTest.Section.base c s v left right) c) ≅ᶜ
+    LocalArrow.diagonalCone (M p) v := IntervalTest.Section.sectionImage c s v left right
+def diagonalImage : (map T K p alpha ◦ s) =₁ nd := IntervalTest.Section.mapImage c s v left right
+
+def square : Cone j nr ((W).obj L) :=
+  ⟨M q, map T K p alpha, (IntervalTest.Section.square c s v left right).match ∙ (comp_unitL _) ⁻¹⟩
+
+def squareUniversal : IsPullback (square T K p alpha) :=
+  PastingEquivalences.rightEdges _ (I).isEquiv (mapIsEquiv T K p alpha)
+
+def diagonalPointImage : (funPost (map T K p alpha) ◦ wkPoint (funName d)) =₁ funName nd :=
+  Points.nameIdentification (diagonalImage T K p alpha) ∙
+    (funName_post _ _ ∙ (funPost (map T K p alpha) ◁ NamedArrowTransport.arrowName Q I d))
+
+/-- Only the old projection's particular weakened diagonal is tested.
+The conclusion uses the literal decoded transported input. -/
+def ofGenuine (weakened : IsCocartesianArrow (M q) (wkPoint (funName d))) :
+    IsLocallyCocartesianArrow (M p) (wkPoint alpha) := by
+  have h := IntervalTest.CrossingDescent.ofLeft T.toUnivalentTheory (M q) nr (map T K p alpha) j
+    (square T K p alpha).match (squareUniversal T K p alpha) (equivalenceLeft _ (I).isEquiv)
+    (wkPoint (funName d)) weakened
+  exact fun P an z => EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source nr)
+    ((diagonalPointImage T K p alpha) ⁻¹ ▷ terminate P) (id₂ _) (h P an z)
+
+/-- A genuine-arrow stability theorem applied once, at the old interval
+projection, transports this individual local arrow. -/
+def point (h : IsLocallyCocartesianArrow p alpha)
+    (stable : IsCocartesianArrow q (funName d) → IsCocartesianArrow (M q) (wkPoint (funName d))) :
+    IsLocallyCocartesianArrow (M p) (wkPoint alpha) :=
+  ofGenuine T K p alpha (stable h)
+
+/-- Transport an identification of the input through the defining local
+interval, using its full base-change square. -/
+def changePoint {Δ : Context} {C D : CAT Δ} (f : MAP C D) {x y : MAP One (Ar C)}
+    (frame : x =₁ y) (h : IsLocallyCocartesianArrow f x) : IsLocallyCocartesianArrow f y := by
+  let t : Cone (id₁ D) f C := ⟨f, id₁ C, (comp_unitR f) ⁻¹ ∙ comp_unitL f⟩
+  apply IntervalTest.LocalArrowBaseChange.point (id₁ D) f t
+    (PastingEquivalences.rightEdges t (id_isEquiv _) (id_isEquiv _)) y x _ h
+  exact frame ⁻¹ ∙ (comp_unitL y ∙ (funPost_id «[1]» C ▷ y))
+
+/-- The point convention used by the native weakened Hom action. -/
+def ofGenuineRight (weakened : IsCocartesianArrow (M q)
+    (ArrowTransport.map Q I L ◦ (M (funName d) ◦ (W).back))) :
+    IsLocallyCocartesianArrow (M p) (ArrowTransport.map Q I A ◦ (M alpha ◦ (W).back)) := by
+  apply changePoint (M p) (comp_assoc (W).back (M alpha) (ArrowTransport.map Q I A))
+  apply ofGenuine T K p alpha
+  exact fun P an z => EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source (M q))
+    (comp_assoc (W).back (M (funName d)) (ArrowTransport.map Q I L) ▷ terminate P) (id₂ _) (weakened P an z)
+
+end SCT.Fibration.Cocartesian.LocalArrowWeakening
+end

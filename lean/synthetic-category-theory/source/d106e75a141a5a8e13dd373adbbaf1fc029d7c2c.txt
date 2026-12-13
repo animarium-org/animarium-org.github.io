@@ -1,0 +1,160 @@
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS03_AbsoluteSlices.TerminalBaseNormalization
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS03_AbsoluteSlices.AbsoluteSlices
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS03_PullbacksOverBase.TerminalProductCoordinates
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctor
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+
+/-! The relative construction over the terminal base agrees with the absolute
+slice used by the join mapping theorem. Transport the whole endpoint cospan,
+rather than comparing independently chosen pullback projections.
+
+Manuscript: Section 3.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeDiagramSlice.TerminalBaseComparison
+open SCT SCT.Operations SCT.Over SCT.Equivalence SCT.Ident.Coherence
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback.Squares SCT.FunctorCategory SCT.Product.Constructions
+open SCT.Product.ProductPairing SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} (Y C : CategoryOverBase (One : CAT Γ)) (H : Presentations Y C)
+local notation "diagrams" => TerminalBaseNormalization.diagrams Y C H
+local notation "arrows" => TerminalBaseNormalization.arrows Y C H
+
+def productComparison : MAP (RelativeProduct.object H.diagrams.product H.diagrams.product).category
+    (Fun Y.category C.category ×ₛ Fun Y.category C.category) :=
+  productMap diagrams diagrams ◦ RelativeProduct.TerminalCoordinates.comparison H.diagrams.product H.diagrams.product
+
+def productIsEquiv : IsEquiv (productComparison Y C H) :=
+  equiv_compose _ _ (RelativeProduct.TerminalCoordinates.isEquiv H.diagrams.product H.diagrams.product)
+    (SCT.Product.Equivalences.mapIsEquiv diagrams diagrams
+      (TerminalBaseNormalization.diagramsIsEquiv Y C H) (TerminalBaseNormalization.diagramsIsEquiv Y C H))
+
+/-- Normalize both coordinates of any paired relative family at once. -/
+def pairImage {E : CategoryOverBase (One : CAT Γ)}
+    (a b : FunctorOverBase E H.diagrams.product) :
+    (productComparison Y C H ◦ (RelativeProduct.pair a b).functor) =₁
+      pair (diagrams ◦ a.functor) (diagrams ◦ b.functor) := by
+  calc
+    _ =₁ productMap diagrams diagrams ◦
+        (RelativeProduct.TerminalCoordinates.comparison H.diagrams.product H.diagrams.product ◦
+          (RelativeProduct.pair a b).functor) := by exact comp_assoc _ _ _
+    _ =₁ productMap diagrams diagrams ◦ pair a.functor b.functor := by
+      exact productMap diagrams diagrams ◁ RelativeProduct.TerminalCoordinates.pairImage _ _ a b
+    _ =₁ _ := by exact productMap_pair _ _ _ _
+
+def endpointSquare :
+    (productComparison Y C H ◦ (endpoints Y C H).functor) =₁
+      (endpointMap (Fun Y.category C.category) ◦ arrows) := by
+  calc
+    _ =₁ pair (diagrams ◦ (endpoint Y C H zero).functor)
+        (diagrams ◦ (endpoint Y C H one).functor) := by exact pairImage Y C H _ _
+    _ =₁ pair (ev₀ ◦ arrows) (ev₁ ◦ arrows) := by
+      exact pair_eq ((TerminalBaseNormalization.endpointImage Y C H zero) ⁻¹)
+        ((TerminalBaseNormalization.endpointImage Y C H one) ⁻¹)
+    _ =₁ _ := by exact (pair_pre _ _ _) ⁻¹
+
+variable (diagram : FunctorOverBase Y C)
+
+namespace Slice
+def boundarySquare :
+    (productComparison Y C H ◦ (RelativeDiagramSlice.boundary Y C H diagram).functor) =₁
+      (DiagramSlice.boundary diagram.functor ◦ id₁ C.category) := by
+  calc
+    _ =₁ pair (diagrams ◦ (constants Y C H).functor) (diagrams ◦ (fixed Y C H diagram).functor) := by
+      exact pairImage Y C H _ _
+    _ =₁ DiagramSlice.boundary diagram.functor := by
+      exact pair_eq (TerminalBaseDiagrams.constantsImage Y C H) (TerminalBaseDiagrams.fixedImage Y C H diagram)
+    _ =₁ _ := by exact (comp_unitR _) ⁻¹
+
+local notation "original" => RelativePullback.Cone.underlying _ _ (RelativeDiagramSlice.cone Y C H diagram)
+local notation "target" => cone_swap (DiagramSlice.endpointCone diagram.functor)
+local notation "targetUniversal" => SwappedCone.isPullback (e := DiagramSlice.endpointUniversal diagram.functor)
+local notation "read" => SCT.Cone.Projected.read
+  (FunctorOverBase.functor (RelativeDiagramSlice.boundary Y C H diagram)) (FunctorOverBase.functor (endpoints Y C H))
+  (DiagramSlice.boundary diagram.functor) (endpointMap (Fun Y.category C.category))
+  (id₁ C.category) arrows (productComparison Y C H)
+  (boundarySquare Y C H diagram) (endpointSquare Y C H)
+
+def normalizedUniversal : IsPullback ((read) original) :=
+  SCT.Cone.EquivalentCospans.preserves _ _ _ _ _ _ _ (boundarySquare Y C H diagram) (endpointSquare Y C H)
+    (id_isEquiv C.category) (TerminalBaseNormalization.arrowsIsEquiv Y C H) (productIsEquiv Y C H)
+    original (RelativeDiagramSlice.universal Y C H diagram)
+
+def comparison : MAP (RelativeDiagramSlice.object Y C H diagram).category (DiagramSlice.category diagram.functor) :=
+  UniversalCone.factor (s := target) (e := targetUniversal) ((read) original)
+
+def image : ConeIdentification₁ (cone_restrict (comparison Y C H diagram) target) ((read) original) :=
+  UniversalCone.β (s := target) (e := targetUniversal) ((read) original)
+
+def isEquiv : IsEquiv (comparison Y C H diagram) :=
+  SCT.Cone.restrictionIsEquiv target _ targetUniversal
+    (isPullback_cone_identification (cone_inverse (image Y C H diagram)) (normalizedUniversal Y C H diagram))
+
+/-- The absolute comparison recovers the original projection to C. -/
+def projectionImage :
+    (DiagramSlice.projection diagram.functor ◦ comparison Y C H diagram) =₁
+      (RelativeDiagramSlice.projection Y C H diagram).functor :=
+  comp_unitL _ ∙ (image Y C H diagram).left
+
+/-- The arrow leg is the same normalization used in both endpoint equations. -/
+def arrowImage :
+    ((DiagramSlice.endpointCone diagram.functor).left ◦ comparison Y C H diagram) =₁
+      (arrows ◦ (RelativeDiagramSlice.cone Y C H diagram).right.functor) :=
+  (image Y C H diagram).right
+
+end Slice
+
+namespace Coslice
+def boundarySquare :
+    (productComparison Y C H ◦ (RelativeDiagramSlice.Coslice.boundary Y C H diagram).functor) =₁
+      (DiagramCoslice.boundary diagram.functor ◦ id₁ C.category) := by
+  calc
+    _ =₁ pair (diagrams ◦ (fixed Y C H diagram).functor) (diagrams ◦ (constants Y C H).functor) := by
+      exact pairImage Y C H _ _
+    _ =₁ DiagramCoslice.boundary diagram.functor := by
+      exact pair_eq (TerminalBaseDiagrams.fixedImage Y C H diagram) (TerminalBaseDiagrams.constantsImage Y C H)
+    _ =₁ _ := by exact (comp_unitR _) ⁻¹
+
+local notation "original" => RelativePullback.Cone.underlying _ _ (RelativeDiagramSlice.Coslice.cone Y C H diagram)
+local notation "target" => cone_swap (DiagramCoslice.endpointCone diagram.functor)
+local notation "targetUniversal" => SwappedCone.isPullback (e := DiagramCoslice.endpointUniversal diagram.functor)
+local notation "read" => SCT.Cone.Projected.read
+  (FunctorOverBase.functor (RelativeDiagramSlice.Coslice.boundary Y C H diagram)) (FunctorOverBase.functor (endpoints Y C H))
+  (DiagramCoslice.boundary diagram.functor) (endpointMap (Fun Y.category C.category))
+  (id₁ C.category) arrows (productComparison Y C H)
+  (boundarySquare Y C H diagram) (endpointSquare Y C H)
+
+def normalizedUniversal : IsPullback ((read) original) :=
+  SCT.Cone.EquivalentCospans.preserves _ _ _ _ _ _ _ (boundarySquare Y C H diagram) (endpointSquare Y C H)
+    (id_isEquiv C.category) (TerminalBaseNormalization.arrowsIsEquiv Y C H) (productIsEquiv Y C H)
+    original (RelativeDiagramSlice.Coslice.universal Y C H diagram)
+
+def comparison : MAP (RelativeDiagramSlice.Coslice.object Y C H diagram).category (DiagramCoslice.category diagram.functor) :=
+  UniversalCone.factor (s := target) (e := targetUniversal) ((read) original)
+
+def image : ConeIdentification₁ (cone_restrict (comparison Y C H diagram) target) ((read) original) :=
+  UniversalCone.β (s := target) (e := targetUniversal) ((read) original)
+
+def isEquiv : IsEquiv (comparison Y C H diagram) :=
+  SCT.Cone.restrictionIsEquiv target _ targetUniversal
+    (isPullback_cone_identification (cone_inverse (image Y C H diagram)) (normalizedUniversal Y C H diagram))
+
+/-- The absolute comparison recovers the original projection to C. -/
+def projectionImage :
+    (DiagramCoslice.projection diagram.functor ◦ comparison Y C H diagram) =₁
+      (RelativeDiagramSlice.Coslice.projection Y C H diagram).functor :=
+  comp_unitL _ ∙ (image Y C H diagram).left
+
+/-- The arrow leg is the same normalization used in both endpoint equations. -/
+def arrowImage :
+    ((DiagramCoslice.endpointCone diagram.functor).left ◦ comparison Y C H diagram) =₁
+      (arrows ◦ (RelativeDiagramSlice.Coslice.cone Y C H diagram).right.functor) :=
+  (image Y C H diagram).right
+
+end Coslice
+
+end SCT.RelativeDiagramSlice.TerminalBaseComparison
+

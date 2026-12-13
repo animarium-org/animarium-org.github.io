@@ -1,0 +1,74 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.PullbackConstructions.PullbackConstructions
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS03_FiberTransport.FiberTransport
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS01_DirectedPullbacks.ArrowConeRestriction
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.SquareCalculus
+
+/-! The actual transport input restricted along its tautological pullback section.
+Source normalization uses the full matching clause of the specified cone image;
+the family square retains its complete target boundary.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.CocartesianFunctor.TautologicalInput
+open SCT SCT.Operations SCT.Cone SCT.Pullback SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C S P : CAT Γ} (p : MAP C S) (x : MAP P C)
+
+local notation "b" => p ◦ x
+local notation "tautological" =>
+  (Cone.mk x (id₁ P) ((comp_unitR b) ⁻¹) : Cone p b P)
+local notation "sectionMap" => pullback_factor tautological
+local notation "image" => pullback_factor_β tautological
+local notation "original" => pullback_cone p b
+
+/-- The complete pullback matching identifies the reconstructed source route
+with the original left projection comparison under p. -/
+def sourceMatching :
+    (comp_unitR b ∙ ((b ◁ (image).right) ∙
+      (comp_assoc sectionMap (original).right b ∙
+        (((original).match ▷ sectionMap) ∙
+          (comp_assoc sectionMap (original).left p) ⁻¹)))) =₂
+      (p ◁ (image).left) := by
+  calc
+    _ =₂ comp_unitR b ∙ ((comp_unitR b) ⁻¹ ∙ (p ◁ (image).left)) := by
+      exact comp₂_cong (id₂ _) ((image).compatible ⁻¹)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.DirectedPullback
+variable (c : MAP P S) (v : MorphismFamily (p ◦ x) c)
+
+local notation "l" => Cone.left original
+local notation "r" => Cone.right original
+local notation "m" => Cone.match original
+local notation "input" => FiberTransport.Covariant.input p b c v
+local notation "sourceAssociator" => comp_assoc sectionMap l p
+local notation "targetAssociator" => comp_assoc sectionMap (c ◦ r) (id₁ S)
+local notation "targetUnitor" => comp_unitL (c ◦ r)
+local notation "targetRoute" => comp_unitR c ∙ ((c ◁ ConeIdentification₁.right image) ∙
+  (comp_assoc sectionMap r c ∙ ((targetUnitor ▷ sectionMap) ∙ targetAssociator ⁻¹)))
+
+/-- Recover the original arrow from the actual transport input along the
+tautological section. Both endpoint squares remain part of the result. -/
+def familySquare :
+    FamilySquare (ArrowConeRestriction.family p (id₁ S) l (c ◦ r) input sectionMap)
+      v (p ◁ (image).left) targetRoute := by
+  let removeRestrictionFrames :=
+    (FamilySquare.retarget (restrict_family input sectionMap)
+      sourceAssociator targetAssociator).inverse
+  let removeTransportFrames :
+      FamilySquare (restrict_family input sectionMap)
+        (restrict_family (restrict_family v r) sectionMap)
+        (m ▷ sectionMap) (targetUnitor ▷ sectionMap) :=
+    (((FamilySquare.retarget (restrict_family v r) (m ⁻¹)
+      (targetUnitor ⁻¹)).inverse).adjust
+        (inverse_inverse m) (inverse_inverse targetUnitor)).restrict sectionMap
+  let result := FamilySquare.compose (FamilySquare.ofComparison (restrict_family_id v))
+    (FamilySquare.compose (FamilySquare.parameter v (image).right)
+      (FamilySquare.compose (FamilySquare.restrictTwice v r sectionMap)
+        (FamilySquare.compose removeTransportFrames removeRestrictionFrames)))
+  exact result.adjust (sourceMatching p x) (id₂ _)
+
+end SCT.Fibration.CocartesianFunctor.TautologicalInput

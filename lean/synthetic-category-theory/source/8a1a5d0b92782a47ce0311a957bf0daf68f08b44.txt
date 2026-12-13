@@ -1,0 +1,138 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeIdentifications
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeTransport.ConeTransport
+
+/-! # Extending the right leg of a cone
+
+A cone `c` over `f, base` and a square `base ◦ c.right = v ◦ q` give a cone over
+`f, v` with right leg `q`: paste the square onto `c`. The file shows that this is
+compatible with identifications and restriction, and treats the case where the
+square comes from a factorization `c.right = r ◦ q` and a triangle
+`base ◦ r = v`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.RightExtension
+open SCT SCT.Operations SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Triangle SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D E T P Q : CAT Γ} {f : MAP C E} {base : MAP D E} {v : MAP T E}
+
+/-- The extended cone over `f, v`. -/
+def cone (c : Cone f base P) (q : MAP P T) (matching : base ◦ c.right =₁ v ◦ q) : Cone f v P :=
+  ⟨c.left, q, matching ∙ c.match⟩
+
+/-- Identified cones with compatible squares give identified extensions. -/
+def compare {c d : Cone f base P} (given : ConeIdentification₁ c d)
+    {q q' : MAP P T} {matching : base ◦ c.right =₁ v ◦ q}
+    {matching' : base ◦ d.right =₁ v ◦ q'} (right : q =₁ q')
+    (square : SquareCell₂ (base ◁ given.right) (v ◁ right) matching matching') :
+    ConeIdentification₁ (cone c q matching) (cone d q' matching') :=
+  ⟨given.left, right, paste_square₂ given.compatible square⟩
+
+/-- The square, restricted along `r`. -/
+def restrictedMatching (c : Cone f base P) (q : MAP P T)
+    (matching : base ◦ c.right =₁ v ◦ q) (r : MAP Q P) :
+    base ◦ (c.right ◦ r) =₁ v ◦ (q ◦ r) :=
+  (cone_restrict r (⟨c.right, q, matching⟩ : Cone base v P)).match
+
+/-- Extension commutes with restriction. -/
+def restrict (c : Cone f base P) (q : MAP P T)
+    (matching : base ◦ c.right =₁ v ◦ q) (r : MAP Q P) :
+    ConeIdentification₁ (cone_restrict r (cone c q matching))
+      (cone (cone_restrict r c) (q ◦ r) (restrictedMatching c q matching r)) := by
+  apply cone_retarget_match_identification
+  calc
+    _ =₂ comp_assoc r q v ∙ (((matching ▷ r) ∙ (c.match ▷ r)) ∙ (comp_assoc r c.left f) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _))
+    _ =₂ (comp_assoc r q v ∙ (matching ▷ r)) ∙ ((c.match ▷ r) ∙ (comp_assoc r c.left f) ⁻¹) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := by
+      refine (?_) ⁻¹
+      let A := comp_assoc r q v
+      let B := comp_assoc r c.right base
+      let M := matching ▷ r
+      let tail := (c.match ▷ r) ∙ (comp_assoc r c.left f) ⁻¹
+      calc
+        _ =₂ A ∙ ((M ∙ B ⁻¹) ∙ (B ∙ tail)) := by exact comp₂_assoc _ _ _
+        _ =₂ A ∙ (M ∙ (B ⁻¹ ∙ (B ∙ tail))) := by
+          exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+        _ =₂ A ∙ (M ∙ tail) := by
+          exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (inv_comp_left _ _))
+        _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+/-- The square obtained from a factorization `c.right = r ◦ q` and a triangle
+`base ◦ r = v`. -/
+def factorMatching (c : Cone f base P) (q : MAP P T) (r : MAP T D)
+    (factor : c.right =₁ r ◦ q) (change : base ◦ r =₁ v) : base ◦ c.right =₁ v ◦ q :=
+  restrict_triangle base r change q ∙ (base ◁ factor)
+
+/-- Compatible factorizations of identified cones give compatible squares. -/
+def factorSquare {c d : Cone f base P} (given : ConeIdentification₁ c d)
+    {q q' : MAP P T} (r : MAP T D)
+    (factor : c.right =₁ r ◦ q) (factor' : d.right =₁ r ◦ q')
+    (change : base ◦ r =₁ v) (right : q =₁ q')
+    (square : SquareCell₂ given.right (r ◁ right) factor factor') :
+    SquareCell₂ (base ◁ given.right) (v ◁ right)
+      (factorMatching c q r factor change) (factorMatching d q' r factor' change) :=
+  paste_square₂ (post_square₂ base square) (Single.restrict_change_square base r v change right)
+
+/-- The square from the restricted factorization is the restricted square. -/
+def factorRestriction (c : Cone f base P) (q : MAP P T) (r : MAP T D)
+    (factor : c.right =₁ r ◦ q) (change : base ◦ r =₁ v) (k : MAP Q P) :
+    factorMatching (cone_restrict k c) (q ◦ k) r
+      (comp_assoc k q r ∙ (factor ▷ k)) change =₂
+        restrictedMatching c q (factorMatching c q r factor change) k := by
+  let t := restrict_triangle base r change q
+  let eta := factorMatching c q r factor change
+  let next := restrict_triangle base r change (q ◦ k)
+  let twice := restrict_triangle base (r ◦ q) t k
+  have restricted : (twice ∙ (base ◁ (factor ▷ k))) =₂
+      restrict_triangle base c.right eta k := by
+    calc
+      _ =₂ (id₂ (v ◦ q) ▷ k) ∙ restrict_triangle base c.right eta k := by
+        exact Single.restrict_square base factor (id₂ (v ◦ q)) eta t k ((Single.comp₂_unitL eta) ⁻¹)
+      _ =₂ _ := by
+        exact Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)
+  calc
+    _ =₂ next ∙ ((base ◁ comp_assoc k q r) ∙ (base ◁ (factor ▷ k))) := by
+      exact comp₂_cong (id₂ _) (postWhisker_comp₂ _ _ _)
+    _ =₂ (next ∙ (base ◁ comp_assoc k q r)) ∙ (base ◁ (factor ▷ k)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (comp_assoc k q v ∙ twice) ∙ (base ◁ (factor ▷ k)) := by
+      exact comp₂_cong (restrict_triangle_assoc base r change q k) (id₂ _)
+    _ =₂ comp_assoc k q v ∙ (twice ∙ (base ◁ (factor ▷ k))) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) restricted
+
+/-- Extension along a factorization commutes with restriction. -/
+def restrictFactored (c : Cone f base P) (q : MAP P T) (r : MAP T D)
+    (factor : c.right =₁ r ◦ q) (change : base ◦ r =₁ v) (k : MAP Q P) :
+    ConeIdentification₁ (cone_restrict k (cone c q (factorMatching c q r factor change)))
+      (cone (cone_restrict k c) (q ◦ k)
+        (factorMatching (cone_restrict k c) (q ◦ k) r
+          (comp_assoc k q r ∙ (factor ▷ k)) change)) :=
+  cone_compose (cone_retarget_match_identification _ _
+    (comp₂_cong ((factorRestriction c q r factor change k) ⁻¹) (id₂ _)))
+    (restrict c q (factorMatching c q r factor change) k)
+
+/-- The square for the trivial factorization `r = r ◦ id`. -/
+def identityFactorMatching (r : MAP T D) (change : base ◦ r =₁ v) :
+    (restrict_triangle base r change (id₁ T) ∙
+      (base ◁ ((comp_unitR r) ⁻¹ ∙ comp_unitL r))) =₂
+      (comp_unitR v) ⁻¹ ∙ (change ∙ (base ◁ comp_unitL r)) := by
+  apply cancel_left (comp_unitR v)
+  calc
+    _ =₂ (comp_unitR v ∙ restrict_triangle base r change (id₁ T)) ∙
+        (base ◁ ((comp_unitR r) ⁻¹ ∙ comp_unitL r)) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (change ∙ (base ◁ comp_unitR r)) ∙
+        (base ◁ ((comp_unitR r) ⁻¹ ∙ comp_unitL r)) := by
+      exact comp₂_cong (restrict_triangle_id base r v change) (id₂ _)
+    _ =₂ (change ∙ (base ◁ comp_unitR r)) ∙
+        ((base ◁ comp_unitR r) ⁻¹ ∙ (base ◁ comp_unitL r)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (postWhisker_inverse _ _) (id₂ _) ∙ postWhisker_comp₂ _ _ _)
+    _ =₂ change ∙ ((base ◁ comp_unitR r) ∙
+        ((base ◁ comp_unitR r) ⁻¹ ∙ (base ◁ comp_unitL r))) := by exact comp₂_assoc _ _ _
+    _ =₂ change ∙ (base ◁ comp_unitL r) := by exact comp₂_cong (id₂ _) (comp_inv_left _ _)
+    _ =₂ _ := by exact (comp_inv_left _ _) ⁻¹
+end SCT.Cone.RightExtension

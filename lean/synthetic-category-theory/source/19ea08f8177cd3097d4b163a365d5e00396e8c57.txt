@@ -1,0 +1,108 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeMappingPaths.RelativeMappingPathRecovery
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeMappingFunctoriality.RelativeMappingFunctoriality
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeIdentificationObjects.RelativeIdentificationTransport
+
+/-! # Identifications between points of a relative mapping anima
+
+Let `h, k : * → Map_S(X, Y)` decode to functors identified over `S` with `a` and
+`b`. Identifications `h = k` are equivalent to identifications `a = b` over `S`:
+compose the equivalence of `RelativeMappingPathRecovery` with precomposition by the
+unit equivalence `X ≃ * × X` and conjugation by the given identifications.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping.Paths.Decoding
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Equivalence SCT.Ident.Coherence
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {S A : CAT Γ} {X Y : CategoryOverBase S}
+  {h k : MAP One (RelativeMapping.object X Y)} {a b : FunctorOverBase X Y}
+  (source : IdentificationOver (A := One) (RelativeMapping.decode h) a)
+  (target : IdentificationOver (A := One) (RelativeMapping.decode k) b)
+
+local notation "restriction" => RelativeIdentification.Precomposition.operation
+  (unitInverse X) (evaluate X Y h) (evaluate X Y k)
+local notation "endpoints" => RelativeIdentification.EndpointTransport.operation source target
+
+/-- Identifications `h = k` as a cone into the cospan defining identifications `a = b`
+over `S`. -/
+def cone : Cone (RelativeIdentification.boundary a b) a.cell (Ident h k) :=
+  (endpoints).act ((restriction).act (evaluatedPathCone X Y h k))
+
+/-- This cone is a pullback. -/
+def universal : IsPullback (cone source target) :=
+  (endpoints).preservesPullback (RelativeIdentification.EndpointTransport.isEquiv source target) _
+    ((restriction).preservesPullback
+      (RelativeIdentification.Precomposition.isEquiv _ _ _
+        (equiv_inverse (SCT.Product.Constructions.product_unitL_isEquiv X.category))) _
+      (evaluatedPathUniversal X Y h k SCT.one_isAn))
+
+/-- The family of identifications `a = b` over `S` of a family of identifications `h = k`. -/
+def action (α : MAP A (Ident h k)) : IdentificationOver (A := A) a b :=
+  RelativeIdentification.decode a b (cone_restrict α (cone source target))
+
+/-- The family of identifications `h = k` of a family of identifications `a = b` over `S`. -/
+def recover (given : IdentificationOver (A := A) a b) : MAP A (Ident h k) :=
+  UniversalCone.factor (s := cone source target) (e := universal source target)
+    (RelativeIdentification.encode a b given)
+
+/-- The recovered family maps to the encoded given family. -/
+def recoveryCertificate (given : IdentificationOver (A := A) a b) :
+    cone_restrict (recover source target given) (cone source target)
+      ≅ᶜ RelativeIdentification.encode a b given :=
+  UniversalCone.β (s := cone source target) (e := universal source target)
+    (RelativeIdentification.encode a b given)
+
+/-- Acting by the recovered family gives the given one. -/
+def recoveryImage (given : IdentificationOver (A := A) a b) :
+    IdentificationOverEquality (action source target (recover source target given)) given :=
+  RelativeIdentification.decodeInto a b _ given (recoveryCertificate source target given)
+
+/-- Recovering the action of a family returns the family. -/
+def recoveryInverse (α : MAP A (Ident h k)) :
+    recover source target (action source target α) =₁ α :=
+  UniversalCone.reflect (s := cone source target) (e := universal source target) _ α
+    (cone_compose (RelativeIdentification.encodeDecode a b (cone_restrict α (cone source target)))
+      (recoveryCertificate source target (action source target α)))
+
+/-- The cone is computed from the identification cone of `h` and `k` by the two
+operations of `RelativeIdentificationTransport`. -/
+def computation (α : MAP A (Ident h k)) :
+    cone_restrict α (cone source target) ≅ᶜ
+      (endpoints).act ((restriction).act (cone_restrict α (evaluatedPathCone X Y h k))) := by
+  calc
+    _ ≅ᶜ (endpoints).act (cone_restrict α ((restriction).act (evaluatedPathCone X Y h k))) := by
+      exact (endpoints).restrict _ α
+    _ ≅ᶜ _ := by exact (endpoints).compare ((restriction).restrict _ α)
+
+end SCT.Over.RelativeMapping.Paths.Decoding
+
+noncomputable section
+namespace SCT.Over.RelativeMapping.Paths.Decoding.Parameter
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {S R T : CAT Γ} {X Y : CategoryOverBase S}
+  {h k : MAP One (RelativeMapping.object X Y)} {a b : FunctorOverBase X Y}
+  (source : IdentificationOver (A := One) (RelativeMapping.decode h) a)
+  (target : IdentificationOver (A := One) (RelativeMapping.decode k) b)
+
+/-- Recovery commutes with restriction of parameters. -/
+def recover (r : MAP T R) (given : IdentificationOver (A := R) a b) :
+    Decoding.recover source target (RelativeIdentification.Parameter.restrict r given) =₁
+      Decoding.recover source target given ◦ r := by
+  apply UniversalCone.reflect (s := cone source target) (e := universal source target)
+  calc
+    _ ≅ᶜ RelativeIdentification.encode a b (RelativeIdentification.Parameter.restrict r given) := by
+      exact recoveryCertificate source target _
+    _ ≅ᶜ cone_restrict r (RelativeIdentification.encode a b given) := by
+      exact RelativeIdentification.encodeDecode a b _
+    _ ≅ᶜ cone_restrict r (cone_restrict (Decoding.recover source target given) (cone source target)) := by
+      exact cone_inverse (cone_identification_restrict_One r (recoveryCertificate source target given))
+    _ ≅ᶜ _ := by exact cone_restrict_assoc r _ _
+
+end SCT.Over.RelativeMapping.Paths.Decoding.Parameter
+end

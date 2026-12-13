@@ -1,0 +1,151 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.LiftRecognition
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.LocalCocartesianWeakenedHomAction
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.EndpointReindexingCartesian
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS06_IteratedContexts.TotalArrowsTheory
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS06_DetectingIsomorphisms.EndpointCompositionEquivalences
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionUnits.EndpointHomComparison
+
+/-! Descent of arbitrary-target Hom tests through anima extensions, and their
+application to the actual twice-weakened unit of the lift at 1307.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.LiftRecognition.HomTransport
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.Family
+open SCT.Morphism.Family.Operations SCT.Morphism.HomAndSlices.EndpointFiber SCT.Contexts
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Equivalence SCT.Ident.Coherence SCT.Ident.Triangle SCT.Isomorphism
+open SCT.Fibration.Pointwise SCT.UniversalArrows SCT.MappingAnima.Core
+open scoped SCT SCT.Operations SCT.Cone.Calculation SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B Q : CAT Γ} (F : MAP A B) (u : MAP Q A)
+
+/-- The native evaluator on Hom out of u, for every anima substitution and every target. -/
+def AllTargets := (P : CAT Γ) → isAn P → (r : MAP P Q) → (a : MAP P A) →
+  IsEquiv (CompositionFunctoriality.map F (u ◦ r) a)
+
+def restrict {Q' : CAT Γ} (r : MAP Q' Q) (h : AllTargets F u) : AllTargets F (u ◦ r) :=
+  fun P an s a => Functoriality.inputIsEquiv F (comp_assoc s r u) (id₂ _) (h P an (r ◦ s) a)
+
+/-- Pull back a native Hom equivalence along an arbitrary parameter map. -/
+def restrictAction {P X : CAT Γ} (x y : MAP P A) (r : MAP X P)
+    (h : IsEquiv (CompositionFunctoriality.map F x y)) :
+    IsEquiv (CompositionFunctoriality.map F (x ◦ r) (y ◦ r)) := by
+  let s := EndpointReindexingCartesian.actionSquare F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) r
+  have e := EndpointReindexingCartesian.actionUniversal F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) r
+  apply Functoriality.unframeIsEquiv F (x ◦ r) (y ◦ r) ((F ◦ x) ◦ r) ((F ◦ y) ◦ r)
+  exact left_isEquiv_from_isPullback h (cone_swap s) (SwappedCone.isPullback (e := e))
+
+variable (T : ContextTheory) (K : AN Γ)
+local notation "ext" => T.extension K
+local notation "W" => ContextExtension.weakening ext
+local notation "M" => Contexts.Core.map W
+local notation "S" => ContextExtension.sums ext
+
+/-- Weaken the Hom action at two extended families and restrict it along
+the sum pairing. Both variables use the same cartesian restriction square. -/
+def atPair {P : CAT (extend Γ K)} (x y : MAP ((S).total P) A)
+    (h : IsEquiv (CompositionFunctoriality.map F x y)) :
+    IsEquiv (CompositionFunctoriality.map (M F) (M x ◦ (S).pair P) (M y ◦ (S).pair P)) :=
+  restrictAction (M F) (M x) (M y) ((S).pair P)
+    (Fibration.Cocartesian.WeakenedHomAction.equiv T K F x y h)
+
+def compositeAtPair {P : CAT (extend Γ K)} (r : MAP P ((W).obj Q)) :
+    (M u ◦ r) =₁ (M (u ◦ (S).extend r) ◦ (S).pair P) := by
+  calc
+    _ =₁ M u ◦ (M ((S).extend r) ◦ (S).pair P) := by exact M u ◁ (S).beta r
+    _ =₁ (M u ◦ M ((S).extend r)) ◦ (S).pair P := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact ((W).comp u _) ⁻¹ ▷ _
+
+/-- Descend both input maps to the total of P, where the given Hom test
+applies. Restriction along the sum pairing recovers the native test at P. -/
+def weaken (h : AllTargets F u) : AllTargets (M F) (M u) := by
+  intro P an r a
+  let q := (S).extend r
+  let b := (S).extend a
+  have original := h ((S).total P) (T.totalAnima P an) q b
+  exact Functoriality.inputIsEquiv (M F) (compositeAtPair u T K r) ((S).beta a)
+    (atPair F T K (u ◦ q) b original)
+
+/-- On weakening and evaluation at a point, an invertible family still
+factors through the category of isomorphisms. -/
+def isoLiftAt {x y : MAP Q B} (a : MorphismFamily x y)
+    (i : MAP One ((T.extension K).weakening.obj Q)) (inv : InverseData a) :
+    Over.Factorization.Factorization Isomorphism.projection
+      ((Substitution.TerminalAdjunction.family (ext).finite.products (ext).interval a).arrow ◦ i) := by
+  let z := Recovery.center (T.toUnivalentTheory.rezk B) a inv.lift
+  let Z := M z ◦ i
+  let Aro := ArrowTransport.map (ext).finite.products (ext).interval.interval B
+  have old : (identityArrow ◦ z) =₁ a.arrow :=
+    Recovery.constantComparison (T.toUnivalentTheory.rezk B) a inv.lift ∙ InverseTriangle.constantComparison z
+  have newArrow : (identity_family Z).arrow =₁ ((Aro ◦ M a.arrow) ◦ i) := by
+    calc
+      _ =₁ identityArrow ◦ (M z ◦ i) := by exact (InverseTriangle.constantComparison Z) ⁻¹
+      _ =₁ (identityArrow ◦ M z) ◦ i := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ ((Aro ◦ M identityArrow) ◦ M z) ◦ i := by
+        exact ((ArrowTransport.constant (ext).finite.products (ext).interval.interval B) ⁻¹ ▷ M z) ▷ i
+      _ =₁ (Aro ◦ (M identityArrow ◦ M z)) ◦ i := by exact comp_assoc _ _ _ ▷ i
+      _ =₁ (Aro ◦ M (identityArrow ◦ z)) ◦ i := by exact (Aro ◁ ((W).comp identityArrow z) ⁻¹) ▷ i
+      _ =₁ _ := by exact (Aro ◁ (W).point old) ▷ i
+  exact Over.Factorization.factorization_retarget newArrow
+    (InverseData.ofInverseTriangles (IdentificationConversion.invertible (id₂ Z))).lift
+
+/-- Both vertex frames are those of the prescribed unit at i. -/
+def unitInverseAt {g : MAP Q A} {y : MAP Q B} (a : MorphismFamily y (F ◦ g))
+    (i : MAP One ((T.extension K).weakening.obj Q)) (inv : InverseData a) :
+    InverseData (TargetCoordinates.atPoint F ext g y a i) :=
+  InverseData.ofLift (isoLiftAt T K a i inv)
+
+end SCT.Fibration.LiftRecognition.HomTransport
+namespace SCT.Fibration.LiftRecognition.Cocartesian
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.Family
+open SCT.Morphism.Family.Operations SCT.MappingAnima.Core SCT.UniversalArrows SCT.Equivalence
+open SCT.FunctorialityUniversals.UniversalFamilies SCT.Ident.Coherence SCT.Isomorphism
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {A B : CAT Γ} (p : MAP A B) (lifts : CocartesianLifts p)
+    (U : FunctorialityTheory)
+local notation "D" => DirectedPullback.category p (id₁ B)
+local notation "d" => coreInclusion D
+local notation "E" => DirectedEvaluation.source p
+local notation "u" => lift p lifts (core_isAn D) d
+local notation "η" => identification_family ((projects p lifts (core_isAn D) d) ⁻¹)
+local notation "T" => SubstitutionTheory.toContextTheory (FunctorialityTheory.toSubstitutionTheory U)
+local notation "K" => coreAnima D
+local notation "W" => ContextExtension.weakening (U.extension K)
+local notation "M" => Contexts.Core.map W
+local notation "i" => Contexts.Recovery.generic (ContextExtension.sums (U.extension K))
+  (ContextExtension.terminalSum (U.extension K))
+local notation "d₁" => ContextTheory.genericCorePoint T D
+local notation "g₁" => M u ◦ i
+local notation "η₁" => TargetCoordinates.atPoint E (U.extension K) u d η i
+local notation "L" => coreAnima (RelativeSlices.coslice (M E) d₁)
+local notation "W₂" => ContextExtension.weakening (U.extension L)
+local notation "N" => Contexts.Core.map W₂
+local notation "j" => Contexts.Core.back W₂
+local notation "η₂" => TargetCoordinates.atPoint (M E) (U.extension L) g₁ d₁ η₁ j
+
+/-- The native test before changing context implies precisely the Hom
+hypothesis of 662 for the independently weakened projection identification. -/
+def homCriterionOfAllTargets (h : HomTransport.AllTargets E u) : HomCriterion p lifts U := by
+  have first := HomTransport.weaken E u T K h
+  have atInput := HomTransport.restrict (M E) (M u) i first
+  have second := HomTransport.weaken (M E) g₁ T L atInput
+  have inv₁ := HomTransport.unitInverseAt E T K η i
+    (InverseData.identification ((projects p lifts (core_isAn D) d) ⁻¹))
+  have inv₂ := HomTransport.unitInverseAt (M E) T L η₁ j inv₁
+  intro x
+  apply equiv_compose _ _ (second One one_isAn j x)
+  let S := U.toUnivalentTheory.toSegalTheory
+  let z := N (M E) ◦ x
+  apply equiv_transport (EndpointFiber.Composition.Precompose.homComparison (S.segal _) _ _ z η₂)
+  exact EndpointFiber.Composition.Precompose.isEquiv (S.segal _) (S.segal _) (S.squares _)
+    _ _ z inv₂
+
+def ofAllTargets {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories (Morphism.Walking.«[1]» (Γ := Γ)))
+    (h : HomTransport.AllTargets E u) : IsCocartesianFibration p :=
+  ofHomCriterion p lifts U (homCriterionOfAllTargets p lifts U h) interval
+end SCT.Fibration.LiftRecognition.Cocartesian
+end

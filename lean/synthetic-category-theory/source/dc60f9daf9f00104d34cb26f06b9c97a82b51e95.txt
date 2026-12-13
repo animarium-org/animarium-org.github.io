@@ -1,0 +1,139 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.HomPoints
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS06_Associativity.Associativity.Associativity
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionUnits.EndpointHomComparison
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS01_Isomorphisms.UniversalInverseData
+
+/-! Two Hom equivalences detect an isomorphism. The inverse is chosen by
+lifting an identity, and the other inverse triangle is obtained by reflecting
+the associativity comparison. The native endpoint-fiber versions use the
+previously checked comparison to the fixed terminal-normalized Hom maps.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.HomDetection
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.HomComposition
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.Family.Calculation
+open SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C : CAT Γ} (segal : IsEquiv (short_edges C))
+  (x y : MAP One C) (alpha : MorphismFamily x y)
+
+namespace Precompose
+
+def reflect (z : MAP One C) (equivalence : IsEquiv (HomComposition.precompose x y z segal alpha))
+    {beta gamma : MorphismFamily y z}
+    (given : compose segal alpha beta ≅ₘ compose segal alpha gamma) : beta ≅ₘ gamma := by
+  let change := equiv_reflect equivalence (Points.point y z beta) (Points.point y z gamma)
+    ((Points.precomposePoint x y z segal alpha gamma) ⁻¹ ∙
+      (Points.pointComparison x z given ∙ Points.precomposePoint x y z segal alpha beta))
+  calc
+    _ ≅ₘ Points.family y z (Points.point y z beta) := familyInverse (Points.familyPoint y z beta)
+    _ ≅ₘ Points.family y z (Points.point y z gamma) := Points.familyComparison y z change
+    _ ≅ₘ _ := Points.familyPoint y z gamma
+
+variable (sourceEquivalence : IsEquiv (HomComposition.precompose x y x segal alpha))
+
+def inverse : MorphismFamily y x :=
+  Points.family y x (sourceEquivalence.inverse ◦ Points.point x x (identity_family x))
+
+def leftComparison : compose segal alpha (inverse segal x y alpha sourceEquivalence) ≅ₘ identity_family x := by
+  let value := Points.point x x (identity_family x)
+  let change := comp_unitL value ∙ ((sourceEquivalence.right_inverse_law ⁻¹ ▷ value) ∙
+    (comp_assoc value sourceEquivalence.inverse (HomComposition.precompose x y x segal alpha)) ⁻¹)
+  calc
+    _ ≅ₘ Points.family x x (HomComposition.precompose x y x segal alpha ◦
+        (sourceEquivalence.inverse ◦ value)) :=
+      familyInverse (Points.precompose x y x segal alpha (sourceEquivalence.inverse ◦ value))
+    _ ≅ₘ Points.family x x value := Points.familyComparison x x change
+    _ ≅ₘ _ := Points.familyPoint x x (identity_family x)
+
+variable (arrowSegal : IsEquiv (short_edges (Ar C))) (squares : SquareCondition C)
+  (targetEquivalence : IsEquiv (HomComposition.precompose x y y segal alpha))
+
+def rightComparison : compose segal (inverse segal x y alpha sourceEquivalence) alpha ≅ₘ identity_family y := by
+  apply reflect segal x y alpha y targetEquivalence
+  calc
+    _ ≅ₘ compose segal (compose segal alpha (inverse segal x y alpha sourceEquivalence)) alpha :=
+      familyInverse (associativity segal arrowSegal squares _ _ _)
+    _ ≅ₘ compose segal (identity_family x) alpha :=
+      composeComparison segal (leftComparison segal x y alpha sourceEquivalence) (refl _)
+    _ ≅ₘ alpha := Unit.FamilyPresentations.sourceUnit alpha segal
+    _ ≅ₘ _ := familyInverse (Unit.FamilyPresentations.targetUnit alpha segal)
+
+def inverseData : InverseData alpha where
+  left := inverse segal x y alpha sourceEquivalence
+  right := inverse segal x y alpha sourceEquivalence
+  leftTriangle := (compositionPresentation segal _ _).changeResult (leftComparison segal x y alpha sourceEquivalence)
+  rightTriangle := (compositionPresentation segal _ _).changeResult
+    (rightComparison segal x y alpha sourceEquivalence arrowSegal squares targetEquivalence)
+
+def nativeInverseData
+    (source : IsEquiv (EndpointFiber.Composition.Precompose.map segal x y x alpha))
+    (target : IsEquiv (EndpointFiber.Composition.Precompose.map segal x y y alpha)) : InverseData alpha :=
+  inverseData segal x y alpha
+    (equiv_transport (EndpointFiber.Composition.Precompose.homComparison segal x y x alpha) source)
+    arrowSegal squares
+    (equiv_transport (EndpointFiber.Composition.Precompose.homComparison segal x y y alpha) target)
+
+end Precompose
+
+namespace Postcompose
+
+def reflect (z : MAP One C) (equivalence : IsEquiv (HomComposition.postcompose z x y segal alpha))
+    {beta gamma : MorphismFamily z x}
+    (given : compose segal beta alpha ≅ₘ compose segal gamma alpha) : beta ≅ₘ gamma := by
+  let change := equiv_reflect equivalence (Points.point z x beta) (Points.point z x gamma)
+    ((Points.postcomposePoint z x y segal alpha gamma) ⁻¹ ∙
+      (Points.pointComparison z y given ∙ Points.postcomposePoint z x y segal alpha beta))
+  calc
+    _ ≅ₘ Points.family z x (Points.point z x beta) := familyInverse (Points.familyPoint z x beta)
+    _ ≅ₘ Points.family z x (Points.point z x gamma) := Points.familyComparison z x change
+    _ ≅ₘ _ := Points.familyPoint z x gamma
+
+variable (targetEquivalence : IsEquiv (HomComposition.postcompose y x y segal alpha))
+
+def inverse : MorphismFamily y x :=
+  Points.family y x (targetEquivalence.inverse ◦ Points.point y y (identity_family y))
+
+def rightComparison : compose segal (inverse segal x y alpha targetEquivalence) alpha ≅ₘ identity_family y := by
+  let value := Points.point y y (identity_family y)
+  let change := comp_unitL value ∙ ((targetEquivalence.right_inverse_law ⁻¹ ▷ value) ∙
+    (comp_assoc value targetEquivalence.inverse (HomComposition.postcompose y x y segal alpha)) ⁻¹)
+  calc
+    _ ≅ₘ Points.family y y (HomComposition.postcompose y x y segal alpha ◦
+        (targetEquivalence.inverse ◦ value)) :=
+      familyInverse (Points.postcompose y x y segal alpha (targetEquivalence.inverse ◦ value))
+    _ ≅ₘ Points.family y y value := Points.familyComparison y y change
+    _ ≅ₘ _ := Points.familyPoint y y (identity_family y)
+
+variable (arrowSegal : IsEquiv (short_edges (Ar C))) (squares : SquareCondition C)
+  (sourceEquivalence : IsEquiv (HomComposition.postcompose x x y segal alpha))
+
+def leftComparison : compose segal alpha (inverse segal x y alpha targetEquivalence) ≅ₘ identity_family x := by
+  apply reflect segal x y alpha x sourceEquivalence
+  calc
+    _ ≅ₘ compose segal alpha (compose segal (inverse segal x y alpha targetEquivalence) alpha) :=
+      associativity segal arrowSegal squares _ _ _
+    _ ≅ₘ compose segal alpha (identity_family y) :=
+      composeComparison segal (refl _) (rightComparison segal x y alpha targetEquivalence)
+    _ ≅ₘ alpha := Unit.FamilyPresentations.targetUnit alpha segal
+    _ ≅ₘ _ := familyInverse (Unit.FamilyPresentations.sourceUnit alpha segal)
+
+def inverseData : InverseData alpha where
+  left := inverse segal x y alpha targetEquivalence
+  right := inverse segal x y alpha targetEquivalence
+  leftTriangle := (compositionPresentation segal _ _).changeResult
+    (leftComparison segal x y alpha targetEquivalence arrowSegal squares sourceEquivalence)
+  rightTriangle := (compositionPresentation segal _ _).changeResult (rightComparison segal x y alpha targetEquivalence)
+
+def nativeInverseData
+    (source : IsEquiv (EndpointFiber.Composition.Postcompose.map segal x x y alpha))
+    (target : IsEquiv (EndpointFiber.Composition.Postcompose.map segal y x y alpha)) : InverseData alpha :=
+  inverseData segal x y alpha
+    (equiv_transport (EndpointFiber.Composition.Postcompose.homComparison segal y x y alpha) target)
+    arrowSegal squares
+    (equiv_transport (EndpointFiber.Composition.Postcompose.homComparison segal x x y alpha) source)
+
+end Postcompose
+end SCT.Isomorphism.HomDetection

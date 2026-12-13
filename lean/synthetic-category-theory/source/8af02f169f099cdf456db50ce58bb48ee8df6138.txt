@@ -1,0 +1,63 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS09_FamiliesAndLimits.PullbackFamilies.PullbackDiagramImages
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeTransport.ConeTransport
+
+/-! A full square between two projected arrow families lifts through a
+specified universal cone. The lift keeps the prescribed endpoint maps. Its
+decoded diagram has the original whole cone image, and the two projection
+squares include the actual recovered endpoint frames.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.PullbackFamilies
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B D K P : CAT Γ} {f : MAP A D} {g : MAP B D}
+  (universal : Cone f g K) (e : IsPullback universal) (x y : MAP P K)
+  (left : MorphismFamily (universal.left ◦ x) (universal.left ◦ y))
+  (right : MorphismFamily (universal.right ◦ x) (universal.right ◦ y))
+  (matching : FamilySquare (Postcomposition.map f left) (Postcomposition.map g right)
+    (cone_restrict x universal).match (cone_restrict y universal).match)
+
+def diagram : ConeDiagram f g P :=
+  ConeDiagram.ofSquare (decode left) (decode right)
+    (((decodedPresentation left).postcompose f).diagramSquare
+      ((decodedPresentation right).postcompose g) matching)
+
+private def endpoint (v : MAP P K) :
+    ConeIdentification₁ (cone_restrict v universal) (cone_restrict v universal) :=
+  cone_retarget_match_identification (cone_restrict v universal) _ (id₂ _)
+
+def liftedDiagram : DiagramFamily x y :=
+  (diagram universal x y left right matching).liftBetween e x y
+    (endpoint universal x) (endpoint universal y)
+
+def family : MorphismFamily x y := encode (liftedDiagram universal e x y left right matching)
+
+/-- This is the image of the actual decoded lifted arrow, including matching. -/
+def image : ConeIdentification₁
+    (cone_restrict (funUncurry (family universal e x y left right matching).arrow) universal)
+    (diagram universal x y left right matching).diagram :=
+  cone_compose ((diagram universal x y left right matching).image e)
+    (cone_action_One universal (funCurry_β (liftedDiagram universal e x y left right matching).diagram))
+
+def leftSquare : FamilySquare (Postcomposition.map universal.left (family universal e x y left right matching))
+    left (id₂ (universal.left ◦ x)) (id₂ (universal.left ◦ y)) := by
+  let ds := (diagram universal x y left right matching).leftSquare e x y
+    (endpoint universal x) (endpoint universal y)
+  exact (((encodedPresentation (liftedDiagram universal e x y left right matching)).postcompose universal.left).square
+    (decodedPresentation left) ds.identification _ _ ds.sourceSquare ds.targetSquare).adjust
+      (inverse_identity _) (inverse_identity _)
+
+def rightSquare : FamilySquare (Postcomposition.map universal.right (family universal e x y left right matching))
+    right (id₂ (universal.right ◦ x)) (id₂ (universal.right ◦ y)) := by
+  let ds := (diagram universal x y left right matching).rightSquare e x y
+    (endpoint universal x) (endpoint universal y)
+  exact (((encodedPresentation (liftedDiagram universal e x y left right matching)).postcompose universal.right).square
+    (decodedPresentation right) ds.identification _ _ ds.sourceSquare ds.targetSquare).adjust
+      (inverse_identity _) (inverse_identity _)
+
+end SCT.Morphism.Family.PullbackFamilies

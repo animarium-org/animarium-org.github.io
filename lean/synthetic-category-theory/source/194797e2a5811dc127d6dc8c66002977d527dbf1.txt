@@ -1,0 +1,96 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.RightFibers.ProjectedRightFibers
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.ConePasting
+
+/-! # Pasting with a point cone
+
+A functor `z : P → A'` with `f z = H` gives a cone over `(f, H)` whose right leg is
+the identity. Paste it with a cone over `(p, z)` and compose with a square
+`β : π F = f p`; after removing the identity leg, this cone over `(π, H)` is the
+pasted square cone `rightTarget`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.Pasting.PointTarget
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A E A' E' P V : CAT Γ}
+  (F : MAP A E) (p : MAP A A') (f : MAP A' E') (pi : MAP E E')
+  (beta : (pi ◦ F) =₁ (f ◦ p)) (z : MAP P A') (H : MAP P E')
+  (pointMatch : (f ◦ z) =₁ (H ◦ id₁ P))
+
+private def pointCone : Cone f H P := ⟨z, id₁ P, pointMatch⟩
+local notation "point" => pointCone f z H pointMatch
+variable (m : (f ◦ z) =₁ H) (normalization : (comp_unitR H ∙ pointMatch) =₂ m)
+
+private def pointRestriction (r : MAP V P) :
+    ((H ◁ comp_unitL r) ∙ Cone.match (cone_restrict r point)) =₂
+      restrict_triangle f z m r := by
+  calc
+    _ =₂ ((H ◁ comp_unitL r) ∙ comp_assoc r (id₁ P) H) ∙
+        ((Cone.match point ▷ r) ∙ (comp_assoc r z f) ⁻¹) :=
+      (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (comp_unitR H ▷ r) ∙
+        ((Cone.match point ▷ r) ∙ (comp_assoc r z f) ⁻¹) :=
+      comp₂_cong ((Whiskered.triangle r H) ⁻¹) (id₂ _)
+    _ =₂ ((comp_unitR H ▷ r) ∙ (Cone.match point ▷ r)) ∙
+        (comp_assoc r z f) ⁻¹ := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((comp_unitR H ∙ Cone.match point) ▷ r) ∙
+        (comp_assoc r z f) ⁻¹ :=
+      comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := comp₂_cong (preWhisker r ◁ normalization) (id₂ _)
+
+variable (leftFiber : Cone p z V)
+local notation "target" => cone_change_right m
+  (Projected.RightFibers.rightTarget F f p pi beta z leftFiber)
+
+/-- The pasted cone over `(π, H)`, with the identity leg removed. -/
+def cone : Cone pi H V :=
+  cone_change_legs
+    (Composite.cone F pi (cone_change_left (beta ⁻¹) (Pasting.flatten p f point leftFiber)))
+    (F ◦ leftFiber.left) leftFiber.right (id₂ _) (comp_unitL leftFiber.right)
+
+private def matching : Cone.match (cone F p f pi beta z H pointMatch leftFiber) =₂
+    Cone.match target := by
+  let outer := Pasting.flatten p f point leftFiber
+  let raw := Composite.cone F pi (cone_change_left (beta ⁻¹) outer)
+  let unit := H ◁ comp_unitL leftFiber.right
+  let tail := (beta ▷ leftFiber.left) ∙ (comp_assoc leftFiber.left F pi) ⁻¹
+  let joint := f ◁ leftFiber.match
+  let sourceAssoc := comp_assoc leftFiber.left p f
+  have rawMatching : raw.match =₂ (outer.match ∙ tail) := by
+    calc
+      _ =₂ (outer.match ∙ ((beta ⁻¹ ▷ leftFiber.left) ⁻¹)) ∙
+          (comp_assoc leftFiber.left F pi) ⁻¹ :=
+        comp₂_cong (cone_change_left_matching (beta ⁻¹) outer) (id₂ _)
+      _ =₂ (outer.match ∙ (beta ▷ leftFiber.left)) ∙ (comp_assoc leftFiber.left F pi) ⁻¹ :=
+        comp₂_cong (comp₂_cong (id₂ _)
+          (inverse_inverse _ ∙ (inv₂ ◁ preWhisker_inverse beta leftFiber.left))) (id₂ _)
+      _ =₂ _ := comp₂_assoc _ _ _
+  have unitMatching : Cone.match (cone F p f pi beta z H pointMatch leftFiber) =₂
+      (unit ∙ raw.match) :=
+    (cone_change_legs_β raw (F ◦ leftFiber.left) leftFiber.right (id₂ _)
+      (comp_unitL leftFiber.right)).compatible ∙
+        (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ pi (F ◦ leftFiber.left))) ⁻¹
+  calc
+    _ =₂ unit ∙ (outer.match ∙ tail) := comp₂_cong (id₂ _) rawMatching ∙ unitMatching
+    _ =₂ (unit ∙ outer.match) ∙ tail := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((unit ∙ Cone.match (cone_restrict leftFiber.right point)) ∙
+        (joint ∙ sourceAssoc)) ∙ tail :=
+      comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₂ (restrict_triangle f z m leftFiber.right ∙
+        (joint ∙ sourceAssoc)) ∙ tail :=
+      comp₂_cong (comp₂_cong (pointRestriction f z H pointMatch m normalization leftFiber.right) (id₂ _)) (id₂ _)
+    _ =₂ restrict_triangle f z m leftFiber.right ∙
+        ((joint ∙ sourceAssoc) ∙ tail) := comp₂_assoc _ _ _
+    _ =₂ restrict_triangle f z m leftFiber.right ∙
+        (joint ∙ (sourceAssoc ∙ tail)) := comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := comp₂_assoc _ _ _
+
+/-- It is identified with the pasted square cone of `leftFiber`. -/
+def comparison : cone F p f pi beta z H pointMatch leftFiber ≅ᶜ target :=
+  cone_retarget_match_identification _ _ (matching F p f pi beta z H pointMatch m normalization leftFiber)
+
+end SCT.Cone.Pasting.PointTarget

@@ -1,0 +1,151 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS03_SubstitutionPullback.SourceFrames
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS03_SubstitutionPullback.PairNaturality
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS02_Recovery.RecoveryRelativeCones
+
+/-! The contextual pairing at the prescribed image of the generic point and its naturality on relative functors.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.NormalizedGenericPoint
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Contexts.Recovery SCT.Contexts.Substitution.SourceFrames
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : AN Γ} {WA : Core Γ (extend Γ A)} {WB : Core Γ (extend Γ B)}
+  {G : Core (extend Γ A) (extend Γ B)}
+  (L : Constants WA WB G) (O : FamilyOperations.Finite G)
+  (SA : Sums.Data WA) (SB : Sums.Data WB)
+  (eA : Equiv (SA.total (One : CAT (extend Γ A))) A.category)
+  (eB : Equiv (SB.total (One : CAT (extend Γ B))) B.category)
+  (g : MAP B.category A.category)
+  (pointImage : (L.component A.category).functor ◦ (G.map (generic SA eA) ◦ G.back) =₁
+    WB.map g ◦ generic SB eB)
+
+private def terminalMap {Δ : Context} {X Y : CAT Δ} (u : MAP X Y) :
+    FunctorOverBase ⟨X, terminate X⟩ ⟨Y, terminate Y⟩ := ⟨u, terminal_identification _ _⟩
+
+variable {C D : CAT (extend Γ A)} (u : MAP C D)
+local notation "a" => generic SA eA
+local notation "b" => generic SB eB
+local notation "z" => Equiv.functor (L.component A.category)
+local notation "v" => WB.map g
+local notation "unitMap" => Equiv.functor G.terminal
+local notation "raw" => postcompose_over z
+  (RelativeFamilies.functor (W := G) (TerminalCone.localMap a u))
+local notation "normalized" => postcompose_over v (TerminalCone.localMap b (G.map u))
+
+/-- The frame changes the source base map from the transported original-point
+formula to the new point over g. Both endpoint frames respect the actual triangle on u. -/
+def frame : Frame (raw).cell (normalized).cell := by
+  let τ := terminalMap u
+  let t := RelativeFamilies.functor (W := G) τ
+  let t' := postcompose_over unitMap t
+  let native := terminalMap (G.map u)
+  have terminateFrame : Frame t'.cell native.cell :=
+    ⟨terminal_identification _ _, terminal_identification _ _, SCT.Equivalence.terminal_unique₂ _ _⟩
+  have point := GenericFiber.genericSquare (fiberData L SA SB eA eB g pointImage C)
+  let split := (mapPost O a τ.cell).post z
+  let combine := (associate (G.map a) z t.cell).symm
+  let changePoint := baseChange point t.cell
+  let splitPoint := associate unitMap (v ◦ b) t.cell
+  let terminal := terminateFrame.post (v ◦ b)
+  let splitBase := associate b v native.cell
+  exact split.thenFrame (combine.thenFrame (changePoint.thenFrame
+    (splitPoint.thenFrame (terminal.thenFrame splitBase))))
+
+
+local notation "frameAt" => frame L O SA SB eA eB g pointImage
+local notation "baseAt" => fun X => SourceFrames.Frame.source ((frameAt) (id₁ X))
+
+def pair (C : CAT (extend Γ A)) : FunctorOverMap v
+    (TerminalCone.base b (G.obj C)) (RelativeFamilies.object (W := WB) (totalOver SA eA C)) :=
+  SourceTransport.transport ((baseAt) C) (PairNaturality.pair L SA eA C)
+
+variable (H : ConstantComparison.Cells L) (P : Products.Data WA) (U : Sums.Universal WA P SA)
+local notation "image" => RelativeFamilies.functor (W := WB) (totalFunctor P SA U eA u)
+local notation "atPair" => pair L O SA SB eA eB g pointImage
+local notation "localG" => RelativeFamilies.functor (W := G) (TerminalCone.localMap a u)
+
+/-- The prescribed generic-point identification changes both source frames of the
+pairing's naturality to the new terminal family. All four relative triangles
+use the maps induced by the same u. -/
+def naturality : IdentificationOver (A := One)
+    (comp_over image ((atPair) C))
+    (comp_over_map v ((atPair) D) (TerminalCone.localMap b (G.map u))) := by
+  let h := (frameAt) u
+  have original := PairNaturality.naturality L H O P SA U eA u
+  have change := ChangeOfBase.compositionComparison z (PairNaturality.pair L SA eA D) localG
+  have source := (SourceTransport.postcompose h.source (PairNaturality.pair L SA eA C) image).symm
+  have target := h.pre (PairNaturality.pair L SA eA D)
+  exact comp_identification_over
+    (ChangeOfBase.compositionComparison v ((atPair) D) (TerminalCone.localMap b (G.map u))).symm
+    (comp_identification_over target (comp_identification_over
+      (SourceTransport.compare h.source (comp_identification_over change original)) source))
+
+end SCT.Contexts.Substitution.NormalizedGenericPoint
+
+namespace SCT.Contexts.Substitution.NormalizedGenericPoint
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.EndpointTransport
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Identifications SCT.Over SCT.Contexts.Recovery
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {A B : AN Γ} {WA : Core Γ (extend Γ A)} {WB : Core Γ (extend Γ B)}
+  {G : Core (extend Γ A) (extend Γ B)}
+  (L : Constants WA WB G) (O : FamilyOperations.Finite G)
+  (SA : Sums.Data WA) (SB : Sums.Data WB)
+  (eA : Equiv (SA.total (One : CAT (extend Γ A))) A.category)
+  (eB : Equiv (SB.total (One : CAT (extend Γ B))) B.category)
+  (g : MAP B.category A.category)
+  (pointImage : (L.component A.category).functor ◦ (G.map (generic SA eA) ◦ G.back) =₁
+    WB.map g ◦ generic SB eB) (C : CAT (extend Γ A))
+local notation "a" => generic SA eA
+local notation "b" => generic SB eB
+local notation "z" => Equiv.functor (L.component A.category)
+local notation "v" => WB.map g
+local notation "p" => Recovery.projection SA eA C
+local notation "raw" => PairNaturality.pair L SA eA C
+local notation "nativePair" => pair L O SA SB eA eB g pointImage C
+local notation "d" => fiberData L SA SB eA eB g pointImage C
+local notation "leftNormal" => Projected.leftNormal (G.map (WA.map p)) (WB.map p)
+  (Equiv.functor (L.component (SA.total C))) z (L.naturality p) (G.map (SA.pair C))
+
+private def originalMatching :
+    (RelativeRestriction.pair SA eA C).cell =₂ projectionBeta SA eA C := by
+  have terminal : terminal_identification (terminate C) (terminate C) =₂ id₂ _ := SCT.Equivalence.terminal_unique₂ _ _
+  exact Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _ ∙ (postWhisker a ◁ terminal)) (id₂ _)
+
+/-- The original matching inside the normalized relative pairing, before
+applying the terminal and generic-point comparison at its source. -/
+private def rawMatching :
+    (raw).cell =₂ (z ◁ (G.point (projectionBeta SA eA C) ∙ (G.comp (WA.map p) (SA.pair C)) ⁻¹))
+      ∙ (leftNormal) ⁻¹ := by
+  let c := (RelativeRestriction.pair SA eA C).cell
+  let e := (G.comp (WA.map p) (SA.pair C)) ⁻¹
+  calc
+    _ =₂ (z ◁ (G.point c ∙ e)) ∙ (leftNormal) ⁻¹ := by
+      dsimp only [PairNaturality.pair, ConstantComparison.relativeComponent, comp_over_map,
+        RelativeFamilies.object, RelativeFamilies.functor, Projected.leftNormal, restrict_triangle, RelativeRestriction.pair, TerminalCone.coneMap, recoveryCone, totalOver, c, e]
+      normalize_ident_whiskering
+    _ =₂ _ := by exact comp₂_cong (postWhisker z ◁ comp₂_cong (G.cell (originalMatching SA eA C)) (id₂ _)) (id₂ _)
+
+/-- Changing the source projection of the full relative pairing gives exactly
+the matching of the substituted generic-fiber cone after its right associator. -/
+def matching :
+    (nativePair).cell =₂ comp_assoc (terminate (G.obj C)) b v ∙ (GenericFiber.square d).match := by
+  let r := ((frame L O SA SB eA eB g pointImage (id₁ C)).source)
+  calc
+    _ =₂ r ∙ ((z ◁ (G.point (projectionBeta SA eA C) ∙ (G.comp (WA.map p) (SA.pair C)) ⁻¹))
+        ∙ (leftNormal) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (rawMatching L SA eA C)
+    _ =₂ _ := by
+      dsimp only [r, frame, SourceFrames.Frame.thenFrame, SourceFrames.Frame.post,
+        SourceFrames.mapPost, SourceFrames.associate, SourceFrames.Frame.symm,
+        SourceFrames.baseChange, terminalMap, SCT.Over.Identifications.OverBase.postcompose_over, postcompose_base, RelativeFamilies.object,
+        RelativeFamilies.functor, GenericFiber.square, cone_change_legs, changeEndpoints,
+        GenericFiber.transported, GenericFiber.read, GenericFiber.source, Projected.read,
+        Projected.rightNormal, Projected.leftNormal, restrict_triangle,
+        Internal.ConeTransport.cone, Core.identPoint, Core.composite, Core.compose, fiberData]
+      normalize_ident_whiskering
+
+end SCT.Contexts.Substitution.NormalizedGenericPoint
+end

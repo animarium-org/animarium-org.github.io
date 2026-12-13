@@ -1,0 +1,245 @@
+import SCT.VolumeI.Chapter05_Contexts.S04_SectionsAndTotals.SS02_Totalization.TotalizationParameters
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS05_TotalFunctors.TotalFunctorFamilies
+import SCT.VolumeI.Chapter05_Contexts.S04_SectionsAndTotals.SS02_Totalization.FrobeniusRestriction
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS05_RelativeFunctorCategories.GlobalRelativeFunctors
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS05_RelativeFunctorCategories.RelativeFunctorFibers
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS01_VerticalArrows.RelativeCylinderDecoding
+
+/-! Totalize the single evaluation family on the contextual functor-category
+parameter. Its named values are the original total functors, over the base.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Totalization
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.Equivalence
+open SCT.Product.Constructions SCT.Product.ProductFunctor
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Contexts.Recovery SCT.Over SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (PU : Products.Universal W P)
+  (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+  (H : PreservesFunctorCategories O.products)
+  (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+  (B C : CAT (extend Γ A))
+
+local notation "K" => parameter P B C
+local notation "X" => totalOver S e B
+local notation "Y" => totalOver S e C
+local notation "G" => GlobalRelativeFunctor.canonical X Y
+local notation "forward" => Sums.Frobenius.forwardOver P S U e B K
+local notation "backward" => Sums.Frobenius.inverseOver O.products H P S U e B K
+local notation "Tlocal" => totalFunctor P S U e (localEvaluation P B C)
+
+def parameterOver : CategoryOverBase (One : CAT Γ) := ⟨K, terminate K⟩
+
+def parameterMap {R : CAT Γ} (r : MAP R (parameter P B C)) :
+    FunctorOverBase (CategoryOverBase.category_over R (terminate R)) (parameterOver P B C) :=
+  ⟨r, terminal_identification _ _⟩
+
+def evaluation : FunctorOverBase (RelativeMapping.familySource K X) Y :=
+  comp_over Tlocal backward
+
+def classify : FunctorOverBase (parameterOver P B C) (G).over :=
+  GlobalRelativeFunctor.classify X Y G (evaluation P S U O H e B C)
+
+def evaluationImage : IdentificationOver (A := One)
+    (GlobalRelativeFunctor.evaluate X Y G (classify P S U O H e B C))
+    (evaluation P S U O H e B C) :=
+  GlobalRelativeFunctor.beta X Y G («X» := parameterOver P B C)
+    (evaluation P S U O H e B C)
+
+def parameterImage {R : CAT Γ} (r : MAP R (parameter P B C)) :
+    IdentificationOver (A := One)
+      (GlobalRelativeFunctor.evaluate X Y G
+        (comp_over (classify P S U O H e B C) (parameterMap P B C r)))
+      (comp_over (evaluation P S U O H e B C) (RelativeMapping.Restriction.sourceMap r X)) := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (GlobalRelativeFunctor.evaluate X Y G (classify P S U O H e B C))
+          (RelativeMapping.Restriction.sourceMap r X)) := by
+      exact GlobalRelativeFunctor.evaluatePrecompose X Y G
+        (classify P S U O H e B C) (parameterMap P B C r)
+    IdentificationOver (A := One) _ _ := by
+      exact (evaluationImage P S U O H e B C).precompose _
+
+variable (f : MAP B C)
+local notation "point" => namedParameter P f
+local notation "r" => productMap (id₁ B) (W.map point)
+local notation "ell" => Sums.Frobenius.TerminalSource.insertion (W := W) B
+local notation "Tr" => totalFunctor P S U e r
+local notation "Tell" => totalFunctor P S U e ell
+local notation "Ti" => totalFunctor P S U e (namedInsertion P f)
+local notation "Fone" => Sums.Frobenius.forwardOver P S U e B (One : CAT Γ)
+local notation "Dpoint" => RelativeMapping.Restriction.sourceMap point X
+local notation "unit" => RelativeMapping.unitInverse X
+
+private def forwardNamedInsertion : IdentificationOver (A := One)
+    (comp_over forward Ti) (comp_over Dpoint unit) := by
+  calc
+    IdentificationOver (A := One) _ (comp_over forward (comp_over Tr Tell)) := by
+      exact (TotalComposition.relative P PU S U O e r ell).postcompose forward
+    IdentificationOver (A := One) _ (comp_over (comp_over forward Tr) Tell) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ (comp_over (comp_over Dpoint Fone) Tell) := by
+      exact (Sums.Frobenius.Restriction.relative P PU S U O e B point).precompose Tell
+    IdentificationOver (A := One) _ (comp_over Dpoint (comp_over Fone Tell)) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ _ := by
+      exact (Sums.Frobenius.TerminalSource.relative P PU S U O e B).postcompose Dpoint
+
+private def inverseNamedInsertion : IdentificationOver (A := One)
+    (comp_over backward (comp_over Dpoint unit)) Ti := by
+  calc
+    IdentificationOver (A := One) _ (comp_over backward (comp_over forward Ti)) := by
+      exact (forwardNamedInsertion P PU S U O e B C f).symm.postcompose backward
+    IdentificationOver (A := One) _ (comp_over (comp_over backward forward) Ti) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ (comp_over (id_over _) Ti) := by
+      exact (Sums.Frobenius.leftLawOver O.products H P S U e B K).precompose Ti
+    IdentificationOver (A := One) _ Ti := by exact IdentificationOver.leftUnit Ti
+
+def namedValue : FunctorOverBase X Y :=
+  comp_over (GlobalRelativeFunctor.evaluate X Y G
+    (comp_over (classify P S U O H e B C) (parameterMap P B C point))) unit
+
+def namedValueImage : IdentificationOver (A := One)
+    (namedValue P S U O H e B C f) (totalFunctor P S U e f) := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (evaluation P S U O H e B C) Dpoint) unit) := by
+      exact (parameterImage P S U O H e B C point).precompose unit
+    IdentificationOver (A := One) _
+        (comp_over (evaluation P S U O H e B C) (comp_over Dpoint unit)) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _
+        (comp_over Tlocal (comp_over backward (comp_over Dpoint unit))) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over Tlocal Ti) := by
+      exact (inverseNamedInsertion P PU S U O H e B C f).postcompose Tlocal
+    IdentificationOver (A := One) _
+        (totalFunctor P S U e (localEvaluation P B C ◦ namedInsertion P f)) := by
+      exact (TotalComposition.relative P PU S U O e (localEvaluation P B C) (namedInsertion P f)).symm
+    IdentificationOver (A := One) _ _ := by
+      exact TotalFamilies.actionIdentification P PU S U O e (localNamedValue P f)
+
+end SCT.Contexts.Totalization
+end
+
+
+/-! Apply the one categorical totalization to the interval curve of a given
+local directed family. Its two faces are the original total functors over A. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Totalization.Directed
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Contexts.Recovery SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (PU : Products.Universal W P)
+  (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+  (H : PreservesFunctorCategories O.products)
+  (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+  (J : PreservesWalkingInterval W)
+  {B C : CAT (extend Γ A)} {f g : MAP B C} (alpha : MorphismFamily f g)
+
+local notation "X" => totalOver S e B
+local notation "Y" => totalOver S e C
+local notation "G" => GlobalRelativeFunctor.canonical X Y
+local notation "classifier" => Totalization.classify P S U O H e B C
+local notation "parameterCurve" => Totalization.parameterMap P B C (curve P J alpha)
+local notation "unit" => RelativeMapping.unitInverse X
+
+def cylinder : FunctorOverBase (RelativeMapping.familySource «[1]» X) Y :=
+  GlobalRelativeFunctor.evaluate X Y G (comp_over classifier parameterCurve)
+
+/-- A full face is assembled from the supplied parameter face and the shared
+named-value image. The base identification is supplied by terminal-relative
+calculus, using the actual cells of both parameter functors. -/
+def face (a : MAP (One : CAT Γ) «[1]») (h : MAP B C)
+    (frame : curve P J alpha ◦ a =₁ namedParameter P h) :
+    IdentificationOver (A := One)
+      (comp_over (cylinder P S U O H e J alpha)
+        (comp_over (RelativeMapping.Restriction.sourceMap a X) unit))
+      (totalFunctor P S U e h) := by
+  let insertion : FunctorOverBase
+      (CategoryOverBase.category_over (One : CAT Γ) (terminate One))
+      (CategoryOverBase.category_over «[1]» (terminate «[1]»)) :=
+    RelativeFunctor.TerminalBase.relative a
+  have matched : IdentificationOver (A := One)
+      (comp_over parameterCurve insertion)
+      (Totalization.parameterMap P B C (namedParameter P h)) :=
+    RelativeFunctor.TerminalBase.relativeComparison frame
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (cylinder P S U O H e J alpha)
+          (RelativeMapping.Restriction.sourceMap a X)) unit) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _
+        (comp_over (GlobalRelativeFunctor.evaluate X Y G
+          (comp_over (comp_over classifier parameterCurve) insertion)) unit) := by
+      exact (GlobalRelativeFunctor.evaluatePrecompose X Y G
+        (comp_over classifier parameterCurve) insertion).symm.precompose unit
+    IdentificationOver (A := One) _
+        (comp_over (GlobalRelativeFunctor.evaluate X Y G
+          (comp_over classifier (comp_over parameterCurve insertion))) unit) := by
+      exact (GlobalRelativeFunctor.evaluateComparison X Y G
+        (IdentificationOver.associator classifier parameterCurve insertion)).precompose unit
+    IdentificationOver (A := One) _ (namedValue P S U O H e B C h) := by
+      exact (GlobalRelativeFunctor.evaluateComparison X Y G
+        (matched.postcompose classifier)).precompose unit
+    IdentificationOver (A := One) _ _ := by
+      exact namedValueImage P PU S U O H e B C h
+
+def sourceFace : IdentificationOver (A := One)
+    (comp_over (cylinder P S U O H e J alpha)
+      (comp_over (RelativeMapping.Restriction.sourceMap zero X) unit))
+    (totalFunctor P S U e f) :=
+  face P PU S U O H e J alpha zero f (source P PU J alpha)
+
+def targetFace : IdentificationOver (A := One)
+    (comp_over (cylinder P S U O H e J alpha)
+      (comp_over (RelativeMapping.Restriction.sourceMap one X) unit))
+    (totalFunctor P S U e g) :=
+  face P PU S U O H e J alpha one g (target P PU J alpha)
+
+local notation "oriented" =>
+  comp_over (cylinder P S U O H e J alpha) (RelativeCylinderSwap.swapOver X)
+
+private def orientFace (a : MAP (One : CAT Γ) «[1]») (q : FunctorOverBase X Y)
+    (given : IdentificationOver (A := One)
+      (comp_over (cylinder P S U O H e J alpha)
+        (comp_over (RelativeMapping.Restriction.sourceMap a X) unit)) q) :
+    IdentificationOver (A := One) (comp_over oriented (RelativeArrows.insert X a)) q := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (cylinder P S U O H e J alpha)
+          (comp_over (RelativeCylinderSwap.swapOver X) (RelativeArrows.insert X a))) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ _ := by
+      exact (RelativeCylinderSwap.swapInsert X a).postcompose (cylinder P S U O H e J alpha)
+    IdentificationOver (A := One) _ q := by exact given
+
+local notation "src" => orientFace P S U O H e J alpha zero (totalFunctor P S U e f)
+  (sourceFace P PU S U O H e J alpha)
+local notation "tgt" => orientFace P S U O H e J alpha one (totalFunctor P S U e g)
+  (targetFace P PU S U O H e J alpha)
+
+def transformation : Transformation (totalFunctor P S U e f) (totalFunctor P S U e g) :=
+  RelativeTransformation.Cylinder.toTransformation oriented src tgt
+
+/-- The existing decoder exposes the chosen swapped diagram and both frames. -/
+def presentation :=
+  RelativeTransformation.Cylinder.presentation oriented src tgt
+
+/-- The base square uses the literal oriented cylinder cell. -/
+def baseFrame :
+    (RelativeTransformation.Cylinder.baseSquare oriented src tgt).identification =
+      (comp_over (cylinder P S U O H e J alpha) (RelativeCylinderSwap.swapOver X)).cell := rfl
+
+end SCT.Contexts.Totalization.Directed
+end

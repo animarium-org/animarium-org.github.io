@@ -1,0 +1,181 @@
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS02_RelativeSlices.RelativeSlices
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS05_RelativeFunctorCategories.GlobalRelativeFunctorComparison
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS06_TerminalExponentiability.IdentityDependentProducts.IdentityEvaluation
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS06_TerminalExponentiability.TerminalMapsExponentiable.TerminalExponentiable
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS01_Groupoids.GroupoidConstantDiagrams.ConstantDiagrams
+
+/-! Over the terminal base, any internal relative functor presentation is an
+ordinary functor category. Compare through its global relative functor
+presentation and normalize the identity dependent product. The comparison
+retains its actual relative evaluation image.
+
+Manuscript: Section 3.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeDiagramSlice.TerminalBaseDiagrams
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase SCT.Ident.Coherence
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.Terminal SCT.Terminal.Constructions SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} (Y C : CategoryOverBase (One : CAT Γ))
+  (H : RelativeFunctor.Presentation Y C)
+
+/-- The explicit global relative functor category. -/
+def globalPresentation : GlobalRelativeFunctor.Presentation Y C :=
+  GlobalRelativeFunctor.canonical Y C
+
+/-- A temporary identity dependent product is immediately normalized below. -/
+def identityProduct : DependentProduct.Presentation (id₁ (One : CAT Γ)) H.product :=
+  (DependentProduct.TerminalMap.exponentiable (id₁ (One : CAT Γ))).product H.product
+
+/-- The selected structural functor is a point in a contractible category. -/
+def classifyingIsEquiv : IsEquiv (GlobalRelativeFunctor.classifyingMap Y) :=
+  equiv_cancel_left _ (terminate (Fun Y.category One)) (SCT.FunctorCategory.intoPointIsContractible Y.category)
+    (equiv_transport ((terminal_identification _ (id₁ One)) ⁻¹) (id_isEquiv One))
+
+def projectionIsEquiv : IsEquiv (globalPresentation Y C).projection.functor :=
+  SCT.Pullback.Constructions.pullback₁_isEquiv _ _ (classifyingIsEquiv Y)
+
+/-- First recover the global relative diagram, retaining its triangle over One. -/
+def relativeComparison : FunctorOverBase H.product (globalPresentation Y C).over :=
+  comp_over
+    (GlobalRelativeFunctor.Comparison.reverse (id₁ One) Y C (globalPresentation Y C) H (identityProduct Y C H))
+    (DependentProduct.Identity.inverse (identityProduct Y C H))
+
+def relativeComparisonIsEquiv : IsEquiv (relativeComparison Y C H).functor :=
+  equiv_compose _ _
+    (equiv_inverse (DependentProduct.Identity.equivalence (identityProduct Y C H)).isEquiv)
+    (equiv_inverse (GlobalRelativeFunctor.Comparison.isEquiv (id₁ One) Y C (globalPresentation Y C) H
+      (identityProduct Y C H)))
+
+/-- Forget the unique structural diagram over the terminal base. -/
+def comparison : MAP H.product.category (Fun Y.category C.category) :=
+  (globalPresentation Y C).projection.functor ◦ (relativeComparison Y C H).functor
+
+def isEquiv : IsEquiv (comparison Y C H) :=
+  equiv_compose _ _ (relativeComparisonIsEquiv Y C H) (projectionIsEquiv Y C)
+
+/-- This is evaluation of the supplied presentation, using literal product sources. -/
+def evaluation : FunctorOverBase (RelativeMapping.familySource H.product.category Y) C :=
+  RelativeFunctor.GlobalSections.evaluate (id₁ One) Y C H (identityProduct Y C H)
+    (DependentProduct.Identity.inverse (identityProduct Y C H))
+
+/-- The ordinary functor comparison evaluates to the actual relative family. -/
+def evaluationImage : IdentificationOver (A := One)
+    (GlobalRelativeFunctor.evaluate Y C (globalPresentation Y C) (relativeComparison Y C H))
+    (evaluation Y C H) := by
+  let P := identityProduct Y C H
+  let G := globalPresentation Y C
+  let reverse := GlobalRelativeFunctor.Comparison.reverse (id₁ One) Y C G H P
+  let inverse := DependentProduct.Identity.inverse P
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (GlobalRelativeFunctor.evaluate Y C G reverse)
+          (RelativeMapping.Restriction.sourceMap inverse.functor Y)) := by
+      exact GlobalRelativeFunctor.evaluatePrecompose Y C G reverse inverse
+    IdentificationOver (A := One) _
+        (comp_over (RelativeFunctor.GlobalSections.evaluate (id₁ One) Y C H P (id_over P.product))
+          (RelativeMapping.Restriction.sourceMap inverse.functor Y)) := by
+      exact (GlobalRelativeFunctor.Comparison.reverseEvaluation (id₁ One) Y C G H P).precompose _
+    IdentificationOver (A := One) _
+        (RelativeFunctor.GlobalSections.evaluate (id₁ One) Y C H P (comp_over (id_over P.product) inverse)) := by
+      exact (RelativeFunctor.GlobalSections.evaluatePrecompose (id₁ One) inverse Y C H P (id_over P.product)).symm
+    IdentificationOver (A := One) _ _ := by
+      exact RelativeFunctor.GlobalSections.evaluateComparison (id₁ One) Y C H P (IdentificationOver.leftUnit inverse)
+
+/-- The same computation with the ordinary evaluation displayed explicitly. -/
+def uncurryingImage : funUncurry (comparison Y C H) =₁ (evaluation Y C H).functor :=
+  (evaluationImage Y C H).identification
+/-- Project away the terminal factor of the literal parameter source. -/
+def parameterProjection (X : CategoryOverBase (One : CAT Γ)) :
+    FunctorOverBase (RelativeFunctor.GlobalSections.parameterSource (id₁ One) X).over X :=
+  BaseChange.comparison (RelativeFunctor.GlobalSections.parameterSource (id₁ One) X)
+    (DependentProduct.Identity.source X)
+
+/-- Evaluation without the auxiliary identity dependent product. Its only
+parameter adjustment removes the literal terminal factor. -/
+def directEvaluation : FunctorOverBase (RelativeMapping.familySource H.product.category Y) C :=
+  RelativeFunctor.atSource Y C H
+    (RelativeFunctor.GlobalSections.evaluationSource (id₁ One) Y H.product)
+    (parameterProjection H.product)
+
+/-- Identity-product normalization leaves the original relative evaluation. -/
+def evaluationNormalization : IdentificationOver (A := One)
+    (evaluation Y C H) (directEvaluation Y C H) := by
+  let P := identityProduct Y C H
+  let B := RelativeFunctor.GlobalSections.parameterSource (id₁ One) H.product
+  apply RelativeFunctor.atSourceComparison Y C H
+    (RelativeFunctor.GlobalSections.evaluationSource (id₁ One) Y H.product)
+  calc
+    IdentificationOver (A := One) _
+        (P.toEvaluation.atSource B (comp_over (DependentProduct.Identity.inverse P) (id_over H.product))) := by
+      exact ((BaseChange.mapComparison B (BaseChange.canonical (id₁ One) P.product)
+        (IdentificationOver.rightUnit (DependentProduct.Identity.inverse P))).postcompose P.evaluation).symm
+    IdentificationOver (A := One) _
+        (comp_over (id_over H.product) (parameterProjection H.product)) := by
+      exact DependentProduct.Identity.inverseEvaluation P B (id_over H.product)
+    IdentificationOver (A := One) _ _ := by
+      exact IdentificationOver.leftUnit (parameterProjection H.product)
+
+/-- The comparison's uncurrying is the supplied presentation's actual
+relative evaluation, independent of the temporary identity product. -/
+def directEvaluationImage : IdentificationOver (A := One)
+    (GlobalRelativeFunctor.evaluate Y C (globalPresentation Y C) (relativeComparison Y C H))
+    (directEvaluation Y C H) :=
+  comp_identification_over (evaluationNormalization Y C H) (evaluationImage Y C H)
+
+def directUncurryingImage : funUncurry (comparison Y C H) =₁ (directEvaluation Y C H).functor :=
+  (directEvaluationImage Y C H).identification
+
+/-- Evaluation of an arbitrary parameterized family of internal diagrams. -/
+def familyEvaluation {X : CategoryOverBase (One : CAT Γ)} (a : FunctorOverBase X H.product) :
+    FunctorOverBase (RelativeMapping.familySource X.category Y) C :=
+  RelativeFunctor.atSource Y C H
+    (RelativeFunctor.GlobalSections.evaluationSource (id₁ One) Y X)
+    (comp_over a (parameterProjection X))
+
+/-- The comparison preserves evaluation on every parameterized family. -/
+def comparisonFamilyImage {X : CategoryOverBase (One : CAT Γ)} (a : FunctorOverBase X H.product) :
+    IdentificationOver (A := One)
+      (GlobalRelativeFunctor.evaluate Y C (globalPresentation Y C)
+        (comp_over (relativeComparison Y C H) a))
+      (familyEvaluation Y C H a) := by
+  let P := identityProduct Y C H
+  let G := globalPresentation Y C
+  let reverse := GlobalRelativeFunctor.Comparison.reverse (id₁ One) Y C G H P
+  let inverse := DependentProduct.Identity.inverse P
+  let parameter := comp_over inverse a
+  calc
+    IdentificationOver (A := One) _
+        (GlobalRelativeFunctor.evaluate Y C G (comp_over reverse parameter)) := by
+      exact GlobalRelativeFunctor.evaluateComparison Y C G (IdentificationOver.associator reverse inverse a)
+    IdentificationOver (A := One) _
+        (comp_over (GlobalRelativeFunctor.evaluate Y C G reverse)
+          (RelativeMapping.Restriction.sourceMap parameter.functor Y)) := by
+      exact GlobalRelativeFunctor.evaluatePrecompose Y C G reverse parameter
+    IdentificationOver (A := One) _
+        (comp_over (RelativeFunctor.GlobalSections.evaluate (id₁ One) Y C H P (id_over P.product))
+          (RelativeMapping.Restriction.sourceMap parameter.functor Y)) := by
+      exact (GlobalRelativeFunctor.Comparison.reverseEvaluation (id₁ One) Y C G H P).precompose _
+    IdentificationOver (A := One) _
+        (RelativeFunctor.GlobalSections.evaluate (id₁ One) Y C H P (comp_over (id_over P.product) parameter)) := by
+      exact (RelativeFunctor.GlobalSections.evaluatePrecompose (id₁ One) parameter Y C H P (id_over P.product)).symm
+    IdentificationOver (A := One) _
+        (RelativeFunctor.GlobalSections.evaluate (id₁ One) Y C H P parameter) := by
+      exact RelativeFunctor.GlobalSections.evaluateComparison (id₁ One) Y C H P (IdentificationOver.leftUnit parameter)
+    IdentificationOver (A := One) _ _ := by
+      exact RelativeFunctor.atSourceComparison Y C H
+        (RelativeFunctor.GlobalSections.evaluationSource (id₁ One) Y X)
+        (DependentProduct.Identity.inverseEvaluation P
+          (RelativeFunctor.GlobalSections.parameterSource (id₁ One) X) a)
+
+/-- Ordinary uncurrying of a parameterized comparison. -/
+def comparisonFamilyUncurryingImage {X : CategoryOverBase (One : CAT Γ)}
+    (a : FunctorOverBase X H.product) :
+    funUncurry (comparison Y C H ◦ a.functor) =₁ (familyEvaluation Y C H a).functor := by
+  calc
+    _ =₁ funUncurry ((globalPresentation Y C).projection.functor ◦
+        ((relativeComparison Y C H).functor ◦ a.functor)) := by
+      exact SCT.FunctorCategory.Evaluation.evaluate_cong funEval (comp_assoc _ _ _)
+    _ =₁ _ := by exact (comparisonFamilyImage Y C H a).identification
+
+end SCT.RelativeDiagramSlice.TerminalBaseDiagrams

@@ -1,0 +1,99 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS04_PushoutAxiom.CoconeFrames.CoconeFrames
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS05_PushoutsByEvaluation.OrdinaryRecovery
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.SquareCalculus
+
+/-! Glue framed transformations over a pushout. The input seam is a full
+family square over the two actual endpoint cocones. Both recovered endpoints
+and both restriction comparisons retain its matching.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.Pushout
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cocone SCT.Pushout SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Triangle SCT.Ident.Inverses
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C T E : CAT Γ} {u : MAP A B} {v : MAP A C}
+  (square : Cocone u v T) (universal : IsPushout square) {F G : MAP T E}
+  (left : MorphismFamily (F ◦ square.left) (G ◦ square.left))
+  (right : MorphismFamily (F ◦ square.right) (G ◦ square.right))
+  (seam : FamilySquare (restrict_family left u) (restrict_family right v)
+    (cocone_postcompose F square).match (cocone_postcompose G square).match)
+
+def arrowCocone : Cocone u v (Ar E) := ⟨left.arrow, right.arrow, seam.arrow⟩
+
+def arrow : MAP T (Ar E) :=
+  OrdinaryUniversal.factor square universal (arrowCocone square left right seam)
+
+def image : CoconeIdentification₁
+    (cocone_postcompose (arrow square universal left right seam) square)
+    (arrowCocone square left right seam) := OrdinaryUniversal.image square universal _
+
+def sourceCocone : CoconeIdentification₁
+    (cocone_postcompose ev₀ (arrowCocone square left right seam)) (cocone_postcompose F square) :=
+  ofRestrictedFrames ev₀ _ _ left.source_frame right.source_frame seam.sourceSquare
+
+def targetCocone : CoconeIdentification₁
+    (cocone_postcompose ev₁ (arrowCocone square left right seam)) (cocone_postcompose G square) :=
+  ofRestrictedFrames ev₁ _ _ left.target_frame right.target_frame seam.targetSquare
+
+def sourceComparison : CoconeIdentification₁
+    (cocone_postcompose (ev₀ ◦ arrow square universal left right seam) square)
+    (cocone_postcompose F square) :=
+  compare_compose (sourceCocone square left right seam)
+    (compare_compose (post_compare ev₀ (image square universal left right seam))
+      (post_associativity (arrow square universal left right seam) ev₀ square))
+
+def targetComparison : CoconeIdentification₁
+    (cocone_postcompose (ev₁ ◦ arrow square universal left right seam) square)
+    (cocone_postcompose G square) :=
+  compare_compose (targetCocone square left right seam)
+    (compare_compose (post_compare ev₁ (image square universal left right seam))
+      (post_associativity (arrow square universal left right seam) ev₁ square))
+
+def family : MorphismFamily F G where
+  arrow := arrow square universal left right seam
+  source_frame := OrdinaryUniversal.Recovery.identification square universal _ _
+    (sourceComparison square universal left right seam)
+  target_frame := OrdinaryUniversal.Recovery.identification square universal _ _
+    (targetComparison square universal left right seam)
+
+private def restrictionCompatibility {X Y K D : CAT Γ}
+    (p : MAP K D) (a : MAP Y K) (leg : MAP X Y) (b : MAP X K) {f : MAP Y D}
+    (frame : p ◦ a =₁ f) (expected : p ◦ b =₁ f ◦ leg) (comparison : a ◦ leg =₁ b)
+    (given : (frame ▷ leg) =₂
+      (expected ∙ ((p ◁ comparison) ∙ comp_assoc leg a p))) :
+    CompatibleOver p (restrict_triangle p a frame leg) expected comparison := by
+  let associator := comp_assoc leg a p
+  calc
+    _ =₂ ((expected ∙ (p ◁ comparison)) ∙ associator) ∙ associator ⁻¹ := by
+      exact (comp_inv_right _ _) ⁻¹
+    _ =₂ (expected ∙ ((p ◁ comparison) ∙ associator)) ∙ associator ⁻¹ := by
+      exact comp₂_cong (comp₂_assoc _ _ _) (id₂ _)
+    _ =₂ _ := by exact comp₂_cong (given ⁻¹) (id₂ _)
+
+/-- Restriction to the first leg retains the recovered endpoint frames. -/
+def leftImage : MorphismFamilyIdentification One
+    (restrict_family (family square universal left right seam) square.left) left :=
+  family_comparison _ _ (image square universal left right seam).left
+    (restrictionCompatibility ev₀ _ square.left left.arrow _ left.source_frame _
+      (OrdinaryUniversal.Recovery.leftImage square universal _ _
+        (sourceComparison square universal left right seam)))
+    (restrictionCompatibility ev₁ _ square.left left.arrow _ left.target_frame _
+      (OrdinaryUniversal.Recovery.leftImage square universal _ _
+        (targetComparison square universal left right seam)))
+
+/-- Restriction to the second leg retains the same chosen endpoint recovery. -/
+def rightImage : MorphismFamilyIdentification One
+    (restrict_family (family square universal left right seam) square.right) right :=
+  family_comparison _ _ (image square universal left right seam).right
+    (restrictionCompatibility ev₀ _ square.right right.arrow _ right.source_frame _
+      (OrdinaryUniversal.Recovery.rightImage square universal _ _
+        (sourceComparison square universal left right seam)))
+    (restrictionCompatibility ev₁ _ square.right right.arrow _ right.target_frame _
+      (OrdinaryUniversal.Recovery.rightImage square universal _ _
+        (targetComparison square universal left right seam)))
+
+end SCT.Morphism.Family.Pushout

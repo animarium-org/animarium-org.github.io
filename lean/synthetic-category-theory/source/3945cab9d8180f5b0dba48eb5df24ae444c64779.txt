@@ -1,0 +1,187 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS03_BaseChange.AdjointSectionRestrictionEquations
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS02_HomMaps.HomInverseFamilies
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS04_InverseData.InverseDataCancellation.InverseDataComposition
+import SCT.Theory.UnivalentStructure
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS02_IdentificationsInGroupoids.PullbackInvertibility.PullbackInvertibility
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS02_HomMaps.HomFormulaRestriction
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PostcompositionLaws.FunctorChanges
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PostcompositionLaws.PostcompositionLaws
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS09_FamiliesAndLimits.PullbackFamilies.PullbackFamilies
+
+/-! Glue the counits on the two arms of the comma pullback. In the common
+arrow category each posted counit is a counit at its target, with an
+invertible change of source obtained by transposition. This allows the
+target of the glued family to keep the matching of the original cone.
+
+Manuscript: Section 4.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.UniversalArrows.CommaCounitGluing
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Adjunction SCT.Adjunction.HomComparison SCT.Isomorphism SCT.Triangle SCT.Triangle.Segal
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} (T : UnivalentTheory)
+
+private def composeAtTarget {V H : CAT Γ} {a b c z : MAP H V} {u : a =₁ b} {v : b =₁ c}
+    {l : MorphismFamily a z} {m : MorphismFamily b z} {n : MorphismFamily c z}
+    (second : FamilySquare m n v (id₂ z)) (first : FamilySquare l m u (id₂ z)) :
+    FamilySquare l n (v ∙ u) (id₂ z) :=
+  (FamilySquare.compose second first).adjust (id₂ _) (Single.comp₂_unitL _)
+
+section Transpose
+variable {X Y H : CAT Γ} {p : MAP X Y} (base : LeftAdjointSection p)
+    {x : MAP H Y} {y : MAP H X} (a : MorphismFamily (base.sectionFunctor ◦ x) y)
+    (posted : InverseData (Postcomposition.map p a))
+local notation "Q" => base.sectionFunctor
+local notation "tr" => toRight base.adjunction (T.segal Y) a
+
+private def transposeInverse : InverseData tr :=
+  InverseData.compose (T.segal _) (T.segal _) (T.squares _)
+    ((base.unitInverse.restrict x).retarget (comp_unitL x) (comp_assoc x Q p)) posted
+
+/-- The target frame is the identity even when the posted arrow was only
+known to be invertible. The source frame is read from its transpose. -/
+def atTarget : Σ i : (Q ◦ x) =₁ (Q ◦ (p ◦ y)),
+    FamilySquare a (counitAt base.adjunction y) i (id₂ y) := by
+  let inv := transposeInverse T base a posted
+  let change := Recovery.identification (T.rezk Y) tr inv.lift
+  have recovered := Recovery.recovery (T.rezk Y) tr inv.lift
+  have arrow := leftInverse base.adjunction (T.segal Y) (T.segal X) (T.segal (Ar X)) (T.squares X) a
+  let first := compositionSquare (T.segal X)
+    (FamilySquare.ofIdentification (IdentificationConversion.postcomposition Q change))
+    (FamilySquare.refl (counitAt base.adjunction y))
+  let second := compositionSquare (T.segal X) (IdentificationConversion.targetIdentitySquare (Q ◁ change))
+    (FamilySquare.refl (counitAt base.adjunction y))
+  let last := FamilySquare.ofIdentification (Unit.FamilyPresentations.sourceUnit (counitAt base.adjunction y) (T.segal X))
+  let fromTranspose := composeAtTarget last (composeAtTarget second first)
+  let identified := composeComparison (T.segal X) (Postcomposition.comparison Q recovered)
+    (Calculation.refl (counitAt base.adjunction y))
+  let toTranspose := FamilySquare.ofIdentification (Calculation.followedBy (Calculation.reverse arrow)
+    (Calculation.reverse identified))
+  exact ⟨_, composeAtTarget fromTranspose toTranspose⟩
+end Transpose
+
+section Leg
+variable {A V X Y H : CAT Γ} {l : MAP A V} {p : MAP X Y}
+    (B : MAP A X) (b : MAP V Y) (S : LeftAdjointSection l) (K : LeftAdjointSection p)
+    (beta : (p ◦ B) =₁ (b ◦ l)) (image : (B ◦ S.sectionFunctor) =₁ (K.sectionFunctor ◦ b))
+    (h : MAP H A)
+local notation "R" => S.sectionFunctor
+local notation "Q" => K.sectionFunctor
+local notation "eps" => S.adjunction.counit
+local notation "a" => counitAt S.adjunction h
+local notation "u" => Postcomposition.map B a
+
+private def sectionFrame : (B ◦ (R ◦ (l ◦ h))) =₁ (Q ◦ (b ◦ (l ◦ h))) :=
+  comp_assoc _ _ _ ∙ ((image ▷ (l ◦ h)) ∙ (comp_assoc _ _ _) ⁻¹)
+
+def atBase : InverseData (Postcomposition.map l a) := by
+  have baseSquare := S.counitOverBase (T.rezk V) (T.segal V) (T.segal (Ar V)) (T.squares V)
+  have old := InverseData.ofSquare baseSquare
+    ((InverseData.identification (id₂ l)).change (IdentificationConversion.identity l))
+  have atH := InverseData.ofSquare (FamilySquare.postRestriction l eps h).inverse (old.restrict h)
+  exact InverseData.ofSquare ((FamilySquare.retarget (restrict_family eps h)
+    (comp_assoc h l R) (comp_unitL h)).postcompose l).inverse atH
+
+private def posted : InverseData (Postcomposition.map p u) := by
+  let sq := FamilySquare.compose (Postcomposition.composition l b a).inverse
+    (FamilySquare.compose (FamilySquare.postcomposeChange beta a) (Postcomposition.composition B p a))
+  exact InverseData.ofSquare sq ((atBase T S h).postcompose b)
+
+def legComparison : Σ i : (B ◦ (R ◦ (l ◦ h))) =₁ (Q ◦ (p ◦ (B ◦ h))),
+    FamilySquare u (counitAt K.adjunction (B ◦ h)) i (id₂ _) := by
+  let adapter := FamilySquare.retarget u (sectionFrame B b S K image h) (id₂ _)
+  have inv := InverseData.ofSquare (adapter.postcompose p).inverse (posted T B b S beta h)
+  let cmp := atTarget T K _ inv
+  exact ⟨_, composeAtTarget cmp.2 adapter⟩
+end Leg
+
+section Pullback
+variable {A B V Z X Y H : CAT Γ} {l : MAP A V} {r : MAP B Z} {p : MAP X Y}
+    {F : MAP A X} {G : MAP B X} (f : MAP V Y) (g : MAP Z Y)
+    (L : LeftAdjointSection l) (R : LeftAdjointSection r) (K : LeftAdjointSection p)
+    (leftBase : (p ◦ F) =₁ (f ◦ l)) (rightBase : (p ◦ G) =₁ (g ◦ r))
+    (leftSection : (F ◦ L.sectionFunctor) =₁ (K.sectionFunctor ◦ f))
+    (rightSection : (G ◦ R.sectionFunctor) =₁ (K.sectionFunctor ◦ g))
+    (c : Cone F G H)
+local notation "left" => counitAt L.adjunction c.left
+local notation "right" => counitAt R.adjunction c.right
+local notation "leftImage" => legComparison T F f L K leftBase leftSection c.left
+local notation "rightImage" => legComparison T G g R K rightBase rightSection c.right
+
+/-- Paste across the counit at the common target. Its naturality with
+respect to the original cone matching fixes the target edge exactly. -/
+def matching : Σ i, FamilySquare (Postcomposition.map F left) (Postcomposition.map G right) i c.match := by
+  let middle := counitAtChange K.adjunction c.match
+  let whole := FamilySquare.compose rightImage.2.inverse (FamilySquare.compose middle leftImage.2)
+  exact ⟨_, whole.adjust (id₂ _) (Single.comp₂_unitR _ ∙ (Single.comp₂_unitL _ ∙
+    comp₂_cong (inverse_identity _) (id₂ _)))⟩
+
+local notation "square" => matching T f g L R K leftBase rightBase leftSection rightSection c
+
+def diagram : ConeDiagram F G H :=
+  ConeDiagram.ofSquare (decode left) (decode right)
+    (((decodedPresentation left).postcompose F).diagramSquare
+      ((decodedPresentation right).postcompose G) square.2)
+
+variable (e : IsPullback c)
+local notation "diag" => diagram T f g L R K leftBase rightBase leftSection rightSection c
+local notation "object" => (diag).sourceVertex e
+
+local notation "sourceImage" => cone_inverse (UniversalCone.β (e := e) (diag).source)
+local notation "targetImage" => cone_inverse (cone_restrict_id c)
+local notation "lifted" => (diag).liftBetween e object (id₁ H) sourceImage targetImage
+
+def counit : MorphismFamily object (id₁ H) := encode lifted
+
+def leftSquare : FamilySquare (Postcomposition.map c.left (encode lifted)) left ((sourceImage).left ⁻¹) ((targetImage).left ⁻¹) := by
+  let ds := (diag).leftSquare e object (id₁ H) sourceImage targetImage
+  exact (((encodedPresentation lifted).postcompose c.left).square
+    (decodedPresentation left) ds.identification _ _ ds.sourceSquare ds.targetSquare)
+
+def rightSquare : FamilySquare (Postcomposition.map c.right (encode lifted)) right ((sourceImage).right ⁻¹) ((targetImage).right ⁻¹) := by
+  let ds := (diag).rightSquare e object (id₁ H) sourceImage targetImage
+  exact (((encodedPresentation lifted).postcompose c.right).square
+    (decodedPresentation right) ds.identification _ _ ds.sourceSquare ds.targetSquare)
+
+/-- The decoded counit recovers the entire diagram of both legs and the
+matching between their posted arrows. -/
+def diagramImage :=
+  cone_compose ((diag).image e) (cone_action_One c (FunctorCategory.Currying.funCurry_β
+    ((diag).liftBetween e object (id₁ H)
+      (cone_inverse (UniversalCone.β (e := e) (diag).source)) (cone_inverse (cone_restrict_id c))).diagram))
+
+
+private def counitOnImage {A V Z : CAT Γ} {l : MAP A V} (sectionL : LeftAdjointSection l)
+    (h : MAP Z A) {H : CAT Γ} (v : MAP H Z) {z : MAP H V}
+    (frame : (h ◦ v) =₁ (sectionL.sectionFunctor ◦ z)) :
+    InverseData (restrict_family (counitAt sectionL.adjunction h) v) := by
+  let sec := sectionL.sectionFunctor
+  let eps := sectionL.adjunction.counit
+  have onSec := InverseData.ofSquare (sectionL.counitOnSection (T.rezk _) (T.segal _) (T.segal _) (T.squares _))
+    ((InverseData.identification (id₂ sec)).change (IdentificationConversion.identity sec))
+  have onHv := InverseData.ofSquare (FamilySquare.parameter eps frame)
+    (InverseData.ofSquare (FamilySquare.restrictTwice eps sec z).inverse (onSec.restrict z))
+  exact InverseData.ofSquare (counitAtRestriction sectionL.adjunction h v)
+    (onHv.retarget (comp_assoc _ _ _) (comp_unitL _))
+
+local notation "leftSq" => leftSquare T f g L R K leftBase rightBase leftSection rightSection c e
+local notation "rightSq" => rightSquare T f g L R K leftBase rightBase leftSection rightSection c e
+
+/-- At its own source the glued augmentation is invertible. Both coordinates
+are in the images of the respective adjoint sections by pullback beta. -/
+def restrictedInverse : InverseData (restrict_family (encode lifted) object) := by
+  have beta := UniversalCone.β (e := e) (diag).source
+  apply PullbackInvertibility.reflect c e (T.rezk _) (T.rezk _) (T.identityEmbedding _) _
+  · exact InverseData.ofSquare (FamilySquare.postRestriction c.left _ object).inverse
+      (InverseData.ofSquare ((leftSq).restrict object) (counitOnImage T L c.left object beta.left))
+  · exact InverseData.ofSquare (FamilySquare.postRestriction c.right _ object).inverse
+      (InverseData.ofSquare ((rightSq).restrict object) (counitOnImage T R c.right object beta.right))
+end Pullback
+
+end SCT.UniversalArrows.CommaCounitGluing
+end
+

@@ -1,0 +1,86 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS01_DependentProducts.RepresentedUncurrying.UncurryingNaturality
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativePullbackPreservation.RelativeMappingPullbackPreservation
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+
+/-! Transport the represented pullback problem through uncurrying. Its legs
+are the actual represented dependent-product maps. The matching is transported
+with the whole cone. This is a testwise construction; compatibility as the
+relative test category varies is not asserted here.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DependentProduct.RepresentedPullbacks
+open SCT SCT.Operations SCT.Over SCT.Cone SCT.Cone.Identifications
+open SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback.Squares
+open SCT.Equivalence SCT.Over.Factorization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {S T : CAT Γ} {f : MAP S T}
+  {X Y Z V : CategoryOverBase S} {a : FunctorOverBase X Z} {b : FunctorOverBase Y Z}
+  (s : RelativePullback.Cone a b V)
+  (PV : Presentation f V) (PX : Presentation f X) (PY : Presentation f Y) (PZ : Presentation f Z)
+  (E : CategoryOverBase T)
+local notation "B" => BaseChange.object f E
+local notation "upper" => RelativeMapping.post (map PX PZ a) E
+local notation "lower" => RelativeMapping.post (map PY PZ b) E
+local notation "originalUpper" => RelativeMapping.post a B
+local notation "originalLower" => RelativeMapping.post b B
+local notation "UX" => PX.toEvaluation.uncurryMap E
+local notation "UY" => PY.toEvaluation.uncurryMap E
+local notation "UZ" => PZ.toEvaluation.uncurryMap E
+local notation "UV" => PV.toEvaluation.uncurryMap E
+local notation "upperSquare" => uncurryMapNaturality PX PZ a E
+local notation "lowerSquare" => uncurryMapNaturality PY PZ b E
+local notation "readCone" => Projected.read upper lower originalUpper originalLower UX UY UZ upperSquare lowerSquare
+
+def evaluatedCone : Cone originalUpper originalLower (RelativeMapping.object E PV.product) :=
+  cone_restrict UV (RelativeMapping.Pullbacks.representedCone B s)
+
+def liftedCone : Cone upper lower (RelativeMapping.object E PV.product) :=
+  EquivalentCospans.lift upper lower originalUpper originalLower UX UY UZ
+    upperSquare lowerSquare (PX.universal E) (PY.universal E) (PZ.universal E)
+    (evaluatedCone s PV E)
+
+def liftedImage : readCone (liftedCone s PV PX PY PZ E) ≅ᶜ evaluatedCone s PV E :=
+  EquivalentCospans.image upper lower originalUpper originalLower UX UY UZ
+    upperSquare lowerSquare (PX.universal E) (PY.universal E) (PZ.universal E)
+    (evaluatedCone s PV E)
+
+/-- Reflection fixes the prescribed leg, rather than retaining the inverse's
+arbitrary factorization of that leg. -/
+def leftAgreement : (liftedCone s PV PX PY PZ E).left =₁ RelativeMapping.post (map PV PX s.left) E :=
+  equiv_reflect (PX.universal E) _ _
+    ((uncurryMapNaturality PV PX s.left E) ⁻¹ ∙ (liftedImage s PV PX PY PZ E).left)
+
+def rightAgreement : (liftedCone s PV PX PY PZ E).right =₁ RelativeMapping.post (map PV PY s.right) E :=
+  equiv_reflect (PY.universal E) _ _
+    ((uncurryMapNaturality PV PY s.right E) ⁻¹ ∙ (liftedImage s PV PX PY PZ E).right)
+
+def cone : Cone upper lower (RelativeMapping.object E PV.product) :=
+  cone_change_legs (liftedCone s PV PX PY PZ E)
+    (RelativeMapping.post (map PV PX s.left) E) (RelativeMapping.post (map PV PY s.right) E)
+    (leftAgreement s PV PX PY PZ E) (rightAgreement s PV PX PY PZ E)
+
+def legImage : liftedCone s PV PX PY PZ E ≅ᶜ cone s PV PX PY PZ E :=
+  cone_change_legs_β _ _ _ (leftAgreement s PV PX PY PZ E) (rightAgreement s PV PX PY PZ E)
+
+/-- The full image, including matching, survives replacing both lifted legs. -/
+def image : readCone (cone s PV PX PY PZ E) ≅ᶜ evaluatedCone s PV E :=
+  cone_compose (liftedImage s PV PX PY PZ E)
+    (Projected.compare upper lower originalUpper originalLower UX UY UZ upperSquare lowerSquare
+      (cone_inverse (legImage s PV PX PY PZ E)))
+
+def universal (given : IsPullback s.underlying) : IsPullback (cone s PV PX PY PZ E) := by
+  apply EquivalentCospans.detects upper lower originalUpper originalLower UX UY UZ
+    upperSquare lowerSquare (PX.universal E) (PY.universal E) (PZ.universal E)
+  apply isPullback_cone_identification (cone_inverse (image s PV PX PY PZ E))
+  exact restrictIsPullback _ UV (RelativeMapping.Pullbacks.preserves B s given) (PV.universal E)
+
+/-- Restricting an ordinary family parameter retains the same global matching. -/
+def restrictionImage {P : CAT Γ} (r : MAP P (RelativeMapping.object E PV.product)) :
+    readCone (cone_restrict r (cone s PV PX PY PZ E)) ≅ᶜ
+      cone_restrict r (evaluatedCone s PV E) :=
+  cone_compose (cone_identification_restrict_One r (image s PV PX PY PZ E))
+    (Projected.restrict upper lower originalUpper originalLower UX UY UZ upperSquare lowerSquare r _)
+
+end SCT.DependentProduct.RepresentedPullbacks

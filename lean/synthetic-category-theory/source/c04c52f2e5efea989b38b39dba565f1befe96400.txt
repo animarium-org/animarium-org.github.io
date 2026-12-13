@@ -1,0 +1,109 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS04_RelativeFamilies.RelativeFamilies
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS02_Preservation.Preservation
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeCalculus
+
+/-! A relative extension image from an exact lift of its base triangle.
+The restriction map is arbitrary; sum and parameterized-sum instances provide
+the lift and prove its image rather than assuming an extra coherence law.
+
+Manuscript: Section 5.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.RelativeExtensionAlong
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Ident.Square SCT.Ident.Coherence.Boundaries SCT.Ident.FunctorCoherence SCT.Ident.Whiskering
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ Δ : Context} {W : Core Γ Δ} {T Z Y : CAT Γ} {B : CAT Δ}
+  (p : MAP T Z) (b : MAP B (W.obj Z)) (q : MAP Y Z)
+  (i : FunctorOverBase ⟨B, b⟩ ⟨W.obj T, W.map p⟩)
+  (a : FunctorOverBase ⟨B, b⟩ ⟨W.obj Y, W.map q⟩)
+  (u : MAP T Y) (uImage : a.functor =₁ W.map u ◦ i.functor)
+
+def frame : W.map (q ◦ u) ◦ i.functor =₁ W.map q ◦ (W.map u ◦ i.functor) :=
+  comp_assoc _ _ _ ∙ (W.comp q u ▷ i.functor)
+
+def route : W.map (q ◦ u) ◦ i.functor =₁ W.map p ◦ i.functor :=
+  i.cell ⁻¹ ∙ (a.cell ∙ ((W.map q ◁ uImage ⁻¹) ∙ frame p b q i u))
+
+variable (c : q ◦ u =₁ p)
+
+def restriction : FunctorOverBase ⟨B, b⟩ ⟨W.obj Y, W.map q⟩ :=
+  comp_over (RelativeFamilies.functor (W := W) (⟨u, c⟩ : FunctorOverBase ⟨T, p⟩ ⟨Y, q⟩)) i
+
+def triangleImage : (restriction p b q i u c).cell =₂
+    i.cell ∙ ((W.point c ▷ i.functor) ∙ (frame p b q i u) ⁻¹) := by
+  apply comp₂_cong (id₂ _)
+  calc
+    _ =₂ ((W.point c ▷ i.functor) ∙ ((W.comp q u) ⁻¹ ▷ i.functor)) ∙ (comp_assoc _ _ _) ⁻¹ := by
+      exact comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _)
+    _ =₂ (W.point c ▷ i.functor) ∙ (((W.comp q u) ⁻¹ ▷ i.functor) ∙ (comp_assoc _ _ _) ⁻¹) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (W.point c ▷ i.functor) ∙ (((W.comp q u ▷ i.functor) ⁻¹) ∙ (comp_assoc _ _ _) ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker_inverse _ _) (id₂ _))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((inverse_composite _ _) ⁻¹)
+
+def image (exactImage : (W.point c ▷ i.functor) =₂ route p b q i a u uImage) :
+    IdentificationOver (A := One) a (restriction p b q i u c) := by
+  let t := frame p b q i u
+  let d := W.map q ◁ uImage
+  have cellImage : (restriction p b q i u c).cell =₂ i.cell ∙ (route p b q i a u uImage ∙ t ⁻¹) :=
+    comp₂_cong (id₂ _) (comp₂_cong exactImage (id₂ _)) ∙ triangleImage p b q i u c
+  refine ⟨uImage, compatible_to_over ?_⟩
+  calc
+    _ =₂ (i.cell ∙ (route p b q i a u uImage ∙ t ⁻¹)) ∙ d := by exact comp₂_cong cellImage (id₂ _)
+    _ =₂ ((i.cell ∙ route p b q i a u uImage) ∙ t ⁻¹) ∙ d := by exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₂ ((a.cell ∙ ((W.map q ◁ uImage ⁻¹) ∙ t)) ∙ t ⁻¹) ∙ d := by
+      exact comp₂_cong (comp₂_cong (comp_inv_left _ _) (id₂ _)) (id₂ _)
+    _ =₂ (((a.cell ∙ (W.map q ◁ uImage ⁻¹)) ∙ t) ∙ t ⁻¹) ∙ d := by
+      exact comp₂_cong (comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)) (id₂ _)
+    _ =₂ (a.cell ∙ (W.map q ◁ uImage ⁻¹)) ∙ d := by exact comp₂_cong (comp_inv_right _ _) (id₂ _)
+    _ =₂ (a.cell ∙ d ⁻¹) ∙ d := by exact comp₂_cong (comp₂_cong (id₂ _) (postWhisker_inverse _ _)) (id₂ _)
+    _ =₂ a.cell := by exact inv_comp_right _ _
+
+/-- Local relative compatibility determines the image of the global triangle
+comparison. Reflection of this image is supplied by the concrete restriction. -/
+def compatibilityImage (O : FamilyOperations.Finite W)
+    (F G : FunctorOverBase ⟨T, p⟩ ⟨Y, q⟩)
+    (given : IdentificationOver (A := One)
+      (comp_over (RelativeFamilies.functor (W := W) F) i) (comp_over (RelativeFamilies.functor (W := W) G) i))
+    (α : F.functor =₁ G.functor) (αImage : (W.point α ▷ i.functor) =₂ given.identification) :
+    (W.point (G.cell ∙ (q ◁ α)) ▷ i.functor) =₂ (W.point F.cell ▷ i.functor) := by
+  let f := frame p b q i F.functor
+  let g := frame p b q i G.functor
+  let ac := W.point (q ◁ α) ▷ i.functor
+  let aq := W.map q ◁ (W.point α ▷ i.functor)
+  let fc := W.point F.cell ▷ i.functor
+  let gc := W.point G.cell ▷ i.functor
+  have square : SquareCell₂ ac aq f g :=
+    paste_square₂ (pre_square₂ i.functor (O.scalarInstances.post q α))
+      (unconst_sides₂ (whisker_assoc (W.point α) i.functor (W.map q)))
+  have framed : ac ∙ f ⁻¹ =₂ g ⁻¹ ∙ aq := by
+    apply cancel_left g
+    calc
+      _ =₂ (g ∙ ac) ∙ f ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (aq ∙ f) ∙ f ⁻¹ := by exact comp₂_cong square (id₂ _)
+      _ =₂ aq := by exact comp_inv_right _ _
+      _ =₂ _ := by exact (comp_inv_left _ _) ⁻¹
+  apply cancel_left i.cell
+  apply cancel_right (f ⁻¹)
+  have normalized : (i.cell ∙ (W.point (G.cell ∙ (q ◁ α)) ▷ i.functor)) ∙ f ⁻¹ =₂
+      (comp_over (RelativeFamilies.functor (W := W) F) i).cell := by
+    calc
+      _ =₂ (i.cell ∙ (gc ∙ ac)) ∙ f ⁻¹ := by
+        exact comp₂_cong (comp₂_cong (id₂ _) (preWhisker_comp₂ _ _ _ ∙
+          (preWhisker i.functor ◁ O.scalarInstances.vertical G.cell (q ◁ α)))) (id₂ _)
+      _ =₂ ((i.cell ∙ gc) ∙ ac) ∙ f ⁻¹ := by exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+      _ =₂ (i.cell ∙ gc) ∙ (ac ∙ f ⁻¹) := by exact comp₂_assoc _ _ _
+      _ =₂ (i.cell ∙ gc) ∙ (g ⁻¹ ∙ aq) := by exact comp₂_cong (id₂ _) framed
+      _ =₂ ((i.cell ∙ gc) ∙ g ⁻¹) ∙ aq := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (i.cell ∙ (gc ∙ g ⁻¹)) ∙ aq := by exact comp₂_cong (comp₂_assoc _ _ _) (id₂ _)
+      _ =₂ (comp_over (RelativeFamilies.functor (W := W) G) i).cell ∙ aq := by
+        exact comp₂_cong ((triangleImage p b q i G.functor G.cell) ⁻¹) (id₂ _)
+      _ =₂ (comp_over (RelativeFamilies.functor (W := W) G) i).cell ∙ (W.map q ◁ given.identification) := by
+        exact comp₂_cong (id₂ _) (postWhisker (W.map q) ◁ αImage)
+      _ =₂ (comp_over (RelativeFamilies.functor (W := W) F) i).cell := by exact over_to_compatible given.over
+  exact ((comp₂_assoc _ _ _) ⁻¹ ∙ triangleImage p b q i F.functor F.cell) ∙ normalized
+
+end SCT.Contexts.RelativeExtensionAlong
+end

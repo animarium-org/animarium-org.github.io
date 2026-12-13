@@ -1,0 +1,192 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS05_ProductsOfSquares.PairedCoordinates
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS05_ProductsOfSquares.ProjectionSquares.ProductProjectionSquares
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductPairing.ProductPairing
+
+/-! # Coordinates through product projection squares
+
+Pasting a cone over `((f, g), a × id)` with the projection square of `a` gives a
+cone over `(f, a)` whose matching is the first coordinate of the original
+matching. This respects identifications and restriction. The same holds for the
+second projection, for the mirrored orientation, and for the coordinate cone of
+`PairedCoordinates.lean`, which agrees with the pasted one.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pullback.ProductProjection.Images
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Product.Constructions SCT.Product.ProductPairing SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B C D P : CAT Γ}
+  (a : MAP A C) (f : MAP B C) (g : MAP B D)
+
+private def regroup {E : CAT Γ} {v w x y z : MAP P E}
+    (q : y =₁ z) (m : x =₁ y) (c : w =₁ x) (u : w =₁ v) :
+    ((q ∙ (m ∙ c)) ∙ u ⁻¹) =₂ (q ∙ (m ∙ (u ∙ c ⁻¹) ⁻¹)) := by
+  have inverse : (u ∙ c ⁻¹) ⁻¹ =₂ (c ∙ u ⁻¹) :=
+    comp₂_cong (inverse_inverse c) (id₂ _) ∙ inverse_composite u (c ⁻¹)
+  calc
+    _ =₂ q ∙ ((m ∙ c) ∙ u ⁻¹) := by exact comp₂_assoc _ _ _
+    _ =₂ q ∙ (m ∙ (c ∙ u ⁻¹)) := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (inverse ⁻¹))
+
+/-- Paste a cone over `((f, g), a × id)` with the projection square of `a`. -/
+def rectangle (t : Cone (pair f g) (productMap a (id₁ D)) P) : Cone f a P :=
+  cone_change_left (pair_β₁ f g)
+    (SCT.Cone.Pasting.flatten (pair f g) pr₁ (cone_swap (ProductProjection.first a)) t)
+
+/-- Its matching is the first coordinate of the original matching. -/
+def rectangleMatching (t : Cone (pair f g) (productMap a (id₁ D)) P) :
+    (rectangle a f g t).match =₂ changeEndpoints
+      (project_pair₁ f g t.left) (project_product₁ a (id₁ D) t.right) (pr₁ ◁ t.match) := by
+  let outer := cone_swap (ProductProjection.first (D := D) a)
+  let pasted := SCT.Cone.Pasting.flatten (pair f g) pr₁ outer t
+  have right : (cone_restrict t.right outer).match =₂ project_product₁ a (id₁ D) t.right :=
+    comp₂_cong (id₂ _) (comp₂_cong
+      (preWhisker t.right ◁ inverse_inverse (pair_β₁ _ _)) (id₂ _))
+  calc
+    _ =₂ pasted.match ∙ (pair_β₁ f g ▷ t.left) ⁻¹ := by exact cone_change_left_matching _ _
+    _ =₂ (project_product₁ a (id₁ D) t.right ∙
+        ((pr₁ ◁ t.match) ∙ comp_assoc t.left (pair f g) pr₁)) ∙
+        (pair_β₁ f g ▷ t.left) ⁻¹ := by
+      exact comp₂_cong (comp₂_cong right (id₂ _)) (id₂ _)
+    _ =₂ _ := by exact regroup _ _ _ _
+
+/-- Identified cones have identified pasted cones. -/
+def rectangleCompare {s t : Cone (pair f g) (productMap a (id₁ D)) P} (given : s ≅ᶜ t) :
+    rectangle a f g s ≅ᶜ rectangle a f g t :=
+  cone_change_left_identification (pair_β₁ f g)
+    (SCT.Cone.Pasting.compare (pair f g) pr₁ (cone_swap (ProductProjection.first a)) given)
+
+/-- The pasted cone commutes with restriction. -/
+def rectangleRestrict {Q : CAT Γ}
+    (t : Cone (pair f g) (productMap a (id₁ D)) P) (u : MAP Q P) :
+    cone_restrict u (rectangle a f g t) ≅ᶜ rectangle a f g (cone_restrict u t) := by
+  calc
+    _ ≅ᶜ cone_change_left (pair_β₁ f g)
+        (cone_restrict u (SCT.Cone.Pasting.flatten (pair f g) pr₁
+          (cone_swap (ProductProjection.first a)) t)) := by
+      exact cone_change_left_restrict _ _ _
+    _ ≅ᶜ _ := by exact cone_change_left_identification _ (SCT.Cone.Pasting.restrict _ _ _ _ _)
+
+section
+variable {A' : CAT Γ} (a : MAP A' D)
+
+/-- The same pasting with the second projection. -/
+def rectangleSecond (t : Cone (pair f g) (productMap (id₁ C) a) P) : Cone g a P :=
+  cone_change_left (pair_β₂ f g)
+    (SCT.Cone.Pasting.flatten (pair f g) pr₂ (cone_swap (ProductProjection.second a)) t)
+
+def rectangleSecondMatching (t : Cone (pair f g) (productMap (id₁ C) a) P) :
+    (rectangleSecond f g a t).match =₂ changeEndpoints
+      (project_pair₂ f g t.left) (project_product₂ (id₁ C) a t.right) (pr₂ ◁ t.match) := by
+  let outer := cone_swap (ProductProjection.second (D := C) a)
+  let pasted := SCT.Cone.Pasting.flatten (pair f g) pr₂ outer t
+  have right : (cone_restrict t.right outer).match =₂ project_product₂ (id₁ C) a t.right :=
+    comp₂_cong (id₂ _) (comp₂_cong
+      (preWhisker t.right ◁ inverse_inverse (pair_β₂ _ _)) (id₂ _))
+  calc
+    _ =₂ pasted.match ∙ (pair_β₂ f g ▷ t.left) ⁻¹ := by exact cone_change_left_matching _ _
+    _ =₂ (project_product₂ (id₁ C) a t.right ∙
+        ((pr₂ ◁ t.match) ∙ comp_assoc t.left (pair f g) pr₂)) ∙
+        (pair_β₂ f g ▷ t.left) ⁻¹ := by
+      exact comp₂_cong (comp₂_cong right (id₂ _)) (id₂ _)
+    _ =₂ _ := by exact regroup _ _ _ _
+
+def rectangleSecondCompare {s t : Cone (pair f g) (productMap (id₁ C) a) P} (given : s ≅ᶜ t) :
+    rectangleSecond f g a s ≅ᶜ rectangleSecond f g a t :=
+  cone_change_left_identification (pair_β₂ f g)
+    (SCT.Cone.Pasting.compare (pair f g) pr₂ (cone_swap (ProductProjection.second a)) given)
+
+def rectangleSecondRestrict {Q : CAT Γ}
+    (t : Cone (pair f g) (productMap (id₁ C) a) P) (u : MAP Q P) :
+    cone_restrict u (rectangleSecond f g a t) ≅ᶜ rectangleSecond f g a (cone_restrict u t) := by
+  calc
+    _ ≅ᶜ cone_change_left (pair_β₂ f g)
+        (cone_restrict u (SCT.Cone.Pasting.flatten (pair f g) pr₂
+          (cone_swap (ProductProjection.second a)) t)) := by
+      exact cone_change_left_restrict _ _ _
+    _ ≅ᶜ _ := by exact cone_change_left_identification _ (SCT.Cone.Pasting.restrict _ _ _ _ _)
+
+end
+
+private def inverseTransport {E : CAT Γ} {u v x y : MAP P E}
+    (l : u =₁ x) (r : v =₁ y) (p : u =₁ v) :
+    (changeEndpoints l r p) ⁻¹ =₂ changeEndpoints r l (p ⁻¹) := by
+  calc
+    _ =₂ (p ∙ l ⁻¹) ⁻¹ ∙ r ⁻¹ := by exact inverse_composite _ _
+    _ =₂ ((l ⁻¹) ⁻¹ ∙ p ⁻¹) ∙ r ⁻¹ := by exact comp₂_cong (inverse_composite _ _) (id₂ _)
+    _ =₂ (l ∙ p ⁻¹) ∙ r ⁻¹ := by exact comp₂_cong (comp₂_cong (inverse_inverse _) (id₂ _)) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+/-- The pasted cone in the mirrored orientation, over `(a, f)`. -/
+def first (t : Cone (productMap a (id₁ D)) (pair f g) P) : Cone a f P :=
+  cone_swap (rectangle a f g (cone_swap t))
+
+/-- Its matching is the first coordinate of the original matching. -/
+def firstMatching (t : Cone (productMap a (id₁ D)) (pair f g) P) :
+    (first a f g t).match =₂ changeEndpoints
+      (project_product₁ a (id₁ D) t.left) (project_pair₁ f g t.right) (pr₁ ◁ t.match) := by
+  calc
+    _ =₂ (changeEndpoints (project_pair₁ f g t.right)
+        (project_product₁ a (id₁ D) t.left) (pr₁ ◁ t.match ⁻¹)) ⁻¹ := by
+      exact inv₂ ◁ rectangleMatching a f g (cone_swap t)
+    _ =₂ changeEndpoints (project_product₁ a (id₁ D) t.left)
+        (project_pair₁ f g t.right) ((pr₁ ◁ t.match ⁻¹) ⁻¹) := by exact inverseTransport _ _ _
+    _ =₂ _ := by
+      exact changeEndpoints_cong _ _ (inverse_inverse _ ∙ (inv₂ ◁ postWhisker_inverse pr₁ t.match))
+
+/-- Identified cones have identified pasted cones. -/
+def firstCompare {s t : Cone (productMap a (id₁ D)) (pair f g) P} (given : s ≅ᶜ t) :
+    first a f g s ≅ᶜ first a f g t :=
+  cone_swap_identification (cone_change_left_identification (pair_β₁ f g)
+    (SCT.Cone.Pasting.compare (pair f g) pr₁ (cone_swap (ProductProjection.first a))
+      (cone_swap_identification given)))
+
+section
+variable {E : CAT Γ} (b : MAP E D)
+
+/-- The first coordinate cone, with left leg composed with `pr₁`, over `(a, f)`. -/
+def pairedFirst (t : Cone (productMap a b) (pair f g) P) : Cone a f P :=
+  Composite.cone pr₁ a (PairedCoordinates.first (a ◦ pr₁) (b ◦ pr₂) f g t)
+
+/-- Its matching is the first coordinate of the original matching. -/
+def pairedFirstMatching (t : Cone (productMap a b) (pair f g) P) :
+    (pairedFirst a f g b t).match =₂ changeEndpoints
+      (project_product₁ a b t.left) (project_pair₁ f g t.right) (pr₁ ◁ t.match) := by
+  let A := comp_assoc t.left pr₁ a
+  let l := project_pair₁ (a ◦ pr₁) (b ◦ pr₂) t.left
+  let r := project_pair₁ f g t.right
+  let p := pr₁ ◁ t.match
+  calc
+    _ =₂ r ∙ ((p ∙ l ⁻¹) ∙ A ⁻¹) := by exact comp₂_assoc _ _ _
+    _ =₂ r ∙ (p ∙ (l ⁻¹ ∙ A ⁻¹)) := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_composite _ _) ⁻¹))
+
+/-- Identified cones have identified first coordinates. -/
+def pairedFirstCompare {s t : Cone (productMap a b) (pair f g) P} (given : s ≅ᶜ t) :
+    pairedFirst a f g b s ≅ᶜ pairedFirst a f g b t :=
+  Composite.compare pr₁ a (PairedCoordinates.firstImage (a ◦ pr₁) (b ◦ pr₂) f g given)
+
+/-- The first coordinate cone commutes with restriction. -/
+def pairedFirstRestrict {Q : CAT Γ} (t : Cone (productMap a b) (pair f g) P) (u : MAP Q P) :
+    cone_restrict u (pairedFirst a f g b t) ≅ᶜ pairedFirst a f g b (cone_restrict u t) := by
+  let coordinate {T : CAT Γ} (s : Cone (productMap a b) (pair f g) T) :=
+    PairedCoordinates.first (a ◦ pr₁) (b ◦ pr₂) f g s
+  have coordinateImage : coordinate (cone_restrict u t) ≅ᶜ cone_restrict u (coordinate t) :=
+    cone_retarget_match_identification _ _ (PairedCoordinates.firstRestriction _ _ _ _ t u)
+  calc
+    _ ≅ᶜ Composite.cone pr₁ a (cone_restrict u (coordinate t)) := by exact Composite.restrict _ _ _ _
+    _ ≅ᶜ _ := by exact Composite.compare _ _ (cone_inverse coordinateImage)
+
+end
+
+/-- For `b = id`, the pasted cone is the first coordinate cone. -/
+def firstCoordinateImage (t : Cone (productMap a (id₁ D)) (pair f g) P) :
+    first a f g t ≅ᶜ pairedFirst a f g (id₁ D) t :=
+  cone_retarget_match_identification _ _
+    ((pairedFirstMatching a f g (id₁ D) t) ⁻¹ ∙ firstMatching a f g t)
+
+end SCT.Pullback.ProductProjection.Images
+

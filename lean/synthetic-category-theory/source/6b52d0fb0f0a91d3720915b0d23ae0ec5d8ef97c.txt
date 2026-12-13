@@ -1,0 +1,156 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.Shapes
+
+/-!
+Evaluation of a diagram with a specified normal form.
+
+A normalization retains both its diagram comparison and its point comparison,
+with the square relating them. Changing the shape and then evaluating is one
+operation on this data. Consumers supply mathematical squares, not reassociation
+instructions. All comparisons and compatibility witnesses remain in `Type`.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+-- The optional Lean-equality injectivity lemmas use propext; no consumer needs them.
+set_option genInjectivity false
+noncomputable section
+namespace SCT.PointEvaluation
+open SCT SCT.Operations
+open SCT.Ident.Coherence (id₂ comp_unitR comp_assoc)
+open SCT.Ident.Coherence.Composition
+open SCT.Ident.Specialization
+open SCT.Ident.Inverses
+open SCT.Ident.Triangle
+open SCT.Product.Constructions
+open SCT.Product.ProductFunctor
+open SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Functoriality
+open SCT.Morphism
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {I J C : CAT Γ}
+
+/-- Evaluate restriction by a shape map at a point of its source. -/
+def evaluateShape (f : MAP I J) (a : MAP One I) :
+    (funEval (D := C) ◦ productMap (id₁ (Fun J C)) f) ◦ insert a
+      =₁ evAt (C := C) (f ◦ a) :=
+  post_triangle funEval (productMap (id₁ (Fun J C)) f) (insert a)
+    (Composition.InsertionComposition.χ f a)
+
+/-- A diagram normal form, with its prescribed evaluation at one point. -/
+structure ShapeNormalization (f : MAP I J) (a : MAP One I) (C : CAT Γ) where
+  diagram : MAP (Fun J C ×ₛ I) C
+  comparison : (funEval ◦ productMap (id₁ (Fun J C)) f) =₁ diagram
+  endpoint : MAP (Fun J C) C
+  diagramFrame : (diagram ◦ insert a) =₁ endpoint
+  pointComparison : evAt (f ◦ a) =₁ endpoint
+  compatible : (diagramFrame ∙ (comparison ▷ insert a))
+    =₂ (pointComparison ∙ evaluateShape f a)
+
+namespace ShapeNormalization
+variable {f g : MAP I J} {a : MAP One I}
+
+/-- Transport a normal form along an identification of shape maps. -/
+def changeShape (normal : ShapeNormalization g a C) (shape : f =₁ g) :
+    ShapeNormalization f a C where
+  diagram := normal.diagram
+  comparison := normal.comparison ∙ (funEval ◁ productMap_cong (id₂ (id₁ (Fun J C))) shape)
+  endpoint := normal.endpoint
+  diagramFrame := normal.diagramFrame
+  pointComparison := normal.pointComparison ∙ evAt_cong (shape ▷ a)
+  compatible := by
+    let diagramChange := funEval (D := C) ◁ productMap_cong (id₂ (id₁ (Fun J C))) shape
+    calc
+      normal.diagramFrame ∙ ((normal.comparison ∙ diagramChange) ▷ insert a)
+          =₂ normal.diagramFrame ∙ ((normal.comparison ▷ insert a) ∙ (diagramChange ▷ insert a)) := by
+        exact comp₂_cong (id₂ _) (preWhisker_comp₂ normal.comparison diagramChange (insert a))
+      _ =₂ (normal.diagramFrame ∙ (normal.comparison ▷ insert a)) ∙ (diagramChange ▷ insert a) := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (normal.pointComparison ∙ evaluateShape g a) ∙ (diagramChange ▷ insert a) := by
+        exact comp₂_cong normal.compatible (id₂ _)
+      _ =₂ normal.pointComparison ∙ (evaluateShape g a ∙ (diagramChange ▷ insert a)) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ normal.pointComparison ∙ (evAt_cong (shape ▷ a) ∙ evaluateShape f a) := by
+        exact comp₂_cong (id₂ _) (Shapes.ShapeEvaluationNaturality.compatibility (alpha := shape))
+      _ =₂ (normal.pointComparison ∙ evAt_cong (shape ▷ a)) ∙ evaluateShape f a := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+
+variable {h : MAP (Fun J C) (Fun I C)}
+
+/-- Evaluate a represented diagram through its shape and then its normal form. -/
+def route (normal : ShapeNormalization f a C)
+    (representation : funUncurry h =₁ (funEval ◦ productMap (id₁ (Fun J C)) f)) :
+    (evAt a ◦ h) =₁ normal.endpoint :=
+  normal.pointComparison ∙
+    (evaluateShape f a ∙ AtPoint.represented_point h _ representation)
+
+/-- The normalized route computes the actual diagram comparison at the point. -/
+def route_image (normal : ShapeNormalization f a C)
+    (representation : funUncurry h =₁ (funEval ◦ productMap (id₁ (Fun J C)) f)) :
+    (normal.diagramFrame ∙ AtPoint.represented_point h normal.diagram (normal.comparison ∙ representation))
+      =₂ normal.route representation := by
+  calc
+    normal.diagramFrame ∙ AtPoint.represented_point h normal.diagram (normal.comparison ∙ representation)
+        =₂ normal.diagramFrame ∙
+          (((normal.comparison ▷ insert a) ∙ (representation ▷ insert a)) ∙ AtPoint.uncurry_image h) := by
+      exact comp₂_cong (id₂ _)
+        (comp₂_cong (preWhisker_comp₂ normal.comparison representation (insert a)) (id₂ _))
+    _ =₂ normal.diagramFrame ∙
+          ((normal.comparison ▷ insert a) ∙ AtPoint.represented_point h _ representation) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (normal.diagramFrame ∙ (normal.comparison ▷ insert a)) ∙
+          AtPoint.represented_point h _ representation := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (normal.pointComparison ∙ evaluateShape f a) ∙
+          AtPoint.represented_point h _ representation := by
+      exact comp₂_cong normal.compatible (id₂ _)
+    _ =₂ normal.route representation := by
+      exact comp₂_assoc _ _ _
+
+/-- Evaluate a change of shape followed by the original diagram representation.
+The right-associated diagram path is useful when a normal form is applied last. -/
+def changeShape_route_image (normal : ShapeNormalization g a C) (shape : f =₁ g)
+    (representation : funUncurry h =₁ (funEval ◦ productMap (id₁ (Fun J C)) f)) :
+    (normal.diagramFrame ∙ AtPoint.represented_point h normal.diagram
+      (normal.comparison ∙ ((funEval ◁ productMap_cong (id₂ (id₁ (Fun J C))) shape) ∙ representation)))
+      =₂ (normal.changeShape shape).route representation := by
+  calc
+    _ =₂ normal.diagramFrame ∙ AtPoint.represented_point h normal.diagram
+        ((normal.comparison ∙ (funEval ◁ productMap_cong (id₂ (id₁ (Fun J C))) shape)) ∙ representation) := by
+      exact comp₂_cong (id₂ _)
+        (comp₂_cong (preWhisker (insert a) ◁ (comp₂_assoc _ _ _) ⁻¹) (id₂ _))
+    _ =₂ (normal.changeShape shape).route representation := by
+      exact (normal.changeShape shape).route_image representation
+
+section Successive
+variable {K : CAT Γ} {first : MAP I J} {second : MAP J K}
+
+local notation "successiveEvaluation" =>
+  Composition.PrecompositionPointComposition.successiveRoute (C := C) (a := a) (f := first) (g := second)
+local notation "representation" =>
+  Composition.PrecompositionPointComposition.uncurryCompositePrecomposition (C := C) (f := first) (g := second)
+local notation "associatorImage" => evAt_cong (C := C) (comp_assoc a first second)
+
+/-- Normalize after the two successive native point evaluations.
+The inverse associator takes the evaluated point back to the composite shape. -/
+def successiveRoute (normal : ShapeNormalization (second ◦ first) a C) :
+    (evAt a ◦ (funPre first ◦ funPre second)) =₁ normal.endpoint :=
+  (normal.pointComparison ∙ associatorImage ⁻¹) ∙ successiveEvaluation
+
+/-- Diagram normalization agrees with successive native point evaluation. -/
+def successiveRoute_image (normal : ShapeNormalization (second ◦ first) a C) :
+    normal.route representation =₂ normal.successiveRoute := by
+  let directEvaluation := evaluateShape (second ◦ first) a ∙
+    AtPoint.represented_point (funPre first ◦ funPre second) _ representation
+  calc
+    normal.route representation =₂ normal.pointComparison ∙
+        (associatorImage ⁻¹ ∙ (associatorImage ∙ directEvaluation)) := by
+      exact comp₂_cong (id₂ _) ((inv_comp_left associatorImage directEvaluation) ⁻¹)
+    _ =₂ normal.pointComparison ∙ (associatorImage ⁻¹ ∙ successiveEvaluation) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (Composition.PrecompositionPointComposition.diagram_composition (f := first) (g := second)))
+    _ =₂ normal.successiveRoute := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+end Successive
+
+end ShapeNormalization
+end SCT.PointEvaluation

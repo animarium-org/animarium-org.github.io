@@ -1,0 +1,134 @@
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS01_GenericPoint.GenericFactorization
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS03_EvaluationTransport.ArrowTransport
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS04_ConservativeFibrations.ConservativeRelativeFunctors
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS03_EvaluationTransport.EvaluationTransport
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS01_GenericPoint.ContextualProjection
+
+/-! Local Iso reflection in actual anima extensions supplies coherent
+constant-arrow reflection in the original context. Generic factorization
+readback and actual arrow transport supply the local-to-global construction.
+Source: def:Conservative_Functor, con:Statements_In_Anima_Contexts, and
+cor:Relative_Functor_Category_Into_Left_Fibration_Already_Groupoid.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.ContextualConservativity
+open SCT SCT.Operations SCT.Contexts SCT.Morphism SCT.Morphism.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Ident.Coherence
+open SCT.Over SCT.Over.Factorization SCT.Isomorphism SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+/-- This condition is at literal One-points in the displayed ambient theory.
+The main theorem imposes it on the weakened functor in every anima extension. -/
+abbrev ReflectsIsomorphisms {Γ : Context} {A B : CAT Γ} (f : MAP A B) :=
+  (a : MAP One (Ar A)) →
+    Factorization (projection (C := B)) (funPost f ◦ a) →
+    Factorization (projection (C := A)) a
+
+namespace InAnima
+variable {Γ : Context} {X : AN Γ} {W : Core Γ (extend Γ X)}
+  (P : Products.Data W) (S : Sums.Data W) (U : Sums.Universal W P S)
+  (e : Equiv (S.total (One : CAT (extend Γ X))) X.category)
+  (Q : PreservesProducts W)
+  (I : Equiv (W.obj («[1]» : CAT Γ)) («[1]» : CAT (extend Γ X)))
+  {A B : CAT Γ} (f : MAP A B)
+
+def localArrow (family : MAP X.category (Ar A)) : MAP One (Ar (W.obj A)) :=
+  ArrowTransport.map Q I A ◦ (W.map family ◦ Recovery.generic S e)
+
+/-- The given global constant factor supplies an actual local constant factor. -/
+def localConstant (family : MAP X.category (Ar A))
+    (given : Factorization identityArrow family) :
+    Factorization identityArrow (localArrow S e Q I family) := by
+  refine FunctorOverBase.functor_over
+    (W.map (factor given) ◦ Recovery.generic S e) ?_
+  calc
+    _ =₁ (ArrowTransport.map Q I A ◦ W.map identityArrow) ◦
+        (W.map (factor given) ◦ Recovery.generic S e) := by
+      exact (ArrowTransport.constant Q I A) ⁻¹ ▷ _
+    _ =₁ ArrowTransport.map Q I A ◦
+        ((W.map identityArrow ◦ W.map (factor given)) ◦ Recovery.generic S e) := by
+      exact (ArrowTransport.map Q I A ◁ (comp_assoc _ _ _) ⁻¹) ∙ comp_assoc _ _ _
+    _ =₁ ArrowTransport.map Q I A ◦
+        (W.map (identityArrow ◦ factor given) ◦ Recovery.generic S e) := by
+      exact ArrowTransport.map Q I A ◁ ((W.comp _ _) ⁻¹ ▷ _)
+    _ =₁ _ := by
+      exact ArrowTransport.map Q I A ◁ (W.point (triangle given) ▷ _)
+
+/-- The local arrow of the posted family is the post of the actual local arrow. -/
+def localPost (family : MAP X.category (Ar A)) :
+    localArrow S e Q I (funPost f ◦ family) =₁
+      (funPost (W.map f) ◦ localArrow S e Q I family) := by
+  calc
+    _ =₁ ArrowTransport.map Q I B ◦
+        ((W.map (funPost f) ◦ W.map family) ◦ Recovery.generic S e) := by
+      exact ArrowTransport.map Q I B ◁ (W.comp _ _ ▷ _)
+    _ =₁ ArrowTransport.map Q I B ◦
+        (W.map (funPost f) ◦ (W.map family ◦ Recovery.generic S e)) := by
+      exact ArrowTransport.map Q I B ◁ comp_assoc _ _ _
+    _ =₁ (ArrowTransport.map Q I B ◦ W.map (funPost f)) ◦
+        (W.map family ◦ Recovery.generic S e) := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (funPost (W.map f) ◦ ArrowTransport.map Q I A) ◦
+        (W.map family ◦ Recovery.generic S e) := by
+      exact ArrowTransport.post Q I f ▷ _
+    _ =₁ _ := by
+      exact comp_assoc _ _ _
+
+/-- Only source arrow-category preservation and local source Rezk are needed. -/
+def reflectsConstants
+    (arrowEquiv : IsEquiv (FunctorComparison.comparison Q «[1]» A))
+    (rezk : RezkCondition (W.obj A))
+    (reflects : ReflectsIsomorphisms (W.map f))
+    (family : MAP X.category (Ar A))
+    (given : Factorization identityArrow (funPost f ◦ family)) :
+    Factorization identityArrow family := by
+  let localImage := factorization_retarget (localPost S e Q I f family)
+    (localConstant S e Q I (funPost f ◦ family) given)
+  let isoImage : Factorization (projection (C := W.obj B))
+      (funPost (W.map f) ◦ localArrow S e Q I family) :=
+    comp_over (FunctorOverBase.functor_over (identityIso (W.obj B))
+      (identityIsoArrow (W.obj B))) localImage
+  let localIso := reflects (localArrow S e Q I family) isoImage
+  let localSource := comp_over (Realization.isoComparison (W.obj A) rezk) localIso
+  exact GenericFactorization.Constants.readback P S U e
+    ⟨ArrowTransport.map Q I A, ArrowTransport.mapIsEquiv Q I A arrowEquiv⟩
+    (ArrowTransport.constant Q I A) family localSource
+
+end InAnima
+
+section AllAnimae
+variable {Γ : Context} {A B : CAT Γ} (f : MAP A B)
+  (W : (X : AN Γ) → Core Γ (extend Γ X))
+  (P : (X : AN Γ) → Products.Data (W X))
+  (S : (X : AN Γ) → Sums.Data (W X))
+  (U : (X : AN Γ) → Sums.Universal (W X) (P X) (S X))
+  (e : (X : AN Γ) → Equiv ((S X).total (One : CAT (extend Γ X))) X.category)
+  (Q : (X : AN Γ) → PreservesProducts (W X))
+  (I : (X : AN Γ) → Equiv ((W X).obj («[1]» : CAT Γ)) («[1]» : CAT (extend Γ X)))
+  (arrowEquiv : (X : AN Γ) → IsEquiv (FunctorComparison.comparison (Q X) «[1]» A))
+  (rezk : (X : AN Γ) → RezkCondition ((W X).obj A))
+  (reflects : (X : AN Γ) → ReflectsIsomorphisms ((W X).map f))
+  {categories : Localization.InvertingCategories Γ}
+  (interval : Realization.Presentation categories («[1]» (Γ := Γ)))
+
+/-- Contextual One-point Iso reflection gives whole categorical-family reflection. -/
+def reflectsConstants : Conservativity.ReflectsConstants f := by
+  apply Conservativity.ofAnimaFamilies interval f
+  intro T isAnT family given
+  let X : AN Γ := ⟨T, isAnT⟩
+  exact InAnima.reflectsConstants (P X) (S X) (U X) (e X) (Q X) (I X) f
+    (arrowEquiv X) (rezk X) (reflects X) family given
+
+/-- The actual native relative mapping inclusion, for a contextually conservative target. -/
+def relativeInclusionIsEquiv (C : CategoryOverBase B)
+    (G : GlobalRelativeFunctor.Presentation C (CategoryOverBase.category_over A f))
+    (recognition : Anima.Recognition (Γ := Γ)) :
+    IsEquiv (ConservativeRelativeFunctors.inclusion C (CategoryOverBase.category_over A f) G) :=
+  ConservativeRelativeFunctors.inclusionIsEquiv C (CategoryOverBase.category_over A f) G
+    recognition (reflectsConstants f W P S U e Q I arrowEquiv rezk reflects interval)
+    (Subcategory.isEmbedding (Realization.identityFull interval (Fun C.category B)))
+
+end AllAnimae
+end SCT.FunctorialityUniversals.ContextualConservativity

@@ -1,0 +1,114 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Equivalences
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.Factorizations
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.MappingAnimae
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.Points
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.Functoriality
+/-! # Detecting equivalences on mapping animae
+
+A functor `f : C → D` is an equivalence as soon as postcomposition
+`f_* : Map(E, C) → Map(E, D)` is an equivalence for `E = C` and `E = D`; dually for
+precomposition. So it suffices to test against all categories `E`, and against all
+animae `E` when `C` and `D` are animae.
+
+Manuscript: Section 1.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.EquivalenceDetection
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E K P Q R T W X Y Z : CAT Γ}
+open SCT.Equivalence
+open SCT.Over.Factorization
+open SCT.MappingAnima
+open SCT.MappingAnima.Points
+open SCT.MappingAnima.Functoriality
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+variable {Γ : Context}
+
+/-- If `f_*` is an equivalence on `Map(B, −)`, then `f ∘ g = f ∘ h` implies `g = h`. -/
+def mapPost_reflect {B C D : CAT Γ} (f : MAP C D) (e : IsEquiv (mapPost (C := B) f)) (g h : MAP B C) (α : (f ◦ g) =₁ (f ◦ h)) :
+    g =₁ h :=
+  name_reflect g h (equiv_reflect e (name g) (name h)
+  ((mapPost_name f h) ⁻¹ ∙ (name_eq α ∙ mapPost_name f g)))
+
+/-- If `f^*` is an equivalence on `Map(−, D)`, then `g ∘ f = h ∘ f` implies `g = h`. -/
+def mapPre_reflect {B C D : CAT Γ} (f : MAP B C) (e : IsEquiv (mapPre (D := D) f)) (g h : MAP C D) (α : (g ◦ f) =₁ (h ◦ f)) :
+    g =₁ h :=
+  name_reflect g h (equiv_reflect e (name g) (name h)
+  ((mapPre_name f h) ⁻¹ ∙ (name_eq α ∙ mapPre_name f g)))
+
+/-- If `f_*` is an equivalence on `Map(D, −)`, then `f` has a section. -/
+def mapPost_section {C D : CAT Γ} (f : MAP C D) (e : IsEquiv (mapPost (C := D) f)) :
+    Section f :=
+  let chosen : Factorization (mapPost f) (name (SCT.id₁ D)) := factor_through_equiv e (name (SCT.id₁ D))
+  let point : AbsoluteObject (Map D C) := factor chosen
+  { «section» := decode point
+  , section_law := (name_reflect _ _
+      (triangle chosen ∙
+        ((mapPost f ◁ name_decode point) ∙ (mapPost_name f (decode point)) ⁻¹))) ⁻¹
+  }
+
+/-- If `f^*` is an equivalence on `Map(−, C)`, then `f` has a retraction. -/
+def mapPre_retraction {C D : CAT Γ} (f : MAP C D) (e : IsEquiv (mapPre (D := C) f)) :
+    Retraction f :=
+  let chosen : Factorization (mapPre f) (name (SCT.id₁ C)) := factor_through_equiv e (name (SCT.id₁ C))
+  let point : AbsoluteObject (Map D C) := factor chosen
+  { retraction := decode point
+  , retraction_law := (name_reflect _ _
+      (triangle chosen ∙
+        ((mapPre f ◁ name_decode point) ∙ (mapPre_name f (decode point)) ⁻¹))) ⁻¹
+  }
+
+/-- If `f_*` is an equivalence on `Map(C, −)` and `Map(D, −)`, then `f` is an
+equivalence. -/
+def post_tests_isEquiv {C D : CAT Γ} (f : MAP C D) (source_test : IsEquiv (mapPost (C := C) f)) (target_test : IsEquiv (mapPost (C := D) f)) :
+    IsEquiv f :=
+  let s : Section f := mapPost_section f target_test
+  let g : MAP D C := Section.«section» s
+  { inverse := g
+  , left_inverse_law := (mapPost_reflect f source_test (g ◦ f) (SCT.id₁ C)
+      ((comp_unitR f) ⁻¹ ∙
+        (comp_unitL f ∙ (((Section.section_law s) ⁻¹ ▷ f) ∙ (comp_assoc f g f) ⁻¹)))) ⁻¹
+  , right_inverse_law := Section.section_law s
+  }
+
+/-- If `f^*` is an equivalence on `Map(−, C)` and `Map(−, D)`, then `f` is an
+equivalence. -/
+def pre_tests_isEquiv {C D : CAT Γ} (f : MAP C D) (source_test : IsEquiv (mapPre (D := C) f)) (target_test : IsEquiv (mapPre (D := D) f)) :
+    IsEquiv f :=
+  let r : Retraction f := mapPre_retraction f source_test
+  let g : MAP D C := Retraction.retraction r
+  { inverse := g
+  , left_inverse_law := Retraction.retraction_law r
+  , right_inverse_law := (mapPre_reflect f target_test (f ◦ g) (SCT.id₁ D)
+      ((comp_unitL f) ⁻¹ ∙
+        (comp_unitR f ∙ ((f ◁ (Retraction.retraction_law r) ⁻¹) ∙ comp_assoc f g f)))) ⁻¹
+  }
+
+/-- A functor is an equivalence if postcomposition with it is an equivalence for every
+test category. -/
+def post_tests_all {C D : CAT Γ} (f : MAP C D) (tests : ((E : CAT Γ) → IsEquiv (mapPost (C := E) f))) :
+    IsEquiv f :=
+  post_tests_isEquiv f (tests C) (tests D)
+
+/-- A functor is an equivalence if precomposition with it is an equivalence for every
+test category. -/
+def pre_tests_all {C D : CAT Γ} (f : MAP C D) (tests : ((E : CAT Γ) → IsEquiv (mapPre (D := E) f))) :
+    IsEquiv f :=
+  pre_tests_isEquiv f (tests C) (tests D)
+
+/-- Between animae, testing postcomposition against animae suffices. -/
+def post_tests_animae {C D : CAT Γ} (cAn : isAn C) (dAn : isAn D) (f : MAP C D) (tests : ((E : CAT Γ) → isAn E → IsEquiv (mapPost (C := E) f))) :
+    IsEquiv f :=
+  post_tests_isEquiv f (tests C cAn) (tests D dAn)
+
+/-- Between animae, testing precomposition against animae suffices. -/
+def pre_tests_animae {C D : CAT Γ} (cAn : isAn C) (dAn : isAn D) (f : MAP C D) (tests : ((E : CAT Γ) → isAn E → IsEquiv (mapPre (D := E) f))) :
+    IsEquiv f :=
+  pre_tests_isEquiv f (tests C cAn) (tests D dAn)
+end SCT.MappingAnima.EquivalenceDetection

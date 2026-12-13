@@ -1,0 +1,98 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.CurriedCones
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeCalculus
+
+/-! # Currying over a base
+
+Fix `I` and `Y` over `S`. Then `Fun(I, Y)` lies over `Fun(I, S)`. Let `P` lie over
+`Fun(I, S)` via `base`; then `P × I` lies over `S` via the uncurried `base`.
+Functors `P → Fun(I, Y)` over `Fun(I, S)` correspond to functors `P × I → Y` over
+`S`. Uncurrying, currying, beta, eta and reflection all respect the triangles.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeCurrying
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I S P : CAT Γ} (Y : CategoryOverBase S) (base : MAP P (Fun I S))
+
+/-- `Fun(I, Y)` over `Fun(I, S)` through postcomposition with `q`. -/
+def target : CategoryOverBase (Fun I S) := ⟨Fun I Y.category, funPost Y.map⟩
+/-- `P × I` over `S` through the uncurried `base`. -/
+def source : CategoryOverBase S := ⟨P ×ₛ I, funUncurry base⟩
+
+/-- Uncurrying a functor `P → Fun(I, Y)` over `Fun(I, S)` to `P × I → Y` over `S`. -/
+def uncurry (a : FunctorOverBase ⟨P, base⟩ (target (I := I) Y)) :
+    FunctorOverBase (source base) Y :=
+  ⟨funUncurry a.functor, evaluate_eq funEval a.cell ∙ (funPost_uncurry Y.map a.functor) ⁻¹⟩
+
+/-- The triangle of an identification, before and after uncurrying. -/
+def comparisonFrame {a b : FunctorOverBase ⟨P, base⟩ (target (I := I) Y)}
+    (alpha : a.functor =₁ b.functor) :
+    (evaluate_eq funEval (b.cell ∙ (funPost Y.map ◁ alpha)) ∙
+        (funPost_uncurry Y.map a.functor) ⁻¹) =₂
+      ((uncurry Y base b).cell ∙ (Y.map ◁ evaluate_eq funEval alpha)) := by
+  let naturality := FunctorCategory.CurriedCones.postInputs Y.map alpha
+  calc
+    _ =₂ (evaluate_eq funEval b.cell ∙ evaluate_eq funEval (funPost Y.map ◁ alpha)) ∙
+        (funPost_uncurry Y.map a.functor) ⁻¹ := by
+      exact comp₂_cong (evaluate_eq_composition funEval _ _) (id₂ _)
+    _ =₂ evaluate_eq funEval b.cell ∙
+        (evaluate_eq funEval (funPost Y.map ◁ alpha) ∙ (funPost_uncurry Y.map a.functor) ⁻¹) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ evaluate_eq funEval b.cell ∙
+        ((funPost_uncurry Y.map b.functor) ⁻¹ ∙ (Y.map ◁ evaluate_eq funEval alpha)) := by
+      exact comp₂_cong (id₂ _) ((inverse_square₂ naturality) ⁻¹)
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+/-- Uncurrying respects identifications over the base. -/
+def uncurryComparison {a b : FunctorOverBase ⟨P, base⟩ (target (I := I) Y)}
+    (given : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (uncurry Y base a) (uncurry Y base b) :=
+  ⟨evaluate_eq funEval given.identification, compatible_to_over
+    (comp₂_cong (evaluate_eq_cong funEval (over_to_compatible given.over)) (id₂ _) ∙
+      (comparisonFrame Y base given.identification) ⁻¹)⟩
+
+/-- Identifications over `S` of uncurried functors come from identifications over
+`Fun(I, S)`. -/
+def reflect {a b : FunctorOverBase ⟨P, base⟩ (target (I := I) Y)}
+    (given : IdentificationOver (A := One) (uncurry Y base a) (uncurry Y base b)) :
+    IdentificationOver (A := One) a b := by
+  let recovered := FunctorCategory.Currying.reflect funEval (funUniversal I Y.category)
+    a.functor b.functor given.identification
+  refine ⟨recovered, compatible_to_over ?_⟩
+  apply evaluation_reflect₂ funEval (funUniversal I S)
+  apply SCT.Ident.Inverses.cancel_right ((funPost_uncurry Y.map a.functor) ⁻¹)
+  calc
+    _ =₂ (uncurry Y base b).cell ∙ (Y.map ◁ evaluate_eq funEval recovered) := by
+      exact comparisonFrame Y base recovered
+    _ =₂ (uncurry Y base b).cell ∙ (Y.map ◁ given.identification) := by
+      exact comp₂_cong (id₂ _) (postWhisker Y.map ◁ reflect_β funEval (funUniversal I Y.category) _ _ _)
+    _ =₂ _ := by exact over_to_compatible given.over
+
+/-- Currying a functor `P × I → Y` over `S` to `P → Fun(I, Y)` over `Fun(I, S)`. -/
+def curry (a : FunctorOverBase (source base) Y) :
+    FunctorOverBase ⟨P, base⟩ (target (I := I) Y) :=
+  ⟨funCurry a.functor,
+    FunctorCategory.Currying.reflect funEval (funUniversal I S) _ base
+      ((a.cell ∙ (Y.map ◁ funCurry_β a.functor)) ∙ funPost_uncurry Y.map (funCurry a.functor))⟩
+
+/-- Uncurrying the curried functor returns it, over `S`. -/
+def beta (a : FunctorOverBase (source base) Y) :
+    IdentificationOver (A := One) (uncurry Y base (curry Y base a)) a := by
+  refine ⟨funCurry_β a.functor, compatible_to_over ?_⟩
+  let frame := funPost_uncurry Y.map (funCurry a.functor)
+  let triangle := a.cell ∙ (Y.map ◁ funCurry_β a.functor)
+  have image : evaluate_eq funEval (curry Y base a).cell =₂ (triangle ∙ frame) :=
+    reflect_β funEval (funUniversal I S) _ _ _
+  exact (comp_inv_right triangle frame ∙ comp₂_cong image (id₂ (frame ⁻¹))) ⁻¹
+
+/-- Currying the uncurried functor returns it, over `Fun(I, S)`. -/
+def eta (a : FunctorOverBase ⟨P, base⟩ (target (I := I) Y)) :
+    IdentificationOver (A := One) (curry Y base (uncurry Y base a)) a :=
+  reflect Y base (beta Y base (uncurry Y base a))
+
+end SCT.Over.RelativeCurrying

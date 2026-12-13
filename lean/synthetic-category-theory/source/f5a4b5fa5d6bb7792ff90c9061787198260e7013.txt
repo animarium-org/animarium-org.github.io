@@ -1,0 +1,93 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappedPullbackPresentations
+
+/-! # Recognizing a composite of squares
+
+Given squares `Q` and `G` and maps `j`, `E`, a cell `a` builds an inner square
+from `A` to `v₁`. If the relevant cells agree after restriction along the
+identity (`edge`), the composite of `Q` with the inner square equals `G`. The
+identity restrictions keep the statement in the form produced by evaluating a
+family at the identity.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Over.Square.RecoveredPasting
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Ident.Specialization SCT.Ident.Coherence
+open SCT.Ident.Triangle SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open SCT.MappingAnima.Pullbacks.Presentations
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization
+variable {Γ : Context}
+/-- Restricting a cone along the identity, up to unitors. -/
+private def atIdentity {A B Z R : CAT Γ} {f : MAP A Z} {g : MAP B Z} (s : Cone f g R) :
+    (g ◁ comp_unitR s.right) ∙ (cone_restrict (id₁ R) s).match =₂
+      s.match ∙ (f ◁ comp_unitR s.left) := by
+  let a := comp_assoc (id₁ R) s.right g
+  let m := restrict_triangle f s.left s.match (id₁ R)
+  calc
+    _ =₂ ((g ◁ comp_unitR s.right) ∙ a) ∙ m := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ comp_unitR (g ◦ s.right) ∙ m := comp₂_cong ((right_unitor_comp _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := restrict_triangle_id f s.left _ s.match
+
+variable {A₀ A₁ A₂ B₀ B₁ B₂ : CAT Γ} {A : MAP A₀ B₀} {v₁ : MAP A₁ B₁} {B : MAP A₂ B₂}
+  (Q : Square v₁ B) (G : Square A B) (j : MAP A₀ A₁) (E : MAP B₀ B₁)
+local notation "v" => Q.source_map
+local notation "pr" => Q.target_map
+local notation "i" => id₁ A₀
+local notation "F" => G.target_map
+local notation "F₂" => G.source_map
+local notation "q" => squareCone Q
+local notation "jr" => comp_unitR j
+local notation "ar" => comp_unitR A
+local notation "fr" => comp_unitR F₂
+variable (a : (v₁ ◦ (j ◦ id₁ A₀)) =₁ (E ◦ (A ◦ id₁ A₀)))
+  (d : (Q.source_map ◦ (j ◦ id₁ A₀)) =₁ (G.source_map ◦ id₁ A₀))
+  (δ : (Q.target_map ◦ E) =₁ G.target_map)
+
+/-- The inner square, with top `j` and bottom `E`. -/
+def inner : Square A v₁ := Square.square j E ((E ◁ ar) ∙ (a ∙ (v₁ ◁ jr ⁻¹)))
+
+/-- The identification of source maps `v ◦ j = F₂`. -/
+def sourceFrame : (v ◦ j) =₁ F₂ := fr ∙ (d ∙ (v ◁ jr ⁻¹))
+
+local notation "J" => inner j E a
+local notation "c" => squareCone J
+
+/-- The composite of `Q` with the inner square equals `G`. -/
+def comparison
+    (edge : restrict_triangle pr E δ (A ◦ i) ∙ ((pr ◁ a) ∙ (cone_restrict (j ◦ i) q).match) =₂
+      (cone_restrict i (squareCone G)).match ∙ (B ◁ d)) :
+    SquareEquality (comp_square Q J) G where
+  source_identification := sourceFrame Q G j d
+  target_identification := δ
+  compatibility := by
+    let l := restrict_triangle pr E δ (c).right
+    let old := restrict_triangle pr E δ (A ◦ i)
+    let m := (cone_restrict j q).match
+    let n := (cone_restrict (j ◦ i) q).match
+    let r := (cone_restrict i (squareCone G)).match
+    let u := G.cell
+    have epChange : l ∙ (pr ◁ (E ◁ ar)) =₂ (F ◁ ar) ∙ old :=
+      Single.restrict_change_square pr E F δ ar
+    have qChange : (pr ◁ (v₁ ◁ jr ⁻¹)) ∙ m =₂ n ∙ (B ◁ (v ◁ jr ⁻¹)) :=
+      (cone_action_One q (jr ⁻¹)).compatible ⁻¹
+    have geom : (F ◁ ar) ∙ r =₂ u ∙ (B ◁ fr) := atIdentity (squareCone G)
+    calc
+      _ =₂ l ∙ ((pr ◁ (c).match) ∙ m) := by
+        dsimp only [squareCone, inner, comp_square, Square.source_map, Square.target_map, Square.cell, l, m, cone_restrict,
+          restrict_triangle]
+        normalize_ident_whiskering
+      _ =₂ (l ∙ (pr ◁ (E ◁ ar))) ∙ ((pr ◁ a) ∙ ((pr ◁ (v₁ ◁ jr ⁻¹)) ∙ m)) := by
+        change l ∙ ((pr ◁ ((E ◁ ar) ∙ (a ∙ (v₁ ◁ jr ⁻¹)))) ∙ m) =₂ _
+        normalize_ident_whiskering
+      _ =₂ ((F ◁ ar) ∙ old) ∙ ((pr ◁ a) ∙ (n ∙ (B ◁ (v ◁ jr ⁻¹)))) :=
+        comp₂_cong epChange (comp₂_cong (id₂ _) qChange)
+      _ =₂ (F ◁ ar) ∙ ((old ∙ ((pr ◁ a) ∙ n)) ∙ (B ◁ (v ◁ jr ⁻¹))) := by normalize_ident_whiskering
+      _ =₂ (F ◁ ar) ∙ ((r ∙ (B ◁ d)) ∙ (B ◁ (v ◁ jr ⁻¹))) :=
+        comp₂_cong (id₂ _) (comp₂_cong edge (id₂ _))
+      _ =₂ ((F ◁ ar) ∙ r) ∙ ((B ◁ d) ∙ (B ◁ (v ◁ jr ⁻¹))) := by normalize_ident_whiskering
+      _ =₂ (u ∙ (B ◁ fr)) ∙ ((B ◁ d) ∙ (B ◁ (v ◁ jr ⁻¹))) := comp₂_cong geom (id₂ _)
+      _ =₂ _ := by change _ =₂ u ∙ (B ◁ (fr ∙ (d ∙ (v ◁ jr ⁻¹)))); normalize_ident_whiskering
+
+end SCT.Over.Square.RecoveredPasting

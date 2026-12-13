@@ -1,0 +1,99 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkRecovery
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS04_InverseData.InverseDataTransport.InverseDataTransport
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationOperations
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS01_Groupoids.GroupoidPullbacks.Pullbacks
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS06_RepresentedDiagrams.RepresentationComparisons.RepresentedComparisonComposition
+
+/-! Joint reflection of invertibility in a presented pullback. Rezk on the
+two projection targets supplies constant presentations. The embedded identity
+arrow of the common base descends the entire matching, not merely its endpoints.
+No Rezk or Segal condition on the pullback category is used.
+
+Manuscript: Section 2.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.PullbackInvertibility
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Isomorphism
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Groupoid SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.PointEvaluation.Representations SCT.Triangle.Segal
+open SCT.Ident.Coherence SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+section Constants
+variable {Γ : Context} {P C : CAT Γ} {x y : MAP P C}
+  (family : MorphismFamily x y) {diagram : DiagramFamily x y}
+  (presented : Presentation family diagram)
+
+def constantOfInverse (rezk : RezkCondition C) (inverse : InverseData family) :
+    ConstantPresentation diagram.diagram where
+  vertex := Recovery.center rezk family inverse.lift
+  image := comparisonImage presented.representation
+    (identityPresentation (Recovery.center rezk family inverse.lift)).representation
+    ((Recovery.constantComparison rezk family inverse.lift) ⁻¹)
+
+def constantArrowComparison (constant : ConstantPresentation diagram.diagram) :
+    (identity_family constant.vertex).arrow =₁ family.arrow :=
+  (RepresentedSquares.comparison presented.representation
+    (identityPresentation constant.vertex).representation constant.image) ⁻¹
+
+def identificationOfConstant (constant : ConstantPresentation diagram.diagram) : x =₁ y :=
+  Recovery.FromConstant.identification family constant.vertex (constantArrowComparison family presented constant)
+
+def recoveryOfConstant (constant : ConstantPresentation diagram.diagram) :
+    MorphismFamilyIdentification One (identification_family (identificationOfConstant family presented constant)) family :=
+  Recovery.FromConstant.recovery family constant.vertex (constantArrowComparison family presented constant)
+
+/-- A constant presentation of the underlying diagram suffices to construct
+both inverse triangles for the family's actual endpoint frames. -/
+def inverseOfConstant (constant : ConstantPresentation diagram.diagram) : InverseData family :=
+  (InverseData.identification (identificationOfConstant family presented constant)).change
+    (recoveryOfConstant family presented constant)
+end Constants
+
+section Descent
+variable {Γ : Context} {C D E K P : CAT Γ} {f : MAP C E} {g : MAP D E}
+  (cone : Cone f g K) (universal : IsPullback cone)
+  (base : SCT.Embedding.IsEmbedding (identityArrow (C := E)))
+  (H : MAP (P ×ₛ SCT.Morphism.Walking.«[1]») K)
+  (left : ConstantPresentation (cone.left ◦ H)) (right : ConstantPresentation (cone.right ◦ H))
+local notation "input" => cone_restrict H cone
+local notation "descended" => ConstantCone.descended input left right base
+
+def vertex : MAP P K := UniversalCone.factor (e := universal) descended
+
+/-- This is a comparison of complete cones, including the descended matching. -/
+def coneImage : ConeIdentification₁ input
+    (cone_restrict (vertex cone universal base H left right ◦ pr₁) cone) :=
+  cone_compose (cone_restrict_assoc pr₁ _ cone)
+    (cone_compose (cone_inverse (cone_identification_restrict_One pr₁
+      (UniversalCone.β (e := universal) descended)))
+      (ConstantCone.comparison input left right base))
+
+def constant : ConstantPresentation H where
+  vertex := vertex cone universal base H left right
+  image := UniversalCone.reflect (e := universal) _ _ (coneImage cone universal base H left right)
+end Descent
+
+section Reflection
+variable {Γ : Context} {C D E K P : CAT Γ} {f : MAP C E} {g : MAP D E}
+    (cone : Cone f g K) (universal : IsPullback cone)
+    (rezkC : RezkCondition C) (rezkD : RezkCondition D)
+    (base : SCT.Embedding.IsEmbedding (identityArrow (C := E)))
+    {x y : MAP P K} (family : MorphismFamily x y)
+    (left : InverseData (Postcomposition.map cone.left family))
+    (right : InverseData (Postcomposition.map cone.right family))
+
+def familyConstant : ConstantPresentation (decode family).diagram :=
+  constant cone universal base (decode family).diagram
+      (constantOfInverse _ ((decodedPresentation family).postcompose cone.left) rezkC left)
+      (constantOfInverse _ ((decodedPresentation family).postcompose cone.right) rezkD right)
+
+/-- Invertibility of both projected families detects invertibility of the
+original family. The endpoint frames and both inverse triangles are retained. -/
+def reflect : InverseData family :=
+  inverseOfConstant family (decodedPresentation family)
+    (familyConstant cone universal rezkC rezkD base family left right)
+end Reflection
+
+end SCT.Isomorphism.PullbackInvertibility

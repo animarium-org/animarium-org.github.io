@@ -1,0 +1,132 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS02_RelativeCurrying.RelativeCurrying.RelativeCurrying
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS07_RelativeMappingAnimae.RelativeMappingAnimae.RelativeMappingAnima
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.EvaluationSubstitution.EvaluationTransport
+
+/-! # Uncurrying families over a base
+
+A family `W × P → Fun(I, Y)` over `Fun(I, S)` uncurries to `(W × P) × I → Y`, and
+regrouping by the associator `W × (P × I) → (W × P) × I` makes it a family with
+parameter `W` over `S`. Regrouping is a functor over `S`. The last part computes the
+triangle of the uncurried family of a cone into the cospan of a relative mapping anima.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeCurrying.Families
+open SCT SCT.Operations SCT.Over SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Product.Constructions SCT.Product.ProductFunctor
+open SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.Over.Identifications.OverBase
+open SCT.Ident.EndpointTransport SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I S P W : CAT Γ}
+
+/-- Regrouping followed by `pr₂ × I` is the projection `W × (P × I) → P × I`. -/
+def sourceCoordinate :
+    (productMap (pr₂ : MAP (W ×ₛ P) P) (id₁ I) ◦ Associativity.backward) =₁
+      (pr₂ : MAP (W ×ₛ (P ×ₛ I)) (P ×ₛ I)) := by
+  calc
+    _ =₁ pair (pr₂ ◦ pair pr₁ (pr₁ ◦ pr₂)) (id₁ I ◦ (pr₂ ◦ pr₂)) := by
+      exact productMap_pair pr₂ (id₁ I) _ _
+    _ =₁ pair (pr₁ ◦ pr₂) (pr₂ ◦ pr₂) := by
+      exact pair_eq (pair_β₂ _ _) (comp_unitL _)
+    _ =₁ pair pr₁ pr₂ ◦ pr₂ := by exact (pair_pre _ _ _) ⁻¹
+    _ =₁ id₁ (P ×ₛ I) ◦ pr₂ := by exact pair_projections ▷ pr₂
+    _ =₁ _ := by exact comp_unitL _
+
+/-- Regrouping is compatible with the uncurried structural functors. -/
+def sourceFrame (base : MAP P (Fun I S)) :
+    (funUncurry (base ◦ (pr₂ : MAP (W ×ₛ P) P)) ◦ Associativity.backward) =₁
+      (funUncurry base ◦ (pr₂ : MAP (W ×ₛ (P ×ₛ I)) (P ×ₛ I))) := by
+  calc
+    _ =₁ (funUncurry base ◦ productMap pr₂ (id₁ I)) ◦ Associativity.backward := by
+      exact evaluate_restrict funEval base pr₂ ▷ _
+    _ =₁ funUncurry base ◦ (productMap pr₂ (id₁ I) ◦ Associativity.backward) := by
+      exact comp_assoc _ _ _
+    _ =₁ _ := by exact funUncurry base ◁ sourceCoordinate
+
+/-- The regrouping `W × (P × I) → (W × P) × I` as a functor over `S`. -/
+def regroup (base : MAP P (Fun I S)) (W : CAT Γ) :
+    FunctorOverBase (RelativeMapping.familySource W (RelativeCurrying.source base))
+      (RelativeCurrying.source (base ◦ (pr₂ : MAP (W ×ₛ P) P))) :=
+  ⟨Associativity.backward, sourceFrame base⟩
+
+/-- Uncurrying a family with parameter `W` and regrouping. -/
+def uncurry (Y : CategoryOverBase S) (base : MAP P (Fun I S))
+    (a : FunctorOverBase (RelativeMapping.familySource W ⟨P, base⟩) (RelativeCurrying.target Y)) :
+    FunctorOverBase (RelativeMapping.familySource W (RelativeCurrying.source base)) Y :=
+  comp_over (RelativeCurrying.uncurry Y (base ◦ pr₂) a) (regroup base W)
+
+/-- Uncurrying families respects identifications over the base. -/
+def compare (Y : CategoryOverBase S) (base : MAP P (Fun I S))
+    {a b : FunctorOverBase (RelativeMapping.familySource W ⟨P, base⟩) (RelativeCurrying.target Y)}
+    (given : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (uncurry Y base a) (uncurry Y base b) :=
+  (RelativeCurrying.uncurryComparison Y (base ◦ pr₂) given).precompose (regroup base W)
+
+namespace ConeCalculation
+open SCT.Cone SCT.MappingAnima SCT.MappingAnima.Points SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory.Functoriality
+variable (Y : CategoryOverBase S) (base : MAP P (Fun I S))
+  (s : Cone (mapPost (funPost (C := I) Y.map)) (name base) W)
+local notation "input" => RelativeMapping.coneFamily (CategoryOverBase.category_over P base) (RelativeCurrying.target Y) s
+local notation "post" => Cone.Evaluation.Leg.frame (RelativeMapping.postLeg (CategoryOverBase.category_over P base) (RelativeCurrying.target Y)) (Cone.left s)
+local notation "named" => Cone.Evaluation.Leg.frame (RelativeMapping.namedLeg (CategoryOverBase.category_over P base)) (Cone.right s)
+local notation "structural" => (base ◁ RelativeMapping.sourceProjection (Cone.right s)) ∙ named
+
+/-- The postcomposition frame of the evaluated cone. -/
+def postFrame := funPost_uncurry Y.map (input).functor ∙ evaluate_eq funEval post
+/-- The structural frame of the evaluated cone. -/
+def baseFrame := evaluate_eq funEval structural
+
+/-- The triangle of the uncurried cone family is the doubly evaluated matching of the
+cone, between `postFrame` and `baseFrame`. -/
+def uncurriedTriangle :
+    (RelativeCurrying.uncurry Y (base ◦ pr₂) input).cell =₂
+      changeEndpoints (postFrame Y base s) (baseFrame Y base s)
+        (evaluate_eq funEval (evaluate_eq mapEval s.match)) := by
+  let delta := evaluate_eq funEval (evaluate_eq mapEval s.match)
+  let left := evaluate_eq funEval post
+  let right := baseFrame Y base s
+  let evaluation := funPost_uncurry Y.map (input).functor
+  have normalize : (input).cell =₂ changeEndpoints post structural (evaluate_eq mapEval s.match) :=
+    (comp₂_assoc _ _ _) ⁻¹
+  have evaluated : evaluate_eq funEval (input).cell =₂ changeEndpoints left right delta :=
+    evaluate_eq_endpoints funEval _ _ _ ∙ evaluate_eq_cong funEval normalize
+  calc
+    _ =₂ (right ∙ (delta ∙ left ⁻¹)) ∙ evaluation ⁻¹ := by
+      exact comp₂_cong evaluated (id₂ _)
+    _ =₂ right ∙ ((delta ∙ left ⁻¹) ∙ evaluation ⁻¹) := by exact comp₂_assoc _ _ _
+    _ =₂ right ∙ (delta ∙ (left ⁻¹ ∙ evaluation ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((inverse_composite _ _) ⁻¹))
+
+/-- `postFrame` after regrouping. -/
+def leftFrame := comp_assoc Associativity.backward (funUncurry (input).functor) Y.map ∙
+  (postFrame Y base s ▷ Associativity.backward)
+/-- `baseFrame` after regrouping. -/
+def rightFrame := Families.sourceFrame base ∙ (baseFrame Y base s ▷ Associativity.backward)
+
+/-- The triangle of the regrouped family is the regrouped doubly evaluated matching. -/
+def triangle :
+    (Families.uncurry Y base input).cell =₂
+      changeEndpoints (leftFrame Y base s) (rightFrame Y base s)
+        (evaluate_eq funEval (evaluate_eq mapEval s.match) ▷ Associativity.backward) := by
+  let left := comp_assoc Associativity.backward (funUncurry (input).functor) Y.map
+  let right := Families.sourceFrame (W := W) base
+  calc
+    _ =₂ changeEndpoints left right
+        (changeEndpoints (postFrame Y base s) (baseFrame Y base s)
+          (evaluate_eq funEval (evaluate_eq mapEval s.match)) ▷ Associativity.backward) := by
+      exact changeEndpoints_cong _ _ (preWhisker _ ◁ uncurriedTriangle Y base s)
+    _ =₂ changeEndpoints left right
+        (changeEndpoints (postFrame Y base s ▷ Associativity.backward)
+          (baseFrame Y base s ▷ Associativity.backward)
+          (evaluate_eq funEval (evaluate_eq mapEval s.match) ▷ Associativity.backward)) := by
+      exact changeEndpoints_cong _ _ (restrictEndpoints _ _ _ _)
+    _ =₂ _ := by exact changeEndpoints_iterated _ _ _ _ _
+end ConeCalculation
+
+end SCT.Over.RelativeCurrying.Families

@@ -1,0 +1,68 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.PullbackProjectionEquivalences
+
+/-! # Two pullbacks in either order
+
+Given `fixed : B → A ← T : short` and `long : T → E ← D : value`, the iterated
+pullback `B ×_A T ×_E D` can be formed in two orders: first along `short`, then
+along `long`, or first along `long`, then along `short`. The comparison between
+the two chosen iterated pullbacks is an equivalence over `B`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pullback.TwoStageFibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Cone.Transport SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {B A T E D : CAT Γ}
+variable (fixed : MAP B A) (short : MAP T A) (long : MAP T E) (value : MAP D E)
+local notation "raw" => pullback_cone fixed short
+local notation "condition" => pullback_cone long value
+local notation "triangle" => Cone.right raw
+local notation "base" => Cone.left raw
+local notation "forget" => Cone.left condition
+local notation "firstInsert" => Pasting.Nested.insert triangle long condition (pullback_cone_isPullback long value)
+local notation "firstCone" => Pasting.Nested.insertion triangle long condition (pullback_cone_isPullback long value)
+local notation "lastFlatten" => Pasting.Nested.flatten forget short (cone_swap raw)
+local notation "lastCone" => SCT.Cone.Pasting.flatten forget short (cone_swap raw) (pullback_cone forget triangle)
+local notation "swapping" => pullback_swap triangle forget
+local notation "middle" => swapping ◦ firstInsert
+
+/-- The comparison: insert the middle vertex, swap, and paste. -/
+def comparison : MAP (Pullback (long ◦ triangle) value) (Pullback (short ◦ forget) fixed) :=
+  lastFlatten ◦ middle
+
+/-- It is an equivalence. -/
+def comparisonIsEquiv : IsEquiv (comparison fixed short long value) :=
+  equiv_compose _ _
+    (equiv_compose _ _ (Pasting.Nested.insertIsEquiv triangle long condition (pullback_cone_isPullback _ _))
+      (pullback_swap_isEquiv triangle forget))
+    (Pasting.Nested.flattenIsEquiv forget short (cone_swap raw)
+      (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)))
+
+/-- It commutes with the projections to `B`. -/
+def baseComparison :
+    (pullback₂ ◦ comparison fixed short long value) =₁
+      (base ◦ (pullback₁ (f := long ◦ triangle) (g := value))) := by
+  have middleBase : ((pullback₂ (f := forget) (g := triangle)) ◦ middle) =₁
+      (pullback₁ (f := long ◦ triangle) (g := value)) := by
+    calc
+      _ =₁ (pullback₂ ◦ swapping) ◦ firstInsert := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ pullback₁ ◦ firstInsert := by
+        exact (pullback_factor_β (cone_swap (pullback_cone triangle forget))).right ▷ firstInsert
+      _ =₁ _ := by exact (pullback_factor_β firstCone).left
+  calc
+    _ =₁ (pullback₂ ◦ lastFlatten) ◦ middle := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (base ◦ pullback₂) ◦ middle := by exact (pullback_factor_β lastCone).right ▷ middle
+    _ =₁ base ◦ (pullback₂ ◦ middle) := by exact comp_assoc _ _ _
+    _ =₁ _ := by exact base ◁ middleBase
+
+/-- If the projection to `B` in the first order is an equivalence, so is the
+projection in the second order. -/
+def projectionIsEquiv
+    (given : IsEquiv (base ◦ (pullback₁ (f := long ◦ triangle) (g := value)))) :
+    IsEquiv (pullback₂ (f := short ◦ forget) (g := fixed)) :=
+  equiv_cancel_right _ _ (comparisonIsEquiv fixed short long value)
+    (equiv_transport ((baseComparison fixed short long value) ⁻¹) given)
+end SCT.Pullback.TwoStageFibers

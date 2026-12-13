@@ -1,0 +1,160 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativeMappingPullbacks.RelativeMappingPullbacks
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.PostcompositionFrames.EvaluationPostcomposition
+
+/-! # Evaluating the triangle of postcomposition
+
+For `a : X → Y` over `S`, postcomposition `a_* : Map(E, X) → Map(E, Y)` is a
+functor over `Map(E, S)`. Its triangle evaluates to the triangle of `a`, framed by
+the evaluation identifications of postcomposition, first for the universal family
+and then for every family.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeMapping.Pullbacks
+open SCT SCT.Operations SCT.MappingAnima SCT.MappingAnima.Currying
+open SCT.MappingAnima.Functoriality SCT.FunctorCategory.Evaluation
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Square SCT.Ident.Inverses
+open SCT.Product.Constructions SCT.FunctorCategory.EvaluationRepresentation
+open SCT.FunctorCategory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} (E : CategoryOverBase S)
+  {X Y : CategoryOverBase S} (a : FunctorOverBase X Y)
+
+/-- Evaluating `q_* ∘ a_*` gives `q ∘ a` after evaluation. -/
+def compositionFrame :
+    uncurry (mapPost Y.map ◦ mapPost (C := E.category) a.functor) =₁
+      ((Y.map ◦ a.functor) ◦ mapEval) :=
+  (comp_assoc mapEval a.functor Y.map) ⁻¹ ∙
+    ((Y.map ◁ mapPost_β a.functor) ∙ mapPost_uncurry Y.map (mapPost a.functor))
+
+/-- `compositionFrame` evaluates the composition law of postcomposition. -/
+def compositionFrameImage :
+    evaluate_eq mapEval (mapPost_comp (A := E.category) a.functor Y.map) =₂
+      ((mapPost_β (Y.map ◦ a.functor)) ⁻¹ ∙ compositionFrame E a) :=
+  MappingAnima.Evaluation.image (map_isAn E.category X.category) _ _ _
+
+/-- The triangle of `a_*` evaluates to the triangle of `a`. -/
+def structuralTriangleImage :
+    SquareCell₂ (evaluate_eq mapEval (mappingFunctor E a).cell) (a.cell ▷ mapEval)
+      (compositionFrame E a) (mapPost_β X.map) := by
+  have triangle := replace_edges₂ (uncurry_eq_evaluate (mapPost_eq (C := E.category) a.cell)) (id₂ _)
+    (unconst_sides₂ (mapPost_β_natural (C := E.category) a.cell))
+  calc
+    _ =₂ mapPost_β X.map ∙
+        (evaluate_eq mapEval (mapPost_eq a.cell) ∙ evaluate_eq mapEval (mapPost_comp a.functor Y.map)) := by
+      exact comp₂_cong (id₂ _) (evaluate_eq_composition mapEval _ _)
+    _ =₂ (mapPost_β X.map ∙ evaluate_eq mapEval (mapPost_eq a.cell)) ∙
+        evaluate_eq mapEval (mapPost_comp a.functor Y.map) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((a.cell ▷ mapEval) ∙ mapPost_β (Y.map ◦ a.functor)) ∙
+        evaluate_eq mapEval (mapPost_comp a.functor Y.map) := by
+      exact comp₂_cong triangle (id₂ _)
+    _ =₂ (a.cell ▷ mapEval) ∙
+        (mapPost_β (Y.map ◦ a.functor) ∙ evaluate_eq mapEval (mapPost_comp a.functor Y.map)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp_inv_left _ _ ∙ comp₂_cong (id₂ _) (compositionFrameImage E a))
+
+/-- The same after restriction along `l`. -/
+def restrictedStructuralTriangleImage {P : CAT Γ} (l : MAP P (Map E.category X.category)) :
+    SquareCell₂ (evaluate_eq mapEval ((mappingFunctor E a).cell ▷ l))
+      ((a.cell ▷ mapEval) ▷ productMap l (id₁ E.category))
+      ((compositionFrame E a ▷ productMap l (id₁ E.category)) ∙
+        evaluate_restrict mapEval (mapPost Y.map ◦ mapPost a.functor) l)
+      ((mapPost_β X.map ▷ productMap l (id₁ E.category)) ∙
+        evaluate_restrict mapEval (mapPost X.map) l) :=
+  paste_square₂ (unconst_sides₂ (evaluate_restrict_inputs mapEval (mappingFunctor E a).cell l))
+    (pre_square₂ (productMap l (id₁ E.category)) (structuralTriangleImage E a))
+
+/-- The same with the postcomposition frame of the family `l`. -/
+def familyStructuralTriangleImage {P : CAT Γ} (l : MAP P (Map E.category X.category)) :
+    SquareCell₂ (evaluate_eq mapEval ((mappingFunctor E a).cell ▷ l))
+      (a.cell ▷ uncurry l)
+      (comp_assoc (productMap l (id₁ E.category)) mapEval (Y.map ◦ a.functor) ∙
+        ((compositionFrame E a ▷ productMap l (id₁ E.category)) ∙
+          evaluate_restrict mapEval (mapPost Y.map ◦ mapPost a.functor) l))
+      (mapPost_uncurry X.map l) :=
+  paste_square₂ (restrictedStructuralTriangleImage E a l)
+    (SCT.Ident.FunctorCoherence.Single.preWhisker_comp a.cell mapEval
+      (productMap l (id₁ E.category)))
+
+/-- The source frame splits into two postcomposition frames. -/
+def familyCompositionFrame {P : CAT Γ} (l : MAP P (Map E.category X.category)) :
+    (comp_assoc (productMap l (id₁ E.category)) mapEval (Y.map ◦ a.functor) ∙
+      ((compositionFrame E a ▷ productMap l (id₁ E.category)) ∙
+        evaluate_restrict mapEval (mapPost Y.map ◦ mapPost a.functor) l)) =₂
+    ((comp_assoc (uncurry l) a.functor Y.map) ⁻¹ ∙
+      (((Y.map ◁ mapPost_uncurry a.functor l) ∙
+        mapPost_uncurry Y.map (mapPost a.functor ◦ l)) ∙
+          evaluate_eq mapEval (comp_assoc l (mapPost a.functor) (mapPost Y.map)))) := by
+  let R := productMap l (id₁ E.category)
+  let first := PostcompositionRestriction.EvaluationFrame.frame mapEval a.functor
+    (uncurry (mapPost (C := E.category) a.functor)) (mapPost_β a.functor) R
+  let second := PostcompositionRestriction.EvaluationFrame.frame
+    (uncurry (mapPost (C := E.category) a.functor)) Y.map
+    (uncurry (mapPost Y.map ◦ mapPost a.functor))
+    (mapPost_uncurry Y.map (mapPost a.functor)) R
+  let restriction := evaluate_restrict mapEval (mapPost Y.map ◦ mapPost a.functor) l
+  let associator := (comp_assoc (uncurry l) a.functor Y.map) ⁻¹
+  have composite := PostcompositionRestriction.EvaluationFrame.composite
+    mapEval a.functor Y.map (uncurry (mapPost (C := E.category) a.functor))
+    (uncurry (mapPost Y.map ◦ mapPost a.functor))
+    (mapPost_β a.functor) (mapPost_uncurry Y.map (mapPost a.functor)) R
+  calc
+    _ =₂ (associator ∙ ((Y.map ◁ first) ∙ second)) ∙ restriction := by
+      exact comp₂_cong composite (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ associator ∙ ((Y.map ◁ first) ∙ (second ∙ restriction)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ associator ∙ ((Y.map ◁ first) ∙
+        ((Y.map ◁ evaluate_restrict mapEval (mapPost a.functor) l) ∙
+          (mapPost_uncurry Y.map (mapPost a.functor ◦ l) ∙
+            evaluate_eq mapEval (comp_assoc l (mapPost a.functor) (mapPost Y.map))))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        ((MappingAnima.Evaluation.restrict Y.map (mapPost a.functor) l) ⁻¹ ∙
+          comp₂_assoc _ _ _))
+    _ =₂ associator ∙ (((Y.map ◁ first) ∙
+        (Y.map ◁ evaluate_restrict mapEval (mapPost a.functor) l)) ∙
+          (mapPost_uncurry Y.map (mapPost a.functor ◦ l) ∙
+            evaluate_eq mapEval (comp_assoc l (mapPost a.functor) (mapPost Y.map)))) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ associator ∙ ((Y.map ◁ mapPost_uncurry a.functor l) ∙
+          (mapPost_uncurry Y.map (mapPost a.functor ◦ l) ∙
+            evaluate_eq mapEval (comp_assoc l (mapPost a.functor) (mapPost Y.map)))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong
+        ((postWhisker Y.map ◁ comp₂_assoc _ _ _) ∙ (postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+
+/-- The restricted triangle of `a_*` at `l` evaluates to the restricted triangle of
+`a` at the uncurried `l`. -/
+def restrictedTriangleEvaluation {P : CAT Γ} (l : MAP P (Map E.category X.category)) :
+    SquareCell₂
+      (evaluate_eq mapEval (SCT.Ident.Triangle.restrict_triangle
+        (mapPost Y.map) (mapPost a.functor) (mappingFunctor E a).cell l))
+      (SCT.Ident.Triangle.restrict_triangle Y.map a.functor a.cell (uncurry l))
+      ((Y.map ◁ mapPost_uncurry a.functor l) ∙ mapPost_uncurry Y.map (mapPost a.functor ◦ l))
+      (mapPost_uncurry X.map l) := by
+  let top := evaluate_eq mapEval ((mappingFunctor E a).cell ▷ l)
+  let bottom := a.cell ▷ uncurry l
+  let source := (Y.map ◁ mapPost_uncurry a.functor l) ∙
+    mapPost_uncurry Y.map (mapPost a.functor ◦ l)
+  let target := mapPost_uncurry X.map l
+  let upstairs := evaluate_eq mapEval (comp_assoc l (mapPost a.functor) (mapPost Y.map))
+  let downstairs := (comp_assoc (uncurry l) a.functor Y.map) ⁻¹
+  have square : (target ∙ top) =₂ (bottom ∙ (downstairs ∙ (source ∙ upstairs))) :=
+    replace_sides₂ (familyCompositionFrame E a l) (id₂ _) (familyStructuralTriangleImage E a l)
+  calc
+    _ =₂ target ∙ (top ∙ upstairs ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (evaluate_eq_inverse mapEval _) ∙
+          evaluate_eq_composition mapEval _ _)
+    _ =₂ (target ∙ top) ∙ upstairs ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (bottom ∙ (downstairs ∙ (source ∙ upstairs))) ∙ upstairs ⁻¹ := by
+      exact comp₂_cong square (id₂ _)
+    _ =₂ bottom ∙ (downstairs ∙ ((source ∙ upstairs) ∙ upstairs ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ bottom ∙ (downstairs ∙ source) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp_inv_right _ _))
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+end SCT.Over.RelativeMapping.Pullbacks

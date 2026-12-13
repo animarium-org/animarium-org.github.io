@@ -1,0 +1,123 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS03_SubstitutionPullback.GenericPointNaturality
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS01_Substitution.TotalNaturality
+
+/-! The total projection extending the normalized pairing and its naturality over the base.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.TotalExtension
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Contexts.Recovery SCT.Contexts.Substitution.SourceFrames
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : AN Γ} {WA : Core Γ (extend Γ A)} {WB : Core Γ (extend Γ B)}
+  {G : Core (extend Γ A) (extend Γ B)}
+  (L : Constants WA WB G) (O : FamilyOperations.Finite G)
+  (PA : Products.Data WA) (SA : Sums.Data WA) (UA : Sums.Universal WA PA SA)
+  (SB : Sums.Data WB)
+  (eA : Equiv (SA.total (One : CAT (extend Γ A))) A.category)
+  (eB : Equiv (SB.total (One : CAT (extend Γ B))) B.category)
+  (g : MAP B.category A.category)
+  (pointImage : (L.component A.category).functor ◦ (G.map (generic SA eA) ◦ G.back) =₁
+    WB.map g ◦ generic SB eB)
+  (P : Products.Data WB) (PU : Products.Universal WB P) (U : Sums.Universal WB P SB)
+  (OB : FamilyOperations.Finite WB)
+local notation "v" => WB.map g
+local notation "b" => generic SB eB
+local notation "leftBase" => fun X => g ◦ Recovery.projection SB eB X
+local notation "atBase" => fun X => v ◦ (b ◦ terminate X)
+local notation "pairB" => RelativeRestriction.pair SB eB
+
+/-- The pairing over g starts with the specified relative B-pair. The target
+compositor changes the weakened composite back to the actual projection. -/
+def basePair (X : CAT (extend Γ B)) : FunctorOverBase ⟨X,(atBase) X⟩
+    (RelativeFamilies.object (W := WB) (postcompose_base g (totalOver SB eB X))) :=
+  back (WB.comp g (Recovery.projection SB eB X)) (postcompose_over v ((pairB) X))
+
+variable {X Y : CAT (extend Γ B)} (w : MAP X Y)
+local notation "totalW" => totalFunctor P SB U eB w
+local notation "localW" => TerminalCone.localMap b w
+local notation "weakenW" => RelativeFamilies.functor (W := WB) totalW
+
+def basePairImage : IdentificationOver (A := One)
+    (comp_over (RelativeFamilies.functor (W := WB) (postcompose_over g totalW)) (basePair SB eB g X))
+    (comp_over (basePair SB eB g Y) (postcompose_over v localW)) := by
+  let h := mapPost OB g (totalW).cell
+  let old := RelativeRestriction.pairBeta P SB U eB w
+  have change : IdentificationOver (A := One)
+      (comp_over (postcompose_over v weakenW) (postcompose_over v ((pairB) X)))
+      (comp_over (postcompose_over v ((pairB) Y)) (postcompose_over v localW)) :=
+    comp_identification_over (ChangeOfBase.composition v ((pairB) Y) localW)
+      (comp_identification_over (ChangeOfBase.compare v old)
+        (ChangeOfBase.composition v weakenW ((pairB) X)).symm)
+  exact comp_identification_over (backPre h.target (postcompose_over v ((pairB) Y)) (postcompose_over v localW))
+    (comp_identification_over (backCompare h.target change)
+      (h.backPost (postcompose_over v ((pairB) X))))
+
+variable (C : CAT (extend Γ A))
+local notation "sourcePair" => basePair SB eB g (G.obj C)
+local notation "localPair" => NormalizedGenericPoint.pair L O SA SB eA eB g pointImage C
+local notation "top" => TotalNaturality.top L SA SB eA eB g pointImage P PU U OB C
+local notation "topImage" => (TotalNaturality.restriction L SA SB eA eB g pointImage P PU U OB C) ⁻¹
+local notation "oldProjection" => Recovery.projection SA eA C
+
+/-- Extend the actual upper edge over g using the normalized contextual triangle. -/
+def projection : FunctorOverMap g (totalOver SB eB (G.obj C)) (totalOver SA eA C) :=
+  Sums.RelativeExtension.functor P SB U ((leftBase) (G.obj C)) ((atBase) (G.obj C)) (sourcePair).cell
+    oldProjection localPair top topImage
+
+def image : IdentificationOver (A := One) localPair
+    (comp_over (RelativeFamilies.functor (W := WB)
+      (projection L O SA SB eA eB g pointImage P PU U OB C)) sourcePair) :=
+  Sums.RelativeExtension.image P SB U ((leftBase) (G.obj C)) ((atBase) (G.obj C)) (sourcePair).cell
+    oldProjection localPair top topImage
+
+
+variable {D : CAT (extend Γ A)} (u : MAP C D) (H : ConstantComparison.Cells L)
+local notation "F" => totalFunctor PA SA UA eA u
+local notation "T" => totalFunctor P SB U eB (G.map u)
+local notation "j" => projection L O SA SB eA eB g pointImage P PU U OB
+local notation "beta" => image L O SA SB eA eB g pointImage P PU U OB
+local notation "iC" => basePair SB eB g (G.obj C)
+local notation "iD" => basePair SB eB g (G.obj D)
+local notation "pD" => NormalizedGenericPoint.pair L O SA SB eA eB g pointImage D
+local notation "lm" => TerminalCone.localMap b (G.map u)
+local notation "res" => RelativeFamilies.functor (W := WB)
+local notation "target" => comp_over F ((j) C)
+local notation "source" => comp_over_map g ((j) D) T
+
+/-- The complete restricted naturality square, with the fixed native sum-pair at
+each source. Both end maps arise by restriction of the absolute total maps. -/
+def restrictedNaturality : IdentificationOver (A := One)
+    (comp_over ((res) target) iC) (comp_over ((res) source) iC) := by
+  let t := postcompose_over g T
+  let localArrow := postcompose_over v lm
+  have moveSum := RelativeIdentification.Parameter.restrict WB.back
+    (RelativeFamilies.family OB (ChangeOfBase.compositionComparison g ((j) D) T).symm)
+  have endSquare := NormalizedGenericPoint.naturality L O SA SB eA eB g pointImage u H PA UA
+  have first := (RelativeFamilies.composition OB F ((j) C)).precompose iC
+  have oldPair := ((beta) C).symm.postcompose ((res) F)
+  have newPair := ((beta) D).precompose localArrow
+  have newBase := (basePairImage SB eB g P U OB (G.map u)).symm.postcompose ((res) ((j) D))
+  have wrap := (RelativeFamilies.composition OB ((j) D) t).symm.precompose iC
+  have before := comp_identification_over oldPair
+    (comp_identification_over (IdentificationOver.associator ((res) F) ((res) ((j) C)) iC) first)
+  have middle := comp_identification_over newPair
+    (comp_identification_over (ChangeOfBase.compositionComparison v pD lm) endSquare)
+  have after := comp_identification_over (moveSum.precompose iC)
+    (comp_identification_over wrap (IdentificationOver.associator ((res) ((j) D)) ((res) t) iC).symm)
+  exact comp_identification_over after (comp_identification_over newBase
+    (comp_identification_over (IdentificationOver.associator ((res) ((j) D)) iD localArrow)
+      (comp_identification_over middle before)))
+
+/-- Reflect the computed restricted comparison. Its underlying identification
+and its projection square are recovered from the same selected local route. -/
+def naturality : IdentificationOver (A := One) target source := by
+  let d := restrictedNaturality L O PA SA UA SB eA eB g pointImage P PU U OB C u H
+  let path := Sums.Reflection.point P SB U d.identification
+  refine ⟨path, compatible_to_over (Sums.Restriction.reflect P PU SB U ?_)⟩
+  exact RelativeExtensionAlong.compatibilityImage ((leftBase) (G.obj C)) ((atBase) (G.obj C))
+    (Recovery.projection SA eA D) iC OB target source d path (Sums.Restriction.pointImage P SB U _)
+
+end SCT.Contexts.Substitution.TotalExtension
+end

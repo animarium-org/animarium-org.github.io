@@ -1,0 +1,169 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.EvaluationSubstitution.EvaluationSubstitution
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.TriangleCoherence
+/-! # Frames of postcomposition and restriction of the parameter
+
+An identification `β : A = f ◦ e` restricts along `z` to a frame
+`A ◦ z = f ◦ (e ◦ z)`. Frames are natural in `z`, compatible with restricting
+twice, and compose along `g ◦ f`. For a functor `post : F → G` between candidate
+functor categories with `evaluate e' post = f ◦ e`, they show that the comparison
+`evaluate e' (post ◦ u) = f ◦ evaluate e u` is compatible with restricting `u`.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.PostcompositionRestriction
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open SCT.Product.Constructions SCT.Product.ProductFunctorCoherence
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationSubstitution
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+
+namespace EvaluationFrame
+variable {Z C D X Y : CAT Γ} (e : MAP Z C) (f : MAP C D) (A : MAP Z D) (beta : A =₁ (f ◦ e))
+
+/-- The frame of `β : A = f ◦ e` at `z`: the identification `A ◦ z = f ◦ (e ◦ z)`
+obtained by restricting `β` along `z` and reassociating. -/
+def frame {W : CAT Γ} (z : MAP W Z) : (A ◦ z) =₁ (f ◦ (e ◦ z)) :=
+  comp_assoc z e f ∙ (beta ▷ z)
+
+/-- Frames are natural in the parameter map `z`. -/
+def natural {W : CAT Γ} {s t : MAP W Z} (change : s =₁ t) :
+    SquareCell₂ (A ◁ change) (f ◁ (e ◁ change)) (frame e f A beta s) (frame e f A beta t) :=
+  paste_square₂ (unconst_sides₂ (interchange_fixedOuter beta change)) (Single.postWhisker_comp change e f)
+
+/-- Restricting a frame twice agrees with restricting it along the composite, up to
+associators. -/
+def iterated (s : MAP Y Z) (t : MAP X Y) :
+    (frame e f A beta (s ◦ t) ∙ comp_assoc t s A) =₂
+    ((f ◁ comp_assoc t s e) ∙ (comp_assoc t (e ◦ s) f ∙ (frame e f A beta s ▷ t))) := by
+  calc
+    _ =₂ comp_assoc (s ◦ t) e f ∙ ((beta ▷ (s ◦ t)) ∙ comp_assoc t s A) := by exact comp₂_assoc _ _ _
+    _ =₂ comp_assoc (s ◦ t) e f ∙ (comp_assoc t s (f ◦ e) ∙ ((beta ▷ s) ▷ t)) := by
+      exact comp₂_cong (id₂ _) ((Single.preWhisker_comp beta s t) ⁻¹)
+    _ =₂ (comp_assoc (s ◦ t) e f ∙ comp_assoc t s (f ◦ e)) ∙ ((beta ▷ s) ▷ t) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((f ◁ comp_assoc t s e) ∙ (comp_assoc t (e ◦ s) f ∙ (comp_assoc s e f ▷ t))) ∙ ((beta ▷ s) ▷ t) := by
+      exact comp₂_cong (Whiskered.pentagon_regrouped t s e f) (id₂ _)
+    _ =₂ (f ◁ comp_assoc t s e) ∙ (comp_assoc t (e ◦ s) f ∙ ((comp_assoc s e f ▷ t) ∙ ((beta ▷ s) ▷ t))) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((preWhisker_comp₂ _ _ _) ⁻¹))
+
+/-- Frames along `s ◦ t` and along an identified map `q` agree, transported along
+`change : s ◦ t = q`. -/
+def transport (s : MAP Y Z) (t : MAP X Y) (q : MAP X Z) (change : (s ◦ t) =₁ q) :
+    ((f ◁ ((comp_assoc t s e) ⁻¹ ∙ (e ◁ change ⁻¹))) ∙
+      (frame e f A beta q ∙ ((A ◁ change) ∙ comp_assoc t s A))) =₂
+    (comp_assoc t (e ◦ s) f ∙ (frame e f A beta s ▷ t)) := by
+  let assoc := comp_assoc t s e
+  let step := e ◁ change
+  let result := comp_assoc t (e ◦ s) f ∙ (frame e f A beta s ▷ t)
+  have inverse : (f ◁ (assoc ⁻¹ ∙ (e ◁ change ⁻¹))) =₂ ((f ◁ step) ∙ (f ◁ assoc)) ⁻¹ := by
+    calc
+      _ =₂ (f ◁ assoc ⁻¹) ∙ (f ◁ (e ◁ change ⁻¹)) := by exact postWhisker_comp₂ _ _ _
+      _ =₂ (f ◁ assoc) ⁻¹ ∙ (f ◁ step) ⁻¹ := by
+        exact comp₂_cong (postWhisker_inverse f assoc)
+          ((postWhisker_inverse f step) ∙ (postWhisker f ◁ postWhisker_inverse e change))
+      _ =₂ _ := by exact (inverse_composite _ _) ⁻¹
+  have forward : (frame e f A beta q ∙ ((A ◁ change) ∙ comp_assoc t s A)) =₂
+      (((f ◁ step) ∙ (f ◁ assoc)) ∙ result) := by
+    calc
+      _ =₂ (frame e f A beta q ∙ (A ◁ change)) ∙ comp_assoc t s A := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((f ◁ step) ∙ frame e f A beta (s ◦ t)) ∙ comp_assoc t s A := by
+        exact comp₂_cong (natural e f A beta change) (id₂ _)
+      _ =₂ (f ◁ step) ∙ (frame e f A beta (s ◦ t) ∙ comp_assoc t s A) := by exact comp₂_assoc _ _ _
+      _ =₂ (f ◁ step) ∙ ((f ◁ assoc) ∙ result) := by exact comp₂_cong (id₂ _) (iterated e f A beta s t)
+      _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+  exact inv_comp_left _ _ ∙ comp₂_cong inverse forward
+end EvaluationFrame
+
+variable {F G I C D P Q : CAT Γ}
+
+/-- For `post : F → G` with `evaluate e' post = f ◦ e`, the identification
+`evaluate e' (post ◦ u) = f ◦ evaluate e u`. -/
+def frame (e : MAP (F ×ₛ I) C) (e' : MAP (G ×ₛ I) D) (f : MAP C D)
+    (post : MAP F G) (beta : evaluate e' post =₁ (f ◦ e)) (u : MAP P F) :
+    evaluate e' (post ◦ u) =₁ (f ◦ evaluate e u) :=
+  comp_assoc (productMap u (id₁ I)) e f ∙
+    ((beta ▷ productMap u (id₁ I)) ∙ evaluate_restrict e' post u)
+
+/-- The identification `frame` is compatible with restricting `u` along `r`. -/
+def restrictEvaluation (e : MAP (F ×ₛ I) C) (e' : MAP (G ×ₛ I) D) (f : MAP C D)
+    (post : MAP F G) (beta : evaluate e' post =₁ (f ◦ e)) (u : MAP P F) (r : MAP Q P) :
+    ((f ◁ evaluate_restrict e u r) ∙
+      (frame e e' f post beta (u ◦ r) ∙ evaluate_eq e' (comp_assoc r u post))) =₂
+    (comp_assoc (productMap r (id₁ I)) (evaluate e u) f ∙
+      ((frame e e' f post beta u ▷ productMap r (id₁ I)) ∙ evaluate_restrict e' (post ◦ u) r)) := by
+  let S := productMap u (id₁ I)
+  let R := productMap r (id₁ I)
+  let Q := productMap (u ◦ r) (id₁ I)
+  let N : {W : CAT Γ} → (z : MAP W (F ×ₛ I)) →
+      (evaluate e' post ◦ z) =₁ (f ◦ (e ◦ z)) :=
+    fun z => EvaluationFrame.frame e f (evaluate e' post) (beta) z
+  let K := (evaluate_restrict e' post u ▷ R) ∙ evaluate_restrict e' (post ◦ u) r
+  let action := f ◁ evaluate_restrict e u r
+  let delta := (evaluate e' post ◁ productMap_first_comp u r) ∙ comp_assoc R S (evaluate e' post)
+  have iteration : (evaluate_restrict e' post (u ◦ r) ∙ evaluate_eq e' (comp_assoc r u post)) =₂ (delta ∙ K) :=
+    (comp₂_assoc _ _ _) ⁻¹ ∙ (evaluate_restrict_assoc e' post u r ∙
+      comp₂_cong (id₂ _) (evaluate_eq_absolute e' _))
+  have transport : (action ∙ (N Q ∙ delta)) =₂ (comp_assoc R (evaluate e u) f ∙ (N S ▷ R)) :=
+    EvaluationFrame.transport e f (evaluate e' post) (beta) S R Q (productMap_first_comp u r)
+  calc
+    _ =₂ action ∙ (N Q ∙ (evaluate_restrict e' post (u ◦ r) ∙ evaluate_eq e' (comp_assoc r u post))) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _ ∙ comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _))
+    _ =₂ action ∙ (N Q ∙ (delta ∙ K)) := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) iteration)
+    _ =₂ (action ∙ (N Q ∙ delta)) ∙ K := by exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (comp_assoc R (evaluate e u) f ∙ (N S ▷ R)) ∙ K := by exact comp₂_cong transport (id₂ _)
+    _ =₂ comp_assoc R (evaluate e u) f ∙ (((N S ▷ R) ∙ (evaluate_restrict e' post u ▷ R)) ∙ evaluate_restrict e' (post ◦ u) r) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker R ◁ comp₂_assoc _ _ _) ∙ (preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+end SCT.FunctorCategory.PostcompositionRestriction
+
+/-! ## Frames of a composite -/
+namespace SCT.FunctorCategory.PostcompositionRestriction.EvaluationFrame
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {Z C D E W : CAT Γ}
+
+/-- The frame of a composite `g ◦ f` is the composite of the frames of `f` and `g`. -/
+def composite (e : MAP Z C) (f : MAP C D) (g : MAP D E)
+    (A : MAP Z D) (B : MAP Z E) (beta : A =₁ (f ◦ e))
+    (gamma : B =₁ (g ◦ A)) (z : MAP W Z) :
+    frame e (g ◦ f) B ((comp_assoc e f g) ⁻¹ ∙ ((g ◁ beta) ∙ gamma)) z =₂
+      ((comp_assoc (e ◦ z) f g) ⁻¹ ∙
+        ((g ◁ frame e f A beta z) ∙ frame A g B gamma z)) := by
+  let outer := comp_assoc (e ◦ z) f g
+  let first := comp_assoc z e f
+  let middle := comp_assoc z (f ◦ e) g
+  let last := comp_assoc e f g ▷ z
+  let tail := ((g ◁ beta) ▷ z) ∙ (gamma ▷ z)
+  have restricted :
+      (((comp_assoc e f g) ⁻¹ ∙ ((g ◁ beta) ∙ gamma)) ▷ z) =₂
+        (last ⁻¹ ∙ tail) := by
+    calc
+      _ =₂ ((comp_assoc e f g) ⁻¹ ▷ z) ∙ (((g ◁ beta) ∙ gamma) ▷ z) := by
+        exact preWhisker_comp₂ _ _ _
+      _ =₂ _ := by
+        exact comp₂_cong (preWhisker_inverse _ z) (preWhisker_comp₂ _ _ _)
+  apply cancel_left outer
+  calc
+    _ =₂ (outer ∙ comp_assoc z e (g ◦ f)) ∙ (last ⁻¹ ∙ tail) := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_cong (id₂ _) restricted)
+    _ =₂ ((g ◁ first) ∙ (middle ∙ last)) ∙ (last ⁻¹ ∙ tail) := by
+      exact comp₂_cong (Whiskered.pentagon_regrouped z e f g) (id₂ _)
+    _ =₂ (g ◁ first) ∙ (middle ∙ (last ∙ (last ⁻¹ ∙ tail))) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ (g ◁ first) ∙ (middle ∙ tail) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp_inv_left _ _))
+    _ =₂ (g ◁ first) ∙ ((middle ∙ ((g ◁ beta) ▷ z)) ∙ (gamma ▷ z)) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (g ◁ first) ∙ (((g ◁ (beta ▷ z)) ∙ comp_assoc z A g) ∙ (gamma ▷ z)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (Single.whisker_assoc beta z g) (id₂ _))
+    _ =₂ ((g ◁ first) ∙ (g ◁ (beta ▷ z))) ∙ frame A g B gamma z := by
+      exact (comp₂_assoc _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (g ◁ frame e f A beta z) ∙ frame A g B gamma z := by
+      exact comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact (comp_inv_left _ _) ⁻¹
+
+end SCT.FunctorCategory.PostcompositionRestriction.EvaluationFrame

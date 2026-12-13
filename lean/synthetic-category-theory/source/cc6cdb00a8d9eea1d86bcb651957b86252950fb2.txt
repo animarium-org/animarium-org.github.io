@@ -1,0 +1,151 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.Functoriality
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.EvaluatedCones
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.PostcompositionFrames.PostcompositionRestriction
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.EvaluatedConeRestriction
+/-! # Curried cones
+
+A cone over `f_*, g_* : Fun(I, C), Fun(I, D) → Fun(I, E)` with vertex `P` uncurries to a
+cone over `f, g` with vertex `P × I`, and conversely a cone with vertex `P × I` curries.
+Comparisons of cones are reflected along uncurrying, and uncurrying commutes with
+restriction of cones.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.CurriedCones
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {I C D E P : CAT Γ} {f : MAP C E} {g : MAP D E}
+
+/-- `uncurry (f_* ◦ a) = f ◦ uncurry a` is natural in identifications `a = b`. -/
+def postInputs (f : MAP C E) {a b : MAP P (Fun I C)} (α : a =₁ b) :
+    SquareCell₂ (evaluate_eq funEval (funPost f ◁ α)) (f ◁ evaluate_eq funEval α)
+      (funPost_uncurry f a) (funPost_uncurry f b) :=
+  unconst_sides₂ (funPost_uncurry_inputs f α)
+
+/-- Postcomposition `f_*` as a leg of evaluated cones, in the sense of
+`EvaluatedCones.lean`. -/
+def evaluatedLeg (f : MAP C E) : SCT.Cone.Evaluation.Leg
+    (funEval (C := I) (D := C)) funEval (funPost f) f P where
+  frame := funPost_uncurry f
+  naturality := postInputs f
+
+/-- Uncurry a cone over `f_*, g_*` with vertex `P` to a cone over `f, g` with vertex
+`P × I`. -/
+def uncurry (s : Cone (funPost (C := I) f) (funPost g) P) : Cone f g (P ×ₛ I) :=
+  SCT.Cone.Evaluation.cone (evaluatedLeg f) (evaluatedLeg g) s
+
+/-- Uncurrying sends comparisons of cones to comparisons of cones. -/
+def compare {s t : Cone (funPost (C := I) f) (funPost g) P} (given : s ≅ᶜ t) :
+    uncurry s ≅ᶜ uncurry t :=
+  SCT.Cone.Evaluation.compare (evaluatedLeg f) (evaluatedLeg g) given
+
+/-- A comparison of uncurried cones comes from a comparison of the cones themselves. -/
+def reflect {s t : Cone (funPost (C := I) f) (funPost g) P} (given : uncurry s ≅ᶜ uncurry t) :
+    s ≅ᶜ t :=
+  SCT.Cone.Evaluation.reflect (evaluatedLeg f) (evaluatedLeg g)
+    (evaluation_reflect₂ funEval (funUniversal I E)) given
+    (SCT.FunctorCategory.Currying.reflect funEval (funUniversal I C) _ _ given.left)
+    (SCT.FunctorCategory.Currying.reflect funEval (funUniversal I D) _ _ given.right)
+    (reflect_β _ _ _ _ _) (reflect_β _ _ _ _ _)
+
+/-- The left leg of the reflected comparison uncurries to the given one. -/
+def reflect_leftImage {s t : Cone (funPost (C := I) f) (funPost g) P}
+    (given : uncurry s ≅ᶜ uncurry t) :
+    evaluate_eq funEval (reflect given).left =₂ given.left := reflect_β _ _ _ _ _
+
+/-- The right leg of the reflected comparison uncurries to the given one. -/
+def reflect_rightImage {s t : Cone (funPost (C := I) f) (funPost g) P}
+    (given : uncurry s ≅ᶜ uncurry t) :
+    evaluate_eq funEval (reflect given).right =₂ given.right := reflect_β _ _ _ _ _
+
+namespace Curry
+variable (s : Cone f g (P ×ₛ I))
+/-- The curried left leg of a cone with vertex `P × I`. -/
+def left := funCurry s.left
+
+/-- The curried right leg. -/
+def right := funCurry s.right
+
+/-- Uncurrying the curried left leg gives the left leg. -/
+def leftFrame : funUncurry (left s) =₁ s.left := funCurry_β s.left
+
+/-- Uncurrying the curried right leg gives the right leg. -/
+def rightFrame : funUncurry (right s) =₁ s.right := funCurry_β s.right
+
+/-- The matching identification of the cone, with the legs replaced by the uncurried
+curried legs. -/
+def matching : (f ◦ funUncurry (left s)) =₁ (g ◦ funUncurry (right s)) :=
+  (g ◁ rightFrame s) ⁻¹ ∙ (s.match ∙ (f ◁ leftFrame s))
+
+/-- The matching identification of the curried legs, after uncurrying. -/
+def rawMatching : funUncurry (funPost f ◦ left s) =₁ funUncurry (funPost g ◦ right s) :=
+  (funPost_uncurry g (right s)) ⁻¹ ∙ (matching s ∙ funPost_uncurry f (left s))
+
+/-- Curry a cone over `f, g` with vertex `P × I` to a cone over `f_*, g_*` with vertex
+`P`. -/
+def cone : Cone (funPost (C := I) f) (funPost g) P where
+  left := left s
+  right := right s
+  «match» := SCT.FunctorCategory.Currying.reflect funEval (funUniversal I E) _ _ (rawMatching s)
+
+/-- The matching identification of the curried cone uncurries to `matching`. -/
+def matchingImage : (uncurry (cone s)).match =₂ matching s :=
+  restore_boundaries _ _ _ _ (reflect_β funEval (funUniversal I E) _ _ (rawMatching s))
+
+/-- Uncurrying the curried cone gives back the cone, up to comparison. -/
+def image : uncurry (cone s) ≅ᶜ s where
+  left := leftFrame s
+  right := rightFrame s
+  compatible := comp₂_cong (id₂ _) ((matchingImage s) ⁻¹) ∙ (comp_inv_left _ _) ⁻¹
+end Curry
+end SCT.FunctorCategory.CurriedCones
+
+/-! ## Uncurrying and restriction of cones -/
+namespace SCT.FunctorCategory.CurriedCones
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Product.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.EvaluationRepresentation
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {I C D E P Q : CAT Γ} {f : MAP C E} {g : MAP D E}
+namespace Restriction
+variable (r : MAP Q P) (s : Cone (funPost (C := I) f) (funPost g) P)
+local notation "R" => productMap r (id₁ I)
+local notation "source" => uncurry (cone_restrict r s)
+local notation "target" => cone_restrict R (uncurry s)
+
+/-- The comparison `uncurry (h_* ◦ (u ◦ r)) = h ◦ uncurry (u ◦ r)`, reassociated. -/
+def sourceFrame (h : MAP C E) (u : MAP P (Fun I C)) :=
+  funPost_uncurry h (u ◦ r) ∙ evaluate_eq funEval (comp_assoc r u (funPost h))
+
+/-- The comparison `uncurry (h_* ◦ u) = h ◦ uncurry u`, restricted along `r × id`. -/
+def targetFrame (h : MAP C E) (u : MAP P (Fun I C)) :=
+  comp_assoc R (funUncurry u) h ∙ (funPost_uncurry h u ▷ R)
+local notation "sf" => sourceFrame r f s.left
+local notation "sg" => sourceFrame r g s.right
+local notation "tf" => targetFrame r f s.left
+local notation "tg" => targetFrame r g s.right
+
+/-- The matching identification of the uncurried restricted cone, by changing endpoints. -/
+def sourceMatching : (source).match =₂ changeEndpoints sf sg (evaluate_eq funEval (s.match ▷ r)) :=
+  SCT.Cone.Evaluation.Restriction.sourceMatching (evaluatedLeg f) (evaluatedLeg g) r s
+
+/-- The matching identification of the restricted uncurried cone, by changing endpoints. -/
+def targetMatching : (target).match =₂ changeEndpoints tf tg (evaluate_eq funEval s.match ▷ R) :=
+  SCT.Cone.Evaluation.Restriction.targetMatching (evaluatedLeg f) (evaluatedLeg g) r s
+
+/-- Uncurrying commutes with restriction of cones along `r`, up to comparison. -/
+def comparison : source ≅ᶜ target :=
+  SCT.Cone.Evaluation.Restriction.comparison
+    (evaluatedLeg f) (evaluatedLeg g) (evaluatedLeg f) (evaluatedLeg g) r s
+    (((comp₂_assoc _ _ _) ⁻¹ ∙ PostcompositionRestriction.restrict f s.left r) ⁻¹)
+    (((comp₂_assoc _ _ _) ⁻¹ ∙ PostcompositionRestriction.restrict g s.right r) ⁻¹)
+end Restriction
+end SCT.FunctorCategory.CurriedCones

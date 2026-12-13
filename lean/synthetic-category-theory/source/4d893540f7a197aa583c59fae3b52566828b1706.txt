@@ -1,0 +1,93 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctor
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.ConstantShapeDiagrams.ConstantShapeDiagrams
+
+/-! Commute parameter and shape restriction of a complete cone. Both coordinate
+routes specify the comparison, whose projection equations are retained for
+subsequent right-leg factorization. Cone action retains the full matching.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.ParameterShape
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Product.Constructions
+open SCT.Product.ProductFunctor SCT.Ident.Coherence SCT.Ident.Inverses
+open SCT.Product.UniversalProperty SCT.Ident.Specialization SCT.Ident.Triangle
+open SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P Q I J C D E : CAT Γ}
+variable (r : MAP Q P) (shape : MAP J I)
+local notation "pI" => productMap r (id₁ I)
+local notation "pJ" => productMap r (id₁ J)
+local notation "sP" => productMap (id₁ P) shape
+local notation "sQ" => productMap (id₁ Q) shape
+
+def firstBefore : pr₁ ◦ (pI ◦ sQ) =₁ r ◦ (pr₁ : MAP (Q ×ₛ J) Q) :=
+  post_triangle r pr₁ sQ (ConstantShape.parameterImage shape) ∙
+    restrict_triangle pr₁ pI (pair_β₁ _ _) sQ
+
+def firstAfter : pr₁ ◦ (sP ◦ pJ) =₁ r ◦ (pr₁ : MAP (Q ×ₛ J) Q) :=
+  pair_β₁ _ _ ∙ restrict_triangle pr₁ sP (ConstantShape.parameterImage shape) pJ
+
+def secondBefore : pr₂ ◦ (pI ◦ sQ) =₁ shape ◦ (pr₂ : MAP (Q ×ₛ J) J) :=
+  pair_β₂ _ _ ∙ restrict_triangle pr₂ pI (comp_unitL pr₂ ∙ pair_β₂ _ _) sQ
+
+def secondAfter : pr₂ ◦ (sP ◦ pJ) =₁ shape ◦ (pr₂ : MAP (Q ×ₛ J) J) :=
+  post_triangle shape pr₂ pJ (comp_unitL pr₂ ∙ pair_β₂ _ _) ∙
+    restrict_triangle pr₂ sP (pair_β₂ _ _) pJ
+
+def commutation :
+    (productMap r (id₁ I) ◦ productMap (id₁ Q) shape) =₁
+      (productMap (id₁ P) shape ◦ productMap r (id₁ J)) :=
+  pair₂ ((firstAfter r shape) ⁻¹ ∙ firstBefore r shape)
+    ((secondAfter r shape) ⁻¹ ∙ secondBefore r shape)
+
+def firstImage : (firstAfter r shape ∙ (pr₁ ◁ commutation r shape)) =₂ firstBefore r shape := by
+  calc
+    _ =₂ firstAfter r shape ∙ ((firstAfter r shape) ⁻¹ ∙ firstBefore r shape) := by
+      exact comp₂_cong (id₂ _) (pair₂_β₁ _ _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+def secondImage : (secondAfter r shape ∙ (pr₂ ◁ commutation r shape)) =₂ secondBefore r shape := by
+  calc
+    _ =₂ secondAfter r shape ∙ ((secondAfter r shape) ⁻¹ ∙ secondBefore r shape) := by
+      exact comp₂_cong (id₂ _) (pair₂_β₂ _ _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+/-- The right leg obtained by commuting restrictions and applying the shape
+projection. Its factorization square is needed when changing the cone's base. -/
+def restrictionFrame : (pr₁ ◦ pI) ◦ sQ =₁ pr₁ ◦ pJ :=
+  (ConstantShape.parameterImage (P := P) shape ▷ pJ) ∙
+    ((comp_assoc pJ sP pr₁) ⁻¹ ∙ ((pr₁ ◁ commutation r shape) ∙ comp_assoc sQ pI pr₁))
+
+def factorSquare : (pair_β₁ (r ◦ pr₁) (id₁ J ◦ pr₂) ∙ restrictionFrame r shape) =₂
+    (r ◁ ConstantShape.parameterImage (P := Q) shape) ∙
+      (comp_assoc sQ pr₁ r ∙ (pair_β₁ (r ◦ pr₁) (id₁ I ◦ pr₂) ▷ sQ)) := by
+  let A := comp_assoc sQ pI pr₁
+  let B := comp_assoc pJ sP pr₁
+  let shapeFrame := ConstantShape.parameterImage (P := P) shape ▷ pJ
+  let action := pr₁ ◁ commutation r shape
+  let factor := pair_β₁ (r ◦ pr₁) (id₁ I ◦ pr₂) ▷ sQ
+  calc
+    _ =₂ pair_β₁ (r ◦ pr₁) (id₁ J ◦ pr₂) ∙ ((shapeFrame ∙ B ⁻¹) ∙ (action ∙ A)) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ firstAfter r shape ∙ (action ∙ A) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (firstAfter r shape ∙ action) ∙ A := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ firstBefore r shape ∙ A := by exact comp₂_cong (firstImage r shape) (id₂ _)
+    _ =₂ post_triangle r pr₁ sQ (ConstantShape.parameterImage shape) ∙ ((factor ∙ A ⁻¹) ∙ A) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ post_triangle r pr₁ sQ (ConstantShape.parameterImage shape) ∙ factor := by
+      exact comp₂_cong (id₂ _) (inv_comp_right _ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+def coneComparison {f : MAP C E} {g : MAP D E} (given : Cone f g (P ×ₛ I))
+    (r : MAP Q P) (shape : MAP J I) :
+    cone_restrict (productMap (id₁ Q) shape) (cone_restrict (productMap r (id₁ I)) given) ≅ᶜ
+      cone_restrict (productMap r (id₁ J)) (cone_restrict (productMap (id₁ P) shape) given) := by
+  calc
+    _ ≅ᶜ cone_restrict (productMap r (id₁ I) ◦ productMap (id₁ Q) shape) given := by
+      exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict (productMap (id₁ P) shape ◦ productMap r (id₁ J)) given := by
+      exact cone_action_One given (commutation r shape)
+    _ ≅ᶜ _ := by exact cone_inverse (cone_restrict_assoc _ _ _)
+end SCT.Morphism.Family.ParameterShape

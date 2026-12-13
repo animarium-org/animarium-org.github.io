@@ -1,0 +1,93 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappingPullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Squares
+import SCT.Tactics.IdentificationNormalization
+
+/-! # Mapping-anima tests for presented cones
+
+Say a cone `s` passes the test at `I` when its image under `Map(I, -)` is a
+pullback square. A cone passes if it is a restriction of a pullback square along
+a map that becomes an equivalence under `Map(I, -)`. Hence passing the test is
+stable under swapping, changing the right map and pasting with a pullback
+square, and the file transfers it to squares of Section 1.9.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.MappingAnima.Pullbacks.Presentations
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.MappingAnima SCT.MappingAnima.Functoriality SCT.Ident.Specialization SCT.Ident.Coherence
+open SCT.Ident.Triangle SCT.Ident.Inverses SCT.Over.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {I A B Z P : CAT Γ} {f : MAP A Z} {g : MAP B Z}
+
+/-- If `s` passes the test, its factorization becomes an equivalence under `Map(I, -)`. -/
+def factor (s : Cone f g P) (pb : IsPullback (mappedCone I s)) :
+    IsEquiv (mapPost (C := I) (pullback_factor s)) :=
+  equiv_cancel_left _ _ (comparisonIsEquiv I f g) (equiv_transport (factorComparison I s) pb)
+
+/-- A restriction of a pullback square along a map that becomes an equivalence
+under `Map(I, -)` passes the test. -/
+def ofImage {R : CAT Γ} {s : Cone f g P} (t : Cone f g R) (pb : IsPullback t)
+    (r : MAP P R) (er : IsEquiv (mapPost (C := I) r)) (image : cone_restrict r t ≅ᶜ s) :
+    IsPullback (mappedCone I s) :=
+  isPullback_cone_identification (cone_compose (compare image) (restrictMapped r t))
+    (restrictIsPullback _ _ (preserves I t pb) er)
+
+/-- Passing the test is stable under swapping. -/
+def swap (s : Cone f g P) (pb : IsPullback (mappedCone I s)) : IsPullback (mappedCone I (cone_swap s)) :=
+  ofImage (cone_swap (pullback_cone f g)) (SwappedCone.isPullback (e := pullback_cone_isPullback f g))
+    (pullback_factor s) (factor s pb) (cone_swap_image (pullback_factor_β s))
+
+/-- Passing the test is stable under changing the right map. -/
+def changeRight {g' : MAP B Z} (δ : g =₁ g') (s : Cone f g P) (pb : IsPullback (mappedCone I s)) :
+    IsPullback (mappedCone I (cone_change_right δ s)) :=
+  ofImage (cone_change_right δ (pullback_cone f g)) (RightArrowChange.isPullback (e := pullback_cone_isPullback f g))
+    (pullback_factor s) (factor s pb) (cone_compose (cone_change_right_identification δ (pullback_factor_β s))
+      (cone_change_right_restrict δ _ _))
+
+/-- Pasting a cone that passes the test with a pullback square gives a cone that
+passes the test. -/
+def paste {X Q : CAT Γ} (u : MAP X A) (outer : Cone f g Q) (pb : IsPullback outer)
+    (inner : Cone u outer.left P) (given : IsPullback (mappedCone I inner)) :
+    IsPullback (mappedCone I (SCT.Cone.Pasting.flatten u f outer inner)) :=
+  ofImage (SCT.Cone.Pasting.flatten u f outer (pullback_cone u outer.left))
+    (Pullback.Pasting.pasteIsPullback u f outer pb _ (pullback_cone_isPullback _ _))
+    (pullback_factor inner) (factor inner given)
+    (cone_compose (SCT.Cone.Pasting.compare u f outer (pullback_factor_β inner))
+      (SCT.Cone.Pasting.restrict u f outer _ _))
+
+section Squares
+variable {A₀ A₁ A₂ B₀ B₁ B₂ : CAT Γ} {u : MAP A₀ B₀} {v : MAP A₁ B₁} {w : MAP A₂ B₂}
+
+/-- A square, read as a cone over its right edge and target map. -/
+def squareCone (q : Square u v) : Cone v q.target_map A₀ := ⟨q.source_map, u, q.cell⟩
+
+/-- Equal squares pass the test together. -/
+def changeSquare {q r : Square u v} (h : SquareEquality q r)
+    (given : IsPullback (mappedCone I (squareCone q))) : IsPullback (mappedCone I (squareCone r)) := by
+  let c := cone_change_right h.target_identification (squareCone q)
+  have change : c ≅ᶜ squareCone r := by
+    refine ⟨h.source_identification, id₂ u, ?_⟩
+    calc
+      _ =₂ (h.target_identification ▷ u) ∙ q.cell := h.compatibility ⁻¹
+      _ =₂ _ := by change _ =₂ (r.target_map ◁ id₂ u) ∙ ((h.target_identification ▷ u) ∙ q.cell); normalize_ident_whiskering
+  exact isPullback_cone_identification (compare change) (changeRight _ _ given)
+
+/-- Composing a square that passes the test with a pullback square gives a square
+that passes the test. -/
+def compose (q : Square v w) (r : Square u v) (outer : IsPullback (squareCone q))
+    (inner : IsPullback (mappedCone I (squareCone r))) : IsPullback (mappedCone I (squareCone (comp_square q r))) := by
+  let s := SCT.Cone.Pasting.flatten r.target_map q.target_map (cone_swap (squareCone q)) (cone_swap (squareCone r))
+  have pasted : IsPullback (mappedCone I s) := paste _ _ (SwappedCone.isPullback (e := outer)) _ (swap _ inner)
+  have image : cone_swap s ≅ᶜ squareCone (comp_square q r) := by
+    apply cone_retarget_match_identification (cone_swap s)
+    dsimp only [s, SCT.Cone.Pasting.flatten, cone_swap, squareCone, comp_square, cone_restrict,
+      Square.source_map, Square.target_map, Square.cell, restrict_triangle]
+    normalize_ident_whiskering
+  exact isPullback_cone_identification (compare image) (swap s pasted)
+end Squares
+end SCT.MappingAnima.Pullbacks.Presentations

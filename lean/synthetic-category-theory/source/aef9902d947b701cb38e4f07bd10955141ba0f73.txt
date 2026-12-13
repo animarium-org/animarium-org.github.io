@@ -1,0 +1,281 @@
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Vocabulary
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS01_BasicVocabulary.Terminal
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Coherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.Specialization
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Whiskering
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Inverses
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS02_CalculusOfIdentifications.IdentificationSquares
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.FunctorCoherence
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.Equivalences
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.WhiskeringEquivalence
+/-! # Transport along changes of endpoints
+
+An identification `α : x = y`, together with identifications `p : x = x'` and
+`q : y = y'`, gives the transported identification `q ∙ α ∙ p⁻¹ : x' = y'`.
+A square with sides `p` and `q` commutes exactly when its bottom is the
+transport of its top. This file develops transport, shows that it is an
+equivalence of animae of identifications, and transports commutative triangles,
+squares and pentagons.
+
+Manuscript: Section 1.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Ident.EndpointTransport
+open SCT SCT.Operations
+open SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence (id₂ inv₂ comp₂ comp_unitL comp_unitR comp_assoc postWhisker_id₂ preWhisker_id₂ comp_pentagon comp_triangle)
+open SCT.Ident.Coherence.Composition SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E K P Q R T W X Y Z : CAT Γ}
+open SCT.Ident.Specialization
+open SCT.Ident.Whiskering
+open SCT.Ident.Inverses
+open SCT.Ident.Square
+  (identity_square₂ paste_square₂ adjoin_square₂ transpose_square₂
+   inverse_square₂ inv_comp_square₂ post_square₂ pre_square₂
+   hcomp_square₂_outer hcomp_square₂_inner replace_sides₂ replace_edges₂
+   constant_square₂ unconst_sides₂ const_sides₂ project_composite
+   postwhiskered_composite prewhiskered_composite fill_cube₂)
+open SCT.Ident.FunctorCoherence
+open SCT.Equivalence
+open SCT.Equivalence.Whiskering
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+
+section
+local infix:10 " ＝ " => Equalities.EqA X
+def changeEndpoints {D : CAT Γ} {x x' y y' : MAP C D} (p : (x ＝ x')) (q : (y ＝ y')) (α : (x ＝ y)) :
+    (x' ＝ y') :=
+  q ∙ (α ∙ p ⁻¹)
+
+def changeEndpoints_cong {D : CAT Γ} {x x' y y' : MAP C D} (p : x ＝ x') (q : y ＝ y') {α β : x ＝ y} (c : α =₁ β) :
+    changeEndpoints p q α =₁ changeEndpoints p q β :=
+  comp₂_cong (id₂ q) (comp₂_cong c (id₂ (p ⁻¹)))
+
+def changeEndpoints_comp {D : CAT Γ} {x x' y y' z z' : MAP C D} (p : x ＝ x') (q : y ＝ y') (r : z ＝ z') (β : y ＝ z) (α : x ＝ y) :
+    (changeEndpoints q r β ∙ changeEndpoints p q α) =₁ changeEndpoints p r (β ∙ α) :=
+  let remaining := α ∙ p ⁻¹
+  let cancel : ((β ∙ q ⁻¹) ∙ (q ∙ remaining)) =₁ (β ∙ remaining) := comp₂_cong (id₂ β) (inv_comp_left q remaining) ∙
+        comp₂_assoc β (q ⁻¹) (q ∙ remaining)
+  comp₂_cong (id₂ r) ((comp₂_assoc β α (p ⁻¹)) ⁻¹ ∙ cancel) ∙
+    comp₂_assoc r (β ∙ q ⁻¹) (q ∙ remaining)
+
+def changeEndpoints_id {D : CAT Γ} {x y : MAP C D} (p : x ＝ y) :
+    changeEndpoints p p (const (id₂ x)) =₁ const (id₂ y) :=
+  comp₂_inverseR p ∙ comp₂_cong (id₂ p) (comp₂_unitL (p ⁻¹))
+
+def changeEndpoints_comp₃ {D : CAT Γ} {x x' y y' z z' w w' : MAP C D} (p : x ＝ x') (q : y ＝ y') (r : z ＝ z') (s : w ＝ w') (γ : z ＝ w) (β : y ＝ z) (α : x ＝ y) :
+    ((changeEndpoints r s γ ∙ changeEndpoints q r β) ∙ changeEndpoints p q α) =₁ changeEndpoints p s ((γ ∙ β) ∙ α) :=
+  changeEndpoints_comp p q s (γ ∙ β) α ∙
+  comp₂_cong (changeEndpoints_comp q r s γ β) (id₂ (changeEndpoints p q α))
+
+def changeEndpoints_iterated {D : CAT Γ} {u v u' v' u'' v'' : MAP C D} (p : u ＝ u') (q : v ＝ v') (p' : u' ＝ u'') (q' : v' ＝ v'') (α : u ＝ v) :
+    changeEndpoints p' q' (changeEndpoints p q α) =₁ changeEndpoints (p' ∙ p) (q' ∙ q) α :=
+  comp₂_cong (id₂ (q' ∙ q))
+    (comp₂_cong (id₂ α) ((inverse_composite p' p) ⁻¹) ∙ comp₂_assoc α (p ⁻¹) (p' ⁻¹)) ∙
+  ((comp₂_assoc q' q ((α ∙ p ⁻¹) ∙ p' ⁻¹)) ⁻¹ ∙
+    comp₂_cong (id₂ q') (comp₂_assoc q (α ∙ p ⁻¹) (p' ⁻¹)))
+
+def changeEndpoints_reflect {D : CAT Γ} {x x' y y' : MAP C D} (p : x ＝ x') (q : y ＝ y') {α β : x ＝ y} (c : changeEndpoints p q α =₁ changeEndpoints p q β) :
+    α =₁ β :=
+  cancel_right (p ⁻¹) (cancel_left q c)
+
+def square_to_changeEndpoints {D : CAT Γ} {x x' y y' : MAP C D} (p : x ＝ x') (q : y ＝ y') (α : x ＝ y) (β : x' ＝ y') (square : SquareCell₂ α β p q) :
+    changeEndpoints p q α =₁ β :=
+  comp_inv_right β p ∙
+  (comp₂_cong square (id₂ (p ⁻¹)) ∙ (comp₂_assoc q α (p ⁻¹)) ⁻¹)
+
+def changeEndpoints_to_square {D : CAT Γ} {x x' y y' : MAP C D} (p : x ＝ x') (q : y ＝ y') (α : x ＝ y) (β : x' ＝ y') (c : changeEndpoints p q α =₁ β) :
+    SquareCell₂ α β p q :=
+  comp₂_cong c (id₂ p) ∙
+  ((comp₂_assoc q (α ∙ p ⁻¹) p) ⁻¹ ∙ comp₂_cong (id₂ q) ((inv_comp_right α p) ⁻¹))
+
+def postWhisker_changeEndpoints {C D : CAT Γ} (π : MAP C D) {x x' y y' : MAP B C} (p : x ＝ x') (q : y ＝ y') (α : x ＝ y) :
+    (π ◁ changeEndpoints p q α) =₁ changeEndpoints (π ◁ p) (π ◁ q) (π ◁ α) :=
+  comp₂_cong (id₂ (π ◁ q))
+    (comp₂_cong (id₂ (π ◁ α)) (postWhisker_inverse π p) ∙ postWhisker_comp₂ π α (p ⁻¹)) ∙
+  postWhisker_comp₂ π q (α ∙ p ⁻¹)
+
+def changeEndpoints_extend_square {D : CAT Γ} {u u' v v' x y : MAP C D} (p : u ＝ u') (q : v ＝ v') (α : u ＝ v) {l : u ＝ x} {r : v ＝ y} {δ : x ＝ y} (square : SquareCell₂ α δ l r) :
+    SquareCell₂ (changeEndpoints p q α) δ (l ∙ p ⁻¹) (r ∙ q ⁻¹) :=
+  comp₂_assoc δ l (p ⁻¹) ∙
+  (comp₂_cong square (id₂ (p ⁻¹)) ∙
+  ((comp₂_assoc r α (p ⁻¹)) ⁻¹ ∙
+  (comp₂_cong (id₂ r) (inv_comp_left q (α ∙ p ⁻¹)) ∙
+    comp₂_assoc r (q ⁻¹) (q ∙ (α ∙ p ⁻¹)))))
+end
+
+def changeEndpoints₂ {D : CAT Γ} {x x' y y' : MAP C D} (p : x =₁ x') (q : y =₁ y') :
+    MAP (Ident x y) (Ident x' y') :=
+  postcomp₂ q ◦ precomp₂ (p ⁻¹)
+
+def changeEndpoints₂_isEquiv {D : CAT Γ} {x x' y y' : MAP C D} (p : x =₁ x') (q : y =₁ y') :
+    IsEquiv (changeEndpoints₂ p q) :=
+  equiv_compose
+  (precomp₂ (p ⁻¹)) (postcomp₂ q) (precomp₂_isEquiv (p ⁻¹)) (postcomp₂_isEquiv q)
+
+section
+local infix:10 " ＝ " => Equalities.EqA A
+def changeEndpoints₂_evaluate {D : CAT Γ} {x x' y y' : MAP C D} (p : x =₁ x') (q : y =₁ y') (u : x ＝ y) :
+    (changeEndpoints₂ p q ◦ u) =₁ changeEndpoints (const p) (const q) u :=
+  comp₂_cong (id₂ (const q))
+    (comp₂_cong (id₂ u) (const_inv p) ∙ precomp₂_evaluate (p ⁻¹) u) ∙
+  (postcomp₂_evaluate q (precomp₂ (p ⁻¹) ◦ u) ∙
+    comp_assoc u (precomp₂ (p ⁻¹)) (postcomp₂ q))
+end
+
+def changeEndpoints_const {D : CAT Γ} {x x' y y' : MAP C D} (p : x =₁ x') (q : y =₁ y') (α : x =₁ y) :
+    changeEndpoints (const p) (const q) α =₂ changeEndpoints p q α :=
+  comp₂_cong (const_over_terminal q) (comp₂_cong (id₂ α) (inv₂ ◁ const_over_terminal p))
+
+section
+local infix:10 " ＝ " => Equalities.EqA A
+def changeEndpoints₂_square {D : CAT Γ} {x x' y y' : MAP C D} (p : x =₁ x') (q : y =₁ y') (u : x ＝ y) :
+    SquareCell₂ u (changeEndpoints₂ p q ◦ u) (const p) (const q) :=
+  changeEndpoints_to_square (const p) (const q) u
+  (changeEndpoints₂ p q ◦ u) ((changeEndpoints₂_evaluate p q u) ⁻¹)
+
+def square_to_changeEndpoints₂ {D : CAT Γ} {x x' y y' : MAP C D} (p : x =₁ x') (q : y =₁ y') (u : x ＝ y) (v : x' ＝ y') (square : SquareCell₂ u v (const p) (const q)) :
+    (changeEndpoints₂ p q ◦ u) =₁ v :=
+  square_to_changeEndpoints (const p) (const q) u v square ∙ changeEndpoints₂_evaluate p q u
+end
+
+def preWhisker_changeEndpoints_square {D : CAT Γ} {x x' y y' : MAP C D} (i : MAP A C) (p : x =₁ x') (q : y =₁ y') :
+    SquareCell₂ (preWhisker (f := x) (g := y) i) (preWhisker i ◦ changeEndpoints₂ p q) (const (p ▷ i)) (const (q ▷ i)) :=
+  replace_edges₂ (comp_unitR (preWhisker i))
+  (preWhisker i ◁ comp_unitR (changeEndpoints₂ p q))
+  (replace_sides₂ (pre_constant p i) (pre_constant q i)
+    (pre_square₂ i (changeEndpoints₂_square p q (SCT.id₁ (Ident x y)))))
+
+section
+local infix:10 " ＝ " => Equalities.EqA X
+def change_triangle_vertices {D : CAT Γ} {v₀ v₁ v₂ w₀ w₁ w₂ : MAP C D} (T : TriangleDiagram (X := X) v₀ v₁ v₂) (p₀ : (v₀ ＝ w₀)) (p₁ : (v₁ ＝ w₁)) (p₂ : (v₂ ＝ w₂)) :
+    TriangleDiagram (X := X) w₀ w₁ w₂ :=
+  TriangleDiagram.triangle_diagram
+  (changeEndpoints p₀ p₂ (TriangleDiagram.direct T)) (changeEndpoints p₀ p₁ (TriangleDiagram.first T))
+  (changeEndpoints p₁ p₂ (TriangleDiagram.second T))
+
+def transport_triangle {D : CAT Γ} {v₀ v₁ v₂ w₀ w₁ w₂ : MAP C D} (T : TriangleDiagram (X := X) v₀ v₁ v₂) (p₀ : v₀ ＝ w₀) (p₁ : v₁ ＝ w₁) (p₂ : v₂ ＝ w₂) (c : TriangleCommutes T) :
+    TriangleCommutes (change_triangle_vertices T p₀ p₁ p₂) :=
+  (changeEndpoints_comp p₀ p₁ p₂ (TriangleDiagram.second T) (TriangleDiagram.first T)) ⁻¹ ∙
+  changeEndpoints_cong p₀ p₂ c
+
+def change_pentagon_vertices {D : CAT Γ} {v₀ v₁ v₂ v₃ v₄ w₀ w₁ w₂ w₃ w₄ : MAP C D} (P : PentagonDiagram (X := X) v₀ v₁ v₂ v₃ v₄) (p₀ : (v₀ ＝ w₀)) (p₁ : (v₁ ＝ w₁)) (p₂ : (v₂ ＝ w₂)) (p₃ : (v₃ ＝ w₃)) (p₄ : (v₄ ＝ w₄)) :
+    PentagonDiagram (X := X) w₀ w₁ w₂ w₃ w₄ :=
+  PentagonDiagram.pentagon_diagram
+  (changeEndpoints p₀ p₁ (PentagonDiagram.source_first P)) (changeEndpoints p₁ p₂ (PentagonDiagram.source_second P))
+  (changeEndpoints p₀ p₃ (PentagonDiagram.target_first P)) (changeEndpoints p₃ p₄ (PentagonDiagram.target_second P))
+  (changeEndpoints p₄ p₂ (PentagonDiagram.target_third P))
+
+def transport_pentagon {D : CAT Γ} {v₀ v₁ v₂ v₃ v₄ w₀ w₁ w₂ w₃ w₄ : MAP C D} (P : PentagonDiagram (X := X) v₀ v₁ v₂ v₃ v₄) (p₀ : v₀ ＝ w₀) (p₁ : v₁ ＝ w₁) (p₂ : v₂ ＝ w₂) (p₃ : v₃ ＝ w₃) (p₄ : v₄ ＝ w₄) (c : PentagonCommutes P) :
+    PentagonCommutes (change_pentagon_vertices P p₀ p₁ p₂ p₃ p₄) :=
+
+  (changeEndpoints_comp₃ p₀ p₃ p₄ p₂ (PentagonDiagram.target_third P) (PentagonDiagram.target_second P) (PentagonDiagram.target_first P)) ⁻¹ ∙
+    (changeEndpoints_cong p₀ p₂ c ∙
+      changeEndpoints_comp p₀ p₁ p₂ (PentagonDiagram.source_second P) (PentagonDiagram.source_first P))
+end
+
+def replace_triangle_edges {D : CAT Γ} {v₀ v₁ v₂ : MAP C D} (T T' : TriangleDiagram (X := X) v₀ v₁ v₂) (direct : TriangleDiagram.direct T =₁ TriangleDiagram.direct T') (first : TriangleDiagram.first T =₁ TriangleDiagram.first T') (second : TriangleDiagram.second T =₁ TriangleDiagram.second T') (c : TriangleCommutes T') :
+    TriangleCommutes T :=
+  (comp₂_cong second first) ⁻¹ ∙ (c ∙ direct)
+
+def replace_pentagon_edges {D : CAT Γ} {v₀ v₁ v₂ v₃ v₄ : MAP C D} (P P' : PentagonDiagram (X := X) v₀ v₁ v₂ v₃ v₄) (s₁ : PentagonDiagram.source_first P =₁ PentagonDiagram.source_first P') (s₂ : PentagonDiagram.source_second P =₁ PentagonDiagram.source_second P') (t₁ : PentagonDiagram.target_first P =₁ PentagonDiagram.target_first P') (t₂ : PentagonDiagram.target_second P =₁ PentagonDiagram.target_second P') (t₃ : PentagonDiagram.target_third P =₁ PentagonDiagram.target_third P') (c : PentagonCommutes P') :
+    PentagonCommutes P :=
+  (comp₂_cong (comp₂_cong t₃ t₂) t₁) ⁻¹ ∙ (c ∙ comp₂_cong s₂ s₁)
+
+section
+local infix:10 " ＝ " => Equalities.EqA X
+def transport_square {D : CAT Γ} {a₀ a₁ b₀ b₁ x₀ x₁ y₀ y₁ : MAP C D} (L₀ : a₀ ＝ x₀) (L₁ : a₁ ＝ x₁) (R₀ : b₀ ＝ y₀) (R₁ : b₁ ＝ y₁) (q₀ : a₀ ＝ b₀) (q₁ : a₁ ＝ b₁) (u : a₀ ＝ a₁) (v : b₀ ＝ b₁) (α : x₀ ＝ x₁) (β : y₀ ＝ y₁) (left : SquareCell₂ u α L₀ L₁) (right : SquareCell₂ v β R₀ R₁) (middle : SquareCell₂ u v q₀ q₁) :
+    SquareCell₂ α β (changeEndpoints L₀ R₀ q₀) (changeEndpoints L₁ R₁ q₁) :=
+  paste_square₂ (t := α) (m := v) (b := β)
+  (paste_square₂ (t := α) (m := u) (b := v) (inverse_square₂ left) middle) right
+
+def reflect_transported_square {D : CAT Γ} {x x' y y' z z' w w' : MAP C D} (fs : x ＝ x') (gs : y ＝ y') (ft : z ＝ z') (gt : w ＝ w') (τs : x ＝ y) (τt : z ＝ w) (α : x ＝ z) (β : y ＝ w) (α' : x' ＝ z') (β' : y' ＝ w') (left : SquareCell₂ α α' fs ft) (right : SquareCell₂ β β' gs gt) (transported : SquareCell₂ α' β' (changeEndpoints fs gs τs) (changeEndpoints ft gt τt)) :
+    SquareCell₂ α β τs τt :=
+  changeEndpoints_reflect fs gt
+  (changeEndpoints_comp fs gs gt β τs ∙
+  (comp₂_cong ((square_to_changeEndpoints gs gt β β' right) ⁻¹)
+    (id₂ (changeEndpoints fs gs τs)) ∙
+  (transported ∙
+  (comp₂_cong (id₂ (changeEndpoints ft gt τt))
+    (square_to_changeEndpoints fs ft α α' left) ∙
+    (changeEndpoints_comp fs ft gt τt α) ⁻¹))))
+
+def cancel_endpoint_changes {D : CAT Γ} {a b x y : MAP C D} (L : a ＝ x) (R : b ＝ y) (γ : x ＝ y) :
+    (R ∙ ((R ⁻¹ ∙ (γ ∙ L)) ∙ L ⁻¹)) =₁ γ :=
+  comp_inv_right γ L ∙
+  (comp₂_cong (comp_inv_left R (γ ∙ L)) (id₂ (L ⁻¹)) ∙
+    (comp₂_assoc R (R ⁻¹ ∙ (γ ∙ L)) (L ⁻¹)) ⁻¹)
+
+def restore_boundaries {D : CAT Γ} {x x' y y' : MAP C D} (left : x' ＝ x) (right : y' ＝ y) (desired : x ＝ y) (image : x' ＝ y') (β : image =₁ (right ⁻¹ ∙ (desired ∙ left))) :
+    changeEndpoints left right image =₁ desired :=
+  comp_inv_right desired left ∙
+  (comp₂_cong (comp_inv_left right (desired ∙ left)) (id₂ (left ⁻¹)) ∙
+    ((comp₂_assoc right (right ⁻¹ ∙ (desired ∙ left)) (left ⁻¹)) ⁻¹ ∙
+      comp₂_cong (id₂ right) (comp₂_cong β (id₂ (left ⁻¹)))))
+
+def inverse_route_square {D : CAT Γ} {x x' y z y' : MAP C D} (p : x ＝ x') (q : z ＝ y') (r : y ＝ z) (α : x ＝ y) (β : x' ＝ y') (computation : α =₁ (r ⁻¹ ∙ (q ⁻¹ ∙ (β ∙ p)))) :
+    SquareCell₂ α β p (q ∙ r) :=
+  cancel_two_inverses q r (β ∙ p) ∙ comp₂_cong (id₂ (q ∙ r)) computation
+
+def inverse_route_transport {D : CAT Γ} {x x' y z y' : MAP C D} (p : x ＝ x') (q : z ＝ y') (r : y ＝ z) (α : x ＝ y) (β : x' ＝ y') (computation : α =₁ (r ⁻¹ ∙ (q ⁻¹ ∙ (β ∙ p)))) :
+    changeEndpoints p (q ∙ r) α =₁ β :=
+  square_to_changeEndpoints p (q ∙ r) α β (inverse_route_square p q r α β computation)
+
+def normalize_transported_square {D : CAT Γ} {x x' y y' u v : MAP C D} (A : x ＝ x') (B : y ＝ y') (q : x ＝ y) (q' : u ＝ v) (L : u ＝ x') (R : v ＝ y') (square : (q ∙ (A ⁻¹ ∙ L)) =₁ ((B ⁻¹ ∙ R) ∙ q')) :
+    (changeEndpoints A B q ∙ L) =₁ (R ∙ q') :=
+  comp_inv_left B (R ∙ q') ∙
+  (comp₂_cong (id₂ B) (comp₂_assoc (B ⁻¹) R q') ∙
+  (comp₂_cong (id₂ B) square ∙
+  (comp₂_cong (id₂ B) (comp₂_assoc q (A ⁻¹) L) ∙
+    comp₂_assoc B (q ∙ A ⁻¹) L)))
+
+def encoded_restriction_square {D : CAT Γ} {a a' b b' x y : MAP C D} (A : a ＝ a') (B : b ＝ b') (u : a' ＝ x) (v : b' ＝ y) (δ : x ＝ y) (r : a ＝ b) (image : r =₁ ((v ∙ B) ⁻¹ ∙ (δ ∙ (u ∙ A)))) :
+    (δ ∙ u) =₁ (v ∙ changeEndpoints A B r) :=
+  let square : (δ ∙ (u ∙ A)) =₁ ((v ∙ B) ∙ r) := comp₂_cong (id₂ (v ∙ B)) (image ⁻¹) ∙
+        (comp_inv_left (v ∙ B) (δ ∙ (u ∙ A))) ⁻¹
+  comp₂_assoc v B (r ∙ A ⁻¹) ∙
+    (comp₂_assoc (v ∙ B) r (A ⁻¹) ∙
+    (comp₂_cong square (id₂ (A ⁻¹)) ∙
+    (comp₂_cong (comp₂_assoc δ u A) (id₂ (A ⁻¹)) ∙
+      (comp_inv_right (δ ∙ u) A) ⁻¹)))
+end
+
+section
+local infix:10 " ＝ " => Equalities.EqA A
+def identification_restriction {R T X Y : CAT Γ} {F G : MAP X Y} (α : F ＝ G) (q : MAP T X) (r : MAP R T) (q' : MAP R X) (δ : (q ◦ r) ＝ q') :
+    SquareCell₂ ((α ▷ q) ▷ r) (α ▷ q') ((F ◁ δ) ∙ const (comp_assoc r q F)) ((G ◁ δ) ∙ const (comp_assoc r q G)) :=
+  ((comp₂_assoc (G ◁ δ) (const (comp_assoc r q G)) ((α ▷ q) ▷ r)) ⁻¹ ∙
+  (comp₂_cong (id₂ (G ◁ δ)) ((preWhisker_comp α q r) ⁻¹) ∙
+    (comp₂_assoc (G ◁ δ) (α ▷ (q ◦ r)) (const (comp_assoc r q F)) ∙
+      (comp₂_cong (interchange α δ) (id₂ (const (comp_assoc r q F))) ∙
+        (comp₂_assoc (α ▷ q') (F ◁ δ) (const (comp_assoc r q F))) ⁻¹)))) ⁻¹
+end
+namespace EndpointRestriction
+local infix:10 " ＝ " => Equalities.EqA A
+variable {R T X Y : CAT Γ} {F G : MAP X Y} {α : MAP A (Ident F G)}
+  {q : MAP T X} {r : MAP R T} {q' : MAP R X} {δ : MAP A (Ident (q ◦ r) q')}
+  {L O : MAP T Y} {L' O' : MAP R Y}
+  {l : MAP A (Ident (F ◦ q) L)} {l' : MAP A (Ident (F ◦ q') L')}
+  {o : MAP A (Ident (G ◦ q) O)} {o' : MAP A (Ident (G ◦ q') O')}
+  {u : MAP A (Ident (L ◦ r) L')} {v : MAP A (Ident (O ◦ r) O')}
+def source_change := ((F ◁ δ) ∙ const (comp_assoc r q F))
+def target_change := ((G ◁ δ) ∙ const (comp_assoc r q G))
+def before := (changeEndpoints l o (α ▷ q))
+def after := (changeEndpoints l' o' (α ▷ q') )
+
+section
+local infix:10 " ＝ " => Equalities.EqA A
+def square (leftSquare : SquareCell₂ (source_change (F := F) (q := q) (r := r) (δ := δ)) u (l ▷ r) l') (outputSquare : SquareCell₂ (target_change (G := G) (q := q) (r := r) (δ := δ)) v (o ▷ r) o') :
+    SquareCell₂ u v ((before (α := α) (q := q) (l := l) (o := o)) ▷ r) (after (α := α) (q' := q') (l' := l') (o' := o')) :=
+  let restricted := (α ▷ q) ▷ r
+  let normalize : ((before (α := α) (q := q) (l := l) (o := o)) ▷ r) =₁ changeEndpoints (l ▷ r) (o ▷ r) restricted := comp₂_cong (id₂ (o ▷ r))
+          (comp₂_cong (id₂ restricted) (preWhisker_inverse l r) ∙
+            preWhisker_comp₂ (α ▷ q) (l ⁻¹) r) ∙
+        preWhisker_comp₂ o ((α ▷ q) ∙ l ⁻¹) r
+  let transported := transport_square (l ▷ r) l' (o ▷ r) o' restricted (α ▷ q')
+        (source_change (F := F) (q := q) (r := r) (δ := δ)) (target_change (G := G) (q := q) (r := r) (δ := δ)) u v leftSquare outputSquare
+        (transpose_square₂ (identification_restriction α q r q' δ))
+  replace_sides₂ (normalize ⁻¹) (id₂ (after (α := α) (q' := q') (l' := l') (o' := o'))) transported
+end
+end EndpointRestriction
+end SCT.Ident.EndpointTransport

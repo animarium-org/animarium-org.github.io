@@ -1,0 +1,46 @@
+import SCT.Theory.ContextSubstitution
+
+/-! A substitution between two anima extensions preserves the walking
+interval and its specified vertices. Both comparisons come from the same
+comparison of the constant interval. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Theory.SubstitutionData
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Contexts SCT.Contexts.Substitution
+open SCT.Equivalence SCT.Ident.Coherence SCT.Ident.Triangle SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : AN Γ} {source : ContextExtension A} {target : ContextExtension B}
+  {g : MAP B.category A.category} (d : SubstitutionData source target g)
+local notation "G" => d.change
+local notation "WA" => source.weakening
+local notation "WB" => target.weakening
+local notation "l" => d.constants.component
+local notation "J" => source.interval
+local notation "K" => target.interval
+local notation "v" => (J).interval.isEquiv.inverse
+local notation "k" => (l «[1]»).functor ◦ (G).map v
+
+private def intervalVertex (a : MAP (One : CAT Γ) «[1]») (b : MAP (One : CAT (extend Γ A)) «[1]»)
+    (c : MAP (One : CAT (extend Γ B)) «[1]»)
+    (first : (J).interval.functor ◦ (WA).map a =₁ b ◦ (WA).terminal.functor)
+    (last : (K).interval.functor ◦ (WB).map a =₁ c ◦ (WB).terminal.functor) :
+    (((K).interval.functor ◦ k) ◦ (G).map b) =₁ (c ◦ (G).terminal.functor) := by
+  let η := (J).vertexInverse a b first
+  let o := (l One).functor ◦ (G).map (WA).back
+  have inside : (k ◦ (G).map b) =₁ ((WB).map a ◦ o) := by
+    calc
+      _ =₁ (l «[1]»).functor ◦ (G).map (v ◦ b) := ((l «[1]»).functor ◁ ((G).comp _ _) ⁻¹) ∙ comp_assoc _ _ _
+      _ =₁ (l «[1]»).functor ◦ (G).map ((WA).map a ◦ (WA).back) := (l «[1]»).functor ◁ (G).point η
+      _ =₁ ((l «[1]»).functor ◦ (G).map ((WA).map a)) ◦ (G).map (WA).back :=
+        (comp_assoc _ _ _) ⁻¹ ∙ ((l «[1]»).functor ◁ (G).comp _ _)
+      _ =₁ _ := comp_assoc _ _ _ ∙ (d.constants.naturality a ▷ _)
+  exact ((c ◁ terminal_identification _ _) ∙ comp_assoc _ _ _) ∙ (restrict_triangle (K).interval.functor ((WB).map a) last o ∙
+    (((K).interval.functor ◁ inside) ∙ comp_assoc _ _ _))
+
+def walkingInterval : PreservesWalkingInterval G where
+  interval := ⟨(K).interval.functor ◦ k, equiv_compose _ _
+    (equiv_compose _ _ (mapEquivalence G (equiv_inverse (J).interval.isEquiv)) (l «[1]»).isEquiv) (K).interval.isEquiv⟩
+  zeroImage := intervalVertex d zero zero zero (J).zeroImage (K).zeroImage
+  oneImage := intervalVertex d one one one (J).oneImage (K).oneImage
+end SCT.Theory.SubstitutionData

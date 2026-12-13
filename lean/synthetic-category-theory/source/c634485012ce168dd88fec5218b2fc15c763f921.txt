@@ -1,0 +1,81 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointPostConeComparison
+
+/-! Changing the prescribed endpoints acts on the whole endpoint cone.
+The paired parameter frame is retained before the native functor family is
+retargeted, so both descriptions use the same complete matching.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Product.Pairing SCT.Product.PairingRestriction SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C P T : CAT Γ}
+
+namespace Framing
+variable {x y x' y' : MAP P C} (source : x =₁ x') (target : y =₁ y')
+  (r : MAP T P) (alpha : MorphismFamily (x ◦ r) (y ◦ r))
+
+def boundary : cone_change_right (pair_eq source target) (boundary_cone r alpha) ≅ᶜ
+    boundary_cone r (retarget_family alpha (source ▷ r) (target ▷ r)) := by
+  apply cone_retarget_match_identification
+  apply cancel_left (pair_pre x' y' r)
+  calc
+    _ =₂ (pair_pre x' y' r ∙ (pair_eq source target ▷ r)) ∙ (boundary_cone r alpha).match :=
+      (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (pair_eq (source ▷ r) (target ▷ r) ∙ pair_pre x y r) ∙ (boundary_cone r alpha).match :=
+      comp₂_cong (pair_pre_natural_inputs_One source target r) (id₂ _)
+    _ =₂ pair_eq (source ▷ r) (target ▷ r) ∙
+        (pair_pre x y r ∙ (boundary_cone r alpha).match) := comp₂_assoc _ _ _
+    _ =₂ pair_eq (source ▷ r) (target ▷ r) ∙
+        (pair_eq alpha.source_frame alpha.target_frame ∙ pair_pre ev₀ ev₁ alpha.arrow) :=
+      comp₂_cong (id₂ _) (comp_inv_left _ _)
+    _ =₂ (pair_eq (source ▷ r) (target ▷ r) ∙ pair_eq alpha.source_frame alpha.target_frame) ∙
+        pair_pre ev₀ ev₁ alpha.arrow := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ pair_eq ((source ▷ r) ∙ alpha.source_frame) ((target ▷ r) ∙ alpha.target_frame) ∙
+        pair_pre ev₀ ev₁ alpha.arrow := comp₂_cong ((pair_eq_comp _ _ _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := (comp_inv_left _ _) ⁻¹
+end Framing
+
+namespace Functoriality
+variable {A B : CAT Γ} (F : MAP A B) (x y : MAP P A) (x' y' : MAP P B)
+  (source : (F ◦ x) =₁ x') (target : (F ◦ y) =₁ y')
+  (c : Cone (endpointMap A) (pair x y) T)
+
+private def framedRestriction (z : MAP P A) {z' : MAP P B} (change : (F ◦ z) =₁ z') :
+    ((change ▷ c.right) ∙ restrict_triangle F z (id₂ (F ◦ z)) c.right) =₂
+      restrict_triangle F z change c.right :=
+  comp₂_cong (id₂ _) (Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _))
+
+def retargetCone :
+    cone_change_right (pair_eq source target)
+      (onCone F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) c) ≅ᶜ
+        onCone F x y x' y' source target c := by
+  let old := onFamily F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) c.right (familyOfCone c)
+  calc
+    _ ≅ᶜ boundary_cone c.right (retarget_family old (source ▷ c.right) (target ▷ c.right)) :=
+      Framing.boundary source target c.right old
+    _ ≅ᶜ _ := by
+      apply cone_retarget_match_identification
+      exact comp₂_cong (id₂ _) (comp₂_cong
+        (pair_eq_cong
+          (comp₂_cong (framedRestriction F x y c x source) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹)
+          (comp₂_cong (framedRestriction F x y c y target) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹))
+        (id₂ _))
+end Functoriality
+
+namespace PostCone
+variable {A B : CAT Γ} (F : MAP A B) (x y : MAP P A) (x' y' : MAP P B)
+  (source : (F ◦ x) =₁ x') (target : (F ◦ y) =₁ y')
+  (c : Cone (endpointMap A) (pair x y) T)
+
+def framedComparison : cone_change_right (pair_eq source target) (cone F x y c) ≅ᶜ
+    Functoriality.onCone F x y x' y' source target c :=
+  cone_compose (Functoriality.retargetCone F x y x' y' source target c)
+    (cone_change_right_identification _ (comparison F x y c))
+end PostCone
+
+end SCT.Morphism.HomAndSlices.EndpointFiber

@@ -1,0 +1,103 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.NativeLiftHistoricalObjectProjection
+
+/-! Cancel the actual target-evaluation equivalence in the shared chosen-lift
+cone. The A-leg is literal precomposition by the original framed lift, with a
+full native endpoint-cone comparison and recovery. Historical matching is
+not inferred from this individual leg comparison.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.NativeLiftHistoricalALeg
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.HomAndSlices
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.DirectedPullback SCT.Isomorphism
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares SCT.Over
+open SCT.Ident.Coherence SCT.Equivalence SCT.FunctorCategory
+open SCT.Triangle SCT.Square.Gluing
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B P : CAT Γ} (f : MAP A B)
+  (rezk : RezkCondition (DirectedPullback.category f (id₁ B)))
+  (given : IsCocartesianFibration f) (d : MAP P A) (b : MAP P B)
+  (gamma : MorphismFamily (f ◦ d) b) (z : MAP P A)
+local notation "raw" => Cocartesian.framedInputOf f d gamma (id₂ _)
+local notation "input" => DirectedPullback.lift f (id₁ B) (arrowCone f (id₁ B) d b raw)
+local notation "a" => Cocartesian.Context.lift f given input
+local notation "t" => Cocartesian.Context.transport f given input
+local notation "E" => DirectedEvaluation.source f
+local notation "alpha" => Cocartesian.framedFamilyOf f rezk given d gamma (id₂ _)
+local notation "U" => HomPullbackCorners.Source.cone f z (E ◦ a)
+local notation "O" => EndpointFiber.universal (f := d) (g := z)
+local notation "corner" => NativeLiftHistoricalObjectProjection.objectCorner f rezk given d b gamma z
+local notation "before" => NativeLiftHistoricalObjectProjection.beforeCancellation f rezk given d b gamma z
+local notation "sourceEval" => NativeLiftHistoricalPrecomposition.sourceEvaluation f rezk given d b gamma z
+local notation "toEval" => ChosenLiftNativeHom.toEvaluation f given input z
+local notation "targetEval" => ChosenLiftNativeHom.targetEvaluation f given input z
+variable
+  (segalD : IsEquiv (short_edges (DirectedPullback.category f (id₁ B))))
+  (segalArA : IsEquiv (short_edges (Ar A)))
+  (arrowSegalD : IsEquiv (short_edges (Ar (DirectedPullback.category f (id₁ B)))))
+  (arrowSegalArA : IsEquiv (short_edges (Ar (Ar A))))
+  (squaresD : SquareCondition (DirectedPullback.category f (id₁ B)))
+  (squaresArA : SquareCondition (Ar A))
+  (segalOneA : IsEquiv (short_edges (Fun One A))) (segalA : IsEquiv (short_edges A))
+  (arrowSegalOneA : IsEquiv (short_edges (Ar (Fun One A))))
+  (squaresOneA : SquareCondition (Fun One A)) (squaresA : SquareCondition A)
+local notation "targetEquivalence" => ChosenLiftNativeHom.targetEvaluationEquivalence f given input z
+  segalArA arrowSegalArA squaresArA segalOneA segalA arrowSegalOneA squaresOneA squaresA
+local notation "inverseTarget" => IsEquiv.inverse (EquivalenceOver.isEquiv targetEquivalence)
+local notation "shared" => ChosenLiftNativeHom.cone f given input z
+  segalD segalArA arrowSegalD arrowSegalArA squaresD squaresArA
+  segalOneA segalA arrowSegalOneA squaresOneA squaresA
+local notation "pre" => Composition.Precompose.map segalA d t z alpha
+
+/-- The actual shared cone's object leg after its specified corner equivalence. -/
+def map : MAP (EndpointFiber.category (f := t) (g := z)) (EndpointFiber.category (f := d) (g := z)) := corner ◦ (shared).right
+
+local notation "actual" => map f rezk given d b gamma z
+  segalD segalArA arrowSegalD arrowSegalArA squaresD squaresArA
+  segalOneA segalA arrowSegalOneA squaresOneA squaresA
+
+private def regroup : actual =₁ (before ◦ inverseTarget) := by
+  calc
+    actual =₁ corner ◦ (((U).right ◦ toEval) ◦ inverseTarget) := by
+      exact corner ◁ (comp_assoc _ _ _) ⁻¹
+    _ =₁ (corner ◦ ((U).right ◦ toEval)) ◦ inverseTarget := by
+      exact (comp_assoc _ _ _) ⁻¹
+
+/-- Whole A-side endpoint image after cancelling the actual chosen inverse. -/
+def coneImage : cone_restrict actual O ≅ᶜ cone_restrict pre O := by
+  calc
+    _ ≅ᶜ cone_restrict (before ◦ inverseTarget) O := by
+      exact cone_action_One O (regroup f rezk given d b gamma z
+        segalD segalArA arrowSegalD arrowSegalArA squaresD squaresArA
+        segalOneA segalA arrowSegalOneA squaresOneA squaresA)
+    _ ≅ᶜ cone_restrict inverseTarget (cone_restrict before O) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict inverseTarget (cone_restrict sourceEval O) := by
+      exact cone_identification_restrict_One _
+        (NativeLiftHistoricalObjectProjection.coneImage f rezk given d b gamma z)
+    _ ≅ᶜ cone_restrict inverseTarget (cone_restrict (pre ◦ targetEval) O) := by
+      exact cone_identification_restrict_One _
+        (cone_inverse (NativeLiftHistoricalPrecomposition.coneImage f rezk given d b gamma z segalA))
+    _ ≅ᶜ cone_restrict ((pre ◦ targetEval) ◦ inverseTarget) O := by
+      exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict (pre ◦ (targetEval ◦ inverseTarget)) O := by
+      exact cone_action_One O (comp_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (pre ◦ id₁ (EndpointFiber.category (f := t) (g := z))) O := by
+      exact cone_action_One O (pre ◁ (EquivalenceOver.isEquiv targetEquivalence).right_inverse_law ⁻¹)
+    _ ≅ᶜ cone_restrict pre O := by exact cone_action_One O (comp_unitR _)
+
+def mapImage : actual =₁ pre :=
+  pullback_reflect _ _ (coneImage f rezk given d b gamma z
+    segalD segalArA arrowSegalD arrowSegalArA squaresD squaresArA
+    segalOneA segalA arrowSegalOneA squaresOneA squaresA)
+
+def recovery : ConeIdentificationEquality
+    (cone_action O (mapImage f rezk given d b gamma z
+      segalD segalArA arrowSegalD arrowSegalArA squaresD squaresArA
+      segalOneA segalA arrowSegalOneA squaresOneA squaresA))
+    (cone_identification (coneImage f rezk given d b gamma z
+      segalD segalArA arrowSegalD arrowSegalArA squaresD squaresArA
+      segalOneA segalA arrowSegalOneA squaresOneA squaresA)) := PullbackRecovery.recovery_law
+
+end SCT.Fibration.NativeLiftHistoricalALeg

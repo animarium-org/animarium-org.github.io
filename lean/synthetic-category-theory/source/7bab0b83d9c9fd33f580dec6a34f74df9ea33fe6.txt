@@ -1,0 +1,113 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS02_RelativeCurrying.RelativeFamilyBaseChange
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeSourceTransport
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFunctoriality.BaseChangeCalculus
+
+/-! # Retractions of bases and lifted sections
+
+If `e : S → T` is a section of `r : T → S`, then every category `X` over `S`
+maps to itself over `r` after postcomposing its structural functor with `e`,
+naturally in `X`. Lifting into a base change along `r` gives a natural functor
+from `X` to its base change.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+set_option maxHeartbeats 20000
+noncomputable section
+namespace SCT.Over.BaseRetraction
+open SCT SCT.Operations SCT.Over SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.FunctorCoherence SCT.Ident.Triangle
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T : CAT Γ} (r : MAP T S) (e : MAP S T) (retract : (r ◦ e) =₁ id₁ S)
+
+/-- For `r ∘ e = id`, the identification `r ∘ (e ∘ p) = p` of structural functors. -/
+def normalization (X : CategoryOverBase S) : (r ◦ (e ◦ X.map)) =₁ X.map :=
+  comp_unitL X.map ∙ ((retract ▷ X.map) ∙ (comp_assoc X.map e r) ⁻¹)
+
+private def leftUnitNaturality {X Y : CategoryOverBase S} (f : FunctorOverBase X Y) :
+    SquareCell₂ (postcompose_over (id₁ S) f).cell f.cell
+      (comp_unitL Y.map ▷ f.functor) (comp_unitL X.map) := by
+  calc
+    _ =₂ (comp_unitL X.map ∙ (id₁ S ◁ f.cell)) ∙ comp_assoc f.functor Y.map (id₁ S) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (f.cell ∙ comp_unitL (Y.map ◦ f.functor)) ∙ comp_assoc f.functor Y.map (id₁ S) := by
+      exact comp₂_cong (Single.postWhisker_id f.cell) (id₂ _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (left_unitor_comp _ _) ∙ comp₂_assoc _ _ _
+
+/-- This identification is natural in functors over `S`. -/
+def normalizationNaturality {X Y : CategoryOverBase S} (f : FunctorOverBase X Y) :
+    SquareCell₂ (postcompose_over r (postcompose_over e f)).cell f.cell
+      (normalization r e retract Y ▷ f.functor) (normalization r e retract X) := by
+  have associate := inverse_square₂ (ChangeOfBase.associativityFrame r e f)
+  have change := transpose_square₂ (unconst_sides₂ (post_triangle_outer retract Y.map f.functor f.cell))
+  have assembled := paste_square₂ (paste_square₂ associate change) (leftUnitNaturality f)
+  have restricted :
+      (comp_unitL Y.map ▷ f.functor) ∙
+        (((retract ▷ Y.map) ▷ f.functor) ∙ (comp_assoc Y.map e r ▷ f.functor) ⁻¹) =₂
+      (normalization r e retract Y ▷ f.functor) := by
+    calc
+      _ =₂ (comp_unitL Y.map ▷ f.functor) ∙
+          (((retract ▷ Y.map) ▷ f.functor) ∙ ((comp_assoc Y.map e r) ⁻¹ ▷ f.functor)) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((preWhisker_inverse _ _) ⁻¹))
+      _ =₂ _ := by
+        exact (preWhisker_comp₂ _ _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((preWhisker_comp₂ _ _ _) ⁻¹)
+  exact replace_sides₂ restricted (id₂ _) assembled
+
+/-- The identity of `X`, read as a functor over `r` from `X` postcomposed with `e`. -/
+def projection (X : CategoryOverBase S) : FunctorOverMap r (postcompose_base e X) X :=
+  SourceTransport.transport ((normalization r e retract X) ⁻¹) (id_over X)
+
+/-- This functor is natural in `X`. -/
+def naturality {X Y : CategoryOverBase S} (f : FunctorOverBase X Y) :
+    IdentificationOver (A := One)
+      (comp_over_map r (projection r e retract Y) (postcompose_over e f))
+      (comp_over f (projection r e retract X)) := by
+  have square := replace_sides₂ ((preWhisker_inverse _ _) ⁻¹) (id₂ _)
+    (inverse_square₂ (normalizationNaturality r e retract f))
+  have substitute := (SourceTransport.substitution ((normalization r e retract X) ⁻¹)
+    ((normalization r e retract Y) ⁻¹) f
+    (postcompose_over r (postcompose_over e f)).cell square (id_over Y)).symm
+  apply comp_identification_over ?_
+    (comp_identification_over substitute (ChangeOfBase.compositionComparison r _ _))
+  calc
+    IdentificationOver (A := One)
+        (SourceTransport.transport ((normalization r e retract X) ⁻¹) (comp_over (id_over Y) f))
+        (SourceTransport.transport ((normalization r e retract X) ⁻¹) f) :=
+      SourceTransport.compare _ (IdentificationOver.leftUnit f)
+    IdentificationOver (A := One) _
+        (SourceTransport.transport ((normalization r e retract X) ⁻¹) (comp_over f (id_over X))) :=
+      SourceTransport.compare _ (IdentificationOver.rightUnit f).symm
+    IdentificationOver (A := One) _ _ := SourceTransport.postcompose _ _ _
+
+end SCT.Over.BaseRetraction
+
+/-! ## Lifting into base changes -/
+
+namespace SCT.Over.BaseChange
+open SCT SCT.Operations SCT.Over SCT.Terminal.Constructions
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations
+variable {Γ : Context} {S T : CAT Γ} {r : MAP T S}
+  {X Y : CategoryOverBase S} (B : Presentation r X) (D : Presentation r Y)
+
+variable (e : MAP S T) (retract : (r ◦ e) =₁ id₁ S)
+
+/-- The lift of this functor into the base change along `r`. -/
+def sectionLift : FunctorOverBase (postcompose_base e X) B.over :=
+  lift B (BaseRetraction.projection r e retract X)
+
+/-- The lift is natural with respect to base change of functors. -/
+def sectionNaturality (f : FunctorOverBase X Y) : IdentificationOver (A := One)
+    (comp_over (sectionLift D e retract) (postcompose_over e f))
+    (comp_over (map B D f) (sectionLift B e retract)) := by
+  calc
+    IdentificationOver (A := One) _
+        (lift D (comp_over_map r (BaseRetraction.projection r e retract Y) (postcompose_over e f))) :=
+      liftRestrict D _ _
+    IdentificationOver (A := One) _
+        (lift D (comp_over f (BaseRetraction.projection r e retract X))) :=
+      liftComparison D (BaseRetraction.naturality r e retract f)
+    IdentificationOver (A := One) _ _ := (mapLift B D f _).symm
+
+end SCT.Over.BaseChange

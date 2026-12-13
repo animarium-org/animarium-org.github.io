@@ -1,0 +1,88 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS01_DependentProducts.EvaluationAtPullback
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS08_RelativePushoutsAndGluing.RelativeExtension
+
+/-! Dependent products extend compatible maps out of a pulled-back pushout.
+Only extension and its two relative images are needed here. No general
+pullback-preservation theorem for dependent products is used or asserted.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DependentProduct.PushoutExtension
+open SCT SCT.Operations SCT.Over SCT.Cocone SCT.Cocone.Relative
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations
+variable {Γ : Context} {S T : CAT Γ} {f : MAP S T} {Z : CategoryOverBase S}
+  (P : Presentation f Z)
+  {A B C D : CategoryOverBase T} {u : FunctorOverBase A B} {v : FunctorOverBase A C}
+  (source : Diagram u v D) (universal : SCT.Pushout.IsPushout source.underlying)
+  (aSource : Over.BaseChange.Presentation f A)
+  (bSource : Over.BaseChange.Presentation f B)
+  (cSource : Over.BaseChange.Presentation f C)
+  (dSource : Over.BaseChange.Presentation f D)
+  (left : FunctorOverBase bSource.over Z) (right : FunctorOverBase cSource.over Z)
+  (matching : IdentificationOver (A := One)
+    (comp_over left (Over.BaseChange.map aSource bSource u))
+    (comp_over right (Over.BaseChange.map aSource cSource v)))
+
+/-- Transpose the whole relative matching using evaluation's uniqueness. -/
+def transposed : Diagram u v P.product where
+  left := curryAtSource P bSource left
+  right := curryAtSource P cSource right
+  matching := by
+    apply uniqueAtSource P aSource
+    calc
+      IdentificationOver (A := One) _
+          (comp_over (P.toEvaluation.atSource bSource (curryAtSource P bSource left))
+            (Over.BaseChange.map aSource bSource u)) :=
+        P.toEvaluation.atSourcePrecompose aSource bSource _ u
+      IdentificationOver (A := One) _
+          (comp_over left (Over.BaseChange.map aSource bSource u)) :=
+        (betaAtSource P bSource left).precompose _
+      IdentificationOver (A := One) _
+          (comp_over right (Over.BaseChange.map aSource cSource v)) := matching
+      IdentificationOver (A := One) _
+          (comp_over (P.toEvaluation.atSource cSource (curryAtSource P cSource right))
+            (Over.BaseChange.map aSource cSource v)) :=
+        ((betaAtSource P cSource right).precompose _).symm
+      IdentificationOver (A := One) _ _ :=
+        (P.toEvaluation.atSourcePrecompose aSource cSource _ v).symm
+
+def extension : FunctorOverBase D P.product :=
+  Extension.value source universal (transposed P aSource bSource cSource left right matching)
+
+def value : FunctorOverBase dSource.over Z :=
+  P.toEvaluation.atSource dSource
+    (extension P source universal aSource bSource cSource left right matching)
+
+def leftImage : IdentificationOver (A := One)
+    (comp_over (value P source universal aSource bSource cSource dSource left right matching)
+      (Over.BaseChange.map bSource dSource source.left)) left := by
+  let lifted := extension P source universal aSource bSource cSource left right matching
+  calc
+    IdentificationOver (A := One) _
+        (P.toEvaluation.atSource bSource (comp_over lifted source.left)) :=
+      (P.toEvaluation.atSourcePrecompose bSource dSource lifted source.left).symm
+    IdentificationOver (A := One) _
+        (P.toEvaluation.atSource bSource (curryAtSource P bSource left)) :=
+      (Over.BaseChange.mapComparison bSource (Over.BaseChange.canonical f P.product)
+        (Extension.leftImage source universal
+          (transposed P aSource bSource cSource left right matching))).postcompose P.evaluation
+    IdentificationOver (A := One) _ _ := betaAtSource P bSource left
+
+def rightImage : IdentificationOver (A := One)
+    (comp_over (value P source universal aSource bSource cSource dSource left right matching)
+      (Over.BaseChange.map cSource dSource source.right)) right := by
+  let lifted := extension P source universal aSource bSource cSource left right matching
+  calc
+    IdentificationOver (A := One) _
+        (P.toEvaluation.atSource cSource (comp_over lifted source.right)) :=
+      (P.toEvaluation.atSourcePrecompose cSource dSource lifted source.right).symm
+    IdentificationOver (A := One) _
+        (P.toEvaluation.atSource cSource (curryAtSource P cSource right)) :=
+      (Over.BaseChange.mapComparison cSource (Over.BaseChange.canonical f P.product)
+        (Extension.rightImage source universal
+          (transposed P aSource bSource cSource left right matching))).postcompose P.evaluation
+    IdentificationOver (A := One) _ _ := betaAtSource P cSource right
+
+end SCT.DependentProduct.PushoutExtension

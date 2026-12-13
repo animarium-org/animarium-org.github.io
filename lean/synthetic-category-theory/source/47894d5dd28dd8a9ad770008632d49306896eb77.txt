@@ -1,0 +1,212 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.ArrowConePresentations
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.PostcompositionComposition
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS01_AdjointSections.AdjointSectionRecovery
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS04_DirectedEvaluation.SectionContractions
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS01_Fibrations.CartesianCocartesianFibrations.Fibrations
+
+/-! Images in the source-endpoint presentation of `C ×⃗_S S`.
+The presentation is the pullback of `ev₀ : Ar S → S` along `p`, so a map into
+it is an arrow of `S`, an object of `C`, and one identification in `S`. We
+record the native image of source evaluation, the image of a chosen lift, and
+how arrow cones change along a functor `a` with `p' ∘ a`.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DirectedPullback.SourceEndpointImages
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.DirectedPullback
+open SCT.Morphism SCT.Morphism.Family SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Ident.Coherence SCT.Ident.FunctorCoherence SCT.Ident.Inverses SCT.Ident.Specialization
+open SCT.Adjunction SCT.Morphism.Walking SCT.Isomorphism SCT.Fibration
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A A' B V W : CAT Γ}
+
+/-- The native endpoint cone of `f`: its arrow image, its source, and the
+evaluation frame. -/
+def native (f : MAP A B) : Cone (ev₀ : MAP (Ar B) B) f (Ar A) :=
+  ⟨funPost f, ev₀, Family.Postcomposition.evaluation zero f⟩
+
+/-- Source evaluation presents the native endpoint cone. -/
+def nativeImage (f : MAP A B) :
+    cone_restrict (DirectedEvaluation.source f) (SourceEndpointPresentation.canonical f) ≅ᶜ native f :=
+  SourceEndpointPresentation.image f ev₀ (f ◦ ev₁) _ (DirectedEvaluation.source f)
+    (DirectedEvaluation.sourceImage f)
+
+/-- Postcompose the right leg of an endpoint cone over `f' ∘ a` with `a`. -/
+def push (a : MAP A A') {f' : MAP A' B} (c : Cone (ev₀ : MAP (Ar B) B) (f' ◦ a) W) :
+    Cone (ev₀ : MAP (Ar B) B) f' W :=
+  ⟨c.left, a ◦ c.right, comp_assoc c.right a f' ∙ c.match⟩
+
+def pushCompare (a : MAP A A') {f' : MAP A' B} {c d : Cone (ev₀ : MAP (Ar B) B) (f' ◦ a) W}
+    (given : c ≅ᶜ d) : push a c ≅ᶜ push a d where
+  left := given.left
+  right := a ◁ given.right
+  compatible := by
+    calc
+      _ =₂ comp_assoc d.right a f' ∙ (d.match ∙ (ev₀ ◁ given.left)) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ comp_assoc d.right a f' ∙ (((f' ◦ a) ◁ given.right) ∙ c.match) := by
+        exact comp₂_cong (id₂ _) given.compatible
+      _ =₂ (comp_assoc d.right a f' ∙ ((f' ◦ a) ◁ given.right)) ∙ c.match := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((f' ◁ (a ◁ given.right)) ∙ comp_assoc c.right a f') ∙ c.match := by
+        exact comp₂_cong (Single.postWhisker_comp given.right a f') (id₂ _)
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+
+/-- Pushing commutes with restriction. -/
+def pushRestrict (a : MAP A A') {f' : MAP A' B} (c : Cone (ev₀ : MAP (Ar B) B) (f' ◦ a) W)
+    (r : MAP V W) : cone_restrict r (push a c) ≅ᶜ push a (cone_restrict r c) where
+  left := id₂ _
+  right := comp_assoc r c.right a
+  compatible := by
+    let P2 := comp_assoc (c.right ◦ r) a f'
+    let Q2 := comp_assoc r c.right (f' ◦ a)
+    let Q1 := comp_assoc r (a ◦ c.right) f'
+    let A1 := comp_assoc c.right a f'
+    let R := (c.match ▷ r) ∙ (comp_assoc r c.left (ev₀ : MAP (Ar B) B)) ⁻¹
+    let w := f' ◁ comp_assoc r c.right a
+    calc
+      _ =₂ P2 ∙ (Q2 ∙ R) := by
+        exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+      _ =₂ (P2 ∙ Q2) ∙ R := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (w ∙ (Q1 ∙ (A1 ▷ r))) ∙ R := by
+        exact comp₂_cong (Whiskered.pentagon_regrouped r c.right a f') (id₂ _)
+      _ =₂ w ∙ (Q1 ∙ ((A1 ▷ r) ∙ R)) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+      _ =₂ _ := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+          (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹))
+
+/-- The arrow cone of `F_a ∘ u` over `f'` is the pushed arrow cone of `u`
+over `f' ∘ a`. -/
+def composite (a : MAP A A') (f' : MAP A' B) :
+    cone_restrict (funPost (C := «[1]») a) (native f') ≅ᶜ push a (native (f' ◦ a)) where
+  left := funPost_comp a f'
+  right := Family.Postcomposition.evaluation zero a
+  compatible := by
+    let u := funPost (C := «[1]») a
+    let v := funPost (C := «[1]») f'
+    let t := comp_assoc (ev₀ : MAP (Ar A) A) a f'
+    let e := Family.Postcomposition.evaluation zero (f' ◦ a)
+    let k := (ev₀ : MAP (Ar B) B) ◁ funPost_comp (A := «[1]») a f'
+    let s := comp_assoc u v (ev₀ : MAP (Ar B) B)
+    let law := SCT.Fibration.PostcompositionComposition.evaluation zero a f'
+    calc
+      _ =₂ t ∙ (e ∙ k) := by exact comp₂_assoc _ _ _
+      _ =₂ t ∙ (((e ∙ k) ∙ s) ∙ s ⁻¹) := by
+        exact comp₂_cong (id₂ t) ((comp_inv_right (e ∙ k) s) ⁻¹)
+      _ =₂ (t ∙ ((e ∙ k) ∙ s)) ∙ s ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((f' ◁ Family.Postcomposition.evaluation zero a) ∙
+          (comp_assoc u (ev₀ : MAP (Ar A') A') f' ∙
+            (Family.Postcomposition.evaluation zero f' ▷ u))) ∙ s ⁻¹ := by
+        exact comp₂_cong law (id₂ _)
+      _ =₂ _ := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+
+/-- The source-endpoint image of `E_{f'} ∘ F_a ∘ u` is the pushed arrow cone
+of `u` over `f' ∘ a`. -/
+def evaluated (a : MAP A A') (f' : MAP A' B) (u : MAP W (Ar A)) :
+    cone_restrict (DirectedEvaluation.source f' ◦ (funPost (C := «[1]») a ◦ u))
+      (SourceEndpointPresentation.canonical f') ≅ᶜ push a (cone_restrict u (native (f' ◦ a))) := by
+  calc
+    _ ≅ᶜ cone_restrict (funPost (C := «[1]») a ◦ u)
+        (cone_restrict (DirectedEvaluation.source f') (SourceEndpointPresentation.canonical f')) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (funPost (C := «[1]») a ◦ u) (native f') := by
+      exact cone_identification_restrict_One _ (nativeImage f')
+    _ ≅ᶜ cone_restrict u (cone_restrict (funPost (C := «[1]») a) (native f')) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict u (push a (native (f' ◦ a))) := by
+      exact cone_identification_restrict_One _ (composite a f')
+    _ ≅ᶜ _ := by exact pushRestrict a _ u
+
+/-- A cone over `f' ∘ a` is identified with another once its push along `a`
+is, provided the right legs are identified compatibly with that push. -/
+def pushReflect (a : MAP A A') {f' : MAP A' B} {c d : Cone (ev₀ : MAP (Ar B) B) (f' ◦ a) W}
+    (given : push a c ≅ᶜ push a d) (right : c.right =₁ d.right) (image : (a ◁ right) =₂ given.right) :
+    c ≅ᶜ d where
+  left := given.left
+  right := right
+  compatible := by
+    let A := comp_assoc c.right a f'
+    let A' := comp_assoc d.right a f'
+    let e := (ev₀ : MAP (Ar B) B) ◁ given.left
+    calc
+      _ =₂ A' ⁻¹ ∙ ((A' ∙ d.match) ∙ e) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ ((inv_comp_left A' _) ⁻¹)
+      _ =₂ A' ⁻¹ ∙ ((f' ◁ given.right) ∙ (A ∙ c.match)) := by
+        exact comp₂_cong (id₂ _) given.compatible
+      _ =₂ A' ⁻¹ ∙ (((f' ◁ (a ◁ right)) ∙ A) ∙ c.match) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (comp₂_cong (postWhisker f' ◁ (image ⁻¹)) (id₂ _))
+          (id₂ _) ∙ ((comp₂_assoc _ _ _) ⁻¹))
+      _ =₂ A' ⁻¹ ∙ ((A' ∙ ((f' ◦ a) ◁ right)) ∙ c.match) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong ((Single.postWhisker_comp right a f') ⁻¹) (id₂ _))
+      _ =₂ _ := by
+        exact inv_comp_left A' _ ∙ comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+
+/-- The point-evaluation normalization of `F_a ∘ u`. -/
+def pointNormal (a : MAP A A') (u : MAP W (Ar A)) :
+    ((ev₀ : MAP (Ar A') A') ◦ (funPost (C := «[1]») a ◦ u)) =₁ (a ◦ ((ev₀ : MAP (Ar A) A) ◦ u)) :=
+  comp_assoc u ev₀ a ∙ SCT.Ident.Triangle.restrict_triangle ev₀ (funPost (C := «[1]») a)
+    (Family.Postcomposition.evaluation zero a) u
+
+/-- The source leg of the endpoint image of a family `w`. -/
+def sourceLeg (f : MAP A B) (w : MAP W (Ar A)) :
+    ((SourceEndpointPresentation.canonical f).right ◦ (DirectedEvaluation.source f ◦ w)) =₁
+      ((ev₀ : MAP (Ar A) A) ◦ w) :=
+  ((nativeImage f).right ▷ w) ∙
+    (comp_assoc w (DirectedEvaluation.source f) (SourceEndpointPresentation.canonical f).right) ⁻¹
+
+/-- The source leg is natural in the family. -/
+def sourceLegNatural (f : MAP A B) {w w' : MAP W (Ar A)} (γ : w =₁ w') :
+    (sourceLeg f w' ∙ ((SourceEndpointPresentation.canonical f).right ◁
+        (DirectedEvaluation.source f ◁ γ))) =₂
+      (((ev₀ : MAP (Ar A) A) ◁ γ) ∙ sourceLeg f w) := by
+  let n := (nativeImage f).right
+  let Es := DirectedEvaluation.source f
+  let src := (SourceEndpointPresentation.canonical f).right
+  let a := comp_assoc w Es src
+  let a' := comp_assoc w' Es src
+  let X := src ◁ (Es ◁ γ)
+  let Y := (src ◦ Es) ◁ γ
+  have whisker : (a' ⁻¹ ∙ X) =₂ (Y ∙ a ⁻¹) := by
+    calc
+      _ =₂ a' ⁻¹ ∙ ((X ∙ a) ∙ a ⁻¹) := by exact comp₂_cong (id₂ _) ((comp_inv_right X a) ⁻¹)
+      _ =₂ (a' ⁻¹ ∙ (X ∙ a)) ∙ a ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ (a' ⁻¹ ∙ (a' ∙ Y)) ∙ a ⁻¹ := by
+        exact comp₂_cong (comp₂_cong (id₂ _) ((Single.postWhisker_comp γ Es src) ⁻¹)) (id₂ _)
+      _ =₂ _ := by exact comp₂_cong (inv_comp_left a' Y) (id₂ _)
+  calc
+    _ =₂ (n ▷ w') ∙ (a' ⁻¹ ∙ X) := by exact comp₂_assoc _ _ _
+    _ =₂ (n ▷ w') ∙ (Y ∙ a ⁻¹) := by exact comp₂_cong (id₂ _) whisker
+    _ =₂ ((n ▷ w') ∙ Y) ∙ a ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (((ev₀ : MAP (Ar A) A) ◁ γ) ∙ (n ▷ w)) ∙ a ⁻¹ := by
+      exact comp₂_cong (SCT.Ident.Specialization.interchange n γ) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+/-- The right leg of `evaluated`: point normalization after the source leg. -/
+def evaluatedRight (a : MAP A A') (f' : MAP A' B) (u : MAP W (Ar A)) :
+    (evaluated a f' u).right =₂ (pointNormal a u ∙ sourceLeg f' (funPost (C := «[1]») a ◦ u)) :=
+  (comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _) ⁻¹
+
+section Lift
+variable {f : MAP A B} (rezk : RezkCondition (category f (id₁ B)))
+  (given : IsCocartesianFibration f)
+
+/-- The native cone of a chosen lift is the canonical cone of its input. -/
+def lift (d : MAP W (category f (id₁ B))) :
+    cone_restrict (given.sectionFunctor ◦ d) (native f) ≅ᶜ
+      cone_restrict d (SourceEndpointPresentation.canonical f) := by
+  calc
+    _ ≅ᶜ cone_restrict (given.sectionFunctor ◦ d)
+        (cone_restrict (DirectedEvaluation.source f) (SourceEndpointPresentation.canonical f)) := by
+      exact cone_identification_restrict_One _ (cone_inverse (nativeImage f))
+    _ ≅ᶜ cone_restrict (DirectedEvaluation.source f ◦ (given.sectionFunctor ◦ d))
+        (SourceEndpointPresentation.canonical f) := by
+      exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ _ := by
+      exact cone_action_One _ (SectionContractions.contraction (DirectedEvaluation.source f)
+        given.sectionFunctor (given.unitIdentification rezk) d)
+end Lift
+
+end SCT.DirectedPullback.SourceEndpointImages

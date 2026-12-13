@@ -1,0 +1,136 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS04_ConservativeFibrations.ContextualConservativity
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS01_Groupoids.GroupoidPullbacks.Pullbacks
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS01_Realizations.RealizationFullness.Fullness
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS04_ConservativeFibrations.ConservativeFibrations
+
+/-! Groupoidness of actual point fibers reflects isomorphisms at literal
+One-points, using target Rezk and the complete image of the chosen pullback lift.
+Applying this result in every actual anima extension supplies coherent
+conservativity and the cocartesian-to-left-fibration implication. The contextual
+and structural witnesses are explicit, and the inverse is the original chosen
+cocartesian section. No assertion about a single generic fiber is used.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.GroupoidFiberReflection
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Isomorphism
+open SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.Functoriality
+open SCT.Over SCT.Over.Factorization SCT.Cone SCT.Pullback
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : CAT Γ}
+
+section Point
+variable (f : MAP A B) (rezkB : RezkCondition B)
+  (a : MAP One (Ar A))
+  (given : Factorization (projection (C := B)) (funPost f ◦ a))
+
+/-- The actual image-Iso factor determines the point defining the fiber. -/
+def imageConstant : Factorization (identityArrow (C := B)) (funPost f ◦ a) :=
+  comp_over (Realization.isoComparison B rezkB) given
+
+local notation "c" => imageConstant f rezkB a given
+local notation "b" => factor c
+local notation "H" => funUncurry a
+
+def pointCone : Cone f b (One ×ₛ «[1]») where
+  left := H
+  right := pr₁
+  «match» := by
+    calc
+      f ◦ H =₁ funUncurry (funPost f ◦ a) := by
+        exact (funPost_uncurry f a) ⁻¹
+      _ =₁ funUncurry (identityArrow ◦ b) := by
+        exact (evaluate_cong funEval (triangle c)) ⁻¹
+      _ =₁ b ◦ pr₁ := by exact Groupoid.Constants.restriction b
+
+local notation "test" => pointCone f rezkB a given
+
+def lift : MAP (One ×ₛ «[1]») (Pullback f b) := pullback_factor test
+
+local notation "lifted" => lift f rezkB a given
+
+/-- The entire chosen pullback image, including its matching compatibility. -/
+def liftImage :
+    ConeIdentification₁ (cone_restrict lifted (pullback_cone f b)) test :=
+  pullback_factor_β test
+
+def constantFactor
+    (fibers : (point : MAP One B) → Groupoid.IsGroupoid (Pullback f point)) :
+    Factorization (identityArrow (C := A)) a := by
+  let presentation : Groupoid.ConstantPresentation lifted :=
+    Groupoid.presentConstant (fibers b) lifted
+  let vertex : MAP One A := pullback₁ ◦ (presentation).vertex
+  have diagramImage : H =₁ vertex ◦ pr₁ := by
+    calc
+      H =₁ pullback₁ ◦ lifted := by
+        exact ((liftImage f rezkB a given).left) ⁻¹
+      _ =₁ pullback₁ ◦ ((presentation).vertex ◦ pr₁) := by
+        exact pullback₁ ◁ (presentation).image
+      _ =₁ vertex ◦ pr₁ := by exact (comp_assoc _ _ _) ⁻¹
+  refine FunctorOverBase.functor_over vertex ?_
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal «[1]» A)
+  calc
+    funUncurry (identityArrow ◦ vertex) =₁ vertex ◦ pr₁ := by
+      exact Groupoid.Constants.restriction vertex
+    _ =₁ H := by exact diagramImage ⁻¹
+end Point
+
+/-- Only target Rezk and the stated actual point-fiber witnesses are used. -/
+def pointFiberReflectsIso (f : MAP A B) (rezkB : RezkCondition B)
+    (fibers : (b : MAP One B) → Groupoid.IsGroupoid (Pullback f b)) :
+    ContextualConservativity.ReflectsIsomorphisms f := by
+  intro a given
+  exact comp_over
+    (FunctorOverBase.functor_over (identityIso A) (identityIsoArrow A))
+    (constantFactor f rezkB a given fibers)
+
+end SCT.FunctorialityUniversals.GroupoidFiberReflection
+
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.GroupoidFiberReflection
+open SCT SCT.Operations SCT.Contexts SCT.Morphism SCT.Morphism.Walking
+open SCT.Fibration SCT.Isomorphism SCT.Triangle SCT.Square.Gluing SCT.Equivalence
+open SCT.Pullback
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : CAT Γ} (f : MAP A B)
+  (W : (X : AN Γ) → Core Γ (extend Γ X))
+  (P : (X : AN Γ) → Products.Data (W X))
+  (S : (X : AN Γ) → Sums.Data (W X))
+  (U : (X : AN Γ) → Sums.Universal (W X) (P X) (S X))
+  (e : (X : AN Γ) → Equiv ((S X).total (One : CAT (extend Γ X))) X.category)
+  (Q : (X : AN Γ) → PreservesProducts (W X))
+  (I : (X : AN Γ) → Equiv ((W X).obj («[1]» : CAT Γ)) («[1]» : CAT (extend Γ X)))
+  (sourceArrowEquiv :
+    (X : AN Γ) → IsEquiv (FunctorComparison.comparison (Q X) «[1]» A))
+  (localSourceRezk : (X : AN Γ) → RezkCondition ((W X).obj A))
+  (localTargetRezk : (X : AN Γ) → RezkCondition ((W X).obj B))
+  (fibers : (X : AN Γ) → (b : MAP One ((W X).obj B)) →
+    Groupoid.IsGroupoid (Pullback ((W X).map f) b))
+  {categories : Localization.InvertingCategories Γ}
+  (globalInterval : Realization.Presentation categories («[1]» (Γ := Γ)))
+
+/-- The local theorem is applied in each actual extended context before readback. -/
+def reflectsConstants : Conservativity.ReflectsConstants f :=
+  ContextualConservativity.reflectsConstants f W P S U e Q I
+    sourceArrowEquiv localSourceRezk
+    (fun X => pointFiberReflectsIso ((W X).map f) (localTargetRezk X) (fibers X))
+    globalInterval
+
+/-- The inverse is the original section of the given cocartesian fibration. -/
+def leftFibration
+    (given : IsCocartesianFibration f)
+    (rezk : RezkCondition (DirectedPullback.category f (id₁ B)))
+    (segal : IsEquiv (short_edges (DirectedPullback.category f (id₁ B))))
+    (arrowSegal : IsEquiv (short_edges (Ar (DirectedPullback.category f (id₁ B)))))
+    (squares : SquareCondition (DirectedPullback.category f (id₁ B))) :
+    IsLeftFibration f :=
+  ConservativeFibrations.leftFibration f
+    (reflectsConstants f W P S U e Q I sourceArrowEquiv
+      localSourceRezk localTargetRezk fibers globalInterval)
+    given rezk segal arrowSegal squares
+
+end SCT.FunctorialityUniversals.GroupoidFiberReflection

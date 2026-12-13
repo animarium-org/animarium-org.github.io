@@ -1,0 +1,122 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS03_FunctorsOfTwoVariables.ConstructionRecipes.ConstructionRecipes
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.FixedSideSquares
+
+/-! # Naturality of recipes
+
+The identifications `e(σ) ∘ r = e(τ)` produced by a recipe are natural in the
+interpretations and in `r`. In particular, a recipe applied to a tuple is
+natural in the values of the variables.
+
+Manuscript: Section 1.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Construction.Naturality
+open SCT SCT.Operations SCT.Ident.Coherence
+open SCT.Ident.Square SCT.Ident.Triangle SCT.Ident.Whiskering
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Product.Pairing SCT.Product.PairingRestriction SCT.Product.BinaryFunctors
+open SCT.Construction.Variables
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {V : CAT Γ → Type} {P Q A X : CAT Γ}
+
+/-- The action of a recipe on families of identifications of the variables. -/
+def action (σ τ : Env V P)
+    (leaves : ∀ {A} (v : V A), MAP X (Ident (σ v) (τ v))) :
+    {A : CAT Γ} → (e : Expr V A) → MAP X (Ident (interpret σ e) (interpret τ e))
+  | _, .var v => leaves v
+  | _, .post F e => F ◁ action σ τ leaves e
+  | _, .tuple e f => pair_eq (action σ τ leaves e) (action σ τ leaves f)
+  | _, .binary F e f => binary_cong F (action σ τ leaves e) (action σ τ leaves f)
+
+/-- Pairing two commutative squares of families gives a commutative square. -/
+def pairSquares {B C : CAT Γ} {a b a' b' : MAP P B} {c d c' d' : MAP P C}
+    {top₁ : MAP X (Ident a b)} {bottom₁ : MAP X (Ident a' b')}
+    {left₁ : a =₁ a'} {right₁ : b =₁ b'}
+    {top₂ : MAP X (Ident c d)} {bottom₂ : MAP X (Ident c' d')}
+    {left₂ : c =₁ c'} {right₂ : d =₁ d'}
+    (first : FixedSides.Square top₁ bottom₁ left₁ right₁)
+    (second : FixedSides.Square top₂ bottom₂ left₂ right₂) :
+    FixedSides.Square (pair_eq top₁ top₂) (pair_eq bottom₁ bottom₂)
+      (pair_eq left₁ left₂) (pair_eq right₁ right₂) :=
+  replace_sides₂ (pair_eq_constant left₁ left₂) (pair_eq_constant right₁ right₂)
+    (pair_eq_square first second)
+
+/-- `e(σ) ∘ r = e(τ)` is natural in `r` and in `τ`, given naturality for the variables. -/
+def substituteNatural (σ : Env V P) (τ τ' : Env V Q) {r r' : MAP Q P}
+    (δ : MAP X (Ident r r'))
+    (leaves : ∀ {A} (v : V A), (σ v ◦ r) =₁ τ v)
+    (leaves' : ∀ {A} (v : V A), (σ v ◦ r') =₁ τ' v)
+    (changes : ∀ {A} (v : V A), MAP X (Ident (τ v) (τ' v)))
+    (squares : ∀ {A} (v : V A),
+      FixedSides.Square (σ v ◁ δ) (changes v) (leaves v) (leaves' v)) :
+    {A : CAT Γ} → (e : Expr V A) →
+      FixedSides.Square (interpret σ e ◁ δ) (action τ τ' changes e)
+        (substitute σ τ r leaves e) (substitute σ τ' r' leaves' e)
+  | _, .var v => squares v
+  | _, .post F e =>
+      post_triangle_inner F (interpret σ e) δ (action τ τ' changes e)
+        (substitute σ τ r leaves e) (substitute σ τ' r' leaves' e)
+        (substituteNatural σ τ τ' δ leaves leaves' changes squares e)
+  | _, .tuple e f =>
+      FixedSides.followedBy
+        (pair_pre_natural_substitution (interpret σ e) (interpret σ f) δ)
+        (pairSquares
+          (substituteNatural σ τ τ' δ leaves leaves' changes squares e)
+          (substituteNatural σ τ τ' δ leaves leaves' changes squares f))
+  | _, .binary F e f =>
+      FixedSides.followedBy
+        (binary_pre_substitution F (interpret σ e) (interpret σ f) δ)
+        (FixedSides.post F (pairSquares
+          (substituteNatural σ τ τ' δ leaves leaves' changes squares e)
+          (substituteNatural σ τ τ' δ leaves leaves' changes squares f)))
+
+/-- Identifications of values give an identification of the tuples. -/
+def tupleAction : {b : Bindings Γ} → (values values' : Values b P) →
+    (∀ {A} (v : Var b A), MAP X (Ident (env values v) (env values' v))) →
+    MAP X (Ident (tuple values) (tuple values'))
+  | _, .single _, .single _, changes => changes .single
+  | _, .snoc values _, .snoc values' _, changes =>
+      pair_eq (tupleAction values values' (fun v => changes (.prev v))) (changes .last)
+
+/-- Each projection applied to the tuple is natural in the values. -/
+def coordinateImagesNatural : {b : Bindings Γ} → (values values' : Values b P) →
+    (changes : ∀ {A} (v : Var b A), MAP X (Ident (env values v) (env values' v))) →
+    {A : CAT Γ} → (v : Var b A) →
+      FixedSides.Square (coordinates b v ◁ tupleAction values values' changes) (changes v)
+        (coordinateImages values v) (coordinateImages values' v)
+  | _, .single _, .single _, changes, _, .single =>
+      postWhisker_id (changes .single)
+  | _, .snoc (.single _) _, .snoc (.single _) _, changes, _, .prev .single =>
+      pair_eq_triangle₁ (changes (.prev .single)) (changes .last)
+  | _, .snoc (.snoc values a) b, .snoc (.snoc values' a') b', changes, _, .prev v => by
+      let prefixChange := tupleAction (.snoc values a) (.snoc values' a')
+        (fun v => changes (.prev v))
+      let wholeChange := pair_eq prefixChange (changes .last)
+      have project : FixedSides.Square (pr₁ ◁ wholeChange) prefixChange
+          (pair_β₁ (tuple (.snoc values a)) b) (pair_β₁ (tuple (.snoc values' a')) b') :=
+        pair_eq_triangle₁ prefixChange (changes .last)
+      have postProject := post_triangle_inner (coordinates _ v) pr₁ wholeChange prefixChange
+        (pair_β₁ (tuple (.snoc values a)) b) (pair_β₁ (tuple (.snoc values' a')) b') project
+      exact FixedSides.followedBy postProject
+        (coordinateImagesNatural (.snoc values a) (.snoc values' a')
+          (fun v => changes (.prev v)) v)
+  | _, .snoc (.single _) _, .snoc (.single _) _, changes, _, .last =>
+      pair_eq_triangle₂ (changes (.prev .single)) (changes .last)
+  | _, .snoc (.snoc values a) _, .snoc (.snoc values' a') _, changes, _, .last =>
+      pair_eq_triangle₂
+        (tupleAction (.snoc values a) (.snoc values' a') (fun v => changes (.prev v)))
+        (changes .last)
+
+/-- A recipe applied to a tuple is natural in the values. -/
+def recipeImageNatural {b : Bindings Γ} (values values' : Values b P)
+    (changes : ∀ {A} (v : Var b A), MAP X (Ident (env values v) (env values' v)))
+    (e : Expr (Var b) A) :
+    FixedSides.Square (interpret (coordinates b) e ◁ tupleAction values values' changes)
+      (action (env values) (env values') changes e)
+      (recipeImage values e) (recipeImage values' e) :=
+  substituteNatural (coordinates b) (env values) (env values')
+    (tupleAction values values' changes) (coordinateImages values) (coordinateImages values')
+    changes (coordinateImagesNatural values values' changes) e
+
+end SCT.Construction.Naturality

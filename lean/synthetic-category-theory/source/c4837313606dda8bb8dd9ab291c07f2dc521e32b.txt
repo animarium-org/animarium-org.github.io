@@ -1,0 +1,94 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS03_ContextChange.TotalArrowFamilies
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS06_IteratedContexts.TotalArrowsTheory
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS02_Recovery.MapsIntoTotals
+
+/-! Relate the arrows projected by a contextual map X → W C to the arrows
+projected by its transpose Σ X → C.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Sums.TotalArrowFamilies
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Theory SCT.FunctorCategory.Functoriality
+open SCT.Equivalence SCT.Ident.Coherence SCT.Contexts.Recovery
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {K : AN Γ} (T : ContextTheory) {X P : CAT (extend Γ K)} {C : CAT Γ}
+local notation "E" => (T.extension K)
+local notation "W" => ContextExtension.weakening (T.extension K)
+local notation "S" => ContextExtension.sums (T.extension K)
+local notation "cmp(" Y ")" => ArrowTransport.map (T.extension K).finite.products (T.extension K).interval.interval Y
+local notation "weq(" Y ")" => ArrowTransport.mapIsEquiv (T.extension K).finite.products
+  (T.extension K).interval.interval Y ((T.extension K).functors.isEquiv «[1]» Y)
+local notation "top(" Y ")" => T.totalArrowMap (A := K) Y
+
+/-- Turn an arrow family in X into an arrow family in its total. -/
+def totalFamily (u : MAP P (Ar X)) : MAP ((S).total P) (Ar ((S).total X)) :=
+  top(X) ◦ (S).map u
+
+variable (f : MAP X ((T.extension K).weakening.obj C)) (u : MAP P (Ar X))
+
+/-- The arrow family in W(Ar C) whose contextual reading is f applied to u. -/
+def projectedFamily : MAP P ((W).obj (Ar C)) :=
+  (weq(C)).inverse ◦ (funPost f ◦ u)
+
+def projectedImage : cmp(C) ◦ projectedFamily T f u =₁ funPost f ◦ u := by
+  calc
+    _ =₁ (cmp(C) ◦ (weq(C)).inverse) ◦ (funPost f ◦ u) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ (funPost f ◦ u) := by exact (weq(C)).right_inverse_law ⁻¹ ▷ _
+    _ =₁ _ := by exact comp_unitL _
+
+/-- Projecting the total family along Σ X → C gives the transpose of the
+projected contextual family. -/
+def totalProjection : (funPost ((S).extend f) ◦ totalFamily T u) =₁ (S).extend (projectedFamily T f u) := by
+  let g := (S).extend f
+  let a := funPost (C := «[1]») ((S).pair X)
+  have read : cmp((S).total X) ◦ (S).flatten top(X) =₁ a := by
+    calc
+      _ =₁ cmp((S).total X) ◦ ((weq((S).total X)).inverse ◦ a) := by
+        exact _ ◁ Substitution.TotalArrows.topImage S (E).terminalSum (E).finite.products (E).interval X _
+      _ =₁ (cmp((S).total X) ◦ (weq((S).total X)).inverse) ◦ a := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ _ := by exact comp_unitL _ ∙ ((weq((S).total X)).right_inverse_law ⁻¹ ▷ _)
+  have image : cmp(C) ◦ (S).flatten (funPost g ◦ top(X)) =₁ funPost (C := «[1]» (Γ := extend Γ K)) f := by
+    calc
+      _ =₁ cmp(C) ◦ ((W).map (funPost g) ◦ (S).flatten top(X)) := by exact _ ◁ (S).flattenPost _ _
+      _ =₁ (cmp(C) ◦ (W).map (funPost g)) ◦ (S).flatten top(X) := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (funPost ((W).map g) ◦ cmp((S).total X)) ◦ (S).flatten top(X) := by
+        exact ArrowTransport.post (E).finite.products (E).interval.interval g ▷ _
+      _ =₁ funPost ((W).map g) ◦ a := by exact (_ ◁ read) ∙ comp_assoc _ _ _
+      _ =₁ _ := by
+        exact funPost_cong (C := «[1]») (((S).beta f) ⁻¹) ∙ funPost_comp ((S).pair X) ((W).map g)
+  apply (Sums.Reflection.extendComparison (E).products S (E).sumUniversal)
+  apply equiv_reflect (weq(C))
+  calc
+    _ =₁ funPost f ◦ u := by exact projectedImage T f u
+    _ =₁ (cmp(C) ◦ (S).flatten (funPost g ◦ top(X))) ◦ u := by exact image ⁻¹ ▷ _
+    _ =₁ cmp(C) ◦ ((S).flatten (funPost g ◦ top(X)) ◦ u) := by exact comp_assoc _ _ _
+    _ =₁ cmp(C) ◦ (S).flatten ((funPost g ◦ top(X)) ◦ (S).map u) := by exact _ ◁ ((S).flattenPre _ _) ⁻¹
+    _ =₁ _ := by exact _ ◁ Sums.Reflection.action S (comp_assoc _ _ _)
+
+/-- A parameter in the extended context presenting an arbitrary arrow family
+in the total category. The comparison identifies the family over its parameter. -/
+structure FamilyPresentation {R : CAT Γ} (r : MAP R (Ar ((T.extension K).sums.total X))) where
+  parameter : CAT (extend Γ K)
+  arrows : MAP parameter (Ar X)
+  index : Equiv ((T.extension K).sums.total parameter) R
+  image : totalFamily T arrows =₁ r ◦ index.functor
+
+def presentFamily {R : CAT Γ} (r : MAP R (Ar ((T.extension K).sums.total X))) :
+    FamilyPresentation T r := by
+  let e := (T.totalArrowEquivalence X).isEquiv
+  let toTotal := e.inverse ◦ r
+  let v := MapsIntoTotals.contextualMap (T.extension K) toTotal
+  let index := MapsIntoTotals.recoverParameter (T.extension K) toTotal
+  refine ⟨_, v, index, ?_⟩
+  calc
+    _ =₁ top(X) ◦ (toTotal ◦ index.functor) := by exact _ ◁ MapsIntoTotals.totalImage _ _
+    _ =₁ (top(X) ◦ (e.inverse ◦ r)) ◦ index.functor := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ ((top(X) ◦ e.inverse) ◦ r) ◦ index.functor := by exact (comp_assoc _ _ _) ⁻¹ ▷ _
+    _ =₁ (id₁ _ ◦ r) ◦ index.functor := by exact (e.right_inverse_law ⁻¹ ▷ _) ▷ _
+    _ =₁ _ := by exact comp_unitL _ ▷ _
+
+end SCT.Contexts.Sums.TotalArrowFamilies
+end

@@ -1,0 +1,123 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.EndpointSquares
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.FunctorPullbacks
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.EvaluationSubstitution.EvaluationTransport
+
+/-! The literal endpoint-naturality arrow face is universal by a full
+uncurried comparison, retaining both original postcomposition beta frames.
+
+Manuscript: Section 4.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DirectedEvaluation.PullbackArrowFace
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Cone SCT.Cone.Identifications
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.Currying SCT.Over.Square SCT.Fibration
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Pullback.Squares SCT.Cone.Universality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context}
+
+private def compositionFrame {I A B C : CAT Γ} (f : MAP A B) (g : MAP B C) :
+    (funPost_β (C := I) (g ◦ f) ∙ evaluate_eq funEval (funPost_comp (A := I) f g)) =₂
+      ((comp_assoc (funEval (C := I) (D := A)) f g) ⁻¹ ∙
+        ((g ◁ funPost_β (C := I) f) ∙ funPost_uncurry g (funPost (C := I) f))) := by
+  calc
+    _ =₂ funPost_β (C := I) (g ◦ f) ∙
+        ((funPost_β (C := I) (g ◦ f)) ⁻¹ ∙
+          (((comp_assoc (funEval (C := I) (D := A)) f g) ⁻¹ ∙ (g ◁ funPost_β (C := I) f)) ∙
+            funPost_uncurry g (funPost (C := I) f))) := by
+      exact comp₂_cong (id₂ _) (PostcompositionComposition.uncurryImage f g)
+    _ =₂ ((comp_assoc (funEval (C := I) (D := A)) f g) ⁻¹ ∙ (g ◁ funPost_β (C := I) f)) ∙
+        funPost_uncurry g (funPost (C := I) f) := by exact comp_inv_left _ _
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+variable {A B A' B' : CAT Γ}
+  (f : MAP A B) (f' : MAP A' B') (a : MAP A A') (c : MAP B B')
+  (first : (c ◦ f) =₁ (f' ◦ a))
+local notation "e" => funEval (C := «[1]») (D := A)
+local notation "eval" => evaluate_eq (funEval (C := «[1]») (D := B'))
+local notation "δ" => (first ⁻¹) ⁻¹
+local notation "bf" => funPost_β (C := «[1]») f
+local notation "ba" => funPost_β (C := «[1]») a
+local notation "tc" => funPost_uncurry c (funPost (C := «[1]») f)
+local notation "ta" => funPost_uncurry f' (funPost (C := «[1]») a)
+local notation "Ac" => comp_assoc e f c
+local notation "Aa" => comp_assoc e a f'
+local notation "Bc" => funPost_β (C := «[1]») (c ◦ f)
+local notation "Ba" => funPost_β (C := «[1]») (f' ◦ a)
+local notation "lc" => funPost_comp (A := «[1]») f c
+local notation "la" => funPost_comp (A := «[1]») a f'
+local notation "mid" => funPost_cong (C := «[1]») δ
+local notation "U" => (c ◁ bf) ∙ tc
+local notation "V" => (f' ◁ ba) ∙ ta
+
+private def original : Cone c f' A := ⟨f, a, first⟩
+def matching : (funPost (C := «[1]») c ◦ funPost f) =₁ (funPost f' ◦ funPost a) :=
+  SquareEquality.source_identification (EndpointSquares.naturality zero (⟨a, c, first ⁻¹⟩ : Square f f'))
+local notation "κ" => matching f f' a c first
+local notation "Q" => Cone.match (cone_restrict e (original f f' a c first))
+
+example : κ = ((la ⁻¹ ∙ mid) ∙ lc) := rfl
+
+def cone : Cone (funPost (C := «[1]») c) (funPost f') (Ar A) :=
+  ⟨funPost f, funPost a, κ⟩
+
+private def evaluationExpansion : eval κ =₂ ((eval la) ⁻¹ ∙ (eval mid ∙ eval lc)) := by
+  calc
+    _ =₂ eval (la ⁻¹ ∙ (mid ∙ lc)) := by exact evaluate_eq_cong _ (comp₂_assoc _ _ _)
+    _ =₂ eval (la ⁻¹) ∙ eval (mid ∙ lc) := by exact evaluate_eq_composition _ _ _
+    _ =₂ _ := by exact comp₂_cong (evaluate_eq_inverse _ la) (evaluate_eq_composition _ _ _)
+
+/-- The original endpoint-naturality matching has the required uncurried image. -/
+private def matchingImage : (V ∙ eval κ) =₂ (Q ∙ U) := by
+  have rightFrame : V =₂ (Aa ∙ (Ba ∙ eval la)) := by
+    calc
+      _ =₂ Aa ∙ (Aa ⁻¹ ∙ V) := by exact (comp_inv_left Aa V) ⁻¹
+      _ =₂ _ := by exact comp₂_cong (id₂ Aa) ((compositionFrame a f') ⁻¹)
+  have middleFrame : (Ba ∙ eval mid) =₂ ((δ ▷ e) ∙ Bc) :=
+    unconst_sides₂ (funPost_eq_evaluation δ)
+  calc
+    _ =₂ V ∙ ((eval la) ⁻¹ ∙ (eval mid ∙ eval lc)) := by
+      exact comp₂_cong (id₂ V) (evaluationExpansion f f' a c first)
+    _ =₂ (Aa ∙ (Ba ∙ eval la)) ∙ ((eval la) ⁻¹ ∙ (eval mid ∙ eval lc)) := by
+      exact comp₂_cong rightFrame (id₂ _)
+    _ =₂ Aa ∙ (Ba ∙ (eval la ∙ ((eval la) ⁻¹ ∙ (eval mid ∙ eval lc)))) := by
+      exact comp₂_cong (id₂ Aa) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+    _ =₂ Aa ∙ (Ba ∙ (eval mid ∙ eval lc)) := by
+      exact comp₂_cong (id₂ Aa) (comp₂_cong (id₂ Ba) (comp_inv_left _ _))
+    _ =₂ Aa ∙ ((Ba ∙ eval mid) ∙ eval lc) := by exact comp₂_cong (id₂ Aa) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ Aa ∙ (((δ ▷ e) ∙ Bc) ∙ eval lc) := by exact comp₂_cong (id₂ Aa) (comp₂_cong middleFrame (id₂ _))
+    _ =₂ Aa ∙ ((δ ▷ e) ∙ (Bc ∙ eval lc)) := by exact comp₂_cong (id₂ Aa) (comp₂_assoc _ _ _)
+    _ =₂ Aa ∙ ((δ ▷ e) ∙ (Ac ⁻¹ ∙ U)) := by
+      exact comp₂_cong (id₂ Aa) (comp₂_cong (id₂ _) (compositionFrame f c))
+    _ =₂ Aa ∙ ((first ▷ e) ∙ (Ac ⁻¹ ∙ U)) := by
+      exact comp₂_cong (id₂ Aa) (comp₂_cong (preWhisker e ◁ inverse_inverse first) (id₂ _))
+    _ =₂ Q ∙ U := by exact comp₂_prefix_assoc _ _ _ _
+
+def uncurryComparison : CurriedCones.uncurry (cone f f' a c first) ≅ᶜ
+    cone_restrict e (original f f' a c first) where
+  left := bf
+  right := ba
+  compatible := by
+    apply cancel_right tc
+    calc
+      _ =₂ Q ∙ U := by exact comp₂_assoc _ _ _
+      _ =₂ V ∙ eval κ := by exact (matchingImage f f' a c first) ⁻¹
+      _ =₂ (f' ◁ ba) ∙ (ta ∙ eval κ) := by exact comp₂_assoc _ _ _
+      _ =₂ (f' ◁ ba) ∙ ((ta ∙ (eval κ ∙ tc ⁻¹)) ∙ tc) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (comp₂_assoc _ _ _) (id₂ _) ∙
+          (inv_comp_right (ta ∙ eval κ) tc) ⁻¹)
+      _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+
+def comparison : cone f f' a c first ≅ᶜ Pullbacks.mappedCone «[1]» (original f f' a c first) :=
+  CurriedCones.reflect (cone_compose (cone_inverse (CurriedCones.Curry.image _))
+    (uncurryComparison f f' a c first))
+
+def isPullback (given : IsPullback (original f f' a c first)) : IsPullback (cone f f' a c first) :=
+  isPullback_cone_identification (cone_inverse (comparison f f' a c first))
+    (Pullbacks.preserves «[1]» (original f f' a c first) given)
+
+example : (uncurryComparison f f' a c first).left = bf := rfl
+example : (uncurryComparison f f' a c first).right = ba := rfl
+
+end SCT.DirectedEvaluation.PullbackArrowFace

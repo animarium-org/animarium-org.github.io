@@ -1,0 +1,149 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS03_SubstitutionPullback.SourceFrames
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFunctoriality.BaseChangeCalculus
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.BaseChangeEquivalences
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+
+/-! Composition of two natural changes of the base projection.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.SuccessiveSquares
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase SCT.Ident.Coherence
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B D : CAT Γ} {g : MAP B A} {h : MAP D B}
+  {X Y : CategoryOverBase A} {U V : CategoryOverBase B} {K M : CategoryOverBase D}
+
+def raw (p : FunctorOverMap g U X) (q : FunctorOverMap h K U) :
+    FunctorOverBase (postcompose_base g (postcompose_base h K)) X :=
+  comp_over p (postcompose_over g q)
+
+def projection (p : FunctorOverMap g U X) (q : FunctorOverMap h K U) :
+    FunctorOverMap (g ◦ h) K X :=
+  SourceTransport.transport ((comp_assoc K.map h g) ⁻¹) (raw p q)
+
+variable (p : FunctorOverMap g U X) (p' : FunctorOverMap g V Y)
+  (q : FunctorOverMap h K U) (q' : FunctorOverMap h M V)
+  (F : FunctorOverBase X Y) (v : FunctorOverBase U V) (w : FunctorOverBase K M)
+  (ps : IdentificationOver (A := One) (comp_over F p) (comp_over_map g p' v))
+  (qs : IdentificationOver (A := One) (comp_over v q) (comp_over_map h q' w))
+
+def rawNaturality : IdentificationOver (A := One) (comp_over F (raw p q))
+    (comp_over (raw p' q') (postcompose_over g (postcompose_over h w))) := by
+  let u := postcompose_over g q
+  let w' := postcompose_over h w
+  have a := (comp_identification_over (ChangeOfBase.compositionComparison g p' v) ps).precompose u
+  have b := ChangeOfBase.compare g (comp_identification_over (ChangeOfBase.compositionComparison h q' w) qs)
+  calc
+    IdentificationOver (A := One) _ (comp_over (comp_over F p) u) := (IdentificationOver.associator F p u).symm
+    IdentificationOver (A := One) _ _ := a
+    IdentificationOver (A := One) _ (comp_over p' (comp_over (postcompose_over g v) u)) :=
+      IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over p' (postcompose_over g (comp_over v q))) :=
+      (ChangeOfBase.postComposition g q v).postcompose p'
+    IdentificationOver (A := One) _ _ := b.postcompose p'
+    IdentificationOver (A := One) _ (comp_over p' (comp_over (postcompose_over g q') (postcompose_over g w'))) :=
+      (ChangeOfBase.composition g q' w').postcompose p'
+    IdentificationOver (A := One) _ _ := (IdentificationOver.associator _ _ _).symm
+
+def naturality : IdentificationOver (A := One) (comp_over F (projection p q))
+    (comp_over_map (g ◦ h) (projection p' q') w) := by
+  let frame := (SourceFrames.associate h g w.cell).symm
+  have image := SourceTransport.compare frame.source (rawNaturality p p' q q' F v w ps qs)
+  have start := SourceTransport.postcompose frame.source (raw p q) F
+  have finish := frame.pre (raw p' q')
+  exact comp_identification_over (ChangeOfBase.compositionComparison (g ◦ h) (projection p' q') w).symm
+    (comp_identification_over finish (comp_identification_over image start.symm))
+
+section
+open SCT.Ident.Inverses SCT.Ident.Specialization
+variable {X : CategoryOverBase A} (s : BaseChange.Presentation g X) (t : BaseChange.Presentation h s.over)
+local notation "flat" => cone_swap (Cone.Pasting.flatten h g (cone_swap s.cone) (cone_swap t.cone))
+local notation "native" => BaseChange.liftingCone (projection s.projection t.projection)
+
+/-- Identify the matching cell of the swapped, pasted cone with the
+composite relative projection. All four outer legs remain literal. -/
+def matching : (flat).match =₂ (native).match := by
+  let R := comp_assoc t.cone.left s.cone.left X.map
+  let M := comp_assoc t.cone.left s.over.map g
+  let S := s.cone.match ▷ t.cone.left
+  let T := g ◁ t.cone.match
+  let Z := comp_assoc t.over.map h g
+  have upper : (R ∙ ((s.cone.match ⁻¹ ▷ t.cone.left) ∙ M ⁻¹)) ⁻¹ =₂ M ∙ (S ∙ R ⁻¹) := by
+    calc
+      _ =₂ ((S ⁻¹ ∙ M ⁻¹) ⁻¹) ∙ R ⁻¹ := by
+        exact comp₂_cong (inv₂ ◁ comp₂_cong (preWhisker_inverse _ _) (id₂ _)) (id₂ _) ∙ inverse_composite _ _
+      _ =₂ (M ∙ S) ∙ R ⁻¹ := by
+        exact comp₂_cong (comp₂_cong (inverse_inverse _) (inverse_inverse _) ∙ inverse_composite _ _) (id₂ _)
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+  have lower : ((g ◁ t.cone.match ⁻¹) ∙ Z) ⁻¹ =₂ Z ⁻¹ ∙ T := by
+    exact comp₂_cong (id₂ _) (inverse_inverse _ ∙ (inv₂ ◁ postWhisker_inverse _ _)) ∙ inverse_composite _ _
+  calc
+    _ =₂ (Z ⁻¹ ∙ T) ∙ (M ∙ (S ∙ R ⁻¹)) := by
+      exact comp₂_cong lower upper ∙ inverse_composite _ _
+    _ =₂ Z ⁻¹ ∙ (T ∙ (M ∙ (S ∙ R ⁻¹))) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+
+def coneImage : flat ≅ᶜ native :=
+  cone_retarget_match_identification flat (native).match (matching s t)
+
+def universal : IsPullback native :=
+  isPullback_cone_identification (coneImage s t)
+    (SwappedCone.isPullback (e := Pullback.Pasting.pasteIsPullback h g
+      (cone_swap s.cone) (SwappedCone.isPullback (e := s.universal))
+      (cone_swap t.cone) (SwappedCone.isPullback (e := t.universal))))
+
+def presentation : BaseChange.Presentation (g ◦ h) X := ⟨t.category, native, universal s t⟩
+end
+
+section
+open SCT.Ident.Triangle
+variable {U V X Y : CategoryOverBase A}
+  (p : FunctorOverMap (id₁ A) U X) (q : FunctorOverMap (id₁ A) V Y)
+  (F : FunctorOverBase X Y) (u : FunctorOverBase U V)
+  (ps : IdentificationOver (A := One) (comp_over F p) (comp_over_map (id₁ A) q u))
+
+def identityProjection (p : FunctorOverMap (id₁ A) U X) : FunctorOverBase U X :=
+  SourceTransport.transport (comp_unitL U.map) p
+
+def identityNaturality : IdentificationOver (A := One) (comp_over F (identityProjection p))
+    (comp_over (identityProjection q) u) := by
+  let frame : SourceFrames.Frame (postcompose_over (id₁ A) u).cell u.cell :=
+    ⟨comp_unitL U.map, comp_unitL V.map, post_triangle_id V.map u.functor u.cell⟩
+  have first := (SourceTransport.postcompose frame.source p F).symm
+  have middle := SourceTransport.compare frame.source
+    (comp_identification_over (ChangeOfBase.compositionComparison (id₁ A) q u) ps)
+  exact comp_identification_over (frame.pre q) (comp_identification_over middle first)
+end
+
+section
+variable {Y : CategoryOverBase A}
+  (sX : BaseChange.Presentation g X) (tX : BaseChange.Presentation h sX.over)
+  (rX : BaseChange.Presentation (g ◦ h) X)
+  (sY : BaseChange.Presentation g Y) (tY : BaseChange.Presentation h sY.over)
+  (rY : BaseChange.Presentation (g ◦ h) Y)
+  (a : FunctorOverBase X Y) (b : FunctorOverBase sX.over sY.over)
+  (c : FunctorOverBase tX.over tY.over) (d : FunctorOverBase rX.over rY.over)
+  (first : IdentificationOver (A := One) (comp_over a sX.projection) (comp_over_map g sY.projection b))
+  (second : IdentificationOver (A := One) (comp_over b tX.projection) (comp_over_map h tY.projection c))
+  (direct : IdentificationOver (A := One) (comp_over a rX.projection) (comp_over_map (g ◦ h) rY.projection d))
+local notation "pX" => presentation sX tX
+local notation "pY" => presentation sY tY
+
+/-- The map after two substitutions and the map after direct substitution
+are the original input maps c,d. Their three given naturality squares yield
+the comparison for these maps by uniqueness of the two relative lifts. -/
+def mapNaturality : IdentificationOver (A := One)
+    (comp_over (BaseChange.comparison pY rY) c)
+    (comp_over d (BaseChange.comparison pX rX)) := by
+  let combined := naturality sX.projection sY.projection tX.projection tY.projection a b c first second
+  have cImage := BaseChange.liftFromProjection pY (comp_over a (pX).projection) c combined.symm
+  have dImage := BaseChange.liftFromProjection rY (comp_over a rX.projection) d direct.symm
+  exact comp_identification_over (dImage.symm.precompose (BaseChange.comparison pX rX))
+    (comp_identification_over (BaseChange.comparisonNaturality pX rX pY rY a)
+      (cImage.postcompose (BaseChange.comparison pY rY)))
+end
+
+end SCT.Contexts.Substitution.SuccessiveSquares
+end

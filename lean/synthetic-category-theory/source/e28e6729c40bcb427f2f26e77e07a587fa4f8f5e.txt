@@ -1,0 +1,85 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS06_TerminalExponentiability.EquivalentDomainFamilies
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS01_DependentProducts.EvaluationSources
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativePullbackTarget.RelativeMappingPullbackTarget
+
+/-! Dependent products transfer across an equivalence of domains over the base.
+The native universal map is projected from the pulled-back target; its family
+computation identifies it with the actual evaluation operation.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DependentProduct.EquivalentDomain
+open SCT SCT.Operations SCT.Over SCT.Ident.Coherence SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {U S T : CAT Γ} {f : MAP S T} {k : MAP U T}
+  (e : EquivalenceOver (⟨U, k⟩ : CategoryOverBase T) ⟨S, f⟩)
+  (C : CategoryOverBase S)
+  (D : Presentation k (Over.BaseChange.object e.functor_over_base.functor C))
+
+def projectedEvaluation : FunctorOverBase (sourcePresentation e D.product).over C :=
+  comp_over_map e.functor_over_base.functor
+    (Over.BaseChange.canonical e.functor_over_base.functor C).projection D.evaluation
+
+def nativeMapping (X : CategoryOverBase T) :
+    MAP (RelativeMapping.object X D.product) (RelativeMapping.object (sourcePresentation e X).over C) :=
+  RelativeMapping.PullbackTarget.projection
+    (Over.BaseChange.canonical e.functor_over_base.functor C) (Over.BaseChange.object k X) ◦
+      D.toEvaluation.uncurryMap X
+
+def nativeFamilyImage (X : CategoryOverBase T) {P : CAT Γ}
+    (h : MAP P (RelativeMapping.object X D.product)) :
+    IdentificationOver (A := One)
+      (RelativeMapping.evaluate (sourcePresentation e X).over C (nativeMapping e C D X ◦ h))
+      (comp_over (projectedEvaluation e C D)
+        (Over.BaseChange.familyMap (sourcePresentation e X) (sourcePresentation e D.product)
+          (RelativeMapping.evaluate X D.product h))) := by
+  let v := e.functor_over_base.functor
+  let target := Over.BaseChange.canonical v C
+  let a := RelativeMapping.evaluate X D.product h
+  calc
+    IdentificationOver (A := One) _
+        (RelativeMapping.evaluate (sourcePresentation e X).over C
+          (RelativeMapping.PullbackTarget.projection target (Over.BaseChange.object k X) ◦
+            (D.toEvaluation.uncurryMap X ◦ h))) := by
+      exact RelativeMapping.Families.action (comp_assoc _ _ _)
+    IdentificationOver (A := One) _
+        (ChangeOfBase.familyPost v target.projection
+          (RelativeMapping.evaluate (Over.BaseChange.object k X) target.over (D.toEvaluation.uncurryMap X ◦ h))) := by
+      exact RelativeMapping.PullbackTarget.projectionEvaluation target _ _
+    IdentificationOver (A := One) _
+        (ChangeOfBase.familyPost v target.projection (D.toEvaluation.uncurryFamily X a)) := by
+      exact SourceTransport.compare _ (ChangeOfBase.postAlong v target.projection (Evaluation.familyImage _ _ _))
+    IdentificationOver (A := One) _
+        (comp_over (projectedEvaluation e C D)
+          (ChangeOfBase.family v (Over.BaseChange.familyMap (Over.BaseChange.canonical k X)
+            (Over.BaseChange.canonical k D.product) a))) := by
+      exact ChangeOfBase.familyPostComposition v target.projection D.evaluation _
+    IdentificationOver (A := One) _ _ := by
+      exact (familyLift e a).postcompose (projectedEvaluation e C D)
+
+def nativeAgreement (X : CategoryOverBase T) : nativeMapping e C D X =₁
+    EvaluationSources.mapping (sourcePresentation e) D.product (projectedEvaluation e C D) X := by
+  apply RelativeMapping.reflect (RelativeMapping.anima X D.product)
+  calc
+    IdentificationOver (A := One) _
+        (RelativeMapping.evaluate (sourcePresentation e X).over C (nativeMapping e C D X ◦ id₁ _)) := by
+      exact RelativeMapping.Families.action ((comp_unitR _) ⁻¹)
+    IdentificationOver (A := One) _
+        (comp_over (projectedEvaluation e C D)
+          (Over.BaseChange.familyMap (sourcePresentation e X) (sourcePresentation e D.product)
+            (RelativeMapping.universalFamily X D.product))) := by
+      exact nativeFamilyImage e C D X _
+    IdentificationOver (A := One) _
+        (RelativeMapping.evaluate (sourcePresentation e X).over C
+          (EvaluationSources.mapping (sourcePresentation e) D.product (projectedEvaluation e C D) X ◦ id₁ _)) := by
+      exact (EvaluationSources.familyImage _ _ _ _ _).symm
+    IdentificationOver (A := One) _ _ := by exact RelativeMapping.Families.action (comp_unitR _)
+
+def presentation : Presentation f C :=
+  EvaluationSources.presentation (sourcePresentation e) D.product (projectedEvaluation e C D)
+    (fun X => SCT.Equivalence.equiv_transport (nativeAgreement e C D X)
+      (SCT.Equivalence.equiv_compose _ _ (D.universal X)
+        (RelativeMapping.PullbackTarget.projectionIsEquiv
+          (Over.BaseChange.canonical e.functor_over_base.functor C) (Over.BaseChange.object k X))))
+end SCT.DependentProduct.EquivalentDomain

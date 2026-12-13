@@ -1,0 +1,90 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+
+/-! # Fibers of a cone along its right leg
+
+Let `s` be a cone over `f : A → Z ← B : g`, and let `r` be a pullback square over
+`h : B → Y ← X : x`. A fiber of `h ◦ s.right` along `x` is a cone `fiber` on `U`.
+Its vertex maps to `T ×_B R`, and restricting the pasted square there gives a
+cone over `f, g ◦ r.left` on `U`; it is a pullback square when `s` and `fiber`
+are. Its legs are computed in terms of `s` and `fiber`.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.RightFibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B Z T Y X R U : CAT Γ} {f : MAP A Z} {g : MAP B Z}
+  (s : Cone f g T) (h : MAP B Y) (x : MAP X Y)
+  (r : Cone h x R) (er : IsPullback r)
+
+/-- The intermediate vertex `T ×_B R`. -/
+def intermediate := Pullback s.right r.left
+
+/-- The pasting of the universal square over `s.right, r.left` with `r`. -/
+def rectangle : Cone (h ◦ s.right) x (intermediate s h x r) :=
+  SCT.Cone.Pasting.flatten s.right h r (pullback_cone s.right r.left)
+
+/-- It is a pullback square. -/
+def rectangleUniversal : IsPullback (rectangle s h x r) :=
+  Pasting.pasteIsPullback s.right h r er _ (pullback_cone_isPullback _ _)
+
+variable (fiber : Cone (h ◦ s.right) x U)
+
+/-- The comparison from `U`, by factoring `fiber` through `rectangle`. -/
+def comparison : MAP U (intermediate s h x r) :=
+  UniversalCone.factor (s := rectangle s h x r) (e := rectangleUniversal s h x r er) fiber
+
+/-- It restricts `rectangle` to `fiber`. -/
+def image : cone_restrict (comparison s h x r er fiber) (rectangle s h x r) ≅ᶜ fiber :=
+  UniversalCone.β (s := rectangle s h x r) (e := rectangleUniversal s h x r er) fiber
+
+/-- If `fiber` is a pullback square, the comparison is an equivalence. -/
+def comparisonIsEquiv (ef : IsPullback fiber) : IsEquiv (comparison s h x r er fiber) :=
+  equiv_cancel_left _ _ (rectangleUniversal s h x r er)
+    (equiv_transport ((UniversalCone.factor_triangle (s := rectangle s h x r)
+      (e := rectangleUniversal s h x r er) fiber) ⁻¹) ef)
+
+/-- The pasting of `s` with the universal square over `s.right, r.left`, a cone
+over `f, g ◦ r.left`. -/
+def intermediateCone : Cone f (g ◦ r.left) (intermediate s h x r) :=
+  cone_swap (SCT.Cone.Pasting.flatten r.left g (cone_swap s)
+    (cone_swap (pullback_cone s.right r.left)))
+
+/-- The induced cone on `U`. -/
+def cone : Cone f (g ◦ r.left) U :=
+  cone_restrict (comparison s h x r er fiber) (intermediateCone s h x r)
+
+/-- If `s` and `fiber` are pullback squares, so is the induced cone. -/
+def universal (es : IsPullback s) (ef : IsPullback fiber) : IsPullback (cone s h x r er fiber) :=
+  restrictIsPullback _ _
+    (SwappedCone.isPullback (e := Pasting.pasteIsPullback r.left g (cone_swap s)
+      (SwappedCone.isPullback (e := es)) _
+      (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))))
+    (comparisonIsEquiv s h x r er fiber ef)
+
+/-- Its left leg is `s.left ◦ fiber.left`. -/
+def leftImage : (cone s h x r er fiber).left =₁ (s.left ◦ fiber.left) := by
+  calc
+    _ =₁ s.left ◦ ((pullback_cone s.right r.left).left ◦ comparison s h x r er fiber) := by
+      exact comp_assoc _ _ _
+    _ =₁ _ := by exact s.left ◁ (image s h x r er fiber).left
+
+/-- Its right leg restricts `r` to `fiber`, viewed over `h, x`. -/
+def rightImage : cone_restrict (cone s h x r er fiber).right r ≅ᶜ
+    Composite.cone s.right h fiber := by
+  calc
+    _ ≅ᶜ cone_restrict (comparison s h x r er fiber)
+        (cone_restrict (pullback_cone s.right r.left).right r) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (comparison s h x r er fiber)
+        (Composite.cone s.right h (rectangle s h x r)) := by
+      exact cone_identification_restrict_One _ (cone_inverse (SCT.Cone.Pasting.composite s.right h r _))
+    _ ≅ᶜ Composite.cone s.right h (cone_restrict (comparison s h x r er fiber) (rectangle s h x r)) := by
+      exact Composite.restrict _ _ _ _
+    _ ≅ᶜ _ := by exact Composite.compare _ _ (image s h x r er fiber)
+
+end SCT.Cone.RightFibers

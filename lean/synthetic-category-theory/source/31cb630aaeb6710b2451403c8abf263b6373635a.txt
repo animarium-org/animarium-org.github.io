@@ -1,0 +1,74 @@
+import SCT.VolumeI.Chapter03_Constructions.S02_Localizations.SS01_InvertingFunctors.InvertingMarkedFamilies
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseFamilies
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.FamilyPostcomposition.VariablePostcomposition
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkRecovery
+
+/-! An entire inverting family sends a coherently marked transformation to a
+natural isomorphism. First compare the categorical action with its action on
+mapping animae. Fullness of the identity-arrow subcategory extends the supplied
+core factorization, and its actual arrow image recovers the functor comparison.
+
+Manuscript: Section 3.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Realization.InvertingFamily
+open SCT SCT.Operations SCT.Subcategory SCT.InvertingFunctors SCT.Isomorphism
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.CoreOfFun SCT.FunctorCategory.FamilyComposition
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Product.Constructions SCT.Over SCT.Over.Factorization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {Q P C E : CAT Γ}
+  (W : ArrowCollection «[1]» C) (k : MAP Q (Fun C E))
+  (inverted : Factorization (mapPost (isoArrow E)) (action W ◦ coreFamily k))
+  (a : MAP P (Ar C)) (marked : Factorization W.inclusion (coreFamily a))
+
+local notation "acted" => VariablePostcomposition.arrow k a
+
+def coreImage : coreFamily acted =₁ SCT.MappingAnima.Composition.compose
+    (coreFamily k ◦ mapPost (C := One) pr₁) (coreFamily a ◦ mapPost (C := One) pr₂) :=
+  SCT.MappingAnima.Composition.composeAction (coreRestriction k pr₁) (coreRestriction a pr₂) ∙
+    FamilyComposition.coreImage (k ◦ pr₁) (a ◦ pr₂)
+
+/-- The complete marked-family evaluation, transported to the actual core of
+the chosen categorical action. -/
+def coreInversion : Factorization (isoArrow E) (coreFamily acted) :=
+  factorization_retarget ((coreImage k a) ⁻¹)
+    (MarkedFamilies.Evaluation.factorization W (coreFamily k) inverted (coreFamily a) marked
+      (mapPost (C := One) pr₁) (mapPost (C := One) pr₂))
+
+/-- Cancel the equivalence Core(Fun([1],E)) to Map([1],E), retaining the
+actual Iso-core factor and its image. -/
+def isoComponents : Objectwise.IsoComponents acted := by
+  let lifted := coreInversion W k inverted a marked
+  refine FunctorOverBase.functor_over (factor lifted) ?_
+  exact factor (SCT.Equivalence.Whiskering.factor_through_postWhisker
+    coreFunUncurrying coreFunUncurrying_isEquiv
+    (triangle lifted ∙ (comp_assoc _ _ _) ⁻¹))
+
+variable {categories : SCT.Localization.InvertingCategories Γ}
+  (interval : SCT.Realization.Presentation categories («[1]» (Γ := Γ)))
+  (rezk : RezkCondition E)
+
+/-- Rezk on E and the objectwise criterion make the whole action constant.
+There is no assumed Rezk condition on a functor category. -/
+def constant : Factorization (identityArrow (C := E)) acted :=
+  Objectwise.constantFactorization interval acted
+    (comp_over (Subcategory.Factorizations.onArrows (isoComparison E rezk))
+      (isoComponents W k inverted a marked))
+
+section Transformations
+variable {F G : MAP P C} (alpha : MorphismFamily F G)
+  (mark : Factorization W.inclusion (coreFamily alpha.arrow))
+
+/-- Recover from the entire constant arrow image with both original endpoint
+frames, then reflect through currying to obtain the functor identification. -/
+def identification : funPre F ◦ k =₁ funPre G ◦ k := by
+  let lift := constant W k inverted alpha.arrow mark interval rezk
+  exact SCT.FunctorCategory.Currying.reflect funEval (funUniversal P E) _ _
+    (Recovery.FromConstant.identification (VariablePostcomposition.family k alpha)
+      (factor lift) (triangle lift ∙ (InverseTriangle.constantComparison _) ⁻¹))
+
+end Transformations
+end SCT.Realization.InvertingFamily

@@ -1,0 +1,135 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS02_EndpointPresentations.EndpointFamilyFibers
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.EndpointChanges.EndpointConeOperations
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductPairingRestriction
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.PairedTriangles.PairedVertexFrames
+
+/-! The native endpoint-fiber presentation retains its whole ambient arrow
+cone. Both frame adapters come from the prescribed endpoint changes; the
+parameter comparison is the actual paired restriction.
+
+Manuscript: Section 4.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DirectedPullback.EndpointFamilyFibers
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Product.Constructions SCT.Product.ProductPairing SCT.Product.Pairing SCT.Product.PairingRestriction
+open SCT.Product.PairedVertexFrames SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D E P V : CAT Γ} (l : MAP C E) (r : MAP D E)
+  (x : MAP P C) (y : MAP P D) {a b : MAP P E}
+  (source : (l ◦ x) =₁ a) (target : (r ◦ y) =₁ b)
+
+private def unframe {X Y Z : CAT Γ} {f g : MAP X Y} (delta : f =₁ g)
+    (t : MAP Z X) {v : MAP Z Y} (A : (f ◦ t) =₁ v) :
+    ((A ∙ (delta ⁻¹ ▷ t)) ∙ (delta ▷ t)) =₂ A :=
+  inv_comp_right A (delta ▷ t) ∙
+    comp₂_cong (comp₂_cong (id₂ A) (preWhisker_inverse delta t)) (id₂ _)
+
+private def pairedFrames (t : MAP V P) :
+    (pair_eq (comp_assoc t x l ∙ (source ⁻¹ ▷ t)) (comp_assoc t y r ∙ (target ⁻¹ ▷ t)) ∙
+      pair_pre a b t) =₂
+    ((productMap_pair l r (x ◦ t) (y ◦ t) ∙
+      ((productMap l r ◁ pair_pre x y t) ∙ comp_assoc t (pair x y) (productMap l r))) ∙
+      ((boundary l r x y source target) ⁻¹ ▷ t)) := by
+  let A := comp_assoc t x l
+  let B := comp_assoc t y r
+  let N := productMap_pair l r (x ◦ t) (y ◦ t) ∙
+    ((productMap l r ◁ pair_pre x y t) ∙ comp_assoc t (pair x y) (productMap l r))
+  apply cancel_right (boundary l r x y source target ▷ t)
+  calc
+    _ =₂ (pair_eq (A ∙ (source ⁻¹ ▷ t)) (B ∙ (target ⁻¹ ▷ t)) ∙ pair_pre a b t) ∙
+        ((pair_eq source target ▷ t) ∙ (productMap_pair l r x y ▷ t)) := by
+      exact comp₂_cong (id₂ _) (preWhisker_comp₂ _ _ _)
+    _ =₂ ((pair_eq (A ∙ (source ⁻¹ ▷ t)) (B ∙ (target ⁻¹ ▷ t)) ∙ pair_pre a b t) ∙
+        (pair_eq source target ▷ t)) ∙ (productMap_pair l r x y ▷ t) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (pair_eq A B ∙ pair_pre (l ◦ x) (r ◦ y) t) ∙ (productMap_pair l r x y ▷ t) := by
+      exact comp₂_cong (paired_input_image source target t A (A ∙ (source ⁻¹ ▷ t))
+        B (B ∙ (target ⁻¹ ▷ t)) (unframe source t A) (unframe target t B)) (id₂ _)
+    _ =₂ N := by exact (identityRestriction l r x y t) ⁻¹
+    _ =₂ _ := by exact (unframe (boundary l r x y source target) t N) ⁻¹
+
+private def raw (t : MAP V P) (alpha : MorphismFamily (a ◦ t) (b ◦ t)) :
+    Cone (endpoints E) (productMap l r) V where
+  left := alpha.arrow
+  right := pair x y ◦ t
+  «match» := comp_assoc t (pair x y) (productMap l r) ∙
+    (((boundary l r x y source target) ⁻¹ ▷ t) ∙ (EndpointFiber.boundary_cone t alpha).match)
+
+private def rawImage (t : MAP V P) (alpha : MorphismFamily (a ◦ t) (b ◦ t)) :
+    cone_swap (Composite.cone (pair x y) (productMap l r)
+      (cone_change_left ((boundary l r x y source target) ⁻¹)
+        (cone_swap (EndpointFiber.boundary_cone t alpha)))) ≅ᶜ raw l r x y source target t alpha := by
+  apply cone_retarget_match_identification
+  let A := comp_assoc t (pair x y) (productMap l r)
+  let d := (boundary l r x y source target) ⁻¹ ▷ t
+  let m := (EndpointFiber.boundary_cone t alpha).match
+  calc
+    _ =₂ A ∙ ((d ∙ (m ⁻¹) ⁻¹) ⁻¹) ⁻¹ := by
+      exact comp₂_cong (inverse_inverse A) (id₂ _) ∙ inverse_composite _ _
+    _ =₂ A ∙ (d ∙ (m ⁻¹) ⁻¹) := by exact comp₂_cong (id₂ _) (inverse_inverse _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (inverse_inverse m))
+
+private def normalizedImage (t : MAP V P) (alpha : MorphismFamily (a ◦ t) (b ◦ t)) :
+    raw l r x y source target t alpha ≅ᶜ
+      arrowCone l r (x ◦ t) (y ◦ t) (retarget_family alpha
+        (comp_assoc t x l ∙ (source ⁻¹ ▷ t)) (comp_assoc t y r ∙ (target ⁻¹ ▷ t))) := by
+  let first := comp_assoc t x l ∙ (source ⁻¹ ▷ t)
+  let last := comp_assoc t y r ∙ (target ⁻¹ ▷ t)
+  let M := productMap l r
+  let A := comp_assoc t (pair x y) M
+  let d := (boundary l r x y source target) ⁻¹ ▷ t
+  let n := EndpointFiber.boundary_cone t alpha
+  let p := productMap_pair l r (x ◦ t) (y ◦ t)
+  have matching : (arrowCone l r (x ◦ t) (y ◦ t) (retarget_family alpha first last)).match =₂
+      ((M ◁ pair_pre x y t) ∙ (raw l r x y source target t alpha).match) := by
+    calc
+      _ =₂ p ⁻¹ ∙ ((pair_eq first last ∙ pair_eq alpha.source_frame alpha.target_frame) ∙
+          pair_pre ev₀ ev₁ alpha.arrow) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (pair_eq_comp _ _ _ _) (id₂ _))
+      _ =₂ p ⁻¹ ∙ (pair_eq first last ∙
+          (pair_eq alpha.source_frame alpha.target_frame ∙ pair_pre ev₀ ev₁ alpha.arrow)) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+      _ =₂ p ⁻¹ ∙ (pair_eq first last ∙ (pair_pre a b t ∙ n.match)) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((comp_inv_left _ _) ⁻¹))
+      _ =₂ p ⁻¹ ∙ ((pair_eq first last ∙ pair_pre a b t) ∙ n.match) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ p ⁻¹ ∙ (((p ∙ ((M ◁ pair_pre x y t) ∙ A)) ∙ d) ∙ n.match) := by
+        exact comp₂_cong (id₂ _) (comp₂_cong (pairedFrames l r x y source target t) (id₂ _))
+      _ =₂ p ⁻¹ ∙ (p ∙ (((M ◁ pair_pre x y t) ∙ A) ∙ (d ∙ n.match))) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc p ((M ◁ pair_pre x y t) ∙ A) (d ∙ n.match) ∙
+          comp₂_assoc (p ∙ ((M ◁ pair_pre x y t) ∙ A)) d n.match)
+      _ =₂ ((M ◁ pair_pre x y t) ∙ A) ∙ (d ∙ n.match) := by exact inv_comp_left _ _
+      _ =₂ _ := by exact comp₂_assoc _ _ _
+  exact ⟨id₂ alpha.arrow, pair_pre x y t,
+    matching ∙ (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))⟩
+
+local notation "parameter" => EndpointFiber.base (f := a) (g := b)
+local notation "native" => EndpointFiber.family (f := a) (g := b)
+
+def family : MorphismFamily (l ◦ (x ◦ parameter)) (r ◦ (y ◦ parameter)) :=
+  retarget_family native (comp_assoc parameter x l ∙ (source ⁻¹ ▷ parameter))
+    (comp_assoc parameter y r ∙ (target ⁻¹ ▷ parameter))
+
+def cone : Cone (endpoints E) (productMap l r) (EndpointFiber.category (f := a) (g := b)) :=
+  arrowCone l r (x ◦ parameter) (y ◦ parameter) (family l r x y source target)
+
+def image : cone_restrict (square l r x y source target).left (DirectedPullback.cone l r) ≅ᶜ
+    cone l r x y source target := by
+  calc
+    _ ≅ᶜ cone_swap (cone_swap (cone_restrict (square l r x y source target).left (DirectedPullback.cone l r))) := by
+      exact cone_inverse (cone_swap_twice _)
+    _ ≅ᶜ cone_swap (cone_restrict (square l r x y source target).left (cone_swap (DirectedPullback.cone l r))) := by
+      exact cone_swap_identification (cone_inverse (cone_swap_restrict _ _))
+    _ ≅ᶜ cone_swap (Composite.cone (pair x y) (productMap l r) (rectangle l r x y source target)) := by
+      exact cone_swap_identification (ambientImage l r x y source target)
+    _ ≅ᶜ cone_swap (Composite.cone (pair x y) (productMap l r)
+        (cone_change_left ((boundary l r x y source target) ⁻¹)
+          (cone_swap (EndpointFiber.boundary_cone parameter native)))) := by
+      exact cone_swap_identification (Composite.compare _ _ (cone_change_left_identification _
+        (cone_swap_identification (cone_inverse (EndpointFiber.reencode _)))))
+    _ ≅ᶜ raw l r x y source target parameter native := by exact rawImage l r x y source target parameter native
+    _ ≅ᶜ _ := by exact normalizedImage l r x y source target parameter native
+
+end SCT.DirectedPullback.EndpointFamilyFibers

@@ -1,0 +1,217 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.ConePasting
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.FramedCones.UniversalFramedCones
+
+/-! # The pasting lemma for pullbacks
+
+Let the right-hand square `outer` be a pullback square. Then pasting identifies
+`A ×_B Q` with `A ×_Z X`: the inverse factors a cone over `g ◦ f, h` through
+`outer` to insert the middle vertex. Hence the left-hand square is a pullback
+square if and only if the outer rectangle is (`lem:Pasting_Lemma_Pullbacks`).
+A last part treats rectangles with invertible horizontal edges.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pullback.Pasting
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Pasting
+open SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Ident.Coherence SCT.Ident.Coherence.Composition SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B X Z Q P : CAT Γ}
+variable (f : MAP A B) (g : MAP B Z) {h : MAP X Z}
+  (outer : Cone g h Q) (universal : IsPullback outer)
+
+namespace Nested
+local notation "whole" => pullback_cone (g ◦ f) h
+local notation "nested" => pullback_cone f outer.left
+local notation "paste" => SCT.Cone.Pasting.operation f g outer
+
+/-- Pasting with `outer`, on chosen pullbacks. -/
+def flatten : MAP (Pullback f outer.left) (Pullback (g ◦ f) h) := (paste).realize
+
+/-- The middle vertex of a cone over `g ◦ f, h`, by factoring through `outer`. -/
+def middle : MAP (Pullback (g ◦ f) h) Q :=
+  UniversalCone.factor (s := outer) (e := universal) (Composite.cone f g whole)
+
+/-- It restricts `outer` to the cone over `g, h`. -/
+def middleImage : cone_restrict (middle f g outer universal) outer ≅ᶜ
+    Composite.cone f g whole := UniversalCone.β (s := outer) (e := universal) _
+
+local notation "flatten" => SCT.Pullback.Pasting.Nested.flatten (f := f) (g := g) (outer := outer)
+local notation "middle" => SCT.Pullback.Pasting.Nested.middle (f := f) (g := g) (outer := outer) (universal := universal)
+local notation "middleImage" => SCT.Pullback.Pasting.Nested.middleImage (f := f) (g := g) (outer := outer) (universal := universal)
+
+/-- The universal cone over `g ◦ f, h`, with its middle vertex inserted. -/
+def insertion : Cone f outer.left (Pullback (g ◦ f) h) where
+  left := (whole).left
+  right := middle
+  «match» := (middleImage).left ⁻¹
+
+/-- The inverse of pasting. -/
+def insert : MAP (Pullback (g ◦ f) h) (Pullback f outer.left) :=
+  pullback_factor (insertion f g outer universal)
+
+local notation "insertion" => SCT.Pullback.Pasting.Nested.insertion (f := f) (g := g) (outer := outer) (universal := universal)
+local notation "insert" => SCT.Pullback.Pasting.Nested.insert (f := f) (g := g) (outer := outer) (universal := universal)
+
+/-- After pasting, the inserted middle map has the original outer-cone image. -/
+def middleComparison : cone_restrict (middle ◦ flatten) outer ≅ᶜ
+    cone_restrict (nested).right outer := by
+  calc
+    _ ≅ᶜ cone_restrict flatten (cone_restrict middle outer) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict flatten (Composite.cone f g whole) := by
+      exact cone_identification_restrict_One _ middleImage
+    _ ≅ᶜ Composite.cone f g (cone_restrict flatten whole) := by
+      exact Composite.restrict _ _ _ _
+    _ ≅ᶜ Composite.cone f g (SCT.Cone.Pasting.flatten f g outer nested) := by
+      exact Composite.compare _ _ (pullback_factor_β _)
+    _ ≅ᶜ cone_restrict (nested).right outer := by exact composite _ _ _ _
+
+local notation "middleComparison" => SCT.Pullback.Pasting.Nested.middleComparison (f := f) (g := g) (outer := outer) (universal := universal)
+
+/-- The middle vertex of a pasting is the right leg of the inner square. -/
+def recoverMiddle : (middle ◦ flatten) =₁ (nested).right :=
+  SCT.Cone.Framed.Universal.Recovery.identification middleComparison universal
+
+local notation "recoverMiddle" => SCT.Pullback.Pasting.Nested.recoverMiddle (f := f) (g := g) (outer := outer) (universal := universal)
+
+/-- The inverse matching of the inserted square cancels its factorization beta. -/
+def insertionImage : cone_restrict flatten insertion ≅ᶜ nested := by
+  let first := (pullback_factor_β (SCT.Cone.Pasting.flatten f g outer nested)).left
+  let delta := (middleImage).left
+  let leftAssoc := comp_assoc flatten (whole).left f
+  let rightAssoc := comp_assoc flatten middle outer.left
+  let restrictedDelta := (delta ▷ flatten) ∙ rightAssoc ⁻¹
+  let matching := (cone_restrict flatten insertion).match
+  let route := (nested).match ∙ ((f ◁ first) ∙ leftAssoc)
+  have image : (outer.left ◁ recoverMiddle) =₂ (route ∙ restrictedDelta) := by
+    calc
+      _ =₂ (middleComparison).left := by
+        exact SCT.Cone.Framed.Universal.Recovery.leftImage middleComparison universal
+      _ =₂ (nested).match ∙ (((f ◁ first) ∙ leftAssoc) ∙ restrictedDelta) := by
+        exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+      _ =₂ route ∙ restrictedDelta := by exact (comp₂_assoc _ _ _) ⁻¹
+  have cancelTransport : (restrictedDelta ∙ matching) =₂ leftAssoc ⁻¹ := by
+    calc
+      _ =₂ (delta ▷ flatten) ∙
+          (rightAssoc ⁻¹ ∙ (rightAssoc ∙ ((delta ⁻¹ ▷ flatten) ∙ leftAssoc ⁻¹))) := by
+        exact comp₂_assoc _ _ _
+      _ =₂ (delta ▷ flatten) ∙ ((delta ⁻¹ ▷ flatten) ∙ leftAssoc ⁻¹) := by
+        exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+      _ =₂ ((delta ▷ flatten) ∙ (delta ⁻¹ ▷ flatten)) ∙ leftAssoc ⁻¹ := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ id₂ _ ∙ leftAssoc ⁻¹ := by
+        exact comp₂_cong (preWhisker_id₂ _ _ ∙
+          ((preWhisker flatten ◁ Single.comp₂_inverseR delta) ∙
+            (preWhisker_comp₂ _ _ _) ⁻¹)) (id₂ _)
+      _ =₂ leftAssoc ⁻¹ := by exact Single.comp₂_unitL _
+  have cancellation : ((route ∙ restrictedDelta) ∙ matching) =₂
+      ((nested).match ∙ (f ◁ first)) := by
+    calc
+      _ =₂ route ∙ (restrictedDelta ∙ matching) := by exact comp₂_assoc _ _ _
+      _ =₂ route ∙ leftAssoc ⁻¹ := by exact comp₂_cong (id₂ _) cancelTransport
+      _ =₂ (((nested).match ∙ (f ◁ first)) ∙ leftAssoc) ∙ leftAssoc ⁻¹ := by
+        exact comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  refine { left := first, right := recoverMiddle, compatible := ?_ }
+  exact comp₂_cong (image ⁻¹) (id₂ matching) ∙ cancellation ⁻¹
+
+/-- Inserting after pasting is the identity. -/
+def insertFlatten : (insert ◦ flatten) =₁ id₁ (Pullback f outer.left) := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ cone_restrict flatten (cone_restrict insert nested) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict flatten insertion := by
+      exact cone_identification_restrict_One _ (pullback_factor_β _)
+    _ ≅ᶜ nested := by exact insertionImage f g outer universal
+    _ ≅ᶜ cone_restrict (id₁ _) nested := by exact cone_inverse (cone_restrict_id _)
+
+/-- Pasting the inserted square cancels the inverse of the middle beta. -/
+def flattenInsertion : SCT.Cone.Pasting.flatten f g outer insertion ≅ᶜ whole := by
+  let delta := (middleImage).left
+  let epsilon := (middleImage).right
+  let matching := (cone_restrict middle outer).match
+  let result := (Composite.cone f g whole).match
+  apply Composite.compatible f g (SCT.Cone.Pasting.flatten f g outer insertion) whole (id₂ _) epsilon
+  have cancelImage : (((h ◁ epsilon) ∙ matching) ∙ (g ◁ delta ⁻¹)) =₂ result := by
+    calc
+      _ =₂ (result ∙ (g ◁ delta)) ∙ (g ◁ delta ⁻¹) := by
+        exact comp₂_cong ((middleImage).compatible ⁻¹) (id₂ _)
+      _ =₂ result ∙ ((g ◁ delta) ∙ (g ◁ delta ⁻¹)) := by exact comp₂_assoc _ _ _
+      _ =₂ result ∙ id₂ _ := by
+        exact comp₂_cong (id₂ _) (postWhisker_id₂ _ _ ∙
+          ((postWhisker g ◁ Single.comp₂_inverseR delta) ∙ (postWhisker_comp₂ _ _ _) ⁻¹))
+      _ =₂ result := by exact Single.comp₂_unitR _
+  calc
+    _ =₂ result ∙ id₂ _ := by
+      exact comp₂_cong (id₂ _) (postWhisker_id₂ _ _ ∙
+        (postWhisker g ◁ postWhisker_id₂ f _))
+    _ =₂ result := by exact Single.comp₂_unitR _
+    _ =₂ ((h ◁ epsilon) ∙ matching) ∙ (g ◁ delta ⁻¹) := by exact cancelImage ⁻¹
+    _ =₂ (h ◁ epsilon) ∙ (matching ∙ (g ◁ delta ⁻¹)) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) ((compositeMatching f g outer insertion) ⁻¹)
+
+/-- Pasting after inserting is the identity. -/
+def flattenInsert : (flatten ◦ insert) =₁ id₁ (Pullback (g ◦ f) h) := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ SCT.Cone.Pasting.flatten f g outer insertion := by exact (paste).computation _
+    _ ≅ᶜ whole := by exact flattenInsertion f g outer universal
+    _ ≅ᶜ cone_restrict (id₁ _) whole := by exact cone_inverse (cone_restrict_id _)
+
+/-- Pasting with a pullback square is an equivalence. -/
+def flattenIsEquiv : IsEquiv flatten where
+  inverse := insert
+  left_inverse_law := (insertFlatten f g outer universal) ⁻¹
+  right_inverse_law := (flattenInsert f g outer universal) ⁻¹
+
+/-- So is its inverse. -/
+def insertIsEquiv : IsEquiv insert where
+  inverse := flatten
+  left_inverse_law := (flattenInsert f g outer universal) ⁻¹
+  right_inverse_law := (insertFlatten f g outer universal) ⁻¹
+end Nested
+
+/-- Pasting two pullback squares gives a pullback square. -/
+def pasteIsPullback (inner : Cone f outer.left P) (innerUniversal : IsPullback inner) :
+    IsPullback (SCT.Cone.Pasting.flatten f g outer inner) :=
+  (SCT.Cone.Pasting.operation f g outer).preservesPullback
+    (Nested.flattenIsEquiv f g outer universal) inner innerUniversal
+
+/-- If the outer rectangle is a pullback square, so is the inner square. -/
+def cancelIsPullback (inner : Cone f outer.left P)
+    (rectangleUniversal : IsPullback (SCT.Cone.Pasting.flatten f g outer inner)) :
+    IsPullback inner :=
+  equiv_cancel_left (pullback_factor inner) (Nested.flatten f g outer)
+    (Nested.flattenIsEquiv f g outer universal)
+    (equiv_transport
+      (pullback_reflect _ _ (cone_compose
+        (cone_inverse ((SCT.Cone.Pasting.operation f g outer).computation inner))
+        (pullback_factor_β _))) rectangleUniversal)
+end SCT.Pullback.Pasting
+
+/-! ## Rectangles with invertible horizontal edges -/
+namespace SCT.Pullback.PastingEquivalences
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open scoped SCT SCT.Operations
+variable {Γ : Context} {A B X Z P Q : CAT Γ}
+
+/-- A square whose two horizontal edges are equivalences is a pullback square. -/
+def rightEdges {f : MAP A Z} {g : MAP B Z} (cone : Cone f g P)
+    (first : IsEquiv f) (second : IsEquiv cone.right) : IsPullback cone :=
+  isPullback_cone_identification (cone_swap_twice cone)
+    (SwappedCone.isPullback (e := isPullback_from_left_isEquiv first (cone_swap cone) second))
+
+/-- If the outer square is a pullback square and the rectangle has invertible
+horizontal edges, the inner square is a pullback square. -/
+def cancel (f : MAP A B) (g : MAP B Z) {h : MAP X Z} (outer : Cone g h Q)
+    (inner : Cone f outer.left P) (universal : IsPullback outer)
+    (first : IsEquiv (g ◦ f)) (second : IsEquiv (outer.right ◦ inner.right)) : IsPullback inner :=
+  Pasting.cancelIsPullback f g outer universal inner
+    (rightEdges (SCT.Cone.Pasting.flatten f g outer inner) first second)
+
+end SCT.Pullback.PastingEquivalences

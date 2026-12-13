@@ -1,0 +1,108 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS03_InsertingPoints.EvaluationFactorizations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.PostcomposedEvaluation.Postcomposition
+
+/-! The point equation for postcomposition retains its literal uncurrying beta.
+The calculation compares the two insertion routes before attaching a frame.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.PointEvaluation.PostcompositionImage
+open SCT SCT.Operations SCT.Morphism SCT.FunctorCategory SCT.FunctorCategory.Currying
+open SCT.FunctorCategory.Functoriality SCT.FunctorCategory.Evaluation
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle.Coherence SCT.Product.Constructions SCT.PointEvaluation.Parameters
+open SCT.Morphism.Family.Postcomposition (evaluation)
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I P C D : CAT Γ}
+  (a : MAP One I) (F : MAP C D) (h : MAP P (Fun I C))
+local notation "K" => funPost (C := I) F
+local notation "e" => funEval (C := I) (D := C)
+local notation "eD" => funEval (C := I) (D := D)
+local notation "H" => productMap h (id₁ I)
+local notation "i" => insert (P := P) a
+local notation "t" => insert (P := Fun I C) a
+local notation "A" => funUncurry K
+local notation "beta" => funPost_β (C := I) F
+local notation "n" => ParameterInsertion.value (a := a) h
+local notation "N" => CompositeEvaluation.factored_at («e» := e) (f := F) (β := beta)
+local notation "before" => EvaluationFactorizations.before e H i t h n
+local notation "after" => EvaluationFactorizations.after A H i t h n
+local notation "r" => evaluate_restrict eD K h
+local notation "ri" => r ▷ i
+local notation "v" => N H ▷ i
+local notation "u" => AtPoint.uncurry_image (a := a) K ▷ h
+local notation "w" => comp_assoc i (e ◦ H) F
+local notation "b" => comp_assoc h (e ◦ t) F
+local notation "inner" => N t ▷ h
+local notation "pointImage" => AtPoint.uncurry_image (a := a) (K ◦ h)
+local notation "a₀" => comp_assoc h K (evAt a)
+local notation "a₁" => comp_assoc i H A
+local notation "a₂" => comp_assoc h t A
+local notation "d" => A ◁ n
+
+private def parameter : (pointImage ∙ a₀) =₂ (ri ⁻¹ ∙ (after ∙ u)) :=
+  comp₂_cong (preWhisker_inverse r i)
+    ((comp₂_assoc (a₁ ⁻¹) (d ∙ a₂) u) ⁻¹ ∙
+      comp₂_cong (id₂ (a₁ ⁻¹)) ((comp₂_assoc d a₂ u) ⁻¹)) ∙
+    UncurryParameter.composition (a := a) (h := K) (k := h)
+
+private def splitUncurry : (funPost_uncurry F h ▷ i) =₂ (v ∙ ri) :=
+  preWhisker_comp₂ (N H) r i ∙
+    (preWhisker i ◁ ((comp₂_assoc (comp_assoc H e F) (beta ▷ H) r) ⁻¹))
+
+private def cancelParameter : ((v ∙ ri) ∙ (ri ⁻¹ ∙ (after ∙ u))) =₂ (v ∙ (after ∙ u)) :=
+  comp₂_cong (id₂ v) (comp_inv_left ri (after ∙ u)) ∙
+    comp₂_assoc v ri (ri ⁻¹ ∙ (after ∙ u))
+
+private def splitPoint : (inner ∙ u) =₂ (evaluation a F ▷ h) :=
+  (preWhisker h ◁
+    ((comp₂_assoc (comp_assoc t e F) (beta ▷ t) (AtPoint.uncurry_image (a := a) K)) ⁻¹)) ⁻¹ ∙
+      (preWhisker_comp₂ (N t) (AtPoint.uncurry_image (a := a) K) h) ⁻¹
+
+def compatibility :
+    (comp_assoc i (funUncurry h) F ∙
+      ((funPost_uncurry F h ▷ i) ∙ (pointImage ∙ a₀))) =₂
+    ((F ◁ AtPoint.uncurry_image (a := a) h) ∙
+      (comp_assoc h (evAt a) F ∙ (evaluation a F ▷ h))) := by
+  calc
+    (w ∙ ((funPost_uncurry F h ▷ i) ∙ (pointImage ∙ a₀)))
+        =₂ (w ∙ ((v ∙ ri) ∙ (ri ⁻¹ ∙ (after ∙ u)))) :=
+      comp₂_cong (id₂ w) (comp₂_cong (splitUncurry a F h) (parameter a F h))
+    _ =₂ (w ∙ (v ∙ (after ∙ u))) := comp₂_cong (id₂ w) (cancelParameter a F h)
+    _ =₂ ((w ∙ (v ∙ after)) ∙ u) :=
+      (comp₂_assoc w (v ∙ after) u) ⁻¹ ∙ comp₂_cong (id₂ w) ((comp₂_assoc v after u) ⁻¹)
+    _ =₂ (((F ◁ before) ∙ (b ∙ inner)) ∙ u) :=
+      comp₂_cong (EvaluationFactorizations.compatibility e F A beta H i t h n) (id₂ u)
+    _ =₂ ((F ◁ before) ∙ (b ∙ (inner ∙ u))) :=
+      comp₂_cong (id₂ (F ◁ before)) (comp₂_assoc b inner u) ∙
+        comp₂_assoc (F ◁ before) (b ∙ inner) u
+    _ =₂ ((F ◁ AtPoint.uncurry_image (a := a) h) ∙ (b ∙ (evaluation a F ▷ h))) :=
+      comp₂_cong (postWhisker F ◁ (UncurryRoute.factorization (a := a) (h := h)) ⁻¹)
+        (comp₂_cong (id₂ b) (splitPoint a F h))
+
+local notation "mu" => AtPoint.uncurry_image (a := a) h
+local notation "U" => funPost_uncurry F h ▷ i
+local notation "p" => evaluation a F ▷ h
+local notation "direct" => w ∙ (U ∙ pointImage)
+local notation "tail" => b ∙ (p ∙ a₀ ⁻¹)
+
+def nativeImage : direct =₂ ((F ◁ mu) ∙ tail) := by
+  let append : (direct ∙ a₀) =₂ (w ∙ (U ∙ (pointImage ∙ a₀))) :=
+    comp₂_cong (id₂ w) (comp₂_assoc U pointImage a₀) ∙ comp₂_assoc w (U ∙ pointImage) a₀
+  exact comp₂_cong (id₂ (F ◁ mu)) (comp₂_assoc b p (a₀ ⁻¹)) ∙
+    (comp₂_assoc (F ◁ mu) (b ∙ p) (a₀ ⁻¹) ∙
+      (comp₂_cong (compatibility a F h ∙ append) (id₂ (a₀ ⁻¹)) ∙ (comp_inv_right direct a₀) ⁻¹))
+
+def frameImage {x : MAP P C} (frame : (funUncurry h ◦ i) =₁ x) :
+    (((F ◁ frame) ∙ comp_assoc i (funUncurry h) F) ∙ (U ∙ pointImage)) =₂
+      ((F ◁ (frame ∙ mu)) ∙ Postcomposition.point F h a) := by
+  calc
+    (((F ◁ frame) ∙ w) ∙ (U ∙ pointImage)) =₂ ((F ◁ frame) ∙ direct) :=
+      comp₂_assoc (F ◁ frame) w (U ∙ pointImage)
+    _ =₂ ((F ◁ frame) ∙ ((F ◁ mu) ∙ tail)) :=
+      comp₂_cong (id₂ (F ◁ frame)) (nativeImage a F h)
+    _ =₂ (((F ◁ frame) ∙ (F ◁ mu)) ∙ tail) := (comp₂_assoc (F ◁ frame) (F ◁ mu) tail) ⁻¹
+    _ =₂ ((F ◁ (frame ∙ mu)) ∙ tail) :=
+      comp₂_cong ((postWhisker_comp₂ F frame mu) ⁻¹) (id₂ tail)
+end SCT.PointEvaluation.PostcompositionImage

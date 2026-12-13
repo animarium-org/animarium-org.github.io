@@ -1,0 +1,255 @@
+import Lean
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS03_WhiskeringAndInverses.Inverses
+
+/-! A proof-producing normalizer for terminal-parameter identifications.
+The default recognizes vertical composition, identity and inverse. An explicit
+second mode also uses the existing functoriality laws for whiskering. Other
+terms are typed atoms, compared modulo reducible definitional equality.
+The output is a selected synthetic witness, not a Lean equality; no uniqueness
+or coherence theorem for the output witnesses is asserted. Recursion depth is
+bounded, but there is no constant bound on total work or generated proof size. -/
+/-! Import this module explicitly and activate `open scoped SCT.Tactics.IdentificationNormalization`.
+The tactic is not imported by the production root. -/
+namespace SCT.Tactics.IdentificationNormalization
+open Lean Meta Elab Tactic
+
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+private noncomputable def inverseCongruence {Γ : Context} {C D : CAT Γ}
+    {f g : MAP C D} {a b : f =₁ g} (p : a =₂ b) : a ⁻¹ =₂ b ⁻¹ := inv₂ ◁ p
+
+private noncomputable def postCongruence {Γ : Context} {C D E : CAT Γ}
+    {f g : MAP C D} (u : MAP D E) {a b : f =₁ g} (p : a =₂ b) :
+    (u ◁ a) =₂ (u ◁ b) := postWhisker u ◁ p
+
+private noncomputable def preCongruence {Γ : Context} {A C D : CAT Γ}
+    {f g : MAP C D} {a b : f =₁ g} (p : a =₂ b) (u : MAP A C) :
+    (a ▷ u) =₂ (b ▷ u) := preWhisker u ◁ p
+
+private def isHead (e : Expr) (name : Name) : Bool := e.getAppFn.isConstOf name
+private def last (e : Expr) : Expr := e.getAppArgs.back!
+private def beforeLast (e : Expr) : Expr := e.getAppArgs[e.getAppArgs.size - 2]!
+private def isComp (e : Expr) : Bool := isHead e ``SCT.Ident.Coherence.Composition.vcomp
+private def isInv (e : Expr) : Bool := isHead e ``SCT.Ident.Coherence.Composition.inv
+private def isId (e : Expr) : Bool := isHead e ``SCT.Ident.Coherence.id₂
+
+private def refl (e : Expr) : MetaM Expr := mkAppM ``SCT.Ident.Coherence.id₂ #[e]
+private def inv (p : Expr) : MetaM Expr := mkAppM ``SCT.Ident.Coherence.Composition.inv #[p]
+private def comp (b a : Expr) : MetaM Expr := mkAppM ``SCT.Ident.Coherence.Composition.vcomp #[b, a]
+private def thenProof (p q : Expr) : MetaM Expr := comp q p
+private def congr (p q : Expr) : MetaM Expr := mkAppM ``SCT.Ident.Specialization.comp₂_cong #[p, q]
+
+private structure Result where
+  value : Expr
+  proof : Expr
+  changed : Bool
+
+private def unchanged (e : Expr) : MetaM Result := return ⟨e, ← refl e, false⟩
+
+/-- Avoid inserting congruences of identities into the generated certificate.
+This is an implementation choice of witness, not an equality of old witnesses. -/
+private def joinProof (first second : Result) : MetaM Result := do
+  if !first.changed then return second
+  if !second.changed then return ⟨second.value, first.proof, true⟩
+  return ⟨second.value, ← thenProof first.proof second.proof, true⟩
+
+private def congrResult (b a : Result) : MetaM Result := do
+  let value ← comp b.value a.value
+  if !b.changed && !a.changed then return ← unchanged value
+  return ⟨value, ← congr b.proof a.proof, true⟩
+
+/-- Atoms are compared modulo reducible definitional equality, never by proof
+irrelevance or agreement of endpoints. Abbreviations can unfold in this check. -/
+private def same (a b : Expr) : MetaM Bool := withTransparency .reducible (isDefEq a b)
+
+private def fromProof (p : Expr) : MetaM Result := do
+  let t ← whnf (← inferType p)
+  let target := t.getAppArgs.back!
+  unless target.isAppOfArity ``SCT.Ident 5 do
+    throwError "normalize_ident: internal proof has an unexpected target"
+  return ⟨target.getAppArgs.back!, p, true⟩
+
+/-- Append reduced words, reassociating and cancelling only actual adjacent
+inverse pairs. Fuel bounds recursion depth, not total work or proof size. -/
+private def append : Nat → Expr → Expr → MetaM Result
+  | 0, _, _ => throwError "normalize_ident: normalization fuel exhausted"
+  | fuel + 1, b, a => do
+    if isId b then
+      return ← fromProof (← mkAppM ``SCT.Ident.Inverses.Single.comp₂_unitL #[a])
+    if isId a then
+      return ← fromProof (← mkAppM ``SCT.Ident.Inverses.Single.comp₂_unitR #[b])
+    if isComp b then
+      let b₁ := beforeLast b
+      let b₂ := last b
+      -- Use the existing compact cancellation lemma before reassociating a
+      -- large framed term. This avoids duplicating its boundary in the proof.
+      if isInv b₂ then
+        if ← same (last b₂) a then
+          return ← fromProof (← mkAppM ``SCT.Ident.Specialization.inv_comp_right #[b₁, a])
+      if isInv a then
+        if ← same b₂ (last a) then
+          return ← fromProof (← mkAppM ``SCT.Ident.Specialization.comp_inv_right #[b₁, b₂])
+      let tail ← append fuel b₂ a
+      let full ← append fuel b₁ tail.value
+      let assoc ← mkAppM ``SCT.Ident.Specialization.comp₂_assoc #[b₁, b₂, a]
+      let mapped ← congrResult (← unchanged b₁) tail
+      return ← joinProof (← fromProof assoc) (← joinProof mapped full)
+    if isComp a then
+      let head := beforeLast a
+      let tail := last a
+      if isInv b then
+        if ← same (last b) head then
+          return ← fromProof (← mkAppM ``SCT.Ident.Specialization.inv_comp_left #[head, tail])
+      if isInv head then
+        if ← same b (last head) then
+          return ← fromProof (← mkAppM ``SCT.Ident.Specialization.comp_inv_left #[b, tail])
+    if isInv b then
+      if ← same (last b) a then
+        return ← fromProof (← mkAppM ``SCT.Ident.Inverses.Single.comp₂_inverseL #[a])
+    if isInv a then
+      if ← same b (last a) then
+        return ← fromProof (← mkAppM ``SCT.Ident.Inverses.Single.comp₂_inverseR #[b])
+    unchanged (← comp b a)
+
+private def invert : Nat → Expr → MetaM Result
+  | 0, _ => throwError "normalize_ident: inversion fuel exhausted"
+  | fuel + 1, e => do
+    if isId e then
+      return ← fromProof (← mkAppM ``SCT.Ident.Inverses.inverse_identity #[last e])
+    if isInv e then
+      return ← fromProof (← mkAppM ``SCT.Ident.Inverses.inverse_inverse #[last e])
+    if isComp e then
+      let b := beforeLast e
+      let a := last e
+      let ia ← invert fuel a
+      let ib ← invert fuel b
+      let joined ← append fuel ia.value ib.value
+      let distribute ← mkAppM ``SCT.Ident.Inverses.inverse_composite #[b, a]
+      return ← joinProof (← fromProof distribute) (← joinProof (← congrResult ia ib) joined)
+    unchanged (← inv e)
+
+private inductive Action where
+  | post (map : Expr)
+  | pre (map : Expr)
+
+private def Action.apply (action : Action) (e : Expr) : MetaM Expr :=
+  match action with
+  | .post u => mkAppM ``SCT.Operations.postW #[u, e]
+  | .pre u => mkAppM ``SCT.Operations.preW #[e, u]
+
+private def Action.onProof (action : Action) (p : Expr) : MetaM Expr :=
+  match action with
+  | .post u => mkAppM ``postCongruence #[u, p]
+  | .pre u => mkAppM ``preCongruence #[p, u]
+
+/-- Optional functoriality of a fixed whiskering operation. No interchange,
+composition-of-whiskering, associator naturality or evaluation rule is used. -/
+private def mapNormal (action : Action) : Nat → Expr → MetaM Result
+  | 0, _ => throwError "normalize_ident: whiskering depth exhausted"
+  | fuel + 1, e => do
+    if isId e then
+      let p ← match action with
+        | .post u => mkAppM ``SCT.Ident.Coherence.postWhisker_id₂ #[u, last e]
+        | .pre u => mkAppM ``SCT.Ident.Coherence.preWhisker_id₂ #[last e, u]
+      return ← fromProof p
+    if isComp e then
+      let b := beforeLast e
+      let a := last e
+      let mb ← mapNormal action fuel b
+      let ma ← mapNormal action fuel a
+      let joined ← append fuel mb.value ma.value
+      let p ← match action with
+        | .post u => mkAppM ``SCT.Ident.Specialization.postWhisker_comp₂ #[u, b, a]
+        | .pre u => mkAppM ``SCT.Ident.Specialization.preWhisker_comp₂ #[b, a, u]
+      return ← joinProof (← fromProof p) (← joinProof (← congrResult mb ma) joined)
+    if isInv e then
+      let body ← mapNormal action fuel (last e)
+      let inverted ← invert fuel body.value
+      let p ← match action with
+        | .post u => mkAppM ``SCT.Ident.Inverses.postWhisker_inverse #[u, last e]
+        | .pre u => mkAppM ``SCT.Ident.Inverses.preWhisker_inverse #[last e, u]
+      let rest ← if body.changed then
+          joinProof (← fromProof (← mkAppM ``inverseCongruence #[body.proof])) inverted
+        else pure inverted
+      return ← joinProof (← fromProof p) rest
+    unchanged (← action.apply e)
+
+private def normalize (whiskering : Bool) : Nat → Expr → MetaM Result
+  | 0, _ => throwError "normalize_ident: expression fuel exhausted"
+  | fuel + 1, e => do
+    -- Preserve named constructions as atoms. Do not whnf arbitrary proof terms.
+    let e := e.consumeMData
+    if isComp e then
+      let b ← normalize whiskering fuel (beforeLast e)
+      let a ← normalize whiskering fuel (last e)
+      let joined ← append fuel b.value a.value
+      return ← joinProof (← congrResult b a) joined
+    if isInv e then
+      let body ← normalize whiskering fuel (last e)
+      let inverted ← invert fuel body.value
+      if !body.changed then return inverted
+      let change ← fromProof (← mkAppM ``inverseCongruence #[body.proof])
+      return ← joinProof change inverted
+    if whiskering then
+      let action? := if isHead e ``SCT.Operations.postW then some (Action.post (beforeLast e))
+        else if isHead e ``SCT.Operations.preW then some (Action.pre (last e)) else none
+      if let some action := action? then
+        let argument := if isHead e ``SCT.Operations.postW then last e else beforeLast e
+        let body ← normalize whiskering fuel argument
+        let mapped ← mapNormal action fuel body.value
+        if !body.changed then return mapped
+        return ← joinProof (← fromProof (← action.onProof body.proof)) mapped
+    unchanged e
+
+private def endpoints (target : Expr) : MetaM (Expr × Expr) := do
+  let t ← whnf target
+  unless t.isAppOfArity ``SCT.MAP 3 && (t.getAppArgs[1]!).isAppOfArity ``SCT.One 1 do
+    throwError "normalize_ident expects a terminal-parameter synthetic identification goal"
+  let category := t.getAppArgs[2]!
+  unless category.isAppOfArity ``SCT.Ident 5 do
+    throwError "normalize_ident expects a synthetic identification goal"
+  let lhs := beforeLast category
+  let rhs := last category
+  let ty ← whnf (← inferType lhs)
+  unless ty.isAppOfArity ``SCT.MAP 3 && (ty.getAppArgs[1]!).isAppOfArity ``SCT.One 1 &&
+      (ty.getAppArgs[2]!).isAppOfArity ``SCT.Ident 5 do
+    throwError "normalize_ident only normalizes terminal-parameter identifications, not functor composition"
+  return (lhs, rhs)
+
+/-- Produce a chosen synthetic comparison from the vertical groupoid laws.
+Fixed whiskering functoriality is optional. Naturality, recovery images and
+comparisons of unrelated atoms are never supplied by this procedure. -/
+private def runNormalization (depth : Nat) (whiskering : Bool := false) : TacticM Unit := withMainContext do
+  let goal ← getMainGoal
+  let (lhs, rhs) ← endpoints (← instantiateMVars (← goal.getType))
+  if lhs.hasMVar || rhs.hasMVar then
+    throwError "normalize_ident: instantiate the boundary metavariables before normalization"
+  let left ← normalize whiskering depth lhs
+  let right ← normalize whiskering depth rhs
+  unless ← same left.value right.value do
+    throwError "normalize_ident: reduced words differ; supply the substantive comparison explicitly\nleft: {left.value}\nright: {right.value}"
+  let proof ← if !right.changed then pure left.proof
+    else if !left.changed then inv right.proof
+    else thenProof left.proof (← inv right.proof)
+  unless ← isDefEq (← inferType proof) (← goal.getType) do
+    throwError "normalize_ident: constructed proof has the wrong boundary"
+  goal.assign proof
+  replaceMainGoal []
+
+scoped syntax "normalize_ident" (" (" &"depth" " := " num ")")? : tactic
+open scoped SCT.Tactics.IdentificationNormalization
+elab_rules : tactic
+  | `(tactic| normalize_ident $[(depth := $depth:num)]?) =>
+    runNormalization (depth.map (·.getNat) |>.getD 256)
+
+/-- Explicitly enable the existing laws for whiskering identities, composites
+and inverses. This still does not solve interchange or evaluation squares. -/
+scoped syntax "normalize_ident_whiskering" (" (" &"depth" " := " num ")")? : tactic
+open scoped SCT.Tactics.IdentificationNormalization
+elab_rules : tactic
+  | `(tactic| normalize_ident_whiskering $[(depth := $depth:num)]?) =>
+    runNormalization (depth.map (·.getNat) |>.getD 256) true
+
+end SCT.Tactics.IdentificationNormalization
+

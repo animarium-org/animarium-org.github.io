@@ -1,0 +1,144 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS03_ProductPullbacks.ProductFibers
+
+/-! Local evaluation of external Π-fiber cones. Both matching cells and
+parameter restriction use the same projected-cone operation.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Products.Fibers
+open SCT SCT.Operations SCT.Terminal SCT.Ident.Coherence
+open SCT.Ident.Coherence.Boundaries SCT.Ident.Square
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open SCT.Ident.Triangle.Coherence
+open SCT.Ident.EndpointTransport
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Data W) (K : FamilyOperations.Finite W)
+  {C D : CAT (extend Γ A)} (f : MAP C D) (b : MAP One D)
+local notation "F" => Functoriality.map P f
+local notation "c" => P.curry (b ◦ terminate (W.obj One))
+local notation "epC" => P.evaluation C
+local notation "epD" => P.evaluation D
+local notation "terminal" => terminate (W.obj One)
+local notation "leftFrame" => (P.beta (f ◦ epC)) ⁻¹
+local notation "rightFrame" => (P.beta (b ◦ terminal)) ⁻¹
+local notation "read" => Projected.read (W.map F) (W.map c) f b epC terminal epD leftFrame rightFrame
+
+/-- The identity left leg is removed by source triangle coherence. Later
+evaluation transports this equation, rather than replacing its unitors. -/
+def identityLeftFrame {X Y R : CAT Γ} (v : MAP X Y) (l : MAP R X) :
+    (v ◁ comp_unitL l) ∙
+      Projected.leftNormal v v (id₁ X) (id₁ Y) ((comp_unitR v) ⁻¹ ∙ comp_unitL v) l =₂
+      comp_unitL (v ◦ l) := by
+  let a := comp_assoc l (id₁ X) v
+  let d := comp_assoc l v (id₁ Y)
+  let q := comp_unitR v ▷ l
+  let u := comp_unitL v ▷ l
+  change (v ◁ comp_unitL l) ∙ (a ∙
+    ((((comp_unitR v) ⁻¹ ∙ comp_unitL v) ▷ l) ∙ d ⁻¹)) =₂ _
+  calc
+    _ =₂ ((v ◁ comp_unitL l) ∙ a) ∙
+        ((((comp_unitR v) ⁻¹ ∙ comp_unitL v) ▷ l) ∙ d ⁻¹) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ q ∙ ((((comp_unitR v) ⁻¹ ∙ comp_unitL v) ▷ l) ∙ d ⁻¹) := by
+      exact comp₂_cong ((Whiskered.triangle l v) ⁻¹) (id₂ _)
+    _ =₂ q ∙ (((((comp_unitR v) ⁻¹ ▷ l) ∙ u)) ∙ d ⁻¹) := by
+      exact comp₂_cong (id₂ q) (comp₂_cong (preWhisker_comp₂ _ _ l) (id₂ _))
+    _ =₂ q ∙ ((q ⁻¹ ∙ u) ∙ d ⁻¹) := by
+      exact comp₂_cong (id₂ q)
+        (comp₂_cong (comp₂_cong (preWhisker_inverse _ l) (id₂ u)) (id₂ _))
+    _ =₂ (q ∙ (q ⁻¹ ∙ u)) ∙ d ⁻¹ := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ u ∙ d ⁻¹ := by exact comp₂_cong (comp_inv_left _ _) (id₂ _)
+    _ =₂ _ := by exact unit_corner l v
+
+def leftBoundary {R : CAT Γ} (l : MAP R (P.product C)) :
+    (f ◁ Cones.action P (comp_unitL l)) ∙
+      (Cones.postFrame P f (id₁ (P.product C) ◦ l) ∙
+        Cones.action P (Projected.leftNormal F F (id₁ (P.product C)) (id₁ (P.product D))
+          ((comp_unitR F) ⁻¹ ∙ comp_unitL F) l)) =₂
+      Cones.postFrame P f l ∙ Cones.action P (comp_unitL (F ◦ l)) := by
+  let n := Projected.leftNormal F F (id₁ (P.product C)) (id₁ (P.product D))
+    ((comp_unitR F) ⁻¹ ∙ comp_unitL F) l
+  calc
+    _ =₂ ((f ◁ Cones.action P (comp_unitL l)) ∙
+        Cones.postFrame P f (id₁ (P.product C) ◦ l)) ∙ Cones.action P n := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (Cones.postFrame P f l ∙ Cones.action P (F ◁ comp_unitL l)) ∙ Cones.action P n := by
+      exact comp₂_cong ((Cones.postSquare P K f (comp_unitL l)) ⁻¹) (id₂ _)
+    _ =₂ Cones.postFrame P f l ∙
+        (Cones.action P (F ◁ comp_unitL l) ∙ Cones.action P n) := by exact comp₂_assoc _ _ _
+    _ =₂ Cones.postFrame P f l ∙ Cones.action P ((F ◁ comp_unitL l) ∙ n) := by
+      exact comp₂_cong (id₂ _) ((Cones.vertical P K _ _) ⁻¹)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (postWhisker epD ◁ W.cell (identityLeftFrame F l))
+
+/-- The complete chosen point frame also computes after an arbitrary parameter
+map; the two uncurrying reassociations are part of the square. -/
+def pointFrameRestrictImage (U : Universal W P) {R : CAT Γ}
+    (r : MAP R (P.product One)) :
+    SquareCell₂ (Cones.action P (pointFrame P U b ▷ r)) (pointRoute P b ▷ W.map r)
+      (Functoriality.uncurryComposite P (id₁ (P.product D) ◦ Functoriality.map P b) r)
+      (Functoriality.uncurryComposite P (c ◦ terminate (P.product One)) r) :=
+  replace_edges₂ (id₂ _) (preWhisker (W.map r) ◁ pointFrameImage P U b)
+    (Cones.uncurryPreSquare P K (pointFrame P U b) r)
+
+def localRead {R : CAT Γ} (s : Cone F c R) : Cone f b (W.obj R) :=
+  read (ConeTransport.cone W s)
+
+def localCompare {R : CAT Γ} {s t : Cone F c R} (v : s ≅ᶜ t) :
+    localRead P f b s ≅ᶜ localRead P f b t :=
+  Projected.compare (W.map F) (W.map c) f b epC terminal epD leftFrame rightFrame
+    (ConeTransport.compare K v)
+
+def localRestrict {R T : CAT Γ} (r : MAP T R) (s : Cone F c R) :
+    localRead P f b (cone_restrict r s) ≅ᶜ cone_restrict (W.map r) (localRead P f b s) := by
+  calc
+    _ ≅ᶜ read (cone_restrict (W.map r) (ConeTransport.cone W s)) := by
+      exact Projected.compare (W.map F) (W.map c) f b epC terminal epD leftFrame rightFrame
+        (ConeTransport.restrict K r s)
+    _ ≅ᶜ _ := by
+      exact Projected.restrict (W.map F) (W.map c) f b epC terminal epD leftFrame rightFrame
+        (W.map r) (ConeTransport.cone W s)
+
+def localRightFrame {R : CAT Γ} (r : MAP R One) :
+    P.uncurry (c ◦ r) =₁ b ◦ (terminal ◦ W.map r) :=
+  comp_assoc (W.map r) terminal b ∙ Sums.Restriction.Along.image P (b ◦ terminal) r
+
+def rightFrameImage {R : CAT Γ} (r : MAP R One) :
+    Projected.rightNormal (W.map c) b terminal epD rightFrame (W.map r) ∙
+      (epD ◁ W.comp c r) =₂ localRightFrame P b r := by
+  let a := comp_assoc (W.map r) terminal b
+  let q := rightFrame ▷ W.map r
+  let v := (comp_assoc (W.map r) (W.map c) epD) ⁻¹
+  let d := epD ◁ W.comp c r
+  change (a ∙ (q ∙ v)) ∙ d =₂ a ∙ (q ∙ (v ∙ d))
+  exact comp₂_cong (id₂ a) (comp₂_assoc q v d) ∙ comp₂_assoc a (q ∙ v) d
+
+/-- A direct formula for the local cone. Its matching uses the same evaluation
+action as reflection, with explicit left and right uncurrying frames. -/
+def localUncurry {R : CAT Γ} (s : Cone F c R) : Cone f b (W.obj R) where
+  left := P.uncurry s.left
+  right := terminal ◦ W.map s.right
+  «match» := changeEndpoints (Cones.postFrame P f s.left) (localRightFrame P b s.right)
+    (Cones.action P s.match)
+
+def localReadImage {R : CAT Γ} (s : Cone F c R) :
+    localRead P f b s ≅ᶜ localUncurry P f b s := by
+  let lf := Projected.leftNormal (W.map F) f epC epD leftFrame (W.map s.left)
+  let rf := Projected.rightNormal (W.map c) b terminal epD rightFrame (W.map s.right)
+  have matching : (localRead P f b s).match =₂ (localUncurry P f b s).match := by
+    calc
+      _ =₂ changeEndpoints lf rf (changeEndpoints
+          (epD ◁ W.comp F s.left) (epD ◁ W.comp c s.right) (Cones.action P s.match)) := by
+        exact changeEndpoints_cong lf rf (postWhisker_changeEndpoints epD _ _ _)
+      _ =₂ changeEndpoints (lf ∙ (epD ◁ W.comp F s.left))
+          (rf ∙ (epD ◁ W.comp c s.right)) (Cones.action P s.match) := by
+        exact changeEndpoints_iterated _ _ _ _ _
+      _ =₂ _ := by
+        exact comp₂_cong (rightFrameImage P b s.right)
+          (comp₂_cong (id₂ _) (inv₂ ◁ Cones.frameImage P f s.left))
+  exact cone_retarget_match_identification (localRead P f b s) (localUncurry P f b s).match matching
+
+end SCT.Contexts.Products.Fibers
+end

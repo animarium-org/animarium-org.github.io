@@ -1,0 +1,109 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS02_DependentSums.DependentSums
+
+/-! con:Functoriality_Of_Contextual_Sums. Comparisons are selected by the shared
+reflection, with their restriction images retained. No independent agreement
+fields or functoriality hypotheses are added to the sum contract.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts.Sums
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (SCT.extend Γ A)}
+variable (P : Products.Data W) (S : Data W) (U : Universal W P S)
+
+namespace Data
+def map {B C : CAT (SCT.extend Γ A)} (f : MAP B C) : MAP (S.total B) (S.total C) :=
+  S.extend (S.pair C ◦ f)
+
+def mapBeta {B C : CAT (SCT.extend Γ A)} (f : MAP B C) :
+    S.pair C ◦ f =₁ S.flatten (S.map f) := S.beta _
+
+def flattenPost {B : CAT (SCT.extend Γ A)} {D E : CAT Γ}
+    (h : MAP D E) (k : MAP (S.total B) D) :
+    S.flatten (h ◦ k) =₁ W.map h ◦ S.flatten k := by
+  calc
+    _ =₁ (W.map h ◦ W.map k) ◦ S.pair B := by exact W.comp h k ▷ S.pair B
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+def flattenPre {B C : CAT (SCT.extend Γ A)} {D : CAT Γ}
+    (h : MAP (S.total C) D) (r : MAP B C) :
+    S.flatten (h ◦ S.map r) =₁ S.flatten h ◦ r := by
+  calc
+    _ =₁ W.map h ◦ S.flatten (S.map r) := by exact S.flattenPost h (S.map r)
+    _ =₁ W.map h ◦ (S.pair C ◦ r) := by exact W.map h ◁ (S.mapBeta r) ⁻¹
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+def counit (D : CAT Γ) : MAP (S.total (W.obj D)) D := S.extend (id₁ (W.obj D))
+
+def counitBeta (D : CAT Γ) : id₁ (W.obj D) =₁ S.flatten (S.counit D) := S.beta _
+end Data
+
+namespace Action
+variable {B C D : CAT (SCT.extend Γ A)}
+
+def extendEta {X : CAT Γ} (h : MAP (S.total B) X) : S.extend (S.flatten h) =₁ h :=
+  Reflection.point P S U ((S.beta (S.flatten h)) ⁻¹)
+
+def extendIdentification {X : CAT Γ} {f g : MAP B (W.obj X)} (a : f =₁ g) :
+    S.extend f =₁ S.extend g :=
+  Reflection.point P S U (S.beta g ∙ (a ∙ (S.beta f) ⁻¹))
+
+/-- The local whole-family route uses the specified pair beta at both ends. -/
+def mapFamilyRoute {R : CAT Γ} {f g : MAP B C} (a : MAP (W.obj R) (f ＝ g)) :
+    MAP (W.obj R) (S.flatten (S.map f) ＝ S.flatten (S.map g)) :=
+  changeEndpoints₂ (S.mapBeta f) (S.mapBeta g) ◦ (postWhisker (S.pair C) ◦ a)
+
+def mapFamily {R : CAT Γ} {f g : MAP B C} (a : MAP (W.obj R) (f ＝ g)) :
+    MAP R (S.map f ＝ S.map g) :=
+  Reflection.family P S U (mapFamilyRoute S a)
+
+def mapFamilyImage {R : CAT Γ} {f g : MAP B C} (a : MAP (W.obj R) (f ＝ g)) :
+    S.flattenFamily (S.map f) (S.map g) ◦ W.map (mapFamily P S U a) =₁ mapFamilyRoute S a :=
+  Reflection.familyImage P S U _
+
+def mapIdentification {f g : MAP B C} (a : f =₁ g) : S.map f =₁ S.map g :=
+  mapFamily P S U (a ◦ terminate (W.obj One))
+
+def mapIdentificationImage {f g : MAP B C} (a : f =₁ g) :
+    Reflection.action S (mapIdentification P S U a) =₂
+      mapFamilyRoute S (a ◦ terminate (W.obj One)) ◦ W.back :=
+  mapFamilyImage P S U _ ▷ W.back
+
+def identityRoute (B : CAT (SCT.extend Γ A)) :
+    S.flatten (S.map (id₁ B)) =₁ S.flatten (id₁ (S.total B)) := by
+  calc
+    _ =₁ S.pair B ◦ id₁ B := by exact (S.mapBeta _) ⁻¹
+    _ =₁ S.pair B := by exact comp_unitR _
+    _ =₁ id₁ (W.obj (S.total B)) ◦ S.pair B := by exact (comp_unitL _) ⁻¹
+    _ =₁ _ := by exact (W.unit _) ⁻¹ ▷ S.pair B
+
+def identity (B : CAT (SCT.extend Γ A)) : S.map (id₁ B) =₁ id₁ (S.total B) :=
+  Reflection.point P S U (identityRoute S B)
+
+def identityImage (B : CAT (SCT.extend Γ A)) :
+    Reflection.action S (identity P S U B) =₂ identityRoute S B :=
+  Reflection.pointImage P S U _
+
+def compositionRoute (g : MAP C D) (f : MAP B C) :
+    S.flatten (S.map (g ◦ f)) =₁ S.flatten (S.map g ◦ S.map f) := by
+  calc
+    _ =₁ S.pair D ◦ (g ◦ f) := by exact (S.mapBeta _) ⁻¹
+    _ =₁ (S.pair D ◦ g) ◦ f := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ S.flatten (S.map g) ◦ f := by exact S.mapBeta g ▷ f
+    _ =₁ W.map (S.map g) ◦ (S.pair C ◦ f) := by exact comp_assoc _ _ _
+    _ =₁ W.map (S.map g) ◦ S.flatten (S.map f) := by exact W.map (S.map g) ◁ S.mapBeta f
+    _ =₁ _ := by exact (S.flattenPost _ _) ⁻¹
+
+def composition (g : MAP C D) (f : MAP B C) : S.map (g ◦ f) =₁ S.map g ◦ S.map f :=
+  Reflection.point P S U (compositionRoute S g f)
+
+def compositionImage (g : MAP C D) (f : MAP B C) :
+    Reflection.action S (composition P S U g f) =₂ compositionRoute S g f :=
+  Reflection.pointImage P S U _
+end Action
+end SCT.Contexts.Sums
+end

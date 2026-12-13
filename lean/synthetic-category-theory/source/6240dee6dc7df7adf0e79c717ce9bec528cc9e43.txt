@@ -1,0 +1,180 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.PullbackStripFibers
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedCones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PastingOuterComparison
+
+/-! # The image of the strip projection
+
+The strip projection, restricted to `base`, is identified with the reading of
+`top` through the map of cospans given by `β`. The proof compares pasting with
+reading and follows the insertions. The last part computes the first leg of
+this identification.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pullback.StripFibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A E A' E' P L T V R K : CAT Γ}
+  (F : MAP A E) (p : MAP A A') (f : MAP A' E') (π : MAP E E')
+  (beta : (π ◦ F) =₁ (f ◦ p)) {point : MAP P E'}
+  (target : Cone π point T)
+
+private def leftFrameInverse (a : MAP V A) :
+    (Projected.leftNormal F f p π beta a) ⁻¹ =₂
+      ((comp_assoc a F π ∙ (beta ▷ a) ⁻¹) ∙ (comp_assoc a p f) ⁻¹) := by
+  calc
+    _ =₂ ((beta ▷ a) ∙ (comp_assoc a F π) ⁻¹) ⁻¹ ∙ (comp_assoc a p f) ⁻¹ := by
+      exact inverse_composite _ _
+    _ =₂ _ := by
+      exact comp₂_cong (comp₂_cong (inverse_inverse _) (id₂ _) ∙ inverse_composite _ _) (id₂ _)
+
+/-- Reading a cone through `β` is pasting it with `target`. -/
+def projectedPasting (inner : Cone F target.left V) :
+    Projected.read F target.left f point p target.right π beta target.match inner ≅ᶜ
+      Composite.cone p f (cone_change_left beta (SCT.Cone.Pasting.flatten F π target inner)) := by
+  let r := (cone_restrict inner.right target).match
+  let m := π ◁ inner.match
+  let a := comp_assoc inner.left F π
+  let b := (beta ▷ inner.left) ⁻¹
+  let c := (comp_assoc inner.left p f) ⁻¹
+  apply cone_retarget_match_identification
+  calc
+    _ =₂ r ∙ (m ∙ ((a ∙ b) ∙ c)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (leftFrameInverse F p f π beta inner.left))
+    _ =₂ r ∙ (m ∙ (a ∙ (b ∙ c))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_assoc _ _ _))
+    _ =₂ r ∙ ((m ∙ a) ∙ (b ∙ c)) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ (r ∙ (m ∙ a)) ∙ (b ∙ c) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((r ∙ (m ∙ a)) ∙ b) ∙ c := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by
+      exact comp₂_cong ((cone_change_left_matching beta (SCT.Cone.Pasting.flatten F π target inner)) ⁻¹) (id₂ _)
+
+variable (base : Cone f point L) (baseUniversal : IsPullback base)
+
+/-- The intermediate base cone, restricted to `base`, is a reading. -/
+def intermediateProjectedImage :
+    cone_restrict (intermediateBase F p f π beta base baseUniversal target).right base ≅ᶜ
+      Projected.read F target.left f point p target.right π beta target.match
+        (pullback_cone F target.left) := by
+  calc
+    _ ≅ᶜ Composite.cone p f (intermediateRectangle F p f π beta target) := by
+      exact intermediateBaseImage F p f π beta base baseUniversal target
+    _ ≅ᶜ _ := by exact cone_inverse (projectedPasting F p f π beta target _)
+
+variable (targetUniversal : IsPullback target) (right : Cone π point R)
+  (top : Cone F right.left K)
+
+/-- The inserted top cone, restricted to the intermediate pullback. -/
+def topLiftedImage :
+    cone_restrict (topIntermediate F π target targetUniversal right top).right
+      (pullback_cone F target.left) ≅ᶜ
+      SCT.Cone.Pasting.Outer.lifted F target right (rightMap π target targetUniversal right)
+        (rightImage π target targetUniversal right) top := by
+  calc
+    _ ≅ᶜ cone_swap (cone_swap (cone_restrict
+        (topIntermediate F π target targetUniversal right top).right (pullback_cone F target.left))) := by
+      exact cone_inverse (cone_swap_twice _)
+    _ ≅ᶜ cone_swap (cone_restrict (topIntermediate F π target targetUniversal right top).right
+        (cone_swap (pullback_cone F target.left))) := by
+      exact cone_swap_identification (cone_inverse (cone_swap_restrict _ _))
+    _ ≅ᶜ _ := by
+      exact cone_swap_identification (topIntermediateImage F π target targetUniversal right top)
+
+/-- The strip projection, restricted to `base`, is the reading of `top`. -/
+def projectionImage :
+    cone_restrict (projection F p f π beta base baseUniversal target targetUniversal right top) base ≅ᶜ
+      Projected.read F right.left f point p right.right π beta right.match top := by
+  calc
+    _ ≅ᶜ cone_restrict (topIntermediate F π target targetUniversal right top).right
+        (cone_restrict (intermediateBase F p f π beta base baseUniversal target).right base) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (topIntermediate F π target targetUniversal right top).right
+        (Projected.read F target.left f point p target.right π beta target.match
+          (pullback_cone F target.left)) := by
+      exact cone_identification_restrict_One _
+        (intermediateProjectedImage F p f π beta target base baseUniversal)
+    _ ≅ᶜ Projected.read F target.left f point p target.right π beta target.match
+        (cone_restrict (topIntermediate F π target targetUniversal right top).right
+          (pullback_cone F target.left)) := by
+      exact cone_inverse (Projected.restrict _ _ _ _ _ _ _ _ _ _ _)
+    _ ≅ᶜ Projected.read F target.left f point p target.right π beta target.match
+        (SCT.Cone.Pasting.Outer.lifted F target right (rightMap π target targetUniversal right)
+          (rightImage π target targetUniversal right) top) := by
+      exact Projected.compare _ _ _ _ _ _ _ _ _
+        (topLiftedImage F π target targetUniversal right top)
+    _ ≅ᶜ Composite.cone p f (cone_change_left beta
+        (SCT.Cone.Pasting.flatten F π target
+          (SCT.Cone.Pasting.Outer.lifted F target right (rightMap π target targetUniversal right)
+            (rightImage π target targetUniversal right) top))) := by
+      exact projectedPasting F p f π beta target _
+    _ ≅ᶜ Composite.cone p f (cone_change_left beta (SCT.Cone.Pasting.flatten F π right top)) := by
+      exact Composite.compare _ _ (cone_change_left_identification _
+        (SCT.Cone.Pasting.Outer.comparison F target right (rightMap π target targetUniversal right)
+          (rightImage π target targetUniversal right) top))
+    _ ≅ᶜ _ := by exact cone_inverse (projectedPasting F p f π beta right top)
+
+end SCT.Pullback.StripFibers
+
+/-! ## The first leg of the projection image
+
+The first leg of the identification `projectionImage`, composed with the matching
+of the restricted intermediate cone, is `p` applied to the first leg of the
+lifted top cone. -/
+namespace SCT.Pullback.StripFibers
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A E A' E' P L T R K : CAT Γ}
+  (F : MAP A E) (p : MAP A A') (f : MAP A' E') (pi : MAP E E')
+  (beta : (pi ◦ F) =₁ (f ◦ p)) {point : MAP P E'}
+  (base : Cone f point L) (baseUniversal : IsPullback base)
+  (target : Cone pi point T) (targetUniversal : IsPullback target)
+  (right : Cone pi point R) (top : Cone F right.left K)
+local notation "middle" => intermediateBase F p f pi beta base baseUniversal target
+local notation "j" => Cone.right (topIntermediate F pi target targetUniversal right top)
+local notation "alpha" => (ConeIdentification₁.left (topLiftedImage F pi target targetUniversal right top) :
+  Cone.left (pullback_cone F target.left) ◦ j =₁ top.left)
+local notation "image" => projectionImage F p f pi beta target base baseUniversal targetUniversal right top
+
+private def intermediateProjectedLeft :
+    (intermediateProjectedImage F p f pi beta target base baseUniversal).left =₂
+      (intermediateBaseImage F p f pi beta base baseUniversal target).left :=
+  Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _)
+
+private def leftFormula : (image).left =₂
+    ((p ◁ alpha) ∙ (cone_restrict j middle).match ⁻¹) := by
+  let a := comp_assoc j (Cone.left middle) p
+  let c := comp_assoc j (Cone.right middle) base.left
+  let b := (intermediateBaseImage F p f pi beta base baseUniversal target).left
+  let tail := a ∙ ((b ▷ j) ∙ c ⁻¹)
+  have inverseMatching : (cone_restrict j middle).match ⁻¹ =₂ tail := by
+    calc
+      _ =₂ (((b ⁻¹ ▷ j) ∙ a ⁻¹) ⁻¹) ∙ c ⁻¹ := inverse_composite _ _
+      _ =₂ (a ∙ (b ⁻¹ ▷ j) ⁻¹) ∙ c ⁻¹ :=
+        comp₂_cong (comp₂_cong (inverse_inverse a) (id₂ _) ∙ inverse_composite _ _) (id₂ _)
+      _ =₂ (a ∙ (b ▷ j)) ∙ c ⁻¹ :=
+        comp₂_cong (comp₂_cong (id₂ _)
+          (inverse_inverse _ ∙ (inv₂ ◁ preWhisker_inverse b j))) (id₂ _)
+      _ =₂ _ := comp₂_assoc _ _ _
+  have normalized : (image).left =₂ ((p ◁ alpha) ∙ tail) := by
+    calc
+      _ =₂ id₂ (p ◦ top.left) ∙ ((p ◁ id₂ top.left) ∙
+          (id₂ (p ◦ top.left) ∙ ((p ◁ alpha) ∙ tail))) :=
+        comp₂_cong (inverse_identity _) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+          (comp₂_cong (id₂ _) (comp₂_cong (inverse_inverse a)
+            (comp₂_cong (preWhisker j ◁ intermediateProjectedLeft F p f pi beta base baseUniversal target) (id₂ _))))))
+      _ =₂ (p ◁ id₂ top.left) ∙ (id₂ (p ◦ top.left) ∙ ((p ◁ alpha) ∙ tail)) := Single.comp₂_unitL _
+      _ =₂ id₂ (p ◦ top.left) ∙ (id₂ (p ◦ top.left) ∙ ((p ◁ alpha) ∙ tail)) :=
+        comp₂_cong (postWhisker_id₂ p top.left) (id₂ _)
+      _ =₂ _ := Single.comp₂_unitL _ ∙ comp₂_cong (id₂ _) (Single.comp₂_unitL _)
+  exact comp₂_cong (id₂ _) (inverseMatching ⁻¹) ∙ normalized
+
+def projectionImageLeft : ((image).left ∙ (cone_restrict j middle).match) =₂ (p ◁ alpha) :=
+  inv_comp_right _ _ ∙ comp₂_cong
+    (leftFormula F p f pi beta base baseUniversal target targetUniversal right top) (id₂ _)
+
+end SCT.Pullback.StripFibers

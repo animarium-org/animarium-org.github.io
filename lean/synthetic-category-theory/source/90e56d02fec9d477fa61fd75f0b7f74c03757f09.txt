@@ -1,0 +1,121 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS07_PushoutsByFunctorCategories.FunctorMappingUniversality
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS07_PushoutsByFunctorCategories.FunctorMappingDetection
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.Coproducts
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.EmbeddingProductCones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ConeOperations.ConeOperations
+
+/-! # Attaching a summand to a pushout
+
+Let `small` be a pushout square of `f : A → B` and `a : A → X`, and suppose
+precomposition with `f` is an embedding of functor categories. A cocone `large`
+under `f ⊔ D : A ⊔ D → B ⊔ D` and `(a, b) : A ⊔ D → X`, whose leg out of `X` is
+identified with that of `small`, is again a pushout square: adding the summand `D`,
+attached through `b`, does not change the pushout. The proof checks the functor
+categories, where coproducts become products. A mirrored version puts `D` first.
+
+Manuscript: Section 1.8. -/
+set_option autoImplicit false
+set_option maxHeartbeats 20000
+noncomputable section
+namespace SCT.Pushout.CoproductAttachment
+open SCT SCT.Operations SCT.Cocone SCT.Cone SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Coproduct SCT.Coproduct.Calculus
+open SCT.Coproduct.Copairing SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B D X T E : CAT Γ}
+  (coproducts : SCT.Coproduct.Universality Γ)
+  (f : MAP A B) (a : MAP A X) (b : MAP D X)
+  (small : Cocone a f T) (smallUniversal : IsPushout small)
+  (large : Cocone (map f (id₁ D)) (copair a b) T)
+  (ambient : small.left =₁ large.right)
+
+/-- Restricting `Fun(X, E) → Fun(A ⊔ D, E)` to the summands gives `(a^*, b^*)`. -/
+private def upperSquare :
+    (SCT.FunctorCategory.Coproducts.restriction A D E ◦ funPre (copair a b)) =₁
+      (pair (funPre a) (funPre b) ◦ id₁ (Fun X E)) :=
+  (comp_unitR _) ⁻¹ ∙ SCT.FunctorCategory.Coproducts.copairRestriction a b
+
+/-- Restricting `(f ⊔ D)^*` to the summands gives `f^* × id`. -/
+private def lowerSquare :
+    (SCT.FunctorCategory.Coproducts.restriction A D E ◦ funPre (map f (id₁ D))) =₁
+      (productMap (funPre f) (id₁ (Fun D E)) ◦ SCT.FunctorCategory.Coproducts.restriction B D E) :=
+  (productMap_cong (id₂ (funPre f)) (funPre_id D E) ▷ _) ∙
+    SCT.FunctorCategory.Coproducts.mapRestriction f (id₁ D)
+
+/-- The square `Fun(large, E)` is a pullback. -/
+def functorSquareIsPullback (embedding : SCT.Embedding.IsEmbedding (funPre (D := E) f)) :
+    IsPullback (FunctorMapping.cone large E) := by
+  let native := cone_swap (FunctorMapping.cone large E)
+  let right := SCT.FunctorCategory.Coproducts.restriction B D E
+  let middle := SCT.FunctorCategory.Coproducts.restriction A D E
+  let normalized := SCT.Cone.Projected.read (funPre (copair a b)) (funPre (map f (id₁ D)))
+    (pair (funPre a) (funPre b)) (productMap (funPre f) (id₁ (Fun D E)))
+    (id₁ (Fun X E)) right middle (upperSquare a b) (lowerSquare f) native
+  have normalizedUniversal : IsPullback normalized :=
+    SCT.Embedding.ProductCones.isPullback (funPre a) (funPre b) (funPre f) embedding
+      (FunctorMapping.cone small E) (FunctorMapping.isPullback small smallUniversal E)
+      normalized ((comp_unitL _) ⁻¹ ∙ funPre_cong ambient)
+  apply swapReflectsPullback (FunctorMapping.cone large E)
+  exact SCT.Cone.EquivalentCospans.detects
+    (funPre (copair a b)) (funPre (map f (id₁ D)))
+    (pair (funPre a) (funPre b)) (productMap (funPre f) (id₁ (Fun D E)))
+    (id₁ (Fun X E)) right middle (upperSquare a b) (lowerSquare f)
+    (SCT.Equivalence.id_isEquiv _) (SCT.FunctorCategory.Coproducts.restrictionIsEquiv coproducts B D E)
+    (SCT.FunctorCategory.Coproducts.restrictionIsEquiv coproducts A D E) native normalizedUniversal
+
+/-- The larger cocone is a pushout square. -/
+def isPushout (embedding : (E : CAT Γ) → SCT.Embedding.IsEmbedding (funPre (D := E) f)) :
+    IsPushout large :=
+  FunctorMapping.Detection.isPushout large (fun E =>
+    functorSquareIsPullback coproducts f a b small smallUniversal large ambient (embedding E))
+
+/-! The same statement with the summand `D` placed first. -/
+namespace Right
+variable (large : Cocone (map (id₁ D) f) (copair b a) T)
+  (ambient : small.left =₁ large.right)
+
+/-- Restricting `Fun(X, E) → Fun(D ⊔ A, E)` to the summands gives `(b^*, a^*)`. -/
+private def upperSquare :
+    (SCT.FunctorCategory.Coproducts.restriction D A E ◦ funPre (copair b a)) =₁
+      (pair (funPre b) (funPre a) ◦ id₁ (Fun X E)) :=
+  (comp_unitR _) ⁻¹ ∙ SCT.FunctorCategory.Coproducts.copairRestriction b a
+
+/-- Restricting `(D ⊔ f)^*` to the summands gives `id × f^*`. -/
+private def lowerSquare :
+    (SCT.FunctorCategory.Coproducts.restriction D A E ◦ funPre (map (id₁ D) f)) =₁
+      (productMap (id₁ (Fun D E)) (funPre f) ◦ SCT.FunctorCategory.Coproducts.restriction D B E) :=
+  (productMap_cong (funPre_id D E) (id₂ (funPre f)) ▷ _) ∙
+    SCT.FunctorCategory.Coproducts.mapRestriction (id₁ D) f
+
+/-- The square `Fun(large, E)` is a pullback. -/
+def functorSquareIsPullback (embedding : SCT.Embedding.IsEmbedding (funPre (D := E) f)) :
+    IsPullback (FunctorMapping.cone large E) := by
+  let native := cone_swap (FunctorMapping.cone large E)
+  let right := SCT.FunctorCategory.Coproducts.restriction D B E
+  let middle := SCT.FunctorCategory.Coproducts.restriction D A E
+  let normalized := SCT.Cone.Projected.read (funPre (copair b a)) (funPre (map (id₁ D) f))
+    (pair (funPre b) (funPre a)) (productMap (id₁ (Fun D E)) (funPre f))
+    (id₁ (Fun X E)) right middle (upperSquare a b) (lowerSquare f) native
+  have normalizedUniversal : IsPullback normalized :=
+    SCT.Embedding.ProductCones.secondIsPullback (funPre a) (funPre b) (funPre f) embedding
+      (FunctorMapping.cone small E) (FunctorMapping.isPullback small smallUniversal E)
+      normalized ((comp_unitL _) ⁻¹ ∙ funPre_cong ambient)
+  apply swapReflectsPullback (FunctorMapping.cone large E)
+  exact SCT.Cone.EquivalentCospans.detects
+    (funPre (copair b a)) (funPre (map (id₁ D) f))
+    (pair (funPre b) (funPre a)) (productMap (id₁ (Fun D E)) (funPre f))
+    (id₁ (Fun X E)) right middle (upperSquare a b) (lowerSquare f)
+    (SCT.Equivalence.id_isEquiv _) (SCT.FunctorCategory.Coproducts.restrictionIsEquiv coproducts D B E)
+    (SCT.FunctorCategory.Coproducts.restrictionIsEquiv coproducts D A E) native normalizedUniversal
+
+/-- The larger cocone is a pushout square. -/
+def isPushout (embedding : (E : CAT Γ) → SCT.Embedding.IsEmbedding (funPre (D := E) f)) :
+    IsPushout large :=
+  FunctorMapping.Detection.isPushout large (fun E =>
+    functorSquareIsPullback coproducts f a b small smallUniversal large ambient (embedding E))
+
+end Right
+
+end SCT.Pushout.CoproductAttachment

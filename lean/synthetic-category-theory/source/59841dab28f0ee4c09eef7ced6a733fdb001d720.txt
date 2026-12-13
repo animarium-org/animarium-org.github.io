@@ -1,0 +1,77 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS01_HomCategories.Tautological
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EmbeddingCalculus.EmbeddingCalculus
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.PullbackProjectionEquivalences
+
+/-! An equivalent endpoint-fiber projection supplies a family over every
+parameter map and compares any two such families with both frames retained.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomAndSlices.EndpointFiber.Universal
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Embedding SCT.Over.Factorization
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P C T : CAT Γ} {f g : MAP P C}
+  (universal : IsEquiv (base (f := f) (g := g))) (r : MAP T P)
+
+/-- A universal family remains universal after parameter substitution. -/
+def restrict : IsEquiv (base (f := f ◦ r) (g := g ◦ r)) :=
+  SCT.Pullback.ProjectionEquivalences.swapSecond _ _
+    (SCT.Pullback.ProjectionEquivalences.changeLeftFirst (endpointMap C)
+      ((SCT.Product.UniversalProperty.Calculus.pair_pre f g r) ⁻¹)
+      (SCT.Pullback.ProjectionEquivalences.nestedFirst r (SCT.pair f g) (endpointMap C)
+        (SCT.Pullback.ProjectionEquivalences.swapFirst _ _ universal)))
+
+/-- The chosen lift uses the given projection equivalence. -/
+def chosen : MorphismFamily (f ◦ r) (g ◦ r) :=
+  let lift := factor_through_equiv universal r
+  retarget_family (restrict_family (family (f := f) (g := g)) (factor lift))
+    (post_triangle f base (factor lift) (triangle lift))
+    (post_triangle g base (factor lift) (triangle lift))
+
+variable (alpha beta : MorphismFamily (f ◦ r) (g ◦ r))
+local notation "a" => extension_base r alpha
+local notation "b" => extension_base r beta
+local notation "lift" => liftIdentification (ofEquivalence _ universal) (b ⁻¹ ∙ a)
+
+private def cones : ConeIdentification₁ (boundary_cone r alpha) (boundary_cone r beta) :=
+  cone_compose (extension_image r beta)
+    (cone_compose (cone_action_One (EndpointFiber.universal (f := f) (g := g)) (lift).identification)
+      (cone_inverse (extension_image r alpha)))
+
+private def baseImage : (cones universal r alpha beta).right =₂ id₂ r := by
+  change (b ∙ ((base ◁ (lift).identification) ∙ a ⁻¹)) =₂ id₂ r
+  calc
+    _ =₂ b ∙ ((b ⁻¹ ∙ a) ∙ a ⁻¹) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (lift).image_law (id₂ _))
+    _ =₂ b ∙ b ⁻¹ := by exact comp₂_cong (id₂ _) (comp_inv_right _ _)
+    _ =₂ id₂ r := by exact Single.comp₂_inverseR _
+
+/-- Full uniqueness comes from lifting the specified identity on the base,
+not merely from comparing the two underlying arrows. -/
+def comparison : alpha ≅ₘ beta := by
+  let square := (image (cones universal r alpha beta)).adjust
+    (postWhisker_id₂ f r ∙ (postWhisker f ◁ baseImage universal r alpha beta))
+    (postWhisker_id₂ g r ∙ (postWhisker g ◁ baseImage universal r alpha beta))
+  calc
+    alpha ≅ₘ familyOfCone (boundary_cone r alpha) := by
+      exact Calculation.reverse (boundaryImage r alpha)
+    _ ≅ₘ familyOfCone (boundary_cone r beta) := by
+      exact family_comparison _ _ square.arrow
+        (Single.comp₂_unitL _ ∙ square.sourceSquare)
+        (Single.comp₂_unitL _ ∙ square.targetSquare)
+    _ ≅ₘ beta := by exact boundaryImage r beta
+
+/-- The uniqueness comparison also retains independently specified endpoint
+adapters, rather than requiring strict endpoint substitution. -/
+def comparisonWithFrames {x y : MAP T C} (source : x =₁ f ◦ r) (target : y =₁ g ◦ r)
+    (first second : MorphismFamily x y) : first ≅ₘ second := by
+  let compared := comparison universal r
+    (retarget_family first source target) (retarget_family second source target)
+  exact family_comparison first second compared.identification
+    (cancel_left source (FamilyComparison.source (given := compared) ∙ (comp₂_assoc _ _ _) ⁻¹))
+    (cancel_left target (FamilyComparison.target (given := compared) ∙ (comp₂_assoc _ _ _) ⁻¹))
+
+end SCT.Morphism.HomAndSlices.EndpointFiber.Universal

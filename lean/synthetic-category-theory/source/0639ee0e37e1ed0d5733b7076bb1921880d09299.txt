@@ -1,0 +1,171 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedCones
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.Pairing
+
+/-! # Cones over pairs of functors
+
+For `F = (f₀, f₁) : A → C × D` and `G = (g₀, g₁) : B → C × D`, a cone over
+`(F, G)` has coordinate cones over `(f₀, g₀)` and `(f₁, g₁)` with the same legs.
+Conversely two matchings with common legs assemble into a cone over `(F, G)`
+with these coordinates. Taking coordinates commutes with restriction and with
+identifications, and identifications of both coordinates over common leg
+identifications give an identification of cones.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Cone.PairedCoordinates
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Triangle
+open SCT.Ident.Triangle.Coherence SCT.Ident.Inverses
+open SCT.Ident.EndpointTransport SCT.Product.Pairing
+open SCT.Ident.Square
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B C D T : CAT Γ}
+  (f₀ : MAP A C) (f₁ : MAP A D) (g₀ : MAP B C) (g₁ : MAP B D)
+local notation "F" => pair f₀ f₁
+local notation "G" => pair g₀ g₁
+
+/-- The first coordinate cone, over `(f₀, g₀)`. -/
+def first (s : Cone F G T) : Cone f₀ g₀ T where
+  left := s.left
+  right := s.right
+  «match» := changeEndpoints (restrict_triangle pr₁ F (pair_β₁ f₀ f₁) s.left)
+    (restrict_triangle pr₁ G (pair_β₁ g₀ g₁) s.right) (pr₁ ◁ s.match)
+
+/-- The second coordinate cone, over `(f₁, g₁)`. -/
+def second (s : Cone F G T) : Cone f₁ g₁ T where
+  left := s.left
+  right := s.right
+  «match» := changeEndpoints (restrict_triangle pr₂ F (pair_β₂ f₀ f₁) s.left)
+    (restrict_triangle pr₂ G (pair_β₂ g₀ g₁) s.right) (pr₂ ◁ s.match)
+
+/-- The cone over `(F, G)` with prescribed coordinate matchings. -/
+def assemble (left : MAP T A) (right : MAP T B)
+    (source : (f₀ ◦ left) =₁ (g₀ ◦ right)) (target : (f₁ ◦ left) =₁ (g₁ ◦ right)) : Cone F G T where
+  left := left
+  right := right
+  «match» := (pair_pre g₀ g₁ right) ⁻¹ ∙ (pair_eq source target ∙ pair_pre f₀ f₁ left)
+
+private def assembleCoordinate {E : CAT Γ} (π : MAP (C ×ₛ D) E)
+    (left : MAP T A) (right : MAP T B)
+    (source : (f₀ ◦ left) =₁ (g₀ ◦ right)) (target : (f₁ ◦ left) =₁ (g₁ ◦ right))
+    {u v : MAP T E} (delta : u =₁ v)
+    (L : (π ◦ (F ◦ left)) =₁ u) (R : (π ◦ (G ◦ right)) =₁ v)
+    (l : (π ◦ pair (f₀ ◦ left) (f₁ ◦ left)) =₁ u)
+    (r : (π ◦ pair (g₀ ◦ right) (g₁ ◦ right)) =₁ v)
+    (leftImage : (l ∙ (π ◁ pair_pre f₀ f₁ left)) =₂ L)
+    (rightImage : (r ∙ (π ◁ pair_pre g₀ g₁ right)) =₂ R)
+    (middle : (r ∙ (π ◁ pair_eq source target)) =₂ (delta ∙ l)) :
+    changeEndpoints L R (π ◁ (assemble f₀ f₁ g₀ g₁ left right source target).match) =₂ delta := by
+  let a := pair_pre f₀ f₁ left
+  let b := pair_pre g₀ g₁ right
+  let p := pair_eq source target
+  apply square_to_changeEndpoints
+  calc
+    _ =₂ (r ∙ (π ◁ b)) ∙ (π ◁ (b ⁻¹ ∙ (p ∙ a))) := by exact comp₂_cong (rightImage ⁻¹) (id₂ _)
+    _ =₂ r ∙ ((π ◁ b) ∙ (π ◁ (b ⁻¹ ∙ (p ∙ a)))) := by exact comp₂_assoc _ _ _
+    _ =₂ r ∙ (π ◁ (b ∙ (b ⁻¹ ∙ (p ∙ a)))) := by
+      exact comp₂_cong (id₂ _) ((postWhisker_comp₂ π _ _) ⁻¹)
+    _ =₂ r ∙ (π ◁ (p ∙ a)) := by exact comp₂_cong (id₂ _) (postWhisker π ◁ comp_inv_left b (p ∙ a))
+    _ =₂ (r ∙ (π ◁ p)) ∙ (π ◁ a) := by exact project_composite π p a r
+    _ =₂ (delta ∙ l) ∙ (π ◁ a) := by exact comp₂_cong middle (id₂ _)
+    _ =₂ delta ∙ (l ∙ (π ◁ a)) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) leftImage
+
+/-- The first coordinate of the assembled cone has the prescribed matching. -/
+def assembleFirst (left : MAP T A) (right : MAP T B)
+    (source : (f₀ ◦ left) =₁ (g₀ ◦ right)) (target : (f₁ ◦ left) =₁ (g₁ ◦ right)) :
+    (first f₀ f₁ g₀ g₁ (assemble f₀ f₁ g₀ g₁ left right source target)).match =₂ source :=
+  assembleCoordinate f₀ f₁ g₀ g₁ pr₁ left right source target source _ _ _ _
+    (pair_pre_triangle₁ f₀ f₁ left) (pair_pre_triangle₁ g₀ g₁ right) (pair_eq_triangle₁_One source target)
+
+/-- The second coordinate of the assembled cone has the prescribed matching. -/
+def assembleSecond (left : MAP T A) (right : MAP T B)
+    (source : (f₀ ◦ left) =₁ (g₀ ◦ right)) (target : (f₁ ◦ left) =₁ (g₁ ◦ right)) :
+    (second f₀ f₁ g₀ g₁ (assemble f₀ f₁ g₀ g₁ left right source target)).match =₂ target :=
+  assembleCoordinate f₀ f₁ g₀ g₁ pr₂ left right source target target _ _ _ _
+    (pair_pre_triangle₂ f₀ f₁ left) (pair_pre_triangle₂ g₀ g₁ right) (pair_eq_triangle₂_One source target)
+
+private def coordinateRestriction {E S : CAT Γ} (π : MAP (C ×ₛ D) E)
+    (f : MAP A E) (g : MAP B E) (beta : (π ◦ F) =₁ f) (gamma : (π ◦ G) =₁ g)
+    (s : Cone F G T) (r : MAP S T) :
+    changeEndpoints (restrict_triangle π F beta (s.left ◦ r))
+      (restrict_triangle π G gamma (s.right ◦ r)) (π ◁ (cone_restrict r s).match) =₂
+    (comp_assoc r s.right g ∙
+      ((changeEndpoints (restrict_triangle π F beta s.left)
+        (restrict_triangle π G gamma s.right) (π ◁ s.match) ▷ r) ∙ (comp_assoc r s.left f) ⁻¹)) := by
+  let L := restrict_triangle π F beta (s.left ◦ r)
+  let R := restrict_triangle π G gamma (s.right ◦ r)
+  let a := comp_assoc r s.right g
+  let q := (π ◁ (cone_restrict r s).match) ∙ L ⁻¹
+  have computation := Projected.coordinateRestriction π s r
+    (restrict_triangle π F beta s.left) (restrict_triangle π G gamma s.right)
+    L (a ⁻¹ ∙ R) ((comp_assoc r s.left f) ⁻¹)
+    (evaluateThenRestrict π F f beta s.left r)
+    (evaluateThenRestrict π G g gamma s.right r)
+  calc
+    _ =₂ a ∙ (a ⁻¹ ∙ (R ∙ q)) := by exact (comp_inv_left _ _) ⁻¹
+    _ =₂ a ∙ ((a ⁻¹ ∙ R) ∙ q) := by exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) computation
+
+/-- Taking the first coordinate commutes with restriction. -/
+def firstRestriction {S : CAT Γ} (s : Cone F G T) (r : MAP S T) :
+    (first f₀ f₁ g₀ g₁ (cone_restrict r s)).match =₂
+      (cone_restrict r (first f₀ f₁ g₀ g₁ s)).match :=
+  coordinateRestriction f₀ f₁ g₀ g₁ pr₁ f₀ g₀ (pair_β₁ f₀ f₁) (pair_β₁ g₀ g₁) s r
+
+/-- Taking the second coordinate commutes with restriction. -/
+def secondRestriction {S : CAT Γ} (s : Cone F G T) (r : MAP S T) :
+    (second f₀ f₁ g₀ g₁ (cone_restrict r s)).match =₂
+      (cone_restrict r (second f₀ f₁ g₀ g₁ s)).match :=
+  coordinateRestriction f₀ f₁ g₀ g₁ pr₂ f₁ g₁ (pair_β₂ f₀ f₁) (pair_β₂ g₀ g₁) s r
+
+private def compareCoordinate {E : CAT Γ} (π : MAP (C ×ₛ D) E)
+    (f : MAP A E) (g : MAP B E) (beta : (π ◦ F) =₁ f) (gamma : (π ◦ G) =₁ g)
+    {s t : Cone F G T} (given : s ≅ᶜ t) :
+    SCT.Ident.Coherence.Boundaries.SquareCell₂ (f ◁ given.left) (g ◁ given.right)
+      (changeEndpoints (restrict_triangle π F beta s.left) (restrict_triangle π G gamma s.right) (π ◁ s.match))
+      (changeEndpoints (restrict_triangle π F beta t.left) (restrict_triangle π G gamma t.right) (π ◁ t.match)) :=
+  transport_square _ _ _ _ _ _ _ _ _ _
+    (Single.restrict_change_square π F f beta given.left)
+    (Single.restrict_change_square π G g gamma given.right) (post_square₂ π given.compatible)
+
+/-- Identified cones have identified first coordinates. -/
+def firstImage {s t : Cone F G T} (given : s ≅ᶜ t) :
+    first f₀ f₁ g₀ g₁ s ≅ᶜ first f₀ f₁ g₀ g₁ t where
+  left := given.left
+  right := given.right
+  compatible := compareCoordinate f₀ f₁ g₀ g₁ pr₁ f₀ g₀ (pair_β₁ f₀ f₁) (pair_β₁ g₀ g₁) given
+
+/-- Identified cones have identified second coordinates. -/
+def secondImage {s t : Cone F G T} (given : s ≅ᶜ t) :
+    second f₀ f₁ g₀ g₁ s ≅ᶜ second f₀ f₁ g₀ g₁ t where
+  left := given.left
+  right := given.right
+  compatible := compareCoordinate f₀ f₁ g₀ g₁ pr₂ f₁ g₁ (pair_β₂ f₀ f₁) (pair_β₂ g₀ g₁) given
+
+private def reflectCoordinate {E : CAT Γ} (π : MAP (C ×ₛ D) E)
+    (f : MAP A E) (g : MAP B E) (beta : (π ◦ F) =₁ f) (gamma : (π ◦ G) =₁ g)
+    {s t : Cone F G T} (left : s.left =₁ t.left) (right : s.right =₁ t.right)
+    (square : SCT.Ident.Coherence.Boundaries.SquareCell₂ (f ◁ left) (g ◁ right)
+      (changeEndpoints (restrict_triangle π F beta s.left) (restrict_triangle π G gamma s.right) (π ◁ s.match))
+      (changeEndpoints (restrict_triangle π F beta t.left) (restrict_triangle π G gamma t.right) (π ◁ t.match))) :
+    (π ◁ (t.match ∙ (F ◁ left))) =₂ (π ◁ ((G ◁ right) ∙ s.match)) :=
+  (postWhisker_comp₂ π _ _) ⁻¹ ∙
+    (reflect_transported_square _ _ _ _ _ _ _ _ _ _
+      (Single.restrict_change_square π F f beta left)
+      (Single.restrict_change_square π G g gamma right) square ∙ postWhisker_comp₂ π _ _)
+
+/-- Identifications of both coordinates over common leg identifications identify the cones. -/
+def reflect {s t : Cone F G T} (left : s.left =₁ t.left) (right : s.right =₁ t.right)
+    (source : ((first f₀ f₁ g₀ g₁ t).match ∙ (f₀ ◁ left)) =₂
+      ((g₀ ◁ right) ∙ (first f₀ f₁ g₀ g₁ s).match))
+    (target : ((second f₀ f₁ g₀ g₁ t).match ∙ (f₁ ◁ left)) =₂
+      ((g₁ ◁ right) ∙ (second f₀ f₁ g₀ g₁ s).match)) : s ≅ᶜ t where
+  left := left
+  right := right
+  compatible := pair₂_extensionality
+    (reflectCoordinate f₀ f₁ g₀ g₁ pr₁ f₀ g₀ (pair_β₁ f₀ f₁) (pair_β₁ g₀ g₁) left right source)
+    (reflectCoordinate f₀ f₁ g₀ g₁ pr₂ f₁ g₁ (pair_β₂ f₀ f₁) (pair_β₂ g₀ g₁) left right target)
+end SCT.Cone.PairedCoordinates

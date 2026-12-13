@@ -1,0 +1,87 @@
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS03_Composites.CompositeFormulaComparison
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentificationPresentations.IdentificationPostcomposition
+
+/-! Inverse laws and parameterized triangles for the prescribed composite data.
+The inverse comparisons are transported from the composed Hom correspondence.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.Composite
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C D E P : CAT Γ} {l : MAP C D} {r : MAP D C}
+  {L : MAP D E} {R : MAP E D} (adj : Data l r) (adj' : Data L R)
+variable (segalC : IsEquiv (short_edges C)) (segalD : IsEquiv (short_edges D))
+  (segalE : IsEquiv (short_edges E))
+local notation "F" => L ◦ l
+local notation "G" => r ◦ R
+
+def toRightComparison {x : MAP P C} {y : MAP P E} {a b : MorphismFamily (F ◦ x) y}
+    (given : a ≅ₘ b) : toRight adj adj' segalC a ≅ₘ toRight adj adj' segalC b :=
+  composeComparison segalC (refl _) (Postcomposition.comparison G given)
+
+def toLeftComparison {x : MAP P C} {y : MAP P E} {a b : MorphismFamily x (G ◦ y)}
+    (given : a ≅ₘ b) : toLeft adj adj' segalE a ≅ₘ toLeft adj adj' segalE b :=
+  composeComparison segalE (Postcomposition.comparison F given) (refl _)
+
+variable (arrowSegalC : IsEquiv (short_edges (Ar C))) (squaresC : SquareCondition C)
+  (arrowSegalD : IsEquiv (short_edges (Ar D))) (squaresD : SquareCondition D)
+  (arrowSegalE : IsEquiv (short_edges (Ar E))) (squaresE : SquareCondition E)
+
+def formulaLeftInverse {x : MAP P C} {y : MAP P E} (a : MorphismFamily (F ◦ x) y) :
+    toLeft adj adj' segalE (toRight adj adj' segalC a) ≅ₘ a := by
+  calc
+    _ ≅ₘ toLeft adj adj' segalE (CompositeHom.forward adj adj' segalC segalD a) := by
+      exact toLeftComparison adj adj' segalE (reverse (forwardComputation adj adj' segalC segalD arrowSegalC squaresC a))
+    _ ≅ₘ CompositeHom.backward adj adj' segalD segalE (CompositeHom.forward adj adj' segalC segalD a) := by
+      exact reverse (backwardComputation adj adj' segalD segalE arrowSegalE squaresE _)
+    _ ≅ₘ a := by exact CompositeHom.leftInverse adj adj' segalC segalD segalE arrowSegalD squaresD arrowSegalE squaresE a
+
+def formulaRightInverse {x : MAP P C} {y : MAP P E} (a : MorphismFamily x (G ◦ y)) :
+    toRight adj adj' segalC (toLeft adj adj' segalE a) ≅ₘ a := by
+  calc
+    _ ≅ₘ toRight adj adj' segalC (CompositeHom.backward adj adj' segalD segalE a) := by
+      exact toRightComparison adj adj' segalC (reverse (backwardComputation adj adj' segalD segalE arrowSegalE squaresE a))
+    _ ≅ₘ CompositeHom.forward adj adj' segalC segalD (CompositeHom.backward adj adj' segalD segalE a) := by
+      exact reverse (forwardComputation adj adj' segalC segalD arrowSegalC squaresC _)
+    _ ≅ₘ a := by exact CompositeHom.rightInverse adj adj' segalC segalD segalE arrowSegalC squaresC arrowSegalD squaresD a
+
+def toRightIdentity (x : MAP P C) :
+    toRight adj adj' segalC (identity_family (F ◦ x)) ≅ₘ unitAt adj adj' segalC x := by
+  calc
+    _ ≅ₘ compose segalC (unitAt adj adj' segalC x) (identity_family (G ◦ (F ◦ x))) := by
+      exact composeComparison segalC (refl _) (IdentificationConversion.postIdentity G (F ◦ x))
+    _ ≅ₘ _ := by exact SCT.Triangle.Unit.FamilyPresentations.targetUnit _ segalC
+
+def toLeftIdentity (y : MAP P E) :
+    toLeft adj adj' segalE (identity_family (G ◦ y)) ≅ₘ counitAt adj adj' segalE y := by
+  calc
+    _ ≅ₘ compose segalE (identity_family (F ◦ (G ◦ y))) (counitAt adj adj' segalE y) := by
+      exact composeComparison segalE (IdentificationConversion.postIdentity F (G ◦ y)) (refl _)
+    _ ≅ₘ _ := by exact SCT.Triangle.Unit.FamilyPresentations.sourceUnit _ segalE
+
+/-- The left triangle with an arbitrary parameter category and functor. -/
+def leftTriangleAt (x : MAP P C) :
+    compose segalE (Postcomposition.map F (unitAt adj adj' segalC x))
+      (counitAt adj adj' segalE (F ◦ x)) ≅ₘ identity_family (F ◦ x) := by
+  calc
+    _ ≅ₘ toLeft adj adj' segalE (toRight adj adj' segalC (identity_family (F ◦ x))) := by
+      exact toLeftComparison adj adj' segalE (reverse (toRightIdentity adj adj' segalC x))
+    _ ≅ₘ _ := by
+      exact formulaLeftInverse adj adj' segalC segalD segalE
+        arrowSegalC squaresC arrowSegalD squaresD arrowSegalE squaresE _
+
+/-- The right triangle with an arbitrary parameter category and functor. -/
+def rightTriangleAt (y : MAP P E) :
+    compose segalC (unitAt adj adj' segalC (G ◦ y))
+      (Postcomposition.map G (counitAt adj adj' segalE y)) ≅ₘ identity_family (G ◦ y) := by
+  calc
+    _ ≅ₘ toRight adj adj' segalC (toLeft adj adj' segalE (identity_family (G ◦ y))) := by
+      exact toRightComparison adj adj' segalC (reverse (toLeftIdentity adj adj' segalE y))
+    _ ≅ₘ _ := by
+      exact formulaRightInverse adj adj' segalC segalD segalE
+        arrowSegalC squaresC arrowSegalD squaresD arrowSegalE squaresE _
+end SCT.Adjunction.Composite

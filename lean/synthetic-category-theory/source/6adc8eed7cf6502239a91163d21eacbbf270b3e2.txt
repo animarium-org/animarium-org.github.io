@@ -1,0 +1,71 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.CosliceReindexingCartesian
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.CosliceComparison
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.ComparisonSquarePasting
+
+/-! Cancel the actual lower squares pasted into the coslice criterion.
+Their matching cells are exactly those used to define the geometric
+square. The remaining square is the unnormalized native Hom square at
+the variable target of A.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.CosliceNativeCancellation
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Over
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Triangle SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Terminal SCT.Terminal.Constructions SCT.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {A B C D X P Q : CAT Γ}
+
+open ComparisonSquarePasting
+variable (F : MAP A B) {x y : MAP One A} (alpha : MorphismFamily x y) (segalB : IsEquiv (short_edges B))
+local notation "a" => restrict_family (Postcomposition.map F alpha) (terminate B)
+local notation "raw" => CosliceReindexingCartesian.precomposeSquare segalB (const (F ◦ x)) (const (F ◦ y)) (id₁ B) F a
+local notation "delta" => ReindexingPrecomposition.matching segalB (const (F ◦ x)) (const (F ◦ y)) (id₁ B) F a
+local notation "reindexed" => squareOfCell delta
+
+private def reindexedUniversal : IsPullback reindexed := by
+  apply isPullback_cone_identification (cone_retarget_match_identification (cone_swap raw) delta (inverse_inverse delta))
+  exact SwappedCone.isPullback (e := CosliceReindexingCartesian.precomposeUniversal segalB
+    (const (F ◦ x)) (const (F ◦ y)) (id₁ B) F a)
+
+local notation "bottom" => changeInput reindexed (NormalizedCosliceArrow.mapComparison F alpha segalB)
+local notation "frame" => squareOfCell (NativeCosliceSquare.TargetVertex.lowerMatching F segalB alpha)
+
+private def lowerUniversal : IsPullback (paste bottom frame) := by
+  apply pasteUniversal
+  · exact changeUniversal _ _ (reindexedUniversal F alpha segalB)
+  · exact PastingEquivalences.rightEdges _ (Changes.isEquiv _ _) (Changes.isEquiv _ _)
+
+local notation "nativeCospan" => CompositionFunctoriality.map F (const x) (id₁ A)
+local notation "nativeLower" => Composition.Precompose.map segalB (F ◦ const x) (F ◦ const y) (F ◦ id₁ A)
+  (Postcomposition.map F (restrict_family alpha (terminate A)))
+
+/-- Paste the cartesian lower squares onto any presentation of the native
+target cospan. This also applies to the directed Hom at the variable target. -/
+def targetCone (q : Cone nativeCospan nativeLower P) :
+    Cone (CosliceComparison.map F x) (CosliceMaps.Precompose.map segalB (Postcomposition.map F alpha)) P :=
+  paste (paste bottom frame) q
+
+def targetUniversal (q : Cone nativeCospan nativeLower P) (h : IsPullback q) :
+    IsPullback (targetCone F alpha segalB q) :=
+  pasteUniversal (paste bottom frame) q (lowerUniversal F alpha segalB) h
+
+variable (segalA : IsEquiv (short_edges A))
+local notation "native" => NativeCosliceSquare.square F segalA segalB alpha
+local notation "geometric" => CosliceComparison.square F segalA segalB alpha
+
+/-- The native square at the variable target implies the original total
+coslice square with its specified paste of three matching cells. -/
+def geometricOfNative (h : IsPullback native) : IsPullback geometric :=
+  pasteUniversal (paste bottom frame) native (lowerUniversal F alpha segalB) h
+
+/-- Cancel the actual cartesian lower square from the total coslice square. -/
+def nativeOfGeometric (h : IsPullback geometric) : IsPullback native :=
+  Pullback.Pasting.cancelIsPullback _ _ (paste bottom frame) (lowerUniversal F alpha segalB) native
+    (isPullback_cone_identification (cone_inverse (pasteImage (paste bottom frame) native)) h)
+
+end SCT.Fibration.Pointwise.CosliceNativeCancellation

@@ -1,0 +1,71 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.Corners
+
+/-! Native point images of the direct precomposition comparisons.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.PointEvaluation.RestrictionShape
+open SCT SCT.Operations SCT.Morphism SCT.FunctorCategory SCT.Terminal.Constructions
+open SCT.FunctorCategory.Functoriality SCT.FunctorCategory.Currying
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Triangle SCT.Product.Constructions SCT.Product.ProductFunctor
+open SCT.Product.UniversalProperty.Calculus SCT.PointEvaluation.Composition SCT.PointEvaluation.Action
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I J K C : CAT Γ}
+
+def frame (f : MAP I J) (a : MAP One I) :
+    evAt_pre (C := C) a f =₂
+      (evaluateShape f a ∙ AtPoint.curry_image (a := a) (funEval (D := C) ◦ productMap (id₁ (Fun J C)) f)) := by
+  let evaluation := funEval (C := J) (D := C)
+  let coordinate := pair_eq (comp_unitL (id₁ (Fun J C))) ((comp_assoc (SCT.Terminal.terminate (Fun J C)) a f) ⁻¹)
+  let insertImage := SCT.Product.ProductPairing.productMap_pair (id₁ (Fun J C)) f (id₁ (Fun J C)) (const a)
+  let assoc := comp_assoc (insert a) (productMap (id₁ (Fun J C)) f) evaluation
+  let tail := AtPoint.curry_image (a := a) (evaluation ◦ productMap (id₁ (Fun J C)) f)
+  calc
+    _ =₂ ((evaluation ◁ coordinate) ∙ (evaluation ◁ insertImage)) ∙ (assoc ∙ tail) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (evaluation ◁ (coordinate ∙ insertImage)) ∙ (assoc ∙ tail) := comp₂_cong ((postWhisker_comp₂ evaluation _ _) ⁻¹) (id₂ _)
+    _ =₂ _ := (comp₂_assoc _ _ _) ⁻¹
+
+def natural {f g : MAP I J} (change : f =₁ g) (a : MAP One I) :
+    (evAt_pre (C := C) a g ∙ (evAt a ◁ funPre_cong change)) =₂
+      (evAt_cong (change ▷ a) ∙ evAt_pre a f) := by
+  let evaluation := funEval (C := J) (D := C)
+  let inputChange := evaluation ◁ productMap_cong (const (id₂ (id₁ (Fun J C)))) change
+  let nativeChange := evaluation ◁ productMap_cong (id₂ (id₁ (Fun J C))) change
+  have normalize : inputChange =₂ nativeChange :=
+    postWhisker evaluation ◁ productMap_cong₂ (const_over_terminal (id₂ (id₁ (Fun J C)))) (id₂ change)
+  have pointSquare := unconst_sides₂ (AtPoint.curry_square (a := a) inputChange)
+  have shapeSquare := Shapes.ShapeEvaluationNaturality.compatibility (C := C) (alpha := change) (a := a)
+  have corrected := replace_edges₂ (preWhisker (insert a) ◁ (normalize ⁻¹)) (id₂ _) shapeSquare
+  exact replace_sides₂ ((frame (C := C) f a) ⁻¹) ((frame (C := C) g a) ⁻¹)
+    (paste_square₂ pointSquare corrected)
+
+/-- The direct face comparison, shared by every corner incident to that face. -/
+def comparison (first : MAP I J) (second : MAP J K) {normal : MAP I K}
+    (shape : (second ◦ first) =₁ normal) :
+    (funPre (D := C) first ◦ funPre second) =₁ funPre normal :=
+  funPre_cong shape ∙ funPre_comp first second
+
+/-- Its native point image is the specified composite shape vertex route. -/
+def pointImage (first : MAP I J) (second : MAP J K) {normal : MAP I K}
+    (shape : (second ◦ first) =₁ normal) (a : MAP One I) :
+    (evAt_pre (C := C) a normal ∙ (evAt a ◁ comparison (C := C) first second shape)) =₂
+      (evAt_cong (restrict_triangle second first shape a) ∙
+        PrecompositionPointComposition.successiveRoute (C := C) (a := a) (f := first) (g := second)) := by
+  let associator := evAt_cong (C := C) (comp_assoc a first second)
+  let direct := evAt_pre (C := C) a (second ◦ first) ∙ (evAt a ◁ funPre_comp first second)
+  have composition : direct =₂ (associator ⁻¹ ∙ PrecompositionPointComposition.successiveRoute (C := C) (a := a) (f := first) (g := second)) :=
+    comp₂_cong (id₂ (associator ⁻¹)) (PrecompositionPointComposition.composition (C := C) (a := a) (f := first) (g := second)) ∙ (inv_comp_left associator direct) ⁻¹
+  have vertex : (evAt_cong (C := C) (shape ▷ a) ∙ associator ⁻¹) =₂ evAt_cong (restrict_triangle second first shape a) :=
+    (evaluation_point_comp _ _) ⁻¹ ∙ comp₂_cong (id₂ _) ((evaluation_point_inverse _) ⁻¹)
+  calc
+    _ =₂ evAt_pre a normal ∙ ((evAt a ◁ funPre_cong shape) ∙ (evAt a ◁ funPre_comp first second)) :=
+      comp₂_cong (id₂ _) (postWhisker_comp₂ _ _ _)
+    _ =₂ (evAt_pre a normal ∙ (evAt a ◁ funPre_cong shape)) ∙ (evAt a ◁ funPre_comp first second) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (evAt_cong (shape ▷ a) ∙ evAt_pre a (second ◦ first)) ∙ (evAt a ◁ funPre_comp first second) := comp₂_cong (natural shape a) (id₂ _)
+    _ =₂ evAt_cong (shape ▷ a) ∙ direct := comp₂_assoc _ _ _
+    _ =₂ evAt_cong (shape ▷ a) ∙ (associator ⁻¹ ∙ PrecompositionPointComposition.successiveRoute (C := C) (a := a) (f := first) (g := second)) := comp₂_cong (id₂ _) composition
+    _ =₂ (evAt_cong (shape ▷ a) ∙ associator ⁻¹) ∙ PrecompositionPointComposition.successiveRoute (C := C) (a := a) (f := first) (g := second) := (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := comp₂_cong vertex (id₂ _)
+end SCT.PointEvaluation.RestrictionShape

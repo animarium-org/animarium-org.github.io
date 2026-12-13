@@ -1,0 +1,51 @@
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS01_LeftRightFibrations.EndpointCriterion
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS01_Groupoids.GroupoidConstantDiagrams.ConstantDiagrams
+
+/-! The identity-arrow square of a left or right fibration is a pullback.
+Pasting cancels the actual endpoint square. The outer rectangle is universal
+because both vertical maps are equivalences, for its specified matching.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.ConservativeSquare
+open SCT SCT.Operations SCT.Morphism SCT.Groupoid SCT.Cone
+open SCT.Cone.Transport SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.FunctorCategory.Functoriality SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : CAT Γ} (f : MAP A B)
+
+def square : Cone (funPost f) (identityArrow (C := B)) A where
+  left := identityArrow
+  right := f
+  «match» := Constants.naturality f
+
+/-- The argument applies to either endpoint, with its specified section law. -/
+private def cancelEndpoint (endpointA : MAP (Ar A) A) (endpointB : MAP (Ar B) B)
+    (lawA : (endpointA ◦ identityArrow) =₁ id₁ A)
+    (lawB : (endpointB ◦ identityArrow) =₁ id₁ B)
+    (matching : (endpointB ◦ funPost f) =₁ (f ◦ endpointA))
+    (universal : IsPullback (⟨funPost f, endpointA, matching⟩ : Cone endpointB f (Ar A))) :
+    IsPullback (square f) := by
+  let outer : Cone endpointB f (Ar A) := ⟨funPost f, endpointA, matching⟩
+  let inner := cone_swap (square f)
+  let rectangle := SCT.Cone.Pasting.flatten identityArrow endpointB outer inner
+  have rectangleUniversal : IsPullback rectangle :=
+    isPullback_cone_identification (cone_swap_twice rectangle)
+      (SwappedCone.isPullback (e := isPullback_from_left_isEquiv
+        (equiv_transport (lawB ⁻¹) (id_isEquiv B)) (cone_swap rectangle)
+        (equiv_transport (lawA ⁻¹) (id_isEquiv A))))
+  have innerUniversal := Pasting.cancelIsPullback identityArrow endpointB outer universal inner rectangleUniversal
+  exact isPullback_cone_identification (cone_swap_twice (square f))
+    (SwappedCone.isPullback (e := innerUniversal))
+
+def ofLeft (given : IsLeftFibration f) : IsPullback (square f) :=
+  cancelEndpoint f ev₀ ev₀ identity_source identity_source
+    (EndpointCriterion.sourceSquare f).match (EndpointCriterion.sourceIsPullback f given)
+
+def ofRight (given : IsRightFibration f) : IsPullback (square f) :=
+  cancelEndpoint f ev₁ ev₁ identity_target identity_target
+    (EndpointCriterion.targetSquare f).match (EndpointCriterion.targetIsPullback f given)
+
+end SCT.Fibration.ConservativeSquare

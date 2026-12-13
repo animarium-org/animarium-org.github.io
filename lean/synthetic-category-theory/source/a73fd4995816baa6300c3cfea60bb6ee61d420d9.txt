@@ -1,0 +1,82 @@
+import SCT.VolumeI.Chapter03_Constructions.S02_Localizations.SS01_InvertingFunctors.InvertingFunctors.InvertingFunctors
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS01_Substitution.UncurryingAction
+
+/-! Evaluate the universal marked-arrow inversion on a common parameter.
+The factorization uses the full inversion triangle of the presented inverting
+category and the supplied marked-family triangle. No pointwise replacement of
+these data or assertion about an unlifted natural transformation is made.
+
+Manuscript: Section 3.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.InvertingFunctors.MarkedFamilies
+open SCT SCT.Operations SCT.Subcategory SCT.Isomorphism
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.Composition SCT.MappingAnima.InternalPostcomposition
+open SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun
+open SCT.Morphism SCT.Morphism.Walking SCT.Over SCT.Over.Factorization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C E P Q R : CAT Γ}
+  (W : ArrowCollection «[1]» C)
+
+namespace Evaluation
+variable (family : MAP P (Map C E))
+  (inverted : Factorization (mapPost (isoArrow E)) (action W ◦ family))
+  (h : MAP Q (Map «[1]» C)) (mark : Factorization W.inclusion h)
+  (a : MAP R P) (b : MAP R Q)
+
+def map : MAP R (Core (Iso E)) :=
+  Composition.apply (factor inverted ◦ a) (factor mark ◦ b)
+
+def image : (isoArrow E ◦ map W family inverted h mark a b) =₁
+    Composition.compose (family ◦ a) (h ◦ b) := by
+  calc
+    _ =₁ Composition.apply (mapPost (isoArrow E) ◦ (factor inverted ◦ a)) (factor mark ◦ b) := by
+      exact (applyPost _ _ _) ⁻¹
+    _ =₁ Composition.apply ((mapPost (isoArrow E) ◦ factor inverted) ◦ a) (factor mark ◦ b) := by
+      exact applyAction ((comp_assoc _ _ _) ⁻¹) (id₂ _)
+    _ =₁ Composition.apply ((action W ◦ family) ◦ a) (factor mark ◦ b) := by
+      exact applyAction (triangle inverted ▷ a) (id₂ _)
+    _ =₁ Composition.apply (action W ◦ (family ◦ a)) (factor mark ◦ b) := by
+      exact applyAction (comp_assoc _ _ _) (id₂ _)
+    _ =₁ Composition.compose (family ◦ a) (W.inclusion ◦ (factor mark ◦ b)) := by
+      exact SCT.MappingAnima.UncurryingAction.actionAt W.inclusion (family ◦ a) (factor mark ◦ b)
+    _ =₁ Composition.compose (family ◦ a) ((W.inclusion ◦ factor mark) ◦ b) := by
+      exact composeAction (id₂ _) ((comp_assoc _ _ _) ⁻¹)
+    _ =₁ _ := by exact composeAction (id₂ _) (triangle mark ▷ b)
+
+/-- Evaluate a full inversion family on a full marked family. No anima
+assumption on the common test parameter is needed. -/
+def factorization : Factorization (isoArrow E) (Composition.compose (family ◦ a) (h ◦ b)) :=
+  FunctorOverBase.functor_over (map W family inverted h mark a b)
+    (image W family inverted h mark a b)
+end Evaluation
+
+variable
+  (embedding : SCT.Embedding.IsEmbedding (projection (C := E)))
+  (presented : ObjectPresentation (objects W embedding))
+  (h : MAP Q (Map «[1]» C)) (mark : Factorization W.inclusion h)
+  (a : MAP R (Core presented.category)) (b : MAP R Q)
+
+local notation "inverted" => inversion W embedding presented
+local notation "F" => coreFunUncurrying ◦ mapPost (C := One) presented.inclusion
+
+/-- Reassociate the existing universal inversion triangle to the represented
+mapping-anima family. Its factor map is unchanged. -/
+def universalInversion : Factorization (mapPost (isoArrow E)) (action W ◦ F) :=
+  factorization_retarget (comp_assoc (mapPost presented.inclusion) coreFunUncurrying (action W)) inverted
+
+/-- Apply the actual universal Iso-valued family to the selected marked arrow. -/
+def evaluation : MAP R (Core (Iso E)) :=
+  Evaluation.map W F (universalInversion W embedding presented) h mark a b
+
+def image : (isoArrow E ◦ evaluation W embedding presented h mark a b) =₁
+    Composition.compose (F ◦ a) (h ◦ b) :=
+  Evaluation.image W F (universalInversion W embedding presented) h mark a b
+
+/-- Entire common-parameter composition factors through the literal Iso core.
+The parameter need not itself be an anima for this evaluation statement. -/
+def factorization : Factorization (isoArrow E) (Composition.compose (F ◦ a) (h ◦ b)) :=
+  Evaluation.factorization W F (universalInversion W embedding presented) h mark a b
+
+end SCT.InvertingFunctors.MarkedFamilies

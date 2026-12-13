@@ -1,0 +1,118 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS02_Preservation.Preservation
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.Pullbacks
+
+/-! Manuscript: Section 5.1. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Contexts
+open SCT SCT.Operations SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Coherence.Boundaries
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.EndpointTransport SCT.Ident.Square
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ Δ : Context} (W : Core Γ Δ)
+
+namespace Internal.ConeTransport
+variable {C D E P Q : CAT Γ} {f : MAP C E} {g : MAP D E}
+
+def cone (s : Cone f g P) : Cone (W.map f) (W.map g) (W.obj P) where
+  left := W.map s.left
+  right := W.map s.right
+  «match» := W.identPoint (W.composite f s.left) (W.composite g s.right) s.match
+
+variable {W} (K : Internal.Laws W)
+
+def compare {s t : Cone f g P} (e : ConeIdentification₁ s t) :
+    ConeIdentification₁ (cone W s) (cone W t) where
+  left := W.point e.left
+  right := W.point e.right
+  compatible := by
+    apply transport_square _ _ _ _ _ _ _ _ _ _ (K.post f e.left) (K.post g e.right)
+    exact K.square e.compatible
+
+def sourceFrame (r : MAP Q P) (u : MAP P C) (v : MAP C E) :=
+  W.boundary v (u ◦ r) ∙ W.point (comp_assoc r u v)
+def targetFrame (r : MAP Q P) (u : MAP P C) (v : MAP C E) :=
+  comp_assoc (W.map r) (W.map u) (W.map v) ∙ (W.boundary v u ▷ W.map r)
+
+def sourceMatching (r : MAP Q P) (s : Cone f g P) :
+    (cone W (cone_restrict r s)).match =₂
+      changeEndpoints (sourceFrame (W := W) r s.left f) (sourceFrame (W := W) r s.right g)
+        (W.point (s.match ▷ r)) := by
+  calc
+    _ =₂ changeEndpoints (W.boundary f (s.left ◦ r)) (W.boundary g (s.right ◦ r))
+        (changeEndpoints (W.point (comp_assoc r s.left f))
+          (W.point (comp_assoc r s.right g)) (W.point (s.match ▷ r))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (K.endpoints _ _ _) (id₂ _))
+    _ =₂ _ := by exact changeEndpoints_iterated _ _ _ _ _
+
+def targetMatching (r : MAP Q P) (s : Cone f g P) :
+    (cone_restrict (W.map r) (cone W s)).match =₂
+      changeEndpoints (targetFrame (W := W) r s.left f) (targetFrame (W := W) r s.right g)
+        (W.point s.match ▷ W.map r) := by
+  calc
+    _ =₂ changeEndpoints (comp_assoc (W.map r) (W.map s.left) (W.map f))
+        (comp_assoc (W.map r) (W.map s.right) (W.map g))
+        (changeEndpoints (W.boundary f s.left ▷ W.map r)
+          (W.boundary g s.right ▷ W.map r) (W.point s.match ▷ W.map r)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong
+        (restrictEndpoints (W.map r) _ _ _) (id₂ _))
+    _ =₂ _ := by exact changeEndpoints_iterated _ _ _ _ _
+
+/-- This is associator preservation repasted as the leg square needed by
+the shared endpoint-transport theorem. It is derived, not a new contract. -/
+def restrictionLeg (r : MAP Q P) (u : MAP P C) (v : MAP C E) :
+    SquareCell₂ (W.boundary (v ◦ u) r) (W.map v ◁ W.boundary u r)
+      (sourceFrame (W := W) r u v) (targetFrame (W := W) r u v) := by
+  calc
+    _ =₂ comp_assoc (W.map r) (W.map u) (W.map v) ∙
+        ((W.boundary v u ▷ W.map r) ∙ W.boundary (v ◦ u) r) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ ((W.map v ◁ W.boundary u r) ∙ W.boundary v (u ◦ r)) ∙
+        W.point (comp_assoc r u v) := by exact (K.associator r u v) ⁻¹
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+def restrict (r : MAP Q P) (s : Cone f g P) :
+    ConeIdentification₁ (cone W (cone_restrict r s)) (cone_restrict (W.map r) (cone W s)) where
+  left := W.boundary s.left r
+  right := W.boundary s.right r
+  compatible := by
+    apply replace_sides₂ ((sourceMatching K r s) ⁻¹) ((targetMatching r s) ⁻¹)
+    exact transport_square _ _ _ _ _ _ _ _ _ _
+      (restrictionLeg K r s.left f) (restrictionLeg K r s.right g)
+      (transpose_square₂ (K.pre s.match r))
+
+/-- The image of the specified source factor beta. Both legs and the
+complete matching equation are retained. No pullback preservation assumed. -/
+def factorBeta (s : Cone f g P) :
+    ConeIdentification₁
+      (cone_restrict (W.map (pullback_factor s)) (cone W (pullback_cone f g))) (cone W s) :=
+  cone_identification_One
+    (cone_identification_compose (cone_identification (compare K (pullback_factor_β s)))
+      (cone_identification_inverse (cone_identification (restrict K (pullback_factor s) (pullback_cone f g)))))
+
+end Internal.ConeTransport
+end SCT.Contexts
+end
+
+noncomputable section
+namespace SCT.Contexts.ConeTransport
+open SCT SCT.Operations SCT.Cone
+open scoped SCT SCT.Operations
+variable {Γ Δ : Context} {W : Core Γ Δ}
+
+def cone (W : Core Γ Δ) {C D E P : CAT Γ} {f : MAP C E} {g : MAP D E}
+    (s : Cone f g P) : Cone (W.map f) (W.map g) (W.obj P) := Internal.ConeTransport.cone W s
+variable (F : FamilyOperations.Finite W)
+
+def compare {C D E P : CAT Γ} {f : MAP C E} {g : MAP D E}
+    {s t : Cone f g P} (e : ConeIdentification₁ s t) := Internal.ConeTransport.compare F.scalarInstances e
+
+def restrict {C D E P Q : CAT Γ} {f : MAP C E} {g : MAP D E}
+    (r : MAP Q P) (s : Cone f g P) := Internal.ConeTransport.restrict F.scalarInstances r s
+
+def factorBeta {C D E P : CAT Γ} {f : MAP C E} {g : MAP D E} (s : Cone f g P) :=
+  Internal.ConeTransport.factorBeta F.scalarInstances s
+end SCT.Contexts.ConeTransport
+end

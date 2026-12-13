@@ -1,0 +1,123 @@
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.ChosenLiftHomInputChange
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.ChosenLiftHomEndpointComposition
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointFunctorComposition.EndpointFunctorComposition
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointFunctorComposition.EndpointFunctorIdentification
+
+/-! Framed action of a composite and of identified functors on native Hom
+categories. The second functor may have prescribed output endpoints, as for
+the object and arrow projections after directed evaluation.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.FramedHomAction
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Triangle SCT.Ident.Inverses
+open SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P A B C : CAT Γ}
+
+section Endpoints
+variable (F : MAP A B) (x y : MAP P A) {u v : MAP P B}
+    (a a' : (F ◦ x) =₁ u) (b b' : (F ◦ y) =₁ v)
+
+/-- Vary the two triangles of the endpoint functor by their given 2-cells. -/
+def frames (da : a =₂ a') (db : b =₂ b') :
+    Functoriality.map F x y u v a b =₁ Functoriality.map F x y u v a' b' := by
+  apply pullback_reflect
+  apply cone_compose (cone_inverse (Functoriality.image F x y u v a' b'))
+  apply cone_compose _ (Functoriality.image F x y u v a b)
+  apply boundaryComparison
+  let t := EndpointFiber.base (f := x) (g := y)
+  refine family_comparison (Functoriality.family F x y u v a b) (Functoriality.family F x y u v a' b') (id₂ _) ?_ ?_
+  · exact comp₂_cong (comp₂_cong (preWhisker t ◁ da ⁻¹) (id₂ _)) (id₂ _) ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+  · exact comp₂_cong (comp₂_cong (preWhisker t ◁ db ⁻¹) (id₂ _)) (id₂ _) ∙
+      (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+
+def output : (Changes.map a b ◦ Functoriality.map F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _)) =₁
+    Functoriality.map F x y u v a b :=
+  frames F x y _ a _ b (Single.comp₂_unitR _) (Single.comp₂_unitR _) ∙
+    Functoriality.OutputChange.mapComparison F x y (id₂ _) (id₂ _) a b
+end Endpoints
+
+section Composition
+variable (F : MAP A B) (G : MAP B C) (x y : MAP P A) {u v : MAP P C}
+    (a : (G ◦ (F ◦ x)) =₁ u) (b : (G ◦ (F ◦ y)) =₁ v)
+local notation "first" => Functoriality.map F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _)
+local notation "next" => Functoriality.map G (F ◦ x) (F ◦ y) u v a b
+local notation "nx" => a ∙ comp_assoc x F G
+local notation "ny" => b ∙ comp_assoc y F G
+local notation "c" => Changes.map nx ny
+
+def composite : (next ◦ first) =₁ Functoriality.map (G ◦ F) x y u v nx ny := by
+  have normalize : (c ◦ Functoriality.Composite.secondMap F G x y) =₁ next :=
+    frames G (F ◦ x) (F ◦ y) _ a _ b (comp_inv_right _ _) (comp_inv_right _ _) ∙
+      Functoriality.OutputChange.mapComparison G (F ◦ x) (F ◦ y) _ _ nx ny
+  calc
+    _ =₁ (c ◦ Functoriality.Composite.secondMap F G x y) ◦ first := by exact normalize ⁻¹ ▷ first
+    _ =₁ c ◦ (Functoriality.Composite.secondMap F G x y ◦ first) := by exact comp_assoc _ _ _
+    _ =₁ c ◦ Functoriality.map (G ◦ F) x y _ _ (id₂ _) (id₂ _) := by
+      exact c ◁ Functoriality.Composite.mapComparison F G x y
+    _ =₁ _ := by exact output (G ◦ F) x y nx ny
+end Composition
+
+section FramedComposite
+variable (F : MAP A B) (G : MAP B C) (x y : MAP P A) {r s : MAP P B} {u v : MAP P C}
+  (a : (F ◦ x) =₁ r) (b : (F ◦ y) =₁ s) (c : (G ◦ r) =₁ u) (d : (G ◦ s) =₁ v)
+local notation "first" => Functoriality.map F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _)
+local notation "after" => Functoriality.map G r s u v c d
+local notation "ax" => c ∙ (G ◁ a)
+local notation "ay" => d ∙ (G ◁ b)
+
+def framedComposite : (after ◦ Functoriality.map F x y r s a b) =₁
+    Functoriality.map (G ◦ F) x y u v (ax ∙ comp_assoc x F G) (ay ∙ comp_assoc y F G) := by
+  calc
+    _ =₁ after ◦ (Changes.map a b ◦ first) := by exact after ◁ (output F x y a b) ⁻¹
+    _ =₁ (after ◦ Changes.map a b) ◦ first := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ Functoriality.map G (F ◦ x) (F ◦ y) u v ax ay ◦ first := by
+      exact Functoriality.InputChange.mapComparison G a b u v ax ay c d (id₂ _) (id₂ _) ▷ first
+    _ =₁ _ := by exact composite F G x y ax ay
+end FramedComposite
+
+section Identified
+variable {F G : MAP A B} (h : F =₁ G) (x y : MAP P A)
+local notation "before" => Functoriality.map F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _)
+local notation "after" => Functoriality.map G x y (G ◦ x) (G ◦ y) (id₂ _) (id₂ _)
+local notation "cx" => h ▷ x
+local notation "cy" => h ▷ y
+local notation "changed" => Changes.map cx cy
+
+def identification : (changed ◦ before) =₁ after := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ cone_restrict before
+        (cone_restrict changed (universal (f := G ◦ x) (g := G ◦ y))) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict before (Changes.cone cx cy) := by
+      exact cone_identification_restrict_One _ (Changes.image cx cy)
+    _ ≅ᶜ cone_change_right (pair_eq cx cy) (cone_restrict before (universal (f := F ◦ x) (g := F ◦ y))) := by
+      exact cone_change_right_restrict _ _ _
+    _ ≅ᶜ cone_change_right (pair_eq cx cy)
+        (Functoriality.onCone F x y (F ◦ x) (F ◦ y) (id₂ _) (id₂ _) EndpointFiber.universal) := by
+      exact cone_change_right_identification _ (Functoriality.image F x y _ _ _ _)
+    _ ≅ᶜ Functoriality.onCone G x y (G ◦ x) (G ◦ y) (id₂ _) (id₂ _) EndpointFiber.universal := by
+      exact Functoriality.Identified.coneComparison h x y _
+    _ ≅ᶜ _ := by exact cone_inverse (Functoriality.image G x y _ _ _ _)
+
+variable {u v : MAP P B} (a : (G ◦ x) =₁ u) (b : (G ◦ y) =₁ v)
+
+def identified : Functoriality.map F x y u v (a ∙ cx) (b ∙ cy) =₁ Functoriality.map G x y u v a b := by
+  calc
+    _ =₁ Changes.map (a ∙ cx) (b ∙ cy) ◦ before := by exact (output F x y _ _) ⁻¹
+    _ =₁ (Changes.map a b ◦ changed) ◦ before := by
+      exact (Changes.Composition.mapComparison cx cy a b) ⁻¹ ▷ before
+    _ =₁ Changes.map a b ◦ (changed ◦ before) := by exact comp_assoc _ _ _
+    _ =₁ Changes.map a b ◦ after := by exact _ ◁ identification h x y
+    _ =₁ _ := by exact output G x y _ _
+end Identified
+end SCT.Fibration.Pointwise.FramedHomAction
+end

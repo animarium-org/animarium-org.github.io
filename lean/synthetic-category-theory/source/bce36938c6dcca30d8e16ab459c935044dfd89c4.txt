@@ -1,0 +1,93 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS06_RepresentedDiagrams.RepresentedDiagrams.Representations
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS06_FunctorCategories.PostcompositionFrames.EvaluationPostcomposition
+
+/-! Postcomposition and parameter restriction preserve a specified
+representation together with the actual parameter associator.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.PointEvaluation.Representations
+open SCT SCT.Operations SCT.Product.Constructions SCT.Morphism
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.PostcompositionRestriction
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.FunctorCoherence
+open SCT.Ident.Coherence.Boundaries SCT.Ident.Square SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P Q B C D : CAT Γ}
+
+def postcomposeSquare (H : MAP C D) {h k : MAP P (Fun B C)}
+    {diagram other : MAP (P ×ₛ B) C} (beta : funUncurry h =₁ diagram)
+    (gamma : funUncurry k =₁ other) (change : h =₁ k) (image : diagram =₁ other)
+    (compatible : SquareCell₂ (evaluate_eq funEval change) image beta gamma) :
+    SquareCell₂ (evaluate_eq funEval (funPost H ◁ change)) (H ◁ image)
+      (postcompose H h diagram beta) (postcompose H k other gamma) := by
+  calc
+    _ =₂ (H ◁ gamma) ∙ (funPost_uncurry H k ∙ evaluate_eq funEval (funPost H ◁ change)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (H ◁ gamma) ∙ ((H ◁ evaluate_eq funEval change) ∙ funPost_uncurry H h) := by
+      exact comp₂_cong (id₂ _) (unconst_sides₂ (funPost_uncurry_inputs H change))
+    _ =₂ ((H ◁ gamma) ∙ (H ◁ evaluate_eq funEval change)) ∙ funPost_uncurry H h := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (H ◁ (gamma ∙ evaluate_eq funEval change)) ∙ funPost_uncurry H h := by
+      exact comp₂_cong ((postWhisker_comp₂ H _ _) ⁻¹) (id₂ _)
+    _ =₂ (H ◁ (image ∙ beta)) ∙ funPost_uncurry H h := by
+      exact comp₂_cong (postWhisker H ◁ compatible) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _ ∙ comp₂_cong (postWhisker_comp₂ H _ _) (id₂ _)
+
+def postcomposeRestriction (H : MAP C D) (h : MAP P (Fun B C))
+    (diagram : MAP (P ×ₛ B) C) (beta : funUncurry h =₁ diagram) (r : MAP Q P) :
+    (postcompose H (h ◦ r) (diagram ◦ productMap r (id₁ B)) (restrict h diagram beta r) ∙
+      evaluate_eq funEval (comp_assoc r h (funPost H))) =₂
+      (comp_assoc (productMap r (id₁ B)) diagram H ∙
+        restrict (funPost H ◦ h) (H ◦ diagram) (postcompose H h diagram beta) r) := by
+  let R := productMap r (id₁ B)
+  let tail := (funPost_uncurry H h ▷ R) ∙ evaluate_restrict funEval (funPost H ◦ h) r
+  have native := restrictEvaluation (funEval (C := B) (D := C)) (funEval (C := B) (D := D))
+    H (funPost H) (funPost_β H) h r
+  calc
+    _ =₂ (((H ◁ (beta ▷ R)) ∙ (H ◁ evaluate_restrict funEval h r)) ∙
+        funPost_uncurry H (h ◦ r)) ∙ evaluate_eq funEval (comp_assoc r h (funPost H)) := by
+      exact comp₂_cong (comp₂_cong (postWhisker_comp₂ H _ _) (id₂ _)) (id₂ _)
+    _ =₂ (H ◁ (beta ▷ R)) ∙ ((H ◁ evaluate_restrict funEval h r) ∙
+        (funPost_uncurry H (h ◦ r) ∙ evaluate_eq funEval (comp_assoc r h (funPost H)))) := by
+      exact comp₂_assoc _ _ _ ∙ comp₂_assoc _ _ _
+    _ =₂ (H ◁ (beta ▷ R)) ∙ (comp_assoc R (funUncurry h) H ∙ tail) := by
+      exact comp₂_cong (id₂ _) native
+    _ =₂ ((H ◁ (beta ▷ R)) ∙ comp_assoc R (funUncurry h) H) ∙ tail := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (comp_assoc R diagram H ∙ ((H ◁ beta) ▷ R)) ∙ tail := by
+      exact comp₂_cong ((Single.whisker_assoc beta R H) ⁻¹) (id₂ _)
+    _ =₂ comp_assoc R diagram H ∙
+        ((((H ◁ beta) ▷ R) ∙ (funPost_uncurry H h ▷ R)) ∙
+          evaluate_restrict funEval (funPost H ◦ h) r) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹) ∙ comp₂_assoc _ _ _
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _))
+
+/-- Postcompose a represented parameter triangle, keeping its original frame
+and both representation witnesses. -/
+def postcomposeFrame (H : MAP C D) (h : MAP P (Fun B C))
+    (diagram : MAP (P ×ₛ B) C) (beta : funUncurry h =₁ diagram) (r : MAP Q P)
+    (v : MAP Q (Fun B C)) (vertex : MAP (Q ×ₛ B) C) (gamma : funUncurry v =₁ vertex)
+    (frame : h ◦ r =₁ v) (output : diagram ◦ productMap r (id₁ B) =₁ vertex)
+    (image : (gamma ∙ evaluate_eq funEval frame) =₂ (output ∙ restrict h diagram beta r)) :
+    (postcompose H v vertex gamma ∙ evaluate_eq funEval (post_triangle (funPost H) h r frame)) =₂
+      (post_triangle H diagram (productMap r (id₁ B)) output ∙
+        restrict (funPost H ◦ h) (H ◦ diagram) (postcompose H h diagram beta) r) := by
+  let R := productMap r (id₁ B)
+  let br := postcompose H (h ◦ r) (diagram ◦ R) (restrict h diagram beta r)
+  calc
+    _ =₂ postcompose H v vertex gamma ∙ (evaluate_eq funEval (funPost H ◁ frame) ∙
+        evaluate_eq funEval (comp_assoc r h (funPost H))) := by
+      exact comp₂_cong (id₂ _) (evaluate_eq_composition funEval _ _)
+    _ =₂ (postcompose H v vertex gamma ∙ evaluate_eq funEval (funPost H ◁ frame)) ∙
+        evaluate_eq funEval (comp_assoc r h (funPost H)) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((H ◁ output) ∙ br) ∙ evaluate_eq funEval (comp_assoc r h (funPost H)) := by
+      exact comp₂_cong (postcomposeSquare H (restrict h diagram beta r) gamma frame output image) (id₂ _)
+    _ =₂ (H ◁ output) ∙ (br ∙ evaluate_eq funEval (comp_assoc r h (funPost H))) := by exact comp₂_assoc _ _ _
+    _ =₂ (H ◁ output) ∙ (comp_assoc R diagram H ∙
+        restrict (funPost H ◦ h) (H ◦ diagram) (postcompose H h diagram beta) r) := by
+      exact comp₂_cong (id₂ _) (postcomposeRestriction H h diagram beta r)
+    _ =₂ _ := by exact (comp₂_assoc _ _ _) ⁻¹
+end SCT.PointEvaluation.Representations

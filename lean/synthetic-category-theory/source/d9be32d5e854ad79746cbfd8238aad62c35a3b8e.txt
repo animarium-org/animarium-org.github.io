@@ -1,0 +1,116 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreEmbeddings.CoreEmbeddingCriterion
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappedPullbackPasting
+
+/-! # Testing squares of cores
+
+A cone mapped into the cores `Map(1, -)` is universal there exactly when it
+passes tests by anima vertices: every cone with an anima vertex lifts, and
+maps out of an anima are distinguished by their restricted cones. The tests can
+also be transported along an equivalence of vertices.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.MappingAnima.Pullbacks.CoreTests
+open SCT SCT.Operations SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory.CoreOfFun SCT.Over.Factorization SCT.Equivalence SCT.Ident.Coherence
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B P : CAT Γ} (f : MAP A B)
+
+private def natural (u : MAP P (Core A)) :
+    (coreInclusion B ◦ (mapPost f ◦ u)) =₁ (f ◦ (coreInclusion A ◦ u)) :=
+  comp_assoc _ _ _ ∙ ((coreNatural f ▷ u) ∙ (comp_assoc _ _ _) ⁻¹)
+
+/-- Tests for `f_*` on cores: covering and distinguishing anima points. -/
+structure Points where
+  cover : {R : CAT Γ} → isAn R → (t : MAP R B) → Factorization f t
+  distinguish : {R : CAT Γ} → isAn R → (u v : MAP R A) → ((f ◦ u) =₁ (f ◦ v)) → (u =₁ v)
+
+/-- An equivalence on cores passes the tests. -/
+def pointsOfEquivalence (equiv : IsEquiv (mapPost (C := One) f)) : Points f where
+  cover a t :=
+    let y := factor_through_core a t
+    let x := factor_through_equiv equiv (factor y)
+    ⟨coreInclusion A ◦ factor x, triangle y ∙ ((coreInclusion B ◁ triangle x) ∙ (natural f (factor x)) ⁻¹)⟩
+  distinguish a u v path := by
+    let x := factor_through_core a u
+    let y := factor_through_core a v
+    let atX := (f ◁ triangle x) ∙ natural f (factor x)
+    let atY := (f ◁ triangle y) ∙ natural f (factor y)
+    have corePath := (liftIdentification a (atY ⁻¹ ∙ (path ∙ atX))).identification
+    exact triangle y ∙ ((coreInclusion A ◁ equiv_reflect equiv _ _ corePath) ∙ (triangle x) ⁻¹)
+
+/-- A functor passing the tests is an equivalence on cores. -/
+def equivalenceOfPoints (tests : Points f) : IsEquiv (mapPost (C := One) f) := by
+  let cover := tests.cover (core_isAn B) (coreInclusion B)
+  let inv := CoveredEmbedding.inverse f cover
+  let sectionLaw := CoveredEmbedding.sectionImage f cover
+  let z := mapPost (C := One) f
+  have cancel : (z ◦ (inv ◦ z)) =₁ (z ◦ id₁ _) :=
+    (comp_unitR z) ⁻¹ ∙ (comp_unitL z ∙ ((sectionLaw ▷ z) ∙ (comp_assoc _ _ _) ⁻¹))
+  have raw := (natural f (id₁ _)) ∙ ((coreInclusion B ◁ cancel) ∙ (natural f (inv ◦ z)) ⁻¹)
+  have path := tests.distinguish (core_isAn A) _ _ raw
+  exact ⟨inv, (liftIdentification (core_isAn A) path).identification ⁻¹, sectionLaw ⁻¹⟩
+
+variable {Z S : CAT Γ} {u : MAP A Z} {v : MAP B Z} (s : Cone u v S)
+
+/-- Tests for a cone: lifting cones and distinguishing maps out of animae. -/
+structure Tests where
+  lift : {R : CAT Γ} → isAn R → Cone u v R → MAP R S
+  image : {R : CAT Γ} → (a : isAn R) → (c : Cone u v R) → cone_restrict (lift a c) s ≅ᶜ c
+  distinguish : {R : CAT Γ} → isAn R → (x y : MAP R S) → (cone_restrict x s ≅ᶜ cone_restrict y s) → (x =₁ y)
+
+private def factorImage {R : CAT Γ} (h : MAP R S) :
+    cone_restrict (pullback_factor s ◦ h) (pullback_cone u v) ≅ᶜ cone_restrict h s :=
+  cone_compose (cone_identification_restrict_One h (pullback_factor_β s)) (cone_inverse (cone_restrict_assoc _ _ _))
+
+/-- A cone universal on cores passes the tests. -/
+def ofPullback (pb : IsPullback (mappedCone One s)) : Tests s := by
+  let w := pullback_factor s
+  let tests := pointsOfEquivalence w (Presentations.factor s pb)
+  let chosen {R : CAT Γ} (a : isAn R) (c : Cone u v R) := tests.cover a (pullback_factor c)
+  exact {
+    lift := fun a c => factor (chosen a c)
+    image := fun a c => cone_compose (pullback_factor_β c)
+      (cone_compose (cone_action_One _ (triangle (chosen a c))) (cone_inverse (factorImage s _)))
+    distinguish := fun a x y i => tests.distinguish a x y
+      (pullback_factor_restrict y s ∙ (pullback_factor_cong i ∙ (pullback_factor_restrict x s) ⁻¹))
+  }
+
+/-- A cone passing the tests is universal on cores. -/
+def pullback (tests : Tests s) : IsPullback (mappedCone One s) := by
+  apply Presentations.ofFactor
+  apply equivalenceOfPoints
+  exact {
+    cover := fun a h =>
+      let c := cone_restrict h (pullback_cone u v)
+      ⟨tests.lift a c, pullback_reflect _ _ (cone_compose (tests.image a c) (factorImage s _))⟩
+    distinguish := fun a x y path => tests.distinguish a x y
+      (cone_compose (factorImage s y) (cone_compose (cone_action_One _ path) (cone_inverse (factorImage s x))))
+  }
+
+section Change
+variable {A' B' Z' S' : CAT Γ} {u' : MAP A' Z'} {v' : MAP B' Z'} (t : Cone u' v' S')
+  (chart : MAP S S') (equiv : IsEquiv chart)
+  (encode : {R : CAT Γ} → Cone u v R → Cone u' v' R)
+  (compare : {R : CAT Γ} → {c d : Cone u v R} → (c ≅ᶜ d) → (encode c ≅ᶜ encode d))
+  (reflect : {R : CAT Γ} → {c d : Cone u v R} → (encode c ≅ᶜ encode d) → (c ≅ᶜ d))
+  (image : {R : CAT Γ} → (h : MAP R S) → encode (cone_restrict h s) ≅ᶜ cone_restrict (chart ◦ h) t)
+
+/-- Transport the tests along an equivalence of vertices and an encoding of cones. -/
+def ofPointwiseChange (universal : IsPullback (mappedCone One t)) : IsPullback (mappedCone One s) := by
+  let tests := ofPullback t universal
+  let solve {R : CAT Γ} (a : isAn R) (c : Cone u v R) := tests.lift a (encode c)
+  apply pullback
+  exact {
+    lift := fun a c => equiv.inverse ◦ solve a c
+    image := fun a c => reflect (cone_compose (tests.image a (encode c))
+      (cone_compose (cone_action_One t
+        (comp_unitL _ ∙ ((equiv.right_inverse_law ⁻¹ ▷ solve a c) ∙ (comp_assoc _ _ _) ⁻¹))) (image _)))
+    distinguish := fun a x y i => equiv_reflect equiv x y (tests.distinguish a _ _
+      (cone_compose (image y) (cone_compose (compare i) (cone_inverse (image x)))))
+  }
+end Change
+
+end SCT.MappingAnima.Pullbacks.CoreTests

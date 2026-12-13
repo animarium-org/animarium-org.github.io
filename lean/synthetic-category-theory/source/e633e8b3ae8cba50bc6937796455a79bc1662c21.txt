@@ -1,0 +1,144 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS03_FunctorsOfTwoVariables.ConstructionRecipes.ConstructionNaturality
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctor
+
+/-! # Substituting in the argument of a recipe in two variables
+
+A recipe in two variables, interpreted as `(h pr₁, pr₂)` on `P × I`, is restricted
+along `id × k : P × J → P × I`, giving the recipe interpreted as `(h pr₁, k pr₂)`.
+The file computes the coordinate identifications of this restriction, shows that
+it is natural in `k`, and specializes to a functor of two variables.
+
+Manuscript: Section 1.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Construction.ArgumentSubstitution
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Square SCT.Ident.Whiskering SCT.Ident.Inverses
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.BinaryFunctors
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {H I J P A X : CAT Γ}
+
+/-- The two variables, of types `H` and `I`. -/
+abbrev Vars (H I : CAT Γ) := Variables.Var (Variables.Bindings.snoc (.single H) I)
+
+/-- The interpretation `(h pr₁, pr₂)` on `P × I`. -/
+def source (h : MAP P H) : Env (Vars H I) (P ×ₛ I)
+  | _, .prev .single => h ◦ pr₁
+  | _, .last => pr₂
+
+/-- The interpretation `(h pr₁, k pr₂)` on `P × J`. -/
+def target (h : MAP P H) (k : MAP J I) : Env (Vars H I) (P ×ₛ J)
+  | _, .prev .single => h ◦ pr₁
+  | _, .last => k ◦ pr₂
+
+/-- The first coordinate `(h pr₁)(id × k) = h pr₁`, by the associator, the projection law and the unitor. -/
+def firstFrame (h : MAP P H) (k : MAP J I) :
+    ((h ◦ pr₁) ◦ productMap (id₁ P) k) =₁ (h ◦ pr₁) :=
+  (h ◁ comp_unitL pr₁) ∙
+    ((h ◁ pair_β₁ (id₁ P ◦ pr₁) (k ◦ pr₂)) ∙
+      comp_assoc (productMap (id₁ P) k) pr₁ h)
+
+/-- The second coordinate `pr₂ (id × k) = k pr₂`, by the projection law. -/
+def secondFrame (k : MAP J I) :
+    (pr₂ ◦ productMap (id₁ P) k) =₁ (k ◦ pr₂) :=
+  pair_β₂ (id₁ P ◦ pr₁) (k ◦ pr₂)
+
+/-- The coordinate identifications, for both variables. -/
+def frames (h : MAP P H) (k : MAP J I) :
+    {A : CAT Γ} → (v : Vars H I A) →
+      (source h v ◦ productMap (id₁ P) k) =₁ target h k v
+  | _, .prev .single => firstFrame h k
+  | _, .last => secondFrame k
+
+/-- `e(h pr₁, pr₂) ∘ (id × k) = e(h pr₁, k pr₂)`. -/
+def restriction (h : MAP P H) (k : MAP J I) (e : Expr (Vars H I) A) :
+    (interpret (source h) e ◦ productMap (id₁ P) k) =₁ interpret (target h k) e :=
+  substitute (source h) (target h k) (productMap (id₁ P) k) (frames h k) e
+
+/-- For a family `κ` of identifications `k = k'`, the family `id × κ`. -/
+def argumentChange {k k' : MAP J I} (κ : MAP X (Ident k k')) :
+    MAP X (Ident (productMap (id₁ P) k) (productMap (id₁ P) k')) :=
+  productMap_cong (const (id₂ (id₁ P))) κ
+
+/-- The induced identifications of the target interpretations: the identity and `κ ⋆ pr₂`. -/
+def changes (h : MAP P H) {k k' : MAP J I} (κ : MAP X (Ident k k')) :
+    {A : CAT Γ} → (v : Vars H I A) → MAP X (Ident (target h k v) (target h k' v))
+  | _, .prev .single => const (id₂ (h ◦ pr₁))
+  | _, .last => κ ▷ pr₂
+
+private def unitSquare {B C : CAT Γ} (u : MAP B C) :
+    FixedSides.Square (const (P := X) (id₂ (id₁ C)) ▷ u) (const (id₂ u))
+      (comp_unitL u) (comp_unitL u) :=
+  replace_edges₂ ((pre_constant (id₂ (id₁ C)) u) ⁻¹) (id₂ _)
+    (constant_square₂ ((Single.comp₂_unitL (comp_unitL u)) ⁻¹ ∙
+      (Single.comp₂_unitR (comp_unitL u) ∙
+        comp₂_cong (id₂ (comp_unitL u)) (preWhisker_id₂ (id₁ C) u))))
+
+/-- The first coordinate is natural in `k`. -/
+def firstFrameNatural (h : MAP P H) {k k' : MAP J I} (κ : MAP X (Ident k k')) :
+    FixedSides.Square ((h ◦ pr₁) ◁ argumentChange (P := P) κ)
+      (const (id₂ (h ◦ pr₁))) (firstFrame h k) (firstFrame h k') := by
+  let associate := postWhisker_comp (argumentChange (P := P) κ) pr₁ h
+  let project := FixedSides.post h
+    (productMap_cong_triangle₁ (const (P := X) (id₂ (id₁ P))) κ)
+  let normalizeUnit := FixedSides.post h (unitSquare (X := X) (pr₁ (C := P) (D := J)))
+  have normalizeIdentity : (h ◁ const (P := X) (id₂ (pr₁ (C := P) (D := J)))) =₁
+      const (id₂ (h ◦ pr₁)) :=
+    const_cong (postWhisker_id₂ h pr₁) ∙ post_constant h (id₂ pr₁)
+  exact replace_edges₂ (id₂ _) normalizeIdentity
+    (FixedSides.followedBy (FixedSides.followedBy associate project) normalizeUnit)
+
+/-- The second coordinate is natural in `k`. -/
+def secondFrameNatural {k k' : MAP J I} (κ : MAP X (Ident k k')) :
+    FixedSides.Square (pr₂ ◁ argumentChange (P := P) κ) (κ ▷ pr₂)
+      (secondFrame (P := P) k) (secondFrame (P := P) k') :=
+  productMap_cong_triangle₂ (const (P := X) (id₂ (id₁ P))) κ
+
+/-- The naturality squares of both coordinates. -/
+def frameSquares (h : MAP P H) {k k' : MAP J I} (κ : MAP X (Ident k k')) :
+    {A : CAT Γ} → (v : Vars H I A) →
+      FixedSides.Square (source h v ◁ argumentChange (P := P) κ) (changes h κ v)
+        (frames h k v) (frames h k' v)
+  | _, .prev .single => firstFrameNatural h κ
+  | _, .last => secondFrameNatural κ
+
+/-- The restriction is natural in `k`. -/
+def restrictionNatural (h : MAP P H) {k k' : MAP J I} (κ : MAP X (Ident k k'))
+    (e : Expr (Vars H I) A) :
+    FixedSides.Square (interpret (source h) e ◁ argumentChange (P := P) κ)
+      (Naturality.action (target h k) (target h k') (changes h κ) e)
+      (restriction h k e) (restriction h k' e) :=
+  Naturality.substituteNatural (source h) (target h k) (target h k')
+    (argumentChange (P := P) κ) (frames h k) (frames h k') (changes h κ)
+    (frameSquares h κ) e
+
+/-- The inverse of the restriction is natural in `k`. -/
+def restrictionInverseNatural (h : MAP P H) {k k' : MAP J I} (κ : MAP X (Ident k k'))
+    (e : Expr (Vars H I) A) :
+    FixedSides.Square (Naturality.action (target h k) (target h k') (changes h κ) e)
+      (interpret (source h) e ◁ argumentChange (P := P) κ)
+      ((restriction h k e) ⁻¹) ((restriction h k' e) ⁻¹) :=
+  FixedSides.reverse (restrictionNatural h κ e)
+
+/-- The recipe `F(x, y)` for a functor `F` of two variables. -/
+def binaryRecipe (F : MAP (H ×ₛ I) A) : Expr (Vars H I) A :=
+  .binary F (.var (.prev .single)) (.var .last)
+
+/-- `F(h pr₁, pr₂) ∘ (id × k) = F(h pr₁, k pr₂)`. -/
+def binaryRestriction (F : MAP (H ×ₛ I) A) (h : MAP P H) (k : MAP J I) :
+    (binary_apply F (h ◦ pr₁) pr₂ ◦ productMap (id₁ P) k) =₁
+      binary_apply F (h ◦ pr₁) (k ◦ pr₂) :=
+  restriction h k (binaryRecipe F)
+
+/-- This identification is natural in `k`. -/
+def binaryRestrictionNatural (F : MAP (H ×ₛ I) A) (h : MAP P H)
+    {k k' : MAP J I} (κ : MAP X (Ident k k')) :
+    FixedSides.Square
+      (binary_apply F (h ◦ pr₁) pr₂ ◁ argumentChange (P := P) κ)
+      (binary_cong F (const (id₂ (h ◦ pr₁))) (κ ▷ pr₂))
+      (binaryRestriction F h k) (binaryRestriction F h k') :=
+  restrictionNatural h κ (binaryRecipe F)
+
+end SCT.Construction.ArgumentSubstitution

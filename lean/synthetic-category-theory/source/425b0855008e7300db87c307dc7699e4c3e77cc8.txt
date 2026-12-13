@@ -1,0 +1,73 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.SlicePostcompositionCartesian
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS04_SliceCriterion.SliceComparison
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.ComparisonSquarePasting
+
+/-! The two lower squares carry a cone on the native Hom cospan at the
+generic source to one on the total slice cospan. Both lower squares are
+cartesian. Only the matching of the supplied top cone is used.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.SliceNativePasting
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Over
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Triangle
+open SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B P : CAT Γ} (F : MAP A B) {x y : MAP One A} (alpha : MorphismFamily x y)
+variable (segalB : IsEquiv (short_edges B))
+local notation "aA" => restrict_family alpha (terminate A)
+local notation "aB" => restrict_family (Postcomposition.map F alpha) (terminate B)
+local notation "p" => id₁ B
+local notation "s" => const (P := B) (F ◦ x)
+local notation "t" => const (P := B) (F ◦ y)
+local notation "bottom" => SliceComparison.Postcompose.map segalB (Postcomposition.map F alpha)
+local notation "fx" => CompositionFunctoriality.map F (id₁ A) (const x)
+local notation "fy" => CompositionFunctoriality.map F (id₁ A) (const y)
+local notation "nativeLower" => Composition.Postcompose.map segalB (F ◦ id₁ A) (F ◦ const (P := A) x)
+  (F ◦ const (P := A) y) (Postcomposition.map F aA)
+
+local notation "raw" => SlicePostcompositionCartesian.square segalB p s t F aB
+local notation "delta" => ReindexingPostcomposition.matching segalB p s t F aB
+local notation "reindexed" => ComparisonSquarePasting.squareOfCell delta
+local notation "changed" => ComparisonSquarePasting.changeInput reindexed (SliceComparison.Vertex.normalizedMap F segalB alpha)
+local notation "frame" => ComparisonSquarePasting.squareOfCell (SliceComparison.Vertex.lowerMatching F segalB alpha)
+local notation "outer" => ComparisonSquarePasting.paste changed frame
+
+def lower : Cone (SliceComparison.Vertex.square F y).left bottom
+    (category (f := F ◦ id₁ A) (g := F ◦ const (P := A) x)) := outer
+
+def lowerUniversal : IsPullback (lower F alpha segalB) := by
+  apply ComparisonSquarePasting.pasteUniversal
+  · apply ComparisonSquarePasting.changeUniversal
+    apply isPullback_cone_identification (cone_retarget_match_identification (cone_swap raw) delta (inverse_inverse delta))
+    exact SwappedCone.isPullback (e := SlicePostcompositionCartesian.universal segalB p s t F aB)
+  · exact PastingEquivalences.rightEdges _ (Changes.isEquiv _ _) (Changes.isEquiv _ _)
+
+/-- The three actual lower slice functors and the original top cone. -/
+def targetCone (q : Cone fy nativeLower P) : Cone (SliceComparison.map F y) bottom P :=
+  SCT.Cone.Pasting.flatten _ _ (lower F alpha segalB) q
+
+def targetUniversal (q : Cone fy nativeLower P) (hq : IsPullback q) : IsPullback (targetCone F alpha segalB q) :=
+  Pullback.Pasting.pasteIsPullback _ _ _ (lowerUniversal F alpha segalB) q hq
+
+def nativeOfTarget (q : Cone fy nativeLower P) (h : IsPullback (targetCone F alpha segalB q)) : IsPullback q :=
+  Pullback.Pasting.cancelIsPullback _ _ _ (lowerUniversal F alpha segalB) q h
+variable (segalA : IsEquiv (short_edges A))
+local notation "original" => CartesianMorphism.square F segalA segalB (const x) (const y) (id₁ A) aA
+
+/-- Cancel the same lower squares from the previously chosen Segal
+naturality square. This states exactly the remaining historical comparison. -/
+def geometricImage : targetCone F alpha segalB original ≅ᶜ SliceComparison.square F segalA segalB alpha :=
+  ComparisonSquarePasting.pasteImage (lower F alpha segalB) original
+
+def historicalOfNative (h : IsPullback original) : IsPullback (SliceComparison.square F segalA segalB alpha) :=
+  isPullback_cone_identification (geometricImage F alpha segalB segalA) (targetUniversal F alpha segalB original h)
+
+def nativeOfHistorical (h : IsPullback (SliceComparison.square F segalA segalB alpha)) : IsPullback original :=
+  nativeOfTarget F alpha segalB original (isPullback_cone_identification (cone_inverse (geometricImage F alpha segalB segalA)) h)
+end SCT.Fibration.Pointwise.SliceNativePasting
+end

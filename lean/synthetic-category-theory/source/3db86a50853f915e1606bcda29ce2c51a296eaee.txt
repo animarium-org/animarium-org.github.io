@@ -1,0 +1,130 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.CurriedCones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.Embeddings.Embeddings
+/-! # Functor categories preserve pullbacks
+
+Postcomposing a pullback square of `f, g` gives a pullback square of `f_*, g_*`
+(`lem:Functor_Category_Preserves_Pullbacks`). Cones are uncurried, factored through
+the original pullback, and curried back. The file closes with two consequences: the
+mapped cone under precomposition of the shape, and preservation of embeddings.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.Pullbacks
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Pullback.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.Product.Constructions
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {I C D E S P : CAT Γ} {f : MAP C E} {g : MAP D E}
+
+/-- The cone `Fun(I, −)` applied to a cone `s` over `f, g`: its legs are the
+postcompositions with the legs of `s`, and its matching is curried from the matching of
+`s`. -/
+def mappedCone (I : CAT Γ) (s : Cone f g S) : Cone (funPost (C := I) f) (funPost g) (Fun I S) :=
+  CurriedCones.Curry.cone (cone_restrict funEval s)
+
+/-- Restricting the mapped cone along `h : P → Fun(I, S)` and uncurrying gives `s`
+restricted along `uncurry h`, up to comparison. -/
+def evaluation (s : Cone f g S) (h : MAP P (Fun I S)) :
+    CurriedCones.uncurry (cone_restrict h (mappedCone I s)) ≅ᶜ cone_restrict (funUncurry h) s := by
+  calc
+    _ ≅ᶜ cone_restrict (productMap h (id₁ I)) (CurriedCones.uncurry (mappedCone I s)) := by
+      exact CurriedCones.Restriction.comparison h _
+    _ ≅ᶜ cone_restrict (productMap h (id₁ I)) (cone_restrict funEval s) := by
+      exact cone_identification_restrict_One _ (CurriedCones.Curry.image _)
+    _ ≅ᶜ _ := by exact cone_restrict_assoc _ _ _
+
+namespace Universal
+variable (s : Cone f g S) (universal : IsPullback s)
+
+/-- The factorization of a cone `t` over `f_*, g_*` through the mapped cone: curry the
+factorization of the uncurried cone through `s`. -/
+def factor (t : Cone (funPost (C := I) f) (funPost g) P) : MAP P (Fun I S) :=
+  funCurry (UniversalCone.factor (s := s) (e := universal) (CurriedCones.uncurry t))
+
+/-- Restricting the mapped cone along the factorization gives back `t`. -/
+def image (t : Cone (funPost (C := I) f) (funPost g) P) :
+    cone_restrict (factor s universal t) (mappedCone I s) ≅ᶜ t := by
+  apply CurriedCones.reflect
+  calc
+    _ ≅ᶜ cone_restrict (funUncurry (factor s universal t)) s := by exact evaluation s _
+    _ ≅ᶜ cone_restrict (UniversalCone.factor (s := s) (e := universal) (CurriedCones.uncurry t)) s := by
+      exact cone_action_One s (funCurry_β _)
+    _ ≅ᶜ _ := by exact UniversalCone.β (s := s) (e := universal) _
+
+/-- Two functors into `Fun(I, S)` that restrict the mapped cone to identified cones are
+identified. -/
+def reflect (h k : MAP P (Fun I S))
+    (given : cone_restrict h (mappedCone I s) ≅ᶜ cone_restrict k (mappedCone I s)) : h =₁ k := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal I S)
+  apply UniversalCone.reflect (s := s) (e := universal)
+  calc
+    _ ≅ᶜ CurriedCones.uncurry (cone_restrict h (mappedCone I s)) := by exact cone_inverse (evaluation s h)
+    _ ≅ᶜ CurriedCones.uncurry (cone_restrict k (mappedCone I s)) := by exact CurriedCones.compare given
+    _ ≅ᶜ _ := by exact evaluation s k
+end Universal
+
+/-- Functor categories preserve pullbacks (`lem:Functor_Category_Preserves_Pullbacks`):
+if `s` is a pullback square, so is the mapped cone. -/
+def preserves (I : CAT Γ) (s : Cone f g S) (universal : IsPullback s) : IsPullback (mappedCone I s) :=
+  pullback_recognize (mappedCone I s) (Universal.factor s universal)
+    (Universal.image s universal) (Universal.reflect s universal)
+
+/-- The comparison `Fun(I, C ×_E D) → Fun(I, C) ×_{Fun(I, E)} Fun(I, D)` to the chosen
+pullback. -/
+def comparison (I : CAT Γ) (f : MAP C E) (g : MAP D E) :
+    MAP (Fun I (Pullback f g)) (Pullback (funPost (C := I) f) (funPost g)) :=
+  pullback_factor (mappedCone I (pullback_cone f g))
+
+/-- The comparison restricts the chosen pullback cone to the mapped cone. -/
+def comparisonImage (I : CAT Γ) (f : MAP C E) (g : MAP D E) :
+    cone_restrict (comparison I f g) (pullback_cone (funPost f) (funPost g)) ≅ᶜ mappedCone I (pullback_cone f g) :=
+  pullback_factor_β _
+
+/-- The comparison to the chosen pullback of functor categories is an equivalence. -/
+def comparisonIsEquiv (I : CAT Γ) (f : MAP C E) (g : MAP D E) : IsEquiv (comparison I f g) :=
+  preserves I (pullback_cone f g) (pullback_cone_isPullback f g)
+end SCT.FunctorCategory.Pullbacks
+
+/-! ## Precomposing the parameter of the mapped cone -/
+namespace SCT.FunctorCategory.Pullbacks
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.Product.Constructions
+open scoped SCT SCT.Operations SCT.Cone.Calculation
+variable {Γ : Context} {Q R P A B E S : CAT Γ} {f : MAP A E} {g : MAP B E}
+
+/-- Precomposing along `r : R → Q` commutes with the mapped cone: restricting along
+`r^* ◦ h` and uncurrying agrees with restricting along `id × r`. -/
+def parameterRestriction (s : Cone f g S) (r : MAP R Q) (h : MAP P (Fun Q S)) :
+    CurriedCones.uncurry (cone_restrict (funPre r ◦ h) (mappedCone R s)) ≅ᶜ
+      cone_restrict (productMap (id₁ P) r)
+        (CurriedCones.uncurry (cone_restrict h (mappedCone Q s))) := by
+  calc
+    _ ≅ᶜ cone_restrict (funUncurry (funPre r ◦ h)) s := by exact evaluation s _
+    _ ≅ᶜ cone_restrict (funUncurry h ◦ productMap (id₁ P) r) s := by
+      exact cone_action_One s (funPre_uncurry r h)
+    _ ≅ᶜ cone_restrict (productMap (id₁ P) r) (cone_restrict (funUncurry h) s) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ _ := by
+      exact cone_identification_restrict_One _ (cone_inverse (evaluation s h))
+end SCT.FunctorCategory.Pullbacks
+
+/-! ## Functor categories preserve embeddings -/
+namespace SCT.Embedding
+open SCT SCT.Operations SCT.Pullback SCT.Equivalence SCT.Ident.Coherence
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.Pullbacks
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : CAT Γ}
+
+/-- Postcomposition with an embedding is an embedding. -/
+def funPreserves (I : CAT Γ) (f : MAP A B) (embedding : IsEmbedding f) :
+    IsEmbedding (funPost (C := I) f) := by
+  apply ofFirstProjection
+  apply equiv_cancel_right (comparison I f f) pullback₁ (comparisonIsEquiv I f f)
+  exact equiv_transport ((pullback_factor_β (mappedCone I (pullback_cone f f))).left ⁻¹)
+    (funPost_isEquiv pullback₁ (firstProjection f embedding))
+
+end SCT.Embedding

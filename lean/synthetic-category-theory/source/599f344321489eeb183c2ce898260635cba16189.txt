@@ -1,0 +1,90 @@
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS02_HomMaps.HomInverseFamilies
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.WhiskeringFrames
+
+/-! Compose the two explicit Hom formulas with all associator frames retained.
+This uses only the given adjunctions, not the converse Hom characterization.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Adjunction.CompositeHom
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Adjunction.HomComparison SCT.Morphism.Family.WhiskeringFrames
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C D E P : CAT Γ} {l : MAP C D} {r : MAP D C}
+  {L : MAP D E} {R : MAP E D} (adj : Data l r) (adj' : Data L R)
+variable (segalC : IsEquiv (short_edges C)) (segalD : IsEquiv (short_edges D))
+  (segalE : IsEquiv (short_edges E))
+variable {x : MAP P C} {y : MAP P E}
+
+def forward (arrow : MorphismFamily ((L ◦ l) ◦ x) y) : MorphismFamily x ((r ◦ R) ◦ y) :=
+  retarget_family
+    (toRight adj segalC (toRight adj' segalD (retarget_family arrow (comp_assoc x l L) (id₂ y))))
+    ((id₂ x) ⁻¹) ((comp_assoc y R r) ⁻¹)
+
+def backward (arrow : MorphismFamily x ((r ◦ R) ◦ y)) : MorphismFamily ((L ◦ l) ◦ x) y :=
+  retarget_family
+    (toLeft adj' segalE (toLeft adj segalD (retarget_family arrow (id₂ x) (comp_assoc y R r))))
+    ((comp_assoc x l L) ⁻¹) ((id₂ y) ⁻¹)
+
+def forwardComparison {first second : MorphismFamily ((L ◦ l) ◦ x) y} (given : first ≅ₘ second) :
+    forward adj adj' segalC segalD first ≅ₘ forward adj adj' segalC segalD second :=
+  retarget_family_comparison _ _
+    (composeComparison segalC (refl _) (Postcomposition.comparison r
+      (composeComparison segalD (refl _) (Postcomposition.comparison R
+        (retarget_family_comparison _ _ given)))))
+
+def backwardComparison {first second : MorphismFamily x ((r ◦ R) ◦ y)} (given : first ≅ₘ second) :
+    backward adj adj' segalD segalE first ≅ₘ backward adj adj' segalD segalE second :=
+  retarget_family_comparison _ _
+    (composeComparison segalE (Postcomposition.comparison L
+      (composeComparison segalD (Postcomposition.comparison l
+        (retarget_family_comparison _ _ given)) (refl _))) (refl _))
+
+def leftInverse (arrowSegalD : IsEquiv (short_edges (Ar D))) (squaresD : SquareCondition D)
+    (arrowSegalE : IsEquiv (short_edges (Ar E))) (squaresE : SquareCondition E)
+    (arrow : MorphismFamily ((L ◦ l) ◦ x) y) :
+    backward adj adj' segalD segalE (forward adj adj' segalC segalD arrow) ≅ₘ arrow := by
+  let input := retarget_family arrow (comp_assoc x l L) (id₂ y)
+  calc
+    _ ≅ₘ retarget_family
+        (toLeft adj' segalE (toLeft adj segalD (toRight adj segalC (toRight adj' segalD input))))
+        ((comp_assoc x l L) ⁻¹) ((id₂ y) ⁻¹) := by
+      exact retarget_family_comparison _ _
+        (composeComparison segalE (Postcomposition.comparison L
+          (composeComparison segalD (Postcomposition.comparison l
+            (inverseThenRetarget _ (id₂ x) (comp_assoc y R r))) (refl _))) (refl _))
+    _ ≅ₘ retarget_family (toLeft adj' segalE (toRight adj' segalD input))
+        ((comp_assoc x l L) ⁻¹) ((id₂ y) ⁻¹) := by
+      exact retarget_family_comparison _ _
+        (composeComparison segalE (Postcomposition.comparison L
+          (HomComparison.leftInverse adj segalC segalD arrowSegalD squaresD _)) (refl _))
+    _ ≅ₘ retarget_family input ((comp_assoc x l L) ⁻¹) ((id₂ y) ⁻¹) := by
+      exact retarget_family_comparison _ _
+        (HomComparison.leftInverse adj' segalD segalE arrowSegalE squaresE input)
+    _ ≅ₘ _ := by exact retargetThenInverse arrow (comp_assoc x l L) (id₂ y)
+
+def rightInverse (arrowSegalC : IsEquiv (short_edges (Ar C))) (squaresC : SquareCondition C)
+    (arrowSegalD : IsEquiv (short_edges (Ar D))) (squaresD : SquareCondition D)
+    (arrow : MorphismFamily x ((r ◦ R) ◦ y)) :
+    forward adj adj' segalC segalD (backward adj adj' segalD segalE arrow) ≅ₘ arrow := by
+  let input := retarget_family arrow (id₂ x) (comp_assoc y R r)
+  calc
+    _ ≅ₘ retarget_family
+        (toRight adj segalC (toRight adj' segalD (toLeft adj' segalE (toLeft adj segalD input))))
+        ((id₂ x) ⁻¹) ((comp_assoc y R r) ⁻¹) := by
+      exact retarget_family_comparison _ _
+        (composeComparison segalC (refl _) (Postcomposition.comparison r
+          (composeComparison segalD (refl _) (Postcomposition.comparison R
+            (inverseThenRetarget _ (comp_assoc x l L) (id₂ y))))))
+    _ ≅ₘ retarget_family (toRight adj segalC (toLeft adj segalD input))
+        ((id₂ x) ⁻¹) ((comp_assoc y R r) ⁻¹) := by
+      exact retarget_family_comparison _ _
+        (composeComparison segalC (refl _) (Postcomposition.comparison r
+          (HomComparison.rightInverse adj' segalD segalE arrowSegalD squaresD _)))
+    _ ≅ₘ retarget_family input ((id₂ x) ⁻¹) ((comp_assoc y R r) ⁻¹) := by
+      exact retarget_family_comparison _ _
+        (HomComparison.rightInverse adj segalC segalD arrowSegalC squaresC input)
+    _ ≅ₘ _ := by exact retargetThenInverse arrow (id₂ x) (comp_assoc y R r)
+end SCT.Adjunction.CompositeHom

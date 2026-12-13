@@ -1,0 +1,180 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeCalculus
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.FramedCones.UniversalFramedCones
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.PullbackConstructions.PullbackConstructions
+
+/-! # Pullbacks over a base
+
+A cone over a cospan `a : X → Z ← Y : b` of functors over `S` consists of two
+functors over `S` and an identification over `S` of the composites. If its
+underlying cone is a pullback, it is universal over `S`: every cone over `S` lifts,
+uniquely, to a functor over `S`. The right triangle of a cone is determined by its
+left triangle and its matching. This is the relative counterpart of the pullbacks
+of Section 1.6.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativePullback
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Ident.Triangle SCT.Over.Identifications.OverBase
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} {X Y Z V W : CategoryOverBase S}
+  (a : FunctorOverBase X Z) (b : FunctorOverBase Y Z)
+
+/-- A cone over `a : X → Z ← Y : b` over `S`: functors over `S` into `X` and `Y` and an
+identification over `S` of their composites. -/
+structure Cone (V : CategoryOverBase S) where
+  left : FunctorOverBase V X
+  right : FunctorOverBase V Y
+  matching : IdentificationOver (A := One) (comp_over a left) (comp_over b right)
+
+/-- The underlying cone of functors. -/
+def Cone.underlying (s : Cone a b V) : SCT.Cone.Cone a.functor b.functor V.category :=
+  ⟨s.left.functor, s.right.functor, s.matching.identification⟩
+
+/-- A cone of functors whose left leg has a triangle becomes a cone over `S`: the right
+triangle is forced by the matching. -/
+def complete (s : SCT.Cone.Cone a.functor b.functor V.category)
+    (leftCell : (X.map ◦ s.left) =₁ V.map) : Cone a b V := by
+  let left : FunctorOverBase V X := ⟨s.left, leftCell⟩
+  let image := Z.map ◁ s.match
+  let rightRestriction := restrict_triangle Z.map b.functor b.cell s.right
+  let right : FunctorOverBase V Y :=
+    ⟨s.right, ((comp_over a left).cell ∙ image ⁻¹) ∙ rightRestriction ⁻¹⟩
+  refine ⟨left, right, ⟨s.match, compatible_to_over ?_⟩⟩
+  calc
+    _ =₂ ((comp_over a left).cell ∙ image ⁻¹) ∙ image := by
+      exact comp₂_cong (inv_comp_right _ rightRestriction) (id₂ _)
+    _ =₂ _ := by exact inv_comp_right _ image
+
+/-- The pullback of `a` and `b`, over `S` through its left leg. -/
+def object : CategoryOverBase S :=
+  ⟨Pullback a.functor b.functor, X.map ◦ SCT.Pullback.pullback₁⟩
+
+/-- The pullback cone as a cone over `S`. -/
+def canonical : Cone a b (object a b) :=
+  complete a b (SCT.Pullback.pullback_cone a.functor b.functor) (id₂ _)
+
+/-- Its underlying cone is a pullback. -/
+def canonicalUniversal : IsPullback (canonical a b).underlying :=
+  SCT.Pullback.Constructions.pullback_cone_isPullback a.functor b.functor
+
+variable {a b}
+
+/-- Restriction of a cone over `S` along a functor over `S`. -/
+def Cone.restrict (s : Cone a b V) (r : FunctorOverBase W V) : Cone a b W where
+  left := comp_over s.left r
+  right := comp_over s.right r
+  matching := comp_identification_over (IdentificationOver.associator b s.right r)
+    (comp_identification_over (s.matching.precompose r) (IdentificationOver.associator a s.left r).symm)
+
+/-- The lift of a cone `t` over `S` through a cone `s` whose underlying cone is a pullback. -/
+def lift (s : Cone a b V) (universal : IsPullback s.underlying) (t : Cone a b W) :
+    FunctorOverBase W V :=
+  let factor := UniversalCone.factor (e := universal) t.underlying
+  let image := UniversalCone.β (e := universal) t.underlying
+  ⟨factor, (t.left.cell ∙ (X.map ◁ image.left)) ∙
+    (restrict_triangle X.map s.left.functor s.left.cell factor) ⁻¹⟩
+
+/-- The lift restricts `s` to `t`, as cones of functors. -/
+def liftImage (s : Cone a b V) (universal : IsPullback s.underlying) (t : Cone a b W) :
+    ConeIdentification₁ (SCT.Cone.cone_restrict (lift s universal t).functor s.underlying) t.underlying :=
+  UniversalCone.β (e := universal) t.underlying
+
+/-- The lift composed with the left leg of `s` is the left leg of `t`, over `S`. -/
+def liftLeft (s : Cone a b V) (universal : IsPullback s.underlying) (t : Cone a b W) :
+    IdentificationOver (A := One) (comp_over s.left (lift s universal t)) t.left :=
+  ⟨(liftImage s universal t).left, compatible_to_over ((inv_comp_right _ _) ⁻¹)⟩
+
+/-- In an identification of cones over `S`, if the left component is over `S` then so is
+the right one. -/
+def compareRight (s t : Cone a b V)
+    (image : ConeIdentification₁ s.underlying t.underlying)
+    (leftOver : IsIdentificationOver s.left t.left image.left) :
+    IsIdentificationOver s.right t.right image.right := by
+  let left : IdentificationOver (A := One) s.left t.left := ⟨image.left, leftOver⟩
+  let route := comp_identification_over t.matching
+    (comp_identification_over (left.postcompose a) s.matching.symm)
+  have routeImage : route.identification =₂ (b.functor ◁ image.right) := by
+    calc
+      _ =₂ (t.matching.identification ∙ (a.functor ◁ image.left)) ∙ s.matching.identification ⁻¹ := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((b.functor ◁ image.right) ∙ s.matching.identification) ∙ s.matching.identification ⁻¹ := by
+        exact comp₂_cong image.compatible (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  exact (IdentificationOver.ofPost b image.right (route.replace routeImage).over).over
+
+/-- The lift composed with the right leg of `s` is the right leg of `t`, over `S`. -/
+def liftRight (s : Cone a b V) (universal : IsPullback s.underlying) (t : Cone a b W) :
+    IdentificationOver (A := One) (comp_over s.right (lift s universal t)) t.right :=
+  ⟨(liftImage s universal t).right,
+    compareRight (s.restrict (lift s universal t)) t (liftImage s universal t)
+      (liftLeft s universal t).over⟩
+
+/-- Two functors into a pullback over `S` whose restricted cones are identified, with left
+component over `S`, are identified over `S`. -/
+def reflect (s : Cone a b V) (universal : IsPullback s.underlying)
+    (h k : FunctorOverBase W V)
+    (given : ConeIdentification₁ (SCT.Cone.cone_restrict h.functor s.underlying)
+      (SCT.Cone.cone_restrict k.functor s.underlying))
+    (leftOver : IsIdentificationOver (comp_over s.left h) (comp_over s.left k) given.left) :
+    IdentificationOver (A := One) h k := by
+  let comparison := SCT.Cone.Framed.Universal.Recovery.identification given universal
+  let left : IdentificationOver (A := One) (comp_over s.left h) (comp_over s.left k) :=
+    ⟨given.left, leftOver⟩
+  have image := SCT.Cone.Framed.Universal.Recovery.leftImage given universal
+  exact IdentificationOver.ofPost s.left comparison (left.replace (image ⁻¹)).over
+
+/-- Any functor over `S` restricting `s` to `t` is the lift, over `S`. -/
+def liftUnique (s : Cone a b V) (universal : IsPullback s.underlying) (t : Cone a b W)
+    (r : FunctorOverBase W V)
+    (image : ConeIdentification₁ (SCT.Cone.cone_restrict r.functor s.underlying) t.underlying)
+    (leftOver : IsIdentificationOver (comp_over s.left r) t.left image.left) :
+    IdentificationOver (A := One) r (lift s universal t) := by
+  let left : IdentificationOver (A := One) (comp_over s.left r) t.left := ⟨image.left, leftOver⟩
+  exact reflect s universal r (lift s universal t)
+    (cone_compose (cone_inverse (liftImage s universal t)) image)
+    (comp_identification_over (liftLeft s universal t).symm left).over
+
+/-- The lift of `s` through itself is the identity. -/
+def liftIdentity (s : Cone a b V) (universal : IsPullback s.underlying) :
+    IdentificationOver (A := One) (lift s universal s) (id_over V) :=
+  (liftUnique s universal s (id_over V) (cone_restrict_id s.underlying)
+    (IdentificationOver.rightUnit s.left).over).symm
+
+/-- Lifting commutes with restriction of the cone `t`. -/
+def liftAfter {R : CategoryOverBase S} (s : Cone a b V) (universal : IsPullback s.underlying)
+    (t : Cone a b W) (r : FunctorOverBase R W) :
+    IdentificationOver (A := One) (comp_over (lift s universal t) r) (lift s universal (t.restrict r)) := by
+  let image := cone_restrict_image r.functor (liftImage s universal t)
+  let left := comp_identification_over ((liftLeft s universal t).precompose r)
+    (IdentificationOver.associator s.left (lift s universal t) r).symm
+  exact liftUnique s universal (t.restrict r) (comp_over (lift s universal t) r) image left.over
+
+end SCT.Over.RelativePullback
+
+namespace SCT.Over.RelativePullback
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} {X Y Z V : CategoryOverBase S}
+  {a : FunctorOverBase X Z} {b : FunctorOverBase Y Z}
+
+/-- Completing the underlying cone of a cone over `S` returns its right triangle. -/
+def completeRightCell (s : Cone a b V) :
+    (complete a b s.underlying s.left.cell).right.cell =₂ s.right.cell := by
+  let completed := complete a b s.underlying s.left.cell
+  let image := SCT.Cone.Transport.cone_retarget_match_identification
+    s.underlying s.matching.identification (id₂ _)
+  have leftOver : IsIdentificationOver completed.left s.left image.left :=
+    compatible_to_over (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+  have rightOver := compareRight completed s image leftOver
+  calc
+    _ =₂ s.right.cell ∙ (Y.map ◁ id₂ s.right.functor) := by
+      exact (over_to_compatible rightOver) ⁻¹
+    _ =₂ s.right.cell ∙ id₂ (Y.map ◦ s.right.functor) := by
+      exact comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+    _ =₂ _ := by exact Single.comp₂_unitR _
+
+end SCT.Over.RelativePullback

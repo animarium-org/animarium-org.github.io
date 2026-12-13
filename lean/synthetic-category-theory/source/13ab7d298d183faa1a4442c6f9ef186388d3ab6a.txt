@@ -1,0 +1,310 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS05_ProductsOfSquares.CospanMapsSpecialCases.ProjectedIdentityBase
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS05_ProductsOfSquares.CoordinateElimination.CoordinateElimination
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS05_ProductsOfSquares.ProductProjectionImages
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctorCoherence
+
+/-! # The matching of an eliminated coordinate
+
+The pullback produced in `CoordinateElimination.lean` has as matching the first
+coordinate of the matching of `c` restricted along `r`. The proof follows the
+steps of the elimination: the factorization of `(a × b)(id × j)` through
+`a × id`, the identity base, the projection pasting and the insertion.
+
+Manuscript: Section 1.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Pullback.CoordinateElimination.Images
+open SCT SCT.Operations SCT.Cone SCT.Cone.Transport SCT.Cone.Identifications
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Product.ProductFunctorCoherence
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.FunctorCoherence SCT.Ident.Triangle.Coherence SCT.Ident.EndpointTransport
+open SCT.Ident.Triangle SCT.Ident.Square SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {U W C D S : CAT Γ}
+  (a : MAP U C) (b : MAP W D) (j : MAP S W)
+local notation "J" => productMap (id₁ U) j
+local notation "M" => productMap a b
+local notation "L" => productMap a (id₁ D)
+local notation "K" => productMap (id₁ U) (b ◦ j)
+local notation "leftJ" => post_square_cell a pr₁ (id₁ U) pr₁ J (pair_β₁ _ _)
+local notation "leftK" => post_square_cell a pr₁ (id₁ U) pr₁ K (pair_β₁ _ _)
+
+/-- The first coordinate of the factorization `factorFrame`. -/
+def firstFactor :
+    SquareCell₂ (pr₁ ◁ factorFrame a b j) (leftK ⁻¹ ∙ leftJ)
+      (restrict_triangle pr₁ M (pair_β₁ _ _) J)
+      (restrict_triangle pr₁ L (pair_β₁ _ _) K) := by
+  have first := productMap_comp_triangle₁ (id₁ U) a j b
+  have second := unconst_sides₂ (productMap_cong_triangle₁ (comp_unitR a) (id₂ (b ◦ j)))
+  have third := lies_over_inverse pr₁
+    (unconst_sides₂ (productMap_cong_triangle₁ (comp_unitR a) (comp_unitL (b ◦ j))))
+  have fourth := lies_over_inverse pr₁ (productMap_comp_triangle₁ (id₁ U) a (b ◦ j) (id₁ D))
+  have pasted := lies_over_comp pr₁ (lies_over_comp pr₁ (lies_over_comp pr₁ first second) third) fourth
+  exact replace_edges₂ (id₂ _) (comp₂_cong (id₂ _) (inv_comp_left _ _)) pasted
+
+local notation "rightJ" => post_square_cell b pr₂ j pr₂ J (pair_β₂ _ _)
+local notation "rightK" => post_square_cell (id₁ D) pr₂ (b ◦ j) pr₂ K (pair_β₂ _ _)
+
+/-- The second coordinate of the factorization `factorFrame`. -/
+def secondFactor :
+    SquareCell₂ (pr₂ ◁ factorFrame a b j)
+      (rightK ⁻¹ ∙ ((comp_unitL (b ◦ j) ▷ pr₂) ⁻¹ ∙ rightJ))
+      (restrict_triangle pr₂ M (pair_β₂ _ _) J)
+      (restrict_triangle pr₂ L (pair_β₂ _ _) K) := by
+  have first := productMap_comp_triangle₂ (id₁ U) a j b
+  have second := unconst_sides₂ (productMap_cong_triangle₂ (comp_unitR a) (id₂ (b ◦ j)))
+  have third := lies_over_inverse pr₂
+    (unconst_sides₂ (productMap_cong_triangle₂ (comp_unitR a) (comp_unitL (b ◦ j))))
+  have fourth := lies_over_inverse pr₂ (productMap_comp_triangle₂ (id₁ U) a (b ◦ j) (id₁ D))
+  have pasted := lies_over_comp pr₂ (lies_over_comp pr₂ (lies_over_comp pr₂ first second) third) fourth
+  have identity : ((id₂ (b ◦ j) ▷ (pr₂ : MAP (U ×ₛ S) S)) ∙ rightJ) =₂ rightJ := by
+    calc
+      _ =₂ id₂ _ ∙ rightJ := by exact comp₂_cong (preWhisker_id₂ _ _) (id₂ _)
+      _ =₂ _ := by exact Single.comp₂_unitL _
+  exact replace_edges₂ (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) identity)) pasted
+
+/-- `pr₁ (id × k) = pr₁`. -/
+def firstCoordinate {E : CAT Γ} (k : MAP S E) :
+    (pr₁ ◦ productMap (id₁ U) k) =₁ (pr₁ : MAP (U ×ₛ S) U) :=
+  comp_unitL pr₁ ∙ pair_β₁ _ _
+
+private def coordinateUnit {E : CAT Γ} (k : MAP S E) :
+    ((comp_unitR a ▷ (pr₁ : MAP (U ×ₛ S) U)) ∙
+      post_square_cell a pr₁ (id₁ U) pr₁ (productMap (id₁ U) k) (pair_β₁ _ _)) =₂
+      ((a ◁ firstCoordinate k) ∙ comp_assoc (productMap (id₁ U) k) pr₁ a) := by
+  let h := productMap (id₁ U) k
+  let β := pair_β₁ (id₁ U ◦ (pr₁ : MAP (U ×ₛ S) U)) (k ◦ pr₂)
+  have unit : ((comp_unitR a ▷ (pr₁ : MAP (U ×ₛ S) U)) ∙
+      (comp_assoc pr₁ (id₁ U) a) ⁻¹) =₂ (a ◁ comp_unitL pr₁) := by
+    calc
+      _ =₂ ((a ◁ comp_unitL pr₁) ∙ comp_assoc pr₁ (id₁ U) a) ∙
+          (comp_assoc pr₁ (id₁ U) a) ⁻¹ := by
+        exact comp₂_cong (Whiskered.triangle pr₁ a) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  calc
+    _ =₂ ((comp_unitR a ▷ pr₁) ∙ (comp_assoc pr₁ (id₁ U) a) ⁻¹) ∙
+        ((a ◁ β) ∙ comp_assoc h pr₁ a) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (a ◁ comp_unitL pr₁) ∙ ((a ◁ β) ∙ comp_assoc h pr₁ a) := by
+      exact comp₂_cong unit (id₂ _)
+    _ =₂ ((a ◁ comp_unitL pr₁) ∙ (a ◁ β)) ∙ comp_assoc h pr₁ a := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong ((postWhisker_comp₂ a _ _) ⁻¹) (id₂ _)
+
+/-- The first factor square, written with the product projections. -/
+def firstFactorCoordinate :
+    SquareCell₂ (pr₁ ◁ factorFrame a b j)
+      (a ◁ ((firstCoordinate (U := U) (b ◦ j)) ⁻¹ ∙ firstCoordinate (U := U) j))
+      (SCT.Product.ProductPairing.project_product₁ a b J)
+      (SCT.Product.ProductPairing.project_product₁ a (id₁ D) K) := by
+  have quotient := inv_comp_square₂ (coordinateUnit a j) (coordinateUnit a (b ◦ j))
+  have image : ((a ◁ firstCoordinate (U := U) (b ◦ j)) ⁻¹ ∙
+      (a ◁ firstCoordinate (U := U) j)) =₂
+      (a ◁ ((firstCoordinate (U := U) (b ◦ j)) ⁻¹ ∙ firstCoordinate (U := U) j)) := by
+    calc
+      _ =₂ (a ◁ (firstCoordinate (U := U) (b ◦ j)) ⁻¹) ∙
+          (a ◁ firstCoordinate (U := U) j) := by
+        exact comp₂_cong ((postWhisker_inverse _ _) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact (postWhisker_comp₂ _ _ _) ⁻¹
+  exact paste_square₂ (firstFactor a b j) (replace_edges₂ (id₂ _) image quotient)
+
+/-- Restricting a composite endpoint correction, with both associators. -/
+private def normalizationSquare {X Y Z E T R : CAT Γ}
+    (π : MAP Y Z) (H : MAP X Y) (q : MAP X E) (h : MAP E Z)
+    (β : (π ◦ H) =₁ (h ◦ q)) (u : MAP T X) (r : MAP R T) :
+    SquareCell₂ (π ◁ comp_assoc r u H) (h ◁ comp_assoc r u q)
+      (comp_assoc r (q ◦ u) h ∙
+        restrict_triangle π (H ◦ u) (comp_assoc u q h ∙ restrict_triangle π H β u) r)
+      (comp_assoc (u ◦ r) q h ∙ restrict_triangle π H β (u ◦ r)) := by
+  let A := comp_assoc r (q ◦ u) h
+  let B := h ◁ comp_assoc r u q
+  let top := π ◁ comp_assoc r u H
+  let old := restrict_triangle π (H ◦ u) (comp_assoc u q h ∙ restrict_triangle π H β u) r
+  let next := comp_assoc (u ◦ r) q h ∙ restrict_triangle π H β (u ◦ r)
+  have given : SquareCell₂ (top ⁻¹) (A ⁻¹ ∙ B ⁻¹) next old := by
+    calc
+      _ =₂ (A ⁻¹ ∙ (h ◁ (comp_assoc r u q) ⁻¹)) ∙ next := by
+        exact composite_normalization_pre π H q h β u r
+      _ =₂ _ := by exact comp₂_cong (comp₂_cong (id₂ _) (postWhisker_inverse _ _)) (id₂ _)
+  have horizontal := transpose_square₂ (inverse_square₂ (transpose_square₂ given))
+  have inverse : (A ⁻¹ ∙ B ⁻¹) ⁻¹ =₂ (B ∙ A) := by
+    calc
+      _ =₂ (B ⁻¹) ⁻¹ ∙ (A ⁻¹) ⁻¹ := by exact inverse_composite _ _
+      _ =₂ _ := by exact comp₂_cong (inverse_inverse _) (inverse_inverse _)
+  have normalized := replace_edges₂ (inverse_inverse top) inverse horizontal
+  exact comp₂_assoc B A old ∙ normalized
+
+variable {R : CAT Γ} (m : MAP R (U ×ₛ S))
+
+/-- `pr₁ (id × k) = pr₁`, restricted along `m`. -/
+def firstCoordinateAt {E : CAT Γ} (k : MAP S E) :
+    (pr₁ ◦ (productMap (id₁ U) k ◦ m)) =₁ (pr₁ ◦ m) :=
+  restrict_triangle pr₁ (productMap (id₁ U) k) (firstCoordinate k) m
+
+private def firstCoordinateAtImage {E : CAT Γ} (k : MAP S E) :
+    firstCoordinateAt m k =₂
+      ((comp_unitL (pr₁ : MAP (U ×ₛ S) U) ▷ m) ∙
+        ((pair_β₁ (id₁ U ◦ pr₁) (k ◦ pr₂) ▷ m) ∙
+          (comp_assoc m (productMap (id₁ U) k) pr₁) ⁻¹)) := by
+  calc
+    _ =₂ ((comp_unitL pr₁ ▷ m) ∙ (pair_β₁ _ _ ▷ m)) ∙
+        (comp_assoc m (productMap (id₁ U) k) pr₁) ⁻¹ := by
+      exact comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+private def coordinateRestrictionSquare {E : CAT Γ} (k : MAP S E) :
+    SquareCell₂ (firstCoordinate (U := U) k ▷ m) (firstCoordinateAt m k)
+      (comp_assoc m (productMap (id₁ U) k) pr₁) (id₂ (pr₁ ◦ m)) := by
+  calc
+    _ =₂ firstCoordinate (U := U) k ▷ m := by exact Single.comp₂_unitL _
+    _ =₂ _ := by exact (inv_comp_right _ _) ⁻¹
+
+private def coordinateQuotientAt :
+    SquareCell₂ (((firstCoordinate (U := U) (b ◦ j)) ⁻¹ ∙ firstCoordinate (U := U) j) ▷ m)
+      ((firstCoordinateAt m (b ◦ j)) ⁻¹ ∙ firstCoordinateAt m j)
+      (comp_assoc m J pr₁) (comp_assoc m K pr₁) := by
+  have quotient := inv_comp_square₂ (coordinateRestrictionSquare m j) (coordinateRestrictionSquare m (b ◦ j))
+  have top : ((firstCoordinate (U := U) (b ◦ j) ▷ m) ⁻¹ ∙ (firstCoordinate (U := U) j ▷ m)) =₂
+      (((firstCoordinate (U := U) (b ◦ j)) ⁻¹ ∙ firstCoordinate (U := U) j) ▷ m) := by
+    calc
+      _ =₂ ((firstCoordinate (U := U) (b ◦ j)) ⁻¹ ▷ m) ∙ (firstCoordinate (U := U) j ▷ m) := by
+        exact comp₂_cong ((preWhisker_inverse _ _) ⁻¹) (id₂ _)
+      _ =₂ _ := by exact (preWhisker_comp₂ _ _ _) ⁻¹
+  exact replace_edges₂ top (id₂ _) quotient
+
+/-- The first factor square restricted along `m`. -/
+def firstFactorRestricted :
+    SquareCell₂
+      (pr₁ ◁ changeEndpoints (comp_assoc m J M) (comp_assoc m K L) (factorFrame a b j ▷ m))
+      (a ◁ ((firstCoordinateAt m (b ◦ j)) ⁻¹ ∙ firstCoordinateAt m j))
+      (SCT.Product.ProductPairing.project_product₁ a b (J ◦ m))
+      (SCT.Product.ProductPairing.project_product₁ a (id₁ D) (K ◦ m)) := by
+  let κ := (firstCoordinate (U := U) (b ◦ j)) ⁻¹ ∙ firstCoordinate (U := U) j
+  let PJ := SCT.Product.ProductPairing.project_product₁ a b J
+  let PK := SCT.Product.ProductPairing.project_product₁ a (id₁ D) K
+  have restricted := Single.restrict_square pr₁ (factorFrame a b j) (a ◁ κ) PJ PK m
+    (firstFactorCoordinate a b j)
+  have mixed := paste_square₂ restricted (Single.whisker_assoc κ m a)
+  have quotient := paste_square₂ mixed (post_square₂ a (coordinateQuotientAt b j m))
+  have normalized := replace_sides₂ ((normalizationSquare pr₁ M pr₁ a (pair_β₁ _ _) J m) ⁻¹)
+    ((normalizationSquare pr₁ L pr₁ a (pair_β₁ _ _) K m) ⁻¹) quotient
+  have extended := changeEndpoints_extend_square (pr₁ ◁ comp_assoc m J M)
+    (pr₁ ◁ comp_assoc m K L) (pr₁ ◁ (factorFrame a b j ▷ m)) normalized
+  exact replace_edges₂ ((postWhisker_changeEndpoints pr₁ _ _ _) ⁻¹) (id₂ _)
+    (replace_sides₂ (comp_inv_right _ _) (comp_inv_right _ _) extended)
+
+/-- The first factor square restricted along `m`, with composite corrections. -/
+def firstFactorAt :
+    SquareCell₂ (pr₁ ◁ (factorFrame a b j ▷ m)) ((leftK ⁻¹ ∙ leftJ) ▷ m)
+      (restrict_triangle pr₁ (M ◦ J) (restrict_triangle pr₁ M (pair_β₁ _ _) J) m)
+      (restrict_triangle pr₁ (L ◦ K) (restrict_triangle pr₁ L (pair_β₁ _ _) K) m) :=
+  Single.restrict_square pr₁ (factorFrame a b j) (leftK ⁻¹ ∙ leftJ) _ _ m (firstFactor a b j)
+
+variable {V Q : CAT Γ} (f : MAP V C) (g : MAP V D)
+  (c : Cone (productMap a b) (pair f g) Q)
+  (r : Cone ((pr₂ : MAP (U ×ₛ W) W) ◦ c.left) j R)
+
+/-- The factorization identifies the two first coordinate cones. -/
+def factorConeImage (t : Cone (M ◦ J) (pair f g) R) :
+    ProductProjection.Images.pairedFirst a f g b (Composite.cone J M t) ≅ᶜ
+      ProductProjection.Images.pairedFirst a f g (id₁ D)
+        (Composite.cone K L (cone_change_left (factorFrame a b j) t)) := by
+  let A := Composite.cone J M t
+  let B := Composite.cone K L (cone_change_left (factorFrame a b j) t)
+  let F := factorFrame a b j ▷ t.left
+  let AJ := comp_assoc t.left J M
+  let AK := comp_assoc t.left K L
+  let δ := changeEndpoints AJ AK F
+  let κ := (firstCoordinateAt t.left (b ◦ j)) ⁻¹ ∙ firstCoordinateAt t.left j
+  have matching : (B.match ∙ δ) =₂ A.match := by
+    calc
+      _ =₂ (cone_change_left (factorFrame a b j) t).match ∙
+          (AK ⁻¹ ∙ (AK ∙ (F ∙ AJ ⁻¹))) := by exact comp₂_assoc _ _ _
+      _ =₂ (cone_change_left (factorFrame a b j) t).match ∙ (F ∙ AJ ⁻¹) := by
+        exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+      _ =₂ ((cone_change_left (factorFrame a b j) t).match ∙ F) ∙ AJ ⁻¹ := by
+        exact (comp₂_assoc _ _ _) ⁻¹
+      _ =₂ ((t.match ∙ F ⁻¹) ∙ F) ∙ AJ ⁻¹ := by
+        exact comp₂_cong (comp₂_cong (cone_change_left_matching _ _) (id₂ _)) (id₂ _)
+      _ =₂ _ := by exact comp₂_cong (inv_comp_right _ _) (id₂ _)
+  have raw : SquareCell₂ δ (pair f g ◁ id₂ t.right) A.match B.match := by
+    calc
+      _ =₂ A.match := by exact matching
+      _ =₂ id₂ _ ∙ A.match := by exact (Single.comp₂_unitL _) ⁻¹
+      _ =₂ _ := by exact comp₂_cong ((postWhisker_id₂ _ _) ⁻¹) (id₂ _)
+  have normalized := transport_square _ _ _ _ _ _ _ _ _ _
+    (firstFactorRestricted a b j t.left)
+    (Single.restrict_change_square pr₁ (pair f g) f (pair_β₁ f g) (id₂ t.right))
+    (post_square₂ pr₁ raw)
+  refine ⟨κ, id₂ t.right, ?_⟩
+  exact replace_sides₂ ((ProductProjection.Images.pairedFirstMatching a f g b A) ⁻¹)
+    ((ProductProjection.Images.pairedFirstMatching a f g (id₁ D) B) ⁻¹) normalized
+
+/-- The reduced cone is the changed cone composed with `id × b j`. -/
+def reducedImage : reduced a b f g j c r ≅ᶜ
+    Composite.cone K L (cone_change_left (factorFrame a b j) (changed a b f g j c r)) :=
+  Projected.IdentityBase.composite (M ◦ J) L K (factorFrame a b j) (pair f g)
+    (changed a b f g j c r)
+
+/-- The surviving cone, through the comparison of the reduced cone. -/
+def survivingImage : surviving a b f g j c r ≅ᶜ
+    ProductProjection.Images.first a f g
+      (Composite.cone K L (cone_change_left (factorFrame a b j) (changed a b f g j c r))) :=
+  ProductProjection.Images.firstCompare a f g (reducedImage a b j f g c r)
+
+/-- The surviving cone is the first coordinate of `c` restricted along `r`. -/
+def survivingCoordinateImage : surviving a b f g j c r ≅ᶜ
+    ProductProjection.Images.pairedFirst a f g b (cone_restrict r.left c) := by
+  let t := changed a b f g j c r
+  let reduced := Composite.cone K L (cone_change_left (factorFrame a b j) t)
+  calc
+    _ ≅ᶜ ProductProjection.Images.first a f g reduced := by exact survivingImage a b j f g c r
+    _ ≅ᶜ ProductProjection.Images.pairedFirst a f g (id₁ D) reduced := by
+      exact ProductProjection.Images.firstCoordinateImage a f g reduced
+    _ ≅ᶜ ProductProjection.Images.pairedFirst a f g b (Composite.cone J M t) := by
+      exact cone_inverse (factorConeImage a b j f g t)
+    _ ≅ᶜ _ := by exact ProductProjection.Images.pairedFirstCompare a f g b (changedImage a b f g j c r)
+
+/-- Its first leg is the one used in `CoordinateElimination.cone`. -/
+def survivingCoordinateLeft :
+    (survivingCoordinateImage a b j f g c r).left =₂ firstImage a b f g j c r := by
+  let outer := cone_swap (ProductProjection.second (D := U) j)
+  let e := SCT.Cone.Universality.SwappedCone.isPullback (e := ProductProjection.secondIsPullback (D := U) j)
+  let m := Insertion.middle c.left pr₂ outer e r
+  let I := (Insertion.middleImage c.left pr₂ outer e r).left
+  let κ := (firstCoordinateAt m (b ◦ j)) ⁻¹ ∙ firstCoordinateAt m j
+  have inverse : κ ⁻¹ =₂ ((firstCoordinateAt m j) ⁻¹ ∙ firstCoordinateAt m (b ◦ j)) := by
+    calc
+      _ =₂ (firstCoordinateAt m j) ⁻¹ ∙ ((firstCoordinateAt m (b ◦ j)) ⁻¹) ⁻¹ := by
+        exact inverse_composite _ _
+      _ =₂ _ := by exact comp₂_cong (id₂ _) (inverse_inverse _)
+  calc
+    _ =₂ (pr₁ ◁ I) ∙ (κ ⁻¹ ∙ (id₂ _ ∙ id₂ _)) := by
+      exact comp₂_cong (postWhisker pr₁ ◁ inverse_inverse I)
+        (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (postWhisker_id₂ _ _)))
+    _ =₂ (pr₁ ◁ I) ∙ κ ⁻¹ := by
+      exact comp₂_cong (id₂ _) (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (Single.comp₂_unitL _))
+    _ =₂ (pr₁ ◁ I) ∙ ((firstCoordinateAt m j) ⁻¹ ∙ firstCoordinateAt m (b ◦ j)) := by
+      exact comp₂_cong (id₂ _) inverse
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (inv₂ ◁ firstCoordinateAtImage m j)
+        (firstCoordinateAtImage m (b ◦ j)))
+
+/-- The composed second leg is the left unitor. -/
+def survivingCoordinateRight :
+    (survivingCoordinateImage a b j f g c r).right =₂ comp_unitL (c.right ◦ r.left) := by
+  calc
+    _ =₂ id₂ _ ∙ (id₂ _ ∙ (id₂ _ ∙ comp_unitL (c.right ◦ r.left))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (inverse_identity _) (id₂ _))
+    _ =₂ id₂ _ ∙ (id₂ _ ∙ comp_unitL (c.right ◦ r.left)) := by exact Single.comp₂_unitL _
+    _ =₂ id₂ _ ∙ comp_unitL (c.right ◦ r.left) := by exact Single.comp₂_unitL _
+    _ =₂ _ := by exact Single.comp₂_unitL _
+
+/-- The matching of the eliminated cone is the first coordinate of the restricted matching. -/
+def matching : (cone a b f g j c r).match =₂
+    (PairedCoordinates.first (a ◦ pr₁) (b ◦ pr₂) f g (cone_restrict r.left c)).match ∙
+      (comp_assoc (c.left ◦ r.left) pr₁ a) ⁻¹ :=
+  cone_change_legs_match (SCT.Cone.Pasting.adjust (survivingCoordinateImage a b j f g c r)
+    (firstImage a b f g j c r) (comp_unitL (c.right ◦ r.left))
+    (survivingCoordinateLeft a b j f g c r) (survivingCoordinateRight a b j f g c r))
+
+end SCT.Pullback.CoordinateElimination.Images

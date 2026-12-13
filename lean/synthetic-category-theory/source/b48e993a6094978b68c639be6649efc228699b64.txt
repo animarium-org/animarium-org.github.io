@@ -1,0 +1,97 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS01_ProductsAndPairing.OverBase
+
+/-! # Calculus of identifications over a base
+
+An identification over `S` between functors `a, b : U → V` over `S` is an
+identification `α : a = b` compatible with their two structural triangles. This
+file adds what calculations need: equality of such identifications, replacing the
+underlying identification, whiskering, inverses, the associator and unit laws, and
+a criterion (`ofPost`) that detects identifications over `S` after postcomposition.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.Identifications.OverBase
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Over.Identifications.OverBase
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.Square
+open SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S A : CAT Γ} {U V W : CategoryOverBase S}
+
+/-- Two identifications over `S` between the same functors are equal when their
+underlying identifications are identified compatibly with the triangles. -/
+structure IdentificationOverEquality {a b : FunctorOverBase U V}
+    (first second : IdentificationOver (A := A) a b) where
+  identification : first.identification =₁ second.identification
+  compatible : (second.over ∙
+    comp₂_cong (id₂ (const (P := A) b.cell)) (postWhisker V.map ◁ identification)) =₂ first.over
+
+namespace IdentificationOver
+/-- Replace the underlying identification by an identified one. -/
+def replace {a b : FunctorOverBase U V} (comparison : IdentificationOver (A := A) a b)
+    {other : MAP A (Ident a.functor b.functor)} (image : comparison.identification =₁ other) :
+    IdentificationOver (A := A) a b :=
+  ⟨other, comparison.over ∙
+    (comp₂_cong (id₂ (const (P := A) b.cell)) (postWhisker V.map ◁ image)) ⁻¹⟩
+
+/-- The replaced identification over `S` equals the original one. -/
+def replacementImage {a b : FunctorOverBase U V} (comparison : IdentificationOver (A := A) a b)
+    {other : MAP A (Ident a.functor b.functor)} (image : comparison.identification =₁ other) :
+    IdentificationOverEquality comparison (comparison.replace image) :=
+  ⟨image, inv_comp_right _ _⟩
+
+/-- An identification `a = b` is over `S` when its image under a functor `r` over
+`S` is over `S`. No hypothesis on `r` is needed. -/
+def ofPost {a b : FunctorOverBase U V} (r : FunctorOverBase V W)
+    (identification : a.functor =₁ b.functor)
+    (image : IsIdentificationOver (comp_over r a) (comp_over r b) (r.functor ◁ identification)) :
+    IdentificationOver (A := One) a b := by
+  let source := restrict_triangle W.map r.functor r.cell a.functor
+  let target := restrict_triangle W.map r.functor r.cell b.functor
+  have naturality := Single.restrict_change_square W.map r.functor V.map r.cell identification
+  refine ⟨identification, compatible_to_over ?_⟩
+  apply cancel_right source
+  calc
+    _ =₂ b.cell ∙ ((V.map ◁ identification) ∙ source) := by exact comp₂_assoc _ _ _
+    _ =₂ b.cell ∙ (target ∙ (W.map ◁ (r.functor ◁ identification))) := by
+      exact comp₂_cong (id₂ _) (naturality ⁻¹)
+    _ =₂ (comp_over r b).cell ∙ (W.map ◁ (r.functor ◁ identification)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact over_to_compatible image
+
+/-- Whiskering an identification over `S` by a functor over `S` on the right. -/
+def precompose {a b : FunctorOverBase V W} (comparison : IdentificationOver (A := A) a b)
+    (r : FunctorOverBase U V) : IdentificationOver (A := A) (comp_over a r) (comp_over b r) :=
+  ⟨comparison.identification ▷ r.functor, identification_over_pre r comparison.over⟩
+
+/-- Whiskering an identification over `S` by a functor over `S` on the left. -/
+def postcompose {a b : FunctorOverBase U V} (comparison : IdentificationOver (A := A) a b)
+    (r : FunctorOverBase V W) : IdentificationOver (A := A) (comp_over r a) (comp_over r b) :=
+  ⟨r.functor ◁ comparison.identification, identification_over_post r comparison.over⟩
+
+/-- The inverse identification over `S`. -/
+def symm {a b : FunctorOverBase U V} (comparison : IdentificationOver (A := A) a b) :
+    IdentificationOver (A := A) b a := inverse_identification_over comparison
+
+/-- The associator of functors over `S`, as an identification over `S`. -/
+def associator {Z : CategoryOverBase S} (a : FunctorOverBase W Z)
+    (b : FunctorOverBase V W) (c : FunctorOverBase U V) :
+    IdentificationOver (A := One) (comp_over (comp_over a b) c) (comp_over a (comp_over b c)) :=
+  ⟨comp_assoc _ _ _, identification_over_assoc a b c⟩
+
+/-- The left unit law over `S`. -/
+def leftUnit (a : FunctorOverBase U V) : IdentificationOver (A := One) (comp_over (id_over V) a) a :=
+  ⟨comp_unitL _, identification_over_unitL a⟩
+
+/-- The right unit law over `S`. -/
+def rightUnit (a : FunctorOverBase U V) : IdentificationOver (A := One) (comp_over a (id_over U)) a :=
+  ⟨comp_unitR _, identification_over_unitR a⟩
+end IdentificationOver
+
+/-- Identifications over `S` compose in calculations. -/
+instance : Trans (IdentificationOver (A := A) (X := U) (Y := V))
+    (IdentificationOver (A := A)) (IdentificationOver (A := A)) where
+  trans first second := comp_identification_over second first
+
+end SCT.Over.Identifications.OverBase
+

@@ -1,0 +1,107 @@
+import SCT.VolumeI.Chapter05_Contexts.S01_CategoriesInContext.SS03_EvaluationTransport.MappingComparison
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS02_DependentSums.DependentSums
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS01_DependentProducts.UniversalComparison
+
+/-! The actual sum restriction square and named-point comparison. Both are
+selected by contextual product reflection, retaining their local images.
+Universality of the mapping comparison is a separate theorem.
+
+Manuscript: Section 5.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Sums.MappingSquare
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Terminal
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.Product.Constructions SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (SCT.extend Γ A)}
+  (K : PreservesProducts W) (P : Products.Data W) (U : Products.Universal W P) (S : Sums.Data W)
+  (B : CAT (SCT.extend Γ A))
+
+def localMap (D : CAT Γ) : MAP (W.obj (Map (S.total B) D)) (Map B (W.obj D)) :=
+  mapPre (S.pair B) ◦ MappingComparison.comparison K (S.total B) D
+
+def comparison (D : CAT Γ) : MAP (Map (S.total B) D) (P.product (Map B (W.obj D))) :=
+  P.curry (localMap K S B D)
+
+private def prePost {Δ : Context} {C D E F : CAT Δ} (f : MAP C D) (q : MAP E F) :
+    mapPre f ◦ mapPost q =₁ mapPost q ◦ mapPre (D := E) f :=
+  uncurry_reflect (map_isAn D E) _ _ (by
+    calc
+      _ =₁ uncurry (mapPost q) ◦ productMap (id₁ (Map D E)) f := by exact mapPre_uncurry f _
+      _ =₁ (q ◦ mapEval) ◦ productMap (id₁ (Map D E)) f := by exact mapPost_β q ▷ _
+      _ =₁ q ◦ (mapEval ◦ productMap (id₁ (Map D E)) f) := by exact comp_assoc _ _ _
+      _ =₁ q ◦ uncurry (mapPre f) := by exact q ◁ (mapPre_β f) ⁻¹
+      _ =₁ _ := by exact (mapPost_uncurry q _) ⁻¹)
+
+def localPost {D E : CAT Γ} (q : MAP D E) :
+    localMap K S B E ◦ W.map (mapPost q) =₁ mapPost (W.map q) ◦ localMap K S B D := by
+  calc
+    _ =₁ mapPre (S.pair B) ◦ (MappingComparison.comparison K (S.total B) E ◦ W.map (mapPost q)) := by
+      exact comp_assoc _ _ _
+    _ =₁ mapPre (S.pair B) ◦ (mapPost (W.map q) ◦ MappingComparison.comparison K (S.total B) D) := by
+      exact mapPre (S.pair B) ◁ MappingComparison.post K q
+    _ =₁ (mapPre (S.pair B) ◦ mapPost (W.map q)) ◦ MappingComparison.comparison K (S.total B) D := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (mapPost (W.map q) ◦ mapPre (S.pair B)) ◦ MappingComparison.comparison K (S.total B) D := by
+      exact prePost (S.pair B) (W.map q) ▷ _
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+def postRoute {D E : CAT Γ} (q : MAP D E) :
+    P.uncurry (comparison K P S B E ◦ mapPost q) =₁
+      P.uncurry (Products.Functoriality.map P (mapPost (W.map q)) ◦ comparison K P S B D) := by
+  calc
+    _ =₁ P.uncurry (comparison K P S B E) ◦ W.map (mapPost q) := by
+      exact Products.Functoriality.uncurryComposite P _ _
+    _ =₁ localMap K S B E ◦ W.map (mapPost q) := by exact (P.beta _) ⁻¹ ▷ _
+    _ =₁ mapPost (W.map q) ◦ localMap K S B D := by exact localPost K S B q
+    _ =₁ mapPost (W.map q) ◦ P.uncurry (comparison K P S B D) := by exact mapPost (W.map q) ◁ P.beta _
+    _ =₁ _ := by exact (Products.Functoriality.uncurryPost P _ _) ⁻¹
+
+def post {D E : CAT Γ} (q : MAP D E) :
+    comparison K P S B E ◦ mapPost q =₁
+      Products.Functoriality.map P (mapPost (W.map q)) ◦ comparison K P S B D :=
+  Products.Reflection.point P U (postRoute K P S B q)
+
+def postImage {D E : CAT Γ} (q : MAP D E) :
+    Products.Reflection.action P (post K P U S B q) =₂ postRoute K P S B q :=
+  Products.Reflection.pointImage P U _
+
+def localName {D : CAT Γ} (f : MAP (S.total B) D) :
+    localMap K S B D ◦ W.map (Points.name f) =₁
+      Points.name (S.flatten f) ◦ terminate (W.obj One) := by
+  calc
+    _ =₁ mapPre (S.pair B) ◦ (MappingComparison.comparison K (S.total B) D ◦ W.map (Points.name f)) := by
+      exact comp_assoc _ _ _
+    _ =₁ mapPre (S.pair B) ◦ (Points.name (W.map f) ◦ terminate (W.obj One)) := by
+      exact mapPre (S.pair B) ◁ MappingComparison.name K f
+    _ =₁ (mapPre (S.pair B) ◦ Points.name (W.map f)) ◦ terminate (W.obj One) := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact mapPre_name (S.pair B) (W.map f) ▷ _
+
+def point (D : CAT Γ) (b : MAP B (W.obj D)) : MAP One (P.product (Map B (W.obj D))) :=
+  P.curry (Points.name b ◦ terminate (W.obj One))
+
+def pointRoute {D : CAT Γ} (f : MAP (S.total B) D) (b : MAP B (W.obj D))
+    (beta : S.flatten f =₁ b) :
+    P.uncurry (comparison K P S B D ◦ Points.name f) =₁ P.uncurry (point P B D b) := by
+  calc
+    _ =₁ P.uncurry (comparison K P S B D) ◦ W.map (Points.name f) := by
+      exact Products.Functoriality.uncurryComposite P _ _
+    _ =₁ localMap K S B D ◦ W.map (Points.name f) := by exact (P.beta _) ⁻¹ ▷ _
+    _ =₁ Points.name (S.flatten f) ◦ terminate (W.obj One) := by exact localName K S B f
+    _ =₁ Points.name b ◦ terminate (W.obj One) := by exact Points.name_eq beta ▷ _
+    _ =₁ _ := by exact P.beta _
+
+def pointComparison {D : CAT Γ} (f : MAP (S.total B) D) (b : MAP B (W.obj D))
+    (beta : S.flatten f =₁ b) : comparison K P S B D ◦ Points.name f =₁ point P B D b :=
+  Products.Reflection.point P U (pointRoute K P S B f b beta)
+
+def pointImage {D : CAT Γ} (f : MAP (S.total B) D) (b : MAP B (W.obj D))
+    (beta : S.flatten f =₁ b) :
+    Products.Reflection.action P (pointComparison K P U S B f b beta) =₂ pointRoute K P S B f b beta :=
+  Products.Reflection.pointImage P U _
+
+end SCT.Contexts.Sums.MappingSquare
+end
+

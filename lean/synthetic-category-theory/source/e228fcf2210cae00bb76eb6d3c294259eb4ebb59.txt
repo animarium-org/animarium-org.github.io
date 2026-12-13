@@ -1,0 +1,125 @@
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS01_VerticalArrows.RelativeArrowEvaluation
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeInverses.RelativeInverseLaws
+
+/-! Vertical arrows are functorial in the relative target. The operation is
+classified together with its evaluation and endpoint laws; its inverse laws
+are reflected from the corresponding relative inverse triangles.
+
+Manuscript: Section 3.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.RelativeArrows.Functoriality
+open SCT SCT.Operations SCT.Morphism.Walking SCT.Over.Identifications.OverBase
+open SCT.Over.InverseLaws SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S : CAT Γ} {C D E P : CategoryOverBase S}
+
+/-- Relative evaluation detects identifications with their base compatibility. -/
+def reflect {a b : FunctorOverBase P (object C)}
+    (given : IdentificationOver (A := One)
+      (RelativeFunctorPullback.Constant.evaluate C (presentation C) a)
+      (RelativeFunctorPullback.Constant.evaluate C (presentation C) b)) :
+    IdentificationOver (A := One) a b := by
+  apply RelativeFunctorPullback.reflect
+    (RelativeFunctorPullback.Constant.classifyingMap «[1]» S) C (presentation C)
+  calc
+    IdentificationOver (A := One) _
+        (SourceTransport.transport ((RelativeFunctorPullback.Constant.sourceFrame «[1]» S P) ⁻¹)
+          (RelativeFunctorPullback.Constant.evaluate C (presentation C) a)) := by
+      exact (SourceTransport.roundtrip _ _).symm
+    IdentificationOver (A := One) _
+        (SourceTransport.transport ((RelativeFunctorPullback.Constant.sourceFrame «[1]» S P) ⁻¹)
+          (RelativeFunctorPullback.Constant.evaluate C (presentation C) b)) := by
+      exact SourceTransport.compare _ given
+    IdentificationOver (A := One) _ _ := by exact SourceTransport.roundtrip _ _
+
+def map (a : FunctorOverBase C D) : FunctorOverBase (object C) (object D) :=
+  classify D (comp_over a (evaluation C))
+
+/-- The map is the classification of postcomposition of the actual universal family. -/
+def evaluationImage (a : FunctorOverBase C D) : IdentificationOver (A := One)
+    (RelativeFunctorPullback.Constant.evaluate D (presentation D) (map a))
+    (comp_over a (evaluation C)) :=
+  RelativeArrows.evaluationImage D _
+
+/-- Either endpoint is computed from the same classification image. -/
+def endpointImage (a : FunctorOverBase C D) (point : MAP (One : CAT Γ) «[1]») :
+    IdentificationOver (A := One) (comp_over (endpoint D point) (map a))
+      (comp_over a (endpoint C point)) := by
+  calc
+    IdentificationOver (A := One) _ (comp_over (comp_over a (evaluation C)) (insert (object C) point)) := by
+      exact classifyEndpoint D _ point
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.associator _ _ _
+
+/-- Evaluation after the induced map is pointwise relative postcomposition. -/
+def evaluateFamily (a : FunctorOverBase C D) (family : FunctorOverBase P (object C)) :
+    IdentificationOver (A := One)
+      (RelativeFunctorPullback.Constant.evaluate D (presentation D) (comp_over (map a) family))
+      (comp_over a (RelativeFunctorPullback.Constant.evaluate C (presentation C) family)) := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (RelativeFunctorPullback.Constant.evaluate D (presentation D) (map a))
+          (RelativeFunctorPullback.Constant.sourceMap (I := «[1]») family)) := by
+      exact RelativeFunctorPullback.Constant.evaluatePrecompose family D (presentation D) (map a)
+    IdentificationOver (A := One) _
+        (comp_over (comp_over a (evaluation C)) (RelativeFunctorPullback.Constant.sourceMap family)) := by
+      exact (evaluationImage a).precompose _
+    IdentificationOver (A := One) _
+        (comp_over a (comp_over (evaluation C) (RelativeFunctorPullback.Constant.sourceMap family))) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ _ := by exact (evaluationOn C family).symm.postcompose a
+
+/-- Relative comparisons are transported by the same evaluation construction. -/
+def mapComparison {a b : FunctorOverBase C D} (change : IdentificationOver (A := One) a b) :
+    IdentificationOver (A := One) (map a) (map b) := by
+  apply reflect
+  calc
+    IdentificationOver (A := One) _ (comp_over a (evaluation C)) := by exact evaluationImage a
+    IdentificationOver (A := One) _ (comp_over b (evaluation C)) := by exact change.precompose _
+    IdentificationOver (A := One) _ _ := by exact (evaluationImage b).symm
+
+def mapIdentity (C : CategoryOverBase S) : IdentificationOver (A := One)
+    (map (id_over C)) (id_over (object C)) := by
+  apply reflect
+  calc
+    IdentificationOver (A := One) _ (comp_over (id_over C) (evaluation C)) := by exact evaluationImage _
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.leftUnit _
+
+def mapComposition (a : FunctorOverBase C D) (b : FunctorOverBase D E) :
+    IdentificationOver (A := One) (map (comp_over b a)) (comp_over (map b) (map a)) := by
+  apply reflect
+  calc
+    IdentificationOver (A := One) _ (comp_over (comp_over b a) (evaluation C)) := by exact evaluationImage _
+    IdentificationOver (A := One) _ (comp_over b (comp_over a (evaluation C))) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _
+        (comp_over b (RelativeFunctorPullback.Constant.evaluate D (presentation D) (map a))) := by
+      exact (evaluationImage a).symm.postcompose b
+    IdentificationOver (A := One) _ _ := by exact (evaluateFamily b (map a)).symm
+
+variable (a : FunctorOverBase C D) (equivalence : IsEquiv a.functor)
+local notation "arrowInverse" => RelativeInverse.inverse (F := a) (e := equivalence)
+
+/-- The induced inverse has the mapped original relative inverse triangle. -/
+def inverseLeft : IdentificationOver (A := One)
+    (comp_over (map arrowInverse) (map a)) (id_over (object C)) := by
+  calc
+    IdentificationOver (A := One) _ (map (comp_over arrowInverse a)) := by exact (mapComposition a arrowInverse).symm
+    IdentificationOver (A := One) _ (map (id_over C)) := by
+      exact mapComparison (RelativeInverse.left_law (F := a) (e := equivalence))
+    IdentificationOver (A := One) _ _ := by exact mapIdentity C
+
+def inverseRight : IdentificationOver (A := One)
+    (comp_over (map a) (map arrowInverse)) (id_over (object D)) := by
+  calc
+    IdentificationOver (A := One) _ (map (comp_over a arrowInverse)) := by exact (mapComposition arrowInverse a).symm
+    IdentificationOver (A := One) _ (map (id_over D)) := by
+      exact mapComparison (RelativeInverse.right_law (F := a) (e := equivalence))
+    IdentificationOver (A := One) _ _ := by exact mapIdentity D
+
+def preservesEquivalence : IsEquiv (map a).functor where
+  inverse := (map arrowInverse).functor
+  left_inverse_law := (inverseLeft a equivalence).symm.identification
+  right_inverse_law := (inverseRight a equivalence).symm.identification
+end SCT.Over.RelativeArrows.Functoriality
+

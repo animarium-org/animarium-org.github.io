@@ -1,0 +1,142 @@
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS03_RelativePullbacks.RelativePullbackTarget.RelativeMappingFiber
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativeFamilyCalculus.RelativeFamilyCalculus
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS02_Recovery.RecoveryRelativeCones
+
+/-! Read terminal-relative families as cones, retaining their complete base
+compatibility. A relative section law supplies the matching needed to
+evaluate a family at its actual section.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Recovery.ConeReading
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Over
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over.Identifications.OverBase SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback SCT.Pullback.Squares SCT.MappingAnima
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {Y Z C B Q : CAT Γ} {q : MAP Y Z} (a : MAP One Z)
+
+/-- Read a relative parameter family as the actual cone at a, retaining the
+source associator rather than replacing its matching by terminal uniqueness. -/
+def read (F : FunctorOverBase (RelativeMapping.familySource Q (TerminalCone.base a B))
+    (CategoryOverBase.category_over Y q)) : Cone q a (Q ×ₛ B) :=
+  ⟨F.functor, terminate B ◦ pr₂, comp_assoc pr₂ (terminate B) a ∙ F.cell⟩
+
+def compare {F G : FunctorOverBase (RelativeMapping.familySource Q (TerminalCone.base a B))
+    (CategoryOverBase.category_over Y q)} (d : IdentificationOver (A := One) F G) :
+    read a F ≅ᶜ read a G := by
+  refine ⟨d.identification, id₂ _, ?_⟩
+  calc
+    _ =₂ comp_assoc pr₂ (terminate B) a ∙ (G.cell ∙ (q ◁ d.identification)) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ comp_assoc pr₂ (terminate B) a ∙ F.cell := by
+      exact comp₂_cong (id₂ _) (over_to_compatible d.over)
+    _ =₂ _ := by exact (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) ⁻¹
+
+variable (s : Cone q a C) (equivalence : IsPullback s)
+  (F : FunctorOverBase (RelativeMapping.familySource Q (CategoryOverBase.category_over B (terminate B)))
+    (RelativeMapping.Fiber.presentation s equivalence).over)
+
+/-- Projection of a relative map into the fiber has exactly its restricted
+pullback cone, with the terminal-coordinate comparison supplied by F.cell. -/
+def projected : cone_restrict F.functor s ≅ᶜ
+    read a (RelativeMapping.PullbackTarget.projectFamily
+      (RelativeMapping.Fiber.presentation s equivalence)
+      (CategoryOverBase.category_over B (terminate B)) F) := by
+  refine ⟨id₂ _, F.cell, ?_⟩
+  let frame := comp_assoc (pr₂ : MAP (Q ×ₛ B) B) (terminate B) a
+  let raw := (comp_over_map a (RelativeMapping.Fiber.presentation s equivalence).projection F).cell
+  calc
+    _ =₂ frame ∙ (frame ⁻¹ ∙ raw) := by
+      exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+    _ =₂ raw := by exact comp_inv_left _ _
+
+end SCT.Contexts.Recovery.ConeReading
+end
+
+noncomputable section
+namespace SCT.Contexts.Recovery.ConeReading
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Over
+open SCT.Over.Identifications.OverBase SCT.Cone SCT.Cone.Identifications
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {Y Z B Q : CAT Γ} {q : MAP Y Z} (a : MAP One Z)
+local notation "LB" => TerminalCone.base a B
+
+def scalar (F : FunctorOverBase LB (CategoryOverBase.category_over Y q)) : Cone q a B :=
+  ⟨F.functor, terminate B, F.cell⟩
+
+def scalarCompare {F G : FunctorOverBase LB (CategoryOverBase.category_over Y q)}
+    (d : IdentificationOver (A := One) F G) : scalar a F ≅ᶜ scalar a G := by
+  refine ⟨d.identification, id₂ _, ?_⟩
+  exact (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) ⁻¹ ∙
+    over_to_compatible d.over
+
+def normalize (s : Cone q a B) : s ≅ᶜ scalar a (TerminalCone.coneMap a s) := by
+  refine ⟨id₂ _, terminal_identification _ _, ?_⟩
+  exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+
+variable (u : FunctorOverBase (TerminalCone.base a B) (RelativeMapping.familySource Q (TerminalCone.base a B)))
+  (ε : IdentificationOver (A := One)
+    (comp_over (RelativeMapping.parameterProjection Q (TerminalCone.base a B)) u) (id_over (TerminalCone.base a B)))
+local notation "v" => FunctorOverBase.functor u
+local notation "δ" => IdentificationOver.identification ε
+local notation "n" => comp_unitR (terminate B) ∙ (terminate B ◁ δ)
+
+def terminalLeg : (terminate B ◦ (pr₂ : MAP (Q ×ₛ B) B)) ◦ v =₁ terminate B := by
+  exact n ∙ comp_assoc v pr₂ (terminate B)
+
+/-- A full relative section law fixes the source frame used by cone reading. -/
+def sectionFrame : u.cell =₂
+    (a ◁ terminalLeg a u ε) ∙ (comp_assoc v (terminate B ◦ pr₂) a ∙
+      (comp_assoc pr₂ (terminate B) a ▷ v)) := by
+  let b := a ◦ terminate B
+  let A := comp_assoc v pr₂ b
+  have sectionImage : comp_unitR b ∙ (b ◁ δ) =₂ u.cell ∙ A ⁻¹ := by
+    calc
+      _ =₂ (comp_over (RelativeMapping.parameterProjection Q LB) u).cell := by
+        exact over_to_compatible ε.over
+      _ =₂ _ := by
+        exact comp₂_cong (id₂ _) (Single.comp₂_unitL _ ∙
+          comp₂_cong (preWhisker_id₂ _ _) (id₂ _))
+  calc
+    _ =₂ (u.cell ∙ A ⁻¹) ∙ A := by exact (inv_comp_right _ _) ⁻¹
+    _ =₂ (comp_unitR b ∙ (b ◁ δ)) ∙ A := by exact comp₂_cong (sectionImage ⁻¹) (id₂ _)
+    _ =₂ ((a ◁ n) ∙ comp_assoc (pr₂ ◦ v) (terminate B) a) ∙ A := by
+      exact comp₂_cong (identity_post_coordinate (terminate B) a (pr₂ ◦ v) δ n (id₂ _)) (id₂ _)
+    _ =₂ (a ◁ n) ∙ (comp_assoc (pr₂ ◦ v) (terminate B) a ∙ A) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ (a ◁ n) ∙ ((a ◁ comp_assoc v pr₂ (terminate B)) ∙
+        (comp_assoc v (terminate B ◦ pr₂) a ∙ (comp_assoc pr₂ (terminate B) a ▷ v))) := by
+      exact comp₂_cong (id₂ _) (Whiskered.pentagon_regrouped _ _ _ _)
+    _ =₂ ((a ◁ n) ∙ (a ◁ comp_assoc v pr₂ (terminate B))) ∙
+        (comp_assoc v (terminate B ◦ pr₂) a ∙ (comp_assoc pr₂ (terminate B) a ▷ v)) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong ((postWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)
+
+/-- Read a relative family at a section of its parameter projection, retaining
+both the terminal comparison and its matching with the actual relative triangle. -/
+def alongSection (F : FunctorOverBase (RelativeMapping.familySource Q LB)
+    (CategoryOverBase.category_over Y q)) :
+    cone_restrict v (read a F) ≅ᶜ scalar a (comp_over F u) := by
+  refine ⟨id₂ _, terminalLeg a u ε, ?_⟩
+  let D := comp_assoc v (terminate B ◦ pr₂) a
+  let A := comp_assoc pr₂ (terminate B) a ▷ v
+  let m := F.cell ▷ v
+  let b := (comp_assoc v F.functor q) ⁻¹
+  calc
+    _ =₂ u.cell ∙ (m ∙ b) := by
+      exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+    _ =₂ ((a ◁ terminalLeg a u ε) ∙ (D ∙ A)) ∙ (m ∙ b) := by
+      exact comp₂_cong (sectionFrame a u ε) (id₂ _)
+    _ =₂ (a ◁ terminalLeg a u ε) ∙ ((D ∙ A) ∙ (m ∙ b)) := by exact comp₂_assoc _ _ _
+    _ =₂ (a ◁ terminalLeg a u ε) ∙ (D ∙ (A ∙ (m ∙ b))) := by
+      exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _)
+    _ =₂ (a ◁ terminalLeg a u ε) ∙ (D ∙ ((A ∙ m) ∙ b)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹))
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong ((preWhisker_comp₂ _ _ _) ⁻¹) (id₂ _)))
+end SCT.Contexts.Recovery.ConeReading
+end

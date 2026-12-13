@@ -1,0 +1,181 @@
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS05_EvaluationNaturality.DirectedEvaluationComposition
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS03_BaseChange.AdjointSectionBaseChangeClosure
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS01_AdjointSections.AdjointSectionComposition
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS01_AdjointSections.ChangeFunctors
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS01_Fibrations.Lifts
+
+/-! Source half of prop:Cartesian_Fibrations_Closed_Under_Composition.
+The section is the first chosen lift after the pullback of the second section.
+Its posted-arrow formula is the factorization used later in
+lem:Cocartesian_Fibration_Is_Cocartesian_Functor.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Composition.Cocartesian
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Cone.Universality
+open SCT.Pullback.Squares SCT.DirectedPullback SCT.Adjunction SCT.Morphism
+open SCT.Isomorphism SCT.Triangle SCT.Square.Gluing SCT.Ident.Coherence
+open SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Cone.Calculation SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C P : CAT Γ} (f : MAP A B) (g : MAP B C)
+local notation "X" => category f (id₁ B)
+local notation "Y" => category (g ◦ f) (id₁ C)
+local notation "Z" => category g (id₁ C)
+local notation "H" => DirectedEvaluation.Composition.top f g
+local notation "K" => DirectedEvaluation.Composition.right f g
+
+/-- The chosen evaluation square, with H as its right projection. -/
+def evaluationPullback : SCT.Over.BaseChange.Presentation K ⟨Ar B, DirectedEvaluation.source g⟩ where
+  category := X
+  cone := cone_swap (DirectedEvaluation.Composition.squareCone f g)
+  universal := SwappedCone.isPullback (e := DirectedEvaluation.Composition.isPullback f g)
+
+variable (rezkZ : RezkCondition (category g (id₁ C)))
+  (first : IsCocartesianFibration f) (second : IsCocartesianFibration g)
+local notation "presented" => evaluationPullback f g
+local notation "t" => LeftAdjointSection.baseChangeMap rezkZ presented second
+local notation "s" => first.sectionFunctor
+local notation "stageCone" => SCT.Over.BaseChange.Section.cone (second.underlyingSection rezkZ)
+
+/-- A parameterized input for f, chosen using the section for g. -/
+def intermediate (input : MAP P Y) : MAP P X := t ◦ input
+
+/-- The diagram and section equations are components of this single cone image. -/
+def intermediateImage (input : MAP P Y) :
+    cone_restrict (intermediate f g rezkZ second input) (presented).cone ≅ᶜ
+      cone_restrict input stageCone :=
+  UniversalCone.restrictionImage (presented).universal stageCone input
+
+/-- Literal section formula, independent of the structural closure arguments. -/
+def lift (input : MAP P Y) : MAP P (Ar A) := (s ◦ t) ◦ input
+
+/-- The composite lift is the chosen f-lift at the intermediate input. -/
+def liftFormula (input : MAP P Y) :
+    lift f g rezkZ first second input =₁ s ◦ intermediate f g rezkZ second input :=
+  comp_assoc input t s
+
+variable (rezkX : RezkCondition (category f (id₁ B)))
+
+/-- Full input image for the first chosen lift, using the same intermediate map. -/
+def firstImage (input : MAP P Y) :
+    cone_restrict (lift f g rezkZ first second input) (DirectedEvaluation.sourceCone f) ≅ᶜ
+      cone_restrict (intermediate f g rezkZ second input) (cone f (id₁ B)) := by
+  calc
+    _ ≅ᶜ cone_restrict (s ◦ intermediate f g rezkZ second input) (DirectedEvaluation.sourceCone f) := by
+      exact cone_action_One _ (liftFormula f g rezkZ first second input)
+    _ ≅ᶜ _ := by
+      exact SCT.Fibration.Cocartesian.Context.image f rezkX first (intermediate f g rezkZ second input)
+
+/-- This factorization uses the diagram component of each full stage image. -/
+def postedLift (input : MAP P Y) :
+    (funPost f ◦ lift f g rezkZ first second input) =₁
+      (second.sectionFunctor ◦ (K ◦ input)) := by
+  calc
+    _ =₁ diagram f (id₁ B) ◦ intermediate f g rezkZ second input := by
+      exact (firstImage f g rezkZ first second rezkX input).left
+    _ =₁ (second.sectionFunctor ◦ K) ◦ input := by
+      exact (intermediateImage f g rezkZ second input).left
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+/-- The same first section law, evaluated at the staged input. -/
+def firstSectionLaw (input : MAP P Y) :
+    (DirectedEvaluation.source f ◦ lift f g rezkZ first second input) =₁
+      intermediate f g rezkZ second input := by
+  calc
+    _ =₁ DirectedEvaluation.source f ◦ (s ◦ intermediate f g rezkZ second input) := by
+      exact DirectedEvaluation.source f ◁ liftFormula f g rezkZ first second input
+    _ =₁ _ := by
+      exact SCT.Fibration.Cocartesian.Context.sectionLaw f rezkX first (intermediate f g rezkZ second input)
+
+/-- Full composite input image through the original evaluation triangle image
+and the two chosen section laws. The triangle image used here is precisely
+triangleComparison, whose relation to triangle is certified by triangleImage.
+No identification with a separately recovered composite-unit image is asserted. -/
+def inputImage (input : MAP P Y) :
+    cone_restrict (lift f g rezkZ first second input) (DirectedEvaluation.sourceCone (g ◦ f)) ≅ᶜ
+      cone_restrict input (cone (g ◦ f) (id₁ C)) := by
+  let L := lift f g rezkZ first second input
+  let T := cone (g ◦ f) (id₁ C)
+  calc
+    _ ≅ᶜ cone_restrict L (cone_restrict (DirectedEvaluation.source (g ◦ f)) T) := by
+      exact cone_inverse (cone_identification_restrict_One L (DirectedEvaluation.sourceImage (g ◦ f)))
+    _ ≅ᶜ cone_restrict L (cone_restrict (H ◦ DirectedEvaluation.source f) T) := by
+      exact cone_identification_restrict_One L
+        (cone_inverse (DirectedEvaluation.Composition.triangleComparison f g))
+    _ ≅ᶜ cone_restrict ((H ◦ DirectedEvaluation.source f) ◦ L) T := by
+      exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict (H ◦ (DirectedEvaluation.source f ◦ L)) T := by
+      exact cone_action_One T (comp_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (H ◦ intermediate f g rezkZ second input) T := by
+      exact cone_action_One T (H ◁ firstSectionLaw f g rezkZ first second rezkX input)
+    _ ≅ᶜ _ := by
+      exact cone_action_One T (comp_unitL input ∙ (intermediateImage f g rezkZ second input).right)
+
+variable (x : MAP P A) (y : MAP P C)
+  (alpha : MorphismFamily ((g ◦ f) ◦ x) (id₁ C ◦ y))
+local notation "actualInput" => SCT.DirectedPullback.lift (g ◦ f) (id₁ C)
+  (arrowCone (g ◦ f) (id₁ C) x y alpha)
+
+/-- Chosen composite lift at an arbitrary framed arrow family. -/
+def arrowLift : MAP P (Ar A) := lift f g rezkZ first second actualInput
+
+/-- The full original arrow input, including its matching cell. -/
+def arrowLiftImage :
+    cone_restrict (arrowLift f g rezkZ first second x y alpha) (DirectedEvaluation.sourceCone (g ◦ f)) ≅ᶜ
+      arrowCone (g ◦ f) (id₁ C) x y alpha := by
+  calc
+    _ ≅ᶜ cone_restrict actualInput (cone (g ◦ f) (id₁ C)) := by
+      exact inputImage f g rezkZ first second rezkX actualInput
+    _ ≅ᶜ _ := by exact SCT.DirectedPullback.liftImage (g ◦ f) (id₁ C) _
+
+variable (segalZ : IsEquiv (short_edges (category g (id₁ C))))
+  (arrowSegalZ : IsEquiv (short_edges (Ar (category g (id₁ C)))))
+  (squaresZ : SquareCondition (category g (id₁ C)))
+  (rezkArB : RezkCondition (Ar B)) (rezkY : RezkCondition (category (g ◦ f) (id₁ C)))
+  (segalArB : IsEquiv (short_edges (Ar B)))
+  (arrowSegalArB : IsEquiv (short_edges (Ar (Ar B)))) (squaresArB : SquareCondition (Ar B))
+  (embeddingY : SCT.Embedding.IsEmbedding (identityArrow (C := category (g ◦ f) (id₁ C))))
+
+/-- Pull back the second adjoint section along the actual directed-change map. -/
+def intermediateSection : LeftAdjointSection H :=
+  LeftAdjointSection.baseChange rezkZ segalZ arrowSegalZ squaresZ presented second
+    rezkArB rezkY segalArB arrowSegalArB squaresArB embeddingY
+
+variable (segalArA : IsEquiv (short_edges (Ar A)))
+  (segalX : IsEquiv (short_edges (category f (id₁ B))))
+  (segalY : IsEquiv (short_edges (category (g ◦ f) (id₁ C))))
+  (arrowSegalArA : IsEquiv (short_edges (Ar (Ar A)))) (squaresArA : SquareCondition (Ar A))
+  (arrowSegalX : IsEquiv (short_edges (Ar (category f (id₁ B)))))
+  (squaresX : SquareCondition (category f (id₁ B)))
+  (arrowSegalY : IsEquiv (short_edges (Ar (category (g ◦ f) (id₁ C)))))
+  (squaresY : SquareCondition (category (g ◦ f) (id₁ C)))
+local notation "pulled" => intermediateSection f g rezkZ second segalZ arrowSegalZ squaresZ
+  rezkArB rezkY segalArB arrowSegalArB squaresArB embeddingY
+
+/-- Both full adjunction triangles are transported along the actual evaluation triangle. -/
+def fibration : IsCocartesianFibration (g ◦ f) :=
+  (LeftAdjointSection.compose segalArA segalX segalY arrowSegalArA squaresArA
+    arrowSegalX squaresX arrowSegalY squaresY first pulled).changeFunctors
+      (DirectedEvaluation.Composition.triangle f g) (id₂ (s ◦ t))
+
+open SCT.Morphism.Family SCT.Morphism.Family.Operations
+/-- The original second counit is invertible on the posted composite lift.
+This is the displayed counit restriction in
+lem:Cocartesian_Fibration_Is_Cocartesian_Functor, before constructing its
+Beck-Chevalley transformation. Both inverse triangles have the original family frames. -/
+def postedCounitInverse (input : MAP P (category (g ◦ f) (id₁ C))) :
+    InverseData (restrict_family second.adjunction.counit
+      (funPost f ◦ lift f g rezkZ first second input)) := by
+  let parameters := DirectedEvaluation.Composition.right f g ◦ input
+  let epsilon := second.adjunction.counit
+  let alongSection := LeftAdjointSection.BaseChangeInvertibility.oldRestrictedCounitInverse
+    rezkZ second segalArB arrowSegalArB squaresArB
+  have alongComposite : InverseData (restrict_family epsilon (second.sectionFunctor ◦ parameters)) :=
+    InverseData.ofSquare (FamilySquare.restrictTwice epsilon second.sectionFunctor parameters).inverse
+      (alongSection.restrict parameters)
+  exact InverseData.ofSquare (FamilySquare.parameter epsilon
+    (postedLift f g rezkZ first second rezkX input)) alongComposite
+
+end SCT.Fibration.Composition.Cocartesian

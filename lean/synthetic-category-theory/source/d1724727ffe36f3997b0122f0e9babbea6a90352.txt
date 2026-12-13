@@ -1,0 +1,94 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS05_WeakeningPullbacks.WeakeningPullback
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS01_GenericPoint.ContextualProjection
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeTransport.ConeUniversality
+
+/-! The contextual fiber at the generic point of A is the generic fiber of
+the absolute pullback over A. Pasting retains the actual weakened matching;
+the comparison and its inverse carry complete cone images.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Recovery.ContextualFiber
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Equivalence
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (PU : Products.Universal W P)
+  (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+  (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+  {C D : CAT Γ} (p : MAP D C) (y : MAP A.category C)
+local notation "X" => Pullback y p
+local notation "q" => (pullback₁ : MAP X A.category)
+local notation "a" => generic S e
+local notation "F" => fiber S e q
+local notation "K" => Pullback (W.map p) (W.map y ◦ a)
+
+def outer : Cone (W.map y) (W.map p) (W.obj X) :=
+  Internal.ConeTransport.cone W (pullback_cone y p)
+
+def inner : Cone a (W.map q) F :=
+  cone_swap (pullback_cone (W.map q) a)
+
+def pasted : Cone (W.map y ◦ a) (W.map p) F :=
+  SCT.Cone.Pasting.flatten a (W.map y) (outer p y) (inner S e p y)
+
+/-- The displayed order agrees with the contextual fiber's defining cospan. -/
+def cone : Cone (W.map p) (W.map y ◦ a) F :=
+  cone_swap (pasted S e p y)
+
+/-- The same pasting on arbitrary cones, for transporting full geometric images. -/
+def operation : ConeOperation (W.map q) a (W.map p) (W.map y ◦ a) where
+  act := fun s => cone_swap (SCT.Cone.Pasting.flatten a (W.map y) (outer p y) (cone_swap s))
+  compare := fun v => cone_swap_identification
+    (SCT.Cone.Pasting.compare a (W.map y) (outer p y) (cone_swap_identification v))
+  restrict := fun s r => by
+    calc
+      _ ≅ᶜ cone_swap (cone_restrict r
+          (SCT.Cone.Pasting.flatten a (W.map y) (outer p y) (cone_swap s))) := by
+        exact cone_swap_restrict r _
+      _ ≅ᶜ cone_swap (SCT.Cone.Pasting.flatten a (W.map y) (outer p y)
+          (cone_restrict r (cone_swap s))) := by
+        exact cone_swap_identification (SCT.Cone.Pasting.restrict a (W.map y) (outer p y) _ r)
+      _ ≅ᶜ _ := by
+        exact cone_swap_identification
+          (SCT.Cone.Pasting.compare a (W.map y) (outer p y) (cone_swap_restrict r s))
+
+def universal : IsPullback (cone S e p y) := by
+  have innerUniversal : IsPullback (inner S e p y) :=
+    SwappedCone.isPullback (e := pullback_cone_isPullback (W.map q) a)
+  have pastedUniversal : IsPullback (pasted S e p y) :=
+    SCT.Pullback.Pasting.pasteIsPullback a (W.map y) (outer p y)
+      (Sums.WeakeningPullback.universal P PU S U O y p)
+      (inner S e p y) innerUniversal
+  exact SwappedCone.isPullback (e := pastedUniversal)
+
+def comparison : MAP F K := pullback_factor (cone S e p y)
+
+def isEquiv : IsEquiv (comparison S e p y) := universal P PU S U O e p y
+
+def comparisonImage :
+    cone_restrict (comparison S e p y) (pullback_cone (W.map p) (W.map y ◦ a)) ≅ᶜ
+      cone S e p y :=
+  pullback_factor_β _
+
+/-- Factor the native contextual cone through this same universal pasted cone. -/
+def inverse : MAP K F :=
+  UniversalCone.factor (s := cone S e p y) (e := universal P PU S U O e p y)
+    (pullback_cone (W.map p) (W.map y ◦ a))
+
+def inverseImage : cone_restrict (inverse P PU S U O e p y) (cone S e p y) ≅ᶜ
+    pullback_cone (W.map p) (W.map y ◦ a) :=
+  UniversalCone.β (s := cone S e p y) (e := universal P PU S U O e p y) _
+
+def inverseIsEquiv : IsEquiv (inverse P PU S U O e p y) := by
+  change IsEquiv ((isEquiv P PU S U O e p y).inverse ◦
+    pullback_factor (pullback_cone (W.map p) (W.map y ◦ a)))
+  exact equiv_compose _ _ (pullback_cone_isPullback (W.map p) (W.map y ◦ a))
+    (equiv_inverse (isEquiv P PU S U O e p y))
+
+end SCT.Contexts.Recovery.ContextualFiber
+end

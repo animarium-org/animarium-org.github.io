@@ -1,0 +1,152 @@
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS05_TotalFunctors.TotalMappingCorrespondence
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS07_InternalComposition.UncurryingNaturality
+
+/-! Lift a supplied contextual identification family through evaluation and
+product reflection. Evaluation frames and parameter comparison follow
+these same two stages; only product data and universality are required.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Recovery.MappingCorrespondence.EvaluatedFamilies
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Over
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.EndpointTransport
+open SCT.Ident.Whiskering SCT.Ident.Square SCT.Ident.FunctorCoherence SCT.Equivalence SCT.Equivalence.Whiskering
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.Product.Constructions SCT.Product.ProductFunctor
+open SCT.Over.Factorization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (PU : Products.Universal W P) (B C : CAT (extend Γ A))
+local notation "terminalBase" => CategoryOverBase.category_over B (terminate B)
+local notation "t" => FunctorOverBase.functor (TerminalFamily.inverse W terminalBase)
+local notation "ev" => P.evaluation (Map B C)
+local notation "V" => MappingAnima.uncurry ev
+
+
+/-- Evaluate a named section using the same weakened terminal inverse. -/
+def input (f : MAP B C) : MAP B (W.obj (P.product (Map B C)) ×ₛ B) :=
+  productMap (W.map (sectionOf P B C f)) (id₁ B) ◦ t
+
+def decodedFrame (f : MAP B C) :
+    MappingAnima.uncurry (P.uncurry (sectionOf P B C f)) ◦ t =₁ f :=
+  TerminalFamily.evaluateName W terminalBase f ∙
+    (MappingAnima.Currying.uncurry_eq ((P.beta _) ⁻¹) ▷ t)
+
+def inputFrame (f : MAP B C) : V ◦ EvaluatedFamilies.input P B C f =₁
+    MappingAnima.uncurry (P.uncurry (sectionOf P B C f)) ◦ t :=
+  ((uncurry_restrict ev (W.map (sectionOf P B C f))) ⁻¹ ▷ t) ∙ (comp_assoc _ _ _) ⁻¹
+
+/-- The authoritative evaluation frame follows the same two evaluation stages. -/
+def evaluationFrame (f : MAP B C) : V ◦ EvaluatedFamilies.input P B C f =₁ f :=
+  decodedFrame P B C f ∙ inputFrame P B C f
+
+variable (f g : MAP B C)
+local notation "h" => sectionOf P B C f
+local notation "k" => sectionOf P B C g
+local notation "D" => preWhisker t ◦ uncurry_eq_functor (P.uncurry h) (P.uncurry k)
+local notation "endpoints" => changeEndpoints₂ (decodedFrame P B C f) (decodedFrame P B C g)
+
+def comparison : MAP (Ident (P.uncurry h) (P.uncurry k)) (Ident f g) := endpoints ◦ D
+
+def comparisonIsEquiv : IsEquiv (comparison P B C f g) :=
+  equiv_compose D endpoints
+    (equiv_compose (uncurry_eq_functor (P.uncurry h) (P.uncurry k)) (preWhisker t)
+      (uncurry_eq_isEquiv (W.anima one_isAn) _ _)
+      (preWhisker_isEquiv t (TerminalFamily.inverseIsEquiv W terminalBase) _ _))
+    (changeEndpoints₂_isEquiv _ _)
+
+variable {R : CAT Γ} (α : MAP (W.obj R) (Ident f g))
+
+def localLift : MAP (W.obj R) (Ident (P.uncurry h) (P.uncurry k)) :=
+  (factor_through_equiv (comparisonIsEquiv P B C f g) α).functor
+
+def localImage : comparison P B C f g ◦ localLift P B C f g α =₁ α :=
+  (factor_through_equiv (comparisonIsEquiv P B C f g) α).cell
+
+def sectionPath : MAP R (Ident h k) := Products.Reflection.family P PU (localLift P B C f g α)
+
+def reflectionImage : ev ◁ W.family (sectionPath P PU B C f g α) =₁ localLift P B C f g α := by
+  calc
+    _ =₁ P.uncurryFamily h k ◦ W.map (sectionPath P PU B C f g α) := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact Products.Reflection.familyImage P PU _
+
+def inputPath : MAP (W.obj R) (Ident (EvaluatedFamilies.input P B C f) (EvaluatedFamilies.input P B C g)) :=
+  productMap_cong (W.family (sectionPath P PU B C f g α)) (const (id₂ (id₁ B))) ▷ t
+
+/-- This square is ordinary parameter evaluation, before the selected lift's image. -/
+def inputSquare : FixedSides.Square (V ◁ inputPath P PU B C f g α)
+    (uncurry_eq (ev ◁ W.family (sectionPath P PU B C f g α)) ▷ t)
+    (inputFrame P B C f) (inputFrame P B C g) :=
+  FixedSides.followedBy
+    (FixedSides.reverse (whisker_assoc
+      (productMap_cong (W.family (sectionPath P PU B C f g α)) (const (id₂ (id₁ B)))) t V))
+    (FixedSides.pre t (FixedSides.reverse
+      (MappingAnima.UncurryingNaturality.parameter ev (W.family (sectionPath P PU B C f g α)))))
+
+def decodedImage :
+    (uncurry_eq (ev ◁ W.family (sectionPath P PU B C f g α)) ▷ t) =₁
+      D ◦ localLift P B C f g α := by
+  calc
+    _ =₁ uncurry_eq (localLift P B C f g α) ▷ t := by
+      exact preWhisker t ◁ uncurry_eq_cong (reflectionImage P PU B C f g α)
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+def liftedSquare : FixedSides.Square (D ◦ localLift P B C f g α) α
+    (decodedFrame P B C f) (decodedFrame P B C g) := by
+  apply changeEndpoints_to_square
+  calc
+    _ =₁ endpoints ◦ (D ◦ localLift P B C f g α) := by
+      exact (changeEndpoints₂_evaluate _ _ _) ⁻¹
+    _ =₁ comparison P B C f g ◦ localLift P B C f g α := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ α := by exact localImage P B C f g α
+
+/-- The whole supplied contextual family is recovered at the actual evaluation
+endpoints, with both fixed scalar frames retained. -/
+def evaluationSquare : FixedSides.Square (V ◁ inputPath P PU B C f g α) α
+    (evaluationFrame P B C f) (evaluationFrame P B C g) :=
+  FixedSides.followedBy (inputSquare P PU B C f g α)
+    (replace_edges₂ ((decodedImage P PU B C f g α) ⁻¹) (id₂ α) (liftedSquare P B C f g α))
+
+variable {T : CAT Γ} (r : MAP T R)
+
+def localParameter : localLift P B C f g (α ◦ W.map r) =₁
+    localLift P B C f g α ◦ W.map r := (comp_assoc _ _ _) ⁻¹
+
+/-- Reflect the parameter comparison using the same dependent-product
+identification equivalence that supplied the section path. -/
+def sectionParameter : sectionPath P PU B C f g (α ◦ W.map r) =₁
+    sectionPath P PU B C f g α ◦ r := by
+  apply Sums.Restriction.Along.reflect P PU (P.uncurryFamily h k) (PU.identification h k)
+  calc
+    _ =₁ localLift P B C f g (α ◦ W.map r) := by exact Products.Reflection.familyImage P PU _
+    _ =₁ localLift P B C f g α ◦ W.map r := by exact localParameter P B C f g α r
+    _ =₁ (P.uncurryFamily h k ◦ W.map (sectionPath P PU B C f g α)) ◦ W.map r := by
+      exact (Products.Reflection.familyImage P PU _) ⁻¹ ▷ W.map r
+    _ =₁ P.uncurryFamily h k ◦ (W.map (sectionPath P PU B C f g α) ◦ W.map r) := by
+      exact comp_assoc _ _ _
+    _ =₁ _ := by exact P.uncurryFamily h k ◁ (W.comp _ _) ⁻¹
+
+def weakenedParameter : W.family (sectionPath P PU B C f g (α ◦ W.map r)) =₁
+    W.family (sectionPath P PU B C f g α) ◦ W.map r := by
+  calc
+    _ =₁ (W.paths h k).functor ◦ W.map (sectionPath P PU B C f g α ◦ r) := by
+      exact (W.paths h k).functor ◁ W.point (sectionParameter P PU B C f g α r)
+    _ =₁ (W.paths h k).functor ◦ (W.map (sectionPath P PU B C f g α) ◦ W.map r) := by
+      exact (W.paths h k).functor ◁ W.comp _ _
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+def inputParameter : inputPath P PU B C f g (α ◦ W.map r) =₁
+    inputPath P PU B C f g α ◦ W.map r := by
+  let σ := W.family (sectionPath P PU B C f g α)
+  let identity := const (P := W.obj R) (id₂ (id₁ B))
+  calc
+    _ =₁ productMap_cong (σ ◦ W.map r) (const (id₂ (id₁ B))) ▷ t := by
+      exact preWhisker t ◁ productMap_cong₂ (weakenedParameter P PU B C f g α r) (id₂ _)
+    _ =₁ productMap_cong (σ ◦ W.map r) (identity ◦ W.map r) ▷ t := by
+      exact preWhisker t ◁ productMap_cong₂ (id₂ _) ((const_pre _ _) ⁻¹)
+    _ =₁ (productMap_cong σ identity ◦ W.map r) ▷ t := by
+      exact preWhisker t ◁ (productMap_cong_pre _ _ _) ⁻¹
+    _ =₁ _ := by exact (preWhisker_pre _ _ _) ⁻¹
+end SCT.Contexts.Recovery.MappingCorrespondence.EvaluatedFamilies
+end

@@ -1,0 +1,60 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.CompositeCones
+
+/-! Reindexing the base parameter gives a map between the literal fibers.
+Its action on full cones includes the associator of the base map.
+
+Manuscript: Section 4.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.FiberParameterCones
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B P Q R X : CAT Γ}
+  (f : MAP A B) (b : MAP P B) (r : MAP Q P)
+
+def cone (t : Cone f (b ◦ r) R) : Cone f b R where
+  left := t.left
+  right := r ◦ t.right
+  «match» := comp_assoc t.right r b ∙ t.match
+
+private def raw (t : Cone f (b ◦ r) R) : Cone f b R :=
+  cone_swap (Composite.cone r b (cone_swap t))
+
+private def matching (t : Cone f (b ◦ r) R) : (raw f b r t).match =₂ (cone f b r t).match := by
+  calc
+    _ =₂ ((comp_assoc t.right r b) ⁻¹) ⁻¹ ∙ (t.match ⁻¹) ⁻¹ := by exact inverse_composite _ _
+    _ =₂ _ := by exact comp₂_cong (inverse_inverse _) (inverse_inverse _)
+
+private def normalization (t : Cone f (b ◦ r) R) : raw f b r t ≅ᶜ cone f b r t :=
+  cone_retarget_match_identification _ _ (matching f b r t)
+
+private def rawCompare {t w : Cone f (b ◦ r) R} (change : t ≅ᶜ w) :
+    raw f b r t ≅ᶜ raw f b r w :=
+  cone_swap_identification (Composite.compare r b (cone_swap_identification change))
+
+private def rawRestrict (t : Cone f (b ◦ r) R) (v : MAP X R) :
+    cone_restrict v (raw f b r t) ≅ᶜ raw f b r (cone_restrict v t) := by
+  calc
+    _ ≅ᶜ cone_swap (cone_restrict v (Composite.cone r b (cone_swap t))) := by exact cone_swap_restrict v _
+    _ ≅ᶜ cone_swap (Composite.cone r b (cone_restrict v (cone_swap t))) := by
+      exact cone_swap_identification (Composite.restrict r b (cone_swap t) v)
+    _ ≅ᶜ _ := by exact cone_swap_identification (Composite.compare r b (cone_swap_restrict v t))
+
+def operation : ConeOperation f (b ◦ r) f b where
+  act := cone f b r
+  compare := fun change => cone_compose (normalization f b r _)
+    (cone_compose (rawCompare f b r change) (cone_inverse (normalization f b r _)))
+  restrict := fun t v => cone_compose (normalization f b r _)
+    (cone_compose (rawRestrict f b r t v)
+      (cone_identification_restrict_One v (cone_inverse (normalization f b r t))))
+
+def map : MAP (Pullback f (b ◦ r)) (Pullback f b) := (operation f b r).realize
+
+def image : cone_restrict (map f b r) (pullback_cone f b) ≅ᶜ
+    cone f b r (pullback_cone f (b ◦ r)) := pullback_factor_β _
+
+def computation (t : Cone f (b ◦ r) R) :
+    cone_restrict (map f b r ◦ pullback_factor t) (pullback_cone f b) ≅ᶜ cone f b r t :=
+  (operation f b r).computation t
+end SCT.Fibration.FiberParameterCones

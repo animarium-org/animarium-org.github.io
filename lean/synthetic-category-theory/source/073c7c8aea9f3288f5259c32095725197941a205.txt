@@ -1,0 +1,149 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS02_IsomorphismEmbedding.TriangleActions.LeftTriangleAction
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS02_IsomorphismEmbedding.TriangleActions.RightTriangleAction
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS04_InverseData.InverseDataTransport.InverseDataTransport
+
+/-! The outer horn determined by a fixed short edge and the long edge.
+Its matching is the native outer corner, pasted with the specified short-edge
+identification. This exposes the complete boundary used in horn reflection.
+
+Manuscript: Section 2.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Isomorphism.InvertibleHorn
+open SCT SCT.Operations SCT.Morphism SCT.Triangle SCT.Triangle.Segal SCT.PointEvaluation
+open SCT.Triangle.Unit
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {B C P : CAT Γ} (fixed : MAP B (Ar C))
+
+namespace Left
+local notation "raw" => pullback_cone fixed (edge₂ (C := C))
+
+def cone (given : Cone fixed (edge₂ (C := C)) P) : Cone ev₀ (ev₀ ◦ fixed) P :=
+  cone_swap (SCT.Cone.Pasting.flatten fixed ev₀ (cone_swap (Corner.evaluate triangle_source)) given)
+
+def compare {s t : Cone fixed (edge₂ (C := C)) P} (given : s ≅ᶜ t) :
+    cone fixed s ≅ᶜ cone fixed t :=
+  cone_swap_identification (SCT.Cone.Pasting.compare fixed ev₀ _ given)
+
+def restrict {Q : CAT Γ} (given : Cone fixed (edge₂ (C := C)) P) (r : MAP Q P) :
+    cone_restrict r (cone fixed given) ≅ᶜ cone fixed (cone_restrict r given) :=
+  cone_swap_image (SCT.Cone.Pasting.restrict fixed ev₀ (cone_swap (Corner.evaluate triangle_source)) given r)
+
+def image (given : Cone fixed (edge₂ (C := C)) P) :
+    cone_restrict (pullback_factor given) (cone fixed raw) ≅ᶜ cone fixed given :=
+  cone_compose (compare fixed (pullback_factor_β given)) (restrict fixed raw (pullback_factor given))
+
+def imageRight (given : Cone fixed (edge₂ (C := C)) P) :
+    (image fixed given).right =₂ (pullback_factor_β given).left :=
+  Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (Single.comp₂_unitL _)
+
+def imageLeft (given : Cone fixed (edge₂ (C := C)) P) :
+    (image fixed given).left =₂ ((edge₁ ◁ (pullback_factor_β given).right) ∙
+      comp_assoc (pullback_factor given) (raw).right edge₁) :=
+  comp₂_cong (id₂ _) (Single.comp₂_unitR _)
+
+def matching (given : Cone fixed (edge₂ (C := C)) P) :
+    (cone fixed given).match =₂
+      ((comp_assoc given.left fixed ev₀) ⁻¹ ∙ (ev₀ ◁ given.match) ⁻¹) ∙
+        (cone_restrict given.right (Corner.evaluate triangle_source)).match := by
+  calc
+    _ =₂ ((ev₀ ◁ given.match) ∙ comp_assoc given.left fixed ev₀) ⁻¹ ∙
+        (cone_restrict given.right (cone_swap (Corner.evaluate triangle_source))).match ⁻¹ := by
+      exact inverse_composite _ _
+    _ =₂ ((comp_assoc given.left fixed ev₀) ⁻¹ ∙ (ev₀ ◁ given.match) ⁻¹) ∙
+        (cone_restrict given.right (Corner.evaluate triangle_source)).match := by
+      exact comp₂_cong (inverse_composite _ _)
+        ((swappedRestrictionInverse (Corner.evaluate triangle_source) given.right) ⁻¹)
+
+def actionMatching : (LeftTriangleAction.longCone fixed).match =₂ (cone fixed raw).match := by
+  have short : (LeftTriangleAction.shortEdges fixed).left =₂ (raw).match ⁻¹ := Single.comp₂_unitL _
+  have first : (SCT.Morphism.Family.Operations.restrict_family (LeftTriangleAction.arrow fixed) (raw).left).source_frame =₂
+      (comp_assoc (raw).left fixed ev₀) ⁻¹ :=
+    Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)
+  calc
+    _ =₂ ((comp_assoc (raw).left fixed ev₀) ⁻¹ ∙ (ev₀ ◁ (raw).match ⁻¹)) ∙
+        (cone_restrict (raw).right (Corner.evaluate triangle_source)).match := by
+      exact comp₂_cong (comp₂_cong first (postWhisker ev₀ ◁ short)) (id₂ _)
+    _ =₂ ((comp_assoc (raw).left fixed ev₀) ⁻¹ ∙ (ev₀ ◁ (raw).match) ⁻¹) ∙
+        (cone_restrict (raw).right (Corner.evaluate triangle_source)).match := by
+      exact comp₂_cong (comp₂_cong (id₂ _) (postWhisker_inverse _ _)) (id₂ _)
+    _ =₂ _ := by exact (matching fixed raw) ⁻¹
+
+def universal (segal : IsEquiv (short_edges C))
+    (arrowSegal : IsEquiv (short_edges (Ar C))) (squares : SCT.Square.Gluing.SquareCondition C)
+    (inverses : InverseData (LeftTriangleAction.arrow fixed)) : IsPullback (cone fixed raw) :=
+  SCT.Cone.Universality.isPullback_cone_identification
+    (cone_retarget_match_identification (LeftTriangleAction.longCone fixed) _ (actionMatching fixed))
+    (LeftTriangleAction.longUniversal fixed segal arrowSegal squares inverses)
+
+end Left
+
+namespace Right
+local notation "raw" => pullback_cone fixed (edge₀ (C := C))
+
+def cone (given : Cone fixed (edge₀ (C := C)) P) : Cone ev₁ (ev₁ ◦ fixed) P :=
+  cone_swap (SCT.Cone.Pasting.flatten fixed ev₁ (Corner.evaluate triangle_target) given)
+
+def compare {s t : Cone fixed (edge₀ (C := C)) P} (given : s ≅ᶜ t) :
+    cone fixed s ≅ᶜ cone fixed t :=
+  cone_swap_identification (SCT.Cone.Pasting.compare fixed ev₁ _ given)
+
+def restrict {Q : CAT Γ} (given : Cone fixed (edge₀ (C := C)) P) (r : MAP Q P) :
+    cone_restrict r (cone fixed given) ≅ᶜ cone fixed (cone_restrict r given) :=
+  cone_swap_image (SCT.Cone.Pasting.restrict fixed ev₁ (Corner.evaluate triangle_target) given r)
+
+def image (given : Cone fixed (edge₀ (C := C)) P) :
+    cone_restrict (pullback_factor given) (cone fixed raw) ≅ᶜ cone fixed given :=
+  cone_compose (compare fixed (pullback_factor_β given)) (restrict fixed raw (pullback_factor given))
+
+def imageRight (given : Cone fixed (edge₀ (C := C)) P) :
+    (image fixed given).right =₂ (pullback_factor_β given).left :=
+  Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (Single.comp₂_unitL _)
+
+def imageLeft (given : Cone fixed (edge₀ (C := C)) P) :
+    (image fixed given).left =₂ ((edge₁ ◁ (pullback_factor_β given).right) ∙
+      comp_assoc (pullback_factor given) (raw).right edge₁) :=
+  comp₂_cong (id₂ _) (Single.comp₂_unitR _)
+
+def matching (given : Cone fixed (edge₀ (C := C)) P) :
+    (cone fixed given).match =₂
+      ((comp_assoc given.left fixed ev₁) ⁻¹ ∙ (ev₁ ◁ given.match) ⁻¹) ∙
+        (cone_restrict given.right (Corner.evaluate triangle_target)).match ⁻¹ := by
+  calc
+    _ =₂ ((ev₁ ◁ given.match) ∙ comp_assoc given.left fixed ev₁) ⁻¹ ∙
+        (cone_restrict given.right (Corner.evaluate triangle_target)).match ⁻¹ := by
+      exact inverse_composite _ _
+    _ =₂ _ := by exact comp₂_cong (inverse_composite _ _) (id₂ _)
+
+def actionMatching : (RightTriangleAction.longCone fixed).match =₂ (cone fixed raw).match := by
+  have short : (RightTriangleAction.shortEdges fixed).right =₂ (raw).match ⁻¹ := by
+    calc
+      _ =₂ (raw).match ⁻¹ ∙ ((id₂ _) ⁻¹ ∙ (id₂ _) ⁻¹) := by exact Single.comp₂_unitL _
+      _ =₂ (raw).match ⁻¹ ∙ id₂ _ := by
+        exact comp₂_cong (id₂ _) (Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (inverse_identity _))
+      _ =₂ (raw).match ⁻¹ := by
+        exact Single.comp₂_unitR _
+  have last : (SCT.Morphism.Family.Operations.restrict_family (RightTriangleAction.arrow fixed) (raw).left).target_frame =₂
+      (comp_assoc (raw).left fixed ev₁) ⁻¹ :=
+    Single.comp₂_unitL _ ∙ comp₂_cong (preWhisker_id₂ _ _) (id₂ _)
+  calc
+    _ =₂ ((comp_assoc (raw).left fixed ev₁) ⁻¹ ∙ (ev₁ ◁ (raw).match ⁻¹)) ∙
+        (cone_restrict (raw).right (Corner.evaluate triangle_target)).match ⁻¹ := by
+      exact comp₂_cong (comp₂_cong last (postWhisker ev₁ ◁ short)) (id₂ _)
+    _ =₂ ((comp_assoc (raw).left fixed ev₁) ⁻¹ ∙ (ev₁ ◁ (raw).match) ⁻¹) ∙
+        (cone_restrict (raw).right (Corner.evaluate triangle_target)).match ⁻¹ := by
+      exact comp₂_cong (comp₂_cong (id₂ _) (postWhisker_inverse _ _)) (id₂ _)
+    _ =₂ _ := by exact (matching fixed raw) ⁻¹
+
+def universal (segal : IsEquiv (short_edges C))
+    (arrowSegal : IsEquiv (short_edges (Ar C))) (squares : SCT.Square.Gluing.SquareCondition C)
+    (inverses : InverseData (RightTriangleAction.arrow fixed)) : IsPullback (cone fixed raw) :=
+  SCT.Cone.Universality.isPullback_cone_identification
+    (cone_retarget_match_identification (RightTriangleAction.longCone fixed) _ (actionMatching fixed))
+    (RightTriangleAction.longUniversal fixed segal arrowSegal squares inverses)
+end Right
+end SCT.Isomorphism.InvertibleHorn
+
+

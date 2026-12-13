@@ -1,0 +1,128 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS02_ConstantComparisons.ConstantRelativeTriangleImage
+
+/-! Transport the selected triangle image through the exact relative-naturality
+normalization frames, both cancellations and conversion to its over witness.
+The resulting route is explicit; its identification with the entire relative
+family composite remains a separate obligation.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Substitution.ConstantComparison
+open SCT SCT.Operations SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Ident.Square
+open SCT.Product.BinaryFunctors
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Tactics.IdentificationNormalization
+variable {Γ : Context}
+
+private def cancelLeftChange {P C D : CAT Γ} {x y z : MAP C D}
+    (b : MAP P (Ident y z)) {a a' : MAP P (Ident x y)}
+    {p q : (b ∙ a) =₁ (b ∙ a')} (change : p =₁ q) :
+    cancel_left b p =₁ cancel_left b q := by
+  exact comp₂_cong (id₂ _)
+    (comp₂_cong (binary_cong₂ comp₂ (id₂ _) change) (id₂ _))
+
+private def cancelRightChange {P C D : CAT Γ} {x y z : MAP C D}
+    (b : MAP P (Ident x y)) {a a' : MAP P (Ident y z)}
+    {p q : (a ∙ b) =₁ (a' ∙ b)} (change : p =₁ q) :
+    cancel_right b p =₁ cancel_right b q := by
+  exact comp₂_cong (id₂ _)
+    (comp₂_cong (binary_cong₂ comp₂ change (id₂ _)) (id₂ _))
+
+private def compatibleOverChange {Z : CAT Γ} {X Y : CategoryOverBase Z}
+    {F F' : FunctorOverBase X Y} {alpha : F.functor =₁ F'.functor}
+    {p q : CompatibleOver Y.map F.cell F'.cell alpha} (change : p =₁ q) :
+    compatible_to_over (F := F) (G := F') p =₁ compatible_to_over q := by
+  exact comp₂_cong (id₂ _)
+    (comp₂_cong (comp₂_cong (id₂ _) change) (id₂ _))
+
+variable {A B : AN Γ} {WA : Core Γ (extend Γ A)}
+  {WB : Core Γ (extend Γ B)} {G : Core (extend Γ A) (extend Γ B)}
+  (L : Constants WA WB G) (O : FamilyOperations.Finite G)
+  {Z : CAT Γ} {X Y : CategoryOverBase Z} (F : FunctorOverBase X Y)
+local notation "sourceMap" => RelativeFamilies.functor (W := G) (RelativeFamilies.functor (W := WA) F)
+local notation "targetMap" => RelativeFamilies.functor (W := WB) F
+local notation "z" => Equiv.functor (L.component Z)
+
+/-- The original relative-naturality construction with its single triangle
+input made explicit. Its normalization and cancellation witnesses are unchanged. -/
+def relativeNaturalityFromTriangle
+    (cell : (WB.point F.cell ▷ (L.component X.category).functor) ∙
+        composite L Y.map F.functor =₂
+      L.naturality X.map ∙ (z ◁ G.point (WA.point F.cell))) :
+    IdentificationOver (A := One)
+      (comp_over_map z (relativeComponent L Y) sourceMap)
+      (comp_over targetMap (relativeComponent L X)) := by
+  let x := (L.component X.category).functor
+  let y := (L.component Y.category).functor
+  let f := G.map (WA.map F.functor)
+  let p := G.map (WA.map Y.map)
+  let c := G.point (WA.comp Y.map F.functor)
+  let e := G.comp (WA.map Y.map) (WA.map F.functor)
+  let t := G.point (WA.point F.cell)
+  let m := (sourceMap).cell
+  have split : m =₂ (t ∙ c ⁻¹) ∙ e ⁻¹ := by
+    exact comp₂_cong
+      (comp₂_cong (id₂ _) (O.scalarInstances.inverse (WA.comp Y.map F.functor)) ∙
+        O.scalarInstances.vertical _ _) (id₂ _)
+  have restore : t =₂ m ∙ (e ∙ c) := by
+    calc
+      _ =₂ ((t ∙ c ⁻¹) ∙ e ⁻¹) ∙ (e ∙ c) := by normalize_ident
+      _ =₂ _ := by exact comp₂_cong (split ⁻¹) (id₂ _)
+  let frame := comp_assoc f y (WB.map Y.map) ∙
+    ((L.naturality Y.map ▷ f) ∙ ((comp_assoc f p z) ⁻¹ ∙ ((z ◁ e) ∙ (z ◁ c))))
+  refine ⟨L.naturality F.functor, compatible_to_over ?_⟩
+  apply cancel_left (L.naturality X.map)
+  apply cancel_right frame
+  calc
+    _ =₂ (WB.point F.cell ▷ x) ∙ composite L Y.map F.functor := by
+      dsimp only [comp_over, relativeComponent, RelativeFamilies.functor, RelativeFamilies.object,
+        composite, frame, x, y, f, p, c, e, Trans.trans]
+      normalize_ident_whiskering
+    _ =₂ L.naturality X.map ∙ (z ◁ t) := by exact cell
+    _ =₂ L.naturality X.map ∙ (z ◁ (m ∙ (e ∙ c))) := by
+      exact comp₂_cong (id₂ _) (postWhisker z ◁ restore)
+    _ =₂ _ := by
+      dsimp only [comp_over_map, frame, relativeComponent, m, f, y, p, c, e, RelativeFamilies.functor, RelativeFamilies.object]
+      normalize_ident_whiskering
+
+/-- Definitional control for every original normalization and cancellation witness. -/
+def relativeNaturalityFromTriangleOriginal (H : Cells L) :
+    relativeNaturalityFromTriangle L O F (triangle L H F.cell) =
+      relativeNaturality L H O F := rfl
+
+/-- Changing only the triangle transports through the complete original over
+witness. This uses congruence of the given constructions, not proof irrelevance. -/
+def relativeNaturalityFromTriangleImage
+    {first second : (WB.point F.cell ▷ (L.component X.category).functor) ∙
+        composite L Y.map F.functor =₂
+      L.naturality X.map ∙ (z ◁ G.point (WA.point F.cell))}
+    (image : first =₁ second) :
+    (relativeNaturalityFromTriangle L O F first).over =₁
+      (relativeNaturalityFromTriangle L O F second).over := by
+  unfold relativeNaturalityFromTriangle
+  apply compatibleOverChange
+  apply cancelLeftChange
+  apply cancelRightChange
+  exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong image (id₂ _)))
+
+variable (H : Cells L) (OA : FamilyOperations.Finite WA) (OB : FamilyOperations.Finite WB)
+  {F' : FunctorOverBase X Y} (given : IdentificationOver (A := One) F F')
+
+/-- The route inside the actual relative witness, with its original frames. -/
+def relativeNaturalityRoute :=
+  relativeNaturalityFromTriangle L O F (relativeTriangleRoute L H OA OB O given)
+
+/-- Exact image of the original over witness in the displayed framed route.
+This does not yet compare that route with the full relative-family composite. -/
+def relativeNaturalityOverImage (higher : HigherIdentification L H)
+    (vertical : VerticalIdentification L H OA OB O)
+    (composition : CompositionIdentification L H OA OB O) :
+    (relativeNaturality L H O F).over =₁
+      (relativeNaturalityRoute L O F H OA OB given).over := by
+  exact relativeNaturalityFromTriangleImage L O F
+    (relativeTriangleImage (L := L) (H := H) (OA := OA) (OB := OB) (OG := O)
+      (given := given) higher vertical composition)
+
+end SCT.Contexts.Substitution.ConstantComparison
+end

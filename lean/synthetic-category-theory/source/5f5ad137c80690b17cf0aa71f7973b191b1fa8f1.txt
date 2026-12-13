@@ -1,0 +1,108 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS06_FiberwiseEquivalences.FiberSquareComparison
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PastingOuterComparison
+import SCT.Tactics.IdentificationNormalization
+
+/-! The projection rectangle obtained directly from the source square.
+A relative comparison with the ambient universal cone prescribes the
+projected image of the compositor on the left fiber leg.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.Fibration.Fiberwise.FiberSquare.Projection
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Ident.Coherence SCT.Equivalence
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Over SCT.Over.BaseChange SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {S T : CAT Γ} {i : MAP T S} {X Y Z U V : CategoryOverBase S}
+  {a : FunctorOverBase X Z} {b : FunctorOverBase Y Z}
+  (s : RelativePullback.Cone a b U) (t : RelativePullback.Cone a b V)
+  (BU : Presentation i U) (BV : Presentation i V) (BX : Presentation i X) (v : FunctorOverBase V U)
+  (vl : IdentificationOver (A := One) (comp_over s.left v) t.left)
+local notation "j" => BaseChange.Cartesian.map BU BX s.left
+local notation "m" => BaseChange.Cartesian.map BV BU v
+local notation "k" => BaseChange.Cartesian.map BV BX t.left
+local notation "ev" => BaseChange.Cartesian.projection BV BU v
+local notation "ej" => BaseChange.Cartesian.projection BU BX s.left
+local notation "ek" => BaseChange.Cartesian.projection BV BX t.left
+private def route : IdentificationOver (A := One)
+    (comp_over_map i BX.projection (comp_over j m)) (comp_over_map i BX.projection k) := by
+  let start := (ChangeOfBase.associatorAlong i BX.projection j m).symm
+  let pre := ChangeOfBase.preAlong i ej m
+  let assoc := ChangeOfBase.associativity i s.left BU.projection m
+  let post := (ev).postcompose s.left
+  let finish := (IdentificationOver.associator s.left v BV.projection).symm
+  exact comp_identification_over (ek).symm (comp_identification_over (vl.precompose BV.projection)
+    (comp_identification_over finish (comp_identification_over post
+      (comp_identification_over assoc (comp_identification_over pre start)))))
+
+private def projected : cone_restrict (comp_over j m).functor BX.cone ≅ᶜ cone_restrict (k).functor BX.cone := by
+  calc
+    _ ≅ᶜ liftingCone (comp_over_map i BX.projection (comp_over j m)) :=
+      restrictLiftingCone BX.projection (comp_over j m)
+    _ ≅ᶜ liftingCone (comp_over_map i BX.projection k) := liftingComparison (route s t BU BV BX v vl)
+    _ ≅ᶜ _ := cone_inverse (restrictLiftingCone BX.projection k)
+
+local notation "cell" => Framed.Universal.Recovery.identification (projected s t BU BV BX v vl) BX.universal
+local notation "orig" => BaseChange.Cartesian.square BU BX s.left
+local notation "next" => BaseChange.Cartesian.square BV BX t.left
+local notation "inner" => cone_swap next
+variable (image : cone_restrict v.functor s.underlying ≅ᶜ t.underlying) (leg : vl.identification =₂ image.left)
+local notation "lifted" => SCT.Cone.Pasting.Outer.lifted BX.cone.left s.underlying t.underlying v.functor image inner
+
+def corner : cone_restrict (m).functor (cone_swap orig) ≅ᶜ lifted := by
+  refine ⟨cell, (ev).identification, ?_⟩
+  let c := BX.cone.left
+  let e := (ev).identification
+  let p := BU.cone.left
+  let u := BV.cone.left
+  have recovery := Framed.Universal.Recovery.leftImage (projected s t BU BV BX v vl) BX.universal
+  let good := SCT.Cone.Pasting.Outer.liftedMatching BX.cone.left s.underlying t.underlying v.functor image inner
+  apply (fun q => q ∙ comp₂_cong good recovery)
+  let j₀ := (j).functor
+  let m₀ := (m).functor
+  let l := s.left.functor
+  let A := comp_assoc m₀ j₀ c
+  let B := comp_assoc m₀ p l
+  let C := comp_assoc u v.functor l
+  let D := (ej).identification
+  let E := (ek).identification
+  let H := E ⁻¹ ∙ ((vl.identification ▷ u) ∙ (C ⁻¹ ∙ ((l ◁ e) ∙ (B ∙ ((D ▷ m₀) ∙ A ⁻¹)))))
+  change (C ∙ ((image.left ⁻¹ ▷ u) ∙ (E ⁻¹) ⁻¹)) ∙ ((id₂ _) ⁻¹ ∙ (H ∙ id₂ _)) =₂
+    ((l ◁ e) ∙ (B ∙ (((D ⁻¹) ⁻¹ ▷ m₀) ∙ A ⁻¹)))
+  apply (fun q => q ∙ comp₂_cong (comp₂_cong (id₂ _) (comp₂_cong (preWhisker_inverse vl.identification u ∙ (preWhisker u ◁ (inv₂ ◁ leg ⁻¹))) (id₂ _))) (id₂ _))
+  dsimp only [H]
+  normalize_ident_whiskering
+/-- Flatten before comparing the two source rectangles. The only required
+projection calculation is the left one supplied by the relative cone image. -/
+def rectangle : cone_restrict (m).functor (Pullbacks.rectangle s BU BX) ≅ᶜ Pullbacks.rectangle t BV BX := by
+  calc
+    _ ≅ᶜ SCT.Cone.Pasting.flatten BX.cone.left a.functor s.underlying
+        (cone_restrict (m).functor (cone_swap orig)) := SCT.Cone.Pasting.restrict _ _ _ _ _
+    _ ≅ᶜ SCT.Cone.Pasting.flatten BX.cone.left a.functor s.underlying lifted :=
+      SCT.Cone.Pasting.compare _ _ _ (corner s t BU BV BX v vl image leg)
+    _ ≅ᶜ _ := SCT.Cone.Pasting.Outer.comparison _ _ _ _ _ _
+
+variable (BY : Presentation i Y) (BZ : Presentation i Z)
+private def changeLeftReflects {A B C P : CAT Γ} {f f' : MAP A C} {g : MAP B C}
+    (δ : f =₁ f') (r : Cone f g P) (pb : IsPullback (cone_change_left δ r)) : IsPullback r :=
+  isPullback_cone_identification (cone_change_left_inverse δ r) (isPullback_change_left (δ ⁻¹) _ pb)
+
+def rectangleOfSquare (test : IsPullback (FiberSquare.square t BV BX BY BZ)) :
+    IsPullback (Pullbacks.rectangle t BV BX) := by
+  have framed := isPullback_cone_identification (cone_inverse (cone_change_legs_β _ _ _ _ _)) test
+  have changed := changeRightReflectsPullback _ _ framed
+  have small := changeLeftReflects _ _ changed
+  have outer := SwappedCone.isPullback (e := BaseChange.Cartesian.squareUniversal BY BZ b)
+  apply changeLeftReflects (BaseChange.Cartesian.square BX BZ a).match
+  exact isPullback_cone_identification (Pullbacks.fiberImage t BV BX BY BZ)
+    (Pullback.Pasting.pasteIsPullback _ _ _ outer _ small)
+
+def equivalence (pb : IsPullback s.underlying) (test : IsPullback (FiberSquare.square t BV BX BY BZ)) :
+    IsEquiv (BaseChange.map BV BU v).functor := by
+  apply equiv_transport (BaseChange.Cartesian.agreement BV BU v).identification
+  apply restrictionIsEquiv (Pullbacks.rectangle s BU BX) (m).functor (Pullbacks.rectangleUniversal s pb BU BX)
+  exact isPullback_cone_identification (cone_inverse (rectangle s t BU BV BX v vl image leg))
+    (rectangleOfSquare t BV BX BY BZ test)
+end SCT.Fibration.Fiberwise.FiberSquare.Projection

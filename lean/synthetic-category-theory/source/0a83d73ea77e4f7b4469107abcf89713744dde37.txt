@@ -1,0 +1,131 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS04_EvaluatingPrecomposition.RepresentedPrecomposition
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.CornerRestriction.CornerRestriction
+
+/-! Uncurrying the actual native frame of a shape edge at a specified vertex.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.PointEvaluation.ShapeVertices
+open SCT SCT.Operations SCT.Morphism SCT.Product.Constructions SCT.FunctorCategory
+open SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.PointEvaluation.Parameters SCT.PointEvaluation.Composition
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Ident.Square
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P I J C : CAT Γ}
+
+def native (h : MAP P (Fun I C)) (edge : MAP J I) (point : MAP One J)
+    {vertex : MAP One I} (finish : edge ◦ point =₁ vertex) :
+    evAt point ◦ (funPre edge ◦ h) =₁ evAt vertex ◦ h :=
+  restrict_triangle (evAt point) (funPre edge) (CornerRestriction.pointFrame edge point finish) h
+
+def nativeNormalization (h : MAP P (Fun I C)) (edge : MAP J I) (point : MAP One J)
+    {vertex : MAP One I} (finish : edge ◦ point =₁ vertex) :
+    native h edge point finish =₂
+      ((evAt_cong finish ▷ h) ∙ Representations.precompositionPoint h edge point) := by
+  calc
+    _ =₂ ((evAt_cong finish ▷ h) ∙ (evAt_pre point edge ▷ h)) ∙
+        ((comp_assoc h (funPre edge) (evAt point)) ⁻¹) := by
+      exact comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _)
+    _ =₂ _ := by exact comp₂_assoc _ _ _
+
+/-- The native point frame has its prescribed uncurried shape-vertex image. -/
+def uncurryImage (h : MAP P (Fun I C)) (edge : MAP J I) (point : MAP One J)
+    {vertex : MAP One I} (finish : edge ◦ point =₁ vertex) :
+    (AtPoint.uncurry_image (a := vertex) h ∙ native h edge point finish) =₂
+      ((funUncurry h ◁ PointNaturality.insertion_action finish) ∙
+        (post_triangle (funUncurry h) (productMap (id₁ P) edge) (insert point) (InsertionComposition.χ edge point) ∙
+          ((funPre_uncurry edge h ▷ insert point) ∙ AtPoint.uncurry_image (a := point) (funPre edge ◦ h)))) := by
+  let triangle := post_triangle (funUncurry h) (productMap (id₁ P) edge) (insert point) (InsertionComposition.χ edge point)
+  let tail := (funPre_uncurry edge h ▷ insert point) ∙ AtPoint.uncurry_image (a := point) (funPre edge ◦ h)
+  have routes : (AtPoint.uncurry_image (a := edge ◦ point) h ∙ Representations.precompositionPoint h edge point) =₂
+      (triangle ∙ tail) :=
+    ((comp₂_assoc _ _ _) ⁻¹) ∙
+      PrecompositionPointEvaluation.commuteEvaluationWithPrecomposition (h := h) (f := edge) (a := point)
+  calc
+    _ =₂ AtPoint.uncurry_image (a := vertex) h ∙
+        ((evAt_cong finish ▷ h) ∙ Representations.precompositionPoint h edge point) := by
+      exact comp₂_cong (id₂ _) (nativeNormalization h edge point finish)
+    _ =₂ (AtPoint.uncurry_image (a := vertex) h ∙ (evAt_cong finish ▷ h)) ∙
+        Representations.precompositionPoint h edge point := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ ((funUncurry h ◁ PointNaturality.insertion_action finish) ∙
+        AtPoint.uncurry_image (a := edge ◦ point) h) ∙ Representations.precompositionPoint h edge point := by
+      exact comp₂_cong (PointNaturality.uncurry_point_square (h := h) (α := finish)) (id₂ _)
+    _ =₂ (funUncurry h ◁ PointNaturality.insertion_action finish) ∙
+        (AtPoint.uncurry_image (a := edge ◦ point) h ∙ Representations.precompositionPoint h edge point) := by
+      exact comp₂_assoc _ _ _
+    _ =₂ _ := by exact comp₂_cong (id₂ _) routes
+
+/-- Uncurry an existing comparison with a shape edge, without changing it. -/
+def edgeComparison (h : MAP P (Fun I C)) (edge : MAP J I) {arrow : MAP P (Fun J C)}
+    (comparison : funPre edge ◦ h =₁ arrow) :
+    funUncurry h ◦ productMap (id₁ P) edge =₁ funUncurry arrow :=
+  evaluate_eq funEval comparison ∙ ((funPre_uncurry edge h) ⁻¹)
+
+def edgePointImage (h : MAP P (Fun I C)) (edge : MAP J I) {arrow : MAP P (Fun J C)}
+    (comparison : funPre edge ◦ h =₁ arrow) (point : MAP One J) :
+    ((edgeComparison h edge comparison ▷ insert point) ∙
+      ((funPre_uncurry edge h ▷ insert point) ∙ AtPoint.uncurry_image (a := point) (funPre edge ◦ h))) =₂
+    (AtPoint.uncurry_image (a := point) arrow ∙ (evAt point ◁ comparison)) := by
+  let beta := funPre_uncurry edge h ▷ insert point
+  let before := AtPoint.uncurry_image (a := point) (funPre edge ◦ h)
+  let change := evaluate_eq funEval comparison ▷ insert point
+  calc
+    _ =₂ (change ∙ ((funPre_uncurry edge h) ⁻¹ ▷ insert point)) ∙ (beta ∙ before) := by
+      exact comp₂_cong (preWhisker_comp₂ _ _ _) (id₂ _)
+    _ =₂ (change ∙ beta ⁻¹) ∙ (beta ∙ before) := by
+      exact comp₂_cong (comp₂_cong (id₂ _) (preWhisker_inverse _ _)) (id₂ _)
+    _ =₂ change ∙ (beta ⁻¹ ∙ (beta ∙ before)) := by exact comp₂_assoc _ _ _
+    _ =₂ change ∙ before := by exact comp₂_cong (id₂ _) (inv_comp_left _ _)
+    _ =₂ _ := by exact (unconst_sides₂ (AtPoint.uncurry_square (a := point) comparison)) ⁻¹
+
+def transportedFrame (h : MAP P (Fun I C)) (edge : MAP J I) (point : MAP One J)
+    {vertex : MAP One I} (finish : edge ◦ point =₁ vertex) {value : MAP P C}
+    (frame : funUncurry h ◦ insert vertex =₁ value) :
+    (funUncurry h ◦ productMap (id₁ P) edge) ◦ insert point =₁ value :=
+  (frame ∙ (funUncurry h ◁ PointNaturality.insertion_action finish)) ∙
+    post_triangle (funUncurry h) (productMap (id₁ P) edge) (insert point) (InsertionComposition.χ edge point)
+
+def transportedFrameImage (h : MAP P (Fun I C)) (edge : MAP J I) (point : MAP One J)
+    {vertex : MAP One I} (finish : edge ◦ point =₁ vertex) {value : MAP P C}
+    (frame : funUncurry h ◦ insert vertex =₁ value) (nativeFrame : evAt vertex ◦ h =₁ value)
+    (image : (frame ∙ AtPoint.uncurry_image (a := vertex) h) =₂ nativeFrame) :
+    (transportedFrame h edge point finish frame ∙
+      ((funPre_uncurry edge h ▷ insert point) ∙ AtPoint.uncurry_image (a := point) (funPre edge ◦ h))) =₂
+      (nativeFrame ∙ native h edge point finish) := by
+  let action := funUncurry h ◁ PointNaturality.insertion_action finish
+  let triangle := post_triangle (funUncurry h) (productMap (id₁ P) edge) (insert point) (InsertionComposition.χ edge point)
+  let tail := (funPre_uncurry edge h ▷ insert point) ∙ AtPoint.uncurry_image (a := point) (funPre edge ◦ h)
+  calc
+    _ =₂ frame ∙ (action ∙ (triangle ∙ tail)) := by exact comp₂_assoc _ _ _ ∙ comp₂_assoc _ _ _
+    _ =₂ frame ∙ (AtPoint.uncurry_image (a := vertex) h ∙ native h edge point finish) := by
+      exact comp₂_cong (id₂ _) ((uncurryImage h edge point finish) ⁻¹)
+    _ =₂ (frame ∙ AtPoint.uncurry_image (a := vertex) h) ∙ native h edge point finish := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ _ := by exact comp₂_cong image (id₂ _)
+
+/-- The decoded existing edge has the frame induced from the common vertex. -/
+def decodedEdgeFrame (h : MAP P (Fun I C)) (edge : MAP J I) {arrow : MAP P (Fun J C)}
+    (comparison : funPre edge ◦ h =₁ arrow) (point : MAP One J)
+    {vertex : MAP One I} (finish : edge ◦ point =₁ vertex) {value : MAP P C}
+    (frame : funUncurry h ◦ insert vertex =₁ value) (nativeFrame : evAt vertex ◦ h =₁ value)
+    (image : (frame ∙ AtPoint.uncurry_image (a := vertex) h) =₂ nativeFrame)
+    (arrowFrame : evAt point ◦ arrow =₁ value)
+    (arrowImage : (arrowFrame ∙ (evAt point ◁ comparison)) =₂ (nativeFrame ∙ native h edge point finish)) :
+    ((arrowFrame ∙ ((AtPoint.uncurry_image (a := point) arrow) ⁻¹)) ∙
+      (edgeComparison h edge comparison ▷ insert point)) =₂ transportedFrame h edge point finish frame := by
+  let tail := (funPre_uncurry edge h ▷ insert point) ∙ AtPoint.uncurry_image (a := point) (funPre edge ◦ h)
+  let decoded := arrowFrame ∙ ((AtPoint.uncurry_image (a := point) arrow) ⁻¹)
+  apply cancel_right tail
+  calc
+    _ =₂ decoded ∙ ((edgeComparison h edge comparison ▷ insert point) ∙ tail) := by exact comp₂_assoc _ _ _
+    _ =₂ decoded ∙ (AtPoint.uncurry_image (a := point) arrow ∙ (evAt point ◁ comparison)) := by
+      exact comp₂_cong (id₂ _) (edgePointImage h edge comparison point)
+    _ =₂ (decoded ∙ AtPoint.uncurry_image (a := point) arrow) ∙ (evAt point ◁ comparison) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ arrowFrame ∙ (evAt point ◁ comparison) := by exact comp₂_cong (inv_comp_right _ _) (id₂ _)
+    _ =₂ nativeFrame ∙ native h edge point finish := by exact arrowImage
+    _ =₂ _ := by exact (transportedFrameImage h edge point finish frame nativeFrame image) ⁻¹
+
+end SCT.PointEvaluation.ShapeVertices

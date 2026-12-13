@@ -1,0 +1,91 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS02_UniversalLifts.PrescribedBaseImages
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS02_UniversalLifts.InitialFiberLifts
+
+/-! The prescribed-source counterpart of PrescribedNativeBase. The complete
+composite image uses a vertical family followed by the given cartesian base arrow.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.PrescribedNativeCobase
+open SCT.FunctorialityUniversals.PrescribedBaseImages
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Product.UniversalProperty.Calculus SCT.Ident.Coherence SCT.Ident.Inverses
+open SCT.Ident.Specialization SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B K T : CAT Γ} {f : MAP A B} {b : MAP One B}
+  (s : Cone f b K) (z x : MAP One K)
+  (beta : MAP T (Hom One (s.right ◦ z) (s.right ◦ x)))
+  (segalB : IsEquiv (SCT.Triangle.short_edges B))
+  (d : MAP One A) (last : MorphismFamily (f ◦ (s.left ◦ x)) (f ◦ d))
+local notation "raw" => TerminalFiberLifts.rawBase s z x beta
+local notation "rawCone" => cone_restrict raw
+  (universal (f := f ◦ (s.left ◦ z)) (g := f ◦ (s.left ◦ x)))
+local notation "post" => Composition.Postcompose.map segalB (f ◦ (s.left ◦ z))
+  (f ◦ (s.left ◦ x)) (f ◦ d) last
+local notation "oldOut" => universal (f := f ◦ (s.left ◦ z)) (g := f ◦ d)
+local notation "newOut" => universal (f := b) (g := f ◦ d)
+local notation "operation" => Composition.Postcompose.onCone segalB (f ◦ (s.left ◦ z))
+  (f ◦ (s.left ◦ x)) (f ◦ d) last
+
+def composite := post ◦ raw
+
+def compositeConeImage : cone_restrict (composite s z x beta segalB d last) oldOut ≅ᶜ operation rawCone := by
+  calc
+    _ ≅ᶜ cone_restrict raw (cone_restrict post oldOut) := by exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict raw (operation (universal (f := f ◦ (s.left ◦ z))
+        (g := f ◦ (s.left ◦ x)))) := by
+      exact cone_identification_restrict_One _ (Composition.Postcompose.image _ _ _ _ _)
+    _ ≅ᶜ _ := by exact Composition.Postcompose.onRestriction _ _ _ _ _ _ _
+
+variable (gamma : MorphismFamily b (f ◦ d))
+
+def prescribed := extension (terminate T) (restrict_family gamma (terminate T))
+
+def compositeSquare (liftImage : FamilySquare last gamma (frame s x) (id₂ (f ◦ d))) : FamilySquare
+    (SCT.Triangle.Segal.compose segalB (familyOfCone rawCone) (restrict_family last (rawCone).right))
+    (restrict_family gamma (rawCone).right)
+    (frame s z ▷ (rawCone).right) (id₂ (f ◦ d) ▷ (rawCone).right) := by
+  let composed := SCT.Triangle.Segal.compositionSquare segalB
+    (VerticalFamilyImages.normalizedVertical s z x beta) (liftImage.restrict (rawCone).right)
+  exact (FamilySquare.compose
+    (FamilySquare.ofIdentification
+      (SCT.Triangle.Unit.FamilyPresentations.sourceUnit (restrict_family gamma (rawCone).right) segalB))
+    composed).adjust (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+
+def fullImage (liftImage : FamilySquare last gamma (frame s x) (id₂ (f ◦ d))) :
+    cone_restrict (Changes.map (frame s z) (id₂ (f ◦ d)) ◦ composite s z x beta segalB d last) newOut ≅ᶜ
+      boundary_cone (terminate T) (restrict_family gamma (terminate T)) := by
+  calc
+    _ ≅ᶜ cone_restrict (composite s z x beta segalB d last)
+        (cone_restrict (Changes.map (frame s z) (id₂ (f ◦ d))) newOut) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (composite s z x beta segalB d last) (Changes.cone (frame s z) (id₂ (f ◦ d))) := by
+      exact cone_identification_restrict_One _ (Changes.image _ _)
+    _ ≅ᶜ cone_change_right (pair_eq (frame s z) (id₂ (f ◦ d)))
+        (cone_restrict (composite s z x beta segalB d last) oldOut) := by exact cone_change_right_restrict _ _ _
+    _ ≅ᶜ cone_change_right (pair_eq (frame s z) (id₂ (f ◦ d))) (operation rawCone) := by
+      exact cone_change_right_identification _ (compositeConeImage s z x beta segalB d last)
+    _ ≅ᶜ boundary_cone (rawCone).right
+        (retarget_family
+          (SCT.Triangle.Segal.compose segalB (familyOfCone rawCone) (restrict_family last (rawCone).right))
+          (frame s z ▷ (rawCone).right) (id₂ (f ◦ d) ▷ (rawCone).right)) := by exact Framing.boundary _ _ _ _
+    _ ≅ᶜ boundary_cone (rawCone).right (restrict_family gamma (rawCone).right) := by
+      exact boundaryComparison _ (compositeSquare s z x beta segalB d last gamma liftImage).comparison
+    _ ≅ᶜ _ := by
+      exact boundarySquare (terminal_identification _ _)
+        (FamilySquare.parameter gamma (terminal_identification _ _))
+
+def mapImage (liftImage : FamilySquare last gamma (frame s x) (id₂ (f ◦ d))) :
+    Changes.map (frame s z) (id₂ (f ◦ d)) ◦ composite s z x beta segalB d last =₁ prescribed (T := T) d gamma :=
+  pullback_reflect _ _ (cone_compose (cone_inverse (extension_image _ _))
+    (fullImage s z x beta segalB d last gamma liftImage))
+
+def mapImageRecovery (liftImage : FamilySquare last gamma (frame s x) (id₂ (f ◦ d))) : ConeIdentificationEquality
+    (cone_action newOut (mapImage s z x beta segalB d last gamma liftImage))
+    (cone_identification (cone_compose (cone_inverse (extension_image _ _))
+      (fullImage s z x beta segalB d last gamma liftImage))) := PullbackRecovery.recovery_law
+
+end SCT.FunctorialityUniversals.PrescribedNativeCobase

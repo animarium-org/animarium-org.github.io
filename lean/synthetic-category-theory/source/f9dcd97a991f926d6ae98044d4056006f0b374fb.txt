@@ -1,0 +1,106 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationSquareImages.PresentationSquareImages
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.FramedCones.UniversalConeRestriction
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS01_PullbackAxiom.ConeIdentifications
+
+/-! Lift a diagram from one full cone certificate. Its endpoint frames are
+recovered from the same cone image, rather than chosen projection by projection.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Morphism.Family
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square
+open SCT.Ident.Triangle
+open SCT.Ident.Coherence.Boundaries
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P C D E K : CAT Γ} {f : MAP C E} {g : MAP D E}
+
+structure ConeDiagram (f : MAP C E) (g : MAP D E) (P : CAT Γ) where
+  source : Cone f g P
+  target : Cone f g P
+  diagram : Cone f g (P ×ₛ «[1]»)
+  sourceImage : ConeIdentification₁ (cone_restrict (insert zero) diagram) source
+  targetImage : ConeIdentification₁ (cone_restrict (insert one) diagram) target
+
+namespace ConeDiagram
+private def endpointCompatible {L : MAP (P ×ₛ «[1]») C} {R : MAP (P ×ₛ «[1]») D}
+    (a : MAP One «[1]») {x : MAP P C} {y : MAP P D}
+    (left : L ◦ insert a =₁ x) (right : R ◦ insert a =₁ y)
+    (matching : f ◦ L =₁ g ◦ R) (endpoint : f ◦ x =₁ g ◦ y)
+    (square : SquareCell₂ (matching ▷ insert a) endpoint
+      (post_triangle f L (insert a) left) (post_triangle g R (insert a) right)) :
+    SquareCell₂ (f ◁ left) (g ◁ right)
+      (cone_restrict (insert a) (⟨L, R, matching⟩ : Cone f g _)).match endpoint :=
+  restrictionFrameCompatibility (⟨L, R, matching⟩ : Cone f g _) (insert a)
+    (⟨x, y, endpoint⟩ : Cone f g _) left right square
+
+def ofSquare {x x' : MAP P C} {y y' : MAP P D}
+    (left : DiagramFamily x x') (right : DiagramFamily y y')
+    {source : f ◦ x =₁ g ◦ y} {target : f ◦ x' =₁ g ◦ y'}
+    (square : DiagramFamilySquare (imageDiagram f left) (imageDiagram g right) source target) :
+    ConeDiagram f g P where
+  source := ⟨x, y, source⟩
+  target := ⟨x', y', target⟩
+  diagram := ⟨left.diagram, right.diagram, square.identification⟩
+  sourceImage := ⟨left.source_frame, right.source_frame,
+    endpointCompatible zero _ _ _ _ square.sourceSquare⟩
+  targetImage := ⟨left.target_frame, right.target_frame,
+    endpointCompatible one _ _ _ _ square.targetSquare⟩
+
+variable (given : ConeDiagram f g P) {universal : Cone f g K} (e : IsPullback universal)
+
+def sourceVertex : MAP P K := UniversalCone.factor (e := e) given.source
+def targetVertex : MAP P K := UniversalCone.factor (e := e) given.target
+def map : MAP (P ×ₛ «[1]») K := UniversalCone.factor (e := e) given.diagram
+def image : ConeIdentification₁ (cone_restrict (map given e) universal) given.diagram :=
+  UniversalCone.β (e := e) given.diagram
+
+/-- The complete endpoint comparison, before reflection into the pullback. -/
+def endpointComparison (a : MAP One «[1]») (endpoint : Cone f g P)
+    (boundary : ConeIdentification₁ (cone_restrict (insert a) given.diagram) endpoint) :
+    ConeIdentification₁ (cone_restrict (map given e ◦ insert a) universal)
+      (cone_restrict (UniversalCone.factor (e := e) endpoint) universal) :=
+  UniversalCone.restrictionComparison e given.diagram (insert a) endpoint boundary
+
+def sourceComparison := endpointComparison given e zero given.source given.sourceImage
+def targetComparison := endpointComparison given e one given.target given.targetImage
+
+def lifted : DiagramFamily (sourceVertex given e) (targetVertex given e) where
+  diagram := map given e
+  source_frame := SCT.Cone.Framed.Universal.Recovery.identification (sourceComparison given e) e
+  target_frame := SCT.Cone.Framed.Universal.Recovery.identification (targetComparison given e) e
+
+def sourceLeftImage : (universal.left ◁ (lifted given e).source_frame) =₂
+    (sourceComparison given e).left :=
+  SCT.Cone.Framed.Universal.Recovery.leftImage (sourceComparison given e) e
+def sourceRightImage : (universal.right ◁ (lifted given e).source_frame) =₂
+    (sourceComparison given e).right :=
+  SCT.Cone.Framed.Universal.Recovery.rightImage (sourceComparison given e) e
+def targetLeftImage : (universal.left ◁ (lifted given e).target_frame) =₂
+    (targetComparison given e).left :=
+  SCT.Cone.Framed.Universal.Recovery.leftImage (targetComparison given e) e
+def targetRightImage : (universal.right ◁ (lifted given e).target_frame) =₂
+    (targetComparison given e).right :=
+  SCT.Cone.Framed.Universal.Recovery.rightImage (targetComparison given e) e
+
+/-- Use a specified endpoint map only through its complete cone image. -/
+def endpointTo (a : MAP One «[1]») (endpoint : Cone f g P)
+    (boundary : ConeIdentification₁ (cone_restrict (insert a) given.diagram) endpoint)
+    (vertex : MAP P K) (vertexImage : ConeIdentification₁ endpoint (cone_restrict vertex universal)) :
+    ConeIdentification₁ (cone_restrict (map given e ◦ insert a) universal) (cone_restrict vertex universal) :=
+  UniversalCone.restrictionTo e given.diagram (insert a) endpoint boundary vertex vertexImage
+
+def liftBetween (source target : MAP P K)
+    (sourceImage : ConeIdentification₁ given.source (cone_restrict source universal))
+    (targetImage : ConeIdentification₁ given.target (cone_restrict target universal)) :
+    DiagramFamily source target where
+  diagram := map given e
+  source_frame := SCT.Cone.Framed.Universal.Recovery.identification
+    (endpointTo given e zero given.source given.sourceImage source sourceImage) e
+  target_frame := SCT.Cone.Framed.Universal.Recovery.identification
+    (endpointTo given e one given.target given.targetImage target targetImage) e
+end ConeDiagram
+end SCT.Morphism.Family

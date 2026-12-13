@@ -1,0 +1,80 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS02_PostcompositionAndPrecomposition.PostcompositionCoherence.FunctorialityUnits
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS02_PostcompositionAndPrecomposition.PostcompositionCoherence.FunctorialityAssociativity
+
+/-! Normalization of the endpoint adapters used by functor-category whiskering.
+The two routes through a triple composite use one common middle frame.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.NaturalTransformation.WhiskeringFrames
+open SCT SCT.Operations SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.FunctorialityCoherence
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {B C D E K : CAT Γ}
+
+private def unitCancellation {P Q : CAT Γ} {x y z w : MAP P Q}
+    (a : y =₁ z) (b : x =₁ y) (c : w =₁ z) (d : x =₁ w)
+    (law : (a ∙ b) =₂ (c ∙ d)) : (c ∙ (d ∙ (b ⁻¹ ∙ a ⁻¹))) =₂ id₂ z := by
+  calc
+    _ =₂ (c ∙ d) ∙ (b ⁻¹ ∙ a ⁻¹) := by exact (comp₂_assoc _ _ _) ⁻¹
+    _ =₂ (a ∙ b) ∙ (b ⁻¹ ∙ a ⁻¹) := by exact comp₂_cong (law ⁻¹) (id₂ _)
+    _ =₂ a ∙ (b ∙ (b ⁻¹ ∙ a ⁻¹)) := by exact comp₂_assoc _ _ _
+    _ =₂ a ∙ a ⁻¹ := by exact comp₂_cong (id₂ _) (comp_inv_left _ _)
+    _ =₂ _ := by exact Single.comp₂_inverseR _
+
+def postUnit (f : MAP C D) :
+    (comp_unitR (funPost (C := B) f) ∙ ((funPost f ◁ funPost_id B C) ∙
+      ((funPost_comp (id₁ C) f) ⁻¹ ∙ (funPost_eq (comp_unitR f)) ⁻¹))) =₂ id₂ (funPost f) :=
+  unitCancellation _ _ _ _ (unitR (B := B) f)
+
+def restrictionUnit (f : MAP C D) :
+    (comp_unitL (funPost (C := B) f) ∙ ((funPost_id B D ▷ funPost f) ∙
+      ((funPost_comp f (id₁ D)) ⁻¹ ∙ (funPost_eq (comp_unitL f)) ⁻¹))) =₂ id₂ (funPost f) :=
+  unitCancellation _ _ _ _ (unitL (B := B) f)
+
+def postIdentity (f : MAP D E) (g : MAP C D)
+    {v : MAP (Fun B C) (Fun B D)} (change : funPost g =₁ v) :
+    (id₂ (funPost f ◦ v) ∙ ((funPost f ◁ change) ∙
+      ((funPost_comp g f) ⁻¹ ∙ (funPost_eq (C := B) (id₂ (f ◦ g))) ⁻¹))) =₂
+      ((funPost f ◁ change) ∙ (funPost_comp g f) ⁻¹) := by
+  calc
+    _ =₂ (funPost f ◁ change) ∙ ((funPost_comp g f) ⁻¹ ∙ (funPost_eq (C := B) (id₂ (f ◦ g))) ⁻¹) := by
+      exact Single.comp₂_unitL _
+    _ =₂ (funPost f ◁ change) ∙ ((funPost_comp g f) ⁻¹ ∙ id₂ (funPost (f ◦ g))) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (inverse_identity _ ∙ (inv₂ ◁ identificationIdentity (B := B) (f ◦ g))))
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (Single.comp₂_unitR _)
+
+def middle (f : MAP C D) (g : MAP D E) (h : MAP E K) :
+    funPost (C := B) (h ◦ (g ◦ f)) =₁ (funPost h ◦ (funPost g ◦ funPost f)) :=
+  (funPost h ◁ (funPost_comp f g) ⁻¹) ∙ (funPost_comp (g ◦ f) h) ⁻¹
+
+def restrictionAssociator (f : MAP C D) (g : MAP D E) (h : MAP E K) :
+    (comp_assoc (funPost (C := B) f) (funPost g) (funPost h) ∙
+      (((funPost_comp g h) ⁻¹ ▷ funPost f) ∙
+        ((funPost_comp f (h ◦ g)) ⁻¹ ∙ (funPost_eq (comp_assoc f g h)) ⁻¹))) =₂
+      middle (B := B) f g h := by
+  let a := funPost_eq (C := B) (comp_assoc f g h)
+  let b := funPost_comp (A := B) f (h ◦ g)
+  let c := funPost_comp (A := B) g h ▷ funPost (C := B) f
+  let d := funPost_comp (A := B) (g ◦ f) h
+  let e := funPost (C := B) h ◁ funPost_comp (A := B) f g
+  let t := comp_assoc (funPost (C := B) f) (funPost g) (funPost h)
+  have inverseLeft : (c ⁻¹ ∙ (b ⁻¹ ∙ a ⁻¹)) =₂ (a ∙ (b ∙ c)) ⁻¹ := by
+    exact (inverse_composite _ _) ⁻¹ ∙
+      (comp₂_cong ((inverse_composite _ _) ⁻¹) (id₂ _) ∙ (comp₂_assoc _ _ _) ⁻¹)
+  have inverseRight : (d ∙ (e ∙ t)) ⁻¹ =₂ (t ⁻¹ ∙ (e ⁻¹ ∙ d ⁻¹)) := by
+    exact comp₂_assoc _ _ _ ∙ (comp₂_cong (inverse_composite _ _) (id₂ _) ∙ inverse_composite _ _)
+  calc
+    _ =₂ t ∙ (c ⁻¹ ∙ (b ⁻¹ ∙ a ⁻¹)) := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker_inverse _ _) (id₂ _))
+    _ =₂ t ∙ (a ∙ (b ∙ c)) ⁻¹ := by exact comp₂_cong (id₂ _) inverseLeft
+    _ =₂ t ∙ (d ∙ (e ∙ t)) ⁻¹ := by
+      exact comp₂_cong (id₂ _) (inv₂ ◁ associativity (B := B) f g h)
+    _ =₂ t ∙ (t ⁻¹ ∙ (e ⁻¹ ∙ d ⁻¹)) := by exact comp₂_cong (id₂ _) inverseRight
+    _ =₂ e ⁻¹ ∙ d ⁻¹ := by exact comp_inv_left _ _
+    _ =₂ _ := by exact comp₂_cong ((postWhisker_inverse _ _) ⁻¹) (id₂ _)
+
+end SCT.NaturalTransformation.WhiskeringFrames

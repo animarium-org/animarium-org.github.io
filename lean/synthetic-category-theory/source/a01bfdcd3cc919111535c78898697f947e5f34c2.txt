@@ -1,0 +1,98 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.Reflection
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.Operations
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS03_InsertingPoints.PointEvaluationAction.Identity
+
+/-!
+A presentation of a morphism family includes its endpoint frames. Two families
+presented by the same diagram are compared together with their full source and
+target compatibility. The reflected diagram image remains available explicitly.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+-- The optional Lean-equality injectivity lemmas use propext; no consumer needs them.
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Morphism.Family
+open SCT SCT.Operations
+open SCT.Ident.Coherence (id₂ comp_unitR comp_assoc)
+open SCT.Ident.Coherence.Composition
+open SCT.Terminal.Constructions
+open SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Product.UniversalProperty
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.Morphism SCT.Morphism.Walking
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+
+variable {Γ : Context} {P C : CAT Γ} {f g : MAP P C}
+
+/-- The frame of a diagram constant in the interval variable. -/
+def constantFrame {I : CAT Γ} (f : MAP P C) (a : MAP One I) :
+    ((f ◦ pr₁) ◦ insert a) =₁ f :=
+  calc
+    (f ◦ pr₁) ◦ insert a =₁ f ◦ (pr₁ ◦ insert a) := by
+      exact comp_assoc (insert a) pr₁ f
+    _ =₁ f ◦ id₁ P := by exact f ◁ pair_β₁ (id₁ P) (const a)
+    _ =₁ f := by exact comp_unitR f
+
+def constantDiagram (f : MAP P C) : DiagramFamily f f where
+  diagram := f ◦ pr₁
+  source_frame := constantFrame f zero
+  target_frame := constantFrame f one
+
+/-- A representation of a family by a diagram, including its specified endpoints. -/
+structure Presentation (family : MorphismFamily f g) (diagram : DiagramFamily f g) where
+  representation : funUncurry family.arrow =₁ diagram.diagram
+  source_image : family.source_frame =₂
+    diagram.source_frame ∙ AtPoint.represented_point family.arrow diagram.diagram representation
+  target_image : family.target_frame =₂
+    diagram.target_frame ∙ AtPoint.represented_point family.arrow diagram.diagram representation
+
+namespace Presentation
+variable {source target : MorphismFamily f g} {diagram : DiagramFamily f g}
+
+/-- Reflect a common diagram presentation, retaining both endpoint equations. -/
+def compare (left : Presentation source diagram) (right : Presentation target diagram) :
+    MorphismFamilyIdentification One source target :=
+  Operations.family_comparison source target
+    (Reflection.ReflectedEndpoint.comparison (β := right.representation) (θ := left.representation))
+    (Reflection.ReflectedEndpoint.framed_endpoint zero diagram.source_frame
+      right.source_image (left.source_image ⁻¹))
+    (Reflection.ReflectedEndpoint.framed_endpoint one diagram.target_frame
+      right.target_image (left.target_image ⁻¹))
+
+/-- The comparison has the specified image after uncurrying. -/
+def compare_image (left : Presentation source diagram) (right : Presentation target diagram) :
+    evaluate_cong funEval (left.compare right).identification
+      =₂ (right.representation ⁻¹ ∙ left.representation) :=
+  Reflection.ReflectedEndpoint.image
+    (β := right.representation) (θ := left.representation)
+
+end Presentation
+
+/-- The native identity-family frame factors through the constant diagram.
+This comparison accounts for the parenthesization of the specified frame. -/
+def identityFrame_image (f : MAP P C) (a : MAP One «[1]») :
+    (comp_unitR f ∙ ((f ◁ pair_β₁ (id₁ P) (const a)) ∙
+      (comp_assoc (insert a) pr₁ f ∙ AtPoint.curry_image (a := a) (f ◦ pr₁))))
+      =₂ (constantFrame f a ∙ AtPoint.curry_image (a := a) (f ◦ pr₁)) := by
+  calc
+    _ =₂ comp_unitR f ∙ (((f ◁ pair_β₁ (id₁ P) (const a)) ∙
+        comp_assoc (insert a) pr₁ f) ∙ AtPoint.curry_image (a := a) (f ◦ pr₁)) := by
+      exact comp₂_cong (id₂ _) ((comp₂_assoc _ _ _) ⁻¹)
+    _ =₂ constantFrame f a ∙ AtPoint.curry_image (a := a) (f ◦ pr₁) := by
+      exact (comp₂_assoc _ _ _) ⁻¹
+
+/-- The original identity family, with its original source and target frames. -/
+def identityPresentation (f : MAP P C) : Presentation (identity_family f) (constantDiagram f) where
+  representation := funCurry_β (f ◦ pr₁)
+  source_image := identityFrame_image f zero
+  target_image := identityFrame_image f one
+
+/-- The native identity-functor frame factors through its evaluated diagram. -/
+def universalFrame_image (a : MAP One «[1]») :
+    comp_unitR (evAt (C := C) a) =₂
+      id₂ (evAt a) ∙ AtPoint.represented_point (a := a) (id₁ (Ar C)) funEval (evaluate_id funEval) :=
+  (Single.comp₂_unitL _) ⁻¹ ∙
+    (SCT.PointEvaluation.Identity.PointEvaluationIdentity.identity_normalization (C := C) (a := a)) ⁻¹
+
+end SCT.Morphism.Family

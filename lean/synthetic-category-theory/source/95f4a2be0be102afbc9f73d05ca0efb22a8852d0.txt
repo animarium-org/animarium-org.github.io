@@ -1,0 +1,71 @@
+import SCT.VolumeI.Chapter06_Functoriality.S05_Subcategories.SS01_FullSubcategories.FullSubcategoryRecognition
+import SCT.VolumeI.Chapter06_Functoriality.S05_Subcategories.SS02_FunctorCategories.FunctorFullSubcategories
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.FunctorsOutOfPoint.Point
+
+/-! Theorem `thm:Characterization_Fully_Faithful_Functors`. A full subcategory
+gives both the internal square of arrow categories and full faithfulness of
+postcomposition for every shape. Evaluation at the point reflects the latter.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.FullyFaithfulFunctorCategories
+open SCT SCT.Operations SCT.Theory SCT.Equivalence SCT.Ident.Coherence
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.Product.Constructions SCT.Pullback.Squares SCT.Subcategory
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorialityUniversals.FundamentalTheorem
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : CAT Γ} (F : MAP A B)
+
+/-- Postcomposition of point-shaped diagrams commutes with evaluation. -/
+def evaluationPost : (Point.evaluation B ◦ funPost (C := One) F) =₁ (F ◦ Point.evaluation A) := by
+  let i := product_unitR_inverse (Fun One A)
+  calc
+    _ =₁ funUncurry (funPost (C := One) F) ◦ i := by exact TerminalEvaluation.comparison funEval _
+    _ =₁ (F ◦ funEval) ◦ i := by exact funPost_β F ▷ i
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+private def recover : ((Point.evaluation B ◦ funPost (C := One) F) ◦ Point.constant A) =₁ F := by
+  calc
+    _ =₁ (F ◦ Point.evaluation A) ◦ Point.constant A := by exact evaluationPost F ▷ _
+    _ =₁ F ◦ (Point.evaluation A ◦ Point.constant A) := by exact comp_assoc _ _ _
+    _ =₁ F ◦ id₁ A := by exact F ◁ Point.evaluationConstant A
+    _ =₁ _ := by exact comp_unitR _
+
+/-- It suffices to test postcomposition on diagrams of terminal shape. -/
+def ofPoint (T : ContextTheory) (h : ContextualArrowTest.Condition T (funPost (C := One) F)) :
+    ContextualArrowTest.Condition T F := by
+  apply ContextualArrowTest.ofCorePair
+  let an := (ContextualArrowTest.pairAnima A).witness
+  apply Functoriality.Identified.isEquiv (recover F)
+  apply FullyFaithful.composeAtPair
+  · exact Functoriality.Equivalences.native _ (equiv_inverse (Point.isEquiv A)) _ _
+  · apply FullyFaithful.composeAtPair
+    · exact ContextualArrowTest.onAnima T _ h an _ _
+    · exact Functoriality.Equivalences.native _ (Point.isEquiv B) _ _
+
+/-- The internal square gives the native Hom equivalence at the generic pair. -/
+def ofSquare (T : ContextTheory) (h : IsPullback (Functoriality.EndpointSquare.square F)) :
+    ContextualArrowTest.Condition T F :=
+  ContextualArrowTest.ofCorePair T F (Functoriality.EndpointSquare.native F h _ _)
+
+variable (U : FunctorialityTheory) (L : LocalizationTheory) (finite : InitialCoproductTheory)
+
+/-- The three conditions of Theorem 979, with full faithfulness tested in the
+context of the generic pair. Both equivalences are given as implications in Type. -/
+def characterization :
+    let T := U.toSubstitutionTheory.toContextTheory
+    let faithful := ContextualArrowTest.Condition T F
+    let square := IsPullback (Functoriality.EndpointSquare.square F)
+    let diagrams := (E : CAT Γ) → ContextualArrowTest.Condition T (funPost (C := E) F)
+    ((faithful → square) × (square → faithful)) × ((faithful → diagrams) × (diagrams → faithful)) := by
+  let full := fun h => FullSubcategoryRecognition.SpannedImage.fullSubcategory F
+    (FullSubcategoryRecognition.spannedImage F U L finite h)
+  refine ⟨⟨fun h => FullSubcategoryFullFaithfulness.squareUniversal (finite.coproducts Γ) F (full h),
+    ofSquare F _⟩, ⟨?_, fun allShapes => ofPoint F _ (allShapes One)⟩⟩
+  intro h E
+  apply ContextualArrowTest.ofCorePair
+  exact FullSubcategoryFullFaithfulness.native (finite.coproducts Γ) _
+    (FunctorFullSubcategories.preservesFullSubcategories F (full h) E) _ _
+
+end SCT.FunctorialityUniversals.FullyFaithfulFunctorCategories

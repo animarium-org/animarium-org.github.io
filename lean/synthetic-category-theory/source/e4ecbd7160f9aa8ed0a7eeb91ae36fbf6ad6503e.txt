@@ -1,0 +1,95 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS02_CoproductsAndFiniteCategories.Distributivity
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS02_CoproductsAndFiniteCategories.FinitePoints
+/-! # Definitions by cases with a parameter
+
+By distributivity, `T × (C ⊔ D) ≃ (T × C) ⊔ (T × D)`. So a functor
+`T × (C ⊔ D) → E` can be defined by cases: give its restrictions to `T × C` and
+`T × D`. The case expression restricts to the given functors and is unique with
+this property. As an application, a functor `T × (A ⊔ B) → E` factors through a
+given `D → E` as soon as both of its restrictions do, and likewise for the
+three-point category.
+
+Manuscript: Section 1.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Coproduct.ParameterizedCases
+open SCT SCT.Operations SCT.Coproduct SCT.Coproduct.Copairing SCT.Equivalence
+open SCT.Equivalence.Whiskering SCT.Over.Factorization SCT.Product.Constructions SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition
+variable {Γ : Context} {T C D E : CAT Γ} (universality : Universality Γ)
+  (left : MAP (T ×ₛ C) E) (right : MAP (T ×ₛ D) E)
+
+/-- The functor `T × (C ⊔ D) → E` defined by cases: `left` on `T × C`, `right` on `T × D`. -/
+def cases : MAP (T ×ₛ (C ⊔ D)) E :=
+  copair left right ◦ (Distributivity.Left.isEquiv universality T C D).inverse
+
+/-- The common computation law before restricting to either summand. -/
+def image : (cases universality left right ◦ Distributivity.Left.comparison T C D) =₁ copair left right :=
+  comp_unitR _ ∙ ((copair left right ◁
+    (Distributivity.Left.isEquiv universality T C D).left_inverse_law ⁻¹) ∙ comp_assoc _ _ _)
+
+/-- The case expression restricts to `left` on `T × C`. -/
+def leftRestriction : (cases universality left right ◦ productMap (id₁ T) in₁) =₁ left :=
+  copair_β₁ left right ∙ ((image universality left right ▷ in₁) ∙
+    ((comp_assoc _ _ _) ⁻¹ ∙ (cases universality left right ◁ (copair_β₁ _ _) ⁻¹)))
+/-- The case expression restricts to `right` on `T × D`. -/
+def rightRestriction : (cases universality left right ◦ productMap (id₁ T) in₂) =₁ right :=
+  copair_β₂ left right ∙ ((image universality left right ▷ in₂) ∙
+    ((comp_assoc _ _ _) ⁻¹ ∙ (cases universality left right ◁ (copair_β₂ _ _) ⁻¹)))
+
+/-- Restriction to both parameterized summands detects identifications. -/
+def reflect (h k : MAP (T ×ₛ (C ⊔ D)) E)
+    (leftImage : (h ◦ productMap (id₁ T) in₁) =₁ (k ◦ productMap (id₁ T) in₁))
+    (rightImage : (h ◦ productMap (id₁ T) in₂) =₁ (k ◦ productMap (id₁ T) in₂)) : h =₁ k :=
+  factor (factor_through_preWhisker (Distributivity.Left.comparison T C D)
+    (Distributivity.Left.isEquiv universality T C D)
+    ((copair_post _ _ k) ⁻¹ ∙ (copair_cong leftImage rightImage ∙ copair_post _ _ h)))
+
+/-- The universal characterization of the chosen case expression. -/
+def unique (h : MAP (T ×ₛ (C ⊔ D)) E)
+    (leftImage : (h ◦ productMap (id₁ T) in₁) =₁ left)
+    (rightImage : (h ◦ productMap (id₁ T) in₂) =₁ right) : h =₁ cases universality left right :=
+  reflect universality h (cases universality left right)
+    ((leftRestriction universality left right) ⁻¹ ∙ leftImage)
+    ((rightRestriction universality left right) ⁻¹ ∙ rightImage)
+end SCT.Coproduct.ParameterizedCases
+
+namespace SCT.Coproduct.ParameterizedFactorizations
+open SCT SCT.Operations SCT.Terminal SCT.Coproduct SCT.Over SCT.Over.Factorization
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P A B C D E : CAT Γ}
+variable (universality : Universality Γ) {inclusion : MAP D E}
+
+/-- A functor `P × (A ⊔ B) → E` factors through `inclusion : D → E` if both of its
+restrictions do; the factor is defined by cases. -/
+def byCases (given : MAP (P ×ₛ (A ⊔ B)) E)
+    (left : Factorization inclusion (given ◦ productMap (id₁ P) in₁))
+    (right : Factorization inclusion (given ◦ productMap (id₁ P) in₂)) : Factorization inclusion given := by
+  let lifted := ParameterizedCases.cases universality (factor left) (factor right)
+  refine FunctorOverBase.functor_over lifted ?_
+  apply ParameterizedCases.reflect universality
+  · exact triangle left ∙ ((inclusion ◁ ParameterizedCases.leftRestriction universality _ _) ∙ comp_assoc _ _ _)
+  · exact triangle right ∙ ((inclusion ◁ ParameterizedCases.rightRestriction universality _ _) ∙ comp_assoc _ _ _)
+
+/-- Normalize successive restrictions while retaining the parameter. -/
+def successiveRestriction (given : MAP (P ×ₛ C) E) (outer : MAP B C) (inner : MAP A B) :
+    ((given ◦ productMap (id₁ P) outer) ◦ productMap (id₁ P) inner) =₁
+      (given ◦ productMap (id₁ P) (outer ◦ inner)) := by
+  calc
+    _ =₁ given ◦ (productMap (id₁ P) outer ◦ productMap (id₁ P) inner) := by exact comp_assoc _ _ _
+    _ =₁ given ◦ productMap (id₁ P ◦ id₁ P) (outer ◦ inner) := by
+      exact given ◁ productMap_comp _ _ _ _
+    _ =₁ _ := by exact given ◁ productMap_cong (comp_unitL _) (id₂ _)
+
+/-- A functor `P × Three → E` factors through `inclusion` if its restrictions to
+the three points do. -/
+def byThreeCases (given : MAP (P ×ₛ Finite.Three) E)
+    (first : Factorization inclusion (given ◦ productMap (id₁ P) Finite.point₀))
+    (middle : Factorization inclusion (given ◦ productMap (id₁ P) Finite.point₁))
+    (last : Factorization inclusion (given ◦ productMap (id₁ P) Finite.point₂)) : Factorization inclusion given :=
+  byCases universality given
+    (byCases universality (given ◦ productMap (id₁ P) in₁)
+      (factorization_retarget ((successiveRestriction given in₁ in₁) ⁻¹) first)
+      (factorization_retarget ((successiveRestriction given in₁ in₂) ⁻¹) middle)) last
+end SCT.Coproduct.ParameterizedFactorizations

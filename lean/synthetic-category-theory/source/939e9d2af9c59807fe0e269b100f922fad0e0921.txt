@@ -1,0 +1,74 @@
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeCartesian.BaseChangeCartesian
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS03_PullbacksOverBase.RelativePullbacks
+
+/-! # Base change preserves pullbacks over the base
+
+A pullback square of categories over `T` gives, after base change along `f`, a
+pullback square of categories over `S`. The base-changed square is obtained by
+pasting and inserting pullback squares.
+
+Manuscript: Section 1.9. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Over.BaseChange.Pullbacks
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T : CAT Γ} {f : MAP S T} {X Y Z V : CategoryOverBase T}
+  {a : FunctorOverBase X Z} {b : FunctorOverBase Y Z}
+  (s : RelativePullback.Cone a b V) (universal : IsPullback s.underlying)
+  (BV : Presentation f V) (BX : Presentation f X) (BY : Presentation f Y) (BZ : Presentation f Z)
+
+/-- Paste the source fiber square onto the original pullback. -/
+def rectangle : Cone (a.functor ◦ BX.cone.left) b.functor BV.category :=
+  SCT.Cone.Pasting.flatten BX.cone.left a.functor s.underlying
+    (cone_swap (Cartesian.square BV BX s.left))
+
+/-- The pasted rectangle is a pullback. -/
+def rectangleUniversal : IsPullback (rectangle s BV BX) :=
+  Pullback.Pasting.pasteIsPullback BX.cone.left a.functor s.underlying universal
+    (cone_swap (Cartesian.square BV BX s.left))
+    (SwappedCone.isPullback (e := Cartesian.squareUniversal BV BX s.left))
+
+/-- The rectangle, read through the base change of `a`. -/
+def framedRectangle :
+    Cone (BZ.cone.left ◦ (Cartesian.map BX BZ a).functor) b.functor BV.category :=
+  cone_change_left (Cartesian.square BX BZ a).match (rectangle s BV BX)
+
+/-- It is a pullback. -/
+def framedRectangleUniversal : IsPullback (framedRectangle s BV BX BZ) :=
+  isPullback_change_left (Cartesian.square BX BZ a).match _ (rectangleUniversal s universal BV BX)
+
+/-- The base-changed square, obtained by inserting the pullback square of `b`. -/
+def fiberCone : Cone (Cartesian.map BX BZ a).functor (Cartesian.map BY BZ b).functor BV.category :=
+  Pullback.Insertion.cone (Cartesian.map BX BZ a).functor BZ.cone.left
+    (cone_swap (Cartesian.square BY BZ b))
+    (SwappedCone.isPullback (e := Cartesian.squareUniversal BY BZ b))
+    (framedRectangle s BV BX BZ)
+
+/-- The base-changed square is a pullback. -/
+def fiberUniversal : IsPullback (fiberCone s BV BX BY BZ) :=
+  Pullback.Insertion.isPullback (Cartesian.map BX BZ a).functor BZ.cone.left
+    (cone_swap (Cartesian.square BY BZ b))
+    (SwappedCone.isPullback (e := Cartesian.squareUniversal BY BZ b))
+    (framedRectangle s BV BX BZ) (framedRectangleUniversal s universal BV BX BZ)
+
+/-- Pasting the base-changed square gives back the rectangle. -/
+def fiberImage : ConeIdentification₁
+    (SCT.Cone.Pasting.flatten (Cartesian.map BX BZ a).functor BZ.cone.left
+      (cone_swap (Cartesian.square BY BZ b)) (fiberCone s BV BX BY BZ))
+    (framedRectangle s BV BX BZ) :=
+  Pullback.Insertion.image (Cartesian.map BX BZ a).functor BZ.cone.left
+    (cone_swap (Cartesian.square BY BZ b))
+    (SwappedCone.isPullback (e := Cartesian.squareUniversal BY BZ b))
+    (framedRectangle s BV BX BZ)
+
+/-- The base-changed square, as a square over `S`. -/
+def relativeCone : RelativePullback.Cone (Cartesian.map BX BZ a) (Cartesian.map BY BZ b) BV.over :=
+  RelativePullback.complete _ _ (fiberCone s BV BX BY BZ) (Cartesian.map BV BX s.left).cell
+
+/-- It is a pullback. -/
+def relativeUniversal : IsPullback (relativeCone s BV BX BY BZ).underlying :=
+  fiberUniversal s universal BV BX BY BZ
+
+end SCT.Over.BaseChange.Pullbacks

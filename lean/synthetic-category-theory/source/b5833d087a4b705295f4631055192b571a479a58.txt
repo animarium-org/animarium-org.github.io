@@ -1,0 +1,121 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS05_CurryingTransformations.CurryingComparisons
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.ArgumentExchange
+
+/-! Curry an argument category while retaining an arbitrary diagram shape.
+Restriction in that shape carries its full represented image, so triangle edges
+can be compared using the same construction as interval families.
+
+Manuscript: Section 2.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.Family.ShapeCurrying
+open SCT SCT.Operations SCT.Morphism SCT.Product.Constructions
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Coherence.Boundaries SCT.PointEvaluation SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P B D I J : CAT Γ}
+
+/-- Exchange the shape coordinate and the argument coordinate. -/
+def exchange : MAP ((P ×ₛ I) ×ₛ B) ((P ×ₛ B) ×ₛ I) :=
+  ArgumentExchange.permutation P I B
+
+def argument (diagram : MAP ((P ×ₛ B) ×ₛ I) D) : MAP (P ×ₛ I) (Fun B D) :=
+  funCurry (diagram ◦ exchange)
+
+def family (diagram : MAP ((P ×ₛ B) ×ₛ I) D) : MAP P (Fun I (Fun B D)) :=
+  funCurry (argument diagram)
+
+/-- Restrict the exchanged argument diagram at a point of its shape. -/
+def endpointDiagram (diagram : MAP ((P ×ₛ B) ×ₛ I) D) (a : MAP One I) :
+    funUncurry (argument diagram ◦ insert a) =₁ diagram ◦ insert a := by
+  calc
+    _ =₁ (diagram ◦ exchange) ◦ CurryingCoordinates.insertInterval P B a := by
+      exact Representations.restrict (argument diagram) (diagram ◦ exchange) (funCurry_β _) (insert a)
+    _ =₁ diagram ◦ (exchange ◦ CurryingCoordinates.insertInterval P B a) := by exact comp_assoc _ _ _
+    _ =₁ diagram ◦ insert a := by exact diagram ◁ CurryingCoordinates.endpoint P B a
+
+/-- Evaluation at a shape point recovers the original diagram at that point. -/
+def pointImage (diagram : MAP ((P ×ₛ B) ×ₛ I) D) (a : MAP One I) :
+    funUncurry (evAt a ◦ family diagram) =₁ diagram ◦ insert a :=
+  endpointDiagram diagram a ∙ evaluate_eq funEval (AtPoint.curry_image (argument diagram))
+
+/-- This agrees definitionally with the chosen interval-family arrow. -/
+def intervalWitness {F G : MAP (P ×ₛ B) D} (given : DiagramFamily F G) :
+    family given.diagram = (SCT.Morphism.Family.Currying.family given).arrow := rfl
+
+/-- The coordinate square for changing the diagram shape. -/
+def exchangeRestriction (k : MAP J I) :
+    (exchange ◦ productMap (productMap (id₁ P) k) (id₁ B)) =₁
+      (productMap (id₁ (P ×ₛ B)) k ◦ exchange) :=
+  (ArgumentExchange.permutationRestriction (P := P) (A := B) k) ⁻¹
+
+def restrictedDiagram (diagram : MAP ((P ×ₛ B) ×ₛ I) D) (k : MAP J I) :=
+  diagram ◦ productMap (id₁ (P ×ₛ B)) k
+
+/-- Evaluate the restricted argument representation along the coordinate square. -/
+def argumentRestrictionImage (diagram : MAP ((P ×ₛ B) ×ₛ I) D) (k : MAP J I) :
+    funUncurry (argument diagram ◦ productMap (id₁ P) k) =₁
+      (restrictedDiagram diagram k ◦ exchange) := by
+  calc
+    _ =₁ (diagram ◦ exchange) ◦ productMap (productMap (id₁ P) k) (id₁ B) := by
+      exact Representations.restrict (argument diagram) (diagram ◦ exchange) (funCurry_β _) _
+    _ =₁ diagram ◦ (exchange ◦ productMap (productMap (id₁ P) k) (id₁ B)) := by
+      exact comp_assoc _ _ _
+    _ =₁ diagram ◦ (productMap (id₁ (P ×ₛ B)) k ◦ exchange) := by
+      exact diagram ◁ exchangeRestriction k
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+def argumentRestriction (diagram : MAP ((P ×ₛ B) ×ₛ I) D) (k : MAP J I) :
+    argument diagram ◦ productMap (id₁ P) k =₁ argument (restrictedDiagram diagram k) :=
+  SCT.FunctorCategory.Currying.reflect funEval (funUniversal B D) _ _
+    ((funCurry_β _) ⁻¹ ∙ argumentRestrictionImage diagram k)
+
+/-- The comparison retains its precise beta image, not only its endpoints. -/
+def argumentRestrictionBeta (diagram : MAP ((P ×ₛ B) ×ₛ I) D) (k : MAP J I) :
+    (funCurry_β (restrictedDiagram diagram k ◦ exchange) ∙
+      evaluate_eq funEval (argumentRestriction diagram k)) =₂ argumentRestrictionImage diagram k := by
+  calc
+    _ =₂ funCurry_β _ ∙ ((funCurry_β _) ⁻¹ ∙ argumentRestrictionImage diagram k) := by
+      exact comp₂_cong (id₂ _) (reflect_β funEval (funUniversal B D) _ _ _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+def restrictionImage (diagram : MAP ((P ×ₛ B) ×ₛ I) D) (k : MAP J I) :
+    funUncurry (funPre k ◦ family diagram) =₁ argument (restrictedDiagram diagram k) := by
+  calc
+    _ =₁ funUncurry (family diagram) ◦ productMap (id₁ P) k := by exact funPre_uncurry k _
+    _ =₁ argument diagram ◦ productMap (id₁ P) k := by exact funCurry_β _ ▷ _
+    _ =₁ _ := by exact argumentRestriction diagram k
+
+def restriction (diagram : MAP ((P ×ₛ B) ×ₛ I) D) (k : MAP J I) :
+    funPre k ◦ family diagram =₁ family (restrictedDiagram diagram k) :=
+  SCT.FunctorCategory.Currying.reflect funEval (funUniversal J (Fun B D)) _ _
+    ((funCurry_β _) ⁻¹ ∙ restrictionImage diagram k)
+
+def restrictionBeta (diagram : MAP ((P ×ₛ B) ×ₛ I) D) (k : MAP J I) :
+    (funCurry_β (argument (restrictedDiagram diagram k)) ∙
+      evaluate_eq funEval (restriction diagram k)) =₂ restrictionImage diagram k := by
+  calc
+    _ =₂ funCurry_β _ ∙ ((funCurry_β _) ⁻¹ ∙ restrictionImage diagram k) := by
+      exact comp₂_cong (id₂ _) (reflect_β funEval (funUniversal J (Fun B D)) _ _ _)
+    _ =₂ _ := by exact comp_inv_left _ _
+
+/-- The chosen restriction comparison has both of its point frames available. -/
+def restrictionPoint (diagram : MAP ((P ×ₛ B) ×ₛ I) D) (k : MAP J I) (a : MAP One J) :
+    (AtPoint.represented_point (a := a) (family (restrictedDiagram diagram k))
+        (argument (restrictedDiagram diagram k)) (funCurry_β _) ∙
+      (evAt a ◁ restriction diagram k)) =₂
+    AtPoint.represented_point (a := a) (funPre k ◦ family diagram)
+      (argument (restrictedDiagram diagram k)) (restrictionImage diagram k) := by
+  let point := AtPoint.represented_point (a := a) (funPre k ◦ family diagram)
+    (argument (restrictedDiagram diagram k)) (restrictionImage diagram k)
+  calc
+    _ =₂ (id₂ (argument (restrictedDiagram diagram k)) ▷ insert a) ∙ point := by
+      exact Representations.pointSquare (restrictionImage diagram k) (funCurry_β _)
+        (restriction diagram k) (id₂ _)
+        ((Single.comp₂_unitL _) ⁻¹ ∙ restrictionBeta diagram k) a
+    _ =₂ id₂ _ ∙ point := by exact comp₂_cong (preWhisker_id₂ _ _) (id₂ _)
+    _ =₂ _ := by exact Single.comp₂_unitL _
+
+end SCT.Morphism.Family.ShapeCurrying
+
