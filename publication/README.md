@@ -11,6 +11,8 @@ repositories own the source, converter, and validated candidate for each work.
 | `topos-theory` | `build-layered-notes.ps1` in `Notes/Topos theory` |
 | `synthetic-category-theory` | `build-web.ps1` in `Synthetic Category Theory/Web/library-edition` |
 
+In PDF and web editions, cite a numbered result in another work as a single bracketed link, for example [SHT, Proposition 23.3.7](https://animarium.org/tag/01BJ/). The permanent tag belongs in the destination URL. Use SCT, SHT, Topos, EKT, and Gestalten as the short titles, and identify the ones used in the opening matter of the citing work.
+
 From Animarium, preflight and then install the same candidate.
 
 ```powershell
@@ -23,6 +25,17 @@ If a build adds entries, first run `node publication/entry-tags.mjs --allocate W
 The allocator assigns tags in manuscript order. The registry in `entry-tags.json`
 records entry paths, aliases to surviving tags, and withdrawal notices. Commit
 registry and generated tag page changes with the published edition.
+
+Each tagged work requires an `EntryTagStart`. The range ends at the next
+configured start or the next leading digit, whichever comes first. New Efimov
+entries start at `2000` and Gestalten entries at `3000`. Existing tags keep their
+destinations, including older tags outside the new range. Aliases and withdrawn
+tags remain occupied. Exhaustion stops allocation before it writes the batch.
+Set a new unused start explicitly to continue in a new range.
+
+Tags from `A000` onward require `"AIGenerated": true` in the work configuration.
+Ordinary works use lower starts. The allocation rule does not provide reader
+consent or access controls.
 
 ## Permanent addresses
 

@@ -8,6 +8,7 @@ const publicationRoot = path.dirname(fileURLToPath(import.meta.url));
 const registryPath = "publication/entry-tags.json";
 const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const tagCapacity = alphabet.length ** 4;
+const companionStart = decodeTag("A000");
 const tagPattern = /^[0-9A-HJKMNP-TV-Z]{4}$/;
 const entryPattern = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/)+entry\/[a-z0-9]+(?:-[a-z0-9]+)*\/$/;
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
@@ -158,7 +159,7 @@ function decodeTag(tag) {
   return [...tag].reduce((value, digit) => value * alphabet.length + alphabet.indexOf(digit), 0);
 }
 
-function nextTagNumber(issued, start = 1, end = tagCapacity) {
+function nextTagNumber(issued, start, end) {
   let next = start;
   for (const number of issued) {
     if (number >= next && number < end) next = number + 1;
@@ -179,15 +180,21 @@ function registeredWorks(root) {
 }
 
 function allocationRanges(works) {
-  const starts = [...works.values()].filter((work) => Object.hasOwn(work, "EntryTagStart"))
-    .map(({ WorkId, EntryTagStart }) => {
-      if (typeof EntryTagStart !== "string" || !tagPattern.test(EntryTagStart) || EntryTagStart === "0000") {
-        throw new Error(`Invalid EntryTagStart for ${WorkId}.`);
-      }
-      return { id: WorkId, start: decodeTag(EntryTagStart) };
-    }).sort((left, right) => left.start - right.start);
+  const starts = [...works.values()].map(({ WorkId, EntryTagStart, AIGenerated = false }) => {
+    if (typeof EntryTagStart !== "string" || !tagPattern.test(EntryTagStart) || EntryTagStart === "0000") {
+      throw new Error(`Invalid or missing EntryTagStart for ${WorkId}.`);
+    }
+    const start = decodeTag(EntryTagStart);
+    if (AIGenerated !== (start >= companionStart)) {
+      throw new Error(`EntryTagStart for ${WorkId} conflicts with AIGenerated. A000 and above are reserved for AI-generated works.`);
+    }
+    return { id: WorkId, start };
+  }).sort((left, right) => left.start - right.start);
   return new Map(starts.map(({ id, start }, index) => {
-    const end = starts[index + 1]?.start ?? tagCapacity;
+    // Works can share a leading digit (SHT and Topos). Never spill into another digit.
+    const blockSize = alphabet.length ** 3;
+    const blockEnd = (Math.floor(start / blockSize) + 1) * blockSize;
+    const end = Math.min(starts[index + 1]?.start ?? tagCapacity, blockEnd);
     if (start === end) throw new Error(`EntryTagStart ${encodeTag(start)} is assigned to multiple works.`);
     return [id, { start, end }];
   }));
@@ -238,24 +245,37 @@ function updateEntryTags(root, allocate, check) {
   const registry = loadRegistry(root, { allowNew: allocate.length > 0 });
   validateReservedTags(root, registry);
   const works = registeredWorks(root);
+  const ranges = allocationRanges(works);
+  // Old tags may predate a work's current block. Check only the collection,
+  // including aliases, before writing any new assignments.
+  const editions = [...works.values()].sort((a, b) => b.PublicBase.length - a.PublicBase.length);
+  for (const [tag, record] of registry.byTag) {
+    const target = resolveTagTarget(registry, record);
+    if (typeof target !== "string") continue;
+    const edition = editions.find(work => target.startsWith(work.PublicBase));
+    if (!edition) throw new Error(`Tag ${tag} points outside the tagged editions: ${target}.`);
+    if ((decodeTag(tag) >= companionStart) !== (edition.AIGenerated === true)) {
+      throw new Error(`Tag ${tag} crosses the A000 collection boundary for ${edition.WorkId}.`);
+    }
+  }
   let added = 0;
   if (allocate.length) {
-    const ranges = allocationRanges(works);
     const issued = [...registry.byTag.keys()].map(decodeTag);
-    let nextSiteTag = nextTagNumber(issued);
     for (const id of new Set(allocate)) {
       const work = works.get(id);
       if (!work) throw new Error(`Entry tags are disabled for ${id}.`);
       const entries = workEntries(root, work, work.SourceBundle);
       validateDestinations(registry, entries, work.PublicBase);
-      const { start = 1, end = tagCapacity } = ranges.get(id) ?? {};
+      const { start, end } = ranges.get(id);
       let next = nextTagNumber(issued, start, end);
       for (const entry of orderedCandidateEntries(root, work, entries)) {
         if (registry.byEntry.has(entry)) continue;
-        const number = next < end ? next++ : nextSiteTag;
+        if (next >= end) {
+          throw new Error(`Tag range exhausted for ${id} (${encodeTag(start)}–${encodeTag(end - 1)}). Assign a new EntryTagStart before retrying.`);
+        }
+        const number = next++;
         registry.byTag.set(encodeTag(number), entry);
         issued.push(number);
-        nextSiteTag = Math.max(nextSiteTag, number + 1);
         added += 1;
       }
     }
@@ -273,9 +293,6 @@ function updateEntryTags(root, allocate, check) {
   }
   for (const [tag, record] of registry.byTag) {
     const target = resolveTagTarget(registry, record);
-    if (typeof target === "string" && ![...works.values()].some((work) => target.startsWith(work.PublicBase))) {
-      throw new Error(`Tag ${tag} points outside the tagged editions: ${target}.`);
-    }
     if (check) {
       validateTagFile(root, tag, target);
     } else {

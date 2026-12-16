@@ -18,6 +18,66 @@ function writeJson(filePath, value) {
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }
 
+function testTagBlocks(order) {
+  const site = path.join(root, order.join("-"));
+  const file = path.join(site, "publication", "entry-tags.json");
+  const config = id => path.join(site, "publication", "works", id + ".json");
+  const readTags = () => JSON.parse(fs.readFileSync(file, "utf8")).Tags;
+  const legacy = ["117G", "/efimov-k-theory/entry/old/"];
+  writeJson(file, { SchemaVersion: 1, Tags: [legacy] });
+  for (const [id, start] of [["efimov-k-theory", "2000"], ["gestalten", "3000"], ["companion", "A000"]]) {
+    const work = { WorkId: id, EntryTags: true, EntryTagStart: start, AIGenerated: id === "companion",
+      SourceBundle: id, PublicBase: "/" + id + "/" };
+    const meta = path.join(site, id, "_meta");
+    const names = id === "efimov-k-theory" ? ["old", "new"] : ["new"];
+    writeJson(config(id), work);
+    writeJson(path.join(meta, "public-contract.json"), {
+      SchemaVersion: 1, WorkId: id, CanonicalBase: "https://example.test/" + id + "/",
+      Routes: names.map(name => ({ Path: "/entry/" + name + "/", Kind: "entry" })),
+    });
+    writeJson(path.join(meta, "reading-navigation.json"), {
+      entries: names.map(name => ({ page: "entry/" + name + "/index.html" })),
+    });
+  }
+  const ai = JSON.parse(fs.readFileSync(config("companion"), "utf8"));
+  for (const [change, error] of [
+    [{ EntryTagStart: undefined }, /missing EntryTagStart/],
+    [{ AIGenerated: false }, /A000 and above/],
+    [{ EntryTagStart: "4000" }, /A000 and above/],
+    [{ EntryTagStart: "2000", AIGenerated: false }, /multiple works/],
+  ]) {
+    writeJson(config("companion"), { ...ai, ...change });
+    assert.throws(() => manageEntryTags(site, { allocate: order }), error);
+    assert.deepEqual(readTags(), [legacy]);
+  }
+  writeJson(config("companion"), ai);
+  for (const invalid of [["A001", { Alias: "117G" }], ["5000", "/companion/entry/new/"]]) {
+    writeJson(file, { SchemaVersion: 1, Tags: [legacy, invalid] });
+    assert.throws(() => manageEntryTags(site, { allocate: order }), /collection boundary/);
+    assert.deepEqual(readTags(), [legacy, invalid]);
+  }
+  writeJson(file, { SchemaVersion: 1, Tags: [legacy] });
+  for (const id of order) manageEntryTags(site, { allocate: [id] });
+  assert.deepEqual(readTags(), [
+    legacy, ["2000", "/efimov-k-theory/entry/new/"],
+    ["3000", "/gestalten/entry/new/"], ["A000", "/companion/entry/new/"],
+  ]);
+  assert.equal(manageEntryTags(site, { allocate: order }).added, 0);
+  // A full block stays full even when no work owns the next leading digit.
+  const retired = [...readTags(), ["AZZZ", { Retired: "Withdrawn" }]];
+  writeJson(file, { SchemaVersion: 1, Tags: retired });
+  const meta = path.join(site, "companion", "_meta");
+  const contractFile = path.join(meta, "public-contract.json");
+  const contract = JSON.parse(fs.readFileSync(contractFile, "utf8"));
+  contract.Routes.push({ Path: "/entry/extra/", Kind: "entry" });
+  writeJson(contractFile, contract);
+  writeJson(path.join(meta, "reading-navigation.json"), {
+    entries: contract.Routes.map(r => ({ page: r.Path.slice(1) + "index.html" })),
+  });
+  assert.throws(() => manageEntryTags(site, { allocate: order }), /Tag range exhausted for companion/);
+  assert.deepEqual(readTags(), retired);
+}
+
 function writePage(route, ids, links = []) {
   const filePath = path.join(candidateRoot, ...route.split("/").filter(Boolean), "index.html");
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -224,6 +284,9 @@ try {
     EntryTags: true,
     EntryTagStart: "0004",
   });
+  testTagBlocks(["companion", "efimov-k-theory", "gestalten"]);
+  testTagBlocks(["gestalten", "efimov-k-theory", "companion"]);
+
   const otherMeta = path.join(root, "other-candidate", "_meta");
   writeJson(path.join(otherMeta, "public-contract.json"), {
     SchemaVersion: 1,
@@ -258,10 +321,14 @@ try {
   contract.Routes.push({ Path: "/entry/overflow/", Kind: "entry", Fragments: [] });
   writeJson(contractPath, contract);
   writeJson(readingNavigation, { entries: ["added", "current", "overflow"].map((id) => ({ page: `entry/${id}/index.html` })) });
+  assert.throws(() => manageEntryTags(root, { allocate: ["test-notes"] }), /Tag range exhausted for test-notes/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(registryPath, "utf8")).Tags, expectedTags);
+  // A new block permits future allocations without moving earlier citations.
+  writeJson(configPath, { ...JSON.parse(fs.readFileSync(configPath, "utf8")), EntryTagStart: "1000" });
   assert.deepEqual(manageEntryTags(root, { allocate: ["test-notes"] }), { total: 5, added: 1 });
   assert.deepEqual(JSON.parse(fs.readFileSync(registryPath, "utf8")).Tags, [
     ...expectedTags,
-    ["0005", "/notes/test-notes/entry/overflow/"],
+    ["1000", "/notes/test-notes/entry/overflow/"],
   ]);
 
   // Moving the PDF to an external address removes the installed copy.
