@@ -572,13 +572,40 @@ function removeManagedPath(target) {
   if (fs.existsSync(target)) fs.rmSync(target, { recursive: true, force: true });
 }
 
-// A lock with ExternalPdfUrl records a publication whose PDF lives elsewhere:
-// it matches only when no PDF is installed at the sibling path.
+// GitHub Pages serves the directory index as HTML even though the old
+// download address ends in .pdf.
+export function writePdfRedirect(directory, url, workId) {
+  const target = escapeHtml(url);
+  const title = escapeHtml(workTitles[workId] ?? workId);
+  fs.mkdirSync(directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, "index.html"), `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="refresh" content="0; url=${target}">
+  <link rel="canonical" href="${target}">
+  <title>${title} PDF · Animarium</title>
+</head>
+<body>
+  <p><a href="${target}">Open the latest PDF of ${title}</a></p>
+</body>
+</html>
+`, "utf8");
+}
+
 function publicationMatchesLock(siteRoot, pdfPath, lockPath) {
   if (!fs.existsSync(siteRoot) || !fs.existsSync(lockPath) || !fs.statSync(siteRoot).isDirectory()) return false;
   const lock = readJson(lockPath, "transaction lockfile");
   if (typeof lock.ExternalPdfUrl === "string") {
-    if (fs.existsSync(pdfPath)) return false;
+    if (lock.PublishedPdfRedirectSha256) {
+      if (!fs.existsSync(pdfPath) || !fs.statSync(pdfPath).isDirectory()) return false;
+      if (directoryHash(pdfPath) !== lock.PublishedPdfRedirectSha256) return false;
+    } else if (fs.existsSync(pdfPath)) {
+      // Older external-PDF releases left the sibling address empty.
+      return false;
+    }
     return typeof lock.PublishedBundleSha256 === "string" && directoryHash(siteRoot) === lock.PublishedBundleSha256;
   }
   if (!fs.existsSync(pdfPath) || !fs.statSync(pdfPath).isFile()) return false;
@@ -694,7 +721,7 @@ function replacePublication(websiteRoot, stageRoot, publicRoot, stagedPdf, publi
   } catch (error) {
     if (stagedLockInstalled && fs.existsSync(lockPath)) fs.rmSync(lockPath, { force: true });
     if (previousLockExists && fs.existsSync(previousLock)) fs.renameSync(previousLock, lockPath);
-    if (stagedPdfInstalled && fs.existsSync(publicPdf)) fs.rmSync(publicPdf, { force: true });
+    if (stagedPdfInstalled) removeManagedPath(publicPdf);
     if (previousPdfExists && fs.existsSync(previousPdf)) fs.renameSync(previousPdf, publicPdf);
     if (stagedSiteInstalled && fs.existsSync(publicRoot)) fs.rmSync(publicRoot, { recursive: true, force: true });
     if (previousSiteExists && fs.existsSync(previousRoot)) fs.renameSync(previousRoot, publicRoot);
@@ -716,8 +743,7 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
   const publicBase = normalizePublicBase(config.PublicBase);
   if (config.WorkId !== publicBase.split("/").filter(Boolean).at(-1)) throw new Error("The work ID must equal the final segment of the public base.");
   if (config.PublicDirectory.replaceAll("\\", "/") !== publicBase.slice(1, -1)) throw new Error("PublicDirectory must be the repository path represented by PublicBase.");
-  // ExternalPdfUrl publishes the PDF elsewhere: PDF links point there, nothing
-  // is installed at PublicPdf, and an earlier PDF at that path is removed.
+  // The reader links directly to the external PDF. Keep old bookmarks working too.
   const externalPdfUrl = config.ExternalPdfUrl;
   if (externalPdfUrl !== undefined) {
     if (typeof externalPdfUrl !== "string" || !/^https:\/\/[^\s"'<>]+$/.test(externalPdfUrl)) {
@@ -773,6 +799,9 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
     if (sourcePdf) {
       fs.mkdirSync(path.dirname(stagedPdf), { recursive: true });
       fs.copyFileSync(sourcePdf, stagedPdf);
+    } else {
+      writePdfRedirect(stagedPdf, externalPdfUrl, config.WorkId);
+      ledger.PublishedPdfRedirectSha256 = directoryHash(stagedPdf);
     }
     materializeRetirements(stageRoot, ledger, currentRoutes, contract, publicBase);
     installSiteFooters(stageRoot);
@@ -786,7 +815,7 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
     const discovery = renderDiscovery(root, { ledger, directory: stageRoot });
     if (checkOnly) {
       fs.rmSync(stageRoot, { recursive: true, force: true });
-      fs.rmSync(stagedPdf, { force: true });
+      removeManagedPath(stagedPdf);
       fs.rmSync(stagedLock, { force: true });
       console.log(`Publication preflight passed for ${config.WorkId}: ${ledger.Routes.length} locked routes.`);
       return ledger;

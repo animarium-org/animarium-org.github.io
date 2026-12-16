@@ -343,7 +343,10 @@ try {
   fs.rmSync(candidatePdf);
   fs.writeFileSync(candidatePdf, "embedded placeholder", "utf8");
   publishWork(configPath, { websiteRoot: root });
-  assert.ok(!fs.existsSync(publicPdf));
+  const redirectPath = path.join(publicPdf, "index.html");
+  const redirect = fs.readFileSync(redirectPath, "utf8");
+  assert.ok(redirect.includes('http-equiv="refresh" content="0; url=https://example.test/file/view?usp=link&amp;x=1"'));
+  assert.ok(redirect.includes('<a href="https://example.test/file/view?usp=link&amp;x=1">'));
   assert.ok(!fs.existsSync(previousPdf));
   const externalPage = fs.readFileSync(path.join(root, "notes", "test-notes", "entry", "current", "index.html"), "utf8");
   assert.equal(externalPage.match(/href='https:\/\/example\.test\/file\/view\?usp=link&amp;x=1'/g).length, 3);
@@ -352,10 +355,13 @@ try {
   assert.equal(externalLedger.ExternalPdfUrl, externalPdfUrl);
   assert.equal(externalLedger.SourcePdfSha256, undefined);
   assert.equal(externalLedger.PublishedPdfSha256, undefined);
+  assert.match(externalLedger.PublishedPdfRedirectSha256, /^[a-f0-9]{64}$/);
   publishWork(configPath, { websiteRoot: root });
+  fs.renameSync(publicPdf, previousPdf);
   fs.writeFileSync(publicPdf, "stray PDF", "utf8");
   publishWork(configPath, { websiteRoot: root, checkOnly: true });
-  assert.ok(!fs.existsSync(publicPdf), "Recovery removes a PDF that an external-PDF lock does not record.");
+  assert.equal(fs.readFileSync(redirectPath, "utf8"), redirect);
+  assert.ok(!fs.existsSync(previousPdf));
 
   // The publication date replaces the build date on the work's pages and on
   // the collection home page entry for this work only.

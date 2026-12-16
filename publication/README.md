@@ -44,9 +44,9 @@ configuration in `works/` gives the sibling source paths. During publication
 links to a configured embedded PDF are rewritten to the sibling PDF.
 
 A work whose PDF is hosted elsewhere sets `ExternalPdfUrl` in place of
-`SourcePdf`. Its PDF links then point to that address, nothing is installed at
-`/<work-id>.pdf`, and an earlier PDF there is removed. Synthetic Category
-Theory links to its Google Drive copy this way.
+`SourcePdf`. The reader links directly to the external file. The publisher
+installs a forwarding page at `/<work-id>.pdf/index.html` so existing bookmarks
+open the latest PDF. Synthetic Category Theory uses this for its Google Drive copy.
 
 The publisher writes the publication date into every `<time data-edition-updated>`
 element of the edition, replacing the build date the converter put there, and
