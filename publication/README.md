@@ -37,6 +37,24 @@ Tags from `A000` onward require `"AIGenerated": true` in the work configuration.
 Ordinary works use lower starts. The allocation rule does not provide reader
 consent or access controls.
 
+## Archived editions
+
+Keep dated copies under `/archive/<short-title>/<YYYY-MM-DD>/`, separately
+from the current work and its PDF. Each edition has a landing page with the
+authors, title, version date, citation, PDF download and a link to the current
+work. Give the landing page a canonical URL. Link it from the archive index
+and add its path, PDF filename and SHA-256 digest to [archives.json](archives.json).
+Keep a published file at its original path. Give any revision a new date.
+
+Site discovery checks each listed PDF against its original digest before
+writing the sitemap. Run the discovery tests and update discovery from the
+repository root after adding an edition.
+
+```powershell
+node publication/test-discovery.mjs
+node --input-type=module -e "import {renderDiscovery,installDiscovery} from './publication/discovery.mjs'; installDiscovery('.',renderDiscovery('.'))"
+```
+
 ## Permanent addresses
 
 Each work lives at `/<work-id>/`, with its PDF at `/<work-id>.pdf`. Its

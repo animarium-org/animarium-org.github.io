@@ -5,7 +5,8 @@ Each successful `publish-notes.ps1` installation regenerates `sitemap.xml` and
 against the staged candidate and checks their page targets without installing
 them. The other works are read from their installed publication ledgers.
 
-The sitemap uses `https://animarium.org/` and includes live work routes and
+The sitemap uses `https://animarium.org/` and includes live work routes,
+the dated editions in [archives.json](archives.json), the archive index and
 authored root HTML pages. It excludes aliases, retired routes, tag redirects,
 PDFs, the error page, noindex pages and pages canonicalized to another address.
 Explicit route `LastModified`/`Lastmod` or HTML `article:modified_time`/

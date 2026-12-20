@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -25,6 +26,20 @@ export function renderDiscovery(root, pending = null) {
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith('.html') || entry.name === '404.html') continue;
     add(entry.name === 'index.html' ? '/' : `/${entry.name}`, path.join(root, entry.name));
+  }
+  // The archive has an independent lifetime from the current editions.
+  const archive = path.join(root, 'publication', 'archives.json');
+  if (fs.existsSync(archive)) {
+    add('/archive/', path.join(root, 'archive', 'index.html'));
+    for (const [route, { File, SHA256 }] of Object.entries(JSON.parse(fs.readFileSync(archive, 'utf8')))) {
+      if (!/^\/archive\/[a-z0-9-]+\/\d{4}-\d{2}-\d{2}\/$/.test(route) || !/^[a-zA-Z0-9_-]+\.pdf$/.test(File)) {
+        throw new Error('Invalid archive path ' + route);
+      }
+      const directory = path.join(root, route);
+      const digest = createHash('sha256').update(fs.readFileSync(path.join(directory, File))).digest('hex');
+      if (digest !== SHA256) throw new Error('Archived PDF changed at ' + route);
+      add(route, path.join(directory, 'index.html'));
+    }
   }
   const ledgers = new Map();
   const locks = path.join(root, 'publication', 'locks');
