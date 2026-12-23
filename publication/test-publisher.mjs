@@ -2,9 +2,17 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { renderNotice } from "./notice.mjs";
 import { manageEntryTags } from "./entry-tags.mjs";
 import { publishWork } from "./publish-notes.mjs";
 import { installReaderShell } from "./reader-shell-v1/install.mjs";
+
+assert.equal(renderNotice('Read [A & B](/work/entry/item/) or [Exercise 1](/work/section/topic/#ex:One).'),
+  'Read <a href="/work/entry/item/">A &amp; B</a> or <a href="/work/section/topic/#ex:One">Exercise 1</a>.');
+assert.equal(renderNotice('[<b>text</b>](/work/)'), '<a href="/work/">&lt;b&gt;text&lt;/b&gt;</a>');
+for (const href of ["//example.org/", "https://example.org/", "javascript:alert(1)", "/../", "/bad/#id%22"]) {
+  assert(!renderNotice("[text](" + href + ")").includes("<a "));
+}
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "notes-publisher-test-"));
 const candidateRoot = path.join(root, "candidate");

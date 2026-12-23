@@ -1,3 +1,4 @@
+import { renderNotice } from "./notice.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -73,16 +74,12 @@ function validateDestinations(registry, entries, publicBase) {
   }
 }
 
-function escapeHtml(value) {
-  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-}
-
 function renderTagPage(tag, target) {
   const live = typeof target === "string";
   const redirect = live ? `<link rel="canonical" href="${target}">
   <script>location.replace(${JSON.stringify(target)} + location.search + location.hash);</script>
   <noscript><meta http-equiv="refresh" content="0; url=${target}"></noscript>` : "";
-  const body = live ? `<a href="${target}">Open the entry for tag ${tag}</a>.` : escapeHtml(target.Retired);
+  const body = live ? `<a href="${target}">Open the entry for tag ${tag}</a>.` : renderNotice(target.Retired);
   return withSiteFooter(`<!doctype html>
 <html lang="en">
 <head>

@@ -88,6 +88,11 @@ replacement. A route rule gives `Path`, `Action` (`redirect` or `tombstone`),
 `Fragment` and use `alias` or `tombstone`. Alias targets include the destination
 fragment. The publisher refuses an install with an unaccounted-for removal.
 
+For links in public notices, use `[label](/work/entry/name/)` or
+`[label](/work/section/chapter/topic/#exercise:Name)` in the `Retired` or
+`Reason` string. The renderer accepts only site-root directory paths with
+an optional anchor. All surrounding text and the link labels are escaped.
+
 The publisher prepares and validates a staging bundle, PDF, and ledger, then
 installs them as one recoverable transaction. The common browser interface is
 in `reader-shell-v1/`. The build-time LaTeX helpers and pinned MathJax runtime

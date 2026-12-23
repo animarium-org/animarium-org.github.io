@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { installRelatedResult } from "./related-results.mjs";
+import { renderNotice } from "./notice.mjs";
 import { installEntryLinks, loadPublicationTags } from "./entry-tags.mjs";
 import { validateReaderShell } from "./reader-shell-v1/install.mjs";
 import { workTitles } from "./reader-shell-v1/titles.mjs";
@@ -438,10 +439,14 @@ function renderRouteRetirement(route, contract, publicBase) {
     ? new URL(splitTarget(route.Target).Path.slice(publicBase.length), contract.CanonicalBase).href
     : new URL(route.Path.slice(publicBase.length), contract.CanonicalBase).href;
   const fragmentNotices = route.Fragments.map((fragment) => {
+    // The main notice already explains these anchors. Keep the old IDs.
+    if (route.Status === "tombstone" && fragment.Status === "tombstone" && fragment.Reason === route.Reason) {
+      return `<span id="${escapeHtml(fragment.Id)}"></span>`;
+    }
     const link = fragment.Status === "redirect"
       ? ` It now appears at <a href="${escapeHtml(relativeHref(route.Path, fragment.Target))}">this address</a>.`
       : "";
-    return `<aside class="publication-fragment-notice" id="${escapeHtml(fragment.Id)}"><strong>Retired fragment.</strong> ${escapeHtml(fragment.Reason || route.Reason)}${link}</aside>`;
+    return `<aside class="publication-fragment-notice" id="${escapeHtml(fragment.Id)}"><strong>Retired fragment.</strong> ${renderNotice(fragment.Reason || route.Reason)}${link}</aside>`;
   }).join("\n");
   const redirectScript = route.Status === "redirect" ? `<script>
     (() => {
@@ -454,7 +459,7 @@ function renderRouteRetirement(route, contract, publicBase) {
   </script>` : "";
   const mainMessage = route.Status === "redirect"
     ? `This page has moved to <a href="${escapeHtml(relativeHref(route.Path, route.Target))}">its current address</a>.`
-    : escapeHtml(route.Reason);
+    : renderNotice(route.Reason);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -499,10 +504,10 @@ function materializeRetirements(stageRoot, ledger, currentRoutes, contract, publ
       const link = fragment.Status === "redirect"
         ? ` It now appears at <a href="${escapeHtml(relativeHref(route.Path, fragment.Target))}">this address</a>.`
         : "";
-      return `<aside class="publication-fragment-notice" id="${escapeHtml(fragment.Id)}"><strong>Retired fragment.</strong> ${escapeHtml(fragment.Reason)}${link}</aside>`;
+      return `<aside class="publication-fragment-notice" id="${escapeHtml(fragment.Id)}"><strong>Retired fragment.</strong> ${renderNotice(fragment.Reason)}${link}</aside>`;
     }).join("\n");
     html = html.replace("</head>", `${retirementStyles()}\n  ${script}\n</head>`);
-    html = html.replace("</main>", `${notices}\n</main>`);
+    html = html.replace("</main>", () => `${notices}\n</main>`);
     fs.writeFileSync(documentPath, html, "utf8");
   }
 }
