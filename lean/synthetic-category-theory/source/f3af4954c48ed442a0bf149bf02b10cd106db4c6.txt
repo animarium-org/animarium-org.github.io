@@ -1,0 +1,157 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.GenericRelativeCoslice
+import SCT.Axiom.Bundles
+
+/-! Read the target cone of the transported generic point through the two
+pullbacks that produced it. The matching compares the arrow and its codomain
+simultaneously, before taking their images under weakening.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery]
+namespace SCT.UniversalArrows.GenericUnitFrames
+open SCT SCT.Operations SCT.Theory SCT.Contexts SCT.Contexts.Recovery SCT.MappingAnima.Core
+open SCT.FunctorialityUniversals.UniversalFamilies SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Fibration SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence SCT.Ident.Coherence
+open SCT.Product.UniversalProperty.Calculus SCT.Ident.Triangle SCT.Ident.Inverses SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {C D : CAT Γ} (f : MAP C D)
+
+private def targetFrame : (DirectedPullback.Endpoint.target f).match =₂ DirectedPullback.targetFrame (id₁ D) f := by
+  unfold DirectedPullback.Endpoint.target DirectedPullback.Endpoint.targetOf
+  refine ?_ ∙ cone_change_left_matching _ _
+  unfold DirectedPullback.targetFrame project_pair₂
+  dsimp only [Cone.Pasting.flatten, cone_restrict, cone_swap, ProductProjection.second, DirectedPullback.diagram,
+    DirectedPullback.right, DirectedPullback.base]
+  let n := DirectedPullback.cone (id₁ D) f
+  let a := DirectedPullback.endpoints D
+  let b := Product.Constructions.productMap (id₁ D) f
+  change _ =₂ comp_assoc n.right pr₂ f ∙
+    ((pair_β₂ (id₁ D ◦ pr₁) (f ◦ pr₂) ▷ n.right) ∙ (comp_assoc n.right b pr₂) ⁻¹) ∙
+    (pr₂ ◁ n.match) ∙ (((pair_β₂ ev₀ ev₁ ▷ n.left) ∙ (comp_assoc n.left a pr₂) ⁻¹) ⁻¹)
+  dsimp only [a, b, n]
+  normalize_ident_whiskering
+
+private def sliceFrame (d : MAP One D) :
+    (cosliceFamily d).target_frame =₂ GeometricEndpointSquares.cosliceProjection d := by
+  unfold GeometricEndpointSquares.cosliceProjection cosliceFamily EndpointFiber.family EndpointFiber.familyOfCone
+    retarget_family restrict_triangle project_pair₂
+  let n := EndpointFiber.universal (f := Terminal.Constructions.const d) (g := id₁ D)
+  change _ =₂ comp_unitL (coslice_projection d) ∙
+    ((pair_β₂ (Terminal.Constructions.const d) (id₁ D) ▷ n.right) ∙ (comp_assoc n.right _ pr₂) ⁻¹) ∙
+    (pr₂ ◁ n.match) ∙ (((pair_β₂ ev₀ ev₁ ▷ n.left) ∙ (comp_assoc n.left (endpointMap D) pr₂) ⁻¹) ⁻¹)
+  dsimp only [n]
+  normalize_ident
+
+section Ambient
+variable {P : CAT Γ} (c : MAP P C) (d : MAP P D) (eta : MorphismFamily d (f ◦ c))
+    (B : SCT.Over.BaseChange.Presentation d
+      ⟨DirectedPullback.category (id₁ D) f, DirectedPullback.left (id₁ D) f⟩)
+open PrescribedInputs
+local notation "rep" => Left.representedPoint f c d eta B
+local notation "src" => DirectedPullback.Endpoint.target f
+local notation "sq" => DirectedPullback.ArrowConeFamilies.image (id₁ D) f d c
+  (Left.input f c d eta) rep (Left.representedImage f c d eta B)
+
+private def representedTarget : cone_restrict rep src ≅ᶜ TargetCoordinates.ofFamily f c eta := by
+  refine ⟨(sq).arrow, Left.objectImage f c d eta B, ?_⟩
+  let r := rep
+  let h := (sq).arrow
+  let v := Left.objectImage f c d eta B
+  let a := DirectedPullback.diagram (id₁ D) f
+  let l := DirectedPullback.right (id₁ D) f
+  let e := DirectedPullback.targetFrame (id₁ D) f
+  let frame := restrict_triangle ev₁ a e r
+  have edge := (sq).targetSquare
+  change ((id₂ _ ∙ eta.target_frame) ∙ (ev₁ ◁ h)) =₂
+    (((f ◁ v) ∙ comp_assoc r l f) ∙ frame) at edge
+  calc
+    _ =₂ (id₂ _ ∙ eta.target_frame) ∙ (ev₁ ◁ h) := by exact comp₂_cong ((Single.comp₂_unitL _) ⁻¹) (id₂ _)
+    _ =₂ _ := by exact edge
+    _ =₂ (f ◁ v) ∙ (comp_assoc r l f ∙ frame) := by exact comp₂_assoc _ _ _
+    _ =₂ _ := by
+      exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _)
+        (comp₂_cong (preWhisker r ◁ (targetFrame f) ⁻¹) (id₂ _)))
+end Ambient
+
+section Fiber
+local notation "I" => coreAnima D
+local notation "K" => SCT.Axiom.extension I
+local notation "W" => ContextExtension.weakening K
+local notation "M" => Core.map W
+local notation "d" => SCT.Theory.ContextTheory.ofAxioms.genericCorePoint D
+local notation "p" => DirectedPullback.left (id₁ D) f
+local notation "q" => coreProjection p
+local notation "cf" => ContextualFiber.cone (K).sums (K).terminalSum p (coreInclusion D)
+local notation "src" => DirectedPullback.Endpoint.target f
+local notation "s" => TargetCoordinates.weaken f I src
+local notation "t" => cone_swap s
+local notation "r" => SliceEndpointFibers.coslice d
+local notation "ur" => SliceEndpointFibers.cosliceUniversal d
+local notation "fiber" => cone_change_left ((GenericRelativeCoslice.source f) ⁻¹) cf
+local notation "k" => RightFibers.comparison t ev₀ d r ur fiber
+local notation "raw" => RightFibers.cone t ev₀ d r ur fiber
+local notation "e" => GeometricEndpointSquares.cosliceProjection d
+local notation "native" => cone_swap (cone_change_right e raw)
+local notation "inner" => pullback_cone (Cone.right t) (Cone.left r)
+local notation "flat" => SCT.Cone.Pasting.flatten (Cone.left r) ev₁ (cone_swap t) (cone_swap inner)
+
+private def fiberTarget : TargetCoordinates.read (M f) d native ≅ᶜ cone_restrict (Cone.left cf) s := by
+  let a := (cosliceFamily d).arrow
+  let old := RightFibers.intermediateCone t ev₀ d r
+  calc
+    _ ≅ᶜ LegChange.along a ev₁ e native := by
+      apply cone_retarget_match_identification
+      exact comp₂_cong (id₂ _) (comp₂_cong (preWhisker _ ◁ sliceFrame d) (id₂ _))
+    _ ≅ᶜ Composite.cone a ev₁ (cone_change_left (e ⁻¹) native) := by exact cone_inverse (LegChange.alongImage _ _ _ _)
+    _ ≅ᶜ Composite.cone a ev₁ (cone_swap raw) := by
+      exact Composite.compare _ _ (cone_swap_identification (cone_compose (cone_change_right_inverse e raw)
+        (cone_change_right_identification _ (cone_swap_twice _))))
+    _ ≅ᶜ Composite.cone a ev₁ (cone_restrict k (cone_swap old)) := by
+      exact Composite.compare _ _ (cone_inverse (cone_swap_restrict k old))
+    _ ≅ᶜ Composite.cone a ev₁ (cone_restrict k flat) := by
+      exact Composite.compare _ _ (cone_identification_restrict_One _ (cone_swap_twice _))
+    _ ≅ᶜ cone_restrict k (Composite.cone a ev₁ flat) := by exact cone_inverse (Composite.restrict _ _ _ _)
+    _ ≅ᶜ cone_restrict k (cone_restrict (Cone.left inner) (cone_swap t)) := by
+      exact cone_identification_restrict_One _ (SCT.Cone.Pasting.composite _ _ _ _)
+    _ ≅ᶜ cone_restrict ((Cone.left inner) ◦ k) (cone_swap t) := by exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict (Cone.left cf) (cone_swap t) := by
+      exact cone_action_One _ (RightFibers.image t ev₀ d r ur fiber).left
+    _ ≅ᶜ _ := by exact cone_identification_restrict_One _ (cone_swap_twice s)
+variable (c : MAP (Core D) C) (eta : MorphismFamily (coreInclusion D) (f ◦ c))
+local notation "S" => PrescribedCoreUnits.prescribed f c eta
+local notation "z" => pullback_factor (SCT.Theory.ContextTheory.SectionPoint.cone («I» := I) q S)
+local notation "i" => generic (K).sums (K).terminalSum
+local notation "g" => M c ◦ i
+local notation "rep" => PrescribedInputs.Left.representedPoint f c (coreInclusion D) eta (overCore p)
+local notation "B" => GenericRelativeCoslice.Prescribed.cone f c eta
+local notation "eta₁" => TargetCoordinates.atPoint f I c (coreInclusion D) eta i
+local notation "wk" => TargetCoordinates.weaken f I
+
+/-- The target equation uses the image under the weakened f of the same
+object identification that compares the two cones. -/
+def targetImage : TargetCoordinates.read (M f) d B ≅ᶜ TargetCoordinates.ofFamily (M f) g eta₁ := by
+  calc
+    _ ≅ᶜ cone_restrict z (TargetCoordinates.read (M f) d native) := by
+      exact cone_inverse (LegChange.alongRestrict _ _ _ _ _)
+    _ ≅ᶜ cone_restrict z (cone_restrict (Cone.left cf) s) := by
+      exact cone_identification_restrict_One _ (fiberTarget f)
+    _ ≅ᶜ cone_restrict ((Cone.left cf) ◦ z) s := by exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict (M rep ◦ i) s := by
+      exact cone_action_One _ (GenericRelativeCoslice.Prescribed.commaImage f c eta)
+    _ ≅ᶜ cone_restrict i (cone_restrict (M rep) (wk src)) := by exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict i (wk (cone_restrict rep src)) := by
+      exact cone_identification_restrict_One _ (TargetCoordinates.weakenRestrict f I _ _)
+    _ ≅ᶜ cone_restrict i (wk (TargetCoordinates.ofFamily f c eta)) := by
+      exact cone_identification_restrict_One _ (TargetCoordinates.weakenCompare f I
+        (representedTarget f c (coreInclusion D) eta (overCore p)))
+    _ ≅ᶜ _ := by exact TargetCoordinates.atPointImage f I c (coreInclusion D) eta i
+
+end Fiber
+end SCT.UniversalArrows.GenericUnitFrames
+end

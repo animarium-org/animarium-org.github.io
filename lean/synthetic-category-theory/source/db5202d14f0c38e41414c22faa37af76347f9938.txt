@@ -1,0 +1,91 @@
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.EndpointEvaluation.EndpointSquare
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS04_ConservativeFibrations.ConservativePullbacks
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS01_DirectedPullbacks.DirectedPullbacks
+import SCT.Axiom.Bundles
+
+/-! Anima fibers of an anima-indexed slice, the fiber prerequisite in
+lem:Anima_Indexed_Slice_Is_Right_Fibration. Coherent conservativity applies
+to the actual directed cone, so no comparison with a separately constructed
+dependent sum of Homs is needed. Cartesianness remains a separate obligation.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Rezk] [SCT.Axiom.Recognition] [SCT.Axiom.Universality]
+namespace SCT.FunctorialityUniversals.AnimaIndexedSlices
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Groupoid
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.Functoriality SCT.Product.Constructions
+open SCT.Product.UniversalProperty SCT.Product.UniversalProperty.Calculus
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Over SCT.Over.Factorization SCT.Ident.Coherence SCT.MappingAnima.Core
+open SCT.FunctorialityUniversals.Conservativity
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {X A P Z : CAT Γ}
+
+/-- A constant first coordinate and a groupoid second coordinate make the
+entire interval diagram constant. The constructed vertex keeps both images. -/
+def productConstant (groupoid : IsGroupoid A) (H : MAP (P ×ₛ «[1]») (X ×ₛ A))
+    (first : ConstantPresentation (pr₁ ◦ H)) : ConstantPresentation H := by
+  let second := presentConstant groupoid (pr₂ ◦ H)
+  refine ⟨pair first.vertex second.vertex, ?_⟩
+  apply pair₂
+  · calc
+      _ =₁ first.vertex ◦ pr₁ := by exact first.image
+      _ =₁ _ := by exact (project_pair₁ _ _ _) ⁻¹
+  · calc
+      _ =₁ second.vertex ◦ pr₁ := by exact second.image
+      _ =₁ _ := by exact (project_pair₂ _ _ _) ⁻¹
+
+/-- Projection past an anima parameter reflects whole constant-arrow families. -/
+def projectionConservative (groupoid : IsGroupoid A) :
+    ReflectsConstants (pr₁ : MAP (X ×ₛ A) X) := by
+  intro P family given
+  let H := funUncurry family
+  have first : ConstantPresentation (pr₁ ◦ H) := by
+    refine ⟨factor given, ?_⟩
+    calc
+      _ =₁ funUncurry (funPost pr₁ ◦ family) := by exact (funPost_uncurry _ _) ⁻¹
+      _ =₁ funUncurry (identityArrow ◦ factor given) := by
+        exact (evaluate_cong funEval (triangle given)) ⁻¹
+      _ =₁ _ := by exact Constants.restriction _
+  let constant := productConstant groupoid H first
+  refine FunctorOverBase.functor_over constant.vertex ?_
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal «[1]» (X ×ₛ A))
+  calc
+    _ =₁ constant.vertex ◦ pr₁ := by exact Constants.restriction _
+    _ =₁ _ := by exact constant.image ⁻¹
+
+variable {categories : Localization.InvertingCategories Γ}
+  (interval : Realization.Presentation categories («[1]» (Γ := Γ)))
+  (t : MAP A X) (anima : isAn A)
+  (endpointEmbedding : SCT.Embedding.IsEmbedding (identityArrow (C := X ×ₛ X)))
+local notation "p" => DirectedPullback.left (id₁ X) t
+
+/-- The actual projection of the paired-endpoint pullback is conservative. -/
+def conservative : ReflectsConstants p :=
+  Conservativity.compose (DirectedPullback.base (id₁ X) t) pr₁
+    (Conservativity.pullbackReflection (DirectedPullback.cone (id₁ X) t)
+      (pullback_cone_isPullback _ _)
+      (Realization.Endpoints.reflectConstants interval SCT.Axiom.Universality.universality) endpointEmbedding)
+    (projectionConservative (SCT.Axiom.Recognition.recognition.toGroupoid anima))
+
+variable (baseEmbedding : SCT.Embedding.IsEmbedding (identityArrow (C := X)))
+
+/-- Any supplied pullback of the projection along an anima is an anima.
+The original cone matching, rather than only its two projections, is used. -/
+def animaPullback {B : CAT Γ} (b : MAP B X) (bAnima : isAn B)
+    (s : Cone p b Z) (universal : IsPullback s) : isAn Z :=
+  SCT.Axiom.Recognition.recognition.toAnima (Conservativity.pullbackGroupoid s universal
+    (conservative interval t anima endpointEmbedding)
+    (SCT.Axiom.Recognition.recognition.toGroupoid bAnima) baseEmbedding)
+
+/-- The literal core pullback occurring in the cartesian groupoid-fiber test. -/
+def coreFiber : isAn (Pullback (coreInclusion X) p) :=
+  animaPullback interval t anima endpointEmbedding baseEmbedding
+    (coreInclusion X) (core_isAn X) (cone_swap (pullback_cone (coreInclusion X) p))
+    (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))
+
+end SCT.FunctorialityUniversals.AnimaIndexedSlices

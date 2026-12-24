@@ -1,0 +1,155 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS03_FiberwiseRightAdjoints.ContextualRelativeRightAdjointCriterion
+import SCT.Theory.ContextSubstitutionInterval
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS01_GenericPoint.RecoveryAxiom
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS03_SubstitutionPullback.SubstitutionAxiom
+import SCT.Axiom.Bundles
+
+/-! Fiberwise recognition at the single universal object of the base. Substitute
+the generic fiber adjunction along the map of cores induced by q, and apply
+terminality using the full images of both substituted pullbacks.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Weakening]
+  [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum] [SCT.Axiom.TerminalSum]
+  [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+  [SCT.Axiom.Universality]
+namespace SCT.RelativeAdjunctions.GenericBaseRightAdjointCriterion
+open SCT SCT.Operations SCT.Over SCT.Over.BaseChange SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction SCT.Adjunction.HomComparison
+open SCT.Fibration SCT.Fibration.Cocartesian SCT.FunctorialityUniversals SCT.UniversalArrows SCT.Theory SCT.FunctorCategory
+open SCT.Ident.Triangle SCT.Isomorphism SCT.Terminal SCT.Terminal.Constructions SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Universality SCT.Equivalence SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT.Cone.Calculation SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation SCT.Tactics.IdentificationNormalization
+open SCT.Contexts SCT.FunctorialityUniversals.UniversalFamilies SCT.MappingAnima.Core
+open SCT.FunctorCategory.Functoriality
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S} (F : FunctorOverBase X Y)
+open SCT.MappingAnima.Functoriality SCT.FunctorCategory.CoreOfFun SCT.Over.Factorization SCT.Equivalence.Whiskering
+local notation "A" => coreAnima S
+local notation "B" => coreAnima Y.category
+local notation "K" => SCT.Axiom.extension A
+local notation "J" => SCT.Axiom.extension B
+local notation "WA" => ContextExtension.weakening K
+local notation "WB" => ContextExtension.weakening J
+local notation "N" => Core.map WA
+local notation "M" => Core.map WB
+local notation "d" => SCT.Axiom.Substitution.substitution («A» := A) («B» := B) (mapPost (C := One) Y.map)
+local notation "G" => SubstitutionData.change d
+local notation "H" => Core.map G
+local notation "l" => Substitution.Constants.component (SubstitutionData.constants d)
+local notation "s" => SCT.Theory.ContextTheory.ofAxioms.genericCorePoint S
+local notation "w" => SCT.Theory.ContextTheory.ofAxioms.genericCorePoint Y.category
+local notation "t" => M Y.map ◦ w
+local notation "a" => Recovery.generic (K).sums (K).terminalSum
+local notation "b" => Recovery.generic (J).sums (J).terminalSum
+local notation "FA" => RelativeFamilies.functor («W» := WA) F
+local notation "FB" => RelativeFamilies.functor («W» := WB) F
+local notation "V" => BaseChange.canonical s (RelativeFamilies.object («W» := WA) Y)
+local notation "Z" => BaseChange.canonical s (RelativeFamilies.object («W» := WA) X)
+local notation "k" => (BaseChange.map Z V FA).functor
+
+private def baseAt : ((l S).functor ◦ (H s ◦ (G).back)) =₁ t := by
+  let v := coreInclusion S
+  let c := mapPost (C := One) Y.map
+  calc
+    _ =₁ (l S).functor ◦ ((H (N v) ◦ H a) ◦ (G).back) := (l S).functor ◁ ((G).comp _ _ ▷ _)
+    _ =₁ ((l S).functor ◦ H (N v)) ◦ (H a ◦ (G).back) := (comp_assoc _ _ _) ⁻¹ ∙ ((l S).functor ◁ comp_assoc _ _ _)
+    _ =₁ (M v ◦ (l (Core S)).functor) ◦ (H a ◦ (G).back) := (d).constants.naturality v ▷ _
+    _ =₁ M v ◦ (M c ◦ b) := (M v ◁ (d).genericPoint) ∙ comp_assoc _ _ _
+    _ =₁ M (v ◦ c) ◦ b := (((WB).comp _ _) ⁻¹ ▷ b) ∙ (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := comp_assoc _ _ _ ∙ (((WB).comp _ _ ∙ (WB).point (coreNatural Y.map)) ▷ b)
+
+private def baseFrame : ((l S).functor ◦ H s) =₁ (t ◦ (G).terminal.functor) := by
+  apply factor (factor_through_preWhisker (G).back (equiv_inverse (G).terminal.isEquiv) _)
+  exact (comp_assoc _ _ _) ⁻¹ ∙ ((t ◁ (G).terminal.isEquiv.right_inverse_law) ∙ ((comp_unitR t) ⁻¹ ∙ (baseAt (Y := Y) ∙ comp_assoc _ _ _)))
+
+private def mappedPullback {C D E P : CAT (extend Γ A)} {f : MAP C E} {h : MAP D E} (c : Cone f h P)
+    (pb : IsPullback c) : IsPullback (Contexts.ConeTransport.cone G c) := by
+  apply isPullback_cone_identification (Contexts.ConeTransport.factorBeta (d).finite c)
+  exact restrictIsPullback _ _ ((d).pullbacks _ _) (Substitution.mapEquivalence G pb)
+
+local notation "target" => Projected.read _ _ (M Y.map) t (l Y.category).functor (G).terminal.functor (l S).functor
+  ((d).constants.naturality Y.map) (baseFrame (Y := Y)) (Contexts.ConeTransport.cone G (V).cone)
+
+private def targetUniversal : IsPullback target := by
+  apply EquivalentCospans.preserves
+  · exact (l Y.category).isEquiv
+  · exact (G).terminal.isEquiv
+  · exact (l S).isEquiv
+  · exact mappedPullback (Y := Y) (V).cone (V).universal
+
+local notation "old" => (⟨k, (Z).cone.left, (liftImage V (comp_over FA (Z).projection)).left⟩ :
+  Cone (V).cone.left (N F.functor) (Z).category)
+local notation "sq" => Projected.read _ _ (target).left (M F.functor) (id₁ _) (l X.category).functor (l Y.category).functor
+  ((comp_unitR _) ⁻¹) ((d).constants.naturality F.functor) (Contexts.ConeTransport.cone G old)
+
+private def squareUniversal : IsPullback sq := by
+  apply EquivalentCospans.preserves
+  · exact id_isEquiv _
+  · exact (l X.category).isEquiv
+  · exact (l Y.category).isEquiv
+  · exact mappedPullback (Y := Y) old (MapSquare.reverseUniversal Z V FA)
+
+variable {categories : Localization.InvertingCategories Γ} (interval : Realization.Presentation categories («[1]» (Γ := Γ)))
+  (p : IsCocartesianFibration X.map) (q : IsCocartesianFibration Y.map)
+abbrev Condition := CocartesianFunctor.IsCocartesian X.map Y.map F.functor ((F.cell ⁻¹) ∙ comp_unitL X.map) (SCT.Axiom.Rezk.rezk _) p q ×
+  FiberwiseRightAdjoint.AdjunctionAt F A s
+
+def forward {R : FunctorOverBase Y X} (given : Relative.CounitPresentation F R) : Condition F p q :=
+  ⟨LeftAdjointPreservation.cocartesian F R given p q,
+    ContextualRightAdjointCriterion.fiber F given A s⟩
+
+abbrev SectionAt := RightAdjointSection k
+
+local notation "pb" => targetUniversal (Y := Y)
+local notation "inp" => FaceInsertion.pointCone (M Y.map) w
+local notation "y₀" => UniversalCone.factor («s» := target) (e := pb) inp
+local notation "fr" => ConeIdentification₁.left (UniversalCone.β («s» := target) (e := pb) inp)
+local notation "presHyp" => CocartesianFunctor.IsCocartesian X.map Y.map F.functor ((F.cell ⁻¹) ∙ comp_unitL X.map)
+  (SCT.Axiom.Rezk.rezk _) p q
+
+private def terminal (pres : presHyp)
+    {r : MAP (Core.obj G (V).category) (Core.obj G (Z).category)} (fiber : Data (Cone.left sq) r) :=
+  FiberwiseRightAdjoint.terminal FB target pb sq (squareUniversal F) fiber y₀ w fr _ _
+    (ContextualFiberCounit.preservation F B p q pres)
+
+def converse (given : Condition F p q) : Σ R : FunctorOverBase Y X, Relative.CounitPresentation F R := by
+  let sub := WeakenedAdjunction.adjunction G (d).finite.products (d).walkingInterval given.2.2
+  let fiber := sub.changeFunctors ((comp_unitL (H k)) ⁻¹) (id₂ _)
+  exact GenericTerminalCounit.relative F interval _ _ (terminal F p q given.1 fiber)
+    (FiberwiseRightAdjoint.vertical FB target sq fiber y₀ w fr)
+
+/-- For a cocartesian functor, a right adjoint section in the universal
+base fiber gives a right adjoint section of the underlying functor. -/
+def rightSection (pres : presHyp) (given : SectionAt F) :
+    RightAdjointSection F.functor := by
+  let sub := (WeakenedTerminalSection.terminalSection G (d).finite.products (d).walkingInterval k
+    (TerminalSection.ofAdjointSection (SCT.Axiom.Rezk.rezk _) given)).adjointSection
+  let fiber := sub.changeFunctors ((comp_unitL (H k)) ⁻¹) (id₂ _)
+  have component : InverseData (counitAt fiber.adjunction y₀) := (fiber.counitInverse.restrict y₀).retarget _ _
+  apply GenericTerminalCounit.rightSection F interval _ _ (terminal F p q pres fiber.adjunction)
+  exact (component.postcompose (target).left).retarget _ _
+
+/-- Restricting an absolute right adjoint section uses the complete pullback
+square of the induced fiber map. -/
+def restrictSection (given : RightAdjointSection F.functor) : SectionAt F := by
+  let weak := (WeakenedTerminalSection.terminalSection WA (K).finite.products (K).interval F.functor
+    (TerminalSection.ofAdjointSection (SCT.Axiom.Rezk.rezk _) given)).adjointSection
+  exact SCT.Theory.UnivalentTheory.rightSectionBaseChange
+    ⟨(Z).category, MapSquare.cone Z V FA, MapSquare.universal Z V FA⟩ weak
+
+include interval in
+theorem section_iff_nonempty (pres : presHyp) :
+    Nonempty (RightAdjointSection F.functor) ↔ Nonempty (SectionAt F) :=
+  ⟨fun ⟨sec⟩ => ⟨restrictSection F sec⟩, fun ⟨sec⟩ => ⟨rightSection F interval p q pres sec⟩⟩
+
+include interval in
+theorem iff_nonempty :
+    Nonempty (Σ R : FunctorOverBase Y X, Relative.CounitPresentation F R) ↔ Nonempty (Condition F p q) :=
+  ⟨fun ⟨⟨_, given⟩⟩ => ⟨forward F p q given⟩, fun ⟨b₀⟩ => ⟨converse F interval p q b₀⟩⟩
+end SCT.RelativeAdjunctions.GenericBaseRightAdjointCriterion

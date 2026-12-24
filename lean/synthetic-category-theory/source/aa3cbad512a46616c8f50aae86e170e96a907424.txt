@@ -1,0 +1,81 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS02_FiberCounits.CounitIntervalDatum
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS04_BaseChange.BaseChangeTheory
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+import SCT.Axiom.Bundles
+
+/-! For every prescribed Hom datum, the adjunction in the terminal fiber of
+its interval pullback gives a counit with contractible lifts over that datum.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Universality]
+namespace SCT.RelativeAdjunctions.IntervalFiberCounit
+open SCT SCT.Operations SCT.Over SCT.Over.BaseChange SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction SCT.Adjunction.HomComparison
+open SCT.Fibration SCT.Fibration.Pointwise SCT.FunctorialityUniversals SCT.Theory SCT.FunctorCategory
+open SCT.Isomorphism SCT.Terminal SCT.Terminal.Constructions SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Cone SCT.Cone.Universality SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+
+section Fiber
+variable {Γ : Context} {S P : CAT Γ} {t : MAP One S} {X Y : CategoryOverBase S}
+  (B : Presentation t X) (D : Presentation t Y) (F : FunctorOverBase X Y)
+  {r : MAP D.category B.category} (A : Data (BaseChange.map B D F).functor r)
+  (y : MAP P D.category)
+local notation "l" => (BaseChange.map B D F).functor
+local notation "sq" => (⟨l, B.cone.left, (liftImage D (comp_over F B.projection)).left⟩ : Cone D.cone.left F.functor B.category)
+local notation "e" => counitAt A y
+
+def counit := retarget_family (Postcomposition.map D.cone.left e) (cone_restrict (r ◦ y) sq).match (id₂ _)
+
+def vertical : InverseData (Postcomposition.map Y.map (counit B D F A y)) := by
+  let a := Postcomposition.map D.cone.right e
+  let lifted := Groupoid.allInvertible ((SCT.Axiom.Recognition.recognition (Γ := Γ)).toGroupoid one_isAn) a.arrow
+  have inv : InverseData a := InverseData.ofLift ⟨lifted.lift, lifted.image⟩
+  let first := FamilySquare.ofComparison (FunctorTriangle.action D.cone.left Y.map D.cone.match e)
+  let second := FamilySquare.ofComparison (FunctorTriangle.action D.cone.right t (id₂ _) e)
+  let posted := (FamilySquare.retarget (Postcomposition.map D.cone.left e) (cone_restrict (r ◦ y) sq).match (id₂ _)).postcompose Y.map
+  exact InverseData.ofSquare (FamilySquare.compose second.inverse (FamilySquare.compose first posted.inverse)) (inv.postcompose t)
+
+end Fiber
+
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S} (F : FunctorOverBase X Y)
+  (a : MAP One X.category) (w : MAP One Y.category) (gamma : MAP One (Hom Y.category (F.functor ◦ a) w))
+local notation "u" => HomComposition.Points.family (F.functor ◦ a) w gamma
+local notation "v" => Y.map ◦ Points.decode (MorphismFamily.arrow u)
+variable (B : Presentation (Y.map ◦ Points.decode (HomComposition.Points.family (F.functor ◦ a) w gamma).arrow) X)
+  (D : Presentation (Y.map ◦ Points.decode (HomComposition.Points.family (F.functor ◦ a) w gamma).arrow) Y) (I : Presentation one B.over) (J : Presentation one D.over)
+local notation "rel" => BaseChange.map B D F
+local notation "l" => (rel).functor
+variable {r : MAP J.category I.category} (A : Data (BaseChange.map I J (BaseChange.map B D F)).functor r)
+  (pFib : IsCocartesianFibration X.map) (qFib : IsCocartesianFibration Y.map)
+  (pres : CocartesianFunctor.IsCocartesian X.map Y.map F.functor ((F.cell ⁻¹) ∙ comp_unitL X.map) (SCT.Axiom.Rezk.rezk _) pFib qFib)
+local notation "x" => CounitIntervalDatum.source F u B D
+local notation "sx" => CounitIntervalDatum.sourceFrame F u B D
+local notation "y" => CounitIntervalDatum.targetPoint F u D J
+local notation "sy" => CounitIntervalDatum.targetFrame F u D J
+local notation "z" => I.cone.left ◦ (r ◦ y)
+local notation "eps" => counit I J rel A y
+variable {c : MAP One X.category} (sz : (B.cone.left ◦ (I.cone.left ◦ (r ◦ CounitIntervalDatum.targetPoint F (HomComposition.Points.family (F.functor ◦ a) w gamma) D J))) =₁ c)
+local notation "sq" => (⟨l, B.cone.left, (liftImage D (comp_over F B.projection)).left⟩ : Cone D.cone.left F.functor B.category)
+
+/-- The chosen right-adjoint object may have an independent specified image c
+in the total category. The counit in the total Hom action retains this frame. -/
+def projected := retarget_family (Postcomposition.map D.cone.left eps) ((F.functor ◁ sz) ∙ (cone_restrict z sq).match) sy
+
+def fiber : IsEquiv (pullback₂ (f := TerminalFiberCounit.action F.functor (projected F a w gamma B D I J A sz) a) (g := gamma)) := by
+  let im := (liftImage D (comp_over F B.projection)).left
+  let pres' := SCT.Theory.UnivalentTheory.ofAxioms.cocartesianFunctorBaseChange X.map Y.map F.functor _ B.cone.right D.cone.right l
+    (((rel).cell ⁻¹) ∙ comp_unitL _) v B.cone.left D.cone.left (B.cone.match ⁻¹)
+    (SwappedCone.isPullback (e := B.universal)) (D.cone.match ⁻¹) (SwappedCone.isPullback (e := D.universal)) im pFib qFib pres
+  have represented := TerminalFiberCounit.ofCocartesianFunctor I J rel A y (id₂ _) interval_one_terminal x one_isAn _ _ pres'
+  let datum := extension (terminate One) (restrict_family (CounitIntervalDatum.lifted F u B D J) (terminate One))
+  exact BaseChangeCounitHoms.fiber B D F sx sz sy eps (vertical I J rel A y) datum gamma
+    (CounitIntervalDatum.projects F u B D J gamma (Calculation.refl _)) represented
+
+end SCT.RelativeAdjunctions.IntervalFiberCounit

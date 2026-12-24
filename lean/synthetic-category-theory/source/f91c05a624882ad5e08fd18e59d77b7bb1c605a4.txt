@@ -1,0 +1,92 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.EndpointFamilyAnima
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS10_IntervalTest.FamilyLocalCocartesianDatum
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS10_IntervalTest.FamilyLocalIntervalPoint
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.LocalArrowWeakening
+import SCT.Axiom.Bundles
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+
+/-! Composition closure in single anima extensions detects the native Hom
+map of a family. The generic target datum supplies its own parameter.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+namespace SCT.Fibration.Cocartesian.CompositionRecognition.Family
+open SCT SCT.Operations SCT.Theory SCT.Contexts SCT.Fibration.Pointwise SCT.Fibration.Recognition
+open SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Triangle SCT.Equivalence SCT.MappingAnima.Core SCT.Terminal.Constructions
+open SCT.UniversalArrows.RelativeSliceHom SCT.FunctorCategory.CoreOfFun SCT.FunctorialityUniversals.UniversalFamilies
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : CAT Γ} (p : MAP A B) (P : AN Γ)
+    (u : MAP P.category (Ar A)) (z : MAP P.category A)
+local notation "E" => DirectedEvaluation.source p
+local notation "v" => (identityArrow ◦ z)
+local notation "a" => (E ◦ u)
+local notation "b" => (E ◦ v)
+local notation "Y" => category (f := a) (g := b)
+local notation "L" => coreAnima Y
+local notation "ext" => SCT.Axiom.extension L
+local notation "W" => ContextExtension.weakening ext
+local notation "M" => Contexts.Core.map W
+local notation "i" => Recovery.generic (ContextExtension.sums ext) (ContextExtension.terminalSum ext)
+local notation "d" => (M (coreInclusion Y) ◦ i)
+local notation "dst" => WeakenedHomAction.targetMap L E u v
+local notation "d'" => (dst ◦ d)
+local notation "π₀" => base (f := a) (g := b)
+local notation "π₁" => base (f := M E ◦ M u) (g := M E ◦ M v)
+local notation "t" => (π₀ ◦ coreInclusion Y)
+local notation "k" => (M t ◦ i)
+local notation "s" => EndpointReindexingCartesian.actionSquare (M E) (M u) (M v) (M E ◦ M u) (M E ◦ M v) (id₂ _) (id₂ _) k
+local notation "univ" => EndpointReindexing.isPullback (M E ◦ M u) (M E ◦ M v) k
+
+private def datumCone : Cone π₁ k One := by
+  have proj : (π₁ ◦ dst) =₁ M π₀ :=
+    comp_unitL _ ∙ (pullback_factor_β (WeakenedHomAction.targetCone L E u v)).right
+  refine ⟨d', id₁ _, ?_⟩
+  calc
+    _ =₁ (π₁ ◦ dst) ◦ d := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ M π₀ ◦ d := by exact proj ▷ d
+    _ =₁ (M π₀ ◦ M (coreInclusion Y)) ◦ i := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ k := by exact ((W).comp _ _) ⁻¹ ▷ i
+    _ =₁ _ := by exact (comp_unitR k) ⁻¹
+
+/-- Only local lifts, composition closure and locality at the index of the
+generic target datum in a single extension are needed for this Hom test. -/
+def hom (lc : LocallyCocartesianLifts (M p)) (closed : Closed (M p))
+    (localAt : IsLocallyCocartesianArrow (M p) (FamilyLocalIntervalPoint.atGeneric L u t)) :
+    IsEquiv (CocartesianArrow.homMap p u z) := by
+  let h := CocartesianArrow.homMap p u z
+  let R := (SCT.Axiom.Recognition.recognition (Γ := Γ))
+  apply SCT.Theory.FunctorialityTheory.leftOfContractibleFibers h (GroupoidBases.left h
+    (R.toGroupoid (EndpointFamilyAnima.anima P a b)) (R.toGroupoid (EndpointFamilyAnima.anima P u v)))
+  apply equiv_transport (terminal_identification _ _)
+  apply ParameterizedCancellation.ascend (WeakenedHomAction.square L E u v)
+    (WeakenedHomAction.universal L E u v) d d' (id₂ _)
+  let c := datumCone p P u z
+  let point := UniversalCone.factor (e := univ) c
+  apply ParameterizedCancellation.descend s
+    (EndpointReindexingCartesian.actionUniversal _ _ _ _ _ _ _ k) point d' (UniversalCone.β₁ (e := univ) c)
+  let sx := restrict_triangle (M E) (M u) (id₂ _) k
+  let sy := restrict_triangle (M E) (M v) (id₂ _) k
+  let qx := id₂ (M u ◦ k)
+  let qy := id₂ (M v ◦ k)
+  let change := Changes.map ((M E ◁ qx) ∙ sx ⁻¹) ((M E ◁ qy) ∙ sy ⁻¹)
+  let native := CompositionFunctoriality.map (M E) (M u ◦ k) (M v ◦ k)
+  let sq : Cone native change (category (f := M u ◦ k) (g := M v ◦ k)) :=
+    ⟨Changes.map qx qy, (s).right, (HomInputEquivalence.comparison (M E) sx sy qx qy) ⁻¹⟩
+  apply ParameterizedCancellation.ascend sq (isPullback_from_left_isEquiv (Changes.isEquiv _ _) _ (Changes.isEquiv _ _))
+    point (change ◦ point) (id₂ _)
+  exact FamilyLocalCocartesianDatum.atDatum L p u z k _ lc closed
+    (LocalArrowWeakening.changePoint _ (FamilyLocalIntervalPoint.restrict L u t) localAt)
+
+end SCT.Fibration.Cocartesian.CompositionRecognition.Family
+end

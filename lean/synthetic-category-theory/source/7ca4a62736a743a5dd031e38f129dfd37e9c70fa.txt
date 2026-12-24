@@ -1,0 +1,98 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS08_LocalArrows.LocalCocartesianFactorization
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.RelativeSliceHomSquares
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+import SCT.Axiom.Bundles
+
+/-! Compute both sides of local vertical factorization as pullbacks of the
+original total-category Hom action along the specified base arrow. The
+base arrow is obtained from the unique family into the terminal endpoint.
+The map between these lift spaces acts by actual precomposition in the
+total category.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback]
+namespace SCT.Fibration.Cocartesian.LocalLiftFibers
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.Pointwise SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Terminal SCT.Terminal.Constructions
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.UniversalArrows.RelativeSliceHom SCT.Ident.Coherence SCT.Ident.Specialization SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B I H P : CAT Γ} {p : MAP A B} {b : MAP I B}
+  (s : Cone p b H) (given : IsPullback s) (u z : MAP P H) (t : MAP One I)
+  (terminal : IsTerminal t) (frame : (s.right ◦ z) =₁ const t)
+local notation "K" => NativeSquare.leftMap s u z
+local notation "G" => NativeSquare.rightMap s u z
+local notation "i" => base (f := s.right ◦ u) (g := s.right ◦ z)
+local notation "iso" => LocalFactorization.homIntoTerminal t terminal (s.right ◦ u) (s.right ◦ z) frame
+local notation "raw" => NativeSquare.square s given u z
+
+/-- The prescribed base map uses the inverse of the terminal Hom's parameter
+projection over P. -/
+def baseArrow := G ◦ IsEquiv.inverse iso
+
+private def baseTriangle : (id₁ _ ◦ G) =₁ (baseArrow s u z t terminal frame ◦ i) := by
+  calc
+    _ =₁ G := comp_unitL _
+    _ =₁ G ◦ id₁ _ := (comp_unitR _) ⁻¹
+    _ =₁ G ◦ ((iso).inverse ◦ i) := G ◁ (iso).left_inverse_law
+    _ =₁ _ := (comp_assoc _ _ _) ⁻¹
+
+local notation "prescribed" => baseArrow s u z t terminal frame
+local notation "l" => (comp_unitR K) ⁻¹ ∙ comp_unitL K
+local notation "r" => baseTriangle s u z t terminal frame
+local notation "read" => Projected.read K G K prescribed (id₁ _) i (id₁ _) l r raw
+local notation "leftMap" => CompositionFunctoriality.map s.left u z
+local notation "param" => base (f := u) (g := z)
+
+/-- The cone's left leg is the actual Hom functor induced by the original
+total projection. Its right leg is the native parameter. -/
+def cone : Cone K prescribed (category (f := u) (g := z)) :=
+  cone_change_legs read leftMap param (comp_unitL _) (Functoriality.baseImage s.right u z _ _ (id₂ _) (id₂ _))
+
+def universal : IsPullback (cone s given u z t terminal frame) := by
+  apply isPullback_cone_identification (cone_change_legs_β _ _ _ _ _)
+  exact EquivalentCospans.preserves K G K prescribed (id₁ _) i (id₁ _) l r
+    (id_isEquiv _) iso (id_isEquiv _) raw (NativeSquare.universal s given u z)
+
+section Precompose
+variable {x y : MAP P H} (a : MorphismFamily x y)
+  (h : IsEquiv (CocartesianArrow.homMap s.right a.arrow z))
+local notation "U" => cone s given x z t terminal frame
+local notation "V" => cone s given y z t terminal frame
+local notation "eU" => universal s given x z t terminal frame
+local notation "eV" => universal s given y z t terminal frame
+local notation "pre" => Composition.Precompose.map (SCT.Axiom.Segal.segal H) x y z a
+local notation "totalPre" => Composition.Precompose.map (SCT.Axiom.Segal.segal A) (s.left ◦ x) (s.left ◦ y)
+  (s.left ◦ z) (Postcomposition.map s.left a)
+
+/-- The actual lift-space map, from the fiber for y to the fiber for x. -/
+def map : MAP (Pullback (NativeSquare.leftMap s y z) (baseArrow s y z t terminal frame))
+    (Pullback (NativeSquare.leftMap s x z) (baseArrow s x z t terminal frame)) :=
+  pullback_factor U ◦ (pre ◦ IsEquiv.inverse eV)
+
+def isEquiv : IsEquiv (map s given z t terminal frame a) :=
+  equiv_compose _ _ (equiv_compose _ _ (equiv_inverse eV)
+    (LocalFactorization.precompose s.right a z t terminal frame h)) eU
+
+/-- Its total-category coordinate precomposes the same represented arrow
+by the projected family. -/
+def totalImage : (pullback₁ ◦ map s given z t terminal frame a) =₁ (totalPre ◦ pullback₁) := by
+  let back := (eV).inverse
+  calc
+    _ =₁ (pullback₁ ◦ pullback_factor U) ◦ (pre ◦ back) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (U).left ◦ (pre ◦ back) := by exact (pullback_factor_β U).left ▷ _
+    _ =₁ ((U).left ◦ pre) ◦ back := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (totalPre ◦ (V).left) ◦ back := by
+      exact CompositionFunctoriality.Precompose.matching s.left (SCT.Axiom.Segal.segal H) (SCT.Axiom.Segal.segal A) x y z a ▷ _
+    _ =₁ (totalPre ◦ (pullback₁ ◦ pullback_factor V)) ◦ back := by
+      exact (totalPre ◁ (pullback_factor_β V).left ⁻¹) ▷ _
+    _ =₁ totalPre ◦ ((pullback₁ ◦ pullback_factor V) ◦ back) := by exact comp_assoc _ _ _
+    _ =₁ totalPre ◦ (pullback₁ ◦ (pullback_factor V ◦ back)) := by exact totalPre ◁ comp_assoc _ _ _
+    _ =₁ totalPre ◦ (pullback₁ ◦ id₁ _) := by exact totalPre ◁ (pullback₁ ◁ (eV).right_inverse_law ⁻¹)
+    _ =₁ _ := by exact totalPre ◁ comp_unitR _
+end Precompose
+end SCT.Fibration.Cocartesian.LocalLiftFibers

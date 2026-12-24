@@ -1,0 +1,116 @@
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.EndpointEvaluation.EndpointComparison
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.FunctorPullbacks
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointEquivalences.EndpointSquareAction
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS07_NativeFullFaithfulness.FullyFaithfulConservativity
+import SCT.Axiom.Bundles
+
+/-! Full subcategories are natively fully faithful: direction (3) -> (1) of
+`prop:Fully_Faithful_Functor_Is_Full_Subcategory`. Lift the universal arrow
+family using its coherent core membership. The embedding pullback criterion
+recovers the entire endpoint matching, then the common fiber argument applies.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Universality]
+namespace SCT.FunctorialityUniversals.FullSubcategoryFullFaithfulness
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.MappingAnima.Core SCT.MappingAnima.Points
+open SCT.Cone SCT.Pullback SCT.Pullback.Squares SCT.Equivalence SCT.Embedding
+open SCT.Over SCT.Over.Factorization SCT.Ident.Coherence SCT.Realization
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B P T : CAT Γ}
+
+private def comparisonFrame (D : CAT Γ) : Endpoints.comparison D =₁
+    pair (evAt (C := D) (name zero)) (evAt (C := D) (name one)) :=
+  pair_eq (Endpoints.pointRestriction (name zero)) (Endpoints.pointRestriction (name one))
+
+private def comparisonNatural (f : MAP A B) :
+    (Endpoints.comparison B ◦ funPost f) =₁ (productMap f f ◦ Endpoints.comparison A) := by
+  calc
+    _ =₁ pair (evAt (name zero)) (evAt (name one)) ◦ funPost f := by
+      exact comparisonFrame B ▷ _
+    _ =₁ productMap f f ◦ pair (evAt (name zero)) (evAt (name one)) := by
+      exact SCT.PointEvaluation.PairedCones.frame (name zero) (name one) f
+    _ =₁ _ := by exact productMap f f ◁ (comparisonFrame A) ⁻¹
+
+variable (f : MAP A B)
+  (given : SCT.Subcategory.IsFullSubcategory f)
+  (s : Cone (endpointMap B) (productMap f f) T)
+
+private def boundaryLift : MAP T (Fun (Core «[1]») A) :=
+  (Endpoints.comparisonIsEquiv SCT.Axiom.Universality.universality A).inverse ◦ s.right
+
+private def boundaryLiftImage : (Endpoints.comparison A ◦ boundaryLift f s) =₁ s.right := by
+  calc
+    _ =₁ (Endpoints.comparison A ◦ (Endpoints.comparisonIsEquiv SCT.Axiom.Universality.universality A).inverse) ◦ s.right := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ (A ×ₛ A) ◦ s.right := by
+      exact ((Endpoints.comparisonIsEquiv SCT.Axiom.Universality.universality A).right_inverse_law ⁻¹) ▷ s.right
+    _ =₁ _ := by exact comp_unitL _
+
+private def boundaryImage : (funPost f ◦ boundaryLift f s) =₁
+    (funPre (coreInclusion «[1]») ◦ s.left) := by
+  apply (Embedding.liftIdentification (Embedding.ofEquivalence _
+    (Endpoints.comparisonIsEquiv SCT.Axiom.Universality.universality B)) ?_).identification
+  calc
+    _ =₁ (Endpoints.comparison B ◦ funPost f) ◦ boundaryLift f s := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (productMap f f ◦ Endpoints.comparison A) ◦ boundaryLift f s := by
+      exact comparisonNatural f ▷ _
+    _ =₁ productMap f f ◦ (Endpoints.comparison A ◦ boundaryLift f s) := by
+      exact comp_assoc _ _ _
+    _ =₁ productMap f f ◦ s.right := by exact _ ◁ boundaryLiftImage f s
+    _ =₁ endpointMap B ◦ s.left := by exact s.match ⁻¹
+    _ =₁ (Endpoints.comparison B ◦ funPre (coreInclusion «[1]»)) ◦ s.left := by
+      exact (Endpoints.restriction (D := B)) ⁻¹ ▷ _
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+private def boundaryUncurried : (f ◦ funUncurry (boundaryLift f s)) =₁
+    (funUncurry s.left ◦ productMap (id₁ T) (coreInclusion «[1]»)) := by
+  calc
+    _ =₁ funUncurry (funPost f ◦ boundaryLift f s) := by exact (funPost_uncurry _ _) ⁻¹
+    _ =₁ funUncurry (funPre (coreInclusion «[1]») ◦ s.left) := by
+      exact evaluate_cong funEval (boundaryImage f s)
+    _ =₁ _ := by exact funPre_uncurry _ _
+
+private def coreLift : Factorization f (funUncurry s.left ◦ coreInclusion (T ×ₛ «[1]»)) := by
+  refine FunctorOverBase.functor_over
+    (funUncurry (boundaryLift f s) ◦ ObjectwiseFamilies.objects) ?_
+  calc
+    _ =₁ (f ◦ funUncurry (boundaryLift f s)) ◦ ObjectwiseFamilies.objects := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (funUncurry s.left ◦ productMap (id₁ T) (coreInclusion «[1]»)) ◦ ObjectwiseFamilies.objects := by
+      exact boundaryUncurried f s ▷ _
+    _ =₁ funUncurry s.left ◦ (productMap (id₁ T) (coreInclusion «[1]») ◦ ObjectwiseFamilies.objects) := by
+      exact comp_assoc _ _ _
+    _ =₁ _ := by exact _ ◁ ObjectwiseFamilies.objectsImage
+
+/-- Lift the actual arrow leg, using the full-subcategory contract at T times the interval. -/
+def arrowLift : Factorization (funPost f) s.left := by
+  let lifted := SCT.Subcategory.Factorizations.factorization
+    (ObjectwiseFamilies.coreObjects (coreLift f s)) given
+  refine FunctorOverBase.functor_over (funCurry (factor lifted)) ?_
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal «[1]» B)
+  calc
+    _ =₁ f ◦ funUncurry (funCurry (factor lifted)) := by exact funPost_uncurry _ _
+    _ =₁ f ◦ factor lifted := by exact f ◁ funCurry_β _
+    _ =₁ _ := by exact triangle lifted
+
+/-- The embedding criterion supplies the complete prescribed endpoint matching. -/
+def squareUniversal : IsPullback (Functoriality.EndpointSquare.square f) :=
+  Embedding.pullbackCriterion (Functoriality.EndpointSquare.square f)
+    (Embedding.product f f (SCT.Subcategory.isEmbedding given) (SCT.Subcategory.isEmbedding given))
+    (Embedding.funPreserves «[1]» f (SCT.Subcategory.isEmbedding given))
+    (arrowLift f given (pullback_cone (endpointMap B) (productMap f f)))
+
+def native (x y : MAP P A) : IsEquiv (CompositionFunctoriality.map f x y) :=
+  Functoriality.EndpointSquare.native f (squareUniversal f given) x y
+
+def fullyFaithful : FullyFaithful.Condition f := fun x y => native f given x y
+
+end SCT.FunctorialityUniversals.FullSubcategoryFullFaithfulness

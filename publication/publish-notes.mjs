@@ -1,3 +1,4 @@
+import {installPanel} from './reader-shell-v1/panel.mjs';
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -159,7 +160,10 @@ function validateLocalReferences(root, publicBase) {
       const decodedPath = decodeURIComponent(withoutQuery);
       let target;
       if (!decodedPath) target = htmlPath;
-      else if (decodedPath.startsWith(publicBase)) target = routeDocument(root, relativeRoute(publicBase, decodedPath));
+      else if (decodedPath.startsWith(publicBase)) {
+        const rel = relativeRoute(publicBase, decodedPath);
+        target = rel.startsWith('/_assets/') ? assertManagedPath(root,path.resolve(root,rel.slice(1)),'asset') : routeDocument(root,rel);
+      }
       else target = path.resolve(path.dirname(htmlPath), decodedPath);
       if (fs.existsSync(target) && fs.statSync(target).isDirectory()) target = path.join(target, "index.html");
       if (!fs.existsSync(target)) throw new Error(`${path.relative(root, htmlPath)} links to missing local target ${reference}.`);
@@ -579,9 +583,9 @@ function removeManagedPath(target) {
 
 // GitHub Pages serves the directory index as HTML even though the old
 // download address ends in .pdf.
-export function writePdfRedirect(directory, url, workId) {
+export function writePdfRedirect(directory, url, workId, collectionTitle = null) {
   const target = escapeHtml(url);
-  const title = escapeHtml(workTitles[workId] ?? workId);
+  const title = escapeHtml(collectionTitle ?? workTitles[workId] ?? workId);
   fs.mkdirSync(directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "index.html"), `<!doctype html>
 <html lang="en">
@@ -591,10 +595,10 @@ export function writePdfRedirect(directory, url, workId) {
   <meta name="robots" content="noindex">
   <meta http-equiv="refresh" content="0; url=${target}">
   <link rel="canonical" href="${target}">
-  <title>${title} PDF · Animarium</title>
+  <title>${title} ${collectionTitle ? 'PDFs' : 'PDF'} · Animarium</title>
 </head>
 <body>
-  <p><a href="${target}">Open the latest PDF of ${title}</a></p>
+  <p><a href="${target}">${collectionTitle ? 'Choose a PDF from' : 'Open the latest PDF of'} ${title}</a></p>
 </body>
 </html>
 `, "utf8");
@@ -603,7 +607,7 @@ export function writePdfRedirect(directory, url, workId) {
 function publicationMatchesLock(siteRoot, pdfPath, lockPath) {
   if (!fs.existsSync(siteRoot) || !fs.existsSync(lockPath) || !fs.statSync(siteRoot).isDirectory()) return false;
   const lock = readJson(lockPath, "transaction lockfile");
-  if (typeof lock.ExternalPdfUrl === "string") {
+  if (typeof lock.ExternalPdfUrl === "string" || lock.ReadingPdfs) {
     if (lock.PublishedPdfRedirectSha256) {
       if (!fs.existsSync(pdfPath) || !fs.statSync(pdfPath).isDirectory()) return false;
       if (directoryHash(pdfPath) !== lock.PublishedPdfRedirectSha256) return false;
@@ -749,7 +753,11 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
   if (config.WorkId !== publicBase.split("/").filter(Boolean).at(-1)) throw new Error("The work ID must equal the final segment of the public base.");
   if (config.PublicDirectory.replaceAll("\\", "/") !== publicBase.slice(1, -1)) throw new Error("PublicDirectory must be the repository path represented by PublicBase.");
   // The reader links directly to the external PDF. Keep old bookmarks working too.
-  const externalPdfUrl = config.ExternalPdfUrl;
+  const named = config.ReadingPdfs;
+  if (named !== undefined && (!Array.isArray(named) || !named.length || config.SourcePdf !== undefined ||
+      config.ExternalPdfUrl !== undefined || config.EmbeddedPdf !== undefined))
+    throw new Error('Named reading PDFs require their own viewers and no single-PDF source.');
+  const externalPdfUrl = named ? 'https://animarium.org' + publicBase : config.ExternalPdfUrl;
   if (externalPdfUrl !== undefined) {
     if (typeof externalPdfUrl !== "string" || !/^https:\/\/[^\s"'<>]+$/.test(externalPdfUrl)) {
       throw new Error("ExternalPdfUrl must be an https address.");
@@ -791,7 +799,20 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
   const entryTags = config.EntryTags === true ? loadPublicationTags(root, publicBase, currentRoutes.values()) : null;
   ledger.SourceBundleSha256 = directoryHash(sourceRoot);
   if (sourcePdf) ledger.SourcePdfSha256 = fileHash(sourcePdf);
-  else ledger.ExternalPdfUrl = externalPdfUrl;
+  else if (named) {
+    const seen = new Set(), viewers = new Set();
+    ledger.ReadingPdfs = named.map(({File, Viewer}) => {
+      if (!/^_assets\/[A-Za-z0-9-]+\.pdf$/.test(File) || seen.has(File) || viewers.has(Viewer) ||
+          !currentRoutes.has(Viewer) || currentRoutes.get(Viewer).Kind !== 'resource')
+        throw Error('Invalid named PDF or viewer ' + File);
+      seen.add(File); viewers.add(Viewer);
+      const pdf = path.join(sourceRoot, File);
+      if (fs.readFileSync(pdf).subarray(0,5).toString() !== '%PDF-' ||
+          !fs.readFileSync(routeDocument(sourceRoot,Viewer),'utf8').includes('data-pdf="'+publicBase+File+'"'))
+        throw Error('Viewer does not identify a valid PDF ' + File);
+      return {File, Viewer, Sha256:fileHash(pdf)};
+    });
+  } else ledger.ExternalPdfUrl = externalPdfUrl;
 
   const stageRoot = assertManagedPath(root, `${publicRoot}.__staging__`, "staged site directory");
   const stagedPdf = assertManagedPath(root, `${publicPdf}.__staging__`, "staged PDF");
@@ -805,7 +826,10 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
       fs.mkdirSync(path.dirname(stagedPdf), { recursive: true });
       fs.copyFileSync(sourcePdf, stagedPdf);
     } else {
-      writePdfRedirect(stagedPdf, externalPdfUrl, config.WorkId);
+      writePdfRedirect(stagedPdf, named ? publicBase : externalPdfUrl, config.WorkId, named ? (config.Title || config.WorkId) : null);
+      if (named) for (const pdf of ledger.ReadingPdfs) {
+        if (fileHash(path.join(stageRoot,pdf.File)) !== pdf.Sha256) throw Error('Stale named PDF '+pdf.File);
+      }
       ledger.PublishedPdfRedirectSha256 = directoryHash(stagedPdf);
     }
     materializeRetirements(stageRoot, ledger, currentRoutes, contract, publicBase);
@@ -813,6 +837,7 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
     stampStagedEditionDates(stageRoot, config.WorkId, publishedOn);
     if (entryTags?.length) installEntryLinks(stageRoot, contract.CanonicalBase, entryTags);
     for (const note of config.RelatedResults ?? []) installRelatedResult(root, stageRoot, contract, note);
+    installPanel(root, stageRoot, ledger);
     validateLedgerFiles(stageRoot, ledger, publicBase);
     ledger.PublishedBundleSha256 = directoryHash(stageRoot);
     if (sourcePdf) ledger.PublishedPdfSha256 = fileHash(stagedPdf);

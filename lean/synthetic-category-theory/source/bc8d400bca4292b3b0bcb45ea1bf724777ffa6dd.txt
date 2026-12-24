@@ -1,0 +1,128 @@
+import SCT.VolumeI.Chapter07_LimitsAndColimits.S01_ConesAndCocones.SS01_DiagramsAndCones.HomCriterion
+
+/-! # The legs of a family of cones
+
+Starting with cones whose vertex is identified with t, we paste the
+vertex square with the defining pullback of cones. This gives a family
+in the ordinary slice of the diagram category. Its arrows are exactly
+the legs read from the corresponding point of Hom(const t, F).
+
+We apply the computation to the source cones of all morphisms to a
+given cone, and dually to target cocones.
+
+Manuscript: Section 7.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Limits
+open SCT SCT.Operations SCT.FunctorCategory SCT.Fibration
+open SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {I C P : CAT Γ}
+
+/-- Paste the prescribed family back into the original square and recover
+the restriction of the original rectangle, including its matching. -/
+private def recoverRectangle {A B D E Q H : CAT Γ} (f : MAP A B) (g : MAP B D)
+    {h : MAP E D} (outer : Cone g h Q) (universal : IsPullback outer)
+    (rectangle : Cone h (g ◦ f) H) (r : MAP P H) (a : Cone outer.left f P)
+    (image : cone_restrict r
+        (cone_swap (Insertion.cone f g outer universal (cone_swap rectangle))) ≅ᶜ a) :
+    cone_restrict r rectangle ≅ᶜ
+      cone_swap (SCT.Cone.Pasting.flatten f g outer (cone_swap a)) := by
+  let inserted := Insertion.cone f g outer universal (cone_swap rectangle)
+  let whole := Insertion.image f g outer universal (cone_swap rectangle)
+  have inner : cone_restrict r inserted ≅ᶜ cone_swap a := by
+    calc
+      _ ≅ᶜ cone_restrict r (cone_swap (cone_swap inserted)) := by
+        exact cone_identification_restrict_One r (cone_inverse (cone_swap_twice inserted))
+      _ ≅ᶜ _ := by exact cone_swap_image image
+  have pasted : cone_restrict r (cone_swap rectangle) ≅ᶜ
+      SCT.Cone.Pasting.flatten f g outer (cone_swap a) := by
+    calc
+      _ ≅ᶜ cone_restrict r (SCT.Cone.Pasting.flatten f g outer inserted) := by
+        exact cone_identification_restrict_One r (cone_inverse whole)
+      _ ≅ᶜ SCT.Cone.Pasting.flatten f g outer (cone_restrict r inserted) := by
+        exact SCT.Cone.Pasting.restrict f g outer inserted r
+      _ ≅ᶜ _ := by exact SCT.Cone.Pasting.compare f g outer inner
+  calc
+    _ ≅ᶜ cone_restrict r (cone_swap (cone_swap rectangle)) := by
+      exact cone_identification_restrict_One r (cone_inverse (cone_swap_twice rectangle))
+    _ ≅ᶜ _ := by exact cone_swap_image pasted
+
+variable (F : MAP One (Fun I C)) (t : MAP One C)
+local notation "Δ" => constantArrow I C
+
+section Cones
+local notation "outer" => cone_swap (RelativeSlices.sliceCone Δ F)
+local notation "outerUniversal" => SwappedCone.isPullback
+  (e := pullback_cone_isPullback (slice_projection F) Δ)
+local notation "homSquare" => HomTransport.Slice.inputSquare (Δ ◦ t) F
+
+variable (a : Cone (coneVertex F) t P)
+local notation "ordinary" => cone_swap (SCT.Cone.Pasting.flatten t Δ outer (cone_swap a))
+local notation "normalized" => cone_change_legs ordinary (Cone.left ordinary)
+  (terminate P) (id₂ _) (terminal_identification _ _)
+
+/-- The legs of a family of cones with specified vertex t. -/
+def coneFamilyLegs : MorphismFamily (const (P := P) (Δ ◦ t)) (const F) :=
+  let u := Cone.left ordinary
+  let legs := restrict_family (sliceFamily F) u
+  retarget_family legs (Cone.match normalized) (const_pre F u)
+
+/-- Reading a family from the Hom recovers the legs with their endpoint identifications. -/
+def coneFiberRead (r : MAP P (Hom (Fun I C) (Δ ◦ t) F))
+    (image : cone_restrict r (coneFiber F t) ≅ᶜ a) :
+    HomComposition.read (Δ ◦ t) F r ≅ₘ coneFamilyLegs F t a :=
+  let pastedImage := recoverRectangle t Δ outer outerUniversal homSquare r a image
+  let normalImage := cone_change_legs_β ordinary (Cone.left ordinary) (terminate P)
+    (id₂ _) (terminal_identification _ _)
+  HomTransport.Slice.readFiberImage (Δ ◦ t) F r (Cone.left ordinary)
+    (Cone.match normalized) (cone_compose normalImage pastedImage)
+
+/-- On morphisms to a cone, the source map reads the legs of the source cone. -/
+def sourceLegsRead (s : MAP One (cones F)) :
+    HomComposition.read (Δ ◦ t) F (sourceLegs s t) ≅ₘ
+      coneFamilyLegs F t (coneSourceSquare s t) :=
+  coneFiberRead F t _ _ (sourceLegsImage s t)
+
+end Cones
+
+section Cocones
+local notation "outer" => cone_swap (RelativeSlices.cosliceCone Δ F)
+local notation "outerUniversal" => SwappedCone.isPullback
+  (e := pullback_cone_isPullback (coslice_projection F) Δ)
+local notation "homSquare" => HomTransport.Coslice.inputSquare F (Δ ◦ t)
+
+variable (a : Cone (coconeVertex F) t P)
+local notation "ordinary" => cone_swap (SCT.Cone.Pasting.flatten t Δ outer (cone_swap a))
+local notation "normalized" => cone_change_legs ordinary (Cone.left ordinary)
+  (terminate P) (id₂ _) (terminal_identification _ _)
+
+/-- The legs of a family of cocones with specified vertex t. -/
+def coconeFamilyLegs : MorphismFamily (const (P := P) F) (const (Δ ◦ t)) :=
+  let u := Cone.left ordinary
+  let legs := restrict_family (cosliceFamily F) u
+  retarget_family legs (const_pre F u) (Cone.match normalized)
+
+/-- Reading a family from the Hom recovers the legs with their endpoint identifications. -/
+def coconeFiberRead (r : MAP P (Hom (Fun I C) F (Δ ◦ t)))
+    (image : cone_restrict r (coconeFiber F t) ≅ᶜ a) :
+    HomComposition.read F (Δ ◦ t) r ≅ₘ coconeFamilyLegs F t a :=
+  let pastedImage := recoverRectangle t Δ outer outerUniversal homSquare r a image
+  let normalImage := cone_change_legs_β ordinary (Cone.left ordinary) (terminate P)
+    (id₂ _) (terminal_identification _ _)
+  HomTransport.Coslice.readFiberImage F (Δ ◦ t) r (Cone.left ordinary)
+    (Cone.match normalized) (cone_compose normalImage pastedImage)
+
+/-- On morphisms from a cocone, the target map reads the legs of the target cocone. -/
+def targetLegsRead (s : MAP One (cocones F)) :
+    HomComposition.read F (Δ ◦ t) (targetLegs s t) ≅ₘ
+      coconeFamilyLegs F t (coconeTargetSquare s t) :=
+  coconeFiberRead F t _ _ (targetLegsImage s t)
+
+end Cocones
+
+end SCT.Limits

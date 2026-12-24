@@ -1,0 +1,154 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.PrescribedSourceCoordinates
+import SCT.Axiom.Bundles
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+
+/-! In the generic source context, identify the domain of the weakened slice
+arrow using its original source frame. This chooses the left cospan square
+for the relative pullback and preserves its universality.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+namespace SCT.UniversalArrows.WeakeningCounitFrames
+open SCT.Fibration SCT SCT.Operations SCT.Theory SCT.Contexts SCT.Contexts.Substitution SCT.Morphism SCT.Morphism.Walking
+open SCT.Morphism.HomAndSlices SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence SCT.Ident.Coherence
+open SCT.Ident.Triangle SCT.Ident.Specialization SCT.Ident.Inverses SCT.MappingAnima.Core
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {C D P : CAT Γ} (I : AN Γ) (d : MAP One D)
+local notation "K" => SCT.Axiom.extension I
+local notation "W" => ContextExtension.weakening K
+local notation "M" => Core.map W
+local notation "wd" => M d ◦ Core.back W
+local notation "old" => sliceFamily d
+local notation "newFam" => sliceFamily wd
+local notation "weakFam" => TerminalAdjunction.family (K).finite.products (K).interval old
+local notation "j" => RelativeSliceTerminal.Weakening.sliceMap I d
+local notation "arrow" => RelativeSliceTerminal.Weakening.sliceArrow I d
+local notation "sf" => restrict_triangle ev₀ (newFam).arrow (newFam).source_frame j
+local notation "p" => slice_projection d
+local notation "q" => slice_projection wd
+local notation "A" => ArrowTransport.map (K).finite.products (K).interval.interval D
+local notation "t" => TerminalSubstitution.endpoint (C := D) (K).finite.products (K).interval zero zero (K).interval.zeroImage
+
+def projection : (q ◦ j) =₁ M p :=
+  ((weakFam).source_frame ∙ (ev₀ ◁ arrow)) ∙ (sf ⁻¹)
+
+variable (f : MAP C D)
+local notation "along" => LegChange.along j q (projection I d)
+local notation "wk" => Contexts.ConeTransport.cone W
+local notation "oldCone" => RelativeSlices.sliceCone f d
+local notation "native" => RelativeSlices.sliceCone (M f) wd
+
+def map := pullback_factor (along (wk oldCone))
+
+def isEquiv : IsEquiv (map I d f) :=
+  LegChange.alongUniversal _ _ _ (RelativeSliceTerminal.Weakening.sliceEquiv I d) _
+    (Sums.WeakeningPullback.universal (K).products (K).productUniversal (K).sums (K).sumUniversal (K).finite _ _)
+
+private def sourceImage (B : Cone p f P) :
+    SourceCoordinates.read (M f) wd (along (wk B)) ≅ᶜ
+      SourceCoordinates.weaken f K (SourceCoordinates.read f d B) := by
+  let e := (W).point (old).source_frame ∙ ((W).comp ev₀ (old).arrow) ⁻¹
+  let middle := LegChange.along (A ◦ M (old).arrow) ev₀ (weakFam).source_frame (wk B)
+  let upper := LegChange.along (M (old).arrow) (M ev₀) e (wk B)
+  calc
+    _ ≅ᶜ middle := by
+      apply LegChange.composeAlong j q (projection I d) (newFam).arrow ev₀ (newFam).source_frame _ _ arrow _ (wk B)
+      exact (inv_comp_right _ _) ⁻¹
+    _ ≅ᶜ LegChange.along A ev₀ t upper := by
+      apply cone_inverse
+      apply LegChange.composeAlong _ _ e A ev₀ t _ _ (id₂ _) _ (wk B)
+      change ((W).point (old).source_frame ∙ (((W).comp ev₀ (old).arrow) ⁻¹ ∙
+        (t ▷ M (old).arrow) ∙ (comp_assoc _ _ _) ⁻¹)) ∙ (ev₀ ◁ id₂ _) =₂
+        e ∙ ((t ▷ M (old).arrow) ∙ (comp_assoc _ _ _) ⁻¹)
+      dsimp only [e]
+      normalize_ident_whiskering
+    _ ≅ᶜ _ := by
+      exact LegChange.alongCompare _ _ _ (cone_inverse
+        (LegChange.transportAlong (old).arrow ev₀ (old).source_frame (K).finite B))
+
+local notation "i" => Core.back W
+local notation "weakPoint(" B ")" => M (pullback_factor B) ◦ i
+local notation "s" => SourceCoordinates.read (M f) wd
+
+def pointImage (B : Cone (slice_projection d) f One) : s (cone_restrict (map I d f ◦ weakPoint(B)) native) ≅ᶜ
+    cone_restrict i (SourceCoordinates.weaken f K (SourceCoordinates.read f d B)) := by
+  have factor : cone_restrict weakPoint(B) (wk oldCone) ≅ᶜ cone_restrict i (wk B) :=
+    cone_restrict_image i (Contexts.ConeTransport.factorBeta (K).finite B)
+  have image : cone_restrict (map I d f ◦ weakPoint(B)) native ≅ᶜ along (cone_restrict i (wk B)) := by
+    calc
+      _ ≅ᶜ cone_restrict weakPoint(B) (along (wk oldCone)) := by
+        exact cone_restrict_image _ (pullback_factor_β _)
+      _ ≅ᶜ along (cone_restrict weakPoint(B) (wk oldCone)) := by exact LegChange.alongRestrict _ _ _ _ _
+      _ ≅ᶜ _ := by exact LegChange.alongCompare _ _ _ factor
+  calc
+    _ ≅ᶜ s (along (cone_restrict i (wk B))) := by exact LegChange.alongCompare _ _ _ image
+    _ ≅ᶜ s (cone_restrict i (along (wk B))) := by exact LegChange.alongCompare _ _ _ (cone_inverse (LegChange.alongRestrict _ _ _ _ _))
+    _ ≅ᶜ cone_restrict i (s (along (wk B))) := by exact cone_inverse (LegChange.alongRestrict _ _ _ _ _)
+    _ ≅ᶜ _ := by exact cone_identification_restrict_One _ (sourceImage I d f B)
+
+section Point
+variable (g : MAP One C) (epsilon : MorphismFamily (f ◦ g) d)
+local notation "independent" => PrescribedWeakening.atPoint K f g d epsilon i
+local notation "coneAt(" B ")" => cone_restrict (map I d f ◦ weakPoint(B)) native
+
+def sourceAt (B : Cone (slice_projection d) f One)
+    (source : SourceCoordinates.read f d B ≅ᶜ SourceCoordinates.ofFamily f g epsilon) : s coneAt(B) ≅ᶜ SourceCoordinates.ofFamily (M f) (M g ◦ i) independent :=
+  cone_compose (SourceCoordinates.atPointImage f K g d epsilon i)
+    (cone_compose (cone_identification_restrict_One i (SourceCoordinates.weakenCompare f K source))
+      (pointImage I d f B))
+
+def counitAt (B : Cone (slice_projection d) f One)
+    (source : SourceCoordinates.read f d B ≅ᶜ SourceCoordinates.ofFamily f g epsilon) := SourceCoordinates.familySquare (M f)
+  (a := SliceHomPoints.represented wd (Cone.left coneAt(B)) (Cone.match coneAt(B)))
+  (a' := independent) (sourceAt I d f g epsilon B source)
+end Point
+
+end SCT.UniversalArrows.WeakeningCounitFrames
+
+namespace SCT.UniversalArrows.WeakeningCounitFrames
+open SCT SCT.Operations SCT.Theory SCT.Contexts SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.Family
+open SCT.Cone SCT.Pullback SCT.Equivalence SCT.Fibration SCT.MappingAnima.Core
+open SCT.FunctorialityUniversals.UniversalFamilies SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D : CAT Γ} (f : MAP C D) (d : MAP One D)
+    (g : MAP One C) (epsilon : MorphismFamily (f ◦ g) d)
+local notation "R" => RelativeSlices.slice f d
+local notation "K" => SCT.Axiom.extension (coreAnima R)
+local notation "W" => ContextExtension.weakening K
+local notation "M" => Core.map W
+local notation "i" => Core.back W
+local notation "independent" => PrescribedWeakening.atPoint K f g d epsilon i
+
+abbrev HomCriterion := (x : MAP One (Core.obj W C)) →
+  IsEquiv (HomComposition.postcompose (M f ◦ x) (M f ◦ (M g ◦ i)) (M d ◦ i)
+    (SCT.Axiom.Segal.segal _) independent ◦ EndpointFiber.CompositionFunctoriality.map (M f) x (M g ◦ i))
+
+variable (B : Cone (slice_projection d) f One)
+    (source : SourceCoordinates.read f d B ≅ᶜ SourceCoordinates.ofFamily f g epsilon)
+local notation "j" => map (coreAnima R) d f
+local notation "x" => j ◦ SCT.Theory.ContextTheory.ofAxioms.genericCorePoint R
+local notation "y" => j ◦ (M (pullback_factor B) ◦ i)
+local notation "N" => RelativeSlices.sliceCone (M f) (M d ◦ i)
+local notation "obj" => Cone.right N ◦ x
+
+def terminal (h : HomCriterion f d g epsilon) : IsTerminal (pullback_factor B) := by
+  let cmp := counitAt (coreAnima R) d f g epsilon B source
+  apply SCT.Theory.FunctorialityTheory.ofAxioms.terminalOfContextualHom
+  apply contractible_source _ (EndpointFiber.Functoriality.Equivalences.native j (isEquiv (coreAnima R) d f) _ _)
+  apply SliceHomPoints.Relative.contractible (M d ◦ i) (M f) x y
+  exact RelativeSliceTerminal.Point.ofFamilySquare (M f) (M d ◦ i) obj
+    (sourceAt (coreAnima R) d f g epsilon B source).right cmp.1 cmp.2 (h obj)
+
+end SCT.UniversalArrows.WeakeningCounitFrames
+end

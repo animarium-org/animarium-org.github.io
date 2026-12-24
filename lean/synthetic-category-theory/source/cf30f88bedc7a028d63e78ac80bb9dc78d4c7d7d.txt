@@ -1,0 +1,160 @@
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS01_Realizations.RealizationFullness.Fullness
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS01_Groupoids.GroupoidConstantDiagrams.ConstantDiagrams
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+
+/-! A coherent family of invertible components lifts through the full
+identity-arrow subcategory. Transposing a constant-arrow diagram identifies
+the corresponding natural transformation with an identity isomorphism.
+
+Manuscript: Section 3.4. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Rezk]
+namespace SCT.Realization.Objectwise
+open SCT SCT.Operations SCT.Subcategory SCT.Localization SCT.Isomorphism
+open SCT.MappingAnima SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.CoreOfFun
+open SCT.Morphism SCT.Morphism.Walking SCT.Equivalence SCT.Ident.Coherence
+open SCT.Terminal SCT.Terminal.Constructions SCT.Over SCT.Over.Factorization
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {categories : InvertingCategories Γ} {C D : CAT Γ}
+variable (interval : Realization.Presentation categories («[1]» (Γ := Γ)))
+
+def transpose (diagram : MAP C (Ar D)) : MAP «[1]» (Fun C D) :=
+  funCurry (funUncurry diagram ◦ swap)
+
+def transposeImage {first second : MAP C (Ar D)} (change : first =₁ second) :
+    transpose first =₁ transpose second :=
+  curry_eq funEval (funUniversal C D) (evaluate_cong funEval change ▷ swap)
+
+/-- Constants transpose to the constant path at the named functor. -/
+def transposeConstant (f : MAP C D) : transpose (identityArrow ◦ f) =₁ (funName f ◦ terminate «[1]») := by
+  apply reflect funEval (funUniversal C D)
+  calc
+    _ =₁ funUncurry (identityArrow ◦ f) ◦ swap := by exact funCurry_β _
+    _ =₁ (f ◦ pr₁) ◦ swap := by exact Groupoid.Constants.restriction f ▷ _
+    _ =₁ f ◦ (pr₁ ◦ swap) := by exact comp_assoc _ _ _
+    _ =₁ f ◦ pr₂ := by exact f ◁ pair_β₁ _ _
+    _ =₁ f ◦ (pr₂ ◦ productMap (terminate «[1]») (id₁ C)) := by
+      exact f ◁ (comp_unitL _ ∙ pair_β₂ _ _) ⁻¹
+    _ =₁ (f ◦ pr₂) ◦ productMap (terminate «[1]») (id₁ C) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ funUncurry (funName f) ◦ productMap (terminate «[1]») (id₁ C) := by exact (funName_β f) ⁻¹ ▷ _
+    _ =₁ _ := by exact (evaluate_restrict _ _ _) ⁻¹
+
+/-- Naming a constant path agrees with the actual identity-arrow functor. -/
+def nameConstant {E : CAT Γ} (point : MAP One E) :
+    funName (point ◦ terminate «[1]») =₁ (identityArrow ◦ point) := by
+  apply reflect funEval (funUniversal «[1]» E)
+  calc
+    _ =₁ (point ◦ terminate «[1]») ◦ pr₂ := by exact funName_β _
+    _ =₁ point ◦ (terminate «[1]» ◦ pr₂) := by exact comp_assoc _ _ _
+    _ =₁ point ◦ pr₁ := by exact point ◁ terminal_identification _ _
+    _ =₁ _ := by exact (Groupoid.Constants.restriction point) ⁻¹
+
+variable (diagram : MAP C (Ar D))
+/-- Components are specified over the whole core of C, via the actual map on objects. -/
+abbrev Components := Factorization (mapPost (C := One) (identityArrow (C := D))) (mapPost (C := One) diagram)
+
+def constantFactorization (components : Components diagram) : Factorization (identityArrow (C := D)) diagram :=
+  Subcategory.Factorizations.factorization components (identityFull interval D)
+
+/-- The lift lands in the actual Iso of the functor category and keeps its arrow image. -/
+def naturalIsomorphism (components : Components diagram) :
+    Groupoid.InvertibleFamily (funName (transpose diagram)) := by
+  let lift := constantFactorization interval diagram components
+  refine ⟨identityIso (Fun C D) ◦ funName (factor lift), ?_⟩
+  have constantName : (identityArrow ◦ funName (factor lift)) =₁ funName (transpose diagram) :=
+    Points.nameIdentification (transposeImage (triangle lift)) ∙
+      (Points.nameIdentification ((transposeConstant (factor lift)) ⁻¹) ∙ (nameConstant (funName (factor lift))) ⁻¹)
+  exact constantName ∙ ((identityIsoArrow (Fun C D) ▷ funName (factor lift)) ∙ (comp_assoc _ _ _) ⁻¹)
+
+/-- Transposition detects identifications by uncurrying and cancelling the swap. -/
+def transposeReflect {first second : MAP C (Ar D)} (change : transpose first =₁ transpose second) : first =₁ second :=
+  reflect funEval (funUniversal «[1]» D) _ _
+    (factor (SCT.Equivalence.Whiskering.factor_through_preWhisker swap (swap_isEquiv «[1]» C)
+      (funCurry_β _ ∙ (evaluate_cong funEval change ∙ (funCurry_β _) ⁻¹))))
+
+def nameDecode {A B : CAT Γ} (point : MAP One (Fun A B)) : funName (Points.decode point) =₁ point := by
+  apply reflect funEval (funUniversal A B)
+  calc
+    _ =₁ (funUncurry point ◦ product_unitL_inverse A) ◦ pr₂ := by exact funName_β _
+    _ =₁ funUncurry point ◦ (product_unitL_inverse A ◦ pr₂) := by exact comp_assoc _ _ _
+    _ =₁ funUncurry point ◦ id₁ _ := by exact _ ◁ product_unitL_inverse_pr₂ A
+    _ =₁ _ := by exact comp_unitR _
+
+/-- Conversely, Rezk turns an actual natural isomorphism into a constant path.
+Transposition then recovers its component factorization. -/
+def componentsOfNatural (rezk : RezkCondition (Fun C D))
+    (invertible : Groupoid.InvertibleFamily (funName (transpose diagram))) : Components diagram := by
+  let point := rezk.inverse ◦ invertible.lift
+  have arrowImage : (identityArrow ◦ point) =₁ funName (transpose diagram) := by
+    calc
+      _ =₁ (identityArrow ◦ rezk.inverse) ◦ invertible.lift := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ projection ◦ invertible.lift := by exact triangle (isoComparison (Fun C D) rezk) ▷ _
+      _ =₁ _ := by exact invertible.image
+  have pathImage : (point ◦ terminate «[1]») =₁ transpose diagram :=
+    Points.decodeName _ ∙ (Points.decodeIdentification (arrowImage ∙ nameConstant point) ∙ (Points.decodeName _) ⁻¹)
+  have diagramImage : (identityArrow ◦ Points.decode point) =₁ diagram := by
+    apply transposeReflect
+    calc
+      _ =₁ funName (Points.decode point) ◦ terminate «[1]» := by exact transposeConstant _
+      _ =₁ point ◦ terminate «[1]» := by exact nameDecode point ▷ _
+      _ =₁ _ := by exact pathImage
+  exact Subcategory.Factorizations.onArrows (FunctorOverBase.functor_over (Points.decode point) diagramImage)
+
+/-- Component invertibility stated using the literal core of Iso(D). -/
+abbrev IsoComponents := Factorization (mapPost (C := One) (projection (C := D))) (mapPost (C := One) diagram)
+
+def ofIsoComponents (rezk : RezkCondition D) (components : IsoComponents diagram) :
+    Groupoid.InvertibleFamily (funName (transpose diagram)) :=
+  naturalIsomorphism interval diagram
+    (comp_over (Subcategory.Factorizations.onArrows (isoComparison D rezk)) components)
+
+def toIsoComponents (rezk : RezkCondition (Fun C D))
+    (invertible : Groupoid.InvertibleFamily (funName (transpose diagram))) : IsoComponents diagram :=
+  comp_over
+    (FunctorOverBase.functor_over (mapPost (identityIso D))
+      (mapPost_eq (identityIsoArrow D) ∙ mapPost_comp _ _))
+    (componentsOfNatural diagram rezk invertible)
+/-- Evaluation of a named arrow agrees with evaluation of that arrow. -/
+def nameEvaluation {A B : CAT Γ} (h : MAP A B) (vertex : MAP One A) :
+    (evAt vertex ◦ funName h) =₁ (h ◦ vertex) :=
+  (h ◁ (const_over_terminal vertex ∙ pair_β₂ (id₁ One) (const vertex))) ∙
+    (comp_assoc (insert vertex) pr₂ h ∙ AtPoint.curry_image (a := vertex) (h ◦ pr₂))
+
+/-- Interchanging the two diagram variables retains evaluation at every vertex. -/
+def transposeVertex (vertex : MAP One «[1]») :
+    (transpose diagram ◦ vertex) =₁ funName (evAt vertex ◦ diagram) := by
+  have shuffle : (swap ◦ productMap vertex (id₁ C)) =₁ (insert vertex ◦ pr₂) := by
+    calc
+      _ =₁ pair (pr₂ ◦ productMap vertex (id₁ C)) (pr₁ ◦ productMap vertex (id₁ C)) := by exact pair_pre _ _ _
+      _ =₁ pair pr₂ (vertex ◦ pr₁) := by exact pair_eq (comp_unitL _ ∙ pair_β₂ _ _) (pair_β₁ _ _)
+      _ =₁ pair (id₁ C ◦ pr₂) (const vertex ◦ pr₂) := by
+        exact pair_eq ((comp_unitL (pr₂ : MAP (One ×ₛ C) C)) ⁻¹) ((comp_assoc _ _ _) ⁻¹ ∙ (vertex ◁ terminal_identification _ _))
+      _ =₁ _ := by exact (pair_pre _ _ _) ⁻¹
+  apply reflect funEval (funUniversal C D)
+  calc
+    _ =₁ funUncurry (transpose diagram) ◦ productMap vertex (id₁ C) := by exact evaluate_restrict _ _ _
+    _ =₁ (funUncurry diagram ◦ swap) ◦ productMap vertex (id₁ C) := by exact funCurry_β _ ▷ _
+    _ =₁ funUncurry diagram ◦ (swap ◦ productMap vertex (id₁ C)) := by exact comp_assoc _ _ _
+    _ =₁ funUncurry diagram ◦ (insert vertex ◦ pr₂) := by exact _ ◁ shuffle
+    _ =₁ (funUncurry diagram ◦ insert vertex) ◦ pr₂ := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (evAt vertex ◦ diagram) ◦ pr₂ := by exact (AtPoint.uncurry_image (a := vertex) diagram) ⁻¹ ▷ _
+    _ =₁ _ := by exact (funName_β _) ⁻¹
+
+def namedTransposeVertex (vertex : MAP One «[1]») :
+    (evAt vertex ◦ funName (transpose diagram)) =₁ funName (evAt vertex ◦ diagram) :=
+  transposeVertex diagram vertex ∙ nameEvaluation (transpose diagram) vertex
+
+/-- The objectwise criterion applies to the actual transposed arrow with both
+independently supplied endpoint frames. -/
+def framedTranspose {f g : MAP C D} (family : MorphismFamily f g) :
+    MorphismFamily (funName f) (funName g) where
+  arrow := funName (transpose family.arrow)
+  source_frame := Points.nameIdentification family.source_frame ∙ namedTransposeVertex family.arrow zero
+  target_frame := Points.nameIdentification family.target_frame ∙ namedTransposeVertex family.arrow one
+
+end SCT.Realization.Objectwise

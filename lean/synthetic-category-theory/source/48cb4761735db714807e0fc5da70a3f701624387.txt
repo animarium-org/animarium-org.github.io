@@ -1,0 +1,76 @@
+import SCT.Tactics.Regrouping
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.RelativeSliceHomSquares
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.ChosenLiftHomInputChange
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+
+/-! # The Hom between two specified objects of a pullback
+
+Pending merge into RelativeSliceHomSquares.
+
+Present each object of a pullback by its two components and their
+identification in the base. We compute the Hom using those components.
+Each identification of the right component in the base determines the
+one on the left by the matching of the presentation.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.UniversalArrows.RelativeSliceHom.Presented
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback.Squares
+open SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Ident.Coherence SCT.Ident.Specialization
+open scoped SCT.Tactics
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B D K : CAT Γ} {f : MAP A D} {g : MAP B D}
+
+private def leftFrame {a a' : Cone f g One} (e : a ≅ᶜ a') {z : MAP One D}
+    (r : (g ◦ a'.right) =₁ z) :
+    ((r ∙ (g ◁ e.right)) ∙ a.match) =₂ ((r ∙ a'.match) ∙ (f ◁ e.left)) := by
+  calc
+    _ =₂ r ∙ ((g ◁ e.right) ∙ a.match) := by regroup
+    _ =₂ r ∙ (a'.match ∙ (f ◁ e.left)) := by in_context (e.compatible ⁻¹)
+    _ =₂ _ := by regroup
+
+variable (s : Cone f g K) (u : IsPullback s) (x y : MAP One K)
+  {a b : Cone f g One} (ex : cone_restrict x s ≅ᶜ a) (ey : cone_restrict y s ≅ᶜ b)
+  {z w : MAP One D} (r : (g ◦ a.right) =₁ z) (q : (g ◦ b.right) =₁ w)
+local notation "left" => Functoriality.map f a.left b.left z w (r ∙ a.match) (q ∙ b.match)
+local notation "right" => Functoriality.map g a.right b.right z w r q
+local notation "leftChange" => Changes.map ex.left ey.left
+local notation "rightChange" => Changes.map ex.right ey.right
+local notation "baseChange" => Changes.map (r ∙ (g ◁ ex.right)) (q ∙ (g ◁ ey.right))
+local notation "leftMap" => NativeSquare.leftMap s x y
+local notation "rightMap" => NativeSquare.rightMap s x y
+
+private def leftComparison : (baseChange ◦ leftMap) =₁ (left ◦ leftChange) := by
+  let changeBase := Functoriality.OutputChange.mapComparison f (s.left ◦ x) (s.left ◦ y)
+    (cone_restrict x s).match (cone_restrict y s).match (r ∙ (g ◁ ex.right)) (q ∙ (g ◁ ey.right))
+  let changeComponents := Functoriality.InputChange.mapComparison f ex.left ey.left z w
+    _ _ (r ∙ a.match) (q ∙ b.match) (leftFrame ex r) (leftFrame ey q)
+  exact changeComponents ⁻¹ ∙ changeBase
+
+private def rightComparison : (baseChange ◦ rightMap) =₁ (right ◦ rightChange) := by
+  let changeBase := Functoriality.OutputChange.mapComparison g (s.right ◦ x) (s.right ◦ y)
+    (id₂ _) (id₂ _) (r ∙ (g ◁ ex.right)) (q ∙ (g ◁ ey.right))
+  let changeComponents := Functoriality.InputChange.mapComparison g ex.right ey.right z w
+    _ _ r q (SCT.Ident.Inverses.Single.comp₂_unitR _) (SCT.Ident.Inverses.Single.comp₂_unitR _)
+  exact changeComponents ⁻¹ ∙ changeBase
+
+local notation "changeLeft" => leftComparison s x y ex ey r q
+local notation "changeRight" => rightComparison s x y ex ey r q
+
+/-- The projections on Homs read the specified components of the two objects. -/
+def square : Cone left right (Hom K x y) :=
+  Projected.read leftMap rightMap left right leftChange rightChange baseChange
+    changeLeft changeRight (NativeSquare.square s u x y)
+
+/-- The Hom of a pullback is the pullback of Homs in these coordinates. -/
+def universal : IsPullback (square s u x y ex ey r q) :=
+  let baseIsEquiv := Changes.isEquiv (r ∙ (g ◁ ex.right)) (q ∙ (g ◁ ey.right))
+  let leftIsEquiv := Changes.isEquiv ex.left ey.left
+  let rightIsEquiv := Changes.isEquiv ex.right ey.right
+  EquivalentCospans.preserves leftMap rightMap left right leftChange rightChange baseChange
+    changeLeft changeRight leftIsEquiv rightIsEquiv baseIsEquiv
+    (NativeSquare.square s u x y) (NativeSquare.universal s u x y)
+
+end SCT.UniversalArrows.RelativeSliceHom.Presented

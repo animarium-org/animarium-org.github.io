@@ -1,0 +1,126 @@
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.Coproducts
+
+/-! # Restriction to coproduct summands by transposition
+
+Pending merge into Coproducts.
+
+To glue P-indexed families of functors on A and B, transpose them into
+functors from A and B to Fun(P, E). Take their copairing and transpose
+back. This proves the equivalence for functors out of a coproduct using
+only currying and the universal property of the coproduct.
+
+Manuscript: Section 1.7. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorCategory.Coproducts.Transposition
+open SCT SCT.Operations SCT.Coproduct SCT.Coproduct.Copairing
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.Product.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Product.ProductPairing SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C D E P : CAT Γ}
+
+private def swapMap (f : MAP A B) (g : MAP C D) :
+    (productMap g f ◦ swap) =₁ (swap ◦ productMap f g) := by
+  calc
+    _ =₁ pair (g ◦ pr₂) (f ◦ pr₁) := by exact productMap_pair _ _ _ _
+    _ =₁ pair (pr₂ ◦ productMap f g) (pr₁ ◦ productMap f g) := by
+      exact pair_eq ((pair_β₂ _ _) ⁻¹) ((pair_β₁ _ _) ⁻¹)
+    _ =₁ _ := by exact (pair_pre _ _ _) ⁻¹
+
+/-- Exchange the parameter with the source of a family of functors. -/
+def transpose (h : MAP P (Fun A E)) : MAP A (Fun P E) :=
+  funCurry (funUncurry h ◦ swap)
+
+/-- Transposing twice gives back the family. -/
+def twice (h : MAP P (Fun A E)) : transpose (transpose h) =₁ h := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal A E)
+  calc
+    _ =₁ funUncurry (transpose h) ◦ swap := by exact funCurry_β _
+    _ =₁ (funUncurry h ◦ swap) ◦ swap := by exact funCurry_β _ ▷ _
+    _ =₁ funUncurry h ◦ (swap ◦ swap) := by exact comp_assoc _ _ _
+    _ =₁ funUncurry h ◦ id₁ _ := by exact funUncurry h ◁ swap_swap P A
+    _ =₁ _ := by exact comp_unitR _
+
+private def congruence {h k : MAP P (Fun A E)} (e : h =₁ k) :
+    transpose h =₁ transpose k := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal P E)
+  calc
+    _ =₁ funUncurry h ◦ swap := by exact funCurry_β _
+    _ =₁ funUncurry k ◦ swap := by exact evaluate_eq funEval e ▷ _
+    _ =₁ _ := by exact (funCurry_β _) ⁻¹
+
+private def ofTranspose {h k : MAP P (Fun A E)} (e : transpose h =₁ transpose k) :
+    h =₁ k :=
+  twice k ∙ (congruence e ∙ (twice h) ⁻¹)
+
+/-- Restricting the functors along f amounts to precomposing the transpose with f. -/
+def restrict (f : MAP B A) (h : MAP P (Fun A E)) :
+    transpose (funPre f ◦ h) =₁ (transpose h ◦ f) := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal P E)
+  calc
+    _ =₁ funUncurry (funPre f ◦ h) ◦ swap := by exact funCurry_β _
+    _ =₁ (funUncurry h ◦ productMap (id₁ P) f) ◦ swap := by exact funPre_uncurry f h ▷ _
+    _ =₁ funUncurry h ◦ (productMap (id₁ P) f ◦ swap) := by exact comp_assoc _ _ _
+    _ =₁ funUncurry h ◦ (swap ◦ productMap f (id₁ P)) := by
+      exact funUncurry h ◁ swapMap f (id₁ P)
+    _ =₁ (funUncurry h ◦ swap) ◦ productMap f (id₁ P) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ funUncurry (transpose h) ◦ productMap f (id₁ P) := by exact (funCurry_β _) ⁻¹ ▷ _
+    _ =₁ _ := by exact (evaluate_restrict funEval (transpose h) f) ⁻¹
+
+/-- Glue two families by copairing their transposes. -/
+def glue (h : MAP P (Fun A E)) (k : MAP P (Fun B E)) : MAP P (Fun (A ⊔ B) E) :=
+  transpose (copair (transpose h) (transpose k))
+
+/-- The glued family restricts to h on A. -/
+def onLeft (h : MAP P (Fun A E)) (k : MAP P (Fun B E)) :
+    (funPre in₁ ◦ glue h k) =₁ h := by
+  apply ofTranspose
+  calc
+    _ =₁ transpose (glue h k) ◦ in₁ := by exact restrict _ _
+    _ =₁ copair (transpose h) (transpose k) ◦ in₁ := by exact twice _ ▷ _
+    _ =₁ _ := by exact copair_β₁ _ _
+
+/-- The glued family restricts to k on B. -/
+def onRight (h : MAP P (Fun A E)) (k : MAP P (Fun B E)) :
+    (funPre in₂ ◦ glue h k) =₁ k := by
+  apply ofTranspose
+  calc
+    _ =₁ transpose (glue h k) ◦ in₂ := by exact restrict _ _
+    _ =₁ copair (transpose h) (transpose k) ◦ in₂ := by exact twice _ ▷ _
+    _ =₁ _ := by exact copair_β₂ _ _
+
+/-- The two restrictions determine a family on the coproduct. -/
+def ofRestrictions (h k : MAP P (Fun (A ⊔ B) E))
+    (left : (funPre in₁ ◦ h) =₁ (funPre in₁ ◦ k))
+    (right : (funPre in₂ ◦ h) =₁ (funPre in₂ ◦ k)) : h =₁ k := by
+  let first := restrict in₁ k ∙ (congruence left ∙ (restrict in₁ h) ⁻¹)
+  let second := restrict in₂ k ∙ (congruence right ∙ (restrict in₂ h) ⁻¹)
+  apply ofTranspose
+  calc
+    _ =₁ copair (transpose h ◦ in₁) (transpose h ◦ in₂) := by exact (copair_η _) ⁻¹
+    _ =₁ copair (transpose k ◦ in₁) (transpose k ◦ in₂) := by exact copair_cong first second
+    _ =₁ _ := by exact copair_η _
+
+/-- Restriction identifies functors out of A ⊔ B with pairs of functors. -/
+def restrictionIsEquiv (A B E : CAT Γ) : IsEquiv (restriction A B E) where
+  inverse := glue pr₁ pr₂
+  left_inverse_law := by
+    apply ofRestrictions
+    · calc
+        _ =₁ funPre in₁ := by exact comp_unitR _
+        _ =₁ pr₁ ◦ restriction A B E := by exact (pair_β₁ _ _) ⁻¹
+        _ =₁ (funPre in₁ ◦ glue pr₁ pr₂) ◦ restriction A B E := by
+          exact (onLeft _ _) ⁻¹ ▷ _
+        _ =₁ _ := by exact comp_assoc _ _ _
+    · calc
+        _ =₁ funPre in₂ := by exact comp_unitR _
+        _ =₁ pr₂ ◦ restriction A B E := by exact (pair_β₂ _ _) ⁻¹
+        _ =₁ (funPre in₂ ◦ glue pr₁ pr₂) ◦ restriction A B E := by
+          exact (onRight _ _) ⁻¹ ▷ _
+        _ =₁ _ := by exact comp_assoc _ _ _
+  right_inverse_law :=
+    (pair_projections ∙ (pair_eq (onLeft pr₁ pr₂) (onRight pr₁ pr₂) ∙ pair_pre _ _ _)) ⁻¹
+
+end SCT.FunctorCategory.Coproducts.Transposition

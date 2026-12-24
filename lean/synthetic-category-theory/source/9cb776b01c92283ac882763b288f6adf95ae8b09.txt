@@ -1,0 +1,103 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS05_CounitCriterion.CounitCriterion
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS06_LocallyCocartesian.LocalArrows
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS06_Closure.BaseChange
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseIsomorphisms
+import SCT.Axiom.Bundles
+
+/-! A pullback projection preserves cocartesian arrows of the base-changed
+fibration. For the canonical interval pullback this is implication (1) ⇒ (2)
+of `cor:Cocartesian_Iff_Locally_Cocartesian_Morphisms_Compose`.
+
+Manuscript: Section 4.8. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk]
+namespace SCT.Fibration.Cocartesian.LocalCriterion
+open SCT SCT.Terminal SCT.Operations SCT.Fibration SCT.DirectedPullback SCT.Morphism SCT.Morphism.Walking
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.HomAndSlices
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.Cone SCT.Cone.Universality SCT.Cone.Transport SCT.Pullback SCT.Pullback.Constructions SCT.Pullback.Squares SCT.Isomorphism SCT.Adjunction
+open SCT.Over.Factorization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+open SCT.Theory
+variable {Γ : Context} (rezk : (C : CAT Γ) → RezkCondition C)
+section BaseChange
+variable {A B A' B' : CAT Γ} (f : MAP A B) (f' : MAP A' B') (a : MAP A A') (c : MAP B B')
+  (matching : (c ◦ f) =₁ (f' ◦ a)) (univ : IsPullback (⟨f, a, matching⟩ : Cone c f' A))
+  (given : IsCocartesianFibration f')
+local notation "presented" => Fibration.BaseChange.Cocartesian.evaluationPullback f f' a c matching univ
+local notation "newBase" => DirectedPullback.category f (id₁ B)
+local notation "oldBase" => DirectedPullback.category f' (id₁ B')
+local notation "changed" => Fibration.BaseChange.Cocartesian.fibration f f' a c matching univ
+  (rezk oldBase) given (SCT.Axiom.Segal.segal oldBase) (SCT.Axiom.Segal.segal (Ar oldBase)) (SCT.Axiom.SquareIsPullback.square_isPullback oldBase)
+  (rezk (Ar A')) (rezk newBase) (SCT.Axiom.Segal.segal (Ar A')) (SCT.Axiom.Segal.segal (Ar (Ar A'))) (SCT.Axiom.SquareIsPullback.square_isPullback (Ar A'))
+  (identityArrowIsEmbedding (rezk newBase) (SCT.Axiom.Segal.segal newBase) (SCT.Axiom.Segal.segal (Ar newBase)) (SCT.Axiom.SquareIsPullback.square_isPullback newBase))
+local notation "newCounit" => Adjunction.Data.counit (LeftAdjointSection.adjunction changed)
+local notation "oldCounit" => given.adjunction.counit
+local notation "newComponent" => Cocartesian.CounitComparison.comparison f changed
+local notation "oldComponent" => Cocartesian.CounitComparison.comparison f' given
+
+/-- Target evaluation applied to the projection square of the chosen counit. -/
+private def comparisonImage : (funPost a ◦ (newComponent).arrow) =₁
+    ((oldComponent).arrow ◦ funPost a) := by
+  let projected := LeftAdjointSection.counitProjectionSquare (rezk _)
+    (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) presented given
+  have square : (funPost (funPost a) ◦ (newCounit).arrow) =₁
+      ((oldCounit).arrow ◦ funPost a) := projected.arrow
+  calc
+    _ =₁ (funPost a ◦ funPost ev₁) ◦ (newCounit).arrow := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ funPost (a ◦ ev₁) ◦ (newCounit).arrow := by exact funPost_comp ev₁ a ▷ _
+    _ =₁ funPost (ev₁ ◦ funPost a) ◦ (newCounit).arrow := by
+      exact funPost_eq ((Postcomposition.evaluation one a) ⁻¹) ▷ _
+    _ =₁ (funPost ev₁ ◦ funPost (funPost a)) ◦ (newCounit).arrow := by
+      exact (funPost_comp (funPost a) ev₁) ⁻¹ ▷ _
+    _ =₁ funPost ev₁ ◦ (funPost (funPost a) ◦ (newCounit).arrow) := by exact comp_assoc _ _ _
+    _ =₁ funPost ev₁ ◦ ((oldCounit).arrow ◦ funPost a) := by exact _ ◁ square
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+/-- The total projection sends any cocartesian arrow to a cocartesian arrow. -/
+def cocartesianArrowBaseChangeProjection (u : MAP One (Ar A)) (h : IsCocartesianArrow f u) :
+    IsCocartesianArrow f' (funPost a ◦ u) := by
+  let inverse := (Cocartesian.CounitCriterion.inverseOfCocartesian f changed u (rezk _) h).postcompose a
+  apply Cocartesian.CounitCriterion.cocartesianOfInverse f' given _ (rezk _)
+  apply InverseData.ofLift
+  apply factorization_retarget _ inverse.lift
+  calc
+    _ =₁ (funPost a ◦ (newComponent).arrow) ◦ u := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ ((oldComponent).arrow ◦ funPost a) ◦ u := by
+      exact comparisonImage rezk f f' a c matching univ given ▷ u
+    _ =₁ _ := by exact comp_assoc _ _ _
+end BaseChange
+
+/-- In a cocartesian fibration every locally cocartesian arrow is cocartesian. -/
+def cocartesianOfLocallyCocartesian {A B : CAT Γ} (f : MAP A B) (given : IsCocartesianFibration f)
+    (alpha : MAP One (Ar A)) (localArrow : IsLocallyCocartesianArrow f alpha) : IsCocartesianArrow f alpha := by
+  let u := Points.decode alpha
+  let image := cocartesianArrowBaseChangeProjection rezk (LocalArrow.projection f u) f
+    pullback₁ (f ◦ u) ((pullback_match (f := f) (g := f ◦ u)) ⁻¹)
+    (SwappedCone.isPullback (e := pullback_cone_isPullback f (f ◦ u))) given
+    (funName (LocalArrow.diagonal f u)) localArrow
+  let frame := Realization.Objectwise.nameDecode alpha ∙ LocalArrow.totalArrow f u
+  exact fun P anima z => EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source f)
+    (frame ⁻¹ ▷ terminate P) (id₂ _) (image P anima z)
+end SCT.Fibration.Cocartesian.LocalCriterion
+
+namespace SCT.Theory.UnivalentTheory
+open SCT SCT.Morphism SCT.Fibration SCT.Cone SCT.Pullback.Squares SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations
+variable {Γ : Context}
+
+def cocartesianArrowBaseChangeProjection {A B A' B' : CAT Γ}
+    (f : MAP A B) (f' : MAP A' B') (a : MAP A A') (c : MAP B B')
+    (matching : (c ◦ f) =₁ (f' ◦ a)) (univ : IsPullback (⟨f, a, matching⟩ : Cone c f' A))
+    (given : IsCocartesianFibration f') (u : MAP One (Ar A)) (h : IsCocartesianArrow f u) :
+    IsCocartesianArrow f' (funPost a ◦ u) :=
+  Cocartesian.LocalCriterion.cocartesianArrowBaseChangeProjection
+    SCT.Axiom.Rezk.rezk f f' a c matching univ given u h
+
+def cocartesianOfLocallyCocartesian {A B : CAT Γ} (f : MAP A B) (given : IsCocartesianFibration f)
+    (alpha : MAP One (Ar A)) (h : IsLocallyCocartesianArrow f alpha) : IsCocartesianArrow f alpha :=
+  Cocartesian.LocalCriterion.cocartesianOfLocallyCocartesian
+    SCT.Axiom.Rezk.rezk f given alpha h
+end SCT.Theory.UnivalentTheory

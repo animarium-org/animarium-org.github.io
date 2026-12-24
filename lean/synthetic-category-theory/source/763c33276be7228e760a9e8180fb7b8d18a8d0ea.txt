@@ -1,0 +1,105 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.ConeLegChange
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS10_IntervalTest.IntervalPointLifts
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.LocalCocartesianWeakenedDirectedHom
+import SCT.Axiom.Bundles
+
+/-! The input to recognition at 1307 in an anima extension. Read the base arrow
+and its source directly from the restricted cone. Its prescribed native lift
+then gives a point of the weakened arrow category over the original input.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery]
+namespace SCT.Fibration.Recognition.LiftInContext
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback.Squares SCT.Fibration.IntervalTest SCT.DirectedPullback
+open SCT.Theory SCT.Contexts SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+variable {Γ : Context} (K : AN Γ) {A B : CAT Γ} (p : MAP A B)
+local notation "W" => ContextExtension.weakening (SCT.Axiom.extension K)
+local notation "M" => Contexts.Core.map W
+local notation "p'" => M p
+local notation "aw" => ArrowTransport.map (SCT.Axiom.extension K).finite.products (SCT.Axiom.extension K).interval.interval B
+local notation "delta" => CorrectedEvaluation.correction SCT.Theory.ContextTheory.ofAxioms K p
+local notation "I" => Evaluation.input SCT.Theory.ContextTheory.ofAxioms K p delta
+local notation "src" => Contexts.ConeTransport.cone W (Endpoint.source p)
+local notation "dst" => Endpoint.source p'
+local notation "readLeg" => LegChange.along aw ev₀ (Evaluation.atZero SCT.Theory.ContextTheory.ofAxioms K B)
+
+variable {P : CAT (extend Γ K)} (z : MAP P ((SCT.Axiom.extension K).weakening.obj (category p (id₁ B))))
+
+def inputCone : Cone ev₀ p' P :=
+  cone_change_right delta (readLeg (cone_restrict z src))
+
+/-- The corrected input equivalence represents this cone, including the source matching. -/
+def inputImage : cone_restrict (I ◦ z) dst ≅ᶜ inputCone K p z := by
+  calc
+    _ ≅ᶜ cone_restrict z (cone_restrict I dst) := by exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict z (Evaluation.read SCT.Theory.ContextTheory.ofAxioms K p delta src) := by
+      exact cone_identification_restrict_One _ (CorrectedEvaluation.inputImage K p)
+    _ ≅ᶜ cone_restrict z (cone_change_right delta (readLeg src)) := by
+      exact cone_identification_restrict_One _ (cone_change_right_identification _ (LegChange.alongImage _ _ _ _))
+    _ ≅ᶜ cone_change_right delta (cone_restrict z (readLeg src)) := by exact cone_change_right_restrict _ _ _
+    _ ≅ᶜ _ := by exact cone_change_right_identification _ (LegChange.alongRestrict _ _ _ _ _)
+
+section Point
+variable (z : MAP One ((SCT.Axiom.extension K).weakening.obj (category p (id₁ B))))
+local notation "c" => inputCone K p z
+local notation "x" => Cone.right c
+local notation "y" => ev₁ ◦ Cone.left c
+
+def baseArrow : MorphismFamily (p' ◦ x) (id₁ _ ◦ y) :=
+  ⟨(c).left, (c).match, (comp_unitL _) ⁻¹⟩
+
+/-- Only the chosen arrow and its input cone are used to read a lift back.
+The predicate may be local or genuine. -/
+abbrev PrescribedLifts {Δ : Context} {C D : CAT Δ} (f : MAP C D) (predicate : MAP One (Ar C) → Type) :=
+  (s : MAP One C) → (t : MAP One D) → (v : MorphismFamily (f ◦ s) (id₁ D ◦ t)) →
+    Sigma fun a : MAP One (Ar C) => predicate a ×
+      ConeIdentification₁ (cone_restrict a (DirectedEvaluation.sourceCone f)) (arrowCone f (id₁ D) s t v)
+
+variable {predicate : MAP One (Ar ((SCT.Axiom.extension K).weakening.obj A)) → Type}
+  (given : PrescribedLifts ((SCT.Axiom.extension K).weakening.map p) predicate)
+local notation "v" => baseArrow K p z
+local notation "chosen" => given x y v
+local notation "alpha" => Sigma.fst chosen
+local notation "E'" => DirectedEvaluation.source p'
+local notation "raw" => DirectedPullback.cone p' (id₁ _)
+
+private def pairedImage : cone_restrict (E' ◦ alpha) raw ≅ᶜ arrowCone p' (id₁ _) x y v := by
+  calc
+    _ ≅ᶜ cone_restrict alpha (cone_restrict E' raw) := by exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict alpha (DirectedEvaluation.sourceCone p') := by
+      exact cone_identification_restrict_One _ (DirectedEvaluation.sourceImage p')
+    _ ≅ᶜ _ := by exact (chosen).2.2
+
+def evaluatorFrame : (E' ◦ alpha) =₁ (I ◦ z) := by
+  apply UniversalCone.reflect (e := Endpoint.sourceIsPullback p')
+  calc
+    _ ≅ᶜ Endpoint.sourceOf p' (cone_restrict (E' ◦ alpha) raw) := by exact Endpoint.sourceRestrict _ _ _
+    _ ≅ᶜ Endpoint.sourceOf p' (arrowCone p' (id₁ _) x y v) := by
+      exact Endpoint.sourceCompare _ (pairedImage K p z given)
+    _ ≅ᶜ c := by exact Endpoint.sourceArrowCone _ _ _ _
+    _ ≅ᶜ _ := by exact cone_inverse (inputImage K p z)
+
+local notation "s" => Cocartesian.WeakenedDirectedHom.evaluation K p
+local notation "univ" => Cocartesian.WeakenedDirectedHom.evaluationUniversal K p
+def evaluationCone : Cone E' I One := ⟨alpha, z, evaluatorFrame K p z given⟩
+
+/-- The lift in the weakened arrow category. Its image identifies its native
+arrow with the prescribed lift and its weakened evaluation with z. -/
+def lift := UniversalCone.factor (e := univ) (evaluationCone K p z given)
+
+def liftImage : cone_restrict (lift K p z given) s ≅ᶜ evaluationCone K p z given :=
+  UniversalCone.β (e := univ) _
+
+end Point
+end SCT.Fibration.Recognition.LiftInContext
+end

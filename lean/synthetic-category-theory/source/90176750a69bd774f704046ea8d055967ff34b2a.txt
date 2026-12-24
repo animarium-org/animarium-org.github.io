@@ -1,0 +1,69 @@
+import SCT.VolumeI.Chapter06_Functoriality.S05_Subcategories.SS02_FunctorCategories.FunctorSubcategoryCoreMembership
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.FunctorPullbacks
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseFamilies
+import SCT.Axiom.Bundles
+
+/-! The preservation clause of `cor:Functor_Categories_Preserve_Full_Subcategories`.
+Extend the actual test family's coherent core membership through the supplied
+full subcategory, curry twice, and recover the entire defining cone matching
+by the embedding pullback criterion. No native full-faithfulness promotion is used.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.FunctorFullSubcategories
+open SCT SCT.Operations SCT.Terminal SCT.MappingAnima SCT.MappingAnima.Core
+open SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality SCT.MappingAnima.InternalPostcomposition
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Over SCT.Over.Factorization SCT.Ident.Coherence SCT.Subcategory SCT.Embedding
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A C D E T : CAT Γ}
+variable (u : MAP A C) (given : IsFullSubcategory u)
+
+/-- Lift the actual map-valued test family after extending its coherent core membership. -/
+def lift (tAn : isAn T) (s : Cone (post One D (Fun E C))
+    (mapPost (C := Core D) (mapPost (C := One) (funPost (C := E) u))) T) :
+    Factorization (mapPost (C := D) (funPost (C := E) u)) s.left := by
+  let extended := Factorizations.factorization
+    (SCT.Realization.ObjectwiseFamilies.coreObjects (FunctorSubcategoryCoreMembership.coreMembership u s)) given
+  let curried : MAP (T ×ₛ D) (Fun E A) := funCurry (factor extended)
+  have curriedImage : (funPost u ◦ curried) =₁ uncurry s.left := by
+    apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal E C)
+    calc
+      _ =₁ u ◦ funUncurry curried := by exact funPost_uncurry _ _
+      _ =₁ u ◦ factor extended := by exact u ◁ funCurry_β _
+      _ =₁ _ := by exact triangle extended
+  refine FunctorOverBase.functor_over (mapCurry tAn curried) ?_
+  apply uncurry_reflect tAn
+  calc
+    _ =₁ funPost u ◦ uncurry (mapCurry tAn curried) := by exact mapPost_uncurry _ _
+    _ =₁ funPost u ◦ curried := by exact _ ◁ mapCurry_β tAn _
+    _ =₁ _ := by exact curriedImage
+
+/-- Universality for the literal defining square, with its specified matching. -/
+def squareUniversal (D E : CAT Γ) : IsPullback (Subcategory.square One D (funPost (C := E) u)) := by
+  have embedding := funPreserves E u (Subcategory.isEmbedding given)
+  apply pullbackCriterion _
+    (mapPreserves (Core D) _ (mapPreserves One _ embedding))
+    (mapPreserves D _ embedding)
+  exact lift u given
+    (pullback_isAn _ _ (map_isAn _ _) (map_isAn _ _) (map_isAn _ _)) (pullback_cone _ _)
+
+/-- Named manuscript consumer: functor categories preserve full subcategories. -/
+def preservesFullSubcategories (E : CAT Γ) : IsFullSubcategory (funPost (C := E) u) where
+  arrows := mapPreserves One _ (funPreserves E u (Subcategory.isEmbedding given))
+  factorization D := squareUniversal u given D E
+
+/-- The resulting full subcategory recovers every test cone, including its matching. -/
+def testImage (s : Cone (post One D (Fun E C))
+    (mapPost (C := Core D) (mapPost (C := One) (funPost (C := E) u))) T) :
+    ConeIdentification₁
+      (cone_restrict
+        (UniversalCone.factor (s := Subcategory.square One D (funPost (C := E) u))
+          (e := (preservesFullSubcategories u given E).factorization D) s)
+        (Subcategory.square One D (funPost (C := E) u))) s :=
+  UniversalCone.β (s := Subcategory.square One D (funPost (C := E) u))
+    (e := (preservesFullSubcategories u given E).factorization D) s
+
+end SCT.FunctorialityUniversals.FunctorFullSubcategories

@@ -1,0 +1,205 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS03_FiberProducts.FiberProductGlue
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS05_EvaluatingPostcomposition.EvaluatedConesAtAPoint.Cones
+import SCT.Axiom.Bundles
+
+/-! The glued lift for `prop:Fiber_Product_Of_Cocartesian_Fibrations` is a
+section of source evaluation. The chosen `p`- and `q`-lifts glue to an arrow
+family of `P = C ×_E D`. Its source is the universal source: the two parts
+are the chosen sources, and the pullback identification is recovered from the
+source evaluation of the glue. Its arrow is the universal arrow through the
+chosen `q`-lift.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+namespace SCT.Fibration.FiberProduct.Endpoint
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Cone SCT.Cone.Identifications
+open SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.DirectedPullback SCT.DirectedPullback.SourceEndpointImages
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Theory
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D E S : CAT Γ} (r : MAP E S) (g : MAP C E) (h : MAP D E)
+  (fibC : IsCocartesianFibration (r ◦ g)) (fibD : IsCocartesianFibration (r ◦ h))
+  (fibE : IsCocartesianFibration r)
+  (functorG : CocartesianFunctor.IsCocartesian (r ◦ g) r g (comp_unitL (r ◦ g))
+    (SCT.Axiom.Rezk.rezk _) fibC fibE)
+  (functorH : CocartesianFunctor.IsCocartesian (r ◦ h) r h (comp_unitL (r ◦ h))
+    (SCT.Axiom.Rezk.rezk _) fibD fibE)
+local notation "P" => Pullback g h
+local notation "prC" => pullback₁ (f := g) (g := h)
+local notation "prD" => pullback₂ (f := g) (g := h)
+local notation "Xπ" => category ((r ◦ h) ◦ pullback₂ (f := g) (g := h)) (id₁ S)
+local notation "canonicalπ" => SourceEndpointPresentation.canonical ((r ◦ h) ◦ pullback₂ (f := g) (g := h))
+local notation "srcπ" => Cone.right (SourceEndpointPresentation.canonical ((r ◦ h) ◦ pullback₂ (f := g) (g := h)))
+local notation "I" => «[1]»
+local notation "Er" => DirectedEvaluation.source r
+local notation "srcR" => Cone.right (SourceEndpointPresentation.canonical r)
+local notation "pc" => pullback_cone g h
+local notation "ev" => evAt zero
+local notation "pointCone" => PointEvaluation.Cones.cone zero
+
+/-- The two chosen lifts and their glue, as a cone over postcomposition. -/
+def gluedCone : Cone (funPost (C := I) g) (funPost h) Xπ :=
+  ⟨liftC r g h fibC, liftD r g h fibD, glue r g h fibC fibD fibE functorG functorH⟩
+
+/-- The glued lift into the arrows of the pullback. -/
+def lift : MAP Xπ (Ar P) :=
+  Pullbacks.Universal.factor pc (pullback_cone_isPullback g h)
+    (gluedCone r g h fibC fibD fibE functorG functorH)
+
+def liftImage : cone_restrict (lift r g h fibC fibD fibE functorG functorH)
+    (Pullbacks.mappedCone I pc) ≅ᶜ gluedCone r g h fibC fibD fibE functorG functorH :=
+  Pullbacks.Universal.image pc (pullback_cone_isPullback g h)
+    (gluedCone r g h fibC fibD fibE functorG functorH)
+
+/-- The `D`-part of the glued lift is the chosen `q`-lift. -/
+def liftRight : (funPost (C := I) prD ◦ lift r g h fibC fibD fibE functorG functorH) =₁
+    liftD r g h fibD :=
+  (liftImage r g h fibC fibD fibE functorG functorH).right
+
+/-- The `C`-part of the glued lift is the chosen `p`-lift. -/
+def liftLeft : (funPost (C := I) prC ◦ lift r g h fibC fibD fibE functorG functorH) =₁
+    liftC r g h fibC :=
+  (liftImage r g h fibC fibD fibE functorG functorH).left
+
+/-- The source of the glued lift, read in the pullback, is the point evaluation of the glue. -/
+def sourceParts : cone_restrict (ev ◦ lift r g h fibC fibD fibE functorG functorH) pc ≅ᶜ
+    pointCone (gluedCone r g h fibC fibD fibE functorG functorH) := by
+  let L := lift r g h fibC fibD fibE functorG functorH
+  calc
+    _ ≅ᶜ cone_restrict L (cone_restrict ev pc) := by exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict L (pointCone (Pullbacks.mappedCone I pc)) := by
+      exact cone_identification_restrict_One _
+        (cone_inverse (PointEvaluation.Cones.mappedComparison zero pc))
+    _ ≅ᶜ pointCone (cone_restrict L (Pullbacks.mappedCone I pc)) := by
+      exact cone_inverse (Projected.restrict (funPost g) (funPost h) g h ev ev ev
+        (Family.Postcomposition.evaluation zero g) (Family.Postcomposition.evaluation zero h) L _)
+    _ ≅ᶜ _ := by
+      exact Projected.compare (funPost g) (funPost h) g h ev ev ev
+        (Family.Postcomposition.evaluation zero g) (Family.Postcomposition.evaluation zero h)
+        (liftImage r g h fibC fibD fibE functorG functorH)
+
+/-- The source of the chosen `p`-lift is the `C`-part of the universal source. -/
+def sourceC : (ev ◦ liftC r g h fibC) =₁ (prC ◦ srcπ) :=
+  (cone_compose (toCImage r g h) (SourceEndpointImages.lift (SCT.Axiom.Rezk.rezk _) fibC (toC r g h))).right
+
+/-- The source of the chosen `q`-lift is the `D`-part of the universal source. -/
+def sourceD : (ev ◦ liftD r g h fibD) =₁ (prD ◦ srcπ) :=
+  (cone_compose (toDImage r g h) (SourceEndpointImages.lift (SCT.Axiom.Rezk.rezk _) fibD (toD r g h))).right
+
+/-- The point evaluation of the glue is the pullback identification at the
+universal source. -/
+def pointMatch : (sourceMatch r g h ∙ (g ◁ sourceC r g h fibC)) =₂
+    ((h ◁ sourceD r g h fibD) ∙
+      (pointCone (gluedCone r g h fibC fibD fibE functorG functorH)).match) := by
+  let γ := glue r g h fibC fibD fibE functorG functorH
+  let K := sourceMatch r g h
+  let xC := g ◁ sourceC r g h fibC
+  let xD := h ◁ sourceD r g h fibD
+  let LN := pointNormal g (liftC r g h fibC)
+  let RN := pointNormal h (liftD r g h fibD)
+  let θC := sourceLeg r (funPost (C := I) g ◦ liftC r g h fibC)
+  let θD := sourceLeg r (funPost (C := I) h ◦ liftD r g h fibD)
+  let e := ev ◁ γ
+  let X := srcR ◁ (Er ◁ γ)
+  let cC := (chainC r g h fibC).right
+  let cD := (chainD r g h fibD).right
+  have chainCRight : cC =₂ (xC ∙ (LN ∙ θC)) :=
+    comp₂_cong (id₂ _) (evaluatedRight g r (liftC r g h fibC))
+  have chainDRight : cD =₂ (xD ∙ (RN ∙ θD)) :=
+    comp₂_cong (id₂ _) (evaluatedRight h r (liftD r g h fibD))
+  have evaluation : X =₂ (cD ⁻¹ ∙ (K ∙ cC)) :=
+    evaluationsAgreeRight r g h fibC fibD ∙
+      (postWhisker srcR ◁ glueEvaluation r g h fibC fibD fibE functorG functorH)
+  have natural : (θD ∙ X) =₂ (e ∙ θC) := sourceLegNatural r γ
+  have both : ((xD ∙ (RN ∙ e)) ∙ θC) =₂ (((K ∙ xC) ∙ LN) ∙ θC) := by
+    calc
+      _ =₂ xD ∙ (RN ∙ (e ∙ θC)) := by
+        exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+      _ =₂ xD ∙ (RN ∙ (θD ∙ X)) := by exact comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (natural ⁻¹))
+      _ =₂ (xD ∙ (RN ∙ θD)) ∙ X := by
+        exact (comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _) ⁻¹
+      _ =₂ cD ∙ (cD ⁻¹ ∙ (K ∙ cC)) := by exact comp₂_cong (chainDRight ⁻¹) evaluation
+      _ =₂ K ∙ cC := by exact comp_inv_left cD _
+      _ =₂ K ∙ (xC ∙ (LN ∙ θC)) := by exact comp₂_cong (id₂ _) chainCRight
+      _ =₂ _ := by
+        exact (comp₂_assoc _ _ _) ⁻¹ ∙ (comp₂_assoc _ _ _) ⁻¹
+  have cancelled : (xD ∙ (RN ∙ e)) =₂ ((K ∙ xC) ∙ LN) :=
+    comp_inv_right _ θC ∙ (comp₂_cong both (id₂ _) ∙ (comp_inv_right _ θC) ⁻¹)
+  calc
+    _ =₂ ((K ∙ xC) ∙ LN) ∙ LN ⁻¹ := by exact (comp_inv_right _ LN) ⁻¹
+    _ =₂ (xD ∙ (RN ∙ e)) ∙ LN ⁻¹ := by exact comp₂_cong (cancelled ⁻¹) (id₂ _)
+    _ =₂ _ := by exact comp₂_cong (id₂ _) (comp₂_assoc _ _ _) ∙ comp₂_assoc _ _ _
+
+/-- The point evaluation of the glued cone is the universal source, read in the pullback. -/
+def pointSource : pointCone (gluedCone r g h fibC fibD fibE functorG functorH) ≅ᶜ
+    cone_restrict srcπ pc where
+  left := sourceC r g h fibC
+  right := sourceD r g h fibD
+  compatible := pointMatch r g h fibC fibD fibE functorG functorH
+
+/-- The source of the glued lift, read in the pullback, is the universal source. -/
+def sourceComparison : cone_restrict (ev ◦ lift r g h fibC fibD fibE functorG functorH) pc ≅ᶜ
+    cone_restrict srcπ pc :=
+  cone_compose (pointSource r g h fibC fibD fibE functorG functorH)
+    (sourceParts r g h fibC fibD fibE functorG functorH)
+
+/-- The source of the glued lift is the universal source. -/
+def source : (ev ◦ lift r g h fibC fibD fibE functorG functorH) =₁ srcπ :=
+  Cone.Framed.Universal.Recovery.identification (sourceComparison r g h fibC fibD fibE functorG functorH)
+    (pullback_cone_isPullback g h)
+
+def sourceRight : (prD ◁ source r g h fibC fibD fibE functorG functorH) =₂
+    (sourceComparison r g h fibC fibD fibE functorG functorH).right :=
+  Cone.Framed.Universal.Recovery.rightImage _ _
+
+local notation "L" => lift r g h fibC fibD fibE functorG functorH
+
+/-- The `D`-part of the native endpoint cone of the glued lift is the
+universal `D`-part. -/
+def arrowPart : push prD (cone_restrict L (native ((r ◦ h) ◦ pullback₂ (f := g) (g := h)))) ≅ᶜ
+    push prD canonicalπ := by
+  calc
+    _ ≅ᶜ cone_restrict L (push prD (native ((r ◦ h) ◦ pullback₂ (f := g) (g := h)))) := by
+      exact cone_inverse (pushRestrict prD _ L)
+    _ ≅ᶜ cone_restrict L (cone_restrict (funPost (C := I) prD) (native (r ◦ h))) := by
+      exact cone_identification_restrict_One L (cone_inverse (composite prD (r ◦ h)))
+    _ ≅ᶜ cone_restrict (funPost (C := I) prD ◦ L) (native (r ◦ h)) := by
+      exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict (liftD r g h fibD) (native (r ◦ h)) := by
+      exact cone_action_One _ (liftRight r g h fibC fibD fibE functorG functorH)
+    _ ≅ᶜ cone_restrict (toD r g h) (SourceEndpointPresentation.canonical (r ◦ h)) := by
+      exact SourceEndpointImages.lift (SCT.Axiom.Rezk.rezk _) fibD (toD r g h)
+    _ ≅ᶜ _ := by exact toDImage r g h
+
+def arrowPartRight : (prD ◁ source r g h fibC fibD fibE functorG functorH) =₂
+    (arrowPart r g h fibC fibD fibE functorG functorH).right :=
+  comp₂_assoc _ _ _ ∙
+    (comp₂_cong (id₂ _) (comp₂_cong (id₂ _) (comp₂_cong (inverse_inverse _) (id₂ _))) ∙
+      sourceRight r g h fibC fibD fibE functorG functorH)
+
+/-- The native endpoint cone of the glued lift is the universal `π`-input. -/
+def sectionCone : cone_restrict L (native ((r ◦ h) ◦ pullback₂ (f := g) (g := h))) ≅ᶜ canonicalπ :=
+  pushReflect prD (arrowPart r g h fibC fibD fibE functorG functorH)
+    (source r g h fibC fibD fibE functorG functorH)
+    (arrowPartRight r g h fibC fibD fibE functorG functorH)
+
+/-- The glued lift is a section of source evaluation. -/
+def sectionLaw : (DirectedEvaluation.source ((r ◦ h) ◦ pullback₂ (f := g) (g := h)) ◦ L) =₁ id₁ Xπ :=
+  UniversalCone.reflect (s := canonicalπ)
+    (e := SourceEndpointPresentation.canonicalUniversal ((r ◦ h) ◦ pullback₂ (f := g) (g := h))) _ _
+    (by
+      calc
+        _ ≅ᶜ cone_restrict L (cone_restrict
+            (DirectedEvaluation.source ((r ◦ h) ◦ pullback₂ (f := g) (g := h))) canonicalπ) := by
+          exact cone_inverse (cone_restrict_assoc _ _ _)
+        _ ≅ᶜ cone_restrict L (native ((r ◦ h) ◦ pullback₂ (f := g) (g := h))) := by
+          exact cone_identification_restrict_One L (nativeImage _)
+        _ ≅ᶜ canonicalπ := by exact sectionCone r g h fibC fibD fibE functorG functorH
+        _ ≅ᶜ _ := by exact cone_inverse (cone_restrict_id _))
+
+end SCT.Fibration.FiberProduct.Endpoint

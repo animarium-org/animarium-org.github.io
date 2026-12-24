@@ -1,0 +1,157 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS05_TransportAdjunction.TransportAdjunction
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS03_BaseChange.AdjointSectionBaseEquations
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS05_TransportAdjunction.AnimaLiftAssemblyRestriction
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.Axiom.Bundles
+
+/-! Read the vertical factor of the universal lift from the source-section
+counit. Naturality compares its reassembly to the original lift, and
+restriction gives the same comparison at any parameterized lift.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+namespace SCT.Fibration.FiberTransport.LiftReading
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Walking SCT.Cone SCT.Cone.Transport SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.Triangle.Coherence
+open SCT.Over.Identifications.OverBase SCT.FunctorCategory.Functoriality SCT.Triangle.Segal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {C S P : CAT Γ} (p : MAP C S)
+  (given : IsCocartesianFibration p) {s t : MAP P S} (v : MorphismFamily s t)
+local notation "F" => funPost (C := «[1]») p
+local notation "d" => (pullback_cone F v.arrow).left
+local notation "T" => Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given
+local notation "src" => LiftFiber.Source.evaluation p s t v
+local notation "dst" => LiftFiber.Target.evaluation p s t v
+local notation "i" => (pullback_cone p s).left
+local notation "j" => (pullback_cone p t).left
+local notation "eta" => Cocartesian.liftedArrow p s t v (SCT.Axiom.Rezk.rezk _) given
+local notation "ell" => TransportAdjunction.Cocartesian.lift p s t v given
+local notation "sec" => LiftFiber.Source.sectionOf p s t v given
+
+private def srcFrame : (ev₀ ◦ d) =₁ (i ◦ src) :=
+  ((pullback_factor_β₁ _ ∙ (i ◁ LiftFiber.Source.evaluationImage p s t v)) ⁻¹)
+private def dstFrame : (ev₁ ◦ d) =₁ (j ◦ dst) :=
+  ((pullback_factor_β₁ _ ∙ (j ◁ LiftFiber.Target.evaluationImage p s t v)) ⁻¹)
+
+def native : MorphismFamily (i ◦ src) (j ◦ dst) := ⟨d, srcFrame p v, dstFrame p v⟩
+
+private def beta : (d ◦ ell) =₁ (eta).arrow := pullback_factor_β₁ _
+
+local notation "g" => TransportAdjunction.Cocartesian.targetImage p s t v given
+private def chosenTarget :
+    ((eta).target_frame ∙ (ev₁ ◁ beta p given v)) =₂
+      (post_triangle j dst ell g ∙ (restrict_family (native p v) ell).target_frame) := by
+  let im := Cocartesian.image p s t v (SCT.Axiom.Rezk.rezk _) given
+  let raw := LiftEndpoint.image p v.arrow one v.target_frame (eta).arrow (pullback_cone p s).right
+    (Cocartesian.baseImage p s t v (SCT.Axiom.Rezk.rezk _) given).arrow (eta).target_frame
+    (Cocartesian.targetBase p s t v (SCT.Axiom.Rezk.rezk _) given) (Cocartesian.baseImage p s t v (SCT.Axiom.Rezk.rezk _) given).targetSquare
+  have recovered : (j ◁ g) =₂ _ := PullbackRecovery.left_image (Φ := cone_identification _)
+  let E := LiftEndpoint.evaluation p v.arrow one v.target_frame
+  let e := LiftFiber.Target.evaluationImage p s t v
+  let mu : (j ◦ E) =₁ (ev₁ ◦ d) := pullback_factor_β₁ _
+  let a := comp_assoc ell dst j
+  let a' := comp_assoc ell E j
+  let b := comp_assoc ell d ev₁
+  let z := (eta).target_frame ∙ (ev₁ ◁ beta p given v)
+  have read : raw.left =₂ z ∙ (b ∙ ((mu ▷ ell) ∙ a' ⁻¹)) := by
+    change (eta).target_frame ∙ ((ev₁ ◁ beta p given v) ∙ ((b ⁻¹) ⁻¹ ∙ ((mu ▷ ell) ∙ a' ⁻¹))) =₂ _
+    dsimp only [z]; normalize_ident_whiskering
+  have leg : (j ◁ g) =₂ raw.left ∙ (j ◁ (e ▷ ell)) := by
+    refine ?_ ∙ recovered
+    change ((id₂ _) ⁻¹ ∙ (raw.left ∙ (j ◁ (e ▷ ell)))) =₂ _
+    normalize_ident_whiskering
+  let frame := restrict_triangle ev₁ d (dstFrame p v) ell
+  have mixed := SCT.Ident.FunctorCoherence.Single.whisker_assoc e ell j
+  change z =₂ ((j ◁ g) ∙ a) ∙ frame
+  refine comp₂_cong (comp₂_cong (leg ⁻¹) (id₂ a)) (id₂ frame) ∙ ?_
+  calc
+    z =₂ ((z ∙ (b ∙ ((mu ▷ ell) ∙ a' ⁻¹))) ∙ (a' ∙ ((j ◁ e) ▷ ell))) ∙ frame := by
+      change z =₂ _ ∙ (((mu ∙ (j ◁ e)) ⁻¹ ▷ ell) ∙ b ⁻¹)
+      normalize_ident_whiskering
+    _ =₂ (raw.left ∙ ((j ◁ (e ▷ ell)) ∙ a)) ∙ frame :=
+      comp₂_cong (comp₂_cong (read ⁻¹) mixed) (id₂ frame)
+    _ =₂ _ := comp₂_cong ((comp₂_assoc _ _ _) ⁻¹) (id₂ frame)
+local notation "S₀" => (sec).sectionFunctor
+local notation "e" => TransportAdjunction.Cocartesian.sectionImage p s t v given
+local notation "tr" => g ∙ (dst ◁ e)
+private def chosenSquare :
+    Σ a : ((i ◦ src) ◦ S₀) =₁ i,
+      FamilySquare (restrict_family (native p v) S₀) eta a (post_triangle j dst S₀ tr) := by
+  let a := (eta).source_frame ∙ ((ev₀ ◁ beta p given v) ∙ (restrict_family (native p v) ell).source_frame ⁻¹)
+  let sq : FamilySquare (restrict_family (native p v) ell) eta a (post_triangle j dst ell g) :=
+    ⟨beta p given v, by dsimp only [a]; normalize_ident_whiskering, chosenTarget p given v⟩
+  let both := FamilySquare.compose sq (FamilySquare.parameter (native p v) e)
+  refine ⟨_, both.adjust (id₂ _) ?_⟩
+  change ((j ◁ g) ∙ comp_assoc ell dst j) ∙ ((j ◦ dst) ◁ e) =₂ (j ◁ (g ∙ (dst ◁ e))) ∙ comp_assoc S₀ dst j
+  calc
+    _ =₂ (j ◁ g) ∙ (comp_assoc ell dst j ∙ ((j ◦ dst) ◁ e)) := comp₂_assoc _ _ _
+    _ =₂ (j ◁ g) ∙ ((j ◁ (dst ◁ e)) ∙ comp_assoc S₀ dst j) :=
+      comp₂_cong (id₂ _) (SCT.Ident.FunctorCoherence.Single.postWhisker_comp e dst j)
+    _ =₂ _ := by normalize_ident_whiskering
+
+local notation "eps" => (sec).adjunction.counit
+local notation "hs" => restrict_triangle dst S₀ tr src
+local notation "ht" => comp_unitR dst
+local notation "L" => Pullback F v.arrow
+
+/-- The factor in the target fiber is the image of the source section's
+actual counit, with its source identified with transport. -/
+def factor : MorphismFamily (T ◦ src) dst :=
+  retarget_family (Postcomposition.map dst eps) hs ht
+
+private def lower :
+    (compose (SCT.Axiom.Segal.segal C) (restrict_family (native p v) (S₀ ◦ src)) (Postcomposition.map (j ◦ dst) eps)).arrow =₁
+      (AnimaLiftAssembly.composite p given v src dst (factor p given v)).arrow := by
+  let chosen := chosenSquare p given v
+  let one := FamilySquare.compose (FamilySquare.retarget (restrict_family eta src) (id₂ _) (comp_assoc src T j))
+    (FamilySquare.compose (chosen.2.restrict src) (FamilySquare.restrictTwice (native p v) S₀ src).inverse)
+  let two := FamilySquare.compose ((FamilySquare.retarget (Postcomposition.map dst eps) hs ht).postcompose j)
+    (FamilySquare.ofComparison (Postcomposition.expandComposition dst j eps))
+  let a := comp_assoc src S₀ (j ◦ dst)
+  let b := comp_assoc (S₀ ◦ src) dst j
+  let m := restrict_triangle dst S₀ tr src
+  let mid := comp_assoc src T j
+  let frame := post_triangle j dst S₀ tr
+  have exchange := post_restrict_triangle j dst S₀ src tr (id₂ (T ◦ src))
+  have normal : (mid ∙ ((frame ▷ src) ∙ a ⁻¹)) =₂ ((j ◁ m) ∙ b) := by
+    calc
+      _ =₂ ((j ◁ id₂ (T ◦ src)) ∙ (mid ∙ (frame ▷ src))) ∙ a ⁻¹ := by normalize_ident_whiskering
+      _ =₂ ((j ◁ (id₂ _ ∙ m)) ∙ (b ∙ a)) ∙ a ⁻¹ := comp₂_cong (exchange ⁻¹) (id₂ _)
+      _ =₂ _ := by normalize_ident_whiskering
+  exact (compositionSquare (SCT.Axiom.Segal.segal C) (one.adjust (id₂ _) normal) two).arrow
+
+def compositeImage : (AnimaLiftAssembly.composite p given v src dst (factor p given v)).arrow =₁ d := by
+  let top := FamilySquare.compose (FamilySquare.ofIdentification (IdentificationConversion.postIdentity i src))
+    (FamilySquare.compose (((sec).counitOverBase (SCT.Axiom.Rezk.rezk _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _)).postcompose i)
+      (FamilySquare.ofComparison (Postcomposition.expandComposition src i eps)))
+  let last := restrict_family (native p v) (id₁ L)
+  let vertex := (id₂ _) ∙ ((i ◁ comp_unitR src) ∙ comp_assoc (id₁ L) src i)
+  let after := FamilySquare.retarget last vertex (id₂ _)
+  let image := compositionSquare (SCT.Axiom.Segal.segal C) top after
+  let unit := SCT.Triangle.Unit.FamilyPresentations.sourceUnit (retarget_family last vertex (id₂ _)) (SCT.Axiom.Segal.segal C)
+  exact comp_unitR d ∙ (unit.identification ∙ (image.arrow ∙
+    ((NaturalTransformation.naturality (native p v) eps (SCT.Axiom.Segal.segal C)).identification ∙ (lower p given v) ⁻¹)))
+
+variable (an : isAn P) (emb : SCT.Embedding.IsEmbedding v.arrow)
+def reassemble : AnimaLiftAssembly.realize an p given v src dst (factor p given v) =₁ id₁ L := by
+  refine (SCT.Embedding.BaseChange.lift (f := F) emb ?_).identification
+  exact (comp_unitR d) ⁻¹ ∙ (compositeImage p given v ∙ AnimaLiftAssembly.totalImage an p given v src dst (factor p given v))
+
+variable {H : CAT Γ} (k : MAP H (Pullback (funPost (C := «[1]») p) v.arrow))
+def factorAt : MorphismFamily (T ◦ (src ◦ k)) (dst ◦ k) :=
+  retarget_family (restrict_family (factor p given v) k) (comp_assoc k src T) (id₂ _)
+
+def reassembleAt : AnimaLiftAssembly.realize an p given v (src ◦ k) (dst ◦ k) (factorAt p given v k) =₁ k := by
+  let row := (FamilySquare.retarget (restrict_family (factor p given v) k) (comp_assoc k src T) (id₂ _)).adjust
+    (by dsimp only [post_triangle]; normalize_ident_whiskering : comp_assoc k src T =₂ post_triangle T src k (id₂ _)) (id₂ _)
+  let restricted := AnimaLiftAssembly.realizeRestriction an p given v src dst (factor p given v) k
+    (src ◦ k) (dst ◦ k) (factorAt p given v k) (id₂ _) (id₂ _) row emb
+  exact comp_unitL k ∙ ((reassemble p given v an emb ▷ k) ∙ restricted ⁻¹)
+end SCT.Fibration.FiberTransport.LiftReading

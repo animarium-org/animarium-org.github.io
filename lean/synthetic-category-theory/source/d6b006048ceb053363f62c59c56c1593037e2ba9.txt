@@ -1,0 +1,76 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.CartesianLiftSquares
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.CocartesianHomTransport
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.SourceArrowTransport
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.CartesianLiftRecognitionHomTransport
+import SCT.Axiom.Bundles
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+
+/-! The cartesian converse of 1307. The cocartesian square from the
+identity of s to a carries the target evaluator's Hom test to Hom from a.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+  [SCT.Axiom.Universality]
+namespace SCT.Fibration.Pointwise.CartesianLiftSquares.Native
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.HomAndSlices
+open SCT.Cone SCT.Cone.Universality SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Theory SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B P : CAT Γ} (F : MAP A B)
+    {x y s t : MAP P A} (u : MorphismFamily x y) (a : MorphismFamily s t)
+
+/-- The directed test at s gives universality for the target-evaluation
+matching on squares from a to u, for every parameter category P. -/
+def universal (atIdentity : IsEquiv (CartesianArrow.homMap F u.arrow s)) :
+    IsPullback (square F u a) := by
+  let E := DirectedEvaluation.target F
+  let p := Cone.right (DirectedPullback.Endpoint.target F)
+  let over := (SliceDirectedHom.evaluationImage F).right ⁻¹ ∙ comp_unitL ev₁
+  have e := CocartesianHomTransport.atTarget ev₁ p E over (SourceArrowTransport.square a) u.arrow
+    atIdentity (SourceArrowTransport.cocartesianAt a u.arrow)
+    (SourceArrowTransport.evaluatedAt F a (E ◦ u.arrow))
+  apply isPullback_cone_identification (imageCone F u a)
+  exact restrictIsPullback _ _
+    (FramedPullbackHoms.universal _ (DirectedPullback.Endpoint.targetIsPullback F) _ _
+      (SliceDirectedHom.inputImage F a) (SliceDirectedHom.inputImage F u)) e
+
+end SCT.Fibration.Pointwise.CartesianLiftSquares.Native
+
+namespace SCT.Fibration.LiftRecognition.Cartesian
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.HomAndSlices
+open SCT.Theory SCT.MappingAnima.Core SCT.Ident.Coherence SCT.Fibration.Pointwise
+open scoped SCT SCT.Operations
+variable {Γ : Context} {A B : CAT Γ} (p : MAP A B) (lifts : CartesianLifts p)
+local notation "D" => DirectedPullback.category (id₁ B) p
+local notation "u" => lift p lifts (core_isAn D) (coreInclusion D)
+
+/-- After every anima substitution, target evaluation induces an equivalence
+on Hom from an arbitrary arrow into the chosen cartesian lift. -/
+def allSources : HomTransport.AllSources (DirectedEvaluation.target p) u := by
+  intro P an r a
+  let b : MorphismFamily (ev₀ ◦ (u ◦ r)) (ev₁ ◦ (u ◦ r)) := ⟨u ◦ r, id₂ _, id₂ _⟩
+  let c : MorphismFamily (ev₀ ◦ a) (ev₁ ◦ a) := ⟨a, id₂ _, id₂ _⟩
+  exact CartesianLiftSquares.Native.evaluatorIsEquiv p b c
+    (CartesianLiftSquares.Native.universal p b c
+      (cartesian p lifts (core_isAn D) (coreInclusion D) P an r (ev₀ ◦ a)))
+
+def homCriterion : HomCriterion p lifts :=
+  homCriterionOfAllSources p lifts (allSources p lifts)
+
+/-- Cartesian lifts of the prescribed anima families give a right adjoint
+section of target evaluation with invertible counit. -/
+def ofLifts {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories (Morphism.Walking.«[1]» (Γ := Γ))) :
+    IsCartesianFibration p :=
+  ofHomCriterion p lifts (homCriterion p lifts) interval
+
+end SCT.Fibration.LiftRecognition.Cartesian
+end

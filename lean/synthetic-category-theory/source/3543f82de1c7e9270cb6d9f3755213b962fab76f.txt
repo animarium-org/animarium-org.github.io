@@ -1,0 +1,180 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS03_BaseChange.AdjointSectionRestrictionEquations
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS05_TransportAdjunction.TransportCounitLift
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS05_TransportAdjunction.TransportAdjunction
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS01_DirectedSections.Theory
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.Axiom.Bundles
+
+/-! Composition with a chosen cocartesian lift, as a functor from the comma
+category of transport to the category of lifts of the given base arrow.
+The two endpoint evaluations retain the specified fiber coordinates.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+namespace SCT.Fibration.FiberTransport.LiftFactorization
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Cone SCT.Cone.Identifications
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.FunctorialityUniversals SCT.FunctorCategory.Functoriality SCT.DirectedPullback
+open SCT.Equivalence SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses
+open SCT.Pullback SCT.Pullback.Squares SCT.Terminal SCT.Terminal.Constructions SCT.Triangle.Segal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+section Families
+variable {Γ : Context} {C S P : CAT Γ} (p : MAP C S)
+  (given : IsCocartesianFibration p) {s t : MAP P S} (v : MorphismFamily s t)
+local notation "T" => Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given
+local notation "F" => funPost (C := «[1]») p
+local notation "source" => LiftFiber.Source.evaluation p s t v
+local notation "target" => LiftFiber.Target.evaluation p s t v
+local notation "e" => id₁ (Pullback p t)
+local notation "l" => DirectedPullback.left T e
+local notation "b" => DirectedPullback.right T e
+local notation "leftAdj" => LiftFiber.Source.sectionOf p s t v given
+
+private def transportImage : (target ◦ (leftAdj).sectionFunctor) =₁ T :=
+  TransportAdjunction.Cocartesian.targetImage p s t v given ∙
+    (target ◁ TransportAdjunction.Cocartesian.sectionImage p s t v given)
+
+/-- The target of the chosen source section's counit supplies the vertical factor. -/
+def verticalFactor : MorphismFamily (T ◦ source) (e ◦ target) :=
+  retarget_family (Postcomposition.map target (leftAdj).adjunction.counit)
+    ((transportImage p given v ▷ source) ∙ (comp_assoc _ _ _) ⁻¹)
+    ((comp_unitL target) ⁻¹ ∙ comp_unitR target)
+
+local notation "factorCone" => arrowCone T e source target (verticalFactor p given v)
+
+/-- Factor every arrow over v through its source's chosen cocartesian lift. -/
+def factor : MAP (Pullback F v.arrow) (DirectedPullback.category T e) := DirectedPullback.lift T e factorCone
+
+def factorDiagram : (diagram T e ◦ factor p given v) =₁ (verticalFactor p given v).arrow :=
+  (DirectedPullback.liftImage T e factorCone).left
+
+def factorSource : (l ◦ factor p given v) =₁ source :=
+  pair_β₁ _ _ ∙ ((pr₁ ◁ (DirectedPullback.liftImage T e factorCone).right) ∙ comp_assoc _ _ _)
+
+def factorTarget : (b ◦ factor p given v) =₁ target :=
+  pair_β₂ _ _ ∙ ((pr₂ ◁ (DirectedPullback.liftImage T e factorCone).right) ∙ comp_assoc _ _ _)
+
+local notation "chosen" => TransportAdjunction.Cocartesian.lift p s t v given
+
+/-- On the chosen cocartesian lift, the factor is the identity of transport.
+The two endpoint frames come from the adjunction triangle and the comparison
+of the chosen lift with the source-evaluation section. -/
+def factorOnChosen :
+    Σ a : ((T ◦ source) ◦ chosen) =₁ T, Σ z : ((e ◦ target) ◦ chosen) =₁ T,
+      FamilySquare (restrict_family (verticalFactor p given v) chosen) (identity_family T) a z := by
+  let sec := (leftAdj).sectionFunctor
+  let eps := (leftAdj).adjunction.counit
+  let raw := Postcomposition.map target eps
+  let framed := FamilySquare.retarget raw
+    ((transportImage p given v ▷ source) ∙ (comp_assoc _ _ _) ⁻¹) ((comp_unitL target) ⁻¹ ∙ comp_unitR target)
+  let param := FamilySquare.parameter (verticalFactor p given v)
+    ((TransportAdjunction.Cocartesian.sectionImage p s t v given) ⁻¹)
+  let row := FamilySquare.compose (FamilySquare.postRestriction target eps sec)
+    (framed.inverse.restrict sec)
+  let tri := FamilySquare.postcompose target (LeftAdjointSection.counitOnSection (SCT.Axiom.Rezk.rezk _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) leftAdj)
+  let unit := FamilySquare.ofIdentification (IdentificationConversion.postIdentity target sec)
+  let change := transportImage p given v
+  let finalSquare : FamilySquare (identity_family (target ◦ sec)) (identity_family T) change change :=
+    ⟨IdentityTransport.changeArrow change, IdentityTransport.changeFrame change zero, IdentityTransport.changeFrame change one⟩
+  exact ⟨_, _, FamilySquare.compose finalSquare (FamilySquare.compose unit (FamilySquare.compose tri (FamilySquare.compose row param)))⟩
+
+variable {r : MAP (Pullback p t) (Pullback p s)} (adj : Data (Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given) r)
+/-- The factorization functor needs only a right adjoint section in order for
+the transport adjunction to give a right adjoint section of target evaluation. -/
+def targetSection (hf : RightAdjointSection (factor p given v)) : RightAdjointSection target :=
+  (RightAdjointSection.compose (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+    (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) hf
+    (SCT.Theory.UnivalentTheory.rightDirectedSectionOfAdjunction adj)).changeFunctors (factorTarget p given v) (id₂ _)
+end Families
+
+section FixedArrow
+variable {Γ : Context} {C S Q : CAT Γ} (p : MAP C S)
+  (given : IsCocartesianFibration p) {s t : MAP One S} (v : MorphismFamily s t)
+local notation "D" => pullback_cone p s
+local notation "J" => pullback_cone p t
+local notation "i" => Cone.left D
+local notation "j" => Cone.left J
+local notation "T" => Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given
+local notation "F" => funPost (C := «[1]») p
+local notation "source" => LiftFiber.Source.evaluation p s t v
+local notation "target" => LiftFiber.Target.evaluation p s t v
+variable (x : MAP Q (Pullback p s)) (y : MAP Q (Pullback p t))
+  (h : MorphismFamily (Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given ◦ x) y)
+local notation "first" => CounitLift.first p given v x
+local notation "last" => Postcomposition.map j h
+
+def composite : MorphismFamily (i ◦ x) (j ◦ y) := compose (SCT.Axiom.Segal.segal C) first last
+
+private def projected (w : MAP Q One) :
+    FamilySquare (Postcomposition.map p (composite p given v x y h)) (restrict_family v w)
+      (CounitLift.frame D x w) (CounitLift.frame J y w) := by
+  let middle := compositionSquare (SCT.Axiom.Segal.segal S) (CounitLift.firstBase p given v x w) (CounitLift.vertical J h w)
+  let before := (FamilySquare.ofIdentification (preserveComposition p (SCT.Axiom.Segal.segal C) (SCT.Axiom.Segal.segal S) first last)).inverse
+  let after := FamilySquare.ofIdentification (SCT.Triangle.Unit.FamilyPresentations.targetUnit (restrict_family v w) (SCT.Axiom.Segal.segal S))
+  exact (FamilySquare.compose after (FamilySquare.compose middle before)).adjust
+    (by normalize_ident_whiskering) (by normalize_ident_whiskering)
+
+local notation "w" => terminate Q
+local notation "edge" => composite p given v x y h
+local notation "over" => projected p given v x y h w
+private def liftCone : Cone F v.arrow Q := ⟨(edge).arrow, w, (over).arrow⟩
+
+/-- The arrow over v represented by a factor in the target fiber. -/
+def realize : MAP Q (Pullback F v.arrow) := pullback_factor (liftCone p given v x y h)
+
+private def changeParameter {A B : CAT Γ} {f : MAP A B} {b : MAP One B} {K : CAT Γ}
+    (c : Cone f b K) (z : MAP Q K) :
+    cone_restrict z c ≅ᶜ (⟨c.left ◦ z, w, CounitLift.frame c z w⟩ : Cone f b Q) := by
+  refine ⟨id₂ _, terminal_identification _ _, ?_⟩
+  dsimp only [CounitLift.frame, RelativeBase.cell, cone_restrict]
+  normalize_ident_whiskering
+
+def sourceImage : (source ◦ realize p given v x y h) =₁ x := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ cone_restrict (LiftEndpoint.evaluation p v.arrow zero v.source_frame ◦ realize p given v x y h) D :=
+      cone_action_One _ (LiftFiber.Source.evaluationImage p s t v ▷ _)
+    _ ≅ᶜ _ := cone_compose (cone_inverse (changeParameter D x))
+      (LiftEndpoint.image p v.arrow zero v.source_frame (edge).arrow w (over).arrow
+        (edge).source_frame (CounitLift.frame D x w) (over).sourceSquare)
+
+def targetImage : (target ◦ realize p given v x y h) =₁ y := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ cone_restrict (LiftEndpoint.evaluation p v.arrow one v.target_frame ◦ realize p given v x y h) J :=
+      cone_action_One _ (LiftFiber.Target.evaluationImage p s t v ▷ _)
+    _ ≅ᶜ _ := cone_compose (cone_inverse (changeParameter J y))
+      (LiftEndpoint.image p v.arrow one v.target_frame (edge).arrow w (over).arrow
+        (edge).target_frame (CounitLift.frame J y w) (over).targetSquare)
+
+local notation "e" => id₁ (Pullback p t)
+local notation "l" => DirectedPullback.left T e
+local notation "b" => DirectedPullback.right T e
+local notation "generic" => retarget_family (universalArrow T e) (id₂ _) (comp_unitL b)
+
+/-- Composing the universal comma arrow with the chosen lift. -/
+def assemble : MAP (DirectedPullback.category T e) (Pullback F v.arrow) := realize p given v l b generic
+
+def assembleSource : (source ◦ assemble p given v) =₁ l := sourceImage p given v l b generic
+
+def assembleTarget : (target ◦ assemble p given v) =₁ b := targetImage p given v l b generic
+
+variable {r : MAP (Pullback p t) (Pullback p s)} (adj : Data (Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given) r)
+local notation "atId" => r ◦ e
+local notation "sec" => realize p given v atId e (HomComparison.counitAt adj e)
+
+/-- The prescribed counit lift gives an actual section of target evaluation
+on the category of lifts, with the original right adjoint as its source. -/
+def counitSection : Section target := ⟨sec, (targetImage p given v atId e (HomComparison.counitAt adj e)) ⁻¹⟩
+
+def counitSource : (source ◦ (counitSection p given v adj).section) =₁ r :=
+  comp_unitR r ∙ sourceImage p given v atId e (HomComparison.counitAt adj e)
+
+end FixedArrow
+end SCT.Fibration.FiberTransport.LiftFactorization

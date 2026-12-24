@@ -1,0 +1,75 @@
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.EndpointEvaluation.EndpointSquare
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.HomAndSlices
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+
+/-! Insert the mapping-anima vertex into the existing endpoint fiber.
+Pullback pasting gives its universal property; the existing Hom category and
+its map to the arrow category are retained with full cone comparison.
+
+Manuscript: Section 3.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Realization.HomAnima
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Points
+open SCT.FunctorCategory.CoreOfFun SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Constructions SCT.Pullback.Squares SCT.Pullback.Pasting SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C : CAT Γ} (x y : MAP One C)
+variable (endpoints : IsPullback (Endpoints.square C))
+local notation "objects" => pair (name x) (name y)
+local notation "cores" => productMap (coreInclusion C) (coreInclusion C)
+local notation "outer" => cone_swap (Endpoints.square C)
+local notation "outerUniversal" => SwappedCone.isPullback (e := endpoints)
+
+def objectsImage : (cores ◦ objects) =₁ pair x y :=
+  pair_eq (Endpoints.coreName x) (Endpoints.coreName y) ∙ SCT.Product.ProductPairing.productMap_pair _ _ _ _
+
+/-- The original Hom fiber, with its lower edge expressed through the cores. -/
+def rectangle : Cone (cores ◦ objects) (endpointMap C) (Hom C x y) :=
+  cone_change_left ((objectsImage x y) ⁻¹) (cone_swap (EndpointFiber.universal (f := x) (g := y)))
+
+def rectangleUniversal : IsPullback (rectangle x y) :=
+  isPullback_change_left _ _ (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))
+
+local notation "inserted" => Nested.insertion objects cores outer outerUniversal
+local notation "comparison" => pullback_factor (rectangle x y)
+
+/-- The top edge is induced by the universal endpoint square. -/
+def arrow : MAP (Hom C x y) (Map «[1]» C) := Nested.middle objects cores outer outerUniversal ◦ comparison
+
+def recovered : Cone objects (Endpoints.square C).right (Hom C x y) := cone_restrict comparison inserted
+
+def recoveredUniversal : IsPullback (recovered x y endpoints) :=
+  equiv_transport ((pullback_factor_restrict comparison inserted) ⁻¹)
+    (equiv_compose _ _ (rectangleUniversal x y) (Nested.insertIsEquiv objects cores outer outerUniversal))
+
+/-- Present the lower leg as the original projection to the point. -/
+def square : Cone (Endpoints.square C).right objects (Hom C x y) :=
+  cone_swap (cone_change_legs (recovered x y endpoints)
+    (EndpointFiber.base (f := x) (g := y)) (arrow x y endpoints)
+    (pullback_factor_β (rectangle x y)).left (id₂ _))
+
+def isPullback : IsPullback (square x y endpoints) :=
+  SwappedCone.isPullback (e := isPullback_cone_identification (cone_change_legs_β _ _ _ _ _)
+    (recoveredUniversal x y endpoints))
+
+/-- Pasting back retains the whole original endpoint cone, including matching. -/
+def ambientImage : cone_restrict (arrow x y endpoints) outer ≅ᶜ
+    SCT.Cone.Composite.cone objects cores (rectangle x y) := by
+  calc
+    _ ≅ᶜ cone_restrict comparison (cone_restrict (Nested.middle objects cores outer outerUniversal) outer) := by
+      exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict comparison (SCT.Cone.Composite.cone objects cores (pullback_cone (cores ◦ objects) (endpointMap C))) := by
+      exact cone_identification_restrict_One _ (Nested.middleImage objects cores outer outerUniversal)
+    _ ≅ᶜ SCT.Cone.Composite.cone objects cores (cone_restrict comparison (pullback_cone (cores ◦ objects) (endpointMap C))) := by
+      exact SCT.Cone.Composite.restrict _ _ _ _
+    _ ≅ᶜ _ := by exact SCT.Cone.Composite.compare _ _ (pullback_factor_β (rectangle x y))
+
+def arrowImage : (mappingInclusion «[1]» C ◦ arrow x y endpoints) =₁ EndpointFiber.arrow (f := x) (g := y) :=
+  (ambientImage x y endpoints).right
+def anima (recognition : SCT.Anima.Recognition (Γ := Γ)) : isAn (Hom C x y) :=
+  recognition.toAnima (SCT.Groupoid.ofEquivalence (pullback_factor (square x y endpoints)) (isPullback x y endpoints)
+    (recognition.toGroupoid (pullback_isAn _ _ (map_isAn «[1]» C) one_isAn (product_isAn (core_isAn C) (core_isAn C)))))
+end SCT.Realization.HomAnima

@@ -1,0 +1,155 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS02_FiberCounits.BaseChangeCounitHoms
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS02_PrescribedSections.GenericHomAction
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseIsomorphisms
+import SCT.Axiom.Bundles
+
+/-! Any specified arrow out of F(a) lifts to the pullback along its own
+base diagram. The source comes from the cartesian square of F and the target
+lies in the prescribed presentation of the fiber at 1.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.RelativeAdjunctions.CounitIntervalDatum
+open SCT SCT.Operations SCT.Over SCT.Over.BaseChange SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction SCT.Adjunction.HomComparison
+open SCT.Fibration SCT.Fibration.Pointwise SCT.FunctorialityUniversals SCT.Theory SCT.FunctorCategory
+open SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.Cone.Transport SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Isomorphism
+open SCT.Terminal SCT.Terminal.Constructions SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Equivalence SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+open scoped SCT.Morphism.Family.Calculation
+
+section OnPoints
+variable {Γ : Context} {P Q C E : CAT Γ} (f : MAP C E) {x z : MAP P C} {a b : MAP P E}
+  (u : MorphismFamily x z) (v : MorphismFamily a b) {s : (f ◦ x) =₁ a} {t : (f ◦ z) =₁ b}
+  (frame : FamilySquare (Postcomposition.map f u) v s t) (r : MAP Q P)
+
+def mapExtension : (Functoriality.map f x z a b s t ◦ extension r (restrict_family u r)) =₁
+    extension r (restrict_family v r) := by
+  let c := boundary_cone r (restrict_family u r)
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ Functoriality.onCone f x z a b s t c := Functoriality.computation f x z a b s t c
+    _ ≅ᶜ boundary_cone r (restrict_family v r) := by
+      apply boundaryComparison
+      calc
+        _ ≅ₘ Functoriality.onFamily f x z a b s t r (restrict_family u r) :=
+          retarget_family_comparison _ _ (Postcomposition.comparison f (boundaryImage _ _))
+        _ ≅ₘ _ := (FamilySquare.compose (frame.restrict r) (FamilySquare.postRestriction f u r).inverse).comparison
+    _ ≅ᶜ _ := cone_inverse (extension_image _ _)
+end OnPoints
+
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S} (F : FunctorOverBase X Y)
+  {a : MAP One X.category} {w : MAP One Y.category} (u : MorphismFamily (F.functor ◦ a) w)
+local notation "b" => Points.decode u.arrow
+local notation "v" => Y.map ◦ b
+variable (B : Presentation (Y.map ◦ Points.decode u.arrow) X) (D : Presentation (Y.map ◦ Points.decode u.arrow) Y)
+  (J : Presentation one D.over)
+local notation "l" => (BaseChange.map B D F).functor
+local notation "diag" => (⟨b, id₁ _, (comp_unitR v) ⁻¹⟩ : Cone Y.map v «[1]»)
+local notation "d" => UniversalCone.factor (e := D.universal) diag
+local notation "im" => UniversalCone.β (e := D.universal) diag
+local notation "n" => funName d
+local notation "sq" => (⟨l, B.cone.left, (liftImage D (comp_over F B.projection)).left⟩ : Cone D.cone.left F.functor B.category)
+local notation "pb" => MapSquare.reverseUniversal B D F
+
+private def raw : MorphismFamily (ev₀ ◦ n) (ev₁ ◦ n) := ⟨n, id₂ _, id₂ _⟩
+local notation "p" => Postcomposition.map D.cone.left (raw F u D)
+private def arrowImage : (funPost D.cone.left ◦ n) =₁ u.arrow :=
+  Realization.Objectwise.nameDecode u.arrow ∙ (Points.nameIdentification (im).left ∙ funName_post D.cone.left d)
+local notation "h" => arrowImage F u D
+local notation "first" => (u.source_frame ∙ (ev₀ ◁ h)) ∙ (MorphismFamily.source_frame p) ⁻¹
+local notation "last" => (u.target_frame ∙ (ev₁ ◁ h)) ∙ (MorphismFamily.target_frame p) ⁻¹
+private def rawSquare : FamilySquare p u first last :=
+  ⟨h, (inv_comp_right _ _) ⁻¹, (inv_comp_right _ _) ⁻¹⟩
+
+local notation "src" => (⟨ev₀ ◦ n, a, first⟩ : Cone D.cone.left F.functor One)
+def source := UniversalCone.factor (s := sq) (e := pb) src
+local notation "si" => UniversalCone.β (s := sq) (e := pb) src
+
+def sourceFrame : (B.cone.left ◦ source F u B D) =₁ a := (si).right
+
+private def endpoint : (D.cone.right ◦ (ev₁ ◦ n)) =₁ (one ◦ id₁ One) := by
+  calc
+    _ =₁ D.cone.right ◦ (d ◦ one) := D.cone.right ◁ Realization.Objectwise.nameEvaluation d one
+    _ =₁ (D.cone.right ◦ d) ◦ one := (comp_assoc _ _ _) ⁻¹
+    _ =₁ (id₁ _ ◦ one) := (im).right ▷ one
+    _ =₁ _ := (comp_unitR one) ⁻¹ ∙ comp_unitL one
+
+local notation "dst" => (⟨ev₁ ◦ n, id₁ One, endpoint F u D⟩ : Cone D.cone.right one One)
+def targetPoint := UniversalCone.factor (s := J.cone) (e := J.universal) dst
+local notation "ti" => UniversalCone.β (s := J.cone) (e := J.universal) dst
+local notation "x" => source F u B D
+local notation "y" => J.cone.left ◦ targetPoint F u D J
+
+def targetFrame : (D.cone.left ◦ y) =₁ w := last ∙ (D.cone.left ◁ (ti).left)
+
+def lifted : MorphismFamily (l ◦ x) y :=
+  retarget_family (raw F u D) ((si).left ⁻¹) ((ti).left ⁻¹)
+
+local notation "fx" => (F.functor ◁ sourceFrame F u B D) ∙ (cone_restrict x sq).match
+
+def image : FamilySquare (Postcomposition.map D.cone.left (lifted F u B D J)) u fx (targetFrame F u D J) := by
+  let change := (FamilySquare.retarget (raw F u D) ((si).left ⁻¹) ((ti).left ⁻¹)).postcompose D.cone.left
+  apply (FamilySquare.compose (rawSquare F u D) change.inverse).adjust
+  · apply (si).compatible ∙ _
+    change (first ∙ _) =₂ (first ∙ (D.cone.left ◁ (si).left))
+    normalize_ident_whiskering
+  · change (last ∙ _) =₂ (last ∙ (D.cone.left ◁ (ti).left))
+    normalize_ident_whiskering
+
+section FixedTarget
+open SCT.Fibration.Cocartesian SCT.Ident.Triangle
+local notation "endOver" => comp_unitR one ∙ endpoint F u D
+local notation "face" => FaceInsertion.square D.cone D.universal one w (ev₁ ◦ n) last endOver
+local notation "fixed" => FaceInsertion.point Y.map w
+
+/-- Use the fiber of q over q(w) itself as the terminal fiber of the interval
+pullback. Its distinguished point therefore depends only on w. -/
+def fixedTarget : Presentation one D.over where
+  category := Pullback Y.map (Y.map ◦ w)
+  cone := cone_swap face
+  universal := SwappedCone.isPullback (e := FaceInsertion.universal D.cone D.universal one w (ev₁ ◦ n) last endOver)
+
+local notation "inc" => (fixedTarget F u D).cone.left
+local notation "atEnd" => FaceInsertion.pointImage D.cone D.universal one w (ev₁ ◦ n) last endOver
+
+def totalTarget : (D.cone.left ◦ inc) =₁ (canonical (Y.map ◦ w) Y).cone.left :=
+  FaceInsertion.totalImage D.cone D.universal one w (ev₁ ◦ n) last endOver
+
+def fixedFrame : (D.cone.left ◦ (inc ◦ fixed)) =₁ w := last ∙ (D.cone.left ◁ atEnd)
+
+def fixedFrameImage : fixedFrame F u D =₂ ((pullback_factor_β (FaceInsertion.pointCone Y.map w)).left ∙
+    restrict_triangle D.cone.left inc (totalTarget F u D) fixed) :=
+  FaceInsertion.pointTotal D.cone D.universal one w (ev₁ ◦ n) last endOver
+
+def fixedLift : MorphismFamily (l ◦ x) (inc ◦ fixed) :=
+  retarget_family (raw F u D) ((si).left ⁻¹) (atEnd ⁻¹)
+
+def fixedImage : FamilySquare (Postcomposition.map D.cone.left (fixedLift F u B D)) u fx (fixedFrame F u D) := by
+  let change := (FamilySquare.retarget (raw F u D) ((si).left ⁻¹) (atEnd ⁻¹)).postcompose D.cone.left
+  apply (FamilySquare.compose (rawSquare F u D) change.inverse).adjust
+  · apply (si).compatible ∙ _
+    change (first ∙ _) =₂ (first ∙ (D.cone.left ◁ (si).left))
+    normalize_ident_whiskering
+  · change (last ∙ _) =₂ (last ∙ (D.cone.left ◁ atEnd))
+    normalize_ident_whiskering
+
+end FixedTarget
+
+/-- The actual native Hom action sends the interval lift to the prescribed
+point, with the two endpoint frames used in the counit comparison square. -/
+def projects (gamma : MAP One (Hom Y.category (F.functor ◦ a) w))
+    (given : u ≅ₘ HomComposition.Points.family (F.functor ◦ a) w gamma) :
+    (Functoriality.map D.cone.left (l ◦ x) y (F.functor ◦ a) w fx (targetFrame F u D J) ◦
+      extension (terminate One) (restrict_family (lifted F u B D J) (terminate One))) =₁ gamma := by
+  let actual := HomComposition.Points.family (F.functor ◦ a) w gamma
+  have change : (extension (terminate One) (restrict_family u (terminate One))) =₁
+      extension (terminate One) (restrict_family actual (terminate One)) :=
+    HomComposition.comparison _ _ (restrict_family_comparison (terminate One) given)
+  exact GenericHomAction.prescribedImage _ _ gamma ∙ (change ∙ mapExtension D.cone.left _ _ (image F u B D J) _)
+
+end SCT.RelativeAdjunctions.CounitIntervalDatum

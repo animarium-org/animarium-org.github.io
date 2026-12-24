@@ -1,0 +1,88 @@
+import SCT.Tactics.Regrouping
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.HomPoints
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointFunctoriality.EndpointFunctorialityLaws
+
+/-! # Evaluation of a functor on a Hom
+
+Pending merge into HomPoints.
+
+A functor sends a family of morphisms to the family obtained by applying
+it to each arrow. We allow specified identifications at the source and target.
+
+Manuscript: Section 2.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Morphism.HomComposition
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Specialization SCT.Ident.Triangle SCT.Ident.Inverses
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence
+open SCT.Cone SCT.Cone.Identifications
+open scoped SCT.Tactics
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Morphism.Family.Calculation
+
+variable {Γ : Context} {C D P : CAT Γ} (f : MAP C D) (x y : MAP One C)
+  {a b : MAP One D} (sx : (f ◦ x) =₁ a) (sy : (f ◦ y) =₁ b)
+local notation "onHom" => EndpointFiber.Functoriality.map f x y a b sx sy
+local notation "onCones" => EndpointFiber.Functoriality.operation f x y a b sx sy
+local notation "onFamily" => EndpointFiber.Functoriality.onFamily f x y a b sx sy
+
+/-- On any family of arrows, the map on Homs applies f and changes the
+endpoints along the given identifications. -/
+def readMap (k : MAP P (Hom C x y)) :
+    read a b (onHom ◦ k) ≅ₘ onFamily (terminate P) (read x y k) := by
+  apply familyImage
+  calc
+    _ ≅ᶜ _ := (onCones).imageAt k
+    _ ≅ᶜ _ := (onCones).compare (readImage x y k)
+    _ ≅ᶜ _ := EndpointFiber.boundaryComparison _ (retarget_family_comparison _ _
+        (Postcomposition.comparison f (EndpointFiber.boundaryImage _ _)))
+
+/-- Applying the map on Homs to a family gives the point representing its image. -/
+def mapRealize (α : MorphismFamily (const (P := P) x) (const y)) :
+    (onHom ◦ realize x y α) =₁ realize a b (onFamily (terminate P) α) := by
+  apply reflect
+  calc
+    _ ≅ₘ _ := readMap f x y sx sy _
+    _ ≅ₘ _ := retarget_family_comparison _ _ (Postcomposition.comparison f (realizeFamily x y α))
+
+
+namespace Points
+
+/-- Restricting an arrow to the point gives the same arrow after the endpoint unit laws. -/
+def restrictionSquare (α : MorphismFamily x y) :
+    FamilySquare (restrict_family α (terminate One)) α (const_over_terminal x) (const_over_terminal y) :=
+  FamilySquare.compose (FamilySquare.ofComparison (restrict_family_id α))
+    (FamilySquare.parameter α (terminal_identification (terminate One) (id₁ One)))
+
+/-- The point of a Hom can equally be formed by restricting the arrow to the point. -/
+def byRestriction (α : MorphismFamily x y) :
+    point x y α =₁ realize x y (restrict_family α (terminate One)) :=
+  comparison x y (restrictionSquare x y α).inverse.comparison
+
+private def identityFrame (z : MAP One C) :
+    (comp_assoc (terminate One) z f) ⁻¹ =₂ restrict_triangle f z (id₂ _) (terminate One) := by
+  calc
+    _ =₂ id₂ _ ∙ (comp_assoc (terminate One) z f) ⁻¹ := by exact (Single.comp₂_unitL _) ⁻¹
+    _ =₂ _ := by in_context ((preWhisker_id₂ _ _) ⁻¹)
+
+/-- The map on Homs takes the point of an arrow to the point of its image. -/
+def mapPoint (α : MorphismFamily x y) :
+    (EndpointFiber.Functoriality.map f x y (f ◦ x) (f ◦ y) (id₂ _) (id₂ _) ◦ point x y α) =₁
+      point (f ◦ x) (f ◦ y) (Postcomposition.map f α) := by
+  let act : MAP (Hom C x y) (Hom D (f ◦ x) (f ◦ y)) :=
+    EndpointFiber.Functoriality.map f x y (f ◦ x) (f ◦ y) (id₂ _) (id₂ _)
+  let restricted := restrict_family α (terminate One)
+  let image := (FamilySquare.postRestriction f α (terminate One)).inverse
+  let acted := EndpointFiber.Functoriality.onFamily f x y (f ◦ x) (f ◦ y)
+    (id₂ _) (id₂ _) (terminate One) restricted
+  calc
+    (act ◦ point x y α) =₁ act ◦ realize x y restricted := by exact act ◁ byRestriction x y α
+    _ =₁ realize (f ◦ x) (f ◦ y) acted := by exact mapRealize f x y (id₂ _) (id₂ _) restricted
+    _ =₁ realize (f ◦ x) (f ◦ y) (restrict_family (Postcomposition.map f α) (terminate One)) := by
+      exact comparison _ _ (image.adjust (identityFrame f x) (identityFrame f y)).comparison
+    _ =₁ _ := by exact (byRestriction (f ◦ x) (f ◦ y) (Postcomposition.map f α)) ⁻¹
+
+end Points
+end SCT.Morphism.HomComposition

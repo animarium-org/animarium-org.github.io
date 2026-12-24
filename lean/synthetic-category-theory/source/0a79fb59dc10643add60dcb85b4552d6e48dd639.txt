@@ -1,0 +1,109 @@
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS02_HomMaps.HomInverseFamilies
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS04_InverseData.InverseDataTransport.InverseDataTransport
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkRecovery
+import SCT.Theory.UnivalentStructure
+import SCT.Axiom.Bundles
+
+/-! A prescribed arrow represents the actual counit of a given adjunction
+under an identification of its source object precisely when its adjoint
+transpose is invertible. The dual statement treats the unit. This separates
+the specific missing invertibility assertion in 612 from the recovery of
+the original unit or counit, with both frames, once invertibility is known.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk]
+namespace SCT.UniversalArrows.PrescribedAdjointComponents
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing
+open SCT.Adjunction SCT.Adjunction.HomComparison SCT.Isomorphism
+open scoped SCT SCT.Operations SCT.Morphism.Family.Calculation
+variable {Γ : Context} {A C D : CAT Γ} {l : MAP C D} {r : MAP D C} (adj : Data l r)
+    {x : MAP A C} {y : MAP A D}
+    (segalC : IsEquiv (short_edges C)) (segalD : IsEquiv (short_edges D))
+
+namespace Counit
+variable (eps : MorphismFamily (l ◦ x) y)
+local notation "mate" => toRight adj segalC eps
+
+/-- This type remembers the same object identification in the arrow equation.
+The left transpose first applies l to that identification and then the counit at y. -/
+abbrev Realization := Σ h : x =₁ (r ◦ y), toLeft adj segalD (identification_family h) ≅ₘ eps
+
+def ofInvertible (rezk : RezkCondition C) (arrowD : IsEquiv (short_edges (Ar D)))
+    (squaresD : SquareCondition D) (given : InverseData mate) : Realization adj segalD eps := by
+  let h := Recovery.identification rezk mate given.lift
+  refine ⟨h, ?_⟩
+  calc
+    toLeft adj segalD (identification_family h) ≅ₘ toLeft adj segalD mate := by
+      exact composeComparison segalD (Postcomposition.comparison l
+        (Recovery.recovery rezk mate given.lift)) (refl _)
+    _ ≅ₘ eps := by exact HomComparison.leftInverse adj segalC segalD arrowD squaresD eps
+
+def invertible (arrowC : IsEquiv (short_edges (Ar C))) (squaresC : SquareCondition C)
+    (given : Realization adj segalD eps) : InverseData mate := by
+  apply (InverseData.identification given.1).change
+  calc
+    identification_family given.1 ≅ₘ toRight adj segalC (toLeft adj segalD (identification_family given.1)) := by
+      exact reverse (HomComparison.rightInverse adj segalC segalD arrowC squaresC _)
+    _ ≅ₘ mate := by exact composeComparison segalC (refl _) (Postcomposition.comparison r given.2)
+end Counit
+
+namespace Unit
+variable (eta : MorphismFamily x (r ◦ y))
+local notation "mate" => toLeft adj segalD eta
+
+/-- The right transpose applies the unit at x and then r of the chosen identification. -/
+abbrev Realization := Σ h : (l ◦ x) =₁ y, toRight adj segalC (identification_family h) ≅ₘ eta
+
+def ofInvertible (rezk : RezkCondition D) (arrowC : IsEquiv (short_edges (Ar C)))
+    (squaresC : SquareCondition C) (given : InverseData mate) : Realization adj segalC eta := by
+  let h := Recovery.identification rezk mate given.lift
+  refine ⟨h, ?_⟩
+  calc
+    toRight adj segalC (identification_family h) ≅ₘ toRight adj segalC mate := by
+      exact composeComparison segalC (refl _) (Postcomposition.comparison r
+        (Recovery.recovery rezk mate given.lift))
+    _ ≅ₘ eta := by exact HomComparison.rightInverse adj segalC segalD arrowC squaresC eta
+
+def invertible (arrowD : IsEquiv (short_edges (Ar D))) (squaresD : SquareCondition D)
+    (given : Realization adj segalC eta) : InverseData mate := by
+  apply (InverseData.identification given.1).change
+  calc
+    identification_family given.1 ≅ₘ toLeft adj segalD (toRight adj segalC (identification_family given.1)) := by
+      exact reverse (HomComparison.leftInverse adj segalC segalD arrowD squaresD _)
+    _ ≅ₘ mate := by exact composeComparison segalD (Postcomposition.comparison l given.2) (refl _)
+end Unit
+end SCT.UniversalArrows.PrescribedAdjointComponents
+
+namespace SCT.Theory.UnivalentTheory
+open SCT SCT.Morphism SCT.Adjunction SCT.Adjunction.HomComparison SCT.Isomorphism
+open SCT.UniversalArrows.PrescribedAdjointComponents
+open scoped SCT SCT.Operations
+variable {Γ : Context} {A C D : CAT Γ}
+    {l : MAP C D} {r : MAP D C} (adj : Data l r) {x : MAP A C} {y : MAP A D}
+
+def realizeCounit (eps : MorphismFamily (l ◦ x) y)
+    (given : InverseData (toRight adj (SCT.Axiom.Segal.segal C) eps)) :=
+  Counit.ofInvertible adj (SCT.Axiom.Segal.segal C) (SCT.Axiom.Segal.segal D) eps
+    (SCT.Axiom.Rezk.rezk C) (SCT.Axiom.Segal.segal (Ar D)) (SCT.Axiom.SquareIsPullback.square_isPullback D) given
+
+def counitTransposeInvertible (eps : MorphismFamily (l ◦ x) y)
+    (given : Counit.Realization adj (SCT.Axiom.Segal.segal D) eps) :=
+  Counit.invertible adj (SCT.Axiom.Segal.segal C) (SCT.Axiom.Segal.segal D) eps
+    (SCT.Axiom.Segal.segal (Ar C)) (SCT.Axiom.SquareIsPullback.square_isPullback C) given
+
+def realizeUnit (eta : MorphismFamily x (r ◦ y))
+    (given : InverseData (toLeft adj (SCT.Axiom.Segal.segal D) eta)) :=
+  Unit.ofInvertible adj (SCT.Axiom.Segal.segal C) (SCT.Axiom.Segal.segal D) eta
+    (SCT.Axiom.Rezk.rezk D) (SCT.Axiom.Segal.segal (Ar C)) (SCT.Axiom.SquareIsPullback.square_isPullback C) given
+
+def unitTransposeInvertible (eta : MorphismFamily x (r ◦ y))
+    (given : Unit.Realization adj (SCT.Axiom.Segal.segal C) eta) :=
+  Unit.invertible adj (SCT.Axiom.Segal.segal C) (SCT.Axiom.Segal.segal D) eta
+    (SCT.Axiom.Segal.segal (Ar D)) (SCT.Axiom.SquareIsPullback.square_isPullback D) given
+
+end SCT.Theory.UnivalentTheory
+end

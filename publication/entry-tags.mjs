@@ -238,6 +238,38 @@ export function manageEntryTags(root, { allocate = [], check = false } = {}) {
   }
 }
 
+// A retired result may be re-exposed in an explicitly named edition.
+// The entry slug and mathematical label must both survive the move.
+function historicalEntries(root, works, registry, allocate) {
+  const file = path.join(root, 'publication/historical-ai-entries.json');
+  const exceptions = new Map();
+  if (!fs.existsSync(file)) return exceptions;
+  const {Source, WorkId, Entries, Aliases} = readJson(file);
+  const source = works.get(Source), work = works.get(WorkId);
+  if (!source || source.AIGenerated || !work?.AIGenerated) throw Error('Invalid migration works');
+  const old = readJson(path.join(root, source.Lockfile)).Routes;
+  const bundle = allocate.includes(WorkId) ? work.SourceBundle : work.PublicDirectory;
+  const current = readJson(path.resolve(root, bundle, '_meta/public-contract.json')).Routes;
+  for (const {Tag, OriginalPath, Label, Target} of Entries) {
+    const retired = old.find(r => r.Path === OriginalPath && r.Status === 'tombstone');
+    const page = current.find(r => r.Kind === 'entry' && work.PublicBase + r.Path.slice(1) === Target);
+    if (exceptions.has(Tag) || decodeTag(Tag) >= companionStart ||
+        !OriginalPath.startsWith(source.PublicBase + 'entry/') ||
+        Target !== work.PublicBase + OriginalPath.slice(source.PublicBase.length) ||
+        registry.byTag.get(Tag) !== Target ||
+        !retired?.Fragments.some(f => f.Id === Label && f.Status === 'tombstone') ||
+        !page?.Fragments.some(f => f.Id === Label && f.Kind === 'latex-label'))
+      throw Error('Invalid historical tag migration ' + Tag);
+    exceptions.set(Tag, Target);
+  }
+  for (const [alias, tag] of Object.entries(Aliases)) {
+    if (!exceptions.has(tag) || registry.byTag.get(alias)?.Alias !== tag || decodeTag(alias) >= companionStart)
+      throw Error('Invalid historical alias ' + alias);
+    exceptions.set(alias, exceptions.get(tag));
+  }
+  return exceptions;
+}
+
 function updateEntryTags(root, allocate, check) {
   const registry = loadRegistry(root, { allowNew: allocate.length > 0 });
   validateReservedTags(root, registry);
@@ -245,6 +277,7 @@ function updateEntryTags(root, allocate, check) {
   const ranges = allocationRanges(works);
   // Old tags may predate a work's current block. Check only the collection,
   // including aliases, before writing any new assignments.
+  const exceptions = historicalEntries(root, works, registry, allocate);
   const editions = [...works.values()].sort((a, b) => b.PublicBase.length - a.PublicBase.length);
   for (const [tag, record] of registry.byTag) {
     const target = resolveTagTarget(registry, record);
@@ -252,6 +285,7 @@ function updateEntryTags(root, allocate, check) {
     const edition = editions.find(work => target.startsWith(work.PublicBase));
     if (!edition) throw new Error(`Tag ${tag} points outside the tagged editions: ${target}.`);
     if ((decodeTag(tag) >= companionStart) !== (edition.AIGenerated === true)) {
+      if (exceptions.get(tag) === target) continue;
       throw new Error(`Tag ${tag} crosses the A000 collection boundary for ${edition.WorkId}.`);
     }
   }

@@ -1,0 +1,91 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.LocalCocartesianWeakenedHom
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalRestrictionLifts
+import SCT.Axiom.Bundles
+
+/-! Postcomposition matches the weakened action at both endpoints of an
+arrow. Each endpoint discrepancy descends through its own evaluation. The
+two resulting frames may therefore be used on the two independent legs of
+a native Hom.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery]
+namespace SCT.Fibration.Cocartesian.WeakenedArrowFrames
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Equivalence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+
+open SCT.Contexts SCT.Adjunction SCT.Over.Factorization SCT.Fibration.IntervalTest
+variable {Γ : Context} (K : AN Γ) {C D : CAT Γ} (F : MAP C D)
+local notation "W" => ContextExtension.weakening (SCT.Axiom.extension K)
+local notation "Q" => FamilyOperations.Finite.products (ContextExtension.finite (SCT.Axiom.extension K))
+local notation "J" => ContextExtension.interval (SCT.Axiom.extension K)
+local notation "M" => Contexts.Core.map W
+local notation "a" => ArrowTransport.map Q (PreservesWalkingInterval.interval J)
+variable (o : MAP (One : CAT Γ) «[1]») (j : MAP (One : CAT (extend Γ K)) «[1]»)
+  (w : (PreservesWalkingInterval.interval (ContextExtension.interval (SCT.Axiom.extension K))).functor ◦
+    (ContextExtension.weakening (SCT.Axiom.extension K)).map o =₁ j ◦ (ContextExtension.weakening (SCT.Axiom.extension K)).terminal.functor)
+
+private def action {Δ : Context} {A B : CAT Δ} (f : MAP A B) (i : MAP One «[1]») :
+    Cone (evAt (C := B) i) f (Ar A) := ⟨funPost f, evAt i, Postcomposition.evaluation i f⟩
+
+def vertex (A : CAT Γ) : (evAt j ◦ a A) =₁ M (evAt (C := A) o) :=
+  Substitution.TerminalSubstitution.endpoint Q J o j w
+
+local notation "wc" => Contexts.ConeTransport.cone W (action F o)
+def old := Composite.cone (a D) (evAt j)
+  (cone_change_left ((vertex K o j w D) ⁻¹) wc)
+
+local notation "newCone" => cone_restrict (a C) (action (M F) j)
+local notation "lfrm" => ArrowTransport.post Q (PreservesWalkingInterval.interval J) F
+local notation "rfrm" => (vertex K o j w C) ⁻¹
+local notation "rhs" => M F ◁ rfrm
+local notation "lhs" => Cone.«match» newCone ∙ (evAt j ◁ lfrm)
+
+def discrepancy : (M F ◦ M (evAt (C := C) o)) =₁ (M F ◦ M (evAt (C := C) o)) :=
+  (rhs ⁻¹ ∙ lhs) ∙ (old K F o j w).match ⁻¹
+
+variable (lift : (beta : ((ContextExtension.weakening (SCT.Axiom.extension K)).map F ◦ evAt (C := (ContextExtension.weakening (SCT.Axiom.extension K)).obj C) j) =₁
+      ((ContextExtension.weakening (SCT.Axiom.extension K)).map F ◦ evAt (C := (ContextExtension.weakening (SCT.Axiom.extension K)).obj C) j)) →
+    Factorization (preWhisker (evAt (C := (ContextExtension.weakening (SCT.Axiom.extension K)).obj C) j)) beta)
+
+def descent := RestrictionLifts.afterEquivalence (evAt j) (a C) (Evaluation.arrowEquiv SCT.Theory.ContextTheory.ofAxioms K C)
+  (M (evAt (C := C) o)) ((vertex K o j w C) ⁻¹) (M F) (M F) lift (discrepancy K F o j w)
+def correction := factor (descent K F o j w lift)
+def corrected := cone_change_right (correction K F o j w lift) (old K F o j w)
+
+def corner : corrected K F o j w lift ≅ᶜ newCone where
+  left := lfrm
+  right := rfrm
+  compatible := by
+    calc
+      lhs =₂ rhs ∙ (rhs ⁻¹ ∙ lhs) := (comp_inv_left rhs lhs) ⁻¹
+      _ =₂ rhs ∙ (discrepancy K F o j w ∙ (old K F o j w).match) :=
+        comp₂_cong (id₂ _) ((inv_comp_right _ _) ⁻¹)
+      _ =₂ _ := comp₂_cong (id₂ _) (comp₂_cong ((triangle (descent K F o j w lift)) ⁻¹) (id₂ _))
+
+def sourceRestriction (f g : MAP ((W).obj C) ((W).obj D)) (b : (f ◦ ev₀) =₁ (g ◦ ev₀)) :
+    Factorization (preWhisker ev₀) b := by
+  let s := Adjunction.Evaluation.source (C := (W).obj C) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+    (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+  exact RestrictionLifts.lift ev₀ s f g b
+
+def targetRestriction (f g : MAP ((W).obj C) ((W).obj D)) (b : (f ◦ ev₁) =₁ (g ◦ ev₁)) :
+    Factorization (preWhisker ev₁) b := by
+  let s := Adjunction.Evaluation.target (C := (W).obj C) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+    (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+  exact RestrictionLifts.liftRight ev₁ s f g b
+
+def sourceCorrection := correction K F zero zero (SCT.Axiom.extension K).interval.zeroImage (sourceRestriction K (M F) (M F))
+def targetCorrection := correction K F one one (SCT.Axiom.extension K).interval.oneImage (targetRestriction K (M F) (M F))
+def sourceImage := corner K F zero zero (SCT.Axiom.extension K).interval.zeroImage (sourceRestriction K (M F) (M F))
+def targetImage := corner K F one one (SCT.Axiom.extension K).interval.oneImage (targetRestriction K (M F) (M F))
+
+end SCT.Fibration.Cocartesian.WeakenedArrowFrames

@@ -1,0 +1,237 @@
+import SCT.Tactics.Regrouping
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.RepresentableFibers
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.ProjectedLegs
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.HomPoints
+
+/-! # The value of the representing map
+
+Pending merge into FibrationHomFibers.
+
+Let y be terminal in E and p a functor out of E. The representing map
+takes a point x with p x identified with t to the image of the unique
+arrow x → y, transported along that same identification.
+It suffices to calculate with any arrow from x to y.
+The dual calculation starts with an initial object.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.UniversalArrows.FibrationHomFibers
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Triangle SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle.Coherence SCT.Ident.FunctorCoherence SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT.Tactics
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization SCT.Morphism.Family.Calculation
+open SCT.Fibration SCT.Fibration.Pointwise SCT.Equivalence SCT.Over.Identifications.OverBase
+variable {Γ : Context} {E B U V F : CAT Γ} (p : MAP E B) (x : MAP One E)
+
+variable (t : MAP One B) (frame : (p ◦ x) =₁ t)
+
+namespace Fiber
+
+/-- A point x over t, with the specified identification at t. -/
+def framedCone : Cone p t One :=
+  ⟨x, terminate One, (const_over_terminal t) ⁻¹ ∙ frame⟩
+
+variable (fiber : Cone p t F) (uf : IsPullback fiber)
+
+/-- The object of the presented fiber corresponding to x and its frame. -/
+def framedPoint : MAP One F :=
+  UniversalCone.factor (s := fiber) (e := uf) (framedCone p x t frame)
+
+/-- The object and its frame are both recovered. -/
+def framedPointImage :
+    cone_restrict (framedPoint p x t frame fiber uf) fiber ≅ᶜ framedCone p x t frame :=
+  UniversalCone.β (s := fiber) (e := uf) _
+
+/-- Evaluation of the constant at p x removes the frame of the point in the fiber. -/
+def pointFrame : (pointCone p x).match ⁻¹ =₂ const_over_terminal (p ◦ x) := by
+  calc
+    _ =₂ comp_unitR (p ◦ x) ∙ ((p ◦ x) ◁ ((terminal_identification (id₁ One) (terminate One)) ⁻¹)) := by
+      dsimp only [pointCone]
+      normalize_ident_whiskering
+    _ =₂ _ := by in_context (postWhisker (p ◦ x) ◁ terminal_unique₂ _ _)
+
+/-- With the identity frame this is the usual point of the fiber over p x. -/
+def framedPointIdentity (s : Cone p (p ◦ x) F) (u : IsPullback s) :
+    framedPoint p x (p ◦ x) (id₂ _) s u =₁ point p x s u := by
+  have change : framedCone p x (p ◦ x) (id₂ _) ≅ᶜ pointCone p x := by
+    refine ⟨id₂ _, id₂ _, ?_⟩
+    dsimp only [framedCone]
+    calc
+      _ =₂ ((p ◦ x) ◁ id₂ (terminate One)) ∙ (((pointCone p x).match ⁻¹) ⁻¹ ∙ id₂ _) := by
+        normalize_ident_whiskering
+      _ =₂ _ := by in_context (inv₂ ◁ pointFrame p x)
+  apply UniversalCone.reflect (s := s) (e := u)
+  calc
+    _ ≅ᶜ _ := by exact framedPointImage p x (p ◦ x) (id₂ _) s u
+    _ ≅ᶜ _ := by exact change
+    _ ≅ᶜ _ := by exact cone_inverse (pointImage p x s u)
+
+end Fiber
+
+namespace PointOver
+variable {u : MAP U E} (a : MAP One U) (h : (u ◦ a) =₁ x)
+local notation "w" => Cone.match (Fiber.framedCone p x t frame)
+local notation "S" => pullback_cone (p ◦ u) t
+
+/-- A point of U over x determines a point of U over t. -/
+private def input : Cone (p ◦ u) t One :=
+  ⟨a, terminate One, w ∙ post_triangle p u a h⟩
+
+local notation "r" => pullback_factor (input p x t frame a h)
+
+private def first : Composite.cone u p (input p x t frame a h) ≅ᶜ Fiber.framedCone p x t frame where
+  left := h
+  right := id₂ _
+  compatible := by
+    dsimp only [Composite.cone, input, post_triangle]
+    normalize_ident_whiskering
+
+variable (fiber : Cone p t F) (uf : IsPullback fiber)
+local notation "read" => Families.forget p u t fiber uf
+
+private def forget : (read ◦ r) =₁ Fiber.framedPoint p x t frame fiber uf := by
+  apply UniversalCone.reflect (s := fiber) (e := uf)
+  calc
+    _ ≅ᶜ cone_restrict r (Families.square p u t) := by
+      exact cone_restrict_image r (Families.forgetImage p u t fiber uf)
+    _ ≅ᶜ Composite.cone u p (cone_restrict r S) := by exact Composite.restrict u p S r
+    _ ≅ᶜ Composite.cone u p (input p x t frame a h) := by exact Composite.compare u p (pullback_factor_β _)
+    _ ≅ᶜ Fiber.framedCone p x t frame := by exact first p x t frame a h
+    _ ≅ᶜ _ := by exact cone_inverse (Fiber.framedPointImage p x t frame fiber uf)
+
+variable {v : MAP V B} (j : MAP U V) (q : (v ◦ j) =₁ (p ◦ u))
+local notation "output" => Composite.cone j v (cone_change_left (q ⁻¹) (input p x t frame a h))
+
+private def matching :
+    (const_over_terminal t ∙ (Cone.match output)) =₂
+      (frame ∙ ((p ◁ h) ∙ (comp_assoc a u p ∙ restrict_triangle v j q a))) := by
+  dsimp only [Composite.cone, cone_change_left, cone_change_right, cone_swap, input,
+    Fiber.framedCone, post_triangle, restrict_triangle]
+  normalize_ident_whiskering
+
+/-- Read the projected arrow at the point represented by a. -/
+private def evaluation {H : CAT Γ} (baseHom : Cone v t H) (ub : IsPullback baseHom)
+    (e : IsEquiv u) :
+    cone_restrict ((Projection.map p j q t baseHom ub ◦
+      (Families.forgetIsEquiv p u t fiber uf e).inverse) ◦ Fiber.framedPoint p x t frame fiber uf)
+        baseHom ≅ᶜ output := by
+  let unique := Families.forgetIsEquiv p u t fiber uf e
+  let project := Projection.map p j q t baseHom ub
+  have point : ((project ◦ unique.inverse) ◦ Fiber.framedPoint p x t frame fiber uf) =₁ (project ◦ r) := by
+    calc
+      _ =₁ project ◦ (unique.inverse ◦ Fiber.framedPoint p x t frame fiber uf) := by exact comp_assoc _ _ _
+      _ =₁ project ◦ (unique.inverse ◦ (read ◦ r)) := by
+        exact project ◁ (unique.inverse ◁ (forget p x t frame a h fiber uf) ⁻¹)
+      _ =₁ project ◦ ((unique.inverse ◦ read) ◦ r) := by exact project ◁ (comp_assoc _ _ _) ⁻¹
+      _ =₁ project ◦ (id₁ _ ◦ r) := by exact project ◁ (unique.left_inverse_law ⁻¹ ▷ r)
+      _ =₁ project ◦ r := by exact project ◁ comp_unitL _
+  calc
+    _ ≅ᶜ cone_restrict (project ◦ r) baseHom := by exact cone_action_One baseHom point
+    _ ≅ᶜ cone_restrict r (Composite.cone j v (cone_change_left (q ⁻¹) S)) := by
+      exact cone_restrict_image r (Projection.image p j q t baseHom ub)
+    _ ≅ᶜ _ := by exact Composite.restrict j v _ r
+    _ ≅ᶜ _ := by exact Composite.compare j v (cone_change_left_restrict (q ⁻¹) r S)
+    _ ≅ᶜ _ := by exact Composite.compare j v (cone_change_left_identification (q ⁻¹) (pullback_factor_β _))
+
+end PointOver
+
+variable (y : MAP One E) (fiber : Cone p t F) (uf : IsPullback fiber)
+
+namespace Right
+variable (e : IsTerminal y)
+local notation "u" => slice_projection y
+local notation "v" => slice_projection (p ◦ y)
+local notation "j" => SliceComparison.map p y
+local notation "q" => SliceComparison.projection p y
+local notation "baseHom" => HomTransport.Slice.inputSquare t (p ◦ y)
+local notation "ub" => HomTransport.Slice.inputUniversal t (p ◦ y)
+local notation "value" => represent p y t fiber uf e ◦ Fiber.framedPoint p x t frame fiber uf
+
+private def atObject (a : MAP One (Slice E y)) (h : (u ◦ a) =₁ x)
+    {β : MorphismFamily t (p ◦ y)}
+    (change : FamilySquare (Postcomposition.map p (SliceHomPoints.represented y a h)) β frame (id₂ _)) :
+    HomComposition.Points.family t (p ◦ y) value ≅ₘ β := by
+  let image := PointOver.evaluation p x t frame a h fiber uf j q baseHom ub e
+  let b := j ◦ a
+  let over := (Composite.cone j v (cone_change_left (q ⁻¹) (PointOver.input p x t frame a h))).match
+  let read := HomTransport.Slice.readFiberImage t (p ◦ y) value b over image
+  let arrow := restrict_family (sliceFamily (p ◦ y)) b
+  let first := FamilySquare.retarget arrow over (const_pre (p ◦ y) b)
+  let next := FamilySquare.retarget (retarget_family arrow over (const_pre (p ◦ y) b))
+    (const_over_terminal t) (const_over_terminal (p ◦ y))
+  let frames := (FamilySquare.compose next first).adjust
+    (PointOver.matching p x t frame a h j q) ((Single.comp₂_unitL _) ⁻¹)
+  calc
+    _ ≅ₘ _ := by exact retarget_family_comparison _ _ read
+    _ ≅ₘ _ := by exact Family.Calculation.reverse frames.comparison
+    _ ≅ₘ _ := by exact (FamilySquare.compose change (ProjectedLegs.sliceAt p y a h)).comparison
+
+/-- The representing map evaluated at x gives the projection of any arrow from x to the terminal object. -/
+def representPoint (α : MorphismFamily x y)
+    {β : MorphismFamily t (p ◦ y)} (change : FamilySquare (Postcomposition.map p α) β frame (id₂ _)) :
+    value =₁ HomComposition.Points.point t (p ◦ y) β := by
+  let raw := retarget_family α ((comp_unitL x) ⁻¹) ((const_evaluate y x) ⁻¹)
+  let a := EndpointFiber.extension x raw
+  let image := EndpointFiber.extension_image x raw
+  have computed := SliceHomPoints.representedImage y a x α image
+  let imageSquare := FamilySquare.ofIdentification (Postcomposition.comparison p computed)
+  let result := (FamilySquare.compose change imageSquare).adjust
+    (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+  let arrow := atObject p x t frame y fiber uf e a image.right result
+  exact HomComposition.Points.pointComparison _ _ arrow ∙
+    (HomComposition.Points.pointFamily _ _ value) ⁻¹
+
+end Right
+
+namespace Left
+variable (e : IsInitial y)
+local notation "u" => coslice_projection y
+local notation "v" => coslice_projection (p ◦ y)
+local notation "j" => CosliceComparison.map p y
+local notation "q" => CosliceComparison.projection p y
+local notation "baseHom" => HomTransport.Coslice.inputSquare (p ◦ y) t
+local notation "ub" => HomTransport.Coslice.inputUniversal (p ◦ y) t
+local notation "value" => represent p y t fiber uf e ◦ Fiber.framedPoint p x t frame fiber uf
+
+private def atObject (a : MAP One (Coslice E y)) (h : (u ◦ a) =₁ x)
+    {β : MorphismFamily (p ◦ y) t}
+    (change : FamilySquare (Postcomposition.map p (CosliceHomPoints.represented y a h)) β (id₂ _) frame) :
+    HomComposition.Points.family (p ◦ y) t value ≅ₘ β := by
+  let image := PointOver.evaluation p x t frame a h fiber uf j q baseHom ub e
+  let b := j ◦ a
+  let over := (Composite.cone j v (cone_change_left (q ⁻¹) (PointOver.input p x t frame a h))).match
+  let read := HomTransport.Coslice.readFiberImage (p ◦ y) t value b over image
+  let arrow := restrict_family (cosliceFamily (p ◦ y)) b
+  let first := FamilySquare.retarget arrow (const_pre (p ◦ y) b) over
+  let next := FamilySquare.retarget (retarget_family arrow (const_pre (p ◦ y) b) over)
+    (const_over_terminal (p ◦ y)) (const_over_terminal t)
+  let frames := (FamilySquare.compose next first).adjust
+    ((Single.comp₂_unitL _) ⁻¹) (PointOver.matching p x t frame a h j q)
+  calc
+    _ ≅ₘ _ := by exact retarget_family_comparison _ _ read
+    _ ≅ₘ _ := by exact Family.Calculation.reverse frames.comparison
+    _ ≅ₘ _ := by exact (FamilySquare.compose change (ProjectedLegs.cosliceAt p y a h)).comparison
+
+/-- The representing map evaluated at x gives the projection of any arrow from the initial object to x. -/
+def representPoint (α : MorphismFamily y x)
+    {β : MorphismFamily (p ◦ y) t} (change : FamilySquare (Postcomposition.map p α) β (id₂ _) frame) :
+    value =₁ HomComposition.Points.point (p ◦ y) t β := by
+  let raw := retarget_family α ((const_evaluate y x) ⁻¹) ((comp_unitL x) ⁻¹)
+  let a := EndpointFiber.extension x raw
+  let image := EndpointFiber.extension_image x raw
+  have computed := CosliceHomPoints.representedImage y a x α image
+  let imageSquare := FamilySquare.ofIdentification (Postcomposition.comparison p computed)
+  let result := (FamilySquare.compose change imageSquare).adjust
+    (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+  let arrow := atObject p x t frame y fiber uf e a image.right result
+  exact HomComposition.Points.pointComparison _ _ arrow ∙
+    (HomComposition.Points.pointFamily _ _ value) ⁻¹
+
+end Left
+
+end SCT.UniversalArrows.FibrationHomFibers

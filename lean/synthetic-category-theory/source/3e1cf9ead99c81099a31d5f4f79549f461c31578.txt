@@ -1,0 +1,85 @@
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.EndpointEvaluation.EndpointComparison
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+
+/-! Endpoint evaluation is conservative. The resulting pullback square uses
+the actual mapping anima and the literal pair of endpoint restrictions.
+
+Manuscript: Section 3.4. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Rezk]
+namespace SCT.Realization.Endpoints
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Equivalence SCT.Over SCT.Over.Factorization SCT.Ident.Coherence SCT.Terminal SCT.Terminal.Constructions
+open SCT.Cone SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {D P : CAT Γ} {categories : Localization.InvertingCategories Γ}
+variable (interval : Realization.Presentation categories («[1]» (Γ := Γ)))
+variable (universality : SCT.Coproduct.Universality Γ)
+
+/-- The comparison with the two-point core reflects the entire arrow family. -/
+def reflectConstants (family : MAP P (Ar (Ar D)))
+    (given : Factorization identityArrow (funPost (pair (ev₀ (C := D)) ev₁) ◦ family)) :
+    Factorization identityArrow family := by
+  let restrictionFamily := funPost (funPre (coreInclusion «[1]»)) ◦ family
+  have image : (funPost (pair (ev₀ (C := D)) ev₁) ◦ family) =₁
+      (funPost (comparison D) ◦ restrictionFamily) := by
+    calc
+      _ =₁ funPost (comparison D ◦ funPre (coreInclusion «[1]»)) ◦ family := by exact funPost_eq ((restriction (D := D)) ⁻¹) ▷ _
+      _ =₁ (funPost (comparison D) ◦ funPost (funPre (coreInclusion «[1]»))) ◦ family := by exact (funPost_comp _ _) ⁻¹ ▷ _
+      _ =₁ _ := by exact comp_assoc _ _ _
+  exact ObjectwiseFamilies.reflectConstants interval family
+    (Conservative.reflectEquivalence (comparison D) (comparisonIsEquiv universality D) restrictionFamily
+      (factorization_retarget image given))
+
+def mappingVertex (vertex : MAP One «[1]») :
+    (evAt (C := D) vertex ◦ mappingInclusion «[1]» D) =₁ (coreInclusion D ◦ mapPre vertex) := by
+  calc
+    _ =₁ funUncurry (mappingInclusion «[1]» D) ◦ insert vertex := by exact AtPoint.uncurry_image _
+    _ =₁ mapEval ◦ insert vertex := by exact mappingInclusion_β _ _ ▷ _
+    _ =₁ mapEval ◦ pair (id₁ _ ◦ id₁ _) (vertex ◦ terminate _) := by exact _ ◁ (pair_eq (comp_unitL _) (id₂ _)) ⁻¹
+    _ =₁ mapEval ◦ (productMap (id₁ _) vertex ◦ product_unitR_inverse _) := by exact _ ◁ (SCT.Product.ProductPairing.productMap_pair _ _ _ _) ⁻¹
+    _ =₁ (mapEval ◦ productMap (id₁ _) vertex) ◦ product_unitR_inverse _ := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ uncurry (mapPre vertex) ◦ product_unitR_inverse _ := by exact (mapPre_β _) ⁻¹ ▷ _
+    _ =₁ _ := by exact core_evaluation _
+
+def square (D : CAT Γ) : Cone (pair (ev₀ (C := D)) ev₁)
+    (productMap (coreInclusion D) (coreInclusion D)) (Map «[1]» D) where
+  left := mappingInclusion «[1]» D
+  right := pair (mapPre zero) (mapPre one)
+  «match» := (SCT.Product.ProductPairing.productMap_pair _ _ _ _) ⁻¹ ∙
+    (pair_eq (mappingVertex zero) (mappingVertex one) ∙ pair_pre _ _ _)
+
+variable (recognition : Anima.Recognition (Γ := Γ))
+variable (source : Subcategory.IsSubcategory (coreInclusion (Ar D)))
+
+def lift : Factorization (mappingInclusion «[1]» D)
+    (pullback₁ (f := pair (ev₀ (C := D)) ev₁) (g := productMap (coreInclusion D) (coreInclusion D))) := by
+  let coreLift := Conservative.lift _ source (productMap (coreInclusion D) (coreInclusion D))
+    (recognition.toGroupoid (product_isAn (core_isAn D) (core_isAn D)))
+    (reflectConstants interval universality) (pullback_cone _ _)
+  refine FunctorOverBase.functor_over (coreFunUncurrying ◦ factor coreLift) ?_
+  calc
+    _ =₁ (mappingInclusion «[1]» D ◦ coreFunUncurrying) ◦ factor coreLift := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ coreInclusion (Ar D) ◦ factor coreLift := by exact mappingInclusion_coreUncurrying ▷ _
+    _ =₁ _ := by exact triangle coreLift
+
+def isPullback : IsPullback (square D) :=
+  Embedding.pullbackCriterion (square D)
+    (Embedding.product _ _
+      (Anima.coreIsEmbedding recognition D (Subcategory.isEmbedding (identityFull interval D)))
+      (Anima.coreIsEmbedding recognition D (Subcategory.isEmbedding (identityFull interval D))))
+    (CoreRestriction.inclusionEmbedding interval recognition _ _) (lift interval universality recognition source)
+
+def universal (constructor : Subcategory.Constructor Γ)
+    (rezk : SCT.Isomorphism.RezkCondition (Ar D))
+    (segal : IsEquiv (SCT.Triangle.short_edges (Ar D)))
+    (coreSegal : IsEquiv (SCT.Triangle.short_edges (Core (Ar D)))) : IsPullback (square D) :=
+  isPullback interval universality recognition
+    (coreSubcategory interval recognition constructor _ rezk segal coreSegal)
+end SCT.Realization.Endpoints

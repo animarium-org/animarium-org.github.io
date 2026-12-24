@@ -1,0 +1,188 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.GenericCounitFrames
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.WeakeningCounitFrames
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS04_CommaProjections.CommaProjectionFibration
+import SCT.Axiom.Bundles
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+
+/-! The pointwise Hom criterion constructs a right adjoint with the prescribed
+objects and counit over the core of D (662).
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+namespace SCT.UniversalArrows.PointwiseRightAdjoint
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Morphism.HomAndSlices SCT.MappingAnima.Core
+open SCT.Contexts SCT.Equivalence SCT.Fibration SCT.Ident.Coherence
+open SCT.FunctorialityUniversals.UniversalFamilies
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {C D : CAT Γ} (f : MAP C D)
+  (c : MAP (Core D) C) (eps : MorphismFamily (f ◦ c) (coreInclusion D))
+local notation "K₁" => SCT.Axiom.extension (coreAnima D)
+local notation "wf" => Contexts.Core.map (ContextExtension.weakening K₁) f
+local notation "d₁" => SCT.Theory.ContextTheory.ofAxioms.genericCorePoint D
+local notation "R₁" => RelativeSlices.slice wf d₁
+local notation "K₂" => SCT.Axiom.extension (coreAnima R₁)
+local notation "W₂" => ContextExtension.weakening K₂
+local notation "B₁" => GenericRelativeSlice.Prescribed.cone f c eps
+local notation "B₂" => RelativeSliceTerminal.Weakening.pointCone (coreAnima R₁) d₁ wf B₁
+
+/-- Postcomposition at the generic source of the generic relative slice. -/
+def homAction (x : MAP One ((W₂).obj ((K₁).weakening.obj C))) :=
+  RelativeSliceTerminal.Point.action ((W₂).map wf) ((W₂).map d₁ ◦ (W₂).back) B₂ x
+
+abbrev HomCriterion := (x : MAP One ((W₂).obj ((K₁).weakening.obj C))) →
+  IsEquiv (homAction f c eps x)
+
+def terminalPoint (h : HomCriterion f c eps) :
+    IsTerminal (GenericRelativeSlice.Prescribed.point f c eps) := by
+  apply RelativeSliceTerminal.terminal wf d₁
+  intro x
+  exact RelativeSliceTerminal.Point.ofConeImage _ _ x
+    (RelativeSliceTerminal.Weakening.pointImage (coreAnima R₁) d₁ wf B₁) (h x)
+
+private def localTerminalOfPoint (atPoint : IsTerminal (GenericRelativeSlice.Prescribed.point f c eps)) : IsTerminal (SCT.Theory.ContextTheory.recoveredSectionPoint («A» := coreAnima D)
+    (coreProjection (DirectedPullback.right f (id₁ D))) (PrescribedCoreArrows.prescribed f c eps)) := by
+  let y := GenericRelativeSlice.Prescribed.point f c eps
+  let eqv := GenericRelativeSlice.isEquiv f
+  let back : Equiv R₁ _ := ⟨eqv.inverse, equiv_inverse eqv⟩
+  have recovered := Substitution.TerminalAdjunction.equivalent back y atPoint
+  apply recovered.change
+  calc
+    _ =₁ eqv.inverse ◦ (GenericRelativeSlice.comparison f ◦ _) := by exact eqv.inverse ◁ (GenericRelativeSlice.Prescribed.pointImage f c eps) ⁻¹
+    _ =₁ (eqv.inverse ◦ GenericRelativeSlice.comparison f) ◦ _ := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ _ := by exact eqv.left_inverse_law ⁻¹ ▷ _
+    _ =₁ _ := by exact comp_unitL _
+
+/-- A terminal prescribed point of the generic relative slice realizes the
+original assignment by the right adjoint and the counit of that adjunction. -/
+def rightAdjointOfTerminalPoint (atPoint : IsTerminal (GenericRelativeSlice.Prescribed.point f c eps)) :
+    Σ g : MAP D C, Σ adj : Adjunction.Data f g,
+      PrescribedAdjointComponents.Counit.Realization adj (SCT.Axiom.Segal.segal D) eps :=
+  PrescribedCoreArrows.rightAdjointOfCocartesianProjection f c eps
+    (localTerminalOfPoint f c eps atPoint) (CommaProjection.cocartesian f)
+
+def localTerminal (h : HomCriterion f c eps) : IsTerminal (SCT.Theory.ContextTheory.recoveredSectionPoint («A» := coreAnima D)
+    (coreProjection (DirectedPullback.right f (id₁ D))) (PrescribedCoreArrows.prescribed f c eps)) :=
+  localTerminalOfPoint f c eps (terminalPoint f c eps h)
+
+/-- Use a chosen cocartesian structure when its particular extension is required. -/
+def rightAdjointOfCocartesianProjection (h : HomCriterion f c eps)
+    (cocartesian : IsCocartesianFibration (DirectedPullback.right f (id₁ D))) :
+    Σ g : MAP D C, Σ adj : Adjunction.Data f g,
+      PrescribedAdjointComponents.Counit.Realization adj (SCT.Axiom.Segal.segal D) eps :=
+  PrescribedCoreArrows.rightAdjointOfCocartesianProjection f c eps
+    (localTerminal f c eps h) cocartesian
+
+/-- The right-hand conclusion of 662, including the prescribed restriction of
+both the right adjoint and its actual counit. -/
+def rightAdjoint (h : HomCriterion f c eps) :
+    Σ g : MAP D C, Σ adj : Adjunction.Data f g,
+      PrescribedAdjointComponents.Counit.Realization adj (SCT.Axiom.Segal.segal D) eps :=
+  rightAdjointOfCocartesianProjection f c eps h (CommaProjection.cocartesian f)
+
+/-- For an anima source the comma projection is a left fibration, so the
+pointwise criterion here needs only its Hom equivalence. -/
+def rightAdjointOfAnima (h : HomCriterion f c eps) (source : isAn C) :
+    Σ g : MAP D C, Σ adj : Adjunction.Data f g,
+      PrescribedAdjointComponents.Counit.Realization adj (SCT.Axiom.Segal.segal D) eps :=
+  rightAdjointOfCocartesianProjection f c eps h (Fibration.leftCocartesian _
+    (CommaProjectionLifts.leftFibration f (SCT.Axiom.SquareIsPullback.square_isPullback _)
+      (SCT.Axiom.Segal.segal D) ((SCT.Axiom.Recognition.recognition (Γ := Γ)).toGroupoid source)
+      (SCT.Axiom.SquareIsPullback.square_isPullback D)))
+
+/-- Specialization to cocartesian f. -/
+def rightAdjointOfCocartesian (h : HomCriterion f c eps) (given : IsCocartesianFibration f) :
+    Σ g : MAP D C, Σ adj : Adjunction.Data f g,
+      PrescribedAdjointComponents.Counit.Realization adj (SCT.Axiom.Segal.segal D) eps :=
+  rightAdjointOfCocartesianProjection f c eps h
+    (TargetEvaluation.commaOfCocartesian D f given)
+
+section Prescribed
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares SCT.Ident.Specialization
+open SCT.Morphism.Family SCT.Morphism.Family.Operations
+open scoped SCT.Cone.Calculation SCT.Morphism.Family.Calculation
+local notation "i₁" => Contexts.Recovery.generic (ContextExtension.sums K₁) (ContextExtension.terminalSum K₁)
+local notation "g₁" => Core.map (ContextExtension.weakening K₁) c ◦ i₁
+local notation "epsilon₁" => PrescribedWeakening.atPoint K₁ f c (coreInclusion D) eps i₁
+local notation "I₁" => RelativeSliceTerminal.Prescribed.inputCone wf d₁ g₁ epsilon₁
+
+/-- Test the actual input counit after weakening first to the generic d and
+then to the generic source in its relative slice. -/
+abbrev PrescribedHomCriterion := WeakeningCounitFrames.HomCriterion wf d₁ g₁ epsilon₁
+
+variable (h : PrescribedHomCriterion f c eps)
+
+def transportedTerminal : IsTerminal (GenericRelativeSlice.Prescribed.point f c eps) :=
+  WeakeningCounitFrames.terminal wf d₁ g₁ epsilon₁ B₁ (GenericCounitFrames.sourceImage f c eps) h
+
+private def independentTerminal : IsTerminal (RelativeSliceTerminal.Prescribed.point wf d₁ g₁ epsilon₁) := by
+  apply WeakeningCounitFrames.terminal wf d₁ g₁ epsilon₁ I₁ _ h
+  let sq := FamilySquare.ofIdentification (RelativeSliceTerminal.Prescribed.inputCounitImage wf d₁ g₁ epsilon₁)
+  exact ⟨sq.arrow, id₂ g₁, comp₂_cong ((postWhisker_id₂ wf g₁) ⁻¹) (id₂ _) ∙ sq.sourceSquare⟩
+
+/-- Both points are terminal in the same relative slice. Read their
+identification there, so the comparison fixes the generic target. -/
+def prescribedConeImage : B₁ ≅ᶜ I₁ := by
+  let t := independentTerminal f c eps h
+  let s := transportedTerminal f c eps h
+  let a := Adjunction.UniversalObjects.Terminal.canonical _ t (GenericRelativeSlice.Prescribed.point f c eps)
+  let inv := Adjunction.UniversalObjects.Terminal.inverseBetween (SCT.Axiom.Segal.segal _) s t a
+  let change := Isomorphism.Recovery.identification (SCT.Axiom.Rezk.rezk _) a inv.lift
+  exact cone_compose (pullback_factor_β I₁) (cone_compose (cone_action_One _ change) (cone_inverse (pullback_factor_β B₁)))
+
+/-- The full family comparison fixes d and uses f applied to the object
+coordinate of the very same cone identification at the source. -/
+def prescribedCounitImage : retarget_family (GenericRelativeSlice.Prescribed.counit f c eps)
+    (wf ◁ (prescribedConeImage f c eps h).right) (id₂ d₁) ≅ₘ epsilon₁ :=
+  Family.Calculation.followedBy (RelativeSliceTerminal.Point.edgeImage wf d₁ (prescribedConeImage f c eps h)).comparison
+    (RelativeSliceTerminal.Prescribed.inputCounitImage wf d₁ g₁ epsilon₁)
+
+/-- Right-adjoint sufficiency of 662 for arbitrary f and independently
+prescribed objects and counit over the core of D. -/
+def rightAdjointOfPrescribedCounit :
+    Σ g : MAP D C, Σ adj : Adjunction.Data f g,
+      PrescribedAdjointComponents.Counit.Realization adj (SCT.Axiom.Segal.segal D) eps :=
+  rightAdjointOfTerminalPoint f c eps (transportedTerminal f c eps h)
+end Prescribed
+
+namespace AtGeneric
+variable (g : MAP One ((SCT.Axiom.extension (coreAnima D)).weakening.obj C))
+    (epsilon : MorphismFamily ((SCT.Axiom.extension (coreAnima D)).weakening.map f ◦ g)
+      (SCT.Theory.ContextTheory.ofAxioms.genericCorePoint D))
+local notation "f₂" => Core.map W₂ wf
+local notation "g₂" => Core.map W₂ g ◦ Core.back W₂
+local notation "d₂" => Core.map W₂ d₁ ◦ Core.back W₂
+local notation "eps₂" => RelativeSliceTerminal.Prescribed.counit wf d₁ g epsilon
+
+/-- The Hom hypothesis on the literal generic pair. -/
+abbrev Criterion := (x : MAP One ((W₂).obj ((K₁).weakening.obj C))) →
+  IsEquiv (HomComposition.postcompose (f₂ ◦ x) (f₂ ◦ g₂) d₂ (SCT.Axiom.Segal.segal _) eps₂ ◦
+    EndpointFiber.CompositionFunctoriality.map f₂ x g₂)
+
+variable (h : Criterion f g epsilon)
+local notation "p" => DirectedPullback.right f (id₁ D)
+local notation "terminal" => RelativeSliceTerminal.Prescribed.isTerminal wf d₁ g epsilon h
+
+def extension := (SCT.Axiom.Functoriality.functoriality (Γ := Γ)).terminal p (CommaProjection.cocartesian f)
+  (GenericRelativeSlice.TerminalFamily.family f g epsilon terminal)
+
+local notation "ext" => extension f g epsilon h
+
+def adjunction : Adjunction.Data f (DirectedPullback.left f (id₁ D) ◦ (ext).extended.sectionOver.functor) :=
+  SCT.Theory.UnivalentTheory.rightAdjointFromDirectedSection f (ext).extended.adjointSection
+
+/-- The directed section used in this adjunction has the prescribed generic
+object and arrow, with the endpoint matching of the supplied pair. -/
+def coneImage := GenericRelativeSlice.TerminalFamily.extendedConeImage f g epsilon terminal ext
+
+end AtGeneric
+end SCT.UniversalArrows.PointwiseRightAdjoint
+end

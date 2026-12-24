@@ -1,0 +1,134 @@
+import SCT.VolumeI.Chapter06_Functoriality.S05_Subcategories.SS02_FunctorCategories.FullyFaithfulFunctorCategories
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS07_NativeFullFaithfulness.FullFaithfulnessTheory
+import SCT.VolumeI.Chapter06_Functoriality.S05_Subcategories.SS03_FullyFaithfulAdjoints.AdjointSectionObjectwise
+import SCT.VolumeI.Chapter06_Functoriality.S05_Subcategories.SS03_FullyFaithfulAdjoints.FullyFaithfulAdjointComponents
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS04_FunctorCategories.FunctorCategoryTriangles
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseFamilies
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS01_Realizations.RealizationFullness.Fullness
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreComparisonNaturality.Points
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.ArgumentExchange
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.Axiom.Bundles
+
+/-! Proposition `lem:Left_Adjoint_Section_Fully_Faithful`. Apply the adjunction
+on diagram categories to the identity diagram, then evaluate its invertible
+component to recover the original unit or counit as a family.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Weakening]
+  [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum] [SCT.Axiom.TerminalSum]
+  [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+  [SCT.Axiom.EmptyCategory] [SCT.Axiom.EmptyStrict] [SCT.Axiom.Universality]
+namespace SCT.NaturalTransformation
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.CoreOfFun
+open SCT.FunctorCategory.ArgumentExchange SCT.Product.Constructions SCT.Isomorphism
+open SCT.Over SCT.Over.Factorization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D : CAT Γ} {F G : MAP C D} (α : MorphismFamily F G)
+
+/-- Evaluating the transformation on diagrams gives the original arrow family
+at evaluation. The interval and shape permutations cancel. -/
+private def diagramEvaluation (B : CAT Γ) :
+    diagram (onFunctorCategory α B).arrow =₁ (α.arrow ◦ funEval (C := B) (D := C)) := by
+  let k := permutation (Fun B C) B «[1]»
+  let q := funUncurry (α.arrow ◦ funEval (C := B) (D := C))
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal «[1]» D)
+  calc
+    _ =₁ InternalCurrying.doubleUncurry (onFunctorCategory α B).arrow ◦ k := by exact funCurry_β _
+    _ =₁ (q ◦ permutation (Fun B C) «[1]» B) ◦ k := by exact onFunctorCategoryImage α B ▷ k
+    _ =₁ q ◦ (permutation (Fun B C) «[1]» B ◦ k) := by exact comp_assoc _ _ _
+    _ =₁ q ◦ id₁ _ := by exact q ◁ NestedSymmetry.At.roundtrip
+    _ =₁ q := by exact comp_unitR _
+
+/-- At the name of the identity diagram, evaluation recovers the actual arrow of α. -/
+private def identityImage :
+    (diagram ((onFunctorCategory α C).arrow ◦ funName (id₁ C)) ◦ product_unitL_inverse C) =₁ α.arrow := by
+  let i := product_unitL_inverse C
+  let n := funName (id₁ C)
+  let k := productMap n (id₁ C)
+  calc
+    _ =₁ (diagram (onFunctorCategory α C).arrow ◦ k) ◦ i := by exact diagramParameter _ n ▷ i
+    _ =₁ ((α.arrow ◦ funEval) ◦ k) ◦ i := by exact (diagramEvaluation α C ▷ k) ▷ i
+    _ =₁ (α.arrow ◦ funUncurry n) ◦ i := by exact comp_assoc _ _ _ ▷ i
+    _ =₁ α.arrow ◦ Points.decode n := by exact comp_assoc _ _ _
+    _ =₁ α.arrow ◦ id₁ C := by exact α.arrow ◁ Points.decodeName _
+    _ =₁ _ := by exact comp_unitR _
+
+/-- An Iso factor at the identity diagram yields both inverse triangles for α
+with its original source and target frames. -/
+def inverseOfIdentityDiagram (rezk : RezkCondition (Fun C D))
+    (given : Factorization projection ((onFunctorCategory α C).arrow ◦ funName (id₁ C))) : InverseData α := by
+  let k := comp_over (Realization.isoComparison _ rezk) given
+  let evaluated : Factorization (identityArrow (C := D))
+      (diagram ((onFunctorCategory α C).arrow ◦ funName (id₁ C))) := FunctorOverBase.functor_over (funUncurry (factor k))
+    (ArgumentExchange.image (triangle k) ∙ (ArgumentExchange.constant (factor k)) ⁻¹)
+  let decoded := factorization_retarget (identityImage α) (factorization_restrict evaluated (product_unitL_inverse C))
+  exact InverseData.ofLift (comp_over (FunctorOverBase.functor_over (identityIso D) (identityIsoArrow D)) decoded)
+
+end SCT.NaturalTransformation
+
+namespace SCT.FunctorialityUniversals.FullyFaithfulAdjoints
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Isomorphism SCT.Adjunction SCT.Adjunction.HomComparison
+open SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun SCT.FunctorCategory.Functoriality
+open SCT.MappingAnima.Core SCT.FunctorialityUniversals.FundamentalTheorem
+open scoped SCT SCT.Operations
+variable {Γ : Context} {C D : CAT Γ} {l : MAP C D} {r : MAP D C}
+    (adj : Data l r)
+
+private def diagramHoms {A B : CAT Γ} (f : MAP A B) (E : CAT Γ)
+    (ff : ContextualArrowTest.Condition f) :
+    FullyFaithful.Condition (funPost (C := E) f) :=
+  ContextualArrowTest.onAnima _
+    ((FullyFaithfulFunctorCategories.characterization f).2.1 ff E) one_isAn
+
+/-- A fully faithful left adjoint is a section with its supplied adjunction. -/
+def leftSection (ff : ContextualArrowTest.Condition l) :
+    LeftAdjointSection r := by
+  let component := FullyFaithfulAdjointComponents.unitInverse (Adjunction.FunctorCategory.adjunction adj C)
+    (SCT.Axiom.Segal.segal (Fun C C)) (SCT.Axiom.Segal.segal (Fun C D)) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+    (diagramHoms l C ff) (funName (id₁ C))
+  exact ⟨l, adj, NaturalTransformation.inverseOfIdentityDiagram adj.unit (SCT.Axiom.Rezk.rezk _) component.lift⟩
+
+/-- A fully faithful right adjoint is a section with its supplied adjunction. -/
+def rightSection (ff : ContextualArrowTest.Condition r) :
+    RightAdjointSection l := by
+  let component := FullyFaithfulAdjointComponents.counitInverse (Adjunction.FunctorCategory.adjunction adj D)
+    (SCT.Axiom.Segal.segal (Fun D C)) (SCT.Axiom.Segal.segal (Fun D D)) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+    (diagramHoms r D ff) (funName (id₁ D))
+  exact ⟨r, adj, NaturalTransformation.inverseOfIdentityDiagram adj.counit (SCT.Axiom.Rezk.rezk _) component.lift⟩
+
+/-- The three conditions for the fixed left adjoint. The section datum for this
+adjunction is inverse data for its unit. Components range over anima parameters. -/
+def leftCriterion :
+    let sectionData := InverseData adj.unit
+    let faithful := ContextualArrowTest.Condition l
+    let components := (P : CAT Γ) → isAn P → (x : MAP P C) → InverseData (unitAt adj x)
+    (sectionData → faithful) × (faithful → components) × (components → sectionData) := by
+  refine ⟨fun inv => ContextualArrowTest.ofCorePair l
+      (SCT.Theory.UnivalentTheory.leftAdjointSectionNative (⟨l, adj, inv⟩ : LeftAdjointSection r) _ _),
+    fun ff _ _ x => NativeEndpoints.unitInverseAt x adj (leftSection adj ff).unitInverse, ?_⟩
+  intro h
+  exact AdjointSectionObjectwise.inverseData (SCT.Theory.LocalizationTheory.ofAxioms.intervalRealization Γ) (SCT.Axiom.Rezk.rezk C) adj.unit
+    (Realization.ObjectwiseFamilies.coreObjects (h (Core C) (core_isAn C) (coreInclusion C)).lift)
+
+/-- The three conditions for the fixed right adjoint, using its own counit. -/
+def rightCriterion :
+    let sectionData := InverseData adj.counit
+    let faithful := ContextualArrowTest.Condition r
+    let components := (P : CAT Γ) → isAn P → (y : MAP P D) → InverseData (counitAt adj y)
+    (sectionData → faithful) × (faithful → components) × (components → sectionData) := by
+  refine ⟨fun inv => ContextualArrowTest.ofCorePair r
+      (SCT.Theory.UnivalentTheory.rightAdjointSectionNative (⟨r, adj, inv⟩ : RightAdjointSection l) _ _),
+    fun ff _ _ y => NativeEndpoints.counitInverseAt y adj (rightSection adj ff).counitInverse, ?_⟩
+  intro h
+  exact AdjointSectionObjectwise.inverseData (SCT.Theory.LocalizationTheory.ofAxioms.intervalRealization Γ) (SCT.Axiom.Rezk.rezk D) adj.counit
+    (Realization.ObjectwiseFamilies.coreObjects (h (Core D) (core_isAn D) (coreInclusion D)).lift)
+
+end SCT.FunctorialityUniversals.FullyFaithfulAdjoints

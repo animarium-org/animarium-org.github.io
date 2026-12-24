@@ -1,0 +1,82 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS02_FiberCounits.TerminalFiberCounit
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.FramedPullbackHoms
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.Axiom.Bundles
+
+/-! A vertical candidate counit and its prescribed endpoint images give a
+pullback square on Hom actions for an arbitrary change of base. Thus any
+lifting problem that is represented after this change of base descends.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback]
+namespace SCT.RelativeAdjunctions.BaseChangeCounitHoms
+open SCT SCT.Operations SCT.Over SCT.Over.BaseChange SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction SCT.Adjunction.HomComparison
+open SCT.Fibration SCT.Fibration.Fiberwise SCT.Fibration.Pointwise SCT.UniversalArrows.RelativeSliceHom SCT.Theory
+open SCT.Isomorphism SCT.Cone.Transport SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence SCT.Ident.Coherence
+open SCT.Ident.Inverses SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P S T : CAT Γ} {v : MAP T S} {X Y : CategoryOverBase S}
+  (B : Presentation v X) (D : Presentation v Y) (F : FunctorOverBase X Y)
+  {x z : MAP P B.category} {y : MAP P D.category} {a c : MAP P X.category} {w : MAP P Y.category}
+  (sx : (B.cone.left ◦ x) =₁ a) (sz : (B.cone.left ◦ z) =₁ c) (sy : (D.cone.left ◦ y) =₁ w)
+local notation "l" => (BaseChange.map B D F).functor
+local notation "sq" => (⟨l, B.cone.left, (liftImage D (comp_over F B.projection)).left⟩ : Cone D.cone.left F.functor B.category)
+local notation "pb" => MapSquare.reverseUniversal B D F
+local notation "fx" => (F.functor ◁ sx) ∙ (cone_restrict x sq).match
+local notation "fz" => (F.functor ◁ sz) ∙ (cone_restrict z sq).match
+local notation "inF" => CompositionFunctoriality.map F.functor a c
+local notation "side" => Functoriality.map D.cone.left (l ◦ x) (l ◦ z) (F.functor ◦ a) (F.functor ◦ c) fx fz
+local notation "K" => Changes.map (F.functor ◁ sx) (F.functor ◁ sz)
+local notation "H" => Changes.map sx sz
+local notation "top" => CompositionFunctoriality.map l x z
+
+private def leftFrame : (K ◦ NativeSquare.leftMap sq x z) =₁ (side ◦ id₁ _) :=
+  (comp_unitR _) ⁻¹ ∙ Functoriality.OutputChange.mapComparison D.cone.left _ _
+    (cone_restrict x sq).match (cone_restrict z sq).match (F.functor ◁ sx) (F.functor ◁ sz)
+
+private def rightFrame : (K ◦ NativeSquare.rightMap sq x z) =₁ (inF ◦ H) :=
+  (Functoriality.InputChange.mapComparison F.functor sx sz _ _ _ _ (id₂ _) (id₂ _)
+    ((Single.comp₂_unitL _) ⁻¹ ∙ Single.comp₂_unitR _) ((Single.comp₂_unitL _) ⁻¹ ∙ Single.comp₂_unitR _)) ⁻¹ ∙
+  Functoriality.OutputChange.mapComparison F.functor _ _ (id₂ _) (id₂ _) (F.functor ◁ sx) (F.functor ◁ sz)
+
+local notation "inner" => Projected.read _ _ side inF (id₁ _) H K (leftFrame B D F sx sz) (rightFrame B D F sx sz)
+  (NativeSquare.square sq pb x z)
+
+variable (e : MorphismFamily ((BaseChange.map B D F).functor ◦ z) y)
+local notation "prescribed" => retarget_family (Postcomposition.map D.cone.left e) fz sy
+local notation "post" => Composition.Postcompose.map (SCT.Axiom.Segal.segal Y.category) (F.functor ◦ a) _ w prescribed
+local notation "out" => Functoriality.map D.cone.left (l ◦ x) y (F.functor ◦ a) w fx sy
+local notation "postSq" => FramedCartesianSquare.square D.cone.left e (l ◦ x) fz sy fx
+local notation "input" => cone_change_legs inner top (Functoriality.map B.cone.left x z a c sx sz)
+  (comp_unitL _) (FramedHomAction.output B.cone.left x z sx sz)
+
+/-- Both endpoint identifications for the candidate and the independent source
+frame are used in the cospan. The upper action uses the given e itself. -/
+def square : Cone (post ◦ inF) out (category (f := x) (g := z)) :=
+  Cone.Pasting.flatten inF post (cone_swap postSq) (cone_swap input)
+
+def universal (vertical : InverseData (Postcomposition.map D.cone.right e)) :
+    IsPullback (square B D F sx sz sy e) := by
+  let cart := VerticalCartesianHom.atVertical D e (l ◦ x) vertical
+  let outer := FramedCartesianSquare.universal D.cone.left e (l ◦ x) fz sy fx cart
+  have h : IsPullback inner := EquivalentCospans.preserves _ _ side inF (id₁ _) H K
+    (leftFrame B D F sx sz) (rightFrame B D F sx sz) (id_isEquiv _) (Changes.isEquiv sx sz)
+    (Changes.isEquiv (F.functor ◁ sx) (F.functor ◁ sz)) _ (NativeSquare.universal sq pb x z)
+  have ih : IsPullback input := isPullback_cone_identification (cone_change_legs_β _ _ _ _ _) h
+  exact Pullback.Pasting.pasteIsPullback inF post (cone_swap postSq) (SwappedCone.isPullback (e := outer))
+    (cone_swap input) (SwappedCone.isPullback (e := ih))
+
+def fiber (vertical : InverseData (Postcomposition.map D.cone.right e)) {Q : CAT Γ}
+    (beta : MAP Q (category (f := l ◦ x) (g := y))) (gamma : MAP Q (category (f := F.functor ◦ a) (g := w)))
+    (image : (out ◦ beta) =₁ gamma) (test : IsEquiv (TerminalFiberCounit.action l e x)) :
+    IsEquiv (pullback₂ (f := post ◦ inF) (g := gamma)) :=
+  Cocartesian.ParameterizedCancellation.descend (square B D F sx sz sy e) (universal B D F sx sz sy e vertical)
+    beta gamma image (pullback₂_isEquiv _ _ test)
+
+end SCT.RelativeAdjunctions.BaseChangeCounitHoms

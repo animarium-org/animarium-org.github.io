@@ -1,0 +1,61 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS10_IntervalTest.IntervalArrowCover
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.IntervalBoundary
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.AnimaClosure
+import SCT.Axiom.Bundles
+
+/-! Split an anima parameter by the actual fibers of its interval height
+and glue lifts along the resulting coproduct equivalence.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Universality]
+namespace SCT.Fibration.IntervalTest.EndpointParts
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Terminal SCT.Terminal.Constructions
+open SCT.Coproduct SCT.Coproduct.Copairing SCT.Coproduct.Calculus SCT.Ident.Coherence SCT.Ident.Specialization SCT.Equivalence
+open SCT.Over.Factorization SCT.Theory
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P A B : CAT Γ} (p : MAP A B)
+  (an : isAn P) (height : MAP P «[1]»)
+
+def classify := factor (SCT.Anima.IntervalBoundary.endpointFactor an height)
+def classifyImage : (copair zero one ◦ classify an height) =₁ height :=
+  triangle (SCT.Anima.IntervalBoundary.endpointFactor an height)
+
+private def frame (endpoint : MAP One («[1]» : CAT Γ)) (j : MAP One (One ⊔ One))
+    (restrict : (copair zero one ◦ j) =₁ endpoint) :
+    (height ◦ (pullback_cone j (classify an height)).right) =₁ const endpoint := by
+  let s := pullback_cone j (classify an height)
+  calc
+    _ =₁ (copair zero one ◦ classify an height) ◦ s.right := (classifyImage an height) ⁻¹ ▷ _
+    _ =₁ copair zero one ◦ (classify an height ◦ s.right) := comp_assoc _ _ _
+    _ =₁ copair zero one ◦ (j ◦ s.left) := _ ◁ s.match ⁻¹
+    _ =₁ (copair zero one ◦ j) ◦ s.left := (comp_assoc _ _ _) ⁻¹
+    _ =₁ endpoint ◦ s.left := restrict ▷ _
+    _ =₁ _ := endpoint ◁ terminal_identification _ _
+
+structure Lift (input : MAP P (DirectedPullback.category p (id₁ B))) where
+  arrow : MAP P (Ar A)
+  genuine : IsCocartesianArrowOver p arrow
+  evaluation : (DirectedEvaluation.source p ◦ arrow) =₁ input
+
+def cases (input : MAP P (DirectedPullback.category p (id₁ B)))
+    (atZero : (Q : CAT Γ) → isAn Q → (j : MAP Q P) → ((height ◦ j) =₁ const zero) → Lift p (input ◦ j))
+    (atOne : (Q : CAT Γ) → isAn Q → (j : MAP Q P) → ((height ◦ j) =₁ const one) → Lift p (input ◦ j)) : Lift p input := by
+  let t := classify an height
+  let l := (pullback_cone in₁ t).right
+  let r := (pullback_cone in₂ t).right
+  let cover := SCT.Axiom.Universality.universality.fibersCover t
+  have terminalAn := (SCT.Axiom.Recognition.recognition (Γ := Γ)).toAnima (Groupoid.terminal (Γ := Γ))
+  let e₀ := Anima.pullback in₁ t terminalAn an (SCT.Axiom.Rezk.rezk _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal (Ar _)) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+  let e₁ := Anima.pullback in₂ t terminalAn an (SCT.Axiom.Rezk.rezk _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal (Ar _)) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+  let a := atZero _ e₀ l (frame an height zero in₁ (copair_β₁ zero one))
+  let b := atOne _ e₁ r (frame an height one in₂ (copair_β₂ zero one))
+  exact ⟨ArrowCover.glued l r cover a.arrow b.arrow,
+    ArrowCover.join p l r cover e₀ e₁ a.arrow b.arrow a.genuine b.genuine,
+    ArrowCover.inputImage l r cover input (DirectedEvaluation.source p) a.arrow b.arrow a.evaluation b.evaluation⟩
+end SCT.Fibration.IntervalTest.EndpointParts
+end

@@ -1,0 +1,136 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS07_AlsoCartesian.ContextualTransport
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS07_AlsoCartesian.CartesianLiftAssembly
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS07_AlsoCartesian.CoreArrowSourceLifts
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.EndpointFamilyAnima
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.CosliceDirectedSquare
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS06_FiberwiseEquivalences.Theory
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS02_FiberCounits.ProjectedUnit
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.RelativeUnitHom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS01_GenericPoint.RecoveryAxiom
+import SCT.Axiom.Bundles
+
+/-! Contravariant transport at the generic arrow and recovery of a family of
+left adjoints on the original total fibers.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Weakening]
+  [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum] [SCT.Axiom.TerminalSum]
+  [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+namespace SCT.Fibration.FiberTransport.ContextualCartesianTransport
+open SCT.Fibration.FiberTransport.ContextualTransport
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Over SCT.Contexts SCT.Contexts.Recovery
+open SCT.Cone.Transport SCT.Cone.Universality SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Equivalence SCT.Ident.Coherence SCT.MappingAnima.Core SCT.Morphism SCT.Morphism.Walking
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+variable {Γ : Context} {E B : CAT Γ} (p : MAP E B) (given : IsCartesianFibration p)
+local notation "H" => FunctorialityUniversals.UniversalFamilies.coreAnima (Ar B)
+local notation "K" => SCT.Axiom.extension H
+local notation "u" => coreInclusion (Ar B)
+local notation "s" => ev₀ ◦ u
+local notation "t" => ev₁ ◦ u
+local notation "W" => (K).weakening
+local notation "a" => generic (K).sums (K).terminalSum
+local notation "F" => Cartesian.functorOver p s t CoreArrowTargetEvaluation.arrow (SCT.Axiom.Rezk.rezk _) given
+local notation "f" => FiberFunctor.map (K).sums (K).terminalSum F
+local notation "j(" z ")" => pullback_factor (endpointCone H p z)
+local notation "e(" z ")" => endpointEquivalence H p z
+
+/-- The value of the chosen cartesian transport at the generic base arrow,
+in the pullback presentations of its source and target fibers. -/
+def map : MAP (Pullback ((W).map p) ((W).map t ◦ a)) (Pullback ((W).map p) ((W).map s ◦ a)) :=
+  j(s) ◦ (f ◦ (e(t)).inverse)
+
+private def square : (map p given ◦ j(t)) =₁ (j(s) ◦ f) := by
+  have source : ((f ◦ (e(t)).inverse) ◦ j(t)) =₁ f :=
+    comp_unitR _ ∙ ((f ◁ (e(t)).left_inverse_law ⁻¹) ∙ comp_assoc _ _ _)
+  exact (j(s) ◁ source) ∙ comp_assoc _ _ _
+
+/-- In target coordinates, reading the value on the source cone gives
+the generic fiber action, including its matching over the base. -/
+def mapImage : cone_restrict (map p given ◦ j(t)) (pullback_cone ((W).map p) ((W).map s ◦ a)) ≅ᶜ
+    cone_restrict f (endpointCone H p s) :=
+  cone_compose (cone_restrict_image f (endpointImage H p s)) (cone_action_One _ (square p given))
+
+private def inFiber : ((e(s)).inverse ◦ (map p given ◦ j(t))) =₁ f :=
+  comp_unitL _ ∙ (((e(s)).left_inverse_law ⁻¹ ▷ f) ∙
+    ((comp_assoc _ _ _) ⁻¹ ∙ ((e(s)).inverse ◁ square p given)))
+
+variable {l : MAP (endpoint p (ev₀ ◦ coreInclusion (Ar B))) (endpoint p (ev₁ ◦ coreInclusion (Ar B)))}
+  (adj : Data l (map p given))
+
+/-- The left adjoint on total fibers has the original contravariant transport
+as its right adjoint. -/
+def totalAdjunction : Σ left : MAP (Pullback p s) (Pullback p t), Data left (F).functor := by
+  let first := SCT.Theory.SegalTheory.composeAdjunction (FromEquivalence.ofEquivalence (e(s))) adj
+  let all := SCT.Theory.SegalTheory.composeAdjunction first (FromEquivalence.ofEquivalence (equiv_inverse (e(t))))
+  exact UniversalArrows.TotalAdjunction.leftOfGenericFiber H F
+    (all.changeFunctors (id₂ _) (inFiber p given ∙ comp_assoc _ _ _))
+
+local notation "A" => (totalAdjunction p given adj).2
+local notation "qs" => (pullback_cone p s).right
+
+private def projectedUnitInverse : Isomorphism.InverseData (Morphism.Family.Postcomposition.map qs (A).unit) := by
+  let inv := Groupoid.allInvertible ((SCT.Axiom.Recognition.recognition (Γ := Γ)).toGroupoid (core_isAn (Ar B)))
+    (Morphism.Family.Postcomposition.map qs (A).unit).arrow
+  exact Isomorphism.InverseData.ofLift ⟨inv.lift, inv.image⟩
+
+/-- The left adjoint's structure over the arrow core is read from the unit
+used to assemble the lifts. -/
+def leftOver := RelativeAdjunctions.ProjectedUnit.leftOver F A (SCT.Axiom.Rezk.rezk _)
+  (projectedUnitInverse p given adj)
+
+def relativeUnit : Relative.UnitPresentation (leftOver p given adj) F :=
+  RelativeAdjunctions.ProjectedUnit.presentation F A (SCT.Axiom.Rezk.rezk _) (projectedUnitInverse p given adj)
+
+local notation "left" => leftOver p given adj
+local notation "rel" => (relativeUnit p given adj).toCounit left F (SCT.Axiom.Segal.segal _)
+
+/-- The literal forward transpose of the total adjunction is an equivalence
+over the directed pullback of the two projections to the arrow core. -/
+def relativeMate : EquivalenceOver (RelativeAdjunctions.RelativeCounitHom.target left)
+    (RelativeAdjunctions.RelativeCounitHom.source F) :=
+  RelativeAdjunctions.RelativeUnitHom.equivalence left F rel (SCT.Axiom.Segal.segal _)
+    (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _)
+    (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+
+/-- The prescribed unit yields a lift for every source over the generic base arrow. -/
+def unitSection : Section (LiftFiber.Source.evaluation p s t CoreArrowTargetEvaluation.arrow) :=
+  CartesianLiftAssembly.unitSection (core_isAn (Ar B)) p given
+    CoreArrowTargetEvaluation.arrow (totalAdjunction p given adj).2
+
+def unitTarget : (LiftFiber.Target.evaluation p s t CoreArrowTargetEvaluation.arrow ◦
+    (unitSection p given adj).section) =₁ (totalAdjunction p given adj).1 :=
+  CartesianLiftAssembly.unitTarget (core_isAn (Ar B)) p given
+    CoreArrowTargetEvaluation.arrow (totalAdjunction p given adj).2
+
+open SCT.Fibration.Pointwise
+local notation "lifts" => CoreArrowSourceLifts.family p (unitSection p given adj)
+
+/-- The fiber of the actual outgoing square at the generic target datum.
+Its matching comes from directed source evaluation. -/
+def outgoingFiber {P : CAT Γ} (k : MAP P (Pullback p s)) (z : MAP P E) :=
+  let α : MorphismFamily (ev₀ ◦ (lifts ◦ k)) (ev₁ ◦ (lifts ◦ k)) := ⟨lifts ◦ k, id₂ _, id₂ _⟩
+  SCT.Theory.ContextTheory.fiberwiseCone (CosliceDirectedSquare.square p α z)
+
+def cocartesianOfOutgoingFibers
+    (fibers : (P : AN Γ) → (k : MAP P.category (Pullback p s)) → (z : MAP P.category E) →
+      IsPullback (outgoingFiber p given adj k z)) : IsCocartesianFibration p := by
+  apply CoreArrowSourceLifts.cocartesian p (unitSection p given adj)
+  intro P an k z
+  let α : MorphismFamily (ev₀ ◦ (lifts ◦ k)) (ev₁ ◦ (lifts ◦ k)) := ⟨lifts ◦ k, id₂ _, id₂ _⟩
+  apply CosliceDirectedSquare.toDirected p α z
+  apply SCT.Theory.FunctorialityTheory.leftOfFiberwisePullback _ (fibers ⟨P, an⟩ k z) <;>
+    apply GroupoidBases.left <;>
+    apply (SCT.Axiom.Recognition.recognition (Γ := Γ)).toGroupoid <;>
+    exact EndpointFamilyAnima.anima ⟨P, an⟩ _ _
+end SCT.Fibration.FiberTransport.ContextualCartesianTransport

@@ -1,0 +1,87 @@
+import SCT.VolumeI.Chapter06_Functoriality.S05_Subcategories.SS04_Conservative.ConservativeCharacterization
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.HomAnimae.CoreHomTheory
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.AnimaClosure
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.Axiom.Bundles
+
+/-! The last two consequences of conservativity in the subcategories section.
+Fiber the postcomposition square at the given structural functor. Restriction
+along the core uses the objectwise pullback in the opposite direction.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization]
+namespace SCT.FunctorialityUniversals.ConservativeFunctorCategories
+open SCT SCT.Operations SCT.Morphism SCT.Isomorphism SCT.Theory
+open SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun SCT.FunctorCategory.Functoriality
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality SCT.MappingAnima.Points
+open SCT.Over SCT.Over.Factorization SCT.Equivalence SCT.Ident.Coherence
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.FunctorialityUniversals.ConservativeCharacterization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B S : CAT Γ}
+
+/-- Postcomposition by a conservative functor reflects a prescribed Iso lift
+of a diagram transformation at every anima parameter. -/
+def postcomposition (I : CAT Γ) (f : MAP A B) (hf : ReflectsIsomorphisms f) :
+    ReflectsIsomorphisms (funPost (C := I) f) := by
+  intro P _ a h
+  let inverted := comp_over (Realization.isoComparison (Fun I B) (SCT.Axiom.Rezk.rezk _)) h
+  let reflected := Conservativity.functor f
+    (fun {_} => reflectsConstantsOfIsoSquare f (isoSquareOfReflection f hf)) I a inverted
+  exact comp_over (FunctorOverBase.functor_over (identityIso (Fun I A)) (identityIsoArrow _)) reflected
+
+/-- The displayed square of 1273, with the actual inclusion of mapping animae. -/
+def postSquare (I : CAT Γ) (f : MAP A B) :
+    Cone (funPost (C := I) f) (mappingInclusion I B) (Map I A) :=
+  ⟨mappingInclusion I A, mapPost f, mappingInclusion_post⟩
+
+def postSquareIsPullback (I : CAT Γ) (f : MAP A B) (hf : ReflectsIsomorphisms f) :
+    IsPullback (postSquare I f) :=
+  changePresentations _ _ ((coreSquareCriterion _).1 (postcomposition I f hf))
+    (FunctorOverBase.functor_over coreFunUncurrying mappingInclusion_coreUncurrying)
+    (FunctorOverBase.functor_over coreFunComparison coreFunComparison_inclusion)
+    (SCT.Theory.LocalizationTheory.coreRestrictionEmbedding I A) (SCT.Theory.LocalizationTheory.coreRestrictionEmbedding I B)
+
+section Relative
+variable (C D : CategoryOverBase S)
+
+/-- The native relative mapping fiber pasted with the postcomposition square.
+The named point is changed to the classifying functor using its evaluation law. -/
+def fiberCone : Cone (funPost D.map) (GlobalRelativeFunctor.classifyingMap C) (RelativeMapping.object C D) :=
+  cone_change_right (mappingInclusion_name C.map) (cone_swap
+    (Cone.Pasting.flatten (name C.map) (mappingInclusion C.category S)
+      (cone_swap (postSquare C.category D.map)) (cone_swap (pullback_cone _ _))))
+
+def fiberIsPullback (h : ReflectsIsomorphisms D.map) : IsPullback (fiberCone C D) :=
+  RightArrowChange.isPullback (δ := mappingInclusion_name C.map) (e := SwappedCone.isPullback
+    (e := Pullback.Pasting.pasteIsPullback (name C.map) (mappingInclusion C.category S)
+      _ (SwappedCone.isPullback (e := postSquareIsPullback C.category D.map h))
+      _ (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))))
+
+/-- The original canonical inclusion for any presentation of the global
+relative functor category. The classifying fiber is an anima because its
+comparison from the native relative mapping anima is an equivalence. -/
+def relativeInclusionIsEquiv (h : ReflectsIsomorphisms D.map)
+    (G : GlobalRelativeFunctor.Presentation C D) : IsEquiv (ConservativeRelativeFunctors.inclusion C D G) := by
+  let present := fiberIsPullback C D h
+  let fiberAnima := Anima.ofEquivalence present.inverse (equiv_inverse present) (RelativeMapping.anima C D)
+  let globalAnima := Anima.ofEquivalence (pullback_factor G.cone) G.universal fiberAnima
+  exact equiv_compose _ _ (GlobalRelativeFunctor.mappingToCoreIsEquiv C D G) (core_of_anima _ globalAnima)
+end Relative
+
+/-- Corollary 1292. The objectwise criterion supplies the mapping-anima
+pullback for restriction. Transfer to the core square of (vii) to reflect Iso. -/
+def restriction (C D : CAT Γ) :
+    ReflectsIsomorphisms (funPre (D := D) (coreInclusion C)) := by
+  apply (coreSquareCriterion _).2
+  let embedding := fun Z : CAT Γ => Anima.coreIsEmbedding (SCT.Axiom.Recognition.recognition (Γ := Γ)) Z (SCT.Theory.UnivalentTheory.ofAxioms.identityEmbedding Z)
+  exact changePresentations _ _ (SCT.Theory.LocalizationTheory.coreRestrictionUniversal C D)
+    (FunctorOverBase.functor_over coreFunComparison coreFunComparison_inclusion)
+    (FunctorOverBase.functor_over coreFunUncurrying mappingInclusion_coreUncurrying)
+    (embedding (Fun C D)) (embedding (Fun (Core C) D))
+
+end SCT.FunctorialityUniversals.ConservativeFunctorCategories

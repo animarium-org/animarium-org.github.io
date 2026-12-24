@@ -1,0 +1,135 @@
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS01_ArrowCoreSquares.ContextualArrowTest
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.GenericFamilyHomDetection
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.CartesianLiftRecognitionHomTransport
+import SCT.Axiom.Bundles
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+
+/-! The prescribed right adjoint in Theorem 6.3.8. Full faithfulness at the
+generic pair descends to the family over the product of cores. Restrict this
+family to the objects selected by the core section and apply Proposition 6.2.3.
+
+Manuscript: Section 6.3. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Weakening]
+  [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum] [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery]
+  [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality] [SCT.Axiom.Universality]
+namespace SCT.FunctorialityUniversals.FundamentalTheorem
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Equivalence SCT.Ident.Coherence
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus SCT.Over.Factorization
+open SCT.Contexts SCT.Pullback SCT.Fibration.Pointwise SCT.Fibration.LiftRecognition SCT.UniversalArrows
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+namespace ContextualArrowTest
+variable {Γ : Context} {C D : CAT Γ} (F : MAP C D)
+local notation "K" => pairAnima C
+local notation "ext" => SCT.Axiom.extension K
+local notation "W" => ContextExtension.weakening ext
+local notation "M" => Contexts.Core.map W
+local notation "S" => ContextExtension.sums ext
+local notation "sumOne" => ContextExtension.terminalSum ext
+local notation "i" => Recovery.generic S sumOne
+local notation "b" => Recovery.inclusion S sumOne (id₁ (K).category)
+local notation "j" => (pullback₂ (f := M (id₁ (K).category)) (g := i))
+local notation "src" => (coreInclusion C ◦ (pr₁ : MAP (K).category (MappingAnima.Core.Core C)))
+local notation "dst" => (coreInclusion C ◦ (pr₂ : MAP (K).category (MappingAnima.Core.Core C)))
+
+private def fiberFrame (a : MAP (pairAnima C).category C) : (M a ◦ b) =₁ ((M a ◦ i) ◦ j) := by
+  have index : b =₁ (i ◦ j) := by
+    calc
+      _ =₁ id₁ _ ◦ b := by exact (comp_unitL _) ⁻¹
+      _ =₁ M (id₁ (K).category) ◦ b := by exact ((W).unit _) ⁻¹ ▷ b
+      _ =₁ _ := by exact pullback_match
+  exact (comp_assoc _ _ _) ⁻¹ ∙ (M a ◁ index)
+
+/-- Descend contextual full faithfulness to the two projections from the product of cores. -/
+def atCorePair (h : Condition F) : IsEquiv (CompositionFunctoriality.map F src dst) := by
+  apply GenericFamilyHomDetection.reflect K F src dst (id₁ (K).category)
+  apply Functoriality.inputIsEquiv (M F) (fiberFrame src) (fiberFrame dst)
+  exact HomTransport.restrictAction (M F) _ _ j h
+
+/-- Conversely, weaken the external Hom equivalence and evaluate it at the
+generic point of the product of cores. Its endpoints are exactly those of `Condition`. -/
+def ofCorePair (h : IsEquiv (CompositionFunctoriality.map F src dst)) : Condition F :=
+  HomTransport.restrictAction (M F) (M src) (M dst) i
+    (Fibration.Cocartesian.WeakenedHomAction.equiv K F src dst h)
+
+/-- The walking-arrow test gives contextual full faithfulness at the generic pair. -/
+def ofArrowEquivalence
+    (test : IsEquiv (mapPost (C := Walking.«[1]») F)) : Condition F :=
+  ofCorePair F (SCT.Theory.LocalizationTheory.nativeFamilyOfArrowTest F (K).witness src dst test)
+
+/-- Contextual full faithfulness acts on the native Hom for any two families
+over the same anima, including families specified directly in C. -/
+def onAnima (h : Condition F) {P : CAT Γ} (an : isAn P) (x y : MAP P C) :
+    IsEquiv (CompositionFunctoriality.map F x y) := by
+  let a := factor_through_core an x
+  let b' := factor_through_core an y
+  let r := pair (factor a) (factor b')
+  have source : (src ◦ r) =₁ x :=
+    triangle a ∙ ((coreInclusion C ◁ pair_β₁ _ _) ∙ comp_assoc _ _ _)
+  have target : (dst ◦ r) =₁ y :=
+    triangle b' ∙ ((coreInclusion C ◁ pair_β₂ _ _) ∙ comp_assoc _ _ _)
+  exact Functoriality.inputIsEquiv F (source ⁻¹) (target ⁻¹)
+    (HomTransport.restrictAction F src dst r (atCorePair F h))
+end ContextualArrowTest
+
+namespace CoreSectionAdjoint
+variable {Γ : Context} {C D : CAT Γ} (F : MAP C D)
+    (s : Section (mapPost (C := One) F))
+
+/-- The object assignment and its identification over D use the supplied
+section and its own section law. -/
+def objects : MAP (MappingAnima.Core.Core D) C := coreInclusion C ◦ s.section
+
+def counitFrame : (F ◦ objects F s) =₁ coreInclusion D := by
+  calc
+    _ =₁ (F ◦ coreInclusion C) ◦ s.section := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (coreInclusion D ◦ mapPost (C := One) F) ◦ s.section := by exact (coreNatural F) ⁻¹ ▷ s.section
+    _ =₁ coreInclusion D ◦ (mapPost (C := One) F ◦ s.section) := by exact comp_assoc _ _ _
+    _ =₁ coreInclusion D ◦ id₁ _ := by exact coreInclusion D ◁ s.section_law ⁻¹
+    _ =₁ _ := by exact comp_unitR _
+
+local notation "ε" => identification_family (counitFrame F s)
+
+/-- Axiom K's class, instantiated by the supplied functorial universals. With
+the universals of Axiom K it is the class instance itself. -/
+abbrev withUniversals (universals : (Δ : Context) → UniversalFamilies.Principle Δ) :
+    SCT.Axiom.Functoriality :=
+  ⟨fun {Δ} => universals Δ⟩
+
+omit [SCT.Axiom.Functoriality] in
+/-- The Hom criterion of Proposition 6.2.3 for supplied functorial universals.
+It is a conditional kernel, so that `thm:Three_Equivalent_Functoriality_Principles`
+can derive the criterion from arbitrary universals. -/
+def homCriterion (universals : (Δ : Context) → UniversalFamilies.Principle Δ)
+    (ff : ContextualArrowTest.Condition F) :
+    letI := withUniversals universals
+    PointwiseRightAdjoint.PrescribedHomCriterion F (objects F s) ε := by
+  letI := withUniversals universals
+  apply HomTransport.prescribedHomCriterion _ _ _ (Isomorphism.InverseData.identification (counitFrame F s))
+  exact fun _ an r x => ContextualArrowTest.onAnima F ff an x (objects F s ◦ r)
+
+omit [SCT.Axiom.Functoriality] in
+/-- The adjunction realizes both the object assignment of s and its
+prescribed counit under the same identification over the core of D. The
+universals are supplied (a conditional kernel). -/
+def rightAdjoint (universals : (Δ : Context) → UniversalFamilies.Principle Δ)
+    (ff : ContextualArrowTest.Condition F) :
+    Σ g : MAP D C, Σ adj : Adjunction.Data F g,
+      PrescribedAdjointComponents.Counit.Realization adj (SCT.Axiom.Segal.segal D) ε :=
+  letI := withUniversals universals
+  PointwiseRightAdjoint.rightAdjointOfPrescribedCounit F (objects F s) ε
+    (homCriterion F s universals ff)
+
+end CoreSectionAdjoint
+end SCT.FunctorialityUniversals.FundamentalTheorem
+end

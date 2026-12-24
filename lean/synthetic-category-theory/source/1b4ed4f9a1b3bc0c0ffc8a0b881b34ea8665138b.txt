@@ -1,0 +1,95 @@
+import SCT.VolumeI.Chapter06_Functoriality.S05_Subcategories.SS02_FunctorCategories.FunctorFullSubcategories
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreComparisonNaturality.Points
+import SCT.Axiom.Bundles
+
+/-! The coherent essential-image clause of
+`cor:Functor_Categories_Preserve_Full_Subcategories`. Membership consists of
+an actual factorization on P times Core E. Both constructions retain their
+triangles, and both round trips are identified over the target. These are
+synthetic comparisons, not a Lean equivalence of the witness types.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.FunctorEssentialImage
+open SCT SCT.Operations SCT.Terminal SCT.MappingAnima.Core
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Functoriality
+open SCT.FunctorCategory.Evaluation SCT.FunctorCategory.CoreOfFun
+open SCT.Over SCT.Over.Factorization SCT.Over.Identifications.OverBase
+open SCT.Product.Constructions SCT.Ident.Coherence SCT.Subcategory SCT.Embedding
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A C E P : CAT Γ}
+variable (u : MAP A C) (given : IsFullSubcategory u)
+
+private def extend {D : CAT Γ} (F : MAP D C)
+    (membership : Factorization u (F ◦ coreInclusion D)) : Factorization u F :=
+  Factorizations.factorization (SCT.Realization.ObjectwiseFamilies.coreObjects membership) given
+
+/-- Coherent object membership extends to a lift of any categorical family. -/
+def fromObjects (H : MAP P (Fun E C))
+    (membership : Factorization u (funUncurry H ◦ productMap (id₁ P) (coreInclusion E))) :
+    Factorization (funPost (C := E) u) H := by
+  let onCore := factorization_retarget
+    (calc
+      _ =₁ funUncurry H ◦ (productMap (id₁ P) (coreInclusion E) ◦ SCT.Realization.ObjectwiseFamilies.objects) := by
+        exact comp_assoc _ _ _
+      _ =₁ funUncurry H ◦ coreInclusion (P ×ₛ E) := by
+        exact _ ◁ SCT.Realization.ObjectwiseFamilies.objectsImage)
+    (factorization_restrict membership SCT.Realization.ObjectwiseFamilies.objects)
+  let extended := extend u given (funUncurry H) onCore
+  refine FunctorOverBase.functor_over (funCurry (factor extended)) ?_
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal E C)
+  calc
+    _ =₁ u ◦ funUncurry (funCurry (factor extended)) := by exact funPost_uncurry _ _
+    _ =₁ u ◦ factor extended := by exact u ◁ funCurry_β _
+    _ =₁ _ := by exact triangle extended
+
+/-- Uncurry a supplied lift and restrict its actual triangle to the source core. -/
+def toObjects (H : MAP P (Fun E C)) (lift : Factorization (funPost (C := E) u) H) :
+    Factorization u (funUncurry H ◦ productMap (id₁ P) (coreInclusion E)) := by
+  let evaluated : Factorization u (funUncurry H) :=
+    FunctorOverBase.functor_over (funUncurry (factor lift))
+      (evaluate_cong funEval (triangle lift) ∙ (funPost_uncurry u (factor lift)) ⁻¹)
+  exact factorization_restrict evaluated (productMap (id₁ P) (coreInclusion E))
+
+/-- The recovered object membership retains the original factorization triangle. -/
+def objectsRoundTrip (H : MAP P (Fun E C))
+    (membership : Factorization u (funUncurry H ◦ productMap (id₁ P) (coreInclusion E))) :
+    IdentificationOver (A := One) (toObjects u H (fromObjects u given H membership)) membership :=
+  factorizationComparison (Subcategory.isEmbedding given) _ _
+
+/-- The reconstructed functor lift is identified with the supplied lift over H. -/
+def functorRoundTrip (H : MAP P (Fun E C)) (lift : Factorization (funPost (C := E) u) H) :
+    IdentificationOver (A := One) (fromObjects u given H (toObjects u H lift)) lift :=
+  factorizationComparison (funPreserves E u (Subcategory.isEmbedding given)) _ _
+
+/-- Literal manuscript object F: coherent core membership gives membership of funName F. -/
+def namedFromObjects (F : MAP E C) (membership : Factorization u (F ◦ coreInclusion E)) :
+    Factorization (funPost (C := E) u) (funName F) := by
+  let extended := extend u given F membership
+  exact FunctorOverBase.functor_over (funName (factor extended))
+    (SCT.FunctorCategory.Points.nameIdentification (triangle extended) ∙ funName_post u (factor extended))
+
+/-- Decode the actual named-object lift before restricting to Core E. -/
+def namedToObjects (F : MAP E C) (lift : Factorization (funPost (C := E) u) (funName F)) :
+    Factorization u (F ◦ coreInclusion E) := by
+  let decoded : Factorization u F := FunctorOverBase.functor_over
+    (SCT.FunctorCategory.Points.decode (factor lift))
+    (calc
+      _ =₁ (u ◦ funUncurry (factor lift)) ◦ product_unitL_inverse E := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ SCT.FunctorCategory.Points.decode (funPost u ◦ factor lift) := by
+        exact (funPost_uncurry _ _) ⁻¹ ▷ _
+      _ =₁ SCT.FunctorCategory.Points.decode (funName F) := by
+        exact SCT.FunctorCategory.Points.decodeIdentification (triangle lift)
+      _ =₁ F := by exact SCT.FunctorCategory.Points.decodeName F)
+  exact factorization_restrict decoded (coreInclusion E)
+
+def namedObjectsRoundTrip (F : MAP E C) (membership : Factorization u (F ◦ coreInclusion E)) :
+    IdentificationOver (A := One) (namedToObjects u F (namedFromObjects u given F membership)) membership :=
+  factorizationComparison (Subcategory.isEmbedding given) _ _
+
+def namedFunctorRoundTrip (F : MAP E C) (lift : Factorization (funPost (C := E) u) (funName F)) :
+    IdentificationOver (A := One) (namedFromObjects u given F (namedToObjects u F lift)) lift :=
+  factorizationComparison (funPreserves E u (Subcategory.isEmbedding given)) _ _
+
+end SCT.FunctorialityUniversals.FunctorEssentialImage

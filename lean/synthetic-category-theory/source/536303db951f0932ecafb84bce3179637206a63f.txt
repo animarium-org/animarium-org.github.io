@@ -1,0 +1,62 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS10_IntervalTest.IntervalUnframedLifts
+import SCT.Axiom.Bundles
+
+/-! Transport genuine point lifts with their prescribed directed cones across
+a base chart. This supplies the input condition in an anima extension,
+where the weakened cylinder comes with a product-interval comparison.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery] [SCT.Axiom.Universality]
+namespace SCT.Fibration.IntervalTest.PointLifts
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.HomAndSlices SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.DirectedPullback SCT.Ident.Coherence SCT.Ident.Specialization SCT.Equivalence SCT.Theory SCT.Terminal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B X S : CAT Γ}
+
+def Lifts (p : MAP A B) := (x : MAP One A) → (t : MAP One B) → (w : MorphismFamily (p ◦ x) (id₁ _ ◦ t)) →
+  Sigma fun a : MAP One (Ar A) => IsCocartesianArrow p a ×
+    ConeIdentification₁ (cone_restrict a (DirectedEvaluation.sourceCone p)) (arrowCone p (id₁ _) x t w)
+
+def localLifts (p : MAP A B) (h : Lifts p) : LocallyCocartesianLifts p := fun x t w =>
+  let k := h x t w
+  ⟨k.1, Cocartesian.LocalBaseChange.localOfCocartesian p k.1 k.2.1, k.2.2⟩
+
+variable (g : MAP B S) (p : MAP X S) (sq : Cone g p A) (univ : IsPullback sq) (h : Lifts p)
+local notation "q" => Cone.left sq
+local notation "a" => Cone.right sq
+local notation "M" => Change.map q (id₁ B) p (id₁ S) a g g (Cone.«match» sq) (DirectedEvaluation.Naturality.unitCell g)
+
+def pullback : Lifts q := by
+  intro x t w
+  let c := arrowCone q (id₁ B) x t w
+  let i := DirectedPullback.lift q (id₁ B) c
+  let old := cone_restrict (M ◦ i) (cone p (id₁ S))
+  let lifted := h (pr₁ ◦ old.right) (pr₂ ◦ old.right) (ArrowConeFamilies.family p (id₁ S) old)
+  let lc := localLifts p h
+  let chosen := LocalLiftBaseChange.arrow g p sq univ lc i
+  let image := LocalLiftBaseChange.image g p sq univ lc i
+  refine ⟨chosen, ?_, cone_compose (DirectedPullback.liftImage q (id₁ B) c) (LocalLiftBaseChange.inputImage g p sq univ lc i)⟩
+  apply Cocartesian.LocalBaseChange.point q p a g sq.match univ chosen
+  exact fun P an z => EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source p) (image.right ▷ terminate P)
+    (id₂ _) (lifted.2.1 P an z)
+
+def fromCylinderChart (K : AN Γ)
+    (p₀ : MAP A B) (e : Equiv B (K.category ×ₛ «[1]»)) (lc : LocallyCocartesianLifts p₀) : Lifts p₀ := by
+  let newp := e.functor ◦ p₀
+  let chart := e.isEquiv
+  let back := chart.inverse
+  let changed : Cone back p₀ A :=
+    ⟨newp, id₁ A, (comp_unitR p₀) ⁻¹ ∙ (comp_unitL p₀ ∙ ((chart.left_inverse_law ⁻¹ ▷ p₀) ∙ (comp_assoc _ _ _) ⁻¹))⟩
+  let up := PastingEquivalences.rightEdges changed (equiv_inverse chart) (id_isEquiv A)
+  let newLoc := LocalLiftBaseChange.lifts back p₀ changed up lc
+  let newLifts : Lifts newp := Unframed.lift K newp newLoc
+  let original : Cone e.functor newp A := ⟨p₀, id₁ A, (comp_unitR newp) ⁻¹⟩
+  exact pullback e.functor newp original (PastingEquivalences.rightEdges original chart (id_isEquiv A)) newLifts
+end SCT.Fibration.IntervalTest.PointLifts
+end

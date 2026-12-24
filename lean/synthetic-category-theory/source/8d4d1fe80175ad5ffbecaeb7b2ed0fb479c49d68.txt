@@ -1,0 +1,159 @@
+import SCT.VolumeI.Chapter07_LimitsAndColimits.S04_PullbackAndPushoutSquares.SS01_CospansAndSpans.CospanFamilies
+import SCT.VolumeI.Chapter07_LimitsAndColimits.S04_PullbackAndPushoutSquares.SS02_Squares.SquarePaths
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseIsomorphisms
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.RelativeSliceTerminal
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.RelativeCosliceInitial
+
+/-! # The cone and cocone of a commutative square
+
+Write S(i,j) with i increasing downwards and j increasing to the right.
+The paths (min(σ,u),σ) and (σ,min(σ,u)) end at the same vertex (σ,σ).
+Together they give an arrow in the cospan category from the diagonal
+at the upper left vertex to the right and bottom edges of S. This
+arrow is the cone of S. Using maximum gives the dual cocone.
+
+Manuscript: Section 7.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Limits.Squares
+open SCT SCT.Operations SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices
+open SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Fibration SCT.UniversalArrows SCT.Pullback SCT.Cone SCT.Ident.Coherence
+open SCT.Limits.SquarePaths SCT.Realization.Objectwise
+open scoped SCT.Morphism.Family.Calculation
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {C D : CAT Γ} (S : MAP («[1]» ×ₛ «[1]») C)
+local notation "x" => vertex S zero zero
+local notation "y" => vertex S zero one
+local notation "z" => vertex S one zero
+local notation "w" => vertex S one one
+
+/-- The arrow S(0,−). -/
+def top : MorphismFamily x y := path S (constantDiagram zero) interval
+
+/-- The arrow S(−,0). -/
+def left : MorphismFamily x z := path S interval (constantDiagram zero)
+
+/-- The arrow S(−,1). -/
+def right : MorphismFamily y w := path S interval (constantDiagram one)
+
+/-- The arrow S(1,−). -/
+def bottom : MorphismFamily z w := path S (constantDiagram one) interval
+
+/-- The cospan with common target w. -/
+def cospan : MAP One (cospans C) := cospanOf (right S) (bottom S)
+
+/-- The span with common source x. -/
+def span : MAP One (spans C) := spanOf (top S) (left S)
+
+local notation "moving" => constantDiagram (id₁ («[1]» (Γ := Γ)))
+section
+local notation "meet" => decode (SCT.Triangle.Walking.minimum (Γ := Γ))
+local notation "first" => path S meet moving
+local notation "second" => path S moving meet
+local notation "δ" => cospanDiagonal C
+
+/-- Construction 7.3.3. The common target of the two paths varies along the diagonal. -/
+def cospanPath : MAP «[1]» (cospans C) := cospanOf first second
+
+/-- At σ = 0 both paths are the identity of x. -/
+def cospanSource : (cospanPath S ◦ zero) =₁ (δ ◦ x) := by
+  let firstImage := FamilySquare.compose (constantPath S zero zero)
+    (pathAt S zero minimumZero (constantAt zero))
+  let secondImage := FamilySquare.compose (constantPath S zero zero)
+    (pathAt S zero (constantAt zero) minimumZero)
+  exact cospanIdentities x ∙ cospanRestriction first second zero firstImage secondImage
+
+/-- At σ = 1 the two paths give the right and bottom edges. -/
+def cospanTarget : (cospanPath S ◦ one) =₁ cospan S :=
+  cospanRestriction first second one
+    (pathAt S one minimumOne (constantAt one)) (pathAt S one (constantAt one) minimumOne)
+
+/-- The two triangles of S give a single morphism of cospans. -/
+def coneArrow : MorphismFamily (δ ◦ x) (cospan S) where
+  arrow := funName (cospanPath S)
+  source_frame := cospanSource S ∙ nameEvaluation (cospanPath S) zero
+  target_frame := cospanTarget S ∙ nameEvaluation (cospanPath S) one
+
+/-- Construction 7.3.3. The cone of S over its right and bottom edges. -/
+def cone : MAP One (cospanCones C (cospan S)) :=
+  RelativeSliceTerminal.Prescribed.point δ (cospan S) x (coneArrow S)
+
+/-- The vertex of the cone is the upper left vertex of S. -/
+def coneVertex :
+    (RelativeSlices.sliceProjection δ (cospan S) ◦ cone S) =₁ x :=
+  (RelativeSliceTerminal.Prescribed.image δ (cospan S) x (coneArrow S)).right
+
+local notation "coordinates" => cone_restrict (cone S) (RelativeSlices.sliceCone δ (cospan S))
+
+/-- Reading the cone at x recovers the arrow of cospans defined by minimum. -/
+def coneImage :
+    retarget_family (SliceHomPoints.represented (cospan S) (Cone.left coordinates) (Cone.match coordinates))
+      (δ ◁ coneVertex S) (id₂ _) ≅ₘ coneArrow S :=
+  RelativeSliceTerminal.Prescribed.counitImage δ (cospan S) x (coneArrow S)
+
+/-- Definition 7.3.4. A square is cartesian when its cone is terminal. -/
+def IsCartesian : Type := IsTerminal (cone S)
+
+end
+
+section
+local notation "joinPath" => decode (SCT.Triangle.Walking.maximum (Γ := Γ))
+local notation "first" => path S moving joinPath
+local notation "second" => path S joinPath moving
+local notation "δ" => spanDiagonal C
+
+/-- The common source of the two paths varies along the diagonal. -/
+def spanPath : MAP «[1]» (spans C) := spanOf first second
+
+/-- At σ = 0 the two paths give the top and left edges. -/
+def spanSource : (spanPath S ◦ zero) =₁ span S :=
+  spanRestriction first second zero
+    (pathAt S zero (constantAt zero) maximumZero) (pathAt S zero maximumZero (constantAt zero))
+
+/-- At σ = 1 both paths are the identity of w. -/
+def spanTarget : (spanPath S ◦ one) =₁ (δ ◦ w) := by
+  let firstImage := FamilySquare.compose (constantPath S one one)
+    (pathAt S one (constantAt one) maximumOne)
+  let secondImage := FamilySquare.compose (constantPath S one one)
+    (pathAt S one maximumOne (constantAt one))
+  exact spanIdentities w ∙ spanRestriction first second one firstImage secondImage
+
+/-- The two triangles of S give a single morphism of spans. -/
+def coconeArrow : MorphismFamily (span S) (δ ◦ w) where
+  arrow := funName (spanPath S)
+  source_frame := spanSource S ∙ nameEvaluation (spanPath S) zero
+  target_frame := spanTarget S ∙ nameEvaluation (spanPath S) one
+
+local notation "input" => RelativeCosliceInitial.Prescribed.inputCone δ (span S) w (coconeArrow S)
+
+/-- The cocone of S under its top and left edges. -/
+def cocone : MAP One (spanCocones C (span S)) := pullback_factor input
+
+/-- The vertex of the cocone is the lower right vertex of S. -/
+def coconeVertex :
+    (RelativeSlices.cosliceProjection δ (span S) ◦ cocone S) =₁ w :=
+  (pullback_factor_β input).right
+
+local notation "coordinates" => cone_restrict (cocone S) (RelativeSlices.cosliceCone δ (span S))
+
+/-- Reading the cocone at w recovers the arrow of spans defined by maximum. -/
+def coconeImage :
+    retarget_family (CosliceHomPoints.represented (span S) (Cone.left coordinates) (Cone.match coordinates))
+      (id₂ _) (δ ◁ coconeVertex S) ≅ₘ coconeArrow S := by
+  calc
+    _ ≅ₘ _ := by exact (RelativeCosliceInitial.Point.edgeImage δ (span S) (pullback_factor_β input)).comparison
+    _ ≅ₘ _ := by exact RelativeCosliceInitial.Prescribed.inputUnitImage δ (span S) w (coconeArrow S)
+
+/-- Definition 7.3.4. A square is cocartesian when its cocone is initial. -/
+def IsCocartesian : Type := IsInitial (cocone S)
+end
+
+/-- A functor preserves the pullback exhibited by S if its image is cartesian. -/
+def PreservesPullback (f : MAP C D) : Type := IsCartesian S → IsCartesian (f ◦ S)
+
+/-- A functor preserves the pushout exhibited by S if its image is cocartesian. -/
+def PreservesPushout (f : MAP C D) : Type := IsCocartesian S → IsCocartesian (f ◦ S)
+
+end SCT.Limits.Squares

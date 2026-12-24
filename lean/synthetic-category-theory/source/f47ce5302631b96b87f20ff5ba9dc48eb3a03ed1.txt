@@ -1,0 +1,89 @@
+import SCT.Theory.UnivalentStructure
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS01_Realizations.Realizations.Interval
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS01_Realizations.CoreRetraction.GroupoidRealizations
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+import SCT.VolumeI.Chapter03_Constructions.S02_Localizations.SS02_Localizations.LocalizationAxiom
+
+/-! Selected subcategory and localization constructors. Inverting categories
+and interval realization are derived once from these selections. The existing
+conditional kernels and their arbitrary presentations remain available. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization]
+
+namespace SCT.Theory
+open SCT SCT.Subcategory SCT.Localization SCT.Morphism.Walking SCT.FunctorCategory SCT.Terminal.Constructions
+open scoped SCT SCT.Operations
+
+/-- Constructor choices in every ambient context, over the same structural family.
+Only the subcategory constructor is needed by the current consumers. -/
+structure ConstructionTheory where
+  toUnivalentTheory : UnivalentTheory
+  subcategories : (Γ : Context) → Subcategory.Constructor Γ
+
+namespace ConstructionTheory
+variable (theory : ConstructionTheory)
+
+/-- The single default system of categories of inverting functors. -/
+def invertingCategories (Γ : Context) : InvertingCategories Γ where
+  isoEmbedding := theory.toUnivalentTheory.toSegalTheory.isoEmbedding
+  full {C} W D := InvertingFunctors.presentation W
+    (theory.toUnivalentTheory.toSegalTheory.isoEmbedding D)
+    (theory.subcategories Γ) (theory.toUnivalentTheory.segal (Fun C D))
+
+/-- For a groupoid target the chosen full inclusion is an equivalence. -/
+def invertingGroupoidTarget {Γ : Context} {C : CAT Γ}
+    (W : ArrowCollection «[1]» C) (D : CAT Γ) (groupoid : Groupoid.IsGroupoid D) :
+    IsEquiv ((SCT.Axiom.invertingCategories Γ).full W D).inclusion :=
+  InvertingFunctors.groupoidTarget W
+    ((SCT.Axiom.invertingCategories Γ).isoEmbedding D)
+    ((SCT.Axiom.invertingCategories Γ).full W D) groupoid
+end ConstructionTheory
+
+/-- The existing localization axiom at the single derived inverting system. -/
+structure LocalizationTheory extends ConstructionTheory where
+  localizations : (Γ : Context) → Localization.Axiom (toConstructionTheory.invertingCategories Γ)
+
+namespace LocalizationTheory
+variable (theory : LocalizationTheory) {Γ : Context}
+
+/-- The selected presentation already uses Axiom F in its restriction map. -/
+def localization {C : CAT Γ} (W : ArrowCollection «[1]» C) :
+    Localization.Presentation (theory.toConstructionTheory.invertingCategories Γ) W :=
+  theory.localizations Γ W
+
+def realization (C : CAT Γ) :
+    Realization.Presentation (theory.toConstructionTheory.invertingCategories Γ) C :=
+  theory.localization (Realization.allArrows C)
+
+/-- The one default interval realization for later consumers. -/
+def intervalRealization (Γ : Context) :
+    Realization.Presentation (theory.toConstructionTheory.invertingCategories Γ) («[1]» (Γ := Γ)) :=
+  theory.realization «[1]»
+
+def intervalContractible (Γ : Context) : IsContractible (SCT.Axiom.Localization.localization (Realization.allArrows («[1]» (Γ := Γ)))).category :=
+  Realization.Interval.contractible (SCT.Axiom.Localization.localization (Realization.allArrows («[1]» (Γ := Γ))))
+
+local notation "selectedRealization" =>
+  Realization.ofLocalization (SCT.Axiom.invertingCategories Γ) SCT.Axiom.Localization.localization
+
+/-- Groupoid-valuedness is derived, not a new field of the localization layer. -/
+def realizationGroupoid (C : CAT Γ) : Groupoid.IsGroupoid (selectedRealization C).category :=
+  Realization.groupoid (selectedRealization «[1]»)
+    SCT.Axiom.Recognition.recognition
+    SCT.Axiom.Constructor.constructor (selectedRealization C)
+    (SCT.Axiom.Segal.segal (selectedRealization C).category)
+    (SCT.Axiom.Segal.segal (SCT.MappingAnima.Core.Core (selectedRealization C).category))
+
+/-- Realization of a groupoid has an invertible actual unit. -/
+def groupoidRealizationUnit (C : CAT Γ) (groupoid : Groupoid.IsGroupoid C) :
+    IsEquiv (selectedRealization C).unit :=
+  Realization.groupoidUnit (selectedRealization C) groupoid
+
+end LocalizationTheory
+end SCT.Theory
+

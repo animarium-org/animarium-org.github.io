@@ -1,0 +1,70 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.CocartesianLiftRecognition
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.LocalCocartesianWeakenedDirectedHom
+import SCT.Axiom.Bundles
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+
+/-! Read a cocartesian family at a point in an anima extension. The arbitrary
+target comparison of 1307 allows weakening before the target is specialized
+to the identity used by the native cocartesian test.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery]
+namespace SCT.Fibration.Recognition.FamilyCocartesianWeakening
+open SCT SCT.Operations SCT.Theory SCT.Contexts SCT.Fibration.Pointwise SCT.Fibration.LiftRecognition
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.UniversalArrows.RelativeSliceHom SCT.Cone SCT.Equivalence SCT.Terminal SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {A B Q : CAT Γ} (p : MAP A B) (u : MAP Q (Ar A))
+local notation "E" => DirectedEvaluation.source p
+
+variable (L : AN Γ)
+local notation "ext" => SCT.Axiom.extension L
+local notation "W" => ContextExtension.weakening ext
+local notation "M" => Core.map W
+local notation "aw" => ArrowTransport.map (ContextExtension.finite ext).products
+  (ContextExtension.interval ext).interval A
+local notation "I" => IntervalTest.Evaluation.input SCT.Theory.ContextTheory.ofAxioms L p (IntervalTest.CorrectedEvaluation.correction SCT.Theory.ContextTheory.ofAxioms L p)
+local notation "E'" => DirectedEvaluation.source (M p)
+local notation "s" => Cocartesian.WeakenedDirectedHom.evaluation L p
+local notation "us" => Cocartesian.WeakenedDirectedHom.evaluationUniversal L p
+
+/-- Correct directed evaluation at the chosen point and its identity target. -/
+private def atPointOfAllTargets (k : MAP One ((SCT.Axiom.extension L).weakening.obj Q)) (h : HomTransport.AllTargets E u) :
+    IsCocartesianArrow (M p) (aw ◦ (M u ◦ k)) := by
+  intro P an z
+  let x := M u ◦ (k ◦ terminate P)
+  let y := M (identityArrow (C := A)) ◦ z
+  have hx : (aw ◦ x) =₁ ((aw ◦ (M u ◦ k)) ◦ terminate P) :=
+    (comp_assoc _ _ _) ⁻¹ ∙ (aw ◁ (comp_assoc _ _ _) ⁻¹)
+  have hy : (aw ◦ y) =₁ (identityArrow ◦ z) :=
+    (ArrowTransport.constant (ext).finite.products (ext).interval.interval A ▷ z) ∙ (comp_assoc _ _ _) ⁻¹
+  let square := NativeSquare.square s us x y
+  have left := Functoriality.Equivalences.native aw (IntervalTest.Evaluation.arrowEquiv SCT.Theory.ContextTheory.ofAxioms L A) x y
+  have right := Functoriality.Equivalences.native I (IntervalTest.CorrectedEvaluation.inputIsEquiv SCT.Theory.ContextTheory.ofAxioms L p)
+    (M E ◦ x) (M E ◦ y)
+  have weak := HomTransport.weaken E u L h P an (k ◦ terminate P) y
+  apply HomInputEquivalence.ofBefore E' (cone_restrict x s).match (cone_restrict y s).match hx hy
+  exact equiv_cancel_right square.left _ left
+    (equiv_transport (square.match ⁻¹) (equiv_compose _ _ weak right))
+
+local notation "i" => Recovery.generic (ContextExtension.sums ext) (ContextExtension.terminalSum ext)
+
+/-- After substitution along r the generic point is a genuine cocartesian
+arrow of the weakened functor. -/
+def atGeneric (r : MAP L.category Q) (h : IsCocartesianArrowOver p u) :
+    IsCocartesianArrow (M p) (aw ◦ (M (u ◦ r) ◦ i)) :=
+  atPointOfAllTargets p (u ◦ r) L i
+    (HomTransport.restrict E u r (LiftRecognition.Cocartesian.allTargetsOfCocartesian p u h))
+
+end SCT.Fibration.Recognition.FamilyCocartesianWeakening
+end

@@ -1,0 +1,119 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS10_UniversalFamilies.LeftAdjointUniqueness
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS02_PrescribedUniversalArrows.PrescribedCoreUnits
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS01_DirectedSections.PrescribedAdjointComponents
+import SCT.Axiom.Bundles
+
+/-! Transpose the prescribed unit through the adjunction constructed from the
+extended initial section. Its inverse data recovers the object identification
+and the actual unit with both endpoint frames.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+namespace SCT.UniversalArrows.PrescribedUnit
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Adjunction SCT.Adjunction.HomComparison SCT.Isomorphism SCT.DirectedPullback
+open SCT.Cone SCT.Cone.Identifications SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Product.UniversalProperty.Coordinates SCT.UniversalArrows.PrescribedInputs
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A C D : CAT Γ} {f : MAP C D} {g : MAP D C}
+    (adj : Data g f) (c : MAP A C) (d : MAP A D)
+    (eta : MorphismFamily d (f ◦ c))
+local notation "prescribed" => Left.cone f c d eta
+local notation "mate" => toLeft adj (SCT.Axiom.Segal.segal C) eta
+local notation "F" => Backward.map adj (SCT.Axiom.Segal.segal C)
+local notation "G" => Forward.map adj (SCT.Axiom.Segal.segal D)
+local notation "i" => LeftAdjointSection.sectionFunctor (SCT.Theory.UnivalentTheory.rightDirectedIdentitySection g)
+local notation "diag" => DirectedPullback.diagram g (id₁ C)
+
+/-- The target adapter is f applied to the object change. The source
+adapter is obtained from the two source frames of the arrow. -/
+private def prescribedTranspose :
+    (Backward.act adj (SCT.Axiom.Segal.segal C) prescribed).left =₁ (mate).arrow := by
+  let input := ConeFrames.rightInput prescribed
+  let square := FamilySquare.compose
+    (FamilySquare.retarget eta ((comp_unitL d) ⁻¹) (id₂ _)).inverse
+    (ArrowConeFamilies.arrowImage (id₁ D) f d c (Left.input f c d eta))
+  let source := (eta.source_frame ∙ (ev₀ ◁ square.arrow)) ∙ input.source_frame ⁻¹
+  have framed : FamilySquare input eta source (f ◁ pair_β₂ d c) := {
+    arrow := square.arrow
+    targetSquare := (comp₂_cong
+      (Single.comp₂_unitL _ ∙ comp₂_cong (inverse_identity _) (id₂ _)) (id₂ _)) ∙ square.targetSquare
+    sourceSquare := (inv_comp_right _ _) ⁻¹ }
+  exact (toLeftSquare adj (SCT.Axiom.Segal.segal C) framed).arrow
+
+variable (s : LeftAdjointSection (DirectedPullback.left (id₁ D) f))
+
+/-- Both left adjoint sections agree by uniqueness of the left adjoint. -/
+private def sectionImage : (F ◦ s.sectionFunctor) =₁ i := by
+  have sectionComparison : s.sectionFunctor =₁ (G ◦ i) :=
+    LeftAdjointUniqueness.identification s.adjunction (SCT.Theory.UnivalentTheory.leftDirectedSectionOfAdjunction adj).adjunction
+  calc
+    _ =₁ F ◦ (G ◦ i) := by exact F ◁ sectionComparison
+    _ =₁ (F ◦ G) ◦ i := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ i := by
+      exact (leftMapInverse adj (SCT.Axiom.Segal.segal D) (SCT.Axiom.Segal.segal C)
+        (SCT.Axiom.Segal.segal (Ar C)) (SCT.Axiom.SquareIsPullback.square_isPullback C)) ▷ i
+    _ =₁ i := by exact comp_unitL _
+
+variable (given : cone_restrict (s.sectionFunctor ◦ d) (DirectedPullback.cone (id₁ D) f) ≅ᶜ Left.cone f c d eta)
+
+def transposeInvertible : InverseData mate := by
+  let image := cone_compose (Backward.compare adj (SCT.Axiom.Segal.segal C) given)
+    ((Backward.operation adj (SCT.Axiom.Segal.segal C)).imageAt (s.sectionFunctor ◦ d))
+  have sectionDiagram : (diag ◦ i) =₁ (identityArrow ◦ g) :=
+    DirectedSection.Right.diagramImage g (SCT.Axiom.Rezk.rezk C) (SCT.Theory.SegalTheory.sourceEvaluation C)
+      (SCT.Theory.SegalTheory.sourceEvaluationSection C)
+  apply InverseData.ofLift
+  refine ⟨identityIso C ◦ (g ◦ d), ?_⟩
+  calc
+    _ =₁ (projection ◦ identityIso C) ◦ (g ◦ d) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ identityArrow ◦ (g ◦ d) := by exact identityIsoArrow C ▷ (g ◦ d)
+    _ =₁ (identityArrow ◦ g) ◦ d := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (diag ◦ i) ◦ d := by exact sectionDiagram ⁻¹ ▷ d
+    _ =₁ diag ◦ (i ◦ d) := by exact comp_assoc _ _ _
+    _ =₁ diag ◦ ((F ◦ s.sectionFunctor) ◦ d) := by
+      exact diag ◁ ((sectionImage adj s) ⁻¹ ▷ d)
+    _ =₁ diag ◦ (F ◦ (s.sectionFunctor ◦ d)) := by exact diag ◁ comp_assoc _ _ _
+    _ =₁ (Backward.act adj (SCT.Axiom.Segal.segal C) prescribed).left := by exact image.left
+    _ =₁ (mate).arrow := by exact prescribedTranspose adj c d eta
+
+def realization : PrescribedAdjointComponents.Unit.Realization adj (SCT.Axiom.Segal.segal D) eta :=
+  SCT.Theory.UnivalentTheory.realizeUnit adj eta (transposeInvertible adj c d eta s given)
+
+end SCT.UniversalArrows.PrescribedUnit
+
+namespace SCT.UniversalArrows.PrescribedCoreUnits
+open SCT SCT.Operations SCT.Adjunction SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.MappingAnima.Core SCT.FunctorialityUniversals.UniversalFamilies
+open SCT.UniversalArrows.PrescribedInputs
+open scoped SCT SCT.Operations
+variable {Γ : Context} {C D : CAT Γ} (f : MAP C D) (c : MAP (Core D) C)
+    (eta : MorphismFamily (coreInclusion D) (f ◦ c))
+local notation "p" => DirectedPullback.left (id₁ D) f
+variable (initial : IsInitial (SCT.Theory.ContextTheory.recoveredSectionPoint (A := coreAnima D)
+    (coreProjection (DirectedPullback.left (id₁ D) f)) (prescribed f c eta)))
+    (extension : InitialExtension (DirectedPullback.left (id₁ D) f) (initialFamily f c eta initial))
+
+/-- The extension of the prescribed initial family realizes the assigned
+objects and the assigned arrows by the unit of the same adjunction. -/
+def unitRealization := PrescribedUnit.realization
+  (adjunction f c eta initial extension) c (coreInclusion D) eta extension.extended.adjointSection
+  (Left.globalConeImage f c (coreInclusion D) eta (overCore p) extension.extended.splitting extension.agreement.identification)
+
+/-- Specializing the functoriality principle, the remaining fibration input
+is precisely the cartesian directed left projection of Chapter 4 (2399). -/
+def leftAdjointOfCartesianProjection
+    (given : Fibration.IsCartesianFibration p) :
+    Σ g : MAP D C, Σ A : Data g f,
+      PrescribedAdjointComponents.Unit.Realization A (SCT.Axiom.Segal.segal D) eta := by
+  let ext := SCT.Axiom.Functoriality.functoriality.initial p given (initialFamily f c eta initial)
+  exact ⟨_, adjunction f c eta initial ext, unitRealization f c eta initial ext⟩
+
+end SCT.UniversalArrows.PrescribedCoreUnits
+end

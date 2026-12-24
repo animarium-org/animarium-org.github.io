@@ -1,0 +1,97 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS05_TransportAdjunction.TransportLiftReading
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionAssociativity.EndpointMixedComposition
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS05_TransportAdjunction.TransportFreeSourceHom
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS05_CounitCriterion.CocartesianLiftImage
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS06_DetectingIsomorphisms.HomPostcompositionDetectionFamilies
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS02_IdentificationsInGroupoids.PullbackInvertibility.PullbackInvertibility
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS02_CoproductsAndFiniteCategories.UniversalityAxiom
+import SCT.Axiom.Bundles
+
+/-! Target evaluation reflects invertibility between two values of the
+assembled counit section. Test its source endpoint on the chosen cocartesian
+lifts, then reflect invertibility through the defining pullback of lifts.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Universality]
+namespace SCT.Fibration.FiberTransport.CounitVerticalInverse
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Equivalence SCT.Isomorphism
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory.Functoriality
+open SCT.Pullback.Constructions SCT.Pullback SCT.Pullback.Squares SCT.Cone SCT.Cone.Identifications SCT.Ident.Specialization SCT.Ident.Coherence
+open SCT.Embedding
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C B H P : CAT Γ} (an : isAn H)
+  (p : MAP C B) (given : IsCocartesianFibration p) {s t : MAP H B} (v : MorphismFamily s t) (emb : IsEmbedding v.arrow)
+local notation "src" => LiftFiber.Source.evaluation p s t v
+local notation "tar" => LiftFiber.Target.evaluation p s t v
+local notation "ell" => TransportAdjunction.Cocartesian.lift p s t v given
+local notation "d" => (pullback_cone (funPost (C := «[1]») p) v.arrow).left
+local notation "i" => (pullback_cone p s).left
+local notation "j" => (pullback_cone p t).left
+variable {r : MAP (Pullback p t) (Pullback p s)} (adj : Data (Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given) r)
+variable {a b : MAP P (Pullback (funPost (C := «[1]») p) v.arrow)}
+  {y z : MAP P (Pullback p t)} (da : a =₁ ((AnimaLiftAssembly.counitSection an p given v adj).section ◦ y))
+  (db : b =₁ ((AnimaLiftAssembly.counitSection an p given v adj).section ◦ z))
+  (alpha : MorphismFamily a b) (targetInverse : InverseData (Postcomposition.map (LiftFiber.Target.evaluation p s t v) alpha))
+local notation "alpha₀" => Postcomposition.map src alpha
+
+private def sourceTest (x : MAP P (Pullback p s)) :
+    IsEquiv (Composition.Postcompose.map (SCT.Axiom.Segal.segal _) x (src ◦ a) (src ◦ b) alpha₀) := by
+  let k := ell ◦ x
+  let sa := FreeSourceHom.sourceOnChosen p given v x a
+  let sb := FreeSourceHom.sourceOnChosen p given v x b
+  let ta := Functoriality.inputIsEquiv tar (id₂ k) da (FreeSourceHom.targetOnChosen an p given v emb x adj y)
+  let tb := Functoriality.inputIsEquiv tar (id₂ k) db (FreeSourceHom.targetOnChosen an p given v emb x adj z)
+  let post := Composition.Postcompose.isEquiv (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) _ _ (tar ◦ k) targetInverse
+  let top := equiv_cancel_left _ _ tb (equiv_transport
+    ((CompositionFunctoriality.Postcompose.matching tar (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) k a b alpha) ⁻¹)
+    (equiv_compose _ _ ta post))
+  let bottom := equiv_cancel_right _ _ sa (equiv_transport
+    (CompositionFunctoriality.Postcompose.matching src (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) k a b alpha)
+    (equiv_compose _ _ top sb))
+  let frame : (src ◦ k) =₁ x := comp_unitL x ∙
+    ((TransportAdjunction.Cocartesian.sourceImage p s t v given ▷ x) ∙ (comp_assoc _ _ _) ⁻¹)
+  let h := identification_family (frame ⁻¹)
+  let inv := InverseData.identification (frame ⁻¹)
+  let before := Composition.Precompose.isEquiv (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) x (src ◦ k) (src ◦ a) inv
+  let after := Composition.Precompose.isEquiv (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) x (src ◦ k) (src ◦ b) inv
+  exact equiv_cancel_right _ _ before (equiv_transport
+    ((Composition.Mixed.matching (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) h alpha₀) ⁻¹)
+    (equiv_compose _ _ bottom after))
+
+def sourceInverse : InverseData alpha₀ :=
+  HomDetection.Families.Postcompose.inverseData (SCT.Axiom.Segal.segal _) _ _ alpha₀
+    (sourceTest an p given v emb adj da db alpha targetInverse _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+    (sourceTest an p given v emb adj da db alpha targetInverse _)
+
+private def endpoint {K J : CAT Γ} (side : MAP (Ar C) C) (point : MAP K J)
+    (proj : MAP J C) {vtx : MAP K (Ar C)} (match' : (side ◦ vtx) =₁ (proj ◦ point))
+    {u w : MAP P K} (edge : MorphismFamily u w) (inv : InverseData (Postcomposition.map point edge)) :
+    InverseData (Postcomposition.map side (Postcomposition.map vtx edge)) := by
+  let change := FamilySquare.compose (Postcomposition.composition point proj edge).inverse
+    (FamilySquare.compose (FamilySquare.postcomposeChange match' edge) (Postcomposition.composition vtx side edge))
+  exact InverseData.ofSquare change (inv.postcompose proj)
+
+def inverse : InverseData alpha := by
+  let total := Postcomposition.map d alpha
+  let native := LiftReading.native p v
+  let left := endpoint ev₀ src i native.source_frame alpha
+    (sourceInverse an p given v emb adj da db alpha targetInverse)
+  let right := endpoint ev₁ tar j native.target_frame alpha targetInverse
+  let arrowInv := Realization.Endpoints.inverseFromEvaluations (SCT.Theory.LocalizationTheory.ofAxioms.intervalRealization Γ) (SCT.Axiom.Rezk.rezk C) total left right
+  let c := pullback_cone (funPost (C := «[1]») p) v.arrow
+  let param := Postcomposition.map c.right alpha
+  let lifted := Groupoid.allInvertible ((SCT.Axiom.Recognition.recognition (Γ := Γ)).toGroupoid an) param.arrow
+  exact PullbackInvertibility.reflect c (pullback_cone_isPullback _ _) (SCT.Axiom.Rezk.rezk _) (SCT.Axiom.Rezk.rezk _)
+    (SCT.Theory.UnivalentTheory.ofAxioms.identityEmbedding _) alpha arrowInv (InverseData.ofLift (arrow := param) ⟨lifted.lift, lifted.image⟩)
+
+end SCT.Fibration.FiberTransport.CounitVerticalInverse

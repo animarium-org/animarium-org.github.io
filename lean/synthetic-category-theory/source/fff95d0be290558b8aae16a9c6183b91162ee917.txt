@@ -1,0 +1,133 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.CocartesianTriangleImages
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS07_ShapesAndCorners.PostcomposedCorners.PostcompositionCorners
+import SCT.Tactics.IdentificationNormalization
+
+/-! The middle-object matching in the two stages is the image under p of
+the original composition matching. Both adjacent endpoint comparisons are
+retained when recovering the projected base triangle.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Cocartesian.TriangleMatching
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.Pointwise SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Triangle SCT.Triangle.Walking
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Over SCT.Over.BaseChange
+open SCT.UniversalArrows.RelativeSliceHom SCT.Equivalence SCT.Ident.Coherence SCT.Ident.Specialization SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open SCT.Fibration.Cocartesian.TriangleStages SCT.Ident.Inverses SCT.Ident.Triangle
+variable {Γ : Context} {A B P : CAT Γ} (p : MAP A B)
+local notation "E" => DirectedEvaluation.source p
+local notation "D" => DirectedPullback.category p (id₁ B)
+local notation "ep" => DirectedPullback.Endpoint.source p
+local notation "up" => DirectedPullback.Endpoint.sourceIsPullback p
+local notation "evImage" => CosliceEvaluationFrames.evaluationImage p
+local notation "firstTarget" => ev₁ ◦ Cone.left ep
+
+
+open SCT.Fibration.Cocartesian.TriangleImages SCT.Ident.Triangle.Coherence SCT.Ident.Square
+open scoped SCT.Tactics.IdentificationNormalization
+local notation "h" => funPost (C := «[1]») p
+local notation "O" => SCT.PointEvaluation.Postcomposition.point p
+local notation "l" => restrict_triangle (Cone.left ep) E (ConeIdentification₁.left evImage)
+local notation "r" => restrict_triangle (Cone.right ep) E (ConeIdentification₁.right evImage)
+
+variable (w : MAP P (Ar A))
+
+def endpointImage : cone_restrict (E ◦ w) ep ≅ᶜ Cone.mk (h ◦ w) (ev₀ ◦ w) (O w zero) :=
+  cone_restrict_image w evImage
+
+def sourceSquare :
+    (O w zero ∙ (ev₀ ◁ l w)) =₂ ((p ◁ r w) ∙ (cone_restrict (E ◦ w) ep).match) :=
+  (endpointImage p w).compatible
+
+def targetSquare :
+    (comp_assoc w ev₁ p ∙ (restrict_triangle (ev₁ ◦ (ep).left) E (targetOver p).cell w ∙
+        (comp_assoc (E ◦ w) (ep).left ev₁) ⁻¹)) =₂ (O w one ∙ (ev₁ ◁ l w)) := by
+  let a := comp_assoc (E ◦ w) (ep).left ev₁
+  let b := comp_assoc w E (ev₁ ◦ (ep).left)
+  let c := comp_assoc w h ev₁
+  let d := post_triangle ev₁ (ep).left E (evImage).left ▷ w
+  let o := Postcomposition.evaluation one p ▷ w
+  have shift : ((ev₁ ◁ l w) ∙ (a ∙ b)) =₂ (c ∙ d) := by
+    let raw := post_restrict_triangle ev₁ (ep).left E w (evImage).left (id₂ (h ◦ w))
+    exact (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ _ _) (id₂ _)) ∙
+      (raw ∙ comp₂_cong ((postWhisker ev₁ ◁ Single.comp₂_unitL _) ⁻¹) (id₂ _))
+  have move : (c ⁻¹ ∙ (ev₁ ◁ l w)) =₂ (d ∙ (b ⁻¹ ∙ a ⁻¹)) := by
+    calc
+      _ =₂ c ⁻¹ ∙ (((ev₁ ◁ l w) ∙ (a ∙ b)) ∙ (b ⁻¹ ∙ a ⁻¹)) := by normalize_ident_whiskering
+      _ =₂ c ⁻¹ ∙ ((c ∙ d) ∙ (b ⁻¹ ∙ a ⁻¹)) := comp₂_cong (id₂ _) (comp₂_cong shift (id₂ _))
+      _ =₂ _ := by normalize_ident_whiskering
+  have first : (restrict_triangle (ev₁ ◦ (ep).left) E (targetOver p).cell w) =₂ ((o ∙ d) ∙ b ⁻¹) :=
+    comp₂_cong (preWhisker_comp₂ _ _ w) (id₂ _)
+  calc
+    _ =₂ comp_assoc w ev₁ p ∙ (((o ∙ d) ∙ b ⁻¹) ∙ a ⁻¹) := comp₂_cong (id₂ _) (comp₂_cong first (id₂ _))
+    _ =₂ (comp_assoc w ev₁ p ∙ o) ∙ (d ∙ (b ⁻¹ ∙ a ⁻¹)) := by normalize_ident_whiskering
+    _ =₂ (comp_assoc w ev₁ p ∙ o) ∙ (c ⁻¹ ∙ (ev₁ ◁ l w)) := comp₂_cong (id₂ _) (move ⁻¹)
+    _ =₂ _ := by
+      change _ =₂ ((comp_assoc w ev₁ p ∙ (o ∙ c ⁻¹)) ∙ (ev₁ ◁ l w))
+      normalize_ident_whiskering
+
+variable (s : Cone (ev₁ (C := A)) ev₀ P)
+local notation "u" => Cone.left s
+local notation "v" => Cone.right s
+local notation "M" => Cone.«match» s
+local notation "lm" => Cone.«match» (cone_restrict (E ◦ v) (cone_swap ep))
+
+def prescribed : Cone (ev₁ (C := B)) ev₀ P :=
+  ⟨h ◦ u, h ◦ v, (O v zero) ⁻¹ ∙ ((p ◁ M) ∙ O u one)⟩
+
+private def sourceCancellation :
+    ((ev₀ ◁ l v) ∙ (lm ∙ (p ◁ (M ⁻¹ ∙ r v) ⁻¹))) =₂ ((O v zero) ⁻¹ ∙ (p ◁ M)) := by
+  let original := (cone_restrict (E ◦ v) ep).match
+  have swap : lm =₂ original ⁻¹ :=
+    (inv₂ ◁ (swappedRestrictionInverse ep (E ◦ v)) ⁻¹) ∙ (inverse_inverse _) ⁻¹
+  calc
+    _ =₂ (ev₀ ◁ l v) ∙ (original ⁻¹ ∙ (p ◁ (M ⁻¹ ∙ r v) ⁻¹)) :=
+      comp₂_cong (id₂ _) (comp₂_cong swap (id₂ _))
+    _ =₂ (O v zero) ⁻¹ ∙ (((O v zero ∙ (ev₀ ◁ l v)) ∙ original ⁻¹) ∙ (p ◁ (M ⁻¹ ∙ r v) ⁻¹)) := by
+      normalize_ident_whiskering
+    _ =₂ (O v zero) ⁻¹ ∙ ((((p ◁ r v) ∙ original) ∙ original ⁻¹) ∙ (p ◁ (M ⁻¹ ∙ r v) ⁻¹)) :=
+      comp₂_cong (id₂ _) (comp₂_cong (comp₂_cong (sourceSquare p v) (id₂ _)) (id₂ _))
+    _ =₂ _ := by normalize_ident_whiskering
+
+def normalized : baseAt p s ≅ᶜ prescribed p s where
+  left := l u
+  right := l v
+  compatible := by
+    let i := comp_assoc u ev₁ p
+    let k := restrict_triangle (ev₁ ◦ (ep).left) E (targetOver p).cell u
+    let a := comp_assoc (E ◦ u) (ep).left ev₁
+    let n := p ◁ (M ⁻¹ ∙ r v) ⁻¹
+    change (((O v zero) ⁻¹ ∙ ((p ◁ M) ∙ O u one)) ∙ (ev₁ ◁ l u)) =₂
+      ((ev₀ ◁ l v) ∙ (((lm ∙ (n ∙ i)) ∙ k) ∙ a ⁻¹))
+    calc
+      _ =₂ ((O v zero) ⁻¹ ∙ (p ◁ M)) ∙ (O u one ∙ (ev₁ ◁ l u)) := by normalize_ident_whiskering
+      _ =₂ ((ev₀ ◁ l v) ∙ (lm ∙ n)) ∙ (i ∙ (k ∙ a ⁻¹)) :=
+        comp₂_cong ((sourceCancellation p s) ⁻¹) ((targetSquare p u) ⁻¹)
+      _ =₂ _ := by normalize_ident_whiskering
+
+variable (diagram : MAP P (Triangles A))
+
+def postImage : cone_restrict (funPost p ◦ diagram) (triangle_cone B) ≅ᶜ
+    prescribed p (cone_restrict diagram (triangle_cone A)) where
+  left := SCT.PointEvaluation.PostRestriction.comparison p d₂ diagram
+  right := SCT.PointEvaluation.PostRestriction.comparison p d₀ diagram
+  compatible := by
+    let shape := SCT.Triangle.Unit.triangle_edges (Γ := Γ)
+    let q := SCT.PointEvaluation.PostcompositionCorners.compatibility shape diagram p
+    let s := cone_restrict diagram (triangle_cone A)
+    let x := O s.left one
+    let y := O s.right zero
+    let a := ev₁ ◁ SCT.PointEvaluation.PostRestriction.comparison p d₂ diagram
+    let b := ev₀ ◁ SCT.PointEvaluation.PostRestriction.comparison p d₀ diagram
+    let m := (cone_restrict (funPost p ◦ diagram) (triangle_cone B)).match
+    change ((y ⁻¹ ∙ ((p ◁ s.match) ∙ x)) ∙ a) =₂ (b ∙ m)
+    calc
+      _ =₂ y ⁻¹ ∙ ((p ◁ s.match) ∙ (x ∙ a)) := by normalize_ident_whiskering
+      _ =₂ y ⁻¹ ∙ ((y ∙ b) ∙ m) := comp₂_cong (id₂ _) (q ⁻¹)
+      _ =₂ _ := by normalize_ident_whiskering
+
+end SCT.Fibration.Cocartesian.TriangleMatching

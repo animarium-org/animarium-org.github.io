@@ -1,0 +1,116 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.LocalCocartesianWeakenedHomAction
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalCorrectedEvaluation
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.GenericCocartesianHom
+import SCT.Axiom.Bundles
+
+/-! The contextual action of directed evaluation has its actual constant
+source and identity target. The input comparison uses the corrected
+source-evaluation square and its genuine endpoint pullback.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+namespace SCT.Fibration.Cocartesian.WeakenedDirectedHom
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Equivalence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+
+open SCT.Contexts SCT.Fibration.IntervalTest SCT.UniversalArrows.RelativeSliceHom
+open SCT.Fibration.Pointwise SCT.FunctorCategory.CoreOfFun SCT.Over
+variable {Γ : Context} (K : AN Γ) {A B P : CAT Γ} (p : MAP A B)
+local notation "W" => ContextExtension.weakening (SCT.Axiom.extension K)
+local notation "M" => Contexts.Core.map W
+local notation "O" => ContextExtension.finite (SCT.Axiom.extension K)
+local notation "Q" => FamilyOperations.Finite.products O
+local notation "J" => ContextExtension.interval (SCT.Axiom.extension K)
+local notation "aw" => ArrowTransport.map Q (PreservesWalkingInterval.interval J) A
+local notation "I" => Evaluation.input SCT.Theory.ContextTheory.ofAxioms K p (CorrectedEvaluation.correction SCT.Theory.ContextTheory.ofAxioms K p)
+local notation "E" => DirectedEvaluation.source p
+local notation "E'" => DirectedEvaluation.source (M p)
+def evaluation : Cone E' I (Contexts.Core.obj W (Ar A)) :=
+  ⟨aw, M E, (CorrectedEvaluation.comparison K p) ⁻¹⟩
+def evaluationUniversal : IsPullback (evaluation K p) :=
+  isPullback_from_left_isEquiv (CorrectedEvaluation.inputIsEquiv SCT.Theory.ContextTheory.ofAxioms K p) _ (Evaluation.arrowEquiv SCT.Theory.ContextTheory.ofAxioms K A)
+
+variable (alpha : MAP One (Ar A)) (z : MAP P A)
+def arrow := aw ◦ (M alpha ◦ Contexts.Core.back W)
+local notation "X" => const (P := P) alpha
+local notation "Y" => identityArrow ◦ z
+local notation "X'" => const (P := Contexts.Core.obj W P) (arrow K alpha)
+variable (v : MAP ((SCT.Axiom.extension K).weakening.obj P) ((SCT.Axiom.extension K).weakening.obj A))
+  (vImage : (SCT.Axiom.extension K).weakening.map z =₁ v)
+local notation "Y'" => identityArrow ◦ v
+
+def constantImage : (aw ◦ M X) =₁ X' :=
+  (comp_assoc (terminate _) _ aw) ⁻¹ ∙ (aw ◁ Substitution.TerminalSubstitution.constant («W» := W) alpha P)
+
+def identityImage : (aw ◦ M Y) =₁ Y' :=
+  (identityArrow ◁ vImage) ∙ ((ArrowTransport.constant Q (PreservesWalkingInterval.interval J) A ▷ M z) ∙
+    ((comp_assoc (M z) (M (identityArrow (C := A))) aw) ⁻¹ ∙ (aw ◁ (W).comp identityArrow z)))
+
+local notation "s" => evaluation K p
+local notation "h" => CocartesianArrow.homMap p X z
+local notation "h'" => CocartesianArrow.homMap (M p) X' v
+local notation "sq" => NativeSquare.square s (evaluationUniversal K p) (M X) (M Y)
+local notation "pb" => NativeSquare.universal s (evaluationUniversal K p) (M X) (M Y)
+local notation "right" => NativeSquare.rightMap s (M X) (M Y)
+local notation "a" => Cone.«match» (cone_restrict (M X) s)
+local notation "b" => Cone.«match» (cone_restrict (M Y) s)
+local notation "sx" => constantImage (P := P) K alpha
+local notation "sy" => identityImage K z v vImage
+local notation "normalized" => Changes.map ((E' ◁ sx) ∙ a ⁻¹) ((E' ◁ sy) ∙ b ⁻¹)
+local notation "top" => NativeSquare.leftMap s (M X) (M Y)
+
+def inputSquare : Cone h' normalized (category (f := aw ◦ M X) (g := aw ◦ M Y)) :=
+  ⟨Changes.map sx sy, top, (HomInputEquivalence.comparison E' a b sx sy) ⁻¹⟩
+def inputUniversal : IsPullback (inputSquare K p alpha z v vImage) :=
+  isPullback_from_left_isEquiv (Changes.isEquiv _ _) _ (Changes.isEquiv _ _)
+
+def equiv (given : IsEquiv h) : IsEquiv h' := by
+  have onWeak := WeakenedHomAction.equiv K E X Y given
+  have e1 := Functoriality.Equivalences.native aw (Evaluation.arrowEquiv SCT.Theory.ContextTheory.ofAxioms K A) (M X) (M Y)
+  have e2 := Functoriality.Equivalences.native I (CorrectedEvaluation.inputIsEquiv SCT.Theory.ContextTheory.ofAxioms K p) (M E ◦ M X) (M E ◦ M Y)
+  apply HomInputEquivalence.ofBefore E' a b sx sy
+  exact equiv_cancel_right (Cone.left sq) top e1
+    (equiv_transport ((sq).match ⁻¹) (equiv_compose _ _ onWeak e2))
+
+variable (datum : MAP One ((SCT.Axiom.extension K).weakening.obj
+  (category (f := DirectedEvaluation.source p ◦ const (P := P) alpha)
+    (g := DirectedEvaluation.source p ◦ (identityArrow ◦ z)))))
+local notation "d" => WeakenedHomAction.targetMap K E X Y ◦ datum
+def nativeDatum := normalized ◦ (right ◦ d)
+
+def fiber (test : IsEquiv (pullback₂ (f := h') (g := nativeDatum K p alpha z v vImage datum))) :
+    IsEquiv (pullback₂ (f := M h) (g := datum)) := by
+  apply WeakenedHomAction.fiber K E X Y datum
+  apply ParameterizedCancellation.ascend sq pb d (right ◦ d) (id₂ _)
+  apply ParameterizedCancellation.ascend (inputSquare K p alpha z v vImage)
+    (inputUniversal K p alpha z v vImage) (right ◦ d) _ (id₂ _)
+  exact test
+
+end SCT.Fibration.Cocartesian.WeakenedDirectedHom
+
+namespace SCT.Fibration.Cocartesian.WeakenedDirectedHom
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Contexts SCT.Morphism SCT.Morphism.Walking
+open SCT.Morphism.Family SCT.FunctorCategory SCT.Fibration.Pointwise SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} (K : AN Γ) {A B : CAT Γ} (p : MAP A B)
+variable (alpha : MAP One (Ar A))
+
+def genuine (localArrow : IsCocartesianArrow p alpha) :
+    IsCocartesianArrow ((SCT.Axiom.extension K).weakening.map p) (arrow K alpha) := by
+  let a : MorphismFamily (ev₀ ◦ alpha) (ev₁ ◦ alpha) := ⟨alpha, id₂ _, id₂ _⟩
+  let w := arrow K alpha
+  let b : MorphismFamily (ev₀ ◦ w) (ev₁ ◦ w) := ⟨w, id₂ _, id₂ _⟩
+  apply GenericCocartesianHom.cocartesianOfGeneric _ b
+  apply equiv K p alpha (id₁ A) _ ((SCT.Axiom.extension K).weakening.unit A)
+  exact GenericCocartesianHom.genericOfCocartesian p a localArrow
+
+end SCT.Fibration.Cocartesian.WeakenedDirectedHom

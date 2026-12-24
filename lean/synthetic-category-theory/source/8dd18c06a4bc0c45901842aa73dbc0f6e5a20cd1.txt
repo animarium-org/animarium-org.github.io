@@ -1,0 +1,151 @@
+import SCT.Tactics.Regrouping
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS04_SliceCriterion.SliceAction
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS01_LeftRightFibrations.EndpointCriterion
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS01_FunctorsIntoSlices.EndpointFibers
+
+/-! # Slice comparisons for right fibrations
+
+Pending merge into SliceComparison.
+
+The slice comparison for p at d lies over the target evaluation square
+of p. Pasting that square with the presentation of the slice as a fiber
+shows that the comparison is an equivalence if p is a right fibration.
+The coslice comparison uses source evaluation.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.SliceAction
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Triangle SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle.Coherence SCT.Ident.FunctorCoherence SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT.Tactics
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization SCT.Morphism.Family.Calculation
+open SCT.Cone.Universality SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Ident.EndpointTransport SCT.Over.Identifications.OverBase
+variable {Γ : Context} {C D : CAT Γ}
+
+section
+variable (d : MAP One C)
+
+/-- The slice is the fiber of target evaluation, with the endpoint frame of its tautological arrow. -/
+private def sliceCone : Cone ev₁ d (Slice C d) :=
+  ⟨(sliceFamily d).arrow, terminate _, (sliceFamily d).target_frame⟩
+
+private def sliceUniversal : IsPullback (sliceCone d) := by
+  apply isPullback_cone_identification _ (SliceEndpointFibers.sliceUniversal d)
+  apply cone_retarget_match_identification
+  dsimp only [sliceCone, SliceEndpointFibers.slice, SliceEndpointFibers.slicePasted,
+    cone_change_legs, changeEndpoints, cone_change_left, cone_change_right, cone_swap,
+    SCT.Cone.Pasting.flatten, ConstantGraphs.rightGraph, cone_restrict, sliceFamily,
+    retarget_family, EndpointFiber.family, EndpointFiber.familyOfCone, slice_projection,
+    EndpointFiber.base, const_pre, restrict_triangle]
+  normalize_ident_whiskering
+
+variable (p : MAP C D)
+local notation "J" => SliceComparison.map p d
+local notation "outer" => cone_swap (EndpointCriterion.targetSquare p)
+local notation "inner" => cone_swap (sliceCone d)
+local notation "rectangle" => cone_swap (SCT.Cone.Pasting.flatten d p outer inner)
+local notation "fixed" => sliceCone (p ◦ d)
+
+/-- The target square of the tautological family is the matching of the pasted pullback. -/
+private def sliceImage : cone_restrict J fixed ≅ᶜ rectangle where
+  left := (sliceFamilyImage p d).arrow
+  right := terminal_identification _ _
+  compatible := by
+    let a := comp_assoc (terminate (Slice C d)) d p
+    have edge : (a ∙ (Cone.match rectangle)) =₂
+        (Postcomposition.map p (sliceFamily d)).target_frame := by
+      dsimp only [a, cone_swap, SCT.Cone.Pasting.flatten, cone_restrict, sliceCone,
+        EndpointCriterion.targetSquare, Postcomposition.map, Postcomposition.frame,
+        compose_triangle, post_triangle, restrict_triangle, ev₁, evAt]
+      normalize_ident_whiskering
+    apply cancel_left a
+    calc
+      _ =₂ (a ∙ (Cone.match rectangle)) ∙ (ev₁ ◁ (sliceFamilyImage p d).arrow) := by regroup
+      _ =₂ (Postcomposition.map p (sliceFamily d)).target_frame ∙
+          (ev₁ ◁ (sliceFamilyImage p d).arrow) := by
+        in_context edge
+      _ =₂ _ := by
+        refine ?_ ∙ (sliceFamilyImage p d).targetSquare
+        dsimp only [a, sliceCone, cone_restrict, restrict_family, const_pre, restrict_triangle,
+          cone_swap, SCT.Cone.Pasting.flatten]
+        normalize_ident_whiskering
+
+/-- A right fibration induces an equivalence on slices. -/
+def sliceIsEquiv (e : IsRightFibration p) : IsEquiv J :=
+  let pasted := Pasting.pasteIsPullback d p outer
+    (SwappedCone.isPullback (e := EndpointCriterion.targetIsPullback p e)) inner
+    (SwappedCone.isPullback (e := sliceUniversal d))
+  let pullback := isPullback_cone_identification (cone_inverse (sliceImage d p))
+    (SwappedCone.isPullback (e := pasted))
+  equiv_cancel_left _ _ (sliceUniversal (p ◦ d))
+    (equiv_transport (pullback_factor_restrict J fixed) pullback)
+
+end
+
+section
+variable (d : MAP One C)
+
+/-- The coslice is the fiber of source evaluation, with the endpoint frame of its tautological arrow. -/
+private def cosliceCone : Cone ev₀ d (Coslice C d) :=
+  ⟨(cosliceFamily d).arrow, terminate _, (cosliceFamily d).source_frame⟩
+
+private def cosliceUniversal : IsPullback (cosliceCone d) := by
+  apply isPullback_cone_identification _ (SliceEndpointFibers.cosliceUniversal d)
+  apply cone_retarget_match_identification
+  dsimp only [cosliceCone, SliceEndpointFibers.coslice, SliceEndpointFibers.coslicePasted,
+    cone_change_legs, changeEndpoints, cone_change_left, cone_change_right, cone_swap,
+    SCT.Cone.Pasting.flatten, ConstantGraphs.leftGraph, cone_restrict, cosliceFamily,
+    retarget_family, EndpointFiber.family, EndpointFiber.familyOfCone, coslice_projection,
+    EndpointFiber.base, const_pre, restrict_triangle]
+  normalize_ident_whiskering
+
+variable (p : MAP C D)
+local notation "J" => CosliceComparison.map p d
+local notation "outer" => cone_swap (EndpointCriterion.sourceSquare p)
+local notation "inner" => cone_swap (cosliceCone d)
+local notation "rectangle" => cone_swap (SCT.Cone.Pasting.flatten d p outer inner)
+local notation "fixed" => cosliceCone (p ◦ d)
+
+/-- The source square of the tautological family is the matching of the pasted pullback. -/
+private def cosliceImage : cone_restrict J fixed ≅ᶜ rectangle where
+  left := (cosliceFamilyImage p d).arrow
+  right := terminal_identification _ _
+  compatible := by
+    let a := comp_assoc (terminate (Coslice C d)) d p
+    have edge : (a ∙ (Cone.match rectangle)) =₂
+        (Postcomposition.map p (cosliceFamily d)).source_frame := by
+      dsimp only [a, cone_swap, SCT.Cone.Pasting.flatten, cone_restrict, cosliceCone,
+        EndpointCriterion.sourceSquare, Postcomposition.map, Postcomposition.frame,
+        compose_triangle, post_triangle, restrict_triangle, ev₀, evAt]
+      normalize_ident_whiskering
+    apply cancel_left a
+    calc
+      _ =₂ (a ∙ (Cone.match rectangle)) ∙ (ev₀ ◁ (cosliceFamilyImage p d).arrow) := by regroup
+      _ =₂ (Postcomposition.map p (cosliceFamily d)).source_frame ∙
+          (ev₀ ◁ (cosliceFamilyImage p d).arrow) := by
+        in_context edge
+      _ =₂ _ := by
+        refine ?_ ∙ (cosliceFamilyImage p d).sourceSquare
+        dsimp only [a, cosliceCone, cone_restrict, restrict_family, const_pre, restrict_triangle,
+          cone_swap, SCT.Cone.Pasting.flatten]
+        normalize_ident_whiskering
+
+/-- A left fibration induces an equivalence on coslices. -/
+def cosliceIsEquiv (e : IsLeftFibration p) : IsEquiv J :=
+  let pasted := Pasting.pasteIsPullback d p outer
+    (SwappedCone.isPullback (e := EndpointCriterion.sourceIsPullback p e)) inner
+    (SwappedCone.isPullback (e := cosliceUniversal d))
+  let pullback := isPullback_cone_identification (cone_inverse (cosliceImage d p))
+    (SwappedCone.isPullback (e := pasted))
+  equiv_cancel_left _ _ (cosliceUniversal (p ◦ d))
+    (equiv_transport (pullback_factor_restrict J fixed) pullback)
+
+end
+
+end SCT.Fibration.Pointwise.SliceAction

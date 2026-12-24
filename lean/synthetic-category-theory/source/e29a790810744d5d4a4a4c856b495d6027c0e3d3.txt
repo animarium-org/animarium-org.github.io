@@ -1,0 +1,188 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS01_Objectwise.ObjectwiseDiagonalPasting
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS07_PushoutsByFunctorCategories.FunctorMappingPostcomposition
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS07_SourceTarget.WalkingSquarePushout
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.EquivalentCospans.EquivalentCospans
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappedDiagonalCones
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS03_Functoriality.BaseChangeCube
+import SCT.Axiom.Bundles
+
+/-! Glue two triangle lifts along their specified common diagonal. The apex
+is the core of the category of squares. A family in the target prescribes
+both directed triangle inputs and an identification of their directed long
+edges. The gluing equivalence recovers that identification as well as both
+triangle families.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback]
+namespace SCT.Fibration.Objectwise.SquareGluing
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Equivalence SCT.MappingAnima
+open SCT.MappingAnima.Functoriality SCT.Morphism SCT.Morphism.Walking SCT.Triangle
+open SCT.Square.Gluing SCT.Fibration.Cocartesian SCT.Fibration.Cocartesian.TriangleStages
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D : CAT Γ} (p : MAP C D)
+
+local notation "faces" => MappingAnima.Pullbacks.mappedCone One (squareCone C)
+local notation "edge" => mapPost (C := One) (edge₁ (C := C))
+local notation "long" => mapPost (C := One) (TriangleLongEdge.read p)
+local notation "triangle" => mapPost (C := One) (evaluation p)
+local notation "arrow" => mapPost (C := One) (DirectedEvaluation.source p)
+local notation "route" => (MappingAnima.Pullbacks.mappedCone One (diagonalSquare p)).match ⁻¹
+
+def boundary : Cone long long (Map One (Squares C)) :=
+  Projected.read edge edge long long triangle triangle arrow route route faces
+
+def universal (given : IsPullback (square zero p)) : IsPullback (boundary p) :=
+  EquivalentCospans.preserves edge edge long long triangle triangle arrow route route
+    (sourceTriangle p given) (sourceTriangle p given) (sourceCore p given)
+    faces (MappingAnima.Pullbacks.preserves One _ (SCT.Axiom.SquareIsPullback.square_isPullback C))
+
+variable {P : CAT Γ}
+
+/-- The chosen lift of a family of two triangles with its diagonal. -/
+def lift (given : IsPullback (square zero p)) (test : Cone long long P) : MAP P (Map One (Squares C)) :=
+  UniversalCone.factor (s := boundary p) (e := universal p given) test
+
+def image (given : IsPullback (square zero p)) (test : Cone long long P) :
+    cone_restrict (lift p given test) (boundary p) ≅ᶜ test :=
+  UniversalCone.β (s := boundary p) (e := universal p given) test
+
+def reflect (given : IsPullback (square zero p)) {u v : MAP P (Map One (Squares C))}
+    (h : cone_restrict u (boundary p) ≅ᶜ cone_restrict v (boundary p)) : u =₁ v :=
+  UniversalCone.reflect (s := boundary p) (e := universal p given) u v h
+
+/-! The same lifting problem may specify a square in D and a directed input
+for its lower triangle. Pasting along the common diagonal gives this second
+pullback presentation. -/
+local notation "baseFaces" => MappingAnima.Pullbacks.mappedCone One (squareCone D)
+local notation "baseEdge" => mapPost (C := One) (edge₁ (C := D))
+local notation "input" => MappingAnima.Pullbacks.mappedCone One (TriangleLongEdge.square p)
+local notation "forget" => Cone.left input
+local notation "baseArrow" => mapPost (C := One) (DirectedPullback.Endpoint.source p).left
+local notation "forgetRoute" => (input).match ⁻¹
+
+def baseBoundary : Cone baseEdge baseEdge (Map One (Squares C)) :=
+  Projected.read long long baseEdge baseEdge forget forget baseArrow forgetRoute forgetRoute (boundary p)
+
+/-- The base square obtained from the two posted triangle families and the
+image of their prescribed diagonal. -/
+def baseSquare : MAP (Map One (Squares C)) (Map One (Squares D)) :=
+  UniversalCone.factor (s := baseFaces) (e := MappingAnima.Pullbacks.preserves One _ (SCT.Axiom.SquareIsPullback.square_isPullback D))
+    (baseBoundary p)
+
+def baseImage : cone_restrict (baseSquare p) baseFaces ≅ᶜ baseBoundary p :=
+  UniversalCone.β (s := baseFaces) (e := MappingAnima.Pullbacks.preserves One _ (SCT.Axiom.SquareIsPullback.square_isPullback D))
+    (baseBoundary p)
+
+def lowerInput : Cone forget (Cone.right baseFaces) (Map One (Squares C)) :=
+  ⟨(boundary p).right, baseSquare p, (baseImage p).right ⁻¹⟩
+
+private def forgetSquare : IsPullback (Cone.mk long forget forgetRoute) :=
+  SwappedCone.isPullback (e := MappingAnima.Pullbacks.preserves One _ (TriangleLongEdge.universal p))
+
+def lowerUniversal (given : IsPullback (square zero p)) : IsPullback (lowerInput p) :=
+  BaseChangeCube.rightIsPullback (F := long) (G := long) (f := baseEdge) (g := baseEdge)
+    (p := forget) (q := forget) (π := baseArrow) (beta := forgetRoute) (gamma := forgetRoute)
+    (t := boundary p) (s := baseFaces) (e := baseSquare p) (cone_inverse (baseImage p))
+    (universal p given) (MappingAnima.Pullbacks.preserves One _ (SCT.Axiom.SquareIsPullback.square_isPullback D)) (forgetSquare p)
+
+local notation "initial" => mapPost (C := One) (ev₀ ◦ (edge₂ : MAP (Triangles D) (Ar D)))
+local notation "vertex" => MappingAnima.Pullbacks.mappedCone One (targetCone p)
+
+def initialSquare := SCT.Cone.Pasting.flatten (Cone.right baseFaces) initial vertex (cone_swap (lowerInput p))
+
+def initialUniversal (given : IsPullback (square zero p)) : IsPullback (initialSquare p) :=
+  Pullback.Pasting.pasteIsPullback (Cone.right baseFaces) initial vertex
+    (MappingAnima.Pullbacks.preserves One _ (Pullback.Constructions.pullback_cone_isPullback _ _))
+    (cone_swap (lowerInput p)) (SwappedCone.isPullback (e := lowerUniversal p given))
+
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Pushout.FunctorMapping
+
+/-- Postcomposition sends both faces of a geometric square to the posted
+faces, with the specified comparison of the two routes to the diagonal. -/
+def geometricImage (h : MAP P (Squares C)) :
+    cone_restrict (funPost p ◦ h) (squareCone D) ≅ᶜ
+      Postcomposition.cone p (cone_restrict h (squareCone C)) := by
+  calc
+    _ ≅ᶜ _ := cone_identification_restrict_One _ (cone_inverse (WalkingSquarePushout.functorImage D))
+    _ ≅ᶜ _ := Postcomposition.diagram p WalkingSquarePushout.diagonal h
+    _ ≅ᶜ _ := Postcomposition.compare p (cone_identification_restrict_One h (WalkingSquarePushout.functorImage C))
+
+namespace BaseCoordinates
+open SCT.MappingAnima.Currying SCT.FunctorCategory.Evaluation SCT.Ident.Coherence
+local notation "j" => evaluation p
+local notation "vertexMap" => (TriangleLongEdge.square p).left
+
+/-- Forgetting the directed input of either lifted triangle gives the actual
+postcomposition of its diagram, in an arbitrary family of core points. -/
+def face (h : MAP P (Map One (Triangles C))) :
+    MappingAnima.uncurry (forget ◦ (triangle ◦ h)) =₁ funPost p ◦ MappingAnima.uncurry h := by
+  let d := MappingAnima.uncurry h
+  calc
+    _ =₁ vertexMap ◦ MappingAnima.uncurry (triangle ◦ h) := mapPost_uncurry vertexMap _
+    _ =₁ vertexMap ◦ (j ◦ d) := vertexMap ◁ mapPost_uncurry j h
+    _ =₁ _ := TriangleRecovery.triangle p d (j ◦ d) (TriangleRecovery.outputAt p d)
+
+local notation "dec" => MappingAnima.CurriedCones.uncurry (baseBoundary p)
+local notation "orig" => MappingAnima.CurriedCones.uncurry faces
+local notation "canonical" => Postcomposition.cone p orig
+
+local notation "diag" => diagonalSquare p
+local notation "q" => TriangleLongEdge.square p
+
+def decoded : dec ≅ᶜ Pullbacks.Diagonal.read q (Pullbacks.Diagonal.read diag orig) :=
+  cone_compose (Projected.compare _ _ _ _ _ _ _ _ _ (Pullbacks.Diagonal.decode diag faces))
+    (Pullbacks.Diagonal.decode q (boundary p))
+
+def upper : (dec).left =₁ (canonical).left := face p (faces).left
+def lower : (dec).right =₁ (canonical).right := face p (faces).right
+
+/-- The two projected long-edge squares compute the actual posted boundary,
+including the image of the specified diagonal. -/
+def postedBoundary : dec ≅ᶜ canonical :=
+  cone_compose (DiagonalCoordinates.pasted p orig) (decoded p)
+
+local notation "postedMap" => mapPost (C := One) (funPost (C := «[1]» ×ₛ «[1]») p)
+
+def postedCoreFaces : CurriedCones.uncurry (cone_restrict postedMap baseFaces) ≅ᶜ canonical := by
+  calc
+    _ ≅ᶜ _ := Pullbacks.evaluation (squareCone D) postedMap
+    _ ≅ᶜ _ := cone_action_One (squareCone D) (mapPost_β (funPost p))
+    _ ≅ᶜ _ := geometricImage p mapEval
+    _ ≅ᶜ _ := Postcomposition.compare p (cone_inverse (CurriedCones.Curry.image (map_isAn One (Squares C)) _))
+
+/-- Both face images of the induced square agree with those of actual postcomposition. -/
+def baseMapImage :
+    cone_restrict (baseSquare p) baseFaces ≅ᶜ cone_restrict postedMap baseFaces :=
+  cone_compose (CurriedCones.reflect (map_isAn One (Squares C))
+    (cone_compose (cone_inverse (postedCoreFaces p)) (postedBoundary p))) (baseImage p)
+
+def baseMapIdentification : baseSquare p =₁ postedMap :=
+  Cone.Framed.Universal.Recovery.identification (baseMapImage p)
+    (Pullbacks.preserves One _ (SCT.Axiom.SquareIsPullback.square_isPullback D))
+
+end BaseCoordinates
+
+/-- A prescribed image for the posted faces determines an identification
+with the actual posted square, with both face images. -/
+def postedSquareIdentification (h : MAP P (Squares C)) (k : MAP P (Squares D))
+    (i : Postcomposition.cone p (cone_restrict h (squareCone C)) ≅ᶜ cone_restrict k (squareCone D)) :
+    funPost p ◦ h =₁ k :=
+  Cone.Framed.Universal.Recovery.identification (cone_compose i (geometricImage p h)) (SCT.Axiom.SquareIsPullback.square_isPullback D)
+
+def postedUpper (h : MAP P (Squares C)) (k : MAP P (Squares D))
+    (i : Postcomposition.cone p (cone_restrict h (squareCone C)) ≅ᶜ cone_restrict k (squareCone D)) :
+    (squareCone D).left ◁ postedSquareIdentification p h k i =₂ (cone_compose i (geometricImage p h)).left :=
+  Cone.Framed.Universal.Recovery.leftImage _ (SCT.Axiom.SquareIsPullback.square_isPullback D)
+
+def postedLower (h : MAP P (Squares C)) (k : MAP P (Squares D))
+    (i : Postcomposition.cone p (cone_restrict h (squareCone C)) ≅ᶜ cone_restrict k (squareCone D)) :
+    (squareCone D).right ◁ postedSquareIdentification p h k i =₂ (cone_compose i (geometricImage p h)).right :=
+  Cone.Framed.Universal.Recovery.rightImage _ (SCT.Axiom.SquareIsPullback.square_isPullback D)
+
+end SCT.Fibration.Objectwise.SquareGluing

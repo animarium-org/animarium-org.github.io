@@ -1,0 +1,53 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS02_PrescribedUniversalArrows.PrescribedCounit
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS11_RelativeAdjunctions.RelativeAdjunctions
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS01_AdjunctionData.IdentificationData.ChangeTransformations
+import SCT.Tactics.IdentificationNormalization
+import SCT.Axiom.Bundles
+
+/-! A realized global counit over the base supplies a relative adjunction
+on the prescribed functors. Change the right adjoint by the very
+identification that realizes the given counit.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.RelativeAdjunctions.RelativeCounitRealization
+open SCT SCT.Operations SCT.Over SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Walking SCT.Adjunction SCT.Adjunction.HomComparison SCT.UniversalArrows SCT.Triangle SCT.Triangle.Segal
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S}
+  (L : FunctorOverBase X Y) (R : FunctorOverBase Y X) {r : MAP Y.category X.category}
+  (A : Data L.functor r) (seg : IsEquiv (short_edges Y.category))
+  (eps : Transformation (comp_over L R) (id_over Y))
+  (realized : PrescribedAdjointComponents.Counit.Realization A seg eps.family)
+local notation "h" => realized.1
+local notation "θ" => comp_unitR r ∙ h
+local notation "changed" => A.changeFunctors (id₂ L.functor) (θ ⁻¹)
+
+private def converted : FamilySquare (identification_family h) (identity_family r) θ (comp_unitR r) where
+  arrow := IdentityTransport.changeArrow θ
+  sourceSquare := IdentityTransport.changeFrame θ zero
+  targetSquare := comp₂_assoc _ _ _ ∙ IdentityTransport.changeFrame θ one
+
+private def mateSquare : FamilySquare (toLeft A seg (identification_family h)) A.counit
+    (L.functor ◁ θ) (id₂ _) := by
+  let post := (FamilySquare.compose (FamilySquare.ofIdentification (IdentificationConversion.postIdentity L.functor r))
+    ((converted L R A seg eps realized).postcompose L.functor)).adjust (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+  let cmp := compositionSquare seg post (Components.counitIdentity A.counit)
+  exact (FamilySquare.compose (FamilySquare.ofIdentification (Unit.FamilyPresentations.sourceUnit A.counit seg)) cmp).adjust
+    (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+
+def counitImage : (changed).counit ≅ₘ eps.family := by
+  let cmp := FamilySquare.compose (FamilySquare.ofIdentification realized.2) (mateSquare L R A seg eps realized).inverse
+  apply FamilySquare.comparison
+  apply cmp.adjust
+  · exact (Single.hcomp_id_outer L.functor (θ ⁻¹)) ⁻¹ ∙ ((postWhisker_inverse L.functor θ) ⁻¹ ∙ Single.comp₂_unitL _)
+  · change _ =₂ id₂ (id_over Y).functor
+    normalize_ident
+
+def adjunction : Adjunction.Relative.CounitPresentation L R where
+  adjunction := (changed).changeTransformations (Family.Calculation.refl _) (counitImage L R A seg eps realized)
+  counitOver := eps.overBase
+end SCT.RelativeAdjunctions.RelativeCounitRealization

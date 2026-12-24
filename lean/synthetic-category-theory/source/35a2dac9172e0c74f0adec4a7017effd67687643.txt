@@ -1,0 +1,85 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.SliceDirectedCoordinates
+import SCT.Axiom.Bundles
+
+/-! The cartesian criterion as a square of native Hom categories at each
+external family. Its upper map is Segal postcomposition by α, its lower map
+is postcomposition by Fα, and the vertical maps apply F. The matching is
+inherited from E on Hom and its source equivalence.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback]
+namespace SCT.Fibration.Pointwise.SliceHomCriterion
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction.Evaluation
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Equivalence SCT.Triangle SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P A B : CAT Γ} (F : MAP A B)
+  {x y : MAP P A} (alpha : MorphismFamily x y) (z : MAP P A)
+local notation "read" => NativeHom.Source.map alpha z
+local notation "upper" => Composition.Postcompose.map (SCT.Axiom.Segal.segal A) z x y alpha
+local notation "lower" => Composition.Postcompose.map (SCT.Axiom.Segal.segal B) (F ◦ z) (F ◦ x) (F ◦ y) (Postcomposition.map F alpha)
+local notation "fx" => CompositionFunctoriality.map F z x
+local notation "fy" => CompositionFunctoriality.map F z y
+local notation "native" => SliceDirectedCoordinates.square F alpha z (SCT.Axiom.Segal.segal A) (SCT.Axiom.Segal.segal B)
+local notation "directed" => SliceDirectedHom.action F alpha z (SCT.Axiom.Segal.segal B)
+
+def sourceEquivalence : IsEquiv read :=
+  NativeHom.Source.isEquiv alpha z (SCT.Axiom.Segal.segal (Ar A)) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal A) (SCT.Axiom.Segal.segal _)
+    (SCT.Axiom.SquareIsPullback.square_isPullback (Ar A)) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback A)
+
+local notation "esrc" => sourceEquivalence alpha z
+local notation "back" => IsEquiv.inverse esrc
+local notation "raw" => cone_restrict back (cone_swap native)
+
+private def cancelSource {C : CAT Γ} (g : MAP (category (f := z) (g := x)) C) :
+    ((g ◦ read) ◦ back) =₁ g :=
+  comp_unitR g ∙ ((g ◁ (IsEquiv.right_inverse_law esrc) ⁻¹) ∙ comp_assoc _ _ _)
+
+/-- The square on four native Hom categories with its derived matching. -/
+def square : Cone fy lower (category (f := z) (g := x)) :=
+  cone_change_legs raw upper fx (cancelSource alpha z upper) (cancelSource alpha z fx)
+
+def sourceImage : cone_restrict read (square F alpha z) ≅ᶜ cone_swap native := by
+  calc
+    _ ≅ᶜ cone_restrict read raw := by
+      exact cone_identification_restrict_One _ (cone_inverse (cone_change_legs_β _ _ _ _ _))
+    _ ≅ᶜ cone_restrict (back ◦ read) (cone_swap native) := by exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict (id₁ _) (cone_swap native) := by
+      exact cone_action_One _ ((IsEquiv.left_inverse_law esrc) ⁻¹)
+    _ ≅ᶜ _ := by exact cone_restrict_id _
+
+def universalOfAction (h : IsPullback directed) : IsPullback (square F alpha z) :=
+  isPullback_cone_identification (cone_change_legs_β _ _ _ _ _)
+    (restrictIsPullback _ _ (SwappedCone.isPullback (e :=
+      isPullback_cone_identification (SliceDirectedCoordinates.image F alpha z (SCT.Axiom.Segal.segal A) (SCT.Axiom.Segal.segal B)) h))
+      (equiv_inverse esrc))
+
+def actionOfUniversal (h : IsPullback (square F alpha z)) : IsPullback directed := by
+  have original := isPullback_cone_identification (sourceImage F alpha z)
+    (restrictIsPullback _ _ h esrc)
+  apply isPullback_cone_identification (cone_inverse (SliceDirectedCoordinates.image F alpha z (SCT.Axiom.Segal.segal A) (SCT.Axiom.Segal.segal B)))
+  exact isPullback_cone_identification (cone_swap_twice _) (SwappedCone.isPullback (e := original))
+
+end SCT.Fibration.Pointwise.SliceHomCriterion
+namespace SCT.Theory.SegalTheory
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family.Operations SCT.Fibration SCT.Fibration.Pointwise
+open SCT.Terminal SCT.Terminal.Constructions SCT.Pullback.Squares
+open scoped SCT SCT.Operations
+variable {Γ : Context} {A B : CAT Γ} (F : MAP A B)
+  {x y : MAP One A} (alpha : MorphismFamily x y)
+
+def cartesianHomSquareOfArrow (h : IsCartesianArrow F alpha.arrow) {P : CAT Γ} (hP : isAn P) (z : MAP P A) :
+    IsPullback (SliceHomCriterion.square F (restrict_family alpha (terminate P)) z) :=
+  SliceHomCriterion.universalOfAction F _ z (SCT.Theory.SegalTheory.cartesianActionOfArrow F alpha h hP z)
+
+def cartesianArrowOfHomSquares (h : (P : CAT Γ) → isAn P → (z : MAP P A) →
+    IsPullback (SliceHomCriterion.square F (restrict_family alpha (terminate P)) z)) :
+    IsCartesianArrow F alpha.arrow :=
+  SCT.Theory.SegalTheory.cartesianArrowOfActions F alpha fun P an z => SliceHomCriterion.actionOfUniversal F _ z (h P an z)
+end SCT.Theory.SegalTheory
+end

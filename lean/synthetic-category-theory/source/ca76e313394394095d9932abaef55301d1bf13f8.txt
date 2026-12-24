@@ -1,0 +1,116 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.CocartesianTriangleRecovery
+import SCT.Axiom.Bundles
+
+/-! Reading the long directed input commutes with evaluation of the full
+triangle. The source corner, including its 2-cell under postcomposition,
+identifies the initial-object match of the long edge.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback]
+namespace SCT.Fibration.Cocartesian.TriangleLongEdge
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.Pointwise SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Triangle SCT.Triangle.Walking
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Over SCT.Over.BaseChange
+open SCT.UniversalArrows.RelativeSliceHom SCT.Equivalence SCT.Ident.Coherence SCT.Ident.Specialization SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open SCT.Fibration.Cocartesian.TriangleStages SCT.Ident.Inverses SCT.Ident.Triangle
+variable {Γ : Context} {A B P : CAT Γ} (p : MAP A B)
+local notation "E" => DirectedEvaluation.source p
+local notation "D" => DirectedPullback.category p (id₁ B)
+local notation "ep" => DirectedPullback.Endpoint.source p
+local notation "up" => DirectedPullback.Endpoint.sourceIsPullback p
+local notation "evImage" => CosliceEvaluationFrames.evaluationImage p
+local notation "firstTarget" => ev₁ ◦ Cone.left ep
+
+
+open SCT.Fibration.Cocartesian.TriangleImages SCT.Fibration.Cocartesian.TriangleMatching
+open SCT.Fibration.Cocartesian.TriangleRecovery SCT.Ident.Triangle.Coherence SCT.Ident.Square
+open SCT.PointEvaluation SCT.Triangle.Unit
+open scoped SCT.Tactics.IdentificationNormalization
+local notation "tc" => targetCone p
+local notation "corner" cat => Cone.«match» (Corner.evaluate (C := cat) triangle_source)
+local notation "full" => cone_change_left ((corner B) ⁻¹) tc
+local notation "target" => Presentation.category (targetOverLast p)
+
+def square := Insertion.cone (edge₁ : MAP (Triangles B) (Ar B)) ev₀ ep up full
+
+def universal := Insertion.isPullback (edge₁ : MAP (Triangles B) (Ar B)) ev₀ ep up full
+  (isPullback_change_left _ tc (pullback_cone_isPullback _ _))
+
+def read := (square p).right
+
+variable (diagram : MAP P (Triangles A))
+local notation "j" => evaluation p
+local notation "total" => j ◦ diagram
+local notation "direct" => funPost p ◦ diagram
+local notation "first" => (edge₂ : MAP (Triangles A) (Ar A)) ◦ diagram
+local notation "long" => (edge₁ : MAP (Triangles A) (Ar A)) ◦ diagram
+local notation "m[" cat "," w "]" => Cone.«match» (cone_restrict w (Corner.evaluate (C := cat) triangle_source))
+local notation "o[" w "]" => SCT.PointEvaluation.Postcomposition.point p w zero
+local notation "r[" i "]" => SCT.PointEvaluation.PostRestriction.comparison p i diagram
+
+def image : cone_restrict (read p ◦ total) ep ≅ᶜ
+    Composite.cone edge₁ ev₀ (cone_change_left ((corner B) ⁻¹) (directCone p diagram)) := by
+  calc
+    _ ≅ᶜ _ := cone_inverse (cone_restrict_assoc total (read p) ep)
+    _ ≅ᶜ _ := cone_identification_restrict_One total (Insertion.middleImage edge₁ ev₀ ep up full)
+    _ ≅ᶜ _ := Composite.restrict edge₁ ev₀ full total
+    _ ≅ᶜ _ := Composite.compare _ _ (cone_change_left_restrict _ total tc)
+    _ ≅ᶜ _ := Composite.compare _ _ (cone_change_left_identification _
+      (totalImage p diagram total (outputAt p diagram)))
+
+def cornerImage : Composite.cone edge₁ ev₀ (cone_change_left ((corner B) ⁻¹) (directCone p diagram)) ≅ᶜ
+    Cone.mk (funPost p ◦ long) (ev₀ ◦ long) (o[long]) where
+  left := r[d₁]
+  right := (m[A, diagram]) ⁻¹
+  compatible := by
+    let a := comp_assoc direct edge₂ (ev₀ (C := B))
+    let b := comp_assoc direct edge₁ (ev₀ (C := B))
+    let init := o[first] ∙ (ev₀ ◁ r[d₂])
+    let c := corner B
+    let raw := (Composite.cone edge₁ ev₀ (cone_change_left (c ⁻¹) (directCone p diagram))).match
+    have evaluate : raw =₂ (init ∙ (m[B, direct])) := by
+      have changed := cone_change_left_matching (c ⁻¹) (directCone p diagram)
+      calc
+        _ =₂ (((init ∙ a) ∙ (c ⁻¹ ▷ direct) ⁻¹) ∙ b ⁻¹) := comp₂_cong changed (id₂ _)
+        _ =₂ init ∙ (a ∙ ((c ▷ direct) ∙ b ⁻¹)) := by normalize_ident_whiskering
+    let q := SCT.PointEvaluation.PostcompositionCorners.compatibility triangle_source diagram p
+    calc
+      _ =₂ (p ◁ (m[A, diagram]) ⁻¹) ∙ ((p ◁ (m[A, diagram])) ∙ (o[long] ∙ (ev₀ ◁ r[d₁]))) := by
+        normalize_ident_whiskering
+      _ =₂ (p ◁ (m[A, diagram]) ⁻¹) ∙ (init ∙ (m[B, direct])) := comp₂_cong (id₂ _) (q ⁻¹)
+      _ =₂ _ := comp₂_cong (id₂ _) (evaluate ⁻¹)
+
+def atDiagram : (read p ◦ (j ◦ diagram)) =₁ (E ◦ (edge₁ ◦ diagram)) :=
+  Cone.Framed.Universal.Recovery.identification
+    (cone_compose (cone_inverse (endpointImage p long))
+      (cone_compose (cornerImage p diagram) (image p diagram))) up
+
+def naturality : (read p ◦ j) =₁ (E ◦ edge₁) :=
+  (E ◁ comp_unitR edge₁) ∙ (atDiagram p (id₁ (Triangles A)) ∙
+    (read p ◁ (comp_unitR j) ⁻¹))
+
+variable (tau kappa : MAP P (Triangles A)) (z : MAP P A)
+  (cFirst : (edge₂ ◦ kappa) =₁ identityArrow ◦ z)
+  (cLast : (edge₀ ◦ kappa) =₁ identityArrow ◦ z)
+  (cLong : (edge₁ ◦ kappa) =₁ identityArrow ◦ z)
+
+private def projectedConstant (face : MAP «[1]» «[2]»)
+    (given : (funPre face ◦ kappa) =₁ (identityArrow ◦ z)) :
+    (funPre face ◦ ((tc).left ◦ (j ◦ kappa))) =₁ (identityArrow ◦ (p ◦ z)) :=
+  (ChosenLiftNativeHom.Readout.identityFamily p z).identification ∙
+    ((funPost p ◁ given) ∙ (SCT.PointEvaluation.PostRestriction.comparison p face kappa ∙
+      (funPre face ◁ triangle p kappa (j ◦ kappa) (outputAt p kappa))))
+
+def onHoms : IsEquiv (CompositionFunctoriality.map (read p) (j ◦ tau) (j ◦ kappa)) :=
+  homOfLeft (square p) (universal p) _ _
+    (TriangleHoms.longEdge _ _ (p ◦ z)
+      (projectedConstant p kappa z d₂ cFirst) (projectedConstant p kappa z d₀ cLast)
+      (projectedConstant p kappa z d₁ cLong))
+
+end SCT.Fibration.Cocartesian.TriangleLongEdge

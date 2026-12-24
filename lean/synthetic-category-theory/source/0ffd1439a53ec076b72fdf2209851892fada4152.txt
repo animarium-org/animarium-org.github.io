@@ -1,0 +1,96 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS04_InitialTerminalInterval.UniversalObjectEquivalences
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.GenericUnitFrames
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.WeakeningUnitFrames
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS02_PrescribedUniversalArrows.PrescribedUnit
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS04_CommaProjections.CommaProjectionCartesian
+import SCT.Axiom.Bundles
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+
+/-! Left-adjoint sufficiency of 662 with prescribed objects and unit.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+namespace SCT.UniversalArrows.PointwiseLeftAdjoint
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Morphism.HomAndSlices SCT.MappingAnima.Core
+open SCT.Contexts SCT.Equivalence SCT.Fibration SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.FunctorialityUniversals.UniversalFamilies SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Product.Constructions SCT.Product.ProductPairing SCT.Product.UniversalProperty.Calculus
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Morphism.Walking SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Morphism.Family.Calculation
+
+variable {Γ : Context} {C D : CAT Γ} (f : MAP C D)
+    (c : MAP (Core D) C) (eta : MorphismFamily (coreInclusion D) (f ◦ c))
+local notation "K" => SCT.Axiom.extension (coreAnima D)
+local notation "wf" => Core.map (ContextExtension.weakening K) f
+local notation "d" => SCT.Theory.ContextTheory.ofAxioms.genericCorePoint D
+local notation "i" => Contexts.Recovery.generic (ContextExtension.sums K) (ContextExtension.terminalSum K)
+local notation "g" => Core.map (ContextExtension.weakening K) c ◦ i
+local notation "unit" => TargetCoordinates.atPoint f (coreAnima D) c (coreInclusion D) eta i
+local notation "B" => GenericRelativeCoslice.Prescribed.cone f c eta
+local notation "I" => RelativeCosliceInitial.Prescribed.inputCone wf d g unit
+local notation "p" => DirectedPullback.left (id₁ D) f
+
+/-- Precomposition by the prescribed unit in the iterated generic context. -/
+abbrev PrescribedHomCriterion := WeakeningUnitFrames.HomCriterion wf d g unit
+variable (h : PrescribedHomCriterion f c eta)
+
+def transportedInitial : IsInitial (pullback_factor B) :=
+  WeakeningUnitFrames.initial wf d g unit B (GenericUnitFrames.targetImage f c eta) h
+
+private def independentInitial : IsInitial (pullback_factor I) := by
+  apply WeakeningUnitFrames.initial wf d g unit I _ h
+  let sq := FamilySquare.ofIdentification (RelativeCosliceInitial.Prescribed.inputUnitImage wf d g unit)
+  exact ⟨sq.arrow, id₂ g, comp₂_cong ((postWhisker_id₂ wf g) ⁻¹) (id₂ _) ∙ sq.targetSquare⟩
+
+/-- Uniqueness in this relative coslice fixes the source object d. -/
+def prescribedConeImage : B ≅ᶜ I := by
+  let a := Adjunction.UniversalObjects.Initial.canonical (pullback_factor B) (transportedInitial f c eta h) (pullback_factor I)
+  let inv := Adjunction.UniversalObjects.Initial.inverseBetween (SCT.Axiom.Segal.segal _)
+    (transportedInitial f c eta h) (independentInitial f c eta h) a
+  let change := Isomorphism.Recovery.identification (SCT.Axiom.Rezk.rezk _) a inv.lift
+  exact cone_compose (pullback_factor_β I) (cone_compose (cone_action_One _ change) (cone_inverse (pullback_factor_β B)))
+
+/-- Both endpoint frames are read from the same cone comparison. -/
+def prescribedUnitImage : retarget_family (CosliceHomPoints.represented d (Cone.left B) (Cone.match B))
+    (id₂ d) (wf ◁ (prescribedConeImage f c eta h).right) ≅ₘ unit :=
+  Family.Calculation.followedBy (RelativeCosliceInitial.Point.edgeImage wf d (prescribedConeImage f c eta h)).comparison
+    (RelativeCosliceInitial.Prescribed.inputUnitImage wf d g unit)
+
+private def localInitialOfPoint (atPoint : IsInitial (pullback_factor B)) : IsInitial (SCT.Theory.ContextTheory.recoveredSectionPoint («A» := coreAnima D)
+    (coreProjection p) (PrescribedCoreUnits.prescribed f c eta)) := by
+  let eqv := GenericRelativeCoslice.isEquiv f
+  let back : Equiv (RelativeSlices.coslice wf d) _ := ⟨eqv.inverse, equiv_inverse eqv⟩
+  have recovered := UniversalObjectEquivalences.initial back _ atPoint
+  apply recovered.change
+  calc
+    _ =₁ eqv.inverse ◦ (GenericRelativeCoslice.comparison f ◦ _) := by
+      exact eqv.inverse ◁ (GenericRelativeCoslice.Prescribed.pointImage f c eta) ⁻¹
+    _ =₁ (eqv.inverse ◦ GenericRelativeCoslice.comparison f) ◦ _ := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ _ := by exact eqv.left_inverse_law ⁻¹ ▷ _
+    _ =₁ _ := by exact comp_unitL _
+
+/-- An initial prescribed point of the generic relative coslice realizes
+the original assignment by the left adjoint and the unit of that adjunction. -/
+def leftAdjointOfInitialPoint (atPoint : IsInitial (pullback_factor B)) :
+    Σ l : MAP D C, Σ adj : Adjunction.Data l f,
+      PrescribedAdjointComponents.Unit.Realization adj (SCT.Axiom.Segal.segal D) eta :=
+  PrescribedCoreUnits.leftAdjointOfCartesianProjection f c eta
+    (localInitialOfPoint f c eta atPoint) (CommaProjection.cartesian f)
+
+/-- The left adjoint and its actual unit realize the input over the core of D. -/
+def leftAdjointOfPrescribedUnit :
+    Σ l : MAP D C, Σ adj : Adjunction.Data l f,
+      PrescribedAdjointComponents.Unit.Realization adj (SCT.Axiom.Segal.segal D) eta :=
+  leftAdjointOfInitialPoint f c eta (transportedInitial f c eta h)
+
+end SCT.UniversalArrows.PointwiseLeftAdjoint
+end

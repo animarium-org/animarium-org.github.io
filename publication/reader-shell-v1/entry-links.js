@@ -1,6 +1,11 @@
-(() => {
+(function install(){
   const controls = document.querySelector("[data-entry-links]");
-  if (!controls) return;
+  if (!controls) {
+    if (document.querySelector('#ai-reading')) document.addEventListener('animarium-reading-ready', install, { once:true });
+    return;
+  }
+  if (controls.dataset.ready) return;
+  controls.dataset.ready = 'true';
   const status = controls.querySelector("[data-entry-link-status]");
   for (const link of controls.querySelectorAll("[data-entry-link]")) {
     const button = document.createElement("button");

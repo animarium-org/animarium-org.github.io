@@ -1,0 +1,110 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalEndpointTransport
+import SCT.Axiom.Bundles
+
+/-! The directed input in the weakened context is the ordinary endpoint
+pullback. The geometric equivalence transports a weakened left adjoint
+section as soon as the zero-vertex square of the arrow action agrees.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery]
+namespace SCT.Fibration.IntervalTest.Evaluation
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family
+open SCT.Equivalence SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Adjunction
+open SCT.Contexts SCT.Theory SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} (T : ContextTheory) (K : AN Γ)
+local notation "W" => ContextExtension.weakening (T.extension K)
+local notation "O" => ContextExtension.finite (T.extension K)
+local notation "Q" => FamilyOperations.Finite.products O
+local notation "J" => ContextExtension.interval (T.extension K)
+local notation "a" => ArrowTransport.map Q (PreservesWalkingInterval.interval J)
+local notation "M" => Contexts.Core.map W
+
+local notation "z" => PreservesWalkingInterval.zeroImage (ContextExtension.interval (T.extension K))
+
+def atZero (B : CAT Γ) : (ev₀ ◦ a B) =₁ M (ev₀ (C := B)) :=
+  EndpointTransport.vertex T K z B
+
+def arrowEquiv (B : CAT Γ) : IsEquiv (a B) := EndpointTransport.arrowEquiv T K B
+
+variable {A B : CAT Γ} (f : MAP A B)
+local notation "src" => DirectedPullback.Endpoint.source f
+local notation "dest" => DirectedPullback.Endpoint.source (M f)
+local notation "wk" => Contexts.ConeTransport.cone W
+local notation "old" => EndpointTransport.source f
+local notation "new" => EndpointTransport.source (M f)
+
+/-- The source vertex of a directed evaluation is the actual evaluation
+naturality cell of the given functor at zero. -/
+def action : Cone (ev₀ : MAP (Ar B) B) f (Ar A) := EndpointTransport.action zero f
+
+def actionImage : cone_restrict (DirectedEvaluation.source f) src ≅ᶜ action f := (old).image
+
+local notation "selected" => SCT.Theory.ContextTheory.ofAxioms
+local notation "selectedW" => ContextExtension.weakening (SCT.Axiom.extension K)
+local notation "selectedM" => Contexts.Core.map selectedW
+local notation "selectedZ" => PreservesWalkingInterval.zeroImage (ContextExtension.interval (SCT.Axiom.extension K))
+
+def transportedUniversal : IsPullback (Contexts.ConeTransport.cone selectedW src) :=
+  EndpointTransport.transportedUniversal selected K old
+
+variable {P : CAT (SCT.extend Γ K)}
+def uncorrected (s : Cone (M (ev₀ (C := B))) (M f) P) : Cone ev₀ (M f) P :=
+  EndpointTransport.uncorrected T K z s
+
+variable (delta : (T.extension K).weakening.map f =₁ (T.extension K).weakening.map f)
+
+def read (s : Cone (M (ev₀ (C := B))) (M f) P) : Cone ev₀ (M f) P := EndpointTransport.read T K z delta s
+
+def inputsEquiv (delta : selectedM f =₁ selectedM f) :
+    IsPullback (read selected K f delta (Contexts.ConeTransport.cone selectedW src)) :=
+  EndpointTransport.inputsEquiv selected K selectedZ old delta
+
+def input := EndpointTransport.input T K z old new delta
+
+def inputImage (delta : selectedM f =₁ selectedM f) :
+    cone_restrict (input selected K f delta) (DirectedPullback.Endpoint.source (selectedM f)) ≅ᶜ
+      read selected K f delta (Contexts.ConeTransport.cone selectedW src) :=
+  EndpointTransport.inputImage selected K selectedZ old (EndpointTransport.source (selectedM f)) delta
+
+def inputIsEquiv : IsEquiv (input T K f delta) := EndpointTransport.inputIsEquiv T K z old new delta
+
+/-- Only the two horizontal postcomposition maps and the two zero
+evaluations enter this remaining comparison. -/
+def corner := read T K f delta (wk (action f))
+
+def evaluationImage (delta : selectedM f =₁ selectedM f) :
+    cone_restrict (input selected K f delta ◦ selectedM (DirectedEvaluation.source f))
+      (DirectedPullback.Endpoint.source (selectedM f)) ≅ᶜ corner selected K f delta :=
+  EndpointTransport.evaluationImage selected K selectedZ old (EndpointTransport.source (selectedM f)) delta
+
+def comparison (agree : corner T K f delta ≅ᶜ cone_restrict (a A) (action (M f))) :
+    (input T K f delta ◦ M (DirectedEvaluation.source f)) =₁ (DirectedEvaluation.source (M f) ◦ a A) :=
+  EndpointTransport.comparison T K z old new delta agree
+
+def fibration (given : IsCocartesianFibration f) (agree : corner T K f delta ≅ᶜ cone_restrict (a A) (action (M f))) :
+    IsCocartesianFibration (M f) := by
+  let T₀ := T.toUnivalentTheory.toSegalTheory
+  let first := Weakening.leftAdjointSection W Q J (DirectedEvaluation.source f) given
+  let frame := comparison T K f delta agree
+  let e := arrowEquiv T K A
+  let composite := T₀.composeLeftAdjointSectionWith (T₀.composeLeftAdjointSectionWith
+    (LeftAdjointSection.ofEquivalence (equiv_inverse e)) first)
+    (LeftAdjointSection.ofEquivalence (inputIsEquiv T K f delta))
+  have cell : (input T K f delta ◦ (M (DirectedEvaluation.source f) ◦ e.inverse)) =₁ DirectedEvaluation.source (M f) := by
+    calc
+      _ =₁ (input T K f delta ◦ M (DirectedEvaluation.source f)) ◦ e.inverse := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (DirectedEvaluation.source (M f) ◦ a A) ◦ e.inverse := by exact frame ▷ _
+      _ =₁ DirectedEvaluation.source (M f) ◦ (a A ◦ e.inverse) := by exact comp_assoc _ _ _
+      _ =₁ DirectedEvaluation.source (M f) ◦ id₁ _ := by exact _ ◁ e.right_inverse_law ⁻¹
+      _ =₁ _ := by exact comp_unitR _
+  exact composite.changeFunctors cell (id₂ _)
+
+end SCT.Fibration.IntervalTest.Evaluation
+end

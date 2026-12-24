@@ -1,0 +1,75 @@
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.Points
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS05_MappingAnimaeAndCurrying.Functoriality
+/-! # The initial category
+
+An initial category `∅` has a contractible mapping anima `Map(∅, C)` for every `C`,
+and is strict: every functor into `∅` is an equivalence. The results here take
+these as data of a `Presentation`; the axiom classes of Axioms B.4 and B.4′ are in
+`InitialAxiom`, and `Initial.ofAxioms` in `SCT.Axiom.Bundles` builds the presentation. Consequences: functors out of `∅` are
+unique up to identification, `C × ∅ ≃ ∅` (`lem:Product_With_Empty_Category`), every
+functor over `∅` is an equivalence, and functors out of a category over `∅` form a
+contractible anima.
+
+Manuscript: Section 1.5. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+namespace SCT.Initial
+open SCT SCT.Operations SCT.MappingAnima SCT.MappingAnima.Points
+open SCT.Equivalence SCT.Equivalence.Whiskering SCT.Over.Factorization
+open SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context}
+/-- An initial category: `Map(∅, C)` is contractible for every `C` (`post:Initial_Category`),
+and every functor into `∅` is an equivalence (`axiom:Mapping_Into_Empty_Category`). -/
+structure Presentation (Γ : Context) where
+  category : CAT Γ
+  mapping : (C : CAT Γ) → IsContractible (Map category C)
+  strict : {C : CAT Γ} → (f : MAP C category) → IsEquiv f
+variable (initial : Presentation Γ)
+
+/-- The functor `∅ → C`, decoded from the center of `Map(∅, C)`. -/
+def functor (C : CAT Γ) : MAP initial.category C := decode (initial.mapping C).inverse
+
+/-- Any two functors out of `∅` have a contractible anima of identifications. -/
+def identifications {C : CAT Γ} (f g : MAP initial.category C) : IsContractible (Ident f g) :=
+  contractible_source (name_eq_functor f g) (name_eq_isEquiv f g)
+    (contractible_identifications (initial.mapping C) (name f) (name g))
+/-- Any two functors out of `∅` are identified. -/
+def identification {C : CAT Γ} (f g : MAP initial.category C) : f =₁ g :=
+  name_reflect f g (contractible_unique (initial.mapping C) (name f) (name g))
+
+/-- Initial uniqueness transports along any equivalence to the empty category. -/
+def identificationOverEmpty {T C : CAT Γ} (projection : MAP T initial.category)
+    (f g : MAP T C) : f =₁ g :=
+  factor (factor_through_preWhisker (initial.strict projection).inverse
+    (equiv_inverse (initial.strict projection))
+    (identification initial (f ◦ (initial.strict projection).inverse)
+      (g ◦ (initial.strict projection).inverse)))
+
+/-- `lem:Product_With_Empty_Category`, for the specified projection. -/
+def productProjection (C : CAT Γ) : IsEquiv (pr₂ (C := C) (D := initial.category)) := initial.strict pr₂
+
+/-- Every functor over `∅` is an equivalence: if `Y` admits a functor to `∅`,
+then every functor `f : X → Y` is an equivalence. The empty category is
+strictly initial, so `Y → ∅` and `X → Y → ∅` are equivalences, and
+two-out-of-three applies. -/
+def isEquivOverEmpty {X Y : CAT Γ} (f : MAP X Y) (toEmpty : MAP Y initial.category) : IsEquiv f :=
+  let toEmptyIsEquiv : IsEquiv toEmpty := initial.strict toEmpty
+  let compositeIsEquiv : IsEquiv (toEmpty ◦ f) := initial.strict (toEmpty ◦ f)
+  equiv_cancel_left f toEmpty toEmptyIsEquiv compositeIsEquiv
+
+end SCT.Initial
+
+namespace SCT.Initial.EmptySource
+open SCT.Operations SCT.Equivalence SCT.Terminal SCT.Terminal.Constructions
+open SCT.MappingAnima SCT.MappingAnima.Functoriality
+open scoped SCT SCT.Operations
+variable {Γ : Context} (initial : SCT.Initial.Presentation Γ)
+
+/-- Functors out of a category that maps to `∅` form a contractible anima. -/
+def mapContractible {X : CAT Γ} (k : MAP X initial.category) (Y : CAT Γ) : IsContractible (Map X Y) :=
+  equiv_cancel_right (mapPre k) (terminate (Map X Y)) (mapPre_isEquiv k (initial.strict k))
+    (equiv_transport (terminal_identification _ _) (initial.mapping Y))
+
+end SCT.Initial.EmptySource

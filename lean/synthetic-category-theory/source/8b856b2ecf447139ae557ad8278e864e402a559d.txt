@@ -1,0 +1,74 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS01_UniqueArrowLifts.ArrowDetection
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS02_ProductFunctor.ProductFunctor
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappingPullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.PullbackConstructions.PullbackConstructions
+
+/-! The square-form Fundamental Theorem implies detection by the walking
+morphism (`cor:Fundamental_Theorem`), with a pullback-detection consumer.
+
+The principle below uses the explicit square in
+`rmk:Fully_Faithful_In_Terms_Of_Pullback_Square`. Its equivalence with the
+Hom-based definition of full faithfulness is a separate formalization boundary.
+No axiom is assumed here, nor a claim to derive the Fundamental Theorem
+from functoriality of universals.
+
+Manuscript: Section 6.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.FundamentalTheorem
+open SCT SCT.Operations SCT.Equivalence SCT.Ident.Coherence
+open SCT.MappingAnima SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.InternalPostcomposition SCT.MappingAnima.Pullbacks
+open SCT.Morphism.Walking SCT.Product.Constructions
+open SCT.Product.ProductPairing SCT.Product.UniversalProperty.Calculus
+open SCT.Cone SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D E S : CAT Γ}
+
+/-- The two actual endpoint restrictions on the anima of arrows. -/
+def boundary (C : CAT Γ) : MAP (Map «[1]» C) (Map One C ×ₛ Map One C) :=
+  pair (mapPre zero) (mapPre one)
+
+/-- The arrow/core square, with its specified postcomposition matching. -/
+def arrowSquare (p : MAP C D) :
+    Cone (boundary D) (productMap (mapPost (C := One) p) (mapPost (C := One) p))
+      (Map «[1]» C) where
+  left := mapPost p
+  right := boundary C
+  «match» := by
+    calc
+      _ =₁ pair (mapPre zero ◦ mapPost p) (mapPre one ◦ mapPost p) := by
+        exact pair_pre _ _ _
+      _ =₁ pair (mapPost p ◦ mapPre zero) (mapPost p ◦ mapPre one) := by
+        exact pair_eq (prePost zero p) (prePost one p)
+      _ =₁ _ := by exact (productMap_pair _ _ _ _) ⁻¹
+
+/-- The pullback proof applies to the actual matching above. -/
+def squareOfArrowTest (p : MAP C D) (e : IsEquiv (mapPost (C := «[1]») p)) :
+    IsPullback (arrowSquare p) :=
+  isPullback_from_left_isEquiv
+    (SCT.Product.Equivalences.mapIsEquiv _ _
+      (ArrowDetection.coreIsEquiv p e) (ArrowDetection.coreIsEquiv p e))
+    (arrowSquare p) e
+
+/-- The sufficient direction of the Fundamental Theorem in square form.
+Strong surjectivity retains a chosen section and its core identification. -/
+def SquareFormCriterion (Γ : Context) :=
+  {C D : CAT Γ} → (p : MAP C D) → IsPullback (arrowSquare p) →
+    Section (mapPost (C := One) p) → IsEquiv p
+
+def detects (criterion : SquareFormCriterion Γ) (p : MAP C D)
+    (e : IsEquiv (mapPost (C := «[1]») p)) : IsEquiv p :=
+  criterion p (squareOfArrowTest p e) (ArrowDetection.objectSection p e)
+
+/-- One arrow-anima test now detects a presented pullback, including its
+matching, by applying detection to the actual pullback comparison. -/
+def detectsPullback (criterion : SquareFormCriterion Γ)
+    {f : MAP C E} {g : MAP D E} (s : Cone f g S)
+    (test : IsPullback (mappedCone «[1]» s)) : IsPullback s := by
+  apply detects criterion (pullback_factor s)
+  exact equiv_cancel_left (mapPost (pullback_factor s)) (comparison «[1]» f g)
+    (comparisonIsEquiv «[1]» f g)
+    (equiv_transport (factorComparison «[1]» s) test)
+
+end SCT.FunctorialityUniversals.FundamentalTheorem

@@ -1,0 +1,121 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS11_RelativeAdjunctions.Theory
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS03_ContextChange.TotalArrowFamilies
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS03_ContextChange.WeakenedAdjunction
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS03_RecoveryNaturality.TotalRecoveryNaturality
+import SCT.Axiom.Bundles
+
+/-! Dependent sum over an anima carries an adjunction to an adjunction of
+the actual total functors. For a functor over the anima, an adjunction of
+its generic fiber therefore supplies an ordinary adjunction of its totals.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery]
+namespace SCT.UniversalArrows.TotalAdjunction
+open SCT SCT.Operations SCT.Adjunction SCT.Theory SCT.Contexts SCT.FunctorialityUniversals
+open SCT.FunctorialityUniversals.UniversalFamilies SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Isomorphism SCT.Equivalence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} (A : AN Γ)
+local notation "K" => SCT.Axiom.extension A
+local notation "M" => (K).sums.map
+local notation "compS" => Sums.Action.composition (K).products (K).sums (K).sumUniversal
+local notation "idS" => Sums.Action.identity (K).products (K).sums (K).sumUniversal
+local notation "mapS" => Sums.Action.mapIdentification (K).products (K).sums (K).sumUniversal
+variable {C D : CAT (extend Γ A)} (f : MAP C D)
+
+def leftSection (s : LeftAdjointSection f) : LeftAdjointSection (M f) := by
+  let data := InitialSection.ofAdjointSection (SCT.Axiom.Rezk.rezk _) s
+  let old := data.adjunction.counit
+  let epsilon := retarget_family (Sums.TotalArrowFamilies.family A old) (compS _ _) (idS _)
+  let law := compS _ _ ∙ (mapS data.splitting.section_law ∙ (idS _) ⁻¹)
+  let base := Sums.TotalArrowFamilies.projected A f old.arrow
+    ((LeftAdjointSection.counitOverBase (SCT.Axiom.Rezk.rezk _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) data.adjointSection).arrow ⁻¹)
+  let fixed := SectionBaseCorrection.Counit.counit (law ⁻¹) epsilon base
+  let folded := Sums.TotalArrowFamilies.restricted A s.sectionFunctor old.arrow
+    ((LeftAdjointSection.counitOnSection (SCT.Axiom.Rezk.rezk _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) data.adjointSection).arrow ⁻¹)
+  let edge := leftSecond (M s.sectionFunctor) (M f) fixed
+  let delta := Isomorphism.Recovery.FromConstant.identification edge (M s.sectionFunctor) folded
+  let adj := SectionCounitCorrection.Base.adjunction law fixed
+    (SectionBaseCorrection.Counit.normalAtUnit epsilon base law) delta
+    (Calculation.reverse (Isomorphism.Recovery.FromConstant.recovery edge _ folded)) (SCT.Theory.UnivalentTheory.ofAxioms.identityEmbedding _)
+  exact ⟨M s.sectionFunctor, adj, InverseData.identification law⟩
+
+def rightSection (s : RightAdjointSection f) : RightAdjointSection (M f) := by
+  let data := TerminalSection.ofAdjointSection (SCT.Axiom.Rezk.rezk _) s
+  let old := data.adjunction.unit
+  let eta := retarget_family (Sums.TotalArrowFamilies.family A old) (idS _) (compS _ _)
+  let law := idS _ ∙ (mapS data.sectionOver.cell ∙ (compS _ _) ⁻¹)
+  let base := Sums.TotalArrowFamilies.projected A f old.arrow
+    ((RightAdjointSection.unitOverBase (SCT.Axiom.Rezk.rezk _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) data.adjointSection).arrow ⁻¹)
+  let fixed := SectionBaseCorrection.Unit.unit law eta base
+  let folded := Sums.TotalArrowFamilies.restricted A s.sectionFunctor old.arrow
+    ((RightAdjointSection.unitOnSection (SCT.Axiom.Rezk.rezk _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) data.adjointSection).arrow ⁻¹)
+  let edge := rightFirst (M f) (M s.sectionFunctor) fixed
+  let delta := Isomorphism.Recovery.FromConstant.identification edge (M s.sectionFunctor) folded
+  let adj := SectionUnitCorrection.Base.adjunction law delta fixed
+    (Calculation.reverse (Isomorphism.Recovery.FromConstant.recovery edge _ folded))
+    (SectionBaseCorrection.Unit.normal law eta base) (SCT.Theory.UnivalentTheory.ofAxioms.identityEmbedding _)
+  exact ⟨M s.sectionFunctor, adj, InverseData.identification law⟩
+
+def adjunction {f : MAP C D} {r : MAP D C} (adj : Data f r) : Data (M f) (M r) := by
+  let p := DirectedPullback.right f (id₁ D)
+  let q := DirectedPullback.left f (id₁ D)
+  let i := SCT.Theory.UnivalentTheory.rightDirectedIdentitySection f
+  let s := SCT.Theory.UnivalentTheory.rightDirectedSectionOfAdjunction adj
+  let first := leftSection A q i
+  let second := rightSection A p s
+  let joined := SCT.Theory.SegalTheory.composeAdjunction first.adjunction second.adjunction
+  have left : (p ◦ i.sectionFunctor) =₁ f :=
+    DirectedSection.Right.originalFunctor f (SCT.Axiom.Rezk.rezk D) (SCT.Theory.SegalTheory.sourceEvaluation D)
+      (SCT.Theory.SegalTheory.sourceEvaluationSection D)
+  have right : (q ◦ s.sectionFunctor) =₁ r :=
+    SCT.Theory.UnivalentTheory.rightAdjointIdentification (SCT.Theory.UnivalentTheory.rightAdjointFromDirectedSection f s) adj
+  exact joined.changeFunctors (mapS left ∙ (compS _ _) ⁻¹) (mapS right ∙ (compS _ _) ⁻¹)
+
+section Recovery
+open SCT.Over SCT.Contexts.Recovery
+variable {X Y : CategoryOverBase A.category} (F : FunctorOverBase X Y)
+local notation "v" => FiberFunctor.map (K).sums (K).terminalSum F
+local notation "dx" => totalRecovery (K).products (K).sums (K).sumUniversal (K).terminalSum X.map
+local notation "dy" => totalRecovery (K).products (K).sums (K).sumUniversal (K).terminalSum Y.map
+
+private def recoveredMap : ((dy).functor ◦ (M v ◦ ((K).recovery.totalEquivalence X.map).inverse)) =₁ F.functor := by
+  let ex := (K).recovery.totalEquivalence X.map
+  have natural := TotalNaturality.comparison (K).products (K).sums (K).sumUniversal (K).terminalSum F
+  calc
+    _ =₁ ((dy).functor ◦ M v) ◦ ex.inverse := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (F.functor ◦ (dx).functor) ◦ ex.inverse := by exact natural ▷ _
+    _ =₁ F.functor ◦ ((dx).functor ◦ ex.inverse) := by exact comp_assoc _ _ _
+    _ =₁ _ := by exact comp_unitR _ ∙ (F.functor ◁ ex.right_inverse_law ⁻¹)
+
+def ofGenericFiber {r : MAP (fiber (K).sums (K).terminalSum Y.map) (fiber (K).sums (K).terminalSum X.map)}
+    (adj : Data v r) : Σ right : MAP Y.category X.category, Data F.functor right := by
+  let ex := (K).recovery.totalEquivalence X.map
+  let ey := (K).recovery.totalEquivalence Y.map
+  let first := FromEquivalence.ofEquivalence (equiv_inverse ex)
+  let middle := adjunction A adj
+  let last := FromEquivalence.ofEquivalence ey
+  let join := SCT.Theory.SegalTheory.composeAdjunction first middle
+  let all := SCT.Theory.SegalTheory.composeAdjunction join last
+  exact ⟨_, all.changeFunctors (recoveredMap A F) (id₂ _)⟩
+
+/-- A left adjoint to the generic fiber yields a left adjoint to the given
+functor on total categories, using the same recovery square. -/
+def leftOfGenericFiber {l : MAP (fiber (K).sums (K).terminalSum Y.map) (fiber (K).sums (K).terminalSum X.map)}
+    (adj : Data l v) : Σ left : MAP Y.category X.category, Data left F.functor := by
+  let ex := (K).recovery.totalEquivalence X.map
+  let ey := (K).recovery.totalEquivalence Y.map
+  let first := FromEquivalence.ofEquivalence (equiv_inverse ey)
+  let middle := adjunction A adj
+  let last := FromEquivalence.ofEquivalence ex
+  let join := SCT.Theory.SegalTheory.composeAdjunction first middle
+  let all := SCT.Theory.SegalTheory.composeAdjunction join last
+  exact ⟨_, all.changeFunctors (id₂ _) (recoveredMap A F ∙ comp_assoc _ _ _)⟩
+end Recovery
+end SCT.UniversalArrows.TotalAdjunction

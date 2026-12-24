@@ -1,0 +1,98 @@
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EmbeddingCalculus.EmbeddingCalculus
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS04_Theorem.CoreSectionAdjoint
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS07_NativeFullFaithfulness.NativeHomLifts
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS06_DetectingIsomorphisms.HomInverseDetectionFamilies
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS02_IdentificationsInGroupoids.GroupoidIdentificationReflection.IdentificationRecoveryImages
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreEmbeddings.CoreIdentifications
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.Axiom.Bundles
+
+/-! Corollary `cor:Fully_Faithful_Functor_Is_Embedding_on_Cores`. Lift
+the prescribed matching of the self-pullback through the Hom action and
+recover its primitive image before reflecting it into the source core.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery]
+namespace SCT.FunctorialityUniversals.FullyFaithful
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Morphism.Family SCT.Isomorphism
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Embedding SCT.Equivalence SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Square SCT.Ident.EndpointTransport SCT.Ident.FunctorCoherence
+open SCT.MappingAnima SCT.FunctorCategory.CoreOfFun
+open SCT.Pullback SCT.FunctorialityUniversals.FundamentalTheorem
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+
+namespace FamilyIdentifications
+variable {Γ : Context} {A B P : CAT Γ} (F : MAP A B)
+    (hom : (x y : MAP P A) → IsEquiv (CompositionFunctoriality.map F x y))
+
+/-- The selected lift has the prescribed image as a primitive identification. -/
+def lift {x y : MAP P A} (beta : (F ◦ x) =₁ (F ◦ y)) : IdentificationLift F beta := by
+  let b := identification_family beta
+  let a := NativeLifts.FamilyLift.arrow F x y (hom x y) b
+  let image := NativeLifts.FamilyLift.image F x y (hom x y) b
+  let inv := (InverseData.identification beta).change (Calculation.reverse image)
+  have test (z : MAP P A) := precomposeIsEquiv F (SCT.Axiom.Segal.segal A) (SCT.Axiom.Segal.segal B) (SCT.Axiom.Segal.segal (Ar B))
+    (SCT.Axiom.SquareIsPullback.square_isPullback B) x y a inv z (hom y z) (hom x z)
+  let inverse := HomDetection.Families.inverseData (SCT.Axiom.Segal.segal A) x y a
+    (test x) (SCT.Axiom.Segal.segal (Ar A)) (SCT.Axiom.SquareIsPullback.square_isPullback A) (test y)
+  exact ⟨Recovery.identification (SCT.Axiom.Rezk.rezk A) a inverse.lift,
+    IdentificationRecoveryImages.recoveredImage F (SCT.Axiom.Rezk.rezk A)
+      (identityArrowIsEmbedding (SCT.Axiom.Rezk.rezk B) (SCT.Axiom.Segal.segal B) (SCT.Axiom.Segal.segal (Ar B)) (SCT.Axiom.SquareIsPullback.square_isPullback B))
+      a inverse.lift beta image⟩
+end FamilyIdentifications
+
+namespace CoreMatching
+variable {Γ : Context} {A B P : CAT Γ} (F : MAP A B)
+local notation "n" => mapPost (C := One) F
+local notation "i" => coreInclusion A
+local notation "j" => coreInclusion B
+
+private def frame (x : MAP P (Core A)) : j ◦ (n ◦ x) =₁ F ◦ (i ◦ x) :=
+  comp_assoc x i F ∙ ((coreNatural F ▷ x) ∙ (comp_assoc x n j) ⁻¹)
+
+/-- Naturality of core inclusion acts on both endpoints of the identification. -/
+private def frameImage {x y : MAP P (Core A)} (a : x =₁ y) :
+    changeEndpoints (frame F x) (frame F y) (j ◁ (n ◁ a)) =₂ F ◁ (i ◁ a) :=
+  square_to_changeEndpoints _ _ _ _ (paste_square₂
+    (paste_square₂ (inverse_square₂ (Single.postWhisker_comp a n j))
+      (unconst_sides₂ (interchange_fixedOuter (coreNatural F) a)))
+    (Single.postWhisker_comp a i F))
+
+def lift (an : isAn P)
+    (hom : (x y : MAP P A) → IsEquiv (CompositionFunctoriality.map F x y))
+    {x y : MAP P (Core A)} (beta : (n ◦ x) =₁ (n ◦ y)) : IdentificationLift n beta := by
+  let outside := FamilyIdentifications.lift F hom (changeEndpoints (frame F x) (frame F y) (j ◁ beta))
+  let inside := MappingAnima.Core.liftIdentification an outside.identification
+  refine ⟨inside.identification, ?_⟩
+  apply equiv_reflect (MappingAnima.Core.identificationAction an (n ◦ x) (n ◦ y))
+  apply changeEndpoints_reflect (frame F x) (frame F y)
+  calc
+    _ =₂ F ◁ (i ◁ inside.identification) := by exact frameImage F inside.identification
+    _ =₂ F ◁ outside.identification := by exact postWhisker F ◁ inside.image_law
+    _ =₂ _ := by exact outside.image_law
+end CoreMatching
+
+/-- 889. It suffices to lift the matching on the anima of the universal pair
+with equal image in the target core. -/
+def coreEmbedding {Γ : Context} {A B : CAT Γ} (F : MAP A B)
+    (ff : ContextualArrowTest.Condition F) : IsEmbedding (mapPost (C := One) F) := by
+  let n := mapPost (C := One) F
+  have an := pullback_isAn n n (core_isAn A) (core_isAn A) (core_isAn B)
+  exact ofSelfPullbackLift n (CoreMatching.lift F an
+    (ContextualArrowTest.onAnima F ff an) (pullback_cone n n).match)
+
+/-- 897. A section of the induced map on cores splits the embedding of 889. -/
+def coreEquivOfSection {Γ : Context} {A B : CAT Γ} (F : MAP A B)
+    (ff : ContextualArrowTest.Condition F) (s : Section (mapPost (C := One) F)) :
+    IsEquiv (mapPost (C := One) F) :=
+  Embedding.withSection (coreEmbedding F ff) s
+
+end SCT.FunctorialityUniversals.FullyFaithful

@@ -1,0 +1,67 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS01_Objectwise.ObjectwiseLastEdge
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS06_FunctorCategories.VertexRestrictionSquares
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS01_Objectwise.ObjectwiseSquareSides.ObjectwiseEndpointCriterion
+import SCT.Axiom.Bundles
+
+/-! Glue the lifted triangles for a prescribed terminal side and apply the
+objectwise equivalence criterion to directed target evaluation.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Weakening]
+  [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum] [SCT.Axiom.TerminalSum]
+  [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+  [SCT.Axiom.EmptyCategory] [SCT.Axiom.EmptyStrict] [SCT.Axiom.Universality]
+namespace SCT.Fibration.Objectwise
+open SCT.Cone.Transport
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Triangle SCT.Triangle.Walking SCT.Morphism SCT.Morphism.Walking SCT.Square.Gluing
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.MappingAnima.Pullbacks SCT.Pullback.Squares
+open SCT.Theory SCT.FunctorialityUniversals.FundamentalTheorem
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D : CAT Γ} (p : MAP C D)
+  (given : IsPullback (square one p))
+local notation "N[" k "]" => Presentations.squareCone (Over.Square.Square.square (funPost p) (funPost p) (funPost_funPre k p))
+
+namespace TerminalSide
+private def endpoint : IsPullback (mappedCone One (FunctorExchangeCones.native one p)) :=
+  Presentations.ofImage (DirectedPullback.Endpoint.target p) (DirectedPullback.Endpoint.targetIsPullback p)
+    _ (targetCore p given) (Pointwise.SliceDirectedHom.evaluationImage p)
+
+/-- The last and long edges have the same terminal vertex. Cancelling the
+endpoint lifting test transfers the last-edge pullback to the diagonal. -/
+def longEdge : IsPullback (mappedCone One N[d₁]) :=
+  VertexRestriction.edgeOfVertex d₁ one d₁_one p (endpoint p given)
+    (VertexRestriction.vertexOfEdge d₀ one d₀_one p (endpoint p given) (LastEdge.universal p given))
+
+def lowerFace : IsPullback (mappedCone One N[lower]) := by
+  have face := BaseChangeCube.mappedRight (SquareFaces.cube p) (SCT.Axiom.SquareIsPullback.square_isPullback C) (SCT.Axiom.SquareIsPullback.square_isPullback D)
+    (Presentations.swap _ (longEdge p given))
+  exact isPullback_cone_identification (MappingAnima.Pullbacks.compare (cone_swap_twice N[lower])) (Presentations.swap _ face)
+
+def geometric : IsPullback (mappedCone One N[SCT.Square.Coordinates.coinsert one]) :=
+  RestrictionSquares.ofPasting d₀ lower SCT.Square.Faces.lowerSecond p
+    (Presentations.pasteMapped (funPre (D := D) lower) N[d₀] N[lower] (LastEdge.universal p given) (lowerFace p given))
+end TerminalSide
+
+def targetEvaluationFullyFaithful :
+    ContextualArrowTest.Condition (DirectedEvaluation.target p) :=
+  ArrowEvaluation.targetOfIterated p (CurriedEndpointTests.ofGeometric one p (TerminalSide.geometric p given))
+
+/-- The arrow-anima pullback at the target implies that p is a right fibration. -/
+def rightOfTarget : IsRightFibration p :=
+  rightOfFullyFaithful p given (targetEvaluationFullyFaithful p given)
+
+/-- The two implications at the source endpoint of 6.5.6. -/
+def sourceCriterion : (IsLeftFibration p → IsPullback (square zero p)) × (IsPullback (square zero p) → IsLeftFibration p) :=
+  ⟨ofLeft p, leftOfSource p⟩
+
+/-- The two implications at the target endpoint of 6.5.6. -/
+def targetCriterion : (IsRightFibration p → IsPullback (square one p)) × (IsPullback (square one p) → IsRightFibration p) :=
+  ⟨ofRight p, fun t => rightOfTarget p t⟩
+
+end SCT.Fibration.Objectwise

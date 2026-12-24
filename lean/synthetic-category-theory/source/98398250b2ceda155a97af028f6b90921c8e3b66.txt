@@ -1,0 +1,99 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.RelativeCospanFamilies
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.RelativeUnitHom
+import SCT.Axiom.Bundles
+
+/-! Evaluating a functor over the directed base on an identity yields an
+actual relative transformation, with the original relative structure cells.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.RelativeAdjunctions.RelativeCospanFamilies
+open SCT SCT.Operations SCT.Over SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Over.Identifications.OverBase SCT.Cone SCT.Cone.Identifications SCT.DirectedPullback
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {S : CAT Γ} {X Y M N Z : CategoryOverBase S}
+  {a : FunctorOverBase X M} {b : FunctorOverBase Y M} {l : FunctorOverBase X N} {r : FunctorOverBase Y N}
+  (fa : VertexFrame a) (fb : VertexFrame b) (fl : VertexFrame l) (fr : VertexFrame r)
+  (H : FunctorOverBase (total fa fb) (total fl fr))
+local notation "old" => Change.operation a.functor b.functor X.map Y.map (id₁ X.category) (id₁ Y.category) M.map fa.cell fb.cell
+local notation "new" => Change.operation l.functor r.functor X.map Y.map (id₁ X.category) (id₁ Y.category) N.map fl.cell fr.cell
+
+section Action
+variable {P : CAT Γ} (x : MAP P X.category) (y : MAP P Y.category) (h : MorphismFamily (X.map ◦ x) (Y.map ◦ y))
+  (u : Lift x y h a b)
+local notation "input" => arrowCone a.functor b.functor x y u.family
+local notation "i" => DirectedPullback.lift a.functor b.functor input
+local notation "k" => H.functor ◦ i
+local notation "output" => cone_restrict k (DirectedPullback.cone l.functor r.functor)
+
+private def actionProjection : (new).act output ≅ᶜ arrowCone X.map Y.map x y h := by
+  calc
+    _ ≅ᶜ cone_restrict ((total fl fr).map ◦ k) (DirectedPullback.cone X.map Y.map) :=
+      cone_inverse ((new).imageAt k)
+    _ ≅ᶜ cone_restrict ((total fa fb).map ◦ i) (DirectedPullback.cone X.map Y.map) :=
+      cone_action_One _ (restrict_triangle (total fl fr).map H.functor H.cell i)
+    _ ≅ᶜ (old).act input := (old).computation input
+    _ ≅ᶜ _ := encode fa fb x y h u
+
+/-- Apply the specified functor on total categories to a family over h,
+retaining h and both of its prescribed endpoints. -/
+def action : Lift x y h l r :=
+  decode fl fr x y h output (actionProjection fa fb fl fr H x y h u)
+
+def actionImage : output ≅ᶜ arrowCone l.functor r.functor x y (action fa fb fl fr H x y h u).family :=
+  decodeImage fl fr x y h output (actionProjection fa fb fl fr H x y h u)
+
+end Action
+
+variable (x : FunctorOverBase Z X) (y : FunctorOverBase Z Y)
+local notation "h" => retarget_family (identity_family Z.map) (x.cell ⁻¹) (y.cell ⁻¹)
+
+variable (u : Transformation (comp_over a x) (comp_over b y))
+
+private def relativeInput : Lift x.functor y.functor h a b := by
+  let frames := FamilySquare.retarget (identity_family Z.map) (x.cell ⁻¹) (y.cell ⁻¹)
+  exact ⟨u.family, (FamilySquare.compose frames u.overBase).adjust
+    (by dsimp only [comp_over, restrict_triangle]; normalize_ident)
+    (by dsimp only [comp_over, restrict_triangle]; normalize_ident)⟩
+
+/-- Identity in the common base gives the action on relative transformations. -/
+def transformation : Transformation (comp_over l x) (comp_over r y) := by
+  let frames := FamilySquare.retarget (identity_family Z.map) (x.cell ⁻¹) (y.cell ⁻¹)
+  let z := action fa fb fl fr H x.functor y.functor h (relativeInput x y u)
+  exact ⟨z.family, (FamilySquare.compose frames.inverse z.image).adjust
+    (by dsimp only [comp_over, restrict_triangle]; normalize_ident) (by dsimp only [comp_over, restrict_triangle]; normalize_ident)⟩
+
+def transformationImage :
+    cone_restrict (H.functor ◦ DirectedPullback.lift a.functor b.functor
+      (arrowCone a.functor b.functor x.functor y.functor u.family)) (DirectedPullback.cone l.functor r.functor) ≅ᶜ
+      arrowCone l.functor r.functor x.functor y.functor (transformation fa fb fl fr H x y u).family :=
+  actionImage fa fb fl fr H x.functor y.functor h (relativeInput x y u)
+
+end SCT.RelativeAdjunctions.RelativeCospanFamilies
+
+namespace SCT.RelativeAdjunctions.RelativeHomReconstruction
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase SCT.Morphism SCT.RelativeAdjunctions.RelativeCospanFamilies
+open SCT.Ident.Coherence
+open scoped SCT SCT.Operations
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S}
+  (L : FunctorOverBase X Y) (R : FunctorOverBase Y X)
+
+/-- Apply the forward map to the identity of L, including both identity
+functor frames. This only uses a functor over the directed base. -/
+def unit (F : FunctorOverBase (RelativeCounitHom.target L) (RelativeCounitHom.source R)) :
+    Transformation (id_over X) (comp_over R L) := by
+  let d := (Transformation.identity L).retarget (IdentificationOver.rightUnit L).symm (IdentificationOver.leftUnit L).symm
+  let image := transformation (vertex L) (identityVertex Y) (identityVertex X) (vertex R) F (id_over X) L d
+  exact image.retarget (IdentificationOver.leftUnit (id_over X)) (id_identification_over _)
+
+/-- Apply the backward map to the identity of R. Its full base image is
+the relative counit equation with the specified L and R cells. -/
+def counit (G : FunctorOverBase (RelativeCounitHom.source R) (RelativeCounitHom.target L)) :
+    Transformation (comp_over L R) (id_over Y) := by
+  let d := (Transformation.identity R).retarget (IdentificationOver.leftUnit R).symm (IdentificationOver.rightUnit R).symm
+  let image := transformation (identityVertex X) (vertex R) (vertex L) (identityVertex Y) G R (id_over Y) d
+  exact image.retarget (id_identification_over _) (IdentificationOver.leftUnit (id_over Y))
+end SCT.RelativeAdjunctions.RelativeHomReconstruction

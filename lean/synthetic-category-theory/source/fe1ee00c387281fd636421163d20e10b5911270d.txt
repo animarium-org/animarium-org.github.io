@@ -1,0 +1,113 @@
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseFamilies
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.InternalCurrying.InternalCurryingFamilies
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+
+/-! Conservativity expressed by reflection of whole constant-arrow families.
+The parameter is an arbitrary category, rather than a collection of One-points.
+Exchanging diagram variables proves preservation by functor categories.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Rezk]
+namespace SCT.FunctorialityUniversals.Conservativity
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.FunctorCategory.Functoriality SCT.FunctorCategory.ArgumentExchange
+open SCT.Over SCT.Over.Factorization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C P : CAT Γ}
+
+/-- Reflection includes the chosen factor and its actual triangle, at every parameter. -/
+abbrev ReflectsConstants (f : MAP A B) :=
+  {P : CAT Γ} → (family : MAP P (Ar A)) →
+    Factorization identityArrow (funPost f ◦ family) → Factorization identityArrow family
+
+/-- The exchanged arrow family has the specified postcomposition image. -/
+def exchangePost (f : MAP A B) (family : MAP P (Ar (Fun C A))) :
+    diagram (funPost (funPost f) ◦ family) =₁ (funPost f ◦ diagram family) := by
+  apply SCT.FunctorCategory.Currying.reflect funEval (funUniversal «[1]» B)
+  calc
+    _ =₁ InternalCurrying.doubleUncurry (funPost (funPost f) ◦ family) ◦ permutation P C «[1]» := by
+      exact funCurry_β _
+    _ =₁ (f ◦ InternalCurrying.doubleUncurry family) ◦ permutation P C «[1]» := by
+      exact InternalCurrying.Postcomposition.doubleImage f family ▷ _
+    _ =₁ f ◦ (InternalCurrying.doubleUncurry family ◦ permutation P C «[1]») := by
+      exact comp_assoc _ _ _
+    _ =₁ f ◦ funUncurry (diagram family) := by exact f ◁ (funCurry_β _) ⁻¹
+    _ =₁ _ := by exact (funPost_uncurry _ _) ⁻¹
+
+/-- Coherent conservativity is preserved by functor categories without extra structural data. -/
+def functor (f : MAP A B) (reflects : ReflectsConstants f) (C : CAT Γ) :
+    ReflectsConstants (funPost (C := C) f) := by
+  intro P family given
+  let exchanged : Factorization identityArrow (funPost f ◦ diagram family) :=
+    FunctorOverBase.functor_over (funUncurry (factor given))
+      (exchangePost f family ∙ (image (triangle given) ∙ (constant (factor given)) ⁻¹))
+  let lifted := reflects (diagram family) exchanged
+  refine FunctorOverBase.functor_over (funCurry (factor lifted)) ?_
+  apply SCT.FunctorCategory.ArgumentExchange.reflect
+  calc
+    _ =₁ identityArrow ◦ funUncurry (funCurry (factor lifted)) := by exact constant _
+    _ =₁ identityArrow ◦ factor lifted := by exact _ ◁ funCurry_β _
+    _ =₁ _ := by exact triangle lifted
+
+/-- Composition reflects the same supplied factorization triangle in two stages. -/
+def compose {C : CAT Γ} (f : MAP A B) (g : MAP B C)
+    (first : ReflectsConstants f) (second : ReflectsConstants g) : ReflectsConstants (g ◦ f) := by
+  intro P family given
+  have image : (funPost (g ◦ f) ◦ family) =₁ (funPost g ◦ (funPost f ◦ family)) := by
+    calc
+      _ =₁ (funPost g ◦ funPost f) ◦ family := by exact (funPost_comp f g) ⁻¹ ▷ family
+      _ =₁ _ := by exact comp_assoc _ _ _
+  exact first family (second (funPost f ◦ family) (factorization_retarget image given))
+
+open SCT.MappingAnima.Core
+
+/-- Restrict to the actual core, reflect there, and extend the resulting constant factor. -/
+def ofAnimaFamilies {Γ : Context} {A B : CAT Γ}
+    {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories (SCT.Morphism.Walking.«[1]» (Γ := Γ)))
+    (f : MAP A B)
+    (reflects : {P : CAT Γ} → isAn P → (family : MAP P (Ar A)) →
+      Factorization identityArrow (funPost f ◦ family) → Factorization identityArrow family) :
+    ReflectsConstants f := by
+  intro P family given
+  let restricted : Factorization identityArrow (funPost f ◦ (family ◦ coreInclusion P)) :=
+    factorization_retarget (comp_assoc (coreInclusion P) family (funPost f))
+      (factorization_restrict given (coreInclusion P))
+  let lifted := reflects (core_isAn P) (family ◦ coreInclusion P) restricted
+  exact Realization.Objectwise.constantFactorization interval family
+    (Realization.ObjectwiseFamilies.coreObjects lifted)
+
+end SCT.FunctorialityUniversals.Conservativity
+
+/-! Cancel postcomposition in coherent conservativity along a specified
+factorization triangle. The supplied constant factor is posted through the
+actual naturality square before applying reflection for the composite. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.FunctorialityUniversals.Conservativity
+open SCT SCT.Operations SCT.Morphism SCT.Groupoid
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.Over SCT.Over.Factorization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C : CAT Γ}
+
+def cancelPostcomposition (p : MAP A B) (d : MAP B C) (q : MAP A C)
+    (image : (d ◦ p) =₁ q) (reflects : ReflectsConstants q) :
+    ReflectsConstants p := by
+  intro T family given
+  let posted := factorization_along_square (Constants.naturality d) given
+  have targetImage : (funPost d ◦ (funPost p ◦ family)) =₁ (funPost q ◦ family) := by
+    calc
+      _ =₁ (funPost d ◦ funPost p) ◦ family := by
+        exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ funPost (d ◦ p) ◦ family := by
+        exact funPost_comp p d ▷ family
+      _ =₁ _ := by
+        exact funPost_eq image ▷ family
+  exact reflects family (factorization_retarget targetImage posted)
+
+end SCT.FunctorialityUniversals.Conservativity

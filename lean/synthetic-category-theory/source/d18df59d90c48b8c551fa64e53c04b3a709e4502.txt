@@ -1,0 +1,150 @@
+import SCT.Tactics.Regrouping
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.ConstantPostcomposition
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS04_SliceCriterion.SliceAction
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.RelativeSliceTerminal
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.RelativeCosliceInitial
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS02_ConstructionsOnCones.ProjectedCones
+
+/-! # The arrow of a projected relative slice object
+
+Pending merge into RelativeSliceTerminal.
+
+A commuting square sends a point of a relative slice to a point of
+another relative slice. Its arrow is obtained by applying the bottom
+functor and identifying the variable endpoint by the given square.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.UniversalArrows.ProjectedLegs
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Triangle SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle.Coherence SCT.Ident.FunctorCoherence SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT.Tactics
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization SCT.Morphism.Family.Calculation
+open SCT.Equivalence SCT.Fibration.Pointwise SCT.Ident.EndpointTransport
+variable {Γ : Context} {C D E H : CAT Γ} (p : MAP C D) (d : MAP One C)
+
+private def postEvaluation {T : CAT Γ} (b : MAP One T) :
+    ((p ◁ const_evaluate d b) ∙ (comp_assoc b (const d) p ∙ (comp_assoc (terminate T) d p ▷ b))) =₂
+      const_evaluate (p ◦ d) b := by
+  let r := comp_assoc (terminate T) d p
+  let s := comp_assoc (terminate One) d p
+  let v := post_triangle p (const d) b (const_pre d b)
+  calc
+    _ =₂ (p ◁ const_over_terminal d) ∙ (v ∙ (r ▷ b)) := by
+      dsimp only [const_evaluate, v, post_triangle]
+      normalize_ident_whiskering
+    _ =₂ (p ◁ const_over_terminal d) ∙ (s ∙ ((s ⁻¹ ∙ v) ∙ (r ▷ b))) := by
+      normalize_ident_whiskering
+    _ =₂ (p ◁ const_over_terminal d) ∙
+        (s ∙ ((const_pre (p ◦ d) b ∙ (r ⁻¹ ▷ b)) ∙ (r ▷ b))) := by
+      in_context ((const_post_restrict d p b) ⁻¹)
+    _ =₂ ((p ◁ const_over_terminal d) ∙ s) ∙ const_pre (p ◦ d) b := by normalize_ident_whiskering
+    _ =₂ _ := by in_context ((postTerminal p d) ⁻¹)
+
+/-- Restricting to a point and evaluating the fixed endpoint commute with p. -/
+private def fixed {T U : CAT Γ} (J : MAP T U) (b : MAP One T) :
+    ((p ◁ const_evaluate d b) ∙ (comp_assoc b (const d) p ∙
+      ((((comp_assoc (terminate T) d p) ∙ const_pre (p ◦ d) J) ▷ b) ∙
+        (comp_assoc b J (const (p ◦ d))) ⁻¹))) =₂ const_evaluate (p ◦ d) (J ◦ b) := by
+  let r := comp_assoc b J (const (p ◦ d))
+  let t := const_pre (p ◦ d) J ▷ b
+  calc
+    _ =₂ (((p ◁ const_evaluate d b) ∙ (comp_assoc b (const d) p ∙
+        (comp_assoc (terminate T) d p ▷ b))) ∙ t) ∙ r ⁻¹ := by normalize_ident_whiskering
+    _ =₂ (const_evaluate (p ◦ d) b ∙ t) ∙ r ⁻¹ := by
+      in_context (postEvaluation p d b)
+    _ =₂ (const_over_terminal (p ◦ d) ∙ (const_pre (p ◦ d) b ∙ t)) ∙ r ⁻¹ := by
+      regroup
+    _ =₂ (const_over_terminal (p ◦ d) ∙ (const_pre (p ◦ d) (J ◦ b) ∙ r)) ∙ r ⁻¹ := by
+      in_context ((const_pre_iterated (p ◦ d) J b) ⁻¹)
+    _ =₂ _ := by
+      dsimp only [const_evaluate]
+      normalize_ident_whiskering
+
+variable (f : MAP E C) (g : MAP H D) (q : MAP E H) (u : (p ◦ f) =₁ (g ◦ q))
+
+private def moving {T U : CAT Γ} (k : MAP T C) (j : MAP U D) (J : MAP T U)
+    (v : (j ◦ J) =₁ (p ◦ k)) (B : Cone k f One) :
+    (((p ◁ B.match) ∙ (comp_assoc B.left k p ∙
+      ((v ▷ B.left) ∙ (comp_assoc B.left J j) ⁻¹))) ∙
+      (Projected.read k f j g J q p (v ⁻¹) u B).match ⁻¹) =₂
+      (Projected.rightNormal f g q p u B.right) ⁻¹ := by
+  dsimp only [Projected.read, changeEndpoints, Projected.leftNormal, restrict_triangle]
+  normalize_ident_whiskering
+
+section
+local notation "J" => SliceComparison.map p d
+local notation "v" => SliceComparison.projection p d
+local notation "given" => sliceFamily d
+local notation "next" => sliceFamily (p ◦ d)
+
+/-- The arrow read from the image of a slice object, with its given source frame. -/
+def sliceAt {x : MAP One C} (b : MAP One (Slice C d)) (h : (slice_projection d ◦ b) =₁ x) :
+    FamilySquare (restrict_family next (J ◦ b)) (Postcomposition.map p (SliceHomPoints.represented d b h))
+      ((p ◁ h) ∙ (comp_assoc b (slice_projection d) p ∙
+        restrict_triangle _ J v b)) (const_evaluate (p ◦ d) (J ◦ b)) := by
+  let act := SliceAction.sliceFamilyImage p d
+  let finish := FamilySquare.retarget (restrict_family given b)
+    h (const_evaluate d b)
+  let arrow := FamilySquare.compose (FamilySquare.postcompose p finish)
+    (FamilySquare.compose (FamilySquare.postRestriction p given b)
+      (FamilySquare.compose (act.restrict b) (FamilySquare.restrictTwice next J b).inverse))
+  exact arrow.adjust (id₂ _) (fixed p d J b)
+
+variable (B : Cone (slice_projection d) f One)
+local notation "result" => Projected.read _ _ _ _ J q p (v ⁻¹) u B
+
+/-- The arrow of a projected slice point is the image of its original arrow,
+with the comparison square at its source. -/
+def slice :
+    FamilySquare (SliceHomPoints.represented (p ◦ d) (Cone.left result) (Cone.match result))
+      (Postcomposition.map p (SliceHomPoints.represented d B.left B.match))
+      ((Projected.rightNormal f g q p u B.right) ⁻¹) (id₂ _) := by
+  let start := FamilySquare.retarget (restrict_family next (J ◦ B.left))
+    (Cone.match result) (const_evaluate (p ◦ d) (J ◦ B.left))
+  let arrow := sliceAt p d B.left B.match
+  exact (FamilySquare.compose arrow start.inverse).adjust
+    (moving p f g q u _ _ J v B) (Single.comp₂_inverseR _)
+end
+
+section
+local notation "J" => CosliceComparison.map p d
+local notation "v" => CosliceComparison.projection p d
+local notation "given" => cosliceFamily d
+local notation "next" => cosliceFamily (p ◦ d)
+
+/-- The arrow read from the image of a coslice object, with its given target frame. -/
+def cosliceAt {x : MAP One C} (b : MAP One (Coslice C d)) (h : (coslice_projection d ◦ b) =₁ x) :
+    FamilySquare (restrict_family next (J ◦ b)) (Postcomposition.map p (CosliceHomPoints.represented d b h))
+      (const_evaluate (p ◦ d) (J ◦ b)) ((p ◁ h) ∙ (comp_assoc b (coslice_projection d) p ∙
+        restrict_triangle _ J v b)) := by
+  let act := SliceAction.cosliceFamilyImage p d
+  let finish := FamilySquare.retarget (restrict_family given b)
+    (const_evaluate d b) h
+  let arrow := FamilySquare.compose (FamilySquare.postcompose p finish)
+    (FamilySquare.compose (FamilySquare.postRestriction p given b)
+      (FamilySquare.compose (act.restrict b) (FamilySquare.restrictTwice next J b).inverse))
+  exact arrow.adjust (fixed p d J b) (id₂ _)
+
+variable (B : Cone (coslice_projection d) f One)
+local notation "result" => Projected.read _ _ _ _ J q p (v ⁻¹) u B
+
+/-- The arrow of a projected coslice point is the image of its original arrow,
+with the comparison square at its target. -/
+def coslice :
+    FamilySquare (CosliceHomPoints.represented (p ◦ d) (Cone.left result) (Cone.match result))
+      (Postcomposition.map p (CosliceHomPoints.represented d B.left B.match))
+      (id₂ _) ((Projected.rightNormal f g q p u B.right) ⁻¹) := by
+  let start := FamilySquare.retarget (restrict_family next (J ◦ B.left))
+    (const_evaluate (p ◦ d) (J ◦ B.left)) (Cone.match result)
+  let arrow := cosliceAt p d B.left B.match
+  exact (FamilySquare.compose arrow start.inverse).adjust
+    (Single.comp₂_inverseR _) (moving p f g q u _ _ J v B)
+end
+
+end SCT.UniversalArrows.ProjectedLegs

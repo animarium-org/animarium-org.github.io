@@ -1,0 +1,95 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS05_UniversalFamilies.ContractibleFibers
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFibers.BaseChangeCartesianFibers
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS05_Closure.BaseChange
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS05_Closure.Composition
+import SCT.Axiom.Bundles
+
+/-! A map of left or of right fibrations is an equivalence when it induces
+equivalences on fibers, `lem:Equivalence_Of_Left_Fibrations_Fiberwise`.
+Only the fiber test at c = q(b) in the context of the universal b is used.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Functoriality]
+namespace SCT.FunctorialityUniversals.UniversalFamilies.FiberwiseEquivalence
+open SCT SCT.Operations SCT.Equivalence SCT.Over SCT.Contexts SCT.Contexts.Recovery
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.MappingAnima.Core SCT.Fibration
+open SCT.Ident.Coherence SCT.Isomorphism SCT.Triangle SCT.Square.Gluing SCT.Morphism
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+section AtFamily
+variable {Δ : Context} {C P R : CAT Δ} {X Y : CategoryOverBase C}
+    (F : FunctorOverBase X Y) (b : MAP P Y.category)
+local notation "c" => Y.map ◦ b
+local notation "src" => Over.BaseChange.canonical c X
+local notation "dst" => Over.BaseChange.canonical c Y
+
+/-- The induced map is the cartesian map of the actual specified triangle. -/
+def map := (Over.BaseChange.Cartesian.map src dst F).functor
+
+private def point : Cone Y.map c P := ⟨b, id₁ P, (comp_unitR c) ⁻¹⟩
+
+/-- Pull the equivalence on the families over c back along the section
+specified by b. The right leg of the inserted square is the original
+projection to P. -/
+def projectionIsEquiv (e : IsEquiv (map F b)) (fiber : Cone F.functor b R)
+    (universal : IsPullback fiber) : IsEquiv fiber.right := by
+  let test := point (Y := Y) b
+  let square := Over.BaseChange.Cartesian.Fibers.cone src dst F test
+    (pullback_factor test) (pullback_factor_β test) fiber
+  have inserted : IsPullback square := Over.BaseChange.Cartesian.Fibers.isPullback
+    src dst F test (pullback_factor test) (pullback_factor_β test) fiber universal
+  exact left_isEquiv_from_isPullback e (cone_swap square) (SwappedCone.isPullback (e := inserted))
+
+def contractible (b : MAP One Y.category) (e : IsEquiv (map F b)) :
+    IsContractible (Pullback F.functor b) :=
+  equiv_transport (terminal_identification _ _)
+    (projectionIsEquiv F b e (pullback_cone F.functor b) (pullback_cone_isPullback _ _))
+end AtFamily
+
+variable {Γ : Context} {C : CAT Γ} {X Y : CategoryOverBase C} (F : FunctorOverBase X Y)
+private def compositeCone : Cone X.map (id₁ C) X.category :=
+  ⟨id₁ _, Y.map ◦ F.functor,
+   (comp_unitL _) ⁻¹ ∙ (F.cell ⁻¹ ∙ comp_unitR _)⟩
+
+private def compositeUniversal : IsPullback (compositeCone F) :=
+  isPullback_from_left_isEquiv (id_isEquiv C) (compositeCone F) (id_isEquiv _)
+
+def leftFibration (leftX : IsLeftFibration X.map) (leftY : IsLeftFibration Y.map) :
+    IsLeftFibration F.functor :=
+  Composition.cancelLeft F.functor Y.map leftY
+    (Fibration.BaseChange.left (compositeCone F) (compositeUniversal F) leftX)
+
+def rightFibration (rightX : IsRightFibration X.map) (rightY : IsRightFibration Y.map) :
+    IsRightFibration F.functor :=
+  Composition.cancelRight F.functor Y.map rightY
+    (Fibration.BaseChange.right (compositeCone F) (compositeUniversal F) rightX)
+
+variable {W : Contexts.Core Γ (extend Γ (coreAnima Y.category))}
+    (P : Products.Data W) (PU : Products.Universal W P)
+    (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+    (e : Equiv (S.total (One : CAT (extend Γ (coreAnima Y.category)))) (MappingAnima.Core.Core Y.category))
+    (recovery : IsEquiv (Contexts.Recovery.total S e (overCore F.functor).cone.right))
+    (rezk : RezkCondition Y.category) (segal : IsEquiv (short_edges Y.category))
+    (arrowSegal : IsEquiv (short_edges (Ar Y.category))) (squares : SquareCondition Y.category)
+local notation "b" => W.map (coreInclusion Y.category) ◦ generic S e
+
+def weakened : FunctorOverBase
+    (⟨W.obj X.category, W.map X.map⟩ : CategoryOverBase (W.obj C))
+    (⟨W.obj Y.category, W.map Y.map⟩ : CategoryOverBase (W.obj C)) :=
+  ⟨W.map F.functor, W.point F.cell ∙ (W.comp Y.map F.functor) ⁻¹⟩
+
+variable (fibers : IsEquiv (map (weakened (W := W) F) (W.map (coreInclusion Y.category) ◦ generic S e)))
+
+def left (leftX : IsLeftFibration X.map) (leftY : IsLeftFibration Y.map) : IsEquiv F.functor :=
+  leftOfContractibleFibers rezk segal arrowSegal squares SCT.Axiom.Functoriality.functoriality P PU S U O e recovery
+    (contractible _ _ fibers) (leftFibration F leftX leftY)
+
+def right (rightX : IsRightFibration X.map) (rightY : IsRightFibration Y.map) : IsEquiv F.functor :=
+  rightOfContractibleFibers rezk segal arrowSegal squares SCT.Axiom.Functoriality.functoriality P PU S U O e recovery
+    (contractible _ _ fibers) (rightFibration F rightX rightY)
+
+end SCT.FunctorialityUniversals.UniversalFamilies.FiberwiseEquivalence

@@ -1,0 +1,102 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS05_FiberwiseFibrations.TransportPreservesVerticalLifts
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS02_Preservation.StructureIndependence
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS03_TransportFunctors.Theory
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS05_ProductsOfSquares.ProjectionSquares.ProductProjectionSquares
+import SCT.Axiom.Bundles
+
+/-! The three necessary conditions for a cocartesian fibration over a product.
+The fiber projection lands in the literal first factor. The transport is that
+of the supplied fibration over the second factor.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Universality]
+namespace SCT.Fibration.Fiberwise.ProductBase
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.CocartesianFunctor SCT.Over SCT.Theory
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Product.Constructions
+open SCT.Terminal SCT.Terminal.Constructions SCT.Equivalence SCT.Ident.Specialization SCT.Ident.Coherence
+open SCT.Morphism SCT.Morphism.Family SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B C D E Q : CAT Γ}
+
+/-- Changing the base by an equivalence gives a pullback with identity top edge. -/
+private def baseSquare {k : MAP C D} {l : MAP C E} {h : MAP D E} (e : (h ◦ k) =₁ l) :
+    Cone h l C := ⟨k, id₁ C, (comp_unitR l) ⁻¹ ∙ e⟩
+
+private def basePullback {k : MAP C D} {l : MAP C E} {h : MAP D E} (e : (h ◦ k) =₁ l)
+    (he : IsEquiv h) : IsPullback (baseSquare e) :=
+  isPullback_cone_identification (cone_swap_twice (baseSquare e))
+    (SwappedCone.isPullback (e := isPullback_from_left_isEquiv he (cone_swap (baseSquare e)) (id_isEquiv _)))
+
+private def changeBase {k : MAP C D} {l : MAP C E} {h : MAP D E} (e : (h ◦ k) =₁ l)
+    (he : IsEquiv h) (a : MAP Q (Ar C)) (ha : IsCocartesianArrowOver l a) :
+    IsCocartesianArrowOver k a :=
+  Cocartesian.LocalBaseChange.over k l (id₁ C) h (baseSquare e).match (basePullback e he) a
+    (arrowOverTransport l (comp_unitL a ∙ (funPost_id _ _ ▷ a)) ha)
+
+variable (p : MAP C (A ×ₛ B))
+local notation "π" => (pr₂ : MAP (A ×ₛ B) B)
+local notation "q" => (π ◦ p)
+
+/-- The second product projection is a base change of the first factor over the point. -/
+def projection (A B : CAT Γ) : IsCocartesianFibration (pr₂ : MAP (A ×ₛ B) B) :=
+  SCT.Theory.UnivalentTheory.cocartesianBaseChange pr₂ (terminate A) pr₁ (terminate B)
+    (cone_swap (TerminalBase.product_cone (f := terminate A) (g := terminate B))).match
+    (SwappedCone.isPullback (e := TerminalBase.product_cone_isPullback))
+    (SCT.Theory.SegalTheory.terminalCocartesian (terminate A))
+
+/-- The given functor preserves cocartesian lifts over the second factor,
+for any chosen cocartesian structure on the composite. -/
+def preserves (given : IsCocartesianFibration p) (second : IsCocartesianFibration q) :
+    IsCocartesian q π p (comp_unitL q) (SCT.Axiom.Rezk.rezk _) second (projection A B) :=
+  StructureIndependence.changeSource q π p (comp_unitL q) (SCT.Axiom.Rezk.rezk _)
+    (SCT.Theory.UnivalentTheory.cocartesianComposition p π given (projection A B)) second (projection A B)
+    (SCT.Theory.UnivalentTheory.compositeCocartesianFunctor p π given (projection A B))
+
+variable (b : MAP One B)
+local notation "F" => Pullback π b
+local notation "ks" => FiberInput.fiberMap q π p (comp_unitL q) b
+local notation "h" => (pr₁ ◦ Cone.left (pullback_cone π b))
+
+/-- Projection from the canonical fiber of the product to its first coordinate. -/
+def coordinateIsEquiv : IsEquiv (h : MAP F A) := by
+  let c := cone_swap (ProductProjection.second (D := A) b)
+  have hc : IsEquiv (pullback_factor c) := SwappedCone.isPullback (e := ProductProjection.secondIsPullback b)
+  have proj : (h ◦ pullback_factor c) =₁ (pr₁ : MAP (A ×ₛ One) A) :=
+    comp_unitL _ ∙ (pair_β₁ _ _ ∙ ((pr₁ ◁ (pullback_factor_β c).left) ∙ comp_assoc _ _ _))
+  exact equiv_cancel_right _ _ hc (equiv_transport (proj ⁻¹) (product_unitR_isEquiv A))
+
+/-- The first coordinate of the restriction of `p` to the fiber over `b`. -/
+def fiberProjection : MAP (Pullback q b) A := pr₁ ◦ (p ◦ (pullback_cone q b).left)
+
+private def coordinate : (h ◦ ks) =₁ fiberProjection p b :=
+  (pr₁ ◁ (FiberInput.fiberMapImage q π p (comp_unitL q) b).left) ∙ comp_assoc _ _ _
+
+private def inverseCoordinate : ((coordinateIsEquiv (A := A) b).inverse ◦ fiberProjection p b) =₁ ks :=
+  comp_unitL _ ∙ (((coordinateIsEquiv b).left_inverse_law ⁻¹ ▷ ks) ∙
+    ((comp_assoc _ _ _) ⁻¹ ∙ ((coordinateIsEquiv b).inverse ◁ (coordinate p b) ⁻¹)))
+
+/-- The functor from the fiber to the literal first factor is cocartesian. -/
+def fiber (given : IsCocartesianFibration p) : IsCocartesianFibration (fiberProjection p b) :=
+  SCT.Theory.UnivalentTheory.cocartesianBaseChange _ ks (id₁ _) (coordinateIsEquiv b).inverse
+    (baseSquare (inverseCoordinate p b)).match
+    (basePullback (inverseCoordinate p b) (equiv_inverse (coordinateIsEquiv b)))
+    (FiberMapPullback.cocartesian q π p (comp_unitL q) b given)
+
+/-- Transport along a second-coordinate arrow preserves fiber-cocartesian families. -/
+def transport
+    (given : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+    {s t : MAP One B} (v : MorphismFamily s t) (alpha : MAP Q (Ar (Pullback q s)))
+    (ha : IsCocartesianArrowOver (fiberProjection p s) alpha) :
+    IsCocartesianArrowOver (fiberProjection p t)
+      (funPost (FiberTransport.Cocartesian.map q s t v (SCT.Axiom.Rezk.rezk _) second) ◦ alpha) :=
+  changeBase (inverseCoordinate p t) (equiv_inverse (coordinateIsEquiv t)) _
+    (TransportPreservesVerticalLifts.transport q π p (comp_unitL q) second
+      (projection A B) (preserves p given second) v given alpha
+      (changeBase (coordinate p s) (coordinateIsEquiv s) alpha ha))
+
+end SCT.Fibration.Fiberwise.ProductBase

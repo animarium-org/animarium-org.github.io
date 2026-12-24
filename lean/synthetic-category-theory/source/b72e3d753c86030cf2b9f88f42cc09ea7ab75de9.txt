@@ -1,0 +1,110 @@
+import SCT.VolumeI.Chapter06_Functoriality.S05_Subcategories.SS02_FunctorCategories.FullyFaithfulFunctorCategories
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS04_SliceCriterion.SliceComparison
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.CosliceComparison
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS01_GenericPoint.RecoveryAxiom
+import SCT.Axiom.Bundles
+
+/-! Full faithfulness and the squares of slices and coslices (manuscript 905).
+Changing the variable endpoint is a pullback. Its comparison map is precisely
+the native Hom action at the identity functor and the constant vertex.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Weakening]
+  [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum] [SCT.Axiom.TerminalSum]
+  [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+  [SCT.Axiom.EmptyCategory] [SCT.Axiom.EmptyStrict] [SCT.Axiom.Universality]
+namespace SCT.FunctorialityUniversals.FullyFaithful.Slices
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Pullback.Squares
+open SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Fibration.Pointwise
+open SCT.Theory SCT.FunctorialityUniversals.FundamentalTheorem SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Inverses SCT.Terminal SCT.Terminal.Constructions SCT.Contexts SCT.Fibration.LiftRecognition
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B : CAT Γ} (F : MAP A B) (a : MAP One A)
+
+namespace Slice
+local notation "vertex" => SliceComparison.Vertex.square F a
+local notation "act" => CompositionFunctoriality.map F (id₁ A) (const a)
+
+def square : Cone (slice_projection (F ◦ a)) F (Slice A a) :=
+  ⟨SliceComparison.map F a, slice_projection a, SliceComparison.projection F a⟩
+
+private def image : cone_restrict act vertex ≅ᶜ square F a where
+  left := id₂ _
+  right := Functoriality.baseImage F _ _ _ _ (id₂ _) (id₂ _)
+  compatible := by
+    dsimp only [square, SliceComparison.projection, cone_restrict]
+    exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+
+def ofAction (h : IsEquiv act) : IsPullback (square F a) :=
+  isPullback_cone_identification (image F a) (restrictIsPullback _ _ (SliceComparison.Vertex.universal F a) h)
+
+def action (h : IsPullback (square F a)) : IsEquiv act :=
+  restrictionIsEquiv _ _ (SliceComparison.Vertex.universal F a)
+    (isPullback_cone_identification (cone_inverse (image F a)) h)
+
+def atSource (x : MAP One A) (h : IsPullback (square F a)) : IsEquiv (CompositionFunctoriality.map F x a) :=
+  Functoriality.inputIsEquiv F ((comp_unitL x) ⁻¹) ((const_over_terminal a ∙ const_pre a x) ⁻¹)
+    (HomTransport.restrictAction F _ _ x (action F a h))
+end Slice
+
+namespace Coslice
+local notation "vertex" => NativeCosliceSquare.TargetVertex.square F a
+local notation "act" => CompositionFunctoriality.map F (const a) (id₁ A)
+
+def square : Cone (coslice_projection (F ◦ a)) F (Coslice A a) :=
+  ⟨CosliceComparison.map F a, coslice_projection a, CosliceComparison.projection F a⟩
+
+private def image : cone_restrict act vertex ≅ᶜ square F a where
+  left := id₂ _
+  right := Functoriality.baseImage F _ _ _ _ (id₂ _) (id₂ _)
+  compatible := by
+    dsimp only [square, CosliceComparison.projection, cone_restrict]
+    exact Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _)
+
+def ofAction (h : IsEquiv act) : IsPullback (square F a) :=
+  isPullback_cone_identification (image F a) (restrictIsPullback _ _ (NativeCosliceSquare.TargetVertex.universal F a) h)
+
+def action (h : IsPullback (square F a)) : IsEquiv act :=
+  restrictionIsEquiv _ _ (NativeCosliceSquare.TargetVertex.universal F a)
+    (isPullback_cone_identification (cone_inverse (image F a)) h)
+
+def atTarget (y : MAP One A) (h : IsPullback (square F a)) : IsEquiv (CompositionFunctoriality.map F a y) :=
+  Functoriality.inputIsEquiv F ((const_over_terminal a ∙ const_pre a y) ⁻¹) ((comp_unitL y) ⁻¹)
+    (HomTransport.restrictAction F _ _ y (action F a h))
+end Coslice
+
+def SliceTest := (K : AN Γ) → (a : MAP One ((SCT.Axiom.extension K).weakening.obj A)) →
+  IsPullback (Slice.square ((SCT.Axiom.extension K).weakening.map F) a)
+def CosliceTest := (K : AN Γ) → (a : MAP One ((SCT.Axiom.extension K).weakening.obj A)) →
+  IsPullback (Coslice.square ((SCT.Axiom.extension K).weakening.map F) a)
+
+/-- Weaken the endpoint action at the total categories of both input families.
+The two beta laws restore the actual endpoints in the extended context. -/
+private def extendedAction (K : AN Γ) {P : CAT (extend Γ K)}
+    (x y : MAP P ((SCT.Axiom.extension K).weakening.obj A)) (pb : IsPullback (Functoriality.EndpointSquare.square F)) :
+    IsEquiv (CompositionFunctoriality.map ((SCT.Axiom.extension K).weakening.map F) x y) := by
+  let sum := (SCT.Axiom.extension K).sums
+  exact Functoriality.inputIsEquiv _ (sum.beta x) (sum.beta y)
+    (HomTransport.atPair F K (sum.extend x) (sum.extend y)
+      (Functoriality.EndpointSquare.native F pb _ _))
+
+def ofSlices (all : SliceTest F) : ContextualArrowTest.Condition F :=
+  Slice.atSource _ _ _ (all (ContextualArrowTest.pairAnima A) _)
+
+def ofCoslices (all : CosliceTest F) : ContextualArrowTest.Condition F :=
+  Coslice.atTarget _ _ _ (all (ContextualArrowTest.pairAnima A) _)
+
+/-- All three conditions of the slice criterion, with the original projection
+matching in each square and all anima contexts in the object quantifier. -/
+def criterion :
+    ((ContextualArrowTest.Condition F → SliceTest F) × (SliceTest F → ContextualArrowTest.Condition F)) ×
+    ((ContextualArrowTest.Condition F → CosliceTest F) × (CosliceTest F → ContextualArrowTest.Condition F)) := by
+  let toSquare := (FullyFaithfulFunctorCategories.characterization F).1.1
+  exact ⟨⟨fun ff K x => Slice.ofAction _ x (extendedAction F K _ _ (toSquare ff)), ofSlices F⟩,
+    ⟨fun ff K x => Coslice.ofAction _ x (extendedAction F K _ _ (toSquare ff)), ofCoslices F⟩⟩
+end SCT.FunctorialityUniversals.FullyFaithful.Slices

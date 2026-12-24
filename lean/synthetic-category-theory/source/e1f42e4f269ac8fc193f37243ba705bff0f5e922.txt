@@ -1,0 +1,85 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkRecovery
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionFunctoriality
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseFamilies
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseTheory
+import SCT.Axiom.Bundles
+
+/-! Reflection of a constant-arrow presentation along the projected Hom
+equivalence at the core. Both triangle corrections use the same reflection.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization]
+namespace SCT.FunctorialityUniversals.SectionTriangleReflection
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Equivalence
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Morphism.Family.Calculation
+variable {Γ : Context} {D C P : CAT Γ}
+
+
+private def reflectArrow (p : MAP D C) {x y : MAP P D}
+    (h : IsEquiv (CompositionFunctoriality.map p x y)) (a b : MorphismFamily x y)
+    (given : Postcomposition.map p a ≅ₘ Postcomposition.map p b) : a.arrow =₁ b.arrow := by
+  let r := id₁ P
+  let c := fun (v : MorphismFamily x y) => boundary_cone r (restrict_family v r)
+  let op := Functoriality.operation p x y (p ◦ x) (p ◦ y) (id₂ _) (id₂ _)
+  have restricted : Postcomposition.map p (restrict_family a r) ≅ₘ
+      Postcomposition.map p (restrict_family b r) := by
+    calc
+      _ ≅ₘ _ := Family.Calculation.reverse (FamilySquare.postRestriction p a r).comparison
+      _ ≅ₘ _ := retarget_family_comparison _ _ (restrict_family_comparison r given)
+      _ ≅ₘ _ := (FamilySquare.postRestriction p b r).comparison
+  have mapped : op.act (c a) ≅ᶜ op.act (c b) := by
+    apply boundaryComparison r
+    apply retarget_family_comparison
+    calc
+      _ ≅ₘ _ := Postcomposition.comparison p (boundaryImage r (restrict_family a r))
+      _ ≅ₘ _ := restricted
+      _ ≅ₘ _ := Postcomposition.comparison p
+        (Family.Calculation.reverse (boundaryImage r (restrict_family b r)))
+  have over := pullback_reflect _ _ (cone_compose (cone_inverse (op.computation (c b)))
+    (cone_compose mapped (op.computation (c a))))
+  let below := equiv_reflect h (pullback_factor (c a)) (pullback_factor (c b)) over
+  let compared := cone_compose (pullback_factor_β (c b))
+    (cone_compose (cone_action_One (universal (f := x) (g := y)) below) (cone_inverse (pullback_factor_β (c a))))
+  exact comp_unitR b.arrow ∙ (compared.left ∙ (comp_unitR a.arrow) ⁻¹)
+
+
+open SCT.Theory SCT.Isomorphism SCT.MappingAnima.Core SCT.Over.Factorization
+
+/-- A corewise Hom equivalence reflects a projected comparison with a
+family already represented by a constant. The output includes both frames. -/
+def identify (p : MAP D C) {x y : MAP P D}
+    (a b : MorphismFamily x y) (center : MAP P D)
+    (constant : (identity_family center).arrow =₁ a.arrow)
+    (comp : Postcomposition.map p a ≅ₘ Postcomposition.map p b)
+    (test : IsEquiv (CompositionFunctoriality.map p (x ◦ coreInclusion P) (y ◦ coreInclusion P))) :
+    Σ delta : x =₁ y, MorphismFamilyIdentification One b (identification_family delta) := by
+  let k := coreInclusion P
+  have atCore : Postcomposition.map p (restrict_family a k) ≅ₘ
+      Postcomposition.map p (restrict_family b k) := by
+    calc
+      _ ≅ₘ _ := Family.Calculation.reverse (FamilySquare.postRestriction p a k).comparison
+      _ ≅ₘ _ := retarget_family_comparison _ _ (restrict_family_comparison k comp)
+      _ ≅ₘ _ := (FamilySquare.postRestriction p b k).comparison
+  have detected := reflectArrow p test (restrict_family a k) (restrict_family b k) atCore
+  have components : Factorization identityArrow (b.arrow ◦ k) := by
+    refine ⟨center ◦ k, ?_⟩
+    calc
+      _ =₁ (identityArrow ◦ center) ◦ k := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (identity_family center).arrow ◦ k := by exact InverseTriangle.constantComparison center ▷ k
+      _ =₁ a.arrow ◦ k := by exact constant ▷ k
+      _ =₁ _ := by exact detected
+  let whole := SCT.Theory.LocalizationTheory.objectwiseConstantFactorization b.arrow (Realization.ObjectwiseFamilies.coreObjects components)
+  let folded := triangle whole ∙ (InverseTriangle.constantComparison (factor whole)) ⁻¹
+  exact ⟨Recovery.FromConstant.identification b (factor whole) folded,
+    Family.Calculation.reverse (Recovery.FromConstant.recovery b (factor whole) folded)⟩
+
+end SCT.FunctorialityUniversals.SectionTriangleReflection

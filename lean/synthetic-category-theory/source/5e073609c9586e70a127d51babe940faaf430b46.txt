@@ -1,0 +1,161 @@
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS01_BeckChevalley.BeckChevalley
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS10_UniversalFamilies.LeftAdjointUniqueness
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS04_InverseData.InverseDataCancellation.InverseDataTriangleCancellation
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS04_InverseData.InverseDataCancellation.InverseDataComposition
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+
+/-! Being a cocartesian functor does not depend on the chosen cocartesian
+structures.
+
+`IsCocartesian` is inverse data for the Beck–Chevalley transformation, which is
+built from a chosen left adjoint section of directed source evaluation for both
+`p` and `q`. The manuscript treats these sections as unique. Here the change is
+made explicit.
+
+* Source side: two left adjoint sections of the same functor are identified
+  (`LeftAdjointUniqueness`), and the transformation is the target counit
+  restricted along the posted section, so it changes by a parameter square.
+* Target side: the counit of one adjunction factors as an invertible comparison
+  of the two left adjoints followed by the counit of the other. Two out of
+  three then moves inverse data from one counit to the other.
+
+Manuscript: Section 4.7. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk]
+namespace SCT.Fibration.CocartesianFunctor.StructureIndependence
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing
+open SCT.Isomorphism SCT.Ident.Coherence SCT.Adjunction SCT.Adjunction.HomComparison SCT.Theory
+open SCT.DirectedPullback SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context}
+
+section TwoOutOfThree
+variable {P C : CAT Γ} {x y z : MAP P C}
+  (segal : IsEquiv (short_edges C)) (arrowSegal : IsEquiv (short_edges (Ar C)))
+  (squares : SquareCondition C)
+
+/-- If `a` and a composite `a ; b` are invertible, so is `b`. -/
+def ofCompositeFirst {a : MorphismFamily x y} {b : MorphismFamily y z} {c : MorphismFamily x z}
+    (first : InverseData a) (composite : compose segal a b ≅ₘ c) (total : InverseData c) :
+    InverseData b := by
+  let inverse : InverseData first.right :=
+    InverseData.cancelSecondInTriangle segal arrowSegal squares first first.rightTriangle
+  have back : compose segal first.right (compose segal a b) ≅ₘ b := by
+    calc
+      _ ≅ₘ compose segal (compose segal first.right a) b := by
+        exact reverse (associativity segal arrowSegal squares _ _ _)
+      _ ≅ₘ compose segal (identity_family y) b := by
+        exact composeComparison segal (first.rightTriangle.comparison segal) (refl _)
+      _ ≅ₘ b := by exact SCT.Triangle.Unit.FamilyPresentations.sourceUnit b segal
+  exact (InverseData.compose segal arrowSegal squares inverse (total.change (reverse composite))).change back
+end TwoOutOfThree
+
+section Adjoints
+variable {C D P : CAT Γ} {l l' : MAP C D} {r : MAP D C}
+    (adj : Data l r) (adj' : Data l' r)
+local notation "sc" => SCT.Axiom.Segal.segal C
+local notation "sd" => SCT.Axiom.Segal.segal D
+
+/-- The comparison `l x → l' x` of two left adjoints of `r`: the mate of the unit of `adj'`. -/
+def comparison (x : MAP P C) : MorphismFamily (l ◦ x) (l' ◦ x) := toLeft adj sd (unitAt adj' x)
+
+private def triangle (x : MAP P C) :
+    compose sd (comparison adj adj' x) (comparison adj' adj x) ≅ₘ identity_family (l ◦ x) := by
+  calc
+    _ ≅ₘ toLeft adj sd (compose sc (unitAt adj' x) (Postcomposition.map r (comparison adj' adj x))) := by
+      exact reverse (LeftAdjointUniqueness.post adj _ _)
+    _ ≅ₘ toLeft adj sd (unitAt adj x) := by
+      exact composeComparison sd (Postcomposition.comparison l (rightInverse adj' sc sd (SCT.Axiom.Segal.segal (Ar C)) (SCT.Axiom.SquareIsPullback.square_isPullback C) _)) (refl _)
+    _ ≅ₘ _ := by exact (LeftTriangle.presentation adj x).comparison sd
+
+/-- The comparison of two left adjoints is invertible. -/
+def comparisonInverse (x : MAP P C) : InverseData (comparison adj adj' x) :=
+  ⟨comparison adj' adj x, comparison adj' adj x,
+    (compositionPresentation sd _ _).changeResult (triangle adj adj' x),
+    (compositionPresentation sd _ _).changeResult (triangle adj' adj x)⟩
+
+/-- The counit of `adj` is the comparison followed by the counit of `adj'`. -/
+def counitFactorization (y : MAP P D) :
+    compose sd (comparison adj adj' (r ◦ y)) (counitAt adj' y) ≅ₘ counitAt adj y := by
+  calc
+    _ ≅ₘ toLeft adj sd (compose sc (unitAt adj' (r ◦ y)) (Postcomposition.map r (counitAt adj' y))) := by
+      exact reverse (LeftAdjointUniqueness.post adj _ _)
+    _ ≅ₘ toLeft adj sd (identity_family (r ◦ y)) := by
+      exact composeComparison sd
+        (Postcomposition.comparison l ((RightTriangle.presentation adj' y).comparison sc)) (refl _)
+    _ ≅ₘ toLeft adj sd (toRight adj sc (counitAt adj y)) := by
+      exact composeComparison sd
+        (Postcomposition.comparison l (reverse ((RightTriangle.presentation adj y).comparison sc))) (refl _)
+    _ ≅ₘ _ := by exact leftInverse adj sc sd (SCT.Axiom.Segal.segal (Ar D)) (SCT.Axiom.SquareIsPullback.square_isPullback D) (counitAt adj y)
+
+/-- Inverse data moves from the counit of `adj` to the counit of `adj'`. -/
+def counitInverse {y : MAP P D} (given : InverseData (counitAt adj y)) :
+    InverseData (counitAt adj' y) :=
+  ofCompositeFirst sd (SCT.Axiom.Segal.segal (Ar D)) (SCT.Axiom.SquareIsPullback.square_isPullback D) (comparisonInverse adj adj' (r ◦ y))
+    (counitFactorization adj adj' y) given
+end Adjoints
+
+section Functors
+variable {C D S : CAT Γ} (p : MAP C S) (q : MAP D S) (a : MAP C D)
+  (h : (id₁ S ◦ p) =₁ (q ◦ a)) (rezkP : RezkCondition (category p (id₁ S)))
+  (first first' : IsCocartesianFibration p) (second second' : IsCocartesianFibration q)
+local notation "F" => funPost (C := SCT.Morphism.Walking.«[1]») a
+local notation "Eq" => DirectedEvaluation.source q
+
+/-- The raw counit restriction behind `IsCocartesian`. -/
+private def rawInverse (given : IsCocartesian p q a h rezkP first second) :
+    InverseData (restrict_family second.adjunction.counit (F ◦ first.sectionFunctor)) :=
+  InverseData.ofSquare (originalSquare p q a h rezkP first second) given
+
+/-- Changing the chosen structure on the target fibration. -/
+def changeTarget (given : IsCocartesian p q a h rezkP first second) :
+    IsCocartesian p q a h rezkP first second' := by
+  let y := F ◦ first.sectionFunctor
+  let old : InverseData (counitAt second.adjunction y) :=
+    (rawInverse p q a h rezkP first second given).retarget (comp_assoc y Eq second.sectionFunctor)
+      (comp_unitL y)
+  let new : InverseData (counitAt second'.adjunction y) :=
+    counitInverse second.adjunction second'.adjunction old
+  exact ofCounitInverse p q a h rezkP first second'
+    (InverseData.ofSquare (FamilySquare.retarget _ _ _) new)
+
+/-- Changing the chosen structure on the source fibration. -/
+def changeSource (given : IsCocartesian p q a h rezkP first second) :
+    IsCocartesian p q a h rezkP first' second := by
+  let change : first.sectionFunctor =₁ first'.sectionFunctor :=
+    LeftAdjointUniqueness.identification first.adjunction first'.adjunction
+  exact ofCounitInverse p q a h rezkP first' second
+    (InverseData.ofSquare (FamilySquare.parameter second.adjunction.counit (F ◁ change)).inverse
+      (rawInverse p q a h rezkP first second given))
+
+/-- Being a cocartesian functor does not depend on the chosen cocartesian
+structures of the source and target fibrations. -/
+def changeStructures (given : IsCocartesian p q a h rezkP first second) :
+    IsCocartesian p q a h rezkP first' second' :=
+  changeTarget p q a h rezkP first' second second'
+    (changeSource p q a h rezkP first first' second given)
+end Functors
+end SCT.Fibration.CocartesianFunctor.StructureIndependence
+
+namespace SCT.Fibration.CocartesianFunctor.StructureIndependence
+
+/-- Use the choices of the supplied theory throughout. -/
+def changeSourceWith (theory : SCT.Theory.UnivalentTheory) :=
+  @changeSource ⟨fun {_} C => theory.segal C⟩ ⟨fun {_} C => theory.squares C⟩
+    ⟨fun {_} C => theory.rezk C⟩
+
+/-- Use the choices of the supplied theory throughout. -/
+def changeStructuresWith (theory : SCT.Theory.UnivalentTheory) :=
+  @changeStructures ⟨fun {_} C => theory.segal C⟩ ⟨fun {_} C => theory.squares C⟩
+    ⟨fun {_} C => theory.rezk C⟩
+
+/-- Use the choices of the supplied theory throughout. -/
+def changeTargetWith (theory : SCT.Theory.UnivalentTheory) :=
+  @changeTarget ⟨fun {_} C => theory.segal C⟩ ⟨fun {_} C => theory.squares C⟩
+
+end SCT.Fibration.CocartesianFunctor.StructureIndependence

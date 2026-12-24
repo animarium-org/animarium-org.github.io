@@ -1,0 +1,112 @@
+import SCT.VolumeI.Chapter03_Constructions.S05_SliceCategories.SS01_VerticalArrows.ProductVerticalArrows
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS06_TerminalExponentiability.TerminalMapsExponentiable.TerminalProducts
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.BaseChangeEquivalences
+
+/-! Over the terminal base, vertical arrows in the pulled-back target normalize
+to the pullback of ordinary arrows. Both endpoint equations use the same
+product presentations and their full relative comparison triangles.
+
+Manuscript: Section 3.6. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.RelativeDiagramSlice.TerminalBaseArrows
+open SCT SCT.Operations SCT.Over SCT.Over.Identifications.OverBase
+open SCT.Morphism SCT.Morphism.Walking SCT.Over.RelativeArrows
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Equivalence
+open SCT.Product.UniversalProperty.Calculus
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} (Y C : CategoryOverBase (One : CAT Γ))
+
+/-- Ordinary arrows, regarded as a category over the terminal base. -/
+def ordinary : CategoryOverBase (One : CAT Γ) := ⟨Ar C.category, terminate _⟩
+
+def ordinaryEndpoint (point : MAP (One : CAT Γ) «[1]») : FunctorOverBase (ordinary C) C :=
+  ⟨evAt point, terminal_identification _ _⟩
+
+def productPresentation : BaseChange.Presentation Y.map C :=
+  DependentProduct.TerminalMap.productSquare Y.map
+
+local notation "canonicalTarget" => BaseChange.canonical Y.map C
+local notation "productTarget" => productPresentation Y C
+local notation "canonicalArrows" => BaseChange.canonical Y.map (ordinary C)
+local notation "productArrows" => productPresentation Y (ordinary C)
+
+def targetComparison : FunctorOverBase (canonicalTarget).over (productTarget).over :=
+  BaseChange.comparison canonicalTarget productTarget
+
+def comparison : FunctorOverBase (RelativeArrows.object (canonicalTarget).over) (canonicalArrows).over :=
+  comp_over (BaseChange.comparison productArrows canonicalArrows)
+    (comp_over (ProductFamily.comparison Y.category C.category)
+      (Functoriality.map (targetComparison Y C)))
+
+def isEquiv : IsEquiv (comparison Y C).functor :=
+  equiv_compose _ _
+    (equiv_compose _ _
+      (Functoriality.preservesEquivalence (targetComparison Y C)
+        (BaseChange.comparisonEquivalence canonicalTarget productTarget).isEquiv)
+      (ProductFamily.isEquiv Y.category C.category))
+    (BaseChange.comparisonEquivalence productArrows canonicalArrows).isEquiv
+
+/-- The endpoint map in the original canonical pullback presentations. -/
+def endpoint (point : MAP (One : CAT Γ) «[1]») :
+    FunctorOverBase (canonicalArrows).over (canonicalTarget).over :=
+  BaseChange.map canonicalArrows canonicalTarget (ordinaryEndpoint C point)
+
+/-- On literal products, base change of endpoint evaluation has the expected
+variable coordinate and its original structural triangle. -/
+def productEndpointImage (point : MAP (One : CAT Γ) «[1]») : IdentificationOver (A := One)
+    (BaseChange.map productArrows productTarget (ordinaryEndpoint C point))
+    (ProductFamily.ordinaryEndpoint Y.category C.category point) := by
+  apply ProductFamilies.compare
+  calc
+    _ =₁ evAt point ◦ pr₂ := by
+      exact (BaseChange.projectionLift productTarget
+        (comp_over (ordinaryEndpoint C point) (productArrows).projection)).identification
+    _ =₁ _ := by exact (pair_β₂ _ _) ⁻¹
+
+/-- The entire endpoint triangle survives all three presentation transports. -/
+def endpointImage (point : MAP (One : CAT Γ) «[1]») : IdentificationOver (A := One)
+    (comp_over (endpoint Y C point) (comparison Y C))
+    (RelativeArrows.endpoint (canonicalTarget).over point) := by
+  let change := Functoriality.map (targetComparison Y C)
+  let unpack := ProductFamily.comparison Y.category C.category
+  let returnTarget := BaseChange.comparison productTarget canonicalTarget
+  let returnArrows := BaseChange.comparison productArrows canonicalArrows
+  let productEndpoint := BaseChange.map productArrows productTarget (ordinaryEndpoint C point)
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (endpoint Y C point) returnArrows) (comp_over unpack change)) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _
+        (comp_over (comp_over returnTarget productEndpoint) (comp_over unpack change)) := by
+      exact (BaseChange.comparisonNaturality productArrows canonicalArrows productTarget canonicalTarget
+        (ordinaryEndpoint C point)).symm.precompose _
+    IdentificationOver (A := One) _
+        (comp_over returnTarget (comp_over productEndpoint (comp_over unpack change))) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _
+        (comp_over returnTarget (comp_over (ProductFamily.ordinaryEndpoint Y.category C.category point)
+          (comp_over unpack change))) := by
+      exact ((productEndpointImage Y C point).precompose _).postcompose _
+    IdentificationOver (A := One) _
+        (comp_over returnTarget (comp_over (comp_over
+          (ProductFamily.ordinaryEndpoint Y.category C.category point) unpack) change)) := by
+      exact (IdentificationOver.associator _ _ _).symm.postcompose _
+    IdentificationOver (A := One) _
+        (comp_over returnTarget (comp_over (RelativeArrows.endpoint (productTarget).over point) change)) := by
+      exact ((ProductFamily.endpointImage Y.category C.category point).precompose _).postcompose _
+    IdentificationOver (A := One) _
+        (comp_over returnTarget (comp_over (targetComparison Y C)
+          (RelativeArrows.endpoint (canonicalTarget).over point))) := by
+      exact (Functoriality.endpointImage (targetComparison Y C) point).postcompose _
+    IdentificationOver (A := One) _
+        (comp_over (comp_over returnTarget (targetComparison Y C))
+          (RelativeArrows.endpoint (canonicalTarget).over point)) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _
+        (comp_over (id_over (canonicalTarget).over) (RelativeArrows.endpoint (canonicalTarget).over point)) := by
+      exact (BaseChange.comparisonTriangle canonicalTarget productTarget).precompose _
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.leftUnit _
+
+end SCT.RelativeDiagramSlice.TerminalBaseArrows
+

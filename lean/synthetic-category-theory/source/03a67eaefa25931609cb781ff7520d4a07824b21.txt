@@ -1,0 +1,211 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.CocartesianTriangleLongEdge
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.CosliceRightFibration
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS04_Theorem.EquivalenceCriterion
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.SliceDirectedHom
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.EndpointEvaluation.EndpointSquare
+import SCT.VolumeI.Chapter04_Fibrations.S02_LeftRightFibrations.SS05_Closure.Composition
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.EquivalentLegs
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS07_MappingAnimaTest.MappingPullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS09_CoresOfFunctorCategories.CoreEmbeddings.CoreIdentifications
+import SCT.Axiom.Bundles
+
+/-! The source and target squares on the anima of arrows in 1434. Transport
+the core of the categorical evaluation square, including its matching, to the
+walking-arrow and point presentations.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Weakening]
+  [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum] [SCT.Axiom.TerminalSum]
+  [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+namespace SCT.Fibration.Objectwise
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory
+open SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D : CAT Γ} (a : MAP One («[1]» (Γ := Γ))) (p : MAP C D)
+local notation "U_" Z:arg => coreFunUncurrying (C := «[1]») (D := Z)
+local notation "V_" Z:arg => coreFunComparison (C := «[1]») (D := Z)
+
+private def endpoint (Z : CAT Γ) :
+    mapPost (C := One) (evAt (C := Z) a) =₁ mapPre a ◦ U_ Z := by
+  apply (Core.liftIdentification (core_isAn (Ar Z)) _).identification
+  calc
+    _ =₁ evAt a ◦ coreInclusion (Ar Z) := by exact coreNatural _
+    _ =₁ evAt a ◦ (mappingInclusion «[1]» Z ◦ U_ Z) := by exact evAt a ◁ mappingInclusion_coreUncurrying ⁻¹
+    _ =₁ (evAt a ◦ mappingInclusion «[1]» Z) ◦ U_ Z := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (coreInclusion Z ◦ mapPre a) ◦ U_ Z := by exact Realization.Endpoints.mappingVertex a ▷ _
+    _ =₁ _ := by exact comp_assoc _ _ _
+
+local notation "native" => MappingAnima.Pullbacks.mappedCone One (Composition.pointSquare a p)
+local notation "changed" => cone_change_left (endpoint a D) native
+local notation "remapped" => Composite.cone (U_ D) (mapPre a) changed
+local notation "source" => cone_restrict (V_ C) remapped
+
+private def cancelPresentation {Z T : CAT Γ} (h : MAP (Map «[1]» Z) T) :
+    ((h ◦ U_ Z) ◦ (V_ Z)) =₁ h := by
+  calc
+    _ =₁ h ◦ (U_ Z ◦ V_ Z) := by exact comp_assoc _ _ _
+    _ =₁ h ◦ id₁ _ := by exact h ◁ (coreFunUncurrying_isEquiv (C := «[1]») (D := Z)).right_inverse_law ⁻¹
+    _ =₁ _ := by exact comp_unitR _
+
+private def postArrow : (source).left =₁ mapPost (C := «[1]») p :=
+  cancelPresentation _ ∙ (CoreOfFun.post p ▷ V_ C)
+
+private def atPoint : (source).right =₁ mapPre (D := C) a :=
+  cancelPresentation _ ∙ (endpoint a C ▷ V_ C)
+
+def square : Cone (mapPre (D := D) a) (mapPost (C := One) p) (Map «[1]» C) :=
+  cone_change_legs source (mapPost p) (mapPre a) (postArrow a p) (atPoint a p)
+
+def ofCategorical (given : IsPullback (Composition.pointSquare a p)) : IsPullback (square a p) := by
+  apply isPullback_cone_identification (cone_change_legs_β _ _ _ _ _)
+  apply restrictIsPullback _ _ _ coreFunComparison_isEquiv
+  apply EquivalentLegs.compositeIsPullback _ _ _ coreFunUncurrying_isEquiv
+  exact isPullback_change_left _ _ (MappingAnima.Pullbacks.preserves One _ given)
+
+def ofLeft (given : IsLeftFibration p) : IsPullback (square zero p) :=
+  ofCategorical zero p (EndpointCriterion.sourceIsPullback p given)
+
+def ofRight (given : IsRightFibration p) : IsPullback (square one p) :=
+  ofCategorical one p (EndpointCriterion.targetIsPullback p given)
+
+private def nativeOfSquare (given : IsPullback (square a p)) : IsPullback native := by
+  have t : IsPullback source :=
+    isPullback_cone_identification (cone_inverse (cone_change_legs_β _ _ _ _ _)) given
+  have r : IsPullback remapped := equiv_cancel_right (V_ C) _ coreFunComparison_isEquiv
+    (equiv_transport (pullback_factor_restrict _ _) t)
+  have old := EquivalentLegs.compositeReflectsPullback _ _ _ coreFunUncurrying_isEquiv changed r
+  exact isPullback_cone_identification (cone_change_left_inverse _ _)
+    (isPullback_change_left _ _ old)
+
+private def evaluatorCore {I J X : CAT Γ} {u : MAP I X} {v : MAP J X}
+    {Q R : CAT Γ} (e : MAP Q R) (s : Cone u v R) (t : Cone u v Q)
+    (image : cone_restrict e s ≅ᶜ t) (universal : IsPullback s)
+    (given : IsPullback (MappingAnima.Pullbacks.mappedCone One t)) :
+    IsEquiv (mapPost (C := One) e) := by
+  apply restrictionIsEquiv _ _ (MappingAnima.Pullbacks.preserves One s universal)
+  exact isPullback_cone_identification (cone_inverse (cone_compose
+    (MappingAnima.Pullbacks.compare (I := One) image) (MappingAnima.Pullbacks.restrictMapped (I := One) e s))) given
+
+def sourceCore (given : IsPullback (square zero p)) :
+    IsEquiv (mapPost (C := One) (DirectedEvaluation.source p)) :=
+  evaluatorCore (DirectedEvaluation.source p) _ _ (Pointwise.CosliceEvaluationFrames.evaluationImage p)
+    (DirectedPullback.Endpoint.sourceIsPullback p) (nativeOfSquare zero p given)
+
+def targetCore (given : IsPullback (square one p)) :
+    IsEquiv (mapPost (C := One) (DirectedEvaluation.target p)) :=
+  evaluatorCore (DirectedEvaluation.target p) _ _ (Pointwise.SliceDirectedHom.evaluationImage p)
+    (DirectedPullback.Endpoint.targetIsPullback p) (nativeOfSquare one p given)
+
+/-- The core of a base-changed map is an equivalence whenever the original
+map is an equivalence on cores. This applies to any presented pullback. -/
+def coreOfBaseChange {A B Z Q : CAT Γ} {f : MAP A Z} {g : MAP B Z}
+    (c : Cone f g Q) (pb : IsPullback c) (e : IsEquiv (mapPost (C := One) f)) :
+    IsEquiv (mapPost (C := One) c.right) :=
+  SCT.Pullback.Constructions.left_isEquiv_from_isPullback e (cone_swap (MappingAnima.Pullbacks.mappedCone One c))
+    (SwappedCone.isPullback (e := MappingAnima.Pullbacks.preserves One c pb))
+
+open SCT.Fibration.Cocartesian.TriangleStages SCT.Over.BaseChange
+
+/-- Two successive lifts with a prescribed initial object lift the whole
+Segal triangle. Both stages are actual base changes of source evaluation. -/
+def sourceTriangle (given : IsPullback (square zero p)) :
+    IsEquiv (mapPost (C := One) (evaluation p)) := by
+  let e := sourceCore p given
+  have first := coreOfBaseChange _ (Cartesian.squareUniversal (middleOver p)
+    (targetOverLast p) (targetOver p)) e
+  have second := coreOfBaseChange _ (Cartesian.squareUniversal (triangleSource (A := C))
+    (middle p) (sourceOver p)) e
+  exact equiv_transport (mapPost_comp _ _) (equiv_compose _ _ second first)
+
+
+open SCT.Fibration.Cocartesian
+
+/-- Restrict a lifted triangle to its diagonal. The square uses the
+identification recovered from the full long-edge cone. -/
+def diagonalSquare :
+    Cone (TriangleLongEdge.read p) (DirectedEvaluation.source p) (Triangle.Triangles C) :=
+  ⟨evaluation p, Triangle.edge₁, TriangleLongEdge.naturality p⟩
+
+def diagonalCore (given : IsPullback (square zero p)) :
+    IsPullback (MappingAnima.Pullbacks.mappedCone One (diagonalSquare p)) :=
+  SCT.Pullback.Constructions.isPullback_from_left_isEquiv (sourceCore p given) _ (sourceTriangle p given)
+
+/-- Fixing the source gives an equivalence on the cores of the actual coslices. -/
+def cosliceCore (x : MAP One C) (given : IsPullback (square zero p)) :
+    IsEquiv (mapPost (C := One) (CosliceRightFibration.map p x)) :=
+  coreOfBaseChange _ (CosliceRightFibration.mapUniversal p x) (sourceCore p given)
+
+namespace TargetTriangle
+open SCT.Over SCT.Over.BaseChange SCT.Triangle SCT.Theory
+set_option quotPrecheck false
+local notation "E" => DirectedEvaluation.target p
+local notation "Tgt" => DirectedPullback.category (id₁ D) p
+local notation "ep" => DirectedPullback.Endpoint.target p
+local notation "pb" => DirectedPullback.Endpoint.targetIsPullback p
+local notation "frame" => Pointwise.SliceDirectedHom.evaluationImage p
+local notation "arrows" => (⟨Ar C, ev₁⟩ : CategoryOverBase C)
+local notation "inputs" => (⟨Tgt, (ep).right⟩ : CategoryOverBase C)
+
+private def triangles : Presentation (ev₀ : MAP (Ar C) C) arrows :=
+  ⟨Triangles C, triangle_cone C, SCT.Axiom.Segal.segal C⟩
+
+private def overTarget : FunctorOverBase arrows inputs := ⟨E, (frame).right⟩
+private def intermediate := canonical (ev₀ : MAP (Ar C) C) inputs
+local notation "mid" => intermediate p
+
+private def overFirst : Presentation (ev₁ : MAP (Ar D) D)
+    (⟨Ar C, p ◦ ev₀⟩ : CategoryOverBase D) where
+  category := (mid).category
+  cone := Cone.Pasting.flatten ev₀ p (cone_swap ep) (cone_swap (mid).cone)
+  universal := Pullback.Pasting.pasteIsPullback ev₀ p (cone_swap ep) (SwappedCone.isPullback (e := pb))
+    (cone_swap (mid).cone) (SwappedCone.isPullback (e := (mid).universal))
+
+private def overSource : FunctorOverBase (⟨Ar C, p ◦ ev₀⟩ : CategoryOverBase D)
+    (⟨Tgt, ev₀ ◦ (ep).left⟩ : CategoryOverBase D) :=
+  ⟨E, Morphism.Family.Postcomposition.evaluation zero p ∙ ((ev₀ ◁ (frame).left) ∙ comp_assoc _ _ _)⟩
+
+local notation "last" => (edge₀ : MAP (Triangles D) (Ar D))
+local notation "base" => pullback_cone (ev₁ ◦ last) p
+local notation "inserted" => Insertion.cone last ev₁ ep pb base
+private def target : Presentation (ev₁ : MAP (Ar D) D)
+    (⟨Tgt, ev₀ ◦ (ep).left⟩ : CategoryOverBase D) where
+  category := Pullback (ev₁ ◦ last) p
+  cone := Cone.Pasting.flatten (ep).left ev₀ (cone_swap (triangle_cone D)) (cone_swap inserted)
+  universal := Pullback.Pasting.pasteIsPullback (ep).left ev₀ _ (SwappedCone.isPullback (e := SCT.Axiom.Segal.segal D))
+    _ (SwappedCone.isPullback (e := Insertion.isPullback last ev₁ ep pb base
+      (SCT.Pullback.Constructions.pullback_cone_isPullback _ _)))
+
+/-- Lift the last short edge at the prescribed target and then lift the first
+at the resulting middle object. -/
+def evaluation : MAP (Triangles C) (Pullback (ev₁ ◦ last) p) :=
+  (Cartesian.map (overFirst p) (target p) (overSource p)).functor ◦
+    (Cartesian.map (triangles) mid (overTarget p)).functor
+
+def core (given : IsPullback (square one p)) :
+    IsEquiv (mapPost (C := One) (evaluation p)) := by
+  let e := targetCore p given
+  have lastStage := coreOfBaseChange _ (Cartesian.squareUniversal (triangles) mid (overTarget p)) e
+  have firstStage := coreOfBaseChange _ (Cartesian.squareUniversal (overFirst p) (target p) (overSource p)) e
+  exact equiv_transport (mapPost_comp _ _) (equiv_compose _ _ lastStage firstStage)
+end TargetTriangle
+
+open SCT.FunctorialityUniversals.FundamentalTheorem SCT.Theory
+/-- The objectwise test supplies the strong surjectivity input of 6.3.8. -/
+def leftOfFullyFaithful (given : IsPullback (square zero p))
+    (ff : ContextualArrowTest.Condition (DirectedEvaluation.source p)) :
+    IsLeftFibration p :=
+  (characterization _).2 ⟨ff, equiv_section (sourceCore p given)⟩
+
+def rightOfFullyFaithful (given : IsPullback (square one p))
+    (ff : ContextualArrowTest.Condition (DirectedEvaluation.target p)) :
+    IsRightFibration p :=
+  (characterization _).2 ⟨ff, equiv_section (targetCore p given)⟩
+
+end SCT.Fibration.Objectwise

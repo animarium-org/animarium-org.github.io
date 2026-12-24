@@ -1,0 +1,89 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalWeakeningAdjunction
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalTestAmbient
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS06_Frobenius.Theory
+import SCT.Axiom.Bundles
+
+/-! Realize any contextual interval as the restriction of a functor on the
+actual external product. Inserting the weakened external pullback gives a
+cartesian square for the actual contextual interval projection.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery]
+namespace SCT.Fibration.IntervalTest.Contextual
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Equivalence
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Product.Constructions
+open SCT.Ident.Coherence SCT.Contexts SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} (K : AN Γ)
+local notation "E" => SCT.Axiom.extension K
+local notation "W" => ContextExtension.weakening (SCT.Axiom.extension K)
+local notation "sumK" => ContextExtension.sums (SCT.Axiom.extension K)
+local notation "I" => («[1]» : CAT Γ)
+local notation "J" => («[1]» : CAT (SCT.extend Γ K))
+local notation "J₀" => (One : CAT (SCT.extend Γ K))
+local notation "i" => IsEquiv.inverse (Equiv.isEquiv (PreservesWalkingInterval.interval (ContextExtension.interval (SCT.Axiom.extension K))))
+local notation "insertInterval" => (productMap (id₁ J₀) i) ◦ product_unitL_inverse J
+local notation "externalize" => Sums.Data.map sumK insertInterval
+local notation "frob" => Sums.Frobenius.forward sumK J₀ I
+local notation "order" => swap (C := I) (D := Sums.Data.total sumK J₀)
+local notation "base" => productMap (Equiv.functor (ContextExtension.terminalSum (SCT.Axiom.extension K))) (id₁ I)
+
+def totalInterval : MAP ((sumK).total J) (K.category ×ₛ I) := base ◦ (order ◦ (frob ◦ externalize))
+
+def totalIntervalIsEquiv : IsEquiv (totalInterval K) := by
+  have inserted := equiv_compose _ _ (product_unitL_inverse_isEquiv J)
+    (Product.Equivalences.mapIsEquiv _ _ (id_isEquiv J₀) (equiv_inverse (E).interval.interval.isEquiv))
+  exact equiv_compose _ _ (equiv_compose _ _ (equiv_compose _ _ (SCT.Theory.ContextTheory.sumMapIsEquiv insertInterval inserted)
+    (SCT.Theory.ContextTheory.frobeniusIsEquiv J₀ I)) (swap_isEquiv _ _))
+    (Product.Equivalences.mapIsEquiv _ _ (E).terminalSum.isEquiv (id_isEquiv I))
+
+def sectionMap : MAP J (Contexts.Core.obj W (K.category ×ₛ I)) := (sumK).flatten (totalInterval K)
+variable {S : CAT Γ} (v : MAP («[1]» : CAT (SCT.extend Γ K)) ((SCT.Axiom.extension K).weakening.obj S))
+def family : MAP (K.category ×ₛ I) S := (sumK).extend v ◦ (totalIntervalIsEquiv K).inverse
+
+def evaluation : (Contexts.Core.map W (family K v) ◦ sectionMap K) =₁ v := by
+  let eqv := totalIntervalIsEquiv K
+  have recovered : (family K v ◦ totalInterval K) =₁ (sumK).extend v :=
+    comp_unitR _ ∙ (((sumK).extend v ◁ eqv.left_inverse_law ⁻¹) ∙ comp_assoc _ _ _)
+  calc
+    _ =₁ (sumK).flatten (family K v ◦ totalInterval K) := by exact ((sumK).flattenPost _ _) ⁻¹
+    _ =₁ (sumK).flatten ((sumK).extend v) := by exact (Contexts.Core.point W recovered) ▷ _
+    _ =₁ _ := by exact ((sumK).beta v) ⁻¹
+
+variable {C : CAT Γ} (p : MAP C S)
+local notation "raw" => Contexts.Internal.ConeTransport.cone W (pullback_cone p (family K v))
+local notation "outer" => cone_swap raw
+local notation "hu" => SwappedCone.isPullback (e := SCT.Theory.ContextTheory.weakeningPullbackIsPullback (A := K) p (family K v))
+local notation "rect" => cone_change_left ((evaluation K v) ⁻¹) (cone_swap (pullback_cone (Contexts.Core.map W p) v))
+
+/-- Both projections and their matching into the weakened selected pullback. -/
+def square := Insertion.cone (sectionMap K) (Contexts.Core.map W (family K v)) outer hu rect
+
+def squareImage : SCT.Cone.Pasting.flatten (sectionMap K) (Contexts.Core.map W (family K v)) outer
+    (square K v p) ≅ᶜ rect := Insertion.image _ _ _ _ _
+
+def universal : IsPullback (square K v p) := Insertion.isPullback _ _ _ _ _
+  (isPullback_change_left _ _ (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)))
+
+/-- The selected external fibration supplies an actual adjoint section after
+weakening its original directed source evaluation. -/
+def weakenedEvaluation (test : Condition p) :
+    Adjunction.LeftAdjointSection (Contexts.Core.map W
+      (DirectedEvaluation.source (pullback₂ (f := p) (g := family K v)))) :=
+  Weakening.leftAdjointSection W (E).finite.products (E).interval _ (test K _)
+
+/-- Given a cocartesian structure on the weakening of this one external
+projection, ordinary Chapter 4 base change yields the actual interval
+fibration in the extended context. -/
+def along (weakened : IsCocartesianFibration (Contexts.Core.map W (pullback₂ (f := p) (g := family K v)))) :
+    IsCocartesianFibration (pullback₂ (f := Contexts.Core.map W p) (g := v)) :=
+  SCT.Theory.UnivalentTheory.cocartesianBaseChange _ _ (square K v p).right (sectionMap K)
+    (square K v p).match (universal K v p) weakened
+end SCT.Fibration.IntervalTest.Contextual
+end

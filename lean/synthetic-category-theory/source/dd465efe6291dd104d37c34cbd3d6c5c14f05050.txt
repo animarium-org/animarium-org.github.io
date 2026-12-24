@@ -1,0 +1,203 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.EndpointCompositionAssociativity.EndpointMixedComposition
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS07_AlsoCartesian.CartesianUnitHomAction
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS05_FiberwiseFibrations.FramedCartesianSquare
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS05_FiberwiseFibrations.FramedCocartesianSquare
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS04_HomTransport.CartesianFiberTransportHom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.Axiom.Bundles
+
+/-! For u : s → t and w : t → b, factor an outgoing arrow first through
+the cartesian lift of w and then transpose along the adjunction for u.
+Pasting with the cartesian square for w gives the relative Hom over wu.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+namespace SCT.Fibration.FiberTransport.CartesianTransportOutgoing
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.Fiberwise SCT.Fibration.Pointwise SCT.Theory
+open SCT.Adjunction SCT.Adjunction.HomComparison SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.RelativeAdjunctions
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Equivalence SCT.Ident.Coherence SCT.FunctorialityUniversals SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {E B : CAT Γ} (p : MAP E B) (given : IsCartesianFibration p)
+  {s t b : MAP One B} (u : MorphismFamily s t) (w : MorphismFamily t b)
+  {l : MAP (Pullback p s) (Pullback p t)} (adj : Data l (Cartesian.map p s t u (SCT.Axiom.Rezk.rezk _) given))
+  (x : MAP One (Pullback p s)) (z : MAP One (Pullback p b))
+local notation "i(" a ")" => (pullback_cone p a).left
+local notation "frame(" a "," y ")" => PrescribedBaseImages.frame (pullback_cone p a) y
+local notation "y" => Cartesian.map p t b w (SCT.Axiom.Rezk.rezk _) given ◦ z
+local notation "α" => CartesianFiberTransportHom.liftAt p given w z
+local notation "X" => i(s) ◦ x
+local notation "Y" => i(t) ◦ y
+local notation "Z" => i(b) ◦ z
+local notation "outer" => FramedCartesianSquare.square p α X frame(t,y) frame(b,z) frame(s,x)
+local notation "ku" => FiberHomFrames.basePoint u
+local notation "left" => Functoriality.map p X Y s t frame(s,x) frame(t,y)
+local notation "inner" => pullback_cone left ku
+
+open SCT.Morphism.Family.Calculation SCT.Triangle.Segal
+open scoped SCT.Morphism.Family.Calculation
+
+local notation "β" => retarget_family (Postcomposition.map p α) frame(t,y) frame(b,z)
+local notation "basePost" => Composition.Postcompose.map (SCT.Axiom.Segal.segal B) s t b β
+
+/-- The bottom composite of the cartesian square represents the specified
+composite of base arrows, including its endpoint frames. -/
+def compositeImage : (basePost ◦ ku) =₁ FiberHomFrames.basePoint (compose (SCT.Axiom.Segal.segal B) u w) := by
+  let r := terminate (One : CAT Γ)
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ Composition.Postcompose.onCone (SCT.Axiom.Segal.segal B) s t b β (boundary_cone r (restrict_family u r)) :=
+      Composition.Postcompose.computation _ _ _ _ _ _
+    _ ≅ᶜ boundary_cone r (compose (SCT.Axiom.Segal.segal B) (restrict_family u r) (restrict_family w r)) :=
+      boundaryComparison r (composeComparison (SCT.Axiom.Segal.segal B) (boundaryImage r _)
+        (restrict_family_comparison r (CartesianFiberTransportHom.baseSquare p given w z).comparison))
+    _ ≅ᶜ boundary_cone r (restrict_family (compose (SCT.Axiom.Segal.segal B) u w) r) :=
+      boundaryComparison r (restrictComposition _ _ _ _)
+    _ ≅ᶜ _ := cone_inverse (extension_image _ _)
+
+/-- Fiber the actual cartesian Hom square of w at the point representing u. -/
+def pasted := cone_change_right (compositeImage p given u w z) (Projected.Fibers.fiber outer ku inner)
+
+def pastedUniversal : IsPullback (pasted p given u w x z) := by
+  apply RightArrowChange.isPullback
+  apply SwappedCone.isPullback
+  apply SCT.Pullback.Pasting.pasteIsPullback
+  · apply SwappedCone.isPullback
+    apply FramedCartesianSquare.universal
+    let J := pullback_cone p b
+    let input := DirectedPullback.lift (id₁ B) p (DirectedPullback.arrowCone (id₁ B) p
+      (t ◦ J.right) J.left (Contravariant.input p t b w))
+    exact chosenLiftCartesianOver p (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) given input
+      (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) One one_isAn z X
+  · exact SwappedCone.isPullback (e := pullback_cone_isPullback _ _)
+
+local notation "incoming" => CartesianFiberTransportHom.comparison p given u x y
+local notation "outgoing" => CartesianFiberTransportHom.isEquiv p given w (l ◦ x) z
+local notation "transpose" => NativeEndpoints.Forward.map x y adj (SCT.Axiom.Segal.segal _)
+
+/-- The map from the Hom fiber over w to the Hom fiber over its composite with u. -/
+def map := (pullback_factor (pasted p given u w x z) ◦ (incoming ◦ transpose)) ◦ (outgoing).inverse
+
+def isEquiv : IsEquiv (map p given u w adj x z) :=
+  equiv_compose _ _ (equiv_inverse outgoing)
+    (equiv_compose _ _ (equiv_compose _ _
+      (NativeEndpoints.forwardIsEquiv x y adj (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback _))
+      (CartesianFiberTransportHom.isEquiv p given u x y)) (pastedUniversal p given u w x z))
+
+local notation "lx" => l ◦ x
+local notation "Lx" => i(t) ◦ lx
+local notation "κ" => CartesianLiftAssembly.unitLift p given u adj x
+local notation "pre" => Composition.Precompose.map (SCT.Axiom.Segal.segal E) X Lx Z κ
+local notation "preY" => Composition.Precompose.map (SCT.Axiom.Segal.segal E) X Lx Y κ
+local notation "postX" => Composition.Postcompose.map (SCT.Axiom.Segal.segal E) X Y Z α
+local notation "postL" => Composition.Postcompose.map (SCT.Axiom.Segal.segal E) Lx Y Z α
+local notation "incl" => CompositionFunctoriality.map i(t) lx y
+local notation "src" => pullback_cone (Functoriality.map p Lx Z t b frame(t,lx) frame(b,z)) (FiberHomFrames.basePoint w)
+local notation "dst" => pullback_cone (Functoriality.map p X Z s b frame(s,x) frame(b,z))
+  (FiberHomFrames.basePoint (compose (SCT.Axiom.Segal.segal B) u w))
+local notation "factor" => pullback_factor (pasted p given u w x z)
+local notation "cw" => CartesianFiberTransportHom.comparison p given w lx z
+
+private def onCartesianFactors :
+    ((dst).left ◦ (factor ◦ (incoming ◦ transpose))) =₁ (pre ◦ ((src).left ◦ cw)) := by
+  let h := incoming ◦ transpose
+  have pastedLeg : ((dst).left ◦ factor) =₁ (postX ◦ (inner).left) :=
+    (pullback_factor_β (pasted p given u w x z)).left
+  let postU := Composition.Postcompose.map (SCT.Axiom.Segal.segal E) X (i(s) ◦ (Cartesian.map p s t u (SCT.Axiom.Rezk.rezk _) given ◦ y)) Y (CartesianLiftAssembly.lastAt p given u y)
+  let vertical := CompositionFunctoriality.map i(s) x (Cartesian.map p s t u (SCT.Axiom.Rezk.rezk _) given ◦ y)
+  have iu : ((inner).left ◦ incoming) =₁ (postU ◦ vertical) := (CartesianFiberTransportHom.comparisonImage p given u x y).left
+  have iw : ((src).left ◦ cw) =₁ (postL ◦ incl) :=
+    (CartesianFiberTransportHom.comparisonImage p given w lx z).left
+  calc
+    _ =₁ ((dst).left ◦ factor) ◦ h := (comp_assoc _ _ _) ⁻¹
+    _ =₁ (postX ◦ (inner).left) ◦ h := pastedLeg ▷ h
+    _ =₁ postX ◦ (((inner).left ◦ incoming) ◦ transpose) :=
+      (postX ◁ (comp_assoc _ _ _) ⁻¹) ∙ comp_assoc _ _ _
+    _ =₁ postX ◦ ((postU ◦ vertical) ◦ transpose) :=
+      postX ◁ (iu ▷ transpose)
+    _ =₁ postX ◦ (preY ◦ incl) := postX ◁
+      ((CartesianUnitHomAction.formula p given u adj x y) ⁻¹ ∙ comp_assoc _ _ _)
+    _ =₁ (postX ◦ preY) ◦ incl := (comp_assoc _ _ _) ⁻¹
+    _ =₁ (pre ◦ postL) ◦ incl := Composition.Mixed.matching (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) κ α ▷ incl
+    _ =₁ _ := (pre ◁ iw ⁻¹) ∙ comp_assoc _ _ _
+
+/-- On the entire relative Hom over w the first projection is actual
+precomposition by the prescribed unit lift. -/
+def projection : ((dst).left ◦ map p given u w adj x z) =₁ (pre ◦ (src).left) := by
+  let inv := (outgoing).inverse
+  calc
+    _ =₁ ((dst).left ◦ (factor ◦ (incoming ◦ transpose))) ◦ inv := (comp_assoc _ _ _) ⁻¹
+    _ =₁ (pre ◦ ((src).left ◦ cw)) ◦ inv := onCartesianFactors p given u w adj x z ▷ inv
+    _ =₁ pre ◦ ((src).left ◦ (cw ◦ inv)) :=
+      (pre ◁ comp_assoc _ _ _) ∙ comp_assoc _ _ _
+    _ =₁ _ := pre ◁ (comp_unitR _ ∙ ((src).left ◁ (outgoing).right_inverse_law ⁻¹))
+
+local notation "transported" => cone_restrict (map p given u w adj x z) dst
+
+/-- A universal cone on the two prescribed base-arrow fibers whose first
+leg is literally precomposition and whose other leg is the original parameter. -/
+def square := cone_change_legs transported (pre ◦ (src).left) (src).right
+  (projection p given u w adj x z) (terminal_identification _ _)
+
+def universal : IsPullback (square p given u w adj x z) :=
+  isPullback_cone_identification (cone_change_legs_β _ _ _ _ _)
+    (restrictIsPullback _ _ (pullback_cone_isPullback _ _) (isEquiv p given u w adj x z))
+
+local notation "κB" => retarget_family (Postcomposition.map p κ) frame(s,x) frame(t,lx)
+local notation "basePre" => Composition.Precompose.map (SCT.Axiom.Segal.segal B) s t b κB
+local notation "kw" => FiberHomFrames.basePoint w
+
+/-- The other presentation of the base composite uses the projection of
+the unit lift and precomposes the prescribed outgoing arrow. -/
+def precomposeImage : (basePre ◦ kw) =₁ FiberHomFrames.basePoint (compose (SCT.Axiom.Segal.segal B) u w) := by
+  let r := terminate (One : CAT Γ)
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ Composition.Precompose.onCone (SCT.Axiom.Segal.segal B) s t b κB (boundary_cone r (restrict_family w r)) :=
+      Composition.Precompose.computation _ _ _ _ _ _
+    _ ≅ᶜ boundary_cone r (compose (SCT.Axiom.Segal.segal B) (restrict_family u r) (restrict_family w r)) :=
+      boundaryComparison r (composeComparison (SCT.Axiom.Segal.segal B)
+        (restrict_family_comparison r (CartesianLiftAssembly.baseSquare p given u x lx (unitAt adj x)).comparison)
+        (boundaryImage r _))
+    _ ≅ᶜ boundary_cone r (restrict_family (compose (SCT.Axiom.Segal.segal B) u w) r) :=
+      boundaryComparison r (restrictComposition _ _ _ _)
+    _ ≅ᶜ _ := cone_inverse (extension_image _ _)
+
+local notation "native" => FramedCocartesianSquare.square p κ Z frame(s,x) frame(t,lx) frame(b,z)
+
+/-- The fiber of the directed square and the adjoint-transpose square now
+have the same cospan, vertex, and legs. -/
+def directedFiber := cone_change_right (precomposeImage p given u w adj x)
+  (Projected.Fibers.fiber native kw src)
+
+/-- The outstanding comparison in one context is an equality between two
+matchings with identical legs. This is sufficient for the native fiber test. -/
+def directedUniversalOfMatching
+    (matching : (square p given u w adj x z).match =₂ (directedFiber p given u w adj x z).match) :
+    IsPullback (directedFiber p given u w adj x z) :=
+  isPullback_cone_identification (cone_retarget_match_identification _ _ matching)
+    (universal p given u w adj x z)
+
+section Families
+variable {P Q : CAT Γ} {s t b : MAP P B} (u : MorphismFamily s t) (w : MorphismFamily t b)
+  {l : MAP (Pullback p s) (Pullback p t)} (adj : Data l (Cartesian.map p s t u (SCT.Axiom.Rezk.rezk _) given))
+  (x : MAP Q (Pullback p s)) (z : MAP Q (Pullback p b))
+local notation "yq" => Cartesian.map p t b w (SCT.Axiom.Rezk.rezk _) given ◦ z
+local notation "last" => CartesianLiftAssembly.lastAt p given w z
+/-- On cartesian factorizations the operation is precomposition with the
+specific unit lift, with both source and target frames in the total category. -/
+def action (h : MorphismFamily (l ◦ x) yq) :
+    compose (SCT.Axiom.Segal.segal E) (CartesianLiftAssembly.composite p given u x (l ◦ x) (unitAt adj x))
+      (compose (SCT.Axiom.Segal.segal E) (Postcomposition.map i(t) h) last) ≅ₘ
+    compose (SCT.Axiom.Segal.segal E) (CartesianLiftAssembly.composite p given u x yq (toRight adj (SCT.Axiom.Segal.segal _) h)) last := by
+  exact followedBy (reverse (associativity (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) _ _ _))
+    (composeComparison _ (CartesianLiftAssembly.transpose p given u adj x yq h) (refl _))
+end Families
+end SCT.Fibration.FiberTransport.CartesianTransportOutgoing

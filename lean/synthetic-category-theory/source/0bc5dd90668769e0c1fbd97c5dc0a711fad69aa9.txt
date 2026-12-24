@@ -1,0 +1,91 @@
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.FamilyLiftDescent
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS10_IntervalTest.FamilyCompositionRecognition
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.FamilyLocalityTransport
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS09_WeakenedLocalArrows.LocalCocartesianCompositionRecognition
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS07_Recognition.CocartesianLiftRecognition
+import SCT.Axiom.Bundles
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+
+/-! Proposition 1371. In the context of an anima K, choose
+a local lift of the generic input and apply (2) there. Descending this
+specific lift gives the external family in the recognition principle 1307.
+Composition closure in the selected extensions also detects this family by
+testing each Hom map at the generic object of its target core.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+namespace SCT.Fibration.Cocartesian.CompositionRecognition
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Fibration.IntervalTest
+open SCT.Fibration.Recognition SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : CAT Γ} (p : MAP A B)
+/-- Condition (2) evaluated on the arrows in each selected anima extension. -/
+abbrev ContextualRecognition :=
+  (K : AN Γ) → (u : MAP One (Ar ((SCT.Axiom.extension K).weakening.obj A))) →
+    IsLocallyCocartesianArrow ((SCT.Axiom.extension K).weakening.map p) u →
+    IsCocartesianArrow ((SCT.Axiom.extension K).weakening.map p) u
+
+def liftsOfRecognition (localFibration : ContextTheory.IsLocallyCocartesianFibration p)
+    (recognize : ContextualRecognition p) : LiftRecognition.CocartesianLifts p :=
+  LiftRecognition.Cocartesian.externalLifts p fun K =>
+    genuineLift _ (localFibration.inExtension K) (recognize K)
+
+/-- Proposition 1371, (2) implies (1), by applying 1307 to the chosen families. -/
+def fibrationOfRecognition (localFibration : ContextTheory.IsLocallyCocartesianFibration p)
+    (recognize : ContextualRecognition p) {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories (Morphism.Walking.«[1]» (Γ := Γ))) :
+    IsCocartesianFibration p :=
+  LiftRecognition.Cocartesian.ofLifts p (liftsOfRecognition p localFibration recognize) interval
+
+/-- The same contextual condition (2) follows from (1). -/
+def recognitionOfFibration (given : IsCocartesianFibration p) : ContextualRecognition p :=
+  fun K => SCT.Theory.UnivalentTheory.cocartesianOfLocallyCocartesian _
+    (CorrectedEvaluation.fibration SCT.Theory.ContextTheory.ofAxioms K p given)
+
+section Closure
+variable (localFibration : SCT.Theory.ContextTheory.IsLocallyCocartesianFibration p)
+  (closure : (L : AN Γ) → Closed ((SCT.Axiom.extension L).weakening.map p))
+
+/-- Test the descended local arrow at the generic Hom datum after each
+substitution. All lifts and all uses of (3) lie in single extensions of Γ. -/
+def familyOfClosure (K : AN Γ) (u : MAP K.category (Ar A))
+    (given : IsLocallyCocartesianArrow ((SCT.Axiom.extension K).weakening.map p)
+      (FamilyLocalIntervalPoint.atPoint K u (Contexts.Recovery.generic (SCT.Axiom.extension K).sums (SCT.Axiom.extension K).terminalSum))) :
+    IsCocartesianArrowOver p u := by
+  intro Q an r z
+  let P : AN Γ := ⟨Q, an⟩
+  apply Family.hom p P (u ◦ r) z (localFibration.inExtension _) (closure _)
+  let reindex (L : AN Γ) (t : MAP L.category Q) :
+      IsLocallyCocartesianArrow ((SCT.Axiom.extension L).weakening.map p)
+        (FamilyLocalIntervalPoint.atGeneric L (u ◦ r) t) := by
+    let ext := SCT.Axiom.extension L
+    let aw := Contexts.ArrowTransport.map ext.finite.products ext.interval.interval A
+    let i := Contexts.Recovery.generic ext.sums ext.terminalSum
+    exact LocalArrowWeakening.changePoint _ (aw ◁ (ext.weakening.point ((comp_assoc t r u) ⁻¹) ▷ i))
+      (FamilyLocalityTransport.atGeneric K p u given L (r ◦ t))
+  exact reindex _ _
+
+/-- The implication (3) ⇒ (1) uses precisely the contextual composition
+condition obtained from (2), with the prescribed local lifts of p. -/
+def fibrationOfClosure {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories (Morphism.Walking.«[1]» (Γ := Γ))) :
+    IsCocartesianFibration p := by
+  apply LiftRecognition.Cocartesian.ofLifts p _ interval
+  intro P an x y v
+  let K : AN Γ := ⟨P, an⟩
+  let given := localFibration.inExtension K
+  let u := FamilyLiftDescent.family K p x y v given
+  exact ⟨u, familyOfClosure p localFibration closure K u
+    (FamilyLiftDescent.nativeLocal K p x y v given), FamilyLiftDescent.inputImage K p x y v given⟩
+end Closure
+
+end SCT.Fibration.Cocartesian.CompositionRecognition
+end

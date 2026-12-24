@@ -1,0 +1,80 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS04_HomTransport.FiberHomFrames
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.SliceHomCriterion
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS02_UniversalLifts.PrescribedNativeCobase
+import SCT.Axiom.Bundles
+
+/-! Composition with a cartesian lift identifies the actual Hom in the
+source fiber with the fiber of the ambient Hom action over its prescribed
+base arrow. The target object may carry an arbitrary base identification.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback]
+namespace SCT.RelativeAdjunctions.CartesianHomTransport
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Fibration SCT.Fibration.Pointwise
+open SCT.FunctorialityUniversals SCT.UniversalArrows.RelativeSliceHom SCT.Theory
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback
+open SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+variable {Γ : Context} {A B K : CAT Γ} {f : MAP A B} {b : MAP One B}
+  (s : Cone f b K) (us : IsPullback s) (x z : MAP One K)
+  (d : MAP One A) (alpha : MorphismFamily (s.left ◦ x) d)
+local notation "X" => s.left ◦ x
+local notation "Z" => s.left ◦ z
+local notation "first" => Postcomposition.map f alpha
+local notation "pt" => IsEquiv.inverse (TerminalFiberLifts.terminalHom s z x)
+local notation "baseId" => VerticalHomFiber.baseIdentity s z x
+local notation "baseCone" => cone_restrict baseId (universal (f := f ◦ Z) (g := f ◦ X))
+local notation "outer" => SliceHomCriterion.square f alpha Z
+local notation "inner" => VerticalHomFiber.square s us z x
+local notation "composite" => PrescribedNativeCobase.composite s z x pt (SCT.Axiom.Segal.segal B) d first
+local notation "postB" => Composition.Postcompose.map (SCT.Axiom.Segal.segal B) (f ◦ Z) (f ◦ X) (f ◦ d) first
+local notation "raw" => CompositionFunctoriality.map f Z d
+
+private def pasted : Cone raw composite (Hom K z x) :=
+  Projected.Fibers.fiber outer baseId inner
+
+private def pastedUniversal (h : IsEquiv (CartesianArrow.homMap f alpha.arrow Z)) :
+    IsPullback (pasted s us x z d alpha) :=
+  SwappedCone.isPullback (e := Pullback.Pasting.pasteIsPullback baseId postB
+    (cone_swap outer) (SwappedCone.isPullback (e := SliceHomCriterion.universalOfAction f alpha Z
+      (SliceDirectedHom.universalOfEquivalence f alpha Z (SCT.Axiom.Segal.segal B) (SCT.Theory.SegalTheory.cartesianDirectedHomPullback f alpha Z) h)))
+    (cone_swap inner) (SwappedCone.isPullback (e := VerticalHomFiber.universal s us z x)))
+
+variable {a : MAP One B} (v : MorphismFamily b a) (target : (f ◦ d) =₁ a)
+  (over : FamilySquare (Postcomposition.map f alpha) v (PrescribedBaseImages.frame s x) target)
+local notation "source" => PrescribedBaseImages.frame s z
+local notation "r" => Cone.right baseCone
+local notation "changed" => Changes.map source target
+
+private def compositeSquare : FamilySquare
+    (SCT.Triangle.Segal.compose (SCT.Axiom.Segal.segal B) (familyOfCone baseCone) (restrict_family first r))
+    (restrict_family v r) (source ▷ r) (target ▷ r) :=
+  (FamilySquare.compose (FamilySquare.ofIdentification
+    (SCT.Triangle.Unit.FamilyPresentations.sourceUnit (restrict_family v r) (SCT.Axiom.Segal.segal B)))
+    (SCT.Triangle.Segal.compositionSquare (SCT.Axiom.Segal.segal B) (VerticalFamilyImages.normalizedVertical s z x pt)
+      (over.restrict r))).adjust
+        (Single.comp₂_unitL _) (Single.comp₂_unitL _)
+
+private def baseImage : (changed ◦ composite) =₁ FiberHomFrames.basePoint v :=
+  FiberHomFrames.pointImage source target v composite r _
+    (PrescribedNativeCobase.compositeConeImage s z x pt (SCT.Axiom.Segal.segal B) d first)
+    (compositeSquare s x z d alpha v target over)
+
+local notation "framed" => Functoriality.map f Z d b a source target
+
+/-- The first leg literally includes the fiber arrow and postcomposes with
+the specified lift. Its matching is the pasted directed Hom matching. -/
+def square : Cone framed (FiberHomFrames.basePoint v) (Hom K z x) :=
+  FiberHomFrames.square v f Z d source target (baseImage s x z d alpha v target over) (pasted s us x z d alpha)
+
+def universalSquare (h : IsEquiv (CartesianArrow.homMap f alpha.arrow Z)) :
+    IsPullback (square s us x z d alpha v target over) :=
+  FiberHomFrames.universalSquare v f Z d source target _ _ (pastedUniversal s us x z d alpha h)
+
+end SCT.RelativeAdjunctions.CartesianHomTransport

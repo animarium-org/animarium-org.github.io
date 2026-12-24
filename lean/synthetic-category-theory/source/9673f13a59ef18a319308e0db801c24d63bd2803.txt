@@ -1,0 +1,93 @@
+import SCT.VolumeI.Chapter06_Functoriality.S05_Subcategories.SS04_Conservative.ConservativeCharacterization
+import SCT.VolumeI.Chapter06_Functoriality.S05_Subcategories.SS04_Conservative.ContextualConservativityTheory
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS01_GenericPoint.RecoveryAxiom
+import SCT.Axiom.Bundles
+
+/-! The two readings of the object quantifier in the conservative functor
+criterion: an arrow family over an anima, or a point of the weakened arrow
+category in that anima context.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Weakening]
+  [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum] [SCT.Axiom.TerminalSum]
+  [SCT.Axiom.Recovery]
+namespace SCT.FunctorialityUniversals.ConservativeCharacterization
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Isomorphism SCT.Contexts
+open SCT.FunctorCategory.Functoriality SCT.Over SCT.Over.Factorization SCT.Ident.Coherence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D : CAT Γ} (f : MAP C D)
+
+/-- The existing local formulation of the definition, in every anima extension. -/
+abbrev ContextualReflection :=
+  (X : AN Γ) → ContextualConservativity.ReflectsIsomorphisms ((SCT.Axiom.extension X).weakening.map f)
+
+def ofContextual
+    (localReflection : ContextualReflection f) : ReflectsIsomorphisms f := by
+  intro P _ a h
+  let lifted := SCT.Theory.ContextTheory.contextualReflectsConstants f localReflection a
+    (comp_over (Realization.isoComparison D (SCT.Axiom.Rezk.rezk D)) h)
+  exact comp_over (FunctorOverBase.functor_over (identityIso C) (identityIsoArrow C)) lifted
+
+section Extension
+variable (X : AN Γ)
+local notation "E" => SCT.Axiom.extension X
+local notation "W" => ContextExtension.weakening E
+local notation "S" => ContextExtension.sums E
+local notation "e" => ContextExtension.terminalSum E
+local notation "Q" => (SCT.Axiom.extension X).finite.products
+local notation "I" => (SCT.Axiom.extension X).interval.interval
+
+private def arrowChart (C : CAT Γ) : Equiv ((W).obj (Ar C)) (Ar ((W).obj C)) :=
+  ⟨ArrowTransport.map Q I C, ArrowTransport.mapIsEquiv Q I C ((E).functors.isEquiv «[1]» C)⟩
+
+private def presentArrow (a : MAP One (Ar ((W).obj C))) :
+    Factorization (ArrowTransport.map Q I C) a :=
+  factor_through_equiv (arrowChart X C).isEquiv a
+
+private def family (a : MAP One (Ar ((W).obj C))) : MAP X.category (Ar C) :=
+  (S).extend (factor (presentArrow X a)) ◦ (e).isEquiv.inverse
+
+/-- Every local arrow is the value of an external family at the generic point. -/
+private def familyImage (a : MAP One (Ar ((W).obj C))) :
+    ContextualConservativity.InAnima.localArrow S e Q I (family X a) =₁ a := by
+  let lift := presentArrow X a
+  let total := (S).extend (factor lift)
+  have cancel : (family X a ◦ (e).functor) =₁ total :=
+    comp_unitR _ ∙ ((total ◁ (e).isEquiv.left_inverse_law ⁻¹) ∙ comp_assoc _ _ _)
+  refine (triangle lift) ∙ (ArrowTransport.map Q I C ◁ ?_)
+  exact ((S).beta (factor lift)) ⁻¹ ∙ (Sums.Restriction.action S cancel ∙ ((S).flattenPost _ _) ⁻¹)
+
+def inContext (reflects : ReflectsIsomorphisms f) :
+    ContextualConservativity.ReflectsIsomorphisms ((W).map f) := by
+  intro a h
+  let b := family X a
+  let input := comp_over (Realization.isoComparison _ (SCT.Axiom.Rezk.rezk ((W).obj D))) h
+  let frame := (funPost ((W).map f) ◁ familyImage X a) ∙
+    ContextualConservativity.InAnima.localPost S e Q I f b
+  let given := GenericFactorization.Constants.readback (E).products S (E).sumUniversal e
+    (arrowChart X D) (ArrowTransport.constant Q I D) (funPost f ◦ b)
+    (factorization_retarget (frame ⁻¹) input)
+  let lifted := reflects X.witness b
+    (comp_over (FunctorOverBase.functor_over (identityIso D) (identityIsoArrow D)) given)
+  let constant := comp_over (Realization.isoComparison C (SCT.Axiom.Rezk.rezk C)) lifted
+  let localLift := ContextualConservativity.InAnima.localConstant S e Q I b constant
+  exact comp_over (FunctorOverBase.functor_over (identityIso _) (identityIsoArrow _))
+    (factorization_retarget (familyImage X a) localLift)
+end Extension
+
+/-- The same core-square criterion with condition (i) stated at local points
+of every weakened functor, using the existing contextual interface. -/
+def contextualCoreSquareCriterion
+    :
+    let square := Pullback.Squares.IsPullback (Realization.Conservative.square f)
+    (ContextualReflection f → square) × (square → ContextualReflection f) := by
+  let tests := coreSquareCriterion f
+  exact ⟨fun h => tests.1 (ofContextual f h), fun h X => inContext f X (tests.2 h)⟩
+
+end SCT.FunctorialityUniversals.ConservativeCharacterization

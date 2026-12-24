@@ -1,0 +1,85 @@
+import SCT.VolumeI.Chapter06_Functoriality.S05_Subcategories.SS04_Conservative.ConservativeCharacterization
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS04_ConservativeFibrations.RetractionConservativity
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS01_ArrowCoreSquares.ArrowHomTheory
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS02_IdentificationsInGroupoids.PullbackInvertibility.PullbackInvertibility
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS02_CoproductsAndFiniteCategories.UniversalityAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.Axiom.Bundles
+
+/-! Conservative functors after the seven-condition characterization:
+composition, functors admitting a retraction, endpoint evaluation, and left
+and right fibrations. All arrow tests range over arbitrary anima parameters.
+
+Manuscript: Section 6.4. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Universality]
+namespace SCT.FunctorialityUniversals.ConservativeFunctors
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Walking
+open SCT.Isomorphism SCT.Over SCT.Over.Factorization SCT.Equivalence SCT.Ident.Coherence
+open SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun SCT.FunctorCategory.Functoriality
+open SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus SCT.Product.ProductPairing
+open SCT.Cone SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Terminal SCT.Theory
+open SCT.FunctorialityUniversals.ConservativeCharacterization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C P : CAT Γ}
+
+/-- Reflect the supplied Iso factor first along g, then along f. -/
+def compose (f : MAP A B) (g : MAP B C) (hf : ReflectsIsomorphisms f) (hg : ReflectsIsomorphisms g) :
+    ReflectsIsomorphisms (g ◦ f) := by
+  intro P an a h
+  have image : (funPost (g ◦ f) ◦ a) =₁ (funPost g ◦ (funPost f ◦ a)) :=
+    comp_assoc _ _ _ ∙ ((funPost_comp f g) ⁻¹ ▷ a)
+  exact hf an a (hg an (funPost f ◦ a) (factorization_retarget image h))
+
+def ofRetraction (f : MAP A B) (r : Retraction f) : ReflectsIsomorphisms f := by
+  intro P _ a h
+  let family : MorphismFamily (ev₀ ◦ a) (ev₁ ◦ a) := ⟨a, id₂ _, id₂ _⟩
+  exact RetractionConservativity.reflectsIsoFactor f r family h
+
+/-- The endpoint pullback presented by mapping animae implies the literal
+core square of (vii). On the target, take both projections of the product core. -/
+def endpointCoreSquare (C : CAT Γ) (pb : IsPullback (Realization.Endpoints.square C)) :
+    IsPullback (Realization.Conservative.square (pair (ev₀ (C := C)) ev₁)) := by
+  let coreEmb := fun Z : CAT Γ => Anima.coreIsEmbedding (SCT.Axiom.Recognition.recognition (Γ := Γ)) Z (SCT.Theory.UnivalentTheory.ofAxioms.identityEmbedding Z)
+  apply changePresentations _ _ pb
+    (FunctorOverBase.functor_over coreFunComparison coreFunComparison_inclusion) _
+    (coreEmb (Ar C)) (coreEmb (C ×ₛ C))
+  refine FunctorOverBase.functor_over (pair (mapPost pr₁) (mapPost pr₂)) ?_
+  exact pair_η _ ∙ (pair_eq (coreNatural pr₁) (coreNatural pr₂) ∙ productMap_pair _ _ _ _)
+
+def endpoints (C : CAT Γ) :
+    ReflectsIsomorphisms (pair (ev₀ (C := C)) ev₁) :=
+  (coreSquareCriterion _).2 (endpointCoreSquare C (SCT.Theory.LocalizationTheory.endpointSquare C))
+
+/-- The product arrow is invertible when both endpoint arrows are.
+Reflect it along endpoint evaluation with the original frames of the square. -/
+def inverseOfEndpoints
+    (an : isAn P) {x y : MAP P (Ar C)} (s : MorphismFamily x y)
+    (first : InverseData (Postcomposition.map ev₀ s)) (second : InverseData (Postcomposition.map ev₁ s)) :
+    InverseData s := by
+  let e := pair (ev₀ (C := C)) ev₁
+  have component (p : MAP (C ×ₛ C) C) (v : MAP (Ar C) C) (β : (p ◦ e) =₁ v)
+      (inverse : InverseData (Postcomposition.map v s)) :
+      InverseData (Postcomposition.map p (Postcomposition.map e s)) :=
+    InverseData.ofSquare (Postcomposition.composition e p s)
+      (InverseData.ofSquare (FamilySquare.postcomposeChange β s) inverse)
+  let paired := PullbackInvertibility.reflect (f := terminate C) (g := terminate C)
+    TerminalBase.product_cone TerminalBase.product_cone_isPullback (SCT.Axiom.Rezk.rezk C) (SCT.Axiom.Rezk.rezk C)
+    (SCT.Theory.UnivalentTheory.ofAxioms.identityEmbedding One) (Postcomposition.map e s)
+    (component pr₁ ev₀ (pair_β₁ _ _) first) (component pr₂ ev₁ (pair_β₂ _ _) second)
+  exact InverseData.ofLift (endpoints C an s.arrow paired.lift)
+
+def ofLeftFibration (f : MAP A B) (given : Fibration.IsLeftFibration f) :
+    ReflectsIsomorphisms f :=
+  (coreSquareCriterion f).2 (Fibration.CoreSquare.ofLeftFibration f given)
+
+def ofRightFibration (f : MAP A B) (given : Fibration.IsRightFibration f) :
+    ReflectsIsomorphisms f :=
+  (coreSquareCriterion f).2 (Fibration.CoreSquare.ofRightFibration f given)
+
+end SCT.FunctorialityUniversals.ConservativeFunctors

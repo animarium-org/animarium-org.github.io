@@ -1,0 +1,113 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS04_HomTransport.CartesianHomTransport
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS04_HomTransport.FiberTransportHom
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS05_Comparisons.FiberTransport
+import SCT.Theory.UnivalentStructure
+import SCT.Tactics.IdentificationNormalization
+import SCT.Axiom.Bundles
+
+/-! The relative Hom equivalence for the transport functor between the two
+chosen fibers. Apply this statement in the common context of the objects
+and base arrow.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk]
+namespace SCT.RelativeAdjunctions.CartesianFiberTransportHom
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Fibration SCT.Fibration.Pointwise
+open SCT.FunctorialityUniversals SCT.Theory SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Over.Identifications.OverBase SCT.Terminal SCT.Terminal.Constructions SCT.Pullback
+open SCT.Equivalence SCT.Pullback.Squares SCT.Pullback.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {C S : CAT Γ}
+
+variable (p : MAP C S) (given : IsCartesianFibration p)
+  {s t : MAP One S} (v : MorphismFamily s t)
+  (x : MAP One (Pullback p s)) (y : MAP One (Pullback p t))
+local notation "D" => pullback_cone p t
+local notation "J" => pullback_cone p s
+local notation "l" => Cone.left D
+local notation "q" => Cone.right D
+local notation "j" => Cone.left J
+local notation "T" => FiberTransport.Cartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given
+local notation "lifted" => FiberTransport.Cartesian.liftedArrow p s t v (SCT.Axiom.Rezk.rezk _) given
+local notation "a" => restrict_family lifted y
+local notation "adapter" => comp_assoc y T j
+local notation "τ" => FiberTransport.Cartesian.sourceBase p s t v (SCT.Axiom.Rezk.rezk _) given
+
+def liftAt : MorphismFamily (j ◦ (T ◦ y)) (l ◦ y) :=
+  retarget_family a adapter (id₂ _)
+
+def baseSquare : FamilySquare (Postcomposition.map p (liftAt p given v y)) v
+    (PrescribedBaseImages.frame J (T ◦ y)) (PrescribedBaseImages.frame D y) := by
+  let endSquare := FamilySquare.compose (FiberHomFrames.terminalRestriction v (q ◦ y)) (FamilySquare.restrictTwice v q y)
+  let before := (FiberTransport.Cartesian.baseImage p s t v (SCT.Axiom.Rezk.rezk _) given).restrict y
+  let post := (FamilySquare.postRestriction p lifted y).inverse
+  let change := ((FamilySquare.retarget a adapter (id₂ _)).postcompose p).inverse
+  refine (FamilySquare.compose endSquare (FamilySquare.compose before (FamilySquare.compose post change))).adjust ?_ ?_
+  · let h := (FiberTransport.Cartesian.image p s t v (SCT.Axiom.Rezk.rezk _) given).right
+    let k := p ◁ adapter
+    calc
+      _ =₂ (TerminalParameterFrames.endpoint s (q ◦ y) ∙ (comp_assoc y q s ∙
+           ((τ ▷ y) ∙ (comp_assoc y (j ◦ T) p) ⁻¹))) ∙ k ⁻¹ := by
+        dsimp only [k]
+        normalize_ident_whiskering
+      _ =₂ (PrescribedBaseImages.frame J (T ◦ y) ∙ k) ∙ k ⁻¹ := by
+        exact comp₂_cong (FiberHomFrames.restrictedFrame J T h y) (id₂ _)
+      _ =₂ _ := by exact comp_inv_right _ _
+  · dsimp only [PrescribedBaseImages.frame, cone_restrict]
+    normalize_ident_whiskering
+
+local notation "framed" => Functoriality.map p (j ◦ x) (l ◦ y) s t
+  (PrescribedBaseImages.frame J x) (PrescribedBaseImages.frame D y)
+local notation "basePoint" => FiberHomFrames.basePoint v
+local notation "out" => CartesianHomTransport.square J (pullback_cone_isPullback _ _) (T ◦ y) x
+  (l ◦ y) (liftAt p given v y) v (PrescribedBaseImages.frame D y)
+  (baseSquare p given v y)
+
+/-- Postcompose a vertical arrow with the chosen lift into y. -/
+def comparison : MAP (Hom (Pullback p s) x (T ◦ y)) (Pullback framed basePoint) :=
+  pullback_factor out
+
+/-- Its full image has the independently specified base arrow and both endpoint frames. -/
+def comparisonImage : cone_restrict (comparison p given v x y) (pullback_cone framed basePoint) ≅ᶜ out :=
+  pullback_factor_β _
+
+/-- The cartesian form of the relative Hom formula used in the fiberwise full-faithfulness test. -/
+def isEquiv : IsEquiv (comparison p given v x y) :=
+  CartesianHomTransport.universalSquare J (pullback_cone_isPullback _ _) (T ◦ y) x
+    (l ◦ y) (liftAt p given v y) v (PrescribedBaseImages.frame D y)
+    (baseSquare p given v y)
+    (chosenLiftCartesianOver p (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) given
+      (DirectedPullback.lift (id₁ S) p (DirectedPullback.arrowCone (id₁ S) p (s ◦ q) l
+        (FiberTransport.Contravariant.input p s t v))) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) One one_isAn y (j ◦ x))
+
+end SCT.RelativeAdjunctions.CartesianFiberTransportHom
+
+namespace SCT.RelativeAdjunctions.TransportHomComparison
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices SCT.Fibration SCT.Theory
+open SCT.Equivalence SCT.Over SCT.Over.Factorization SCT.Pullback
+open scoped SCT SCT.Operations
+variable {Γ : Context} {C S : CAT Γ} (p : MAP C S)
+  (cov : IsCocartesianFibration p) (contra : IsCartesianFibration p)
+  {s t : MAP One S} (v : MorphismFamily s t) (x : MAP One (Pullback p s)) (y : MAP One (Pullback p t))
+local notation "push" => FiberTransport.Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) cov
+local notation "pull" => FiberTransport.Cartesian.map p s t v (SCT.Axiom.Rezk.rezk _) contra
+local notation "outgoing" => FiberTransportHom.comparison p cov v x y
+local notation "incoming" => CartesianFiberTransportHom.comparison p contra v x y
+local notation "via" => factor_through_equiv (CartesianFiberTransportHom.isEquiv p contra v x y) outgoing
+
+/-- Identify the two fiber Homs through their maps to the very same relative Hom. -/
+def map : MAP (Hom (Pullback p t) (push ◦ x) y) (Hom (Pullback p s) x (pull ◦ y)) :=
+  factor via
+
+def triangle : (incoming ◦ map p cov contra v x y) =₁ outgoing :=
+  Over.Factorization.triangle via
+
+def isEquiv : IsEquiv (map p cov contra v x y) :=
+  equiv_compose _ _ (FiberTransportHom.isEquiv p cov v x y)
+    (equiv_inverse (CartesianFiberTransportHom.isEquiv p contra v x y))
+end SCT.RelativeAdjunctions.TransportHomComparison

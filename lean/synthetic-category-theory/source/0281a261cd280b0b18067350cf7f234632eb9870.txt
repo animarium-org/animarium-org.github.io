@@ -1,0 +1,85 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS02_CocartesianFunctors.TautologicalInputRecovery
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS02_CocartesianFunctors.TransportComponentDetection
+import SCT.Theory.Constructions
+import SCT.Axiom.Bundles
+
+/-! A functor over S is cocartesian exactly when its comparisons between
+fiber transports are invertible at every family of fiber objects. For the
+converse it suffices to take the tautological fiber object over the core of
+the category of directed inputs.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Universality]
+namespace SCT.Fibration.CocartesianFunctor.PointwiseTransport
+open SCT SCT.Operations SCT.Cone SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.FunctorCategory.Functoriality SCT.Isomorphism SCT.Over.Factorization SCT.MappingAnima.Core
+open SCT.DirectedPullback SCT.Pullback SCT.Pullback.Constructions SCT.Ident.Coherence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D S : CAT Γ} (p : MAP C S) (q : MAP D S) (a : MAP C D)
+  (h : (id₁ S ◦ p) =₁ (q ◦ a))
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+
+local notation "Xp" => category p (id₁ S)
+local notation "rq" => SCT.Axiom.Rezk.rezk (category q (id₁ S))
+local notation "rp" => SCT.Axiom.Rezk.rezk (category p (id₁ S))
+
+/-- The transformation comparing transport of a(x) to a applied after transport,
+in the pullback presenting the target fiber. -/
+def comparison {P : CAT Γ} (b c : MAP P S) (v : MorphismFamily b c) :=
+  SCT.Over.Transformation.family (Transport.fiberTransformation p q a h b c v rp rq first second
+    (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _))
+
+/-- The external object quantifier runs over anima families of base arrows
+and sections of the source fiber over that same parameter. -/
+def Condition := (P : CAT Γ) → isAn P → (b c : MAP P S) → (v : MorphismFamily b c) →
+  (x : MAP P (Pullback p b)) → (((pullback_cone p b).right ◦ x) =₁ id₁ P) →
+    InverseData (restrict_family (comparison p q a h first second b c v) x)
+
+def ofCocartesian (given : IsCocartesian p q a h rp first second) :
+    Condition p q a h first second :=
+  fun _ _ b c v x _ => (Transport.Invertibility.inverse p q a h b c v rp rq first second
+    (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) given (SCT.Axiom.Rezk.rezk D) (SCT.Theory.UnivalentTheory.ofAxioms.identityEmbedding S)).restrict x
+
+variable {P : CAT Γ} (d : MAP P (category p (id₁ S)))
+local notation "x" => TautologicalInput.object p d
+local notation "b" => p ◦ x
+local notation "c" => TautologicalInput.target p d
+local notation "v" => TautologicalInput.baseArrow p d
+local notation "u" => FiberInput.input p b c v
+local notation "k" => TautologicalInput.sectionMap p x
+local notation "bc" => transformation p q a h rp first second
+
+/-- At the original directed input, the prescribed point test inverts the
+target of the Beck–Chevalley square. The change of input uses its full cone. -/
+def targetInverse (an : isAn P) (given : Condition p q a h first second) :
+    InverseData (Components.target p q a h rp first second d) := by
+  let atPoint := given P an b c v k (pullback_factor_β (TautologicalInput.tautological p x)).right
+  let projection := Cone.left (pullback_cone q c)
+  let projected := InverseData.ofSquare (FamilySquare.postRestriction projection
+    (comparison p q a h first second b c v) k) (atPoint.postcompose projection)
+  let component := InverseData.ofSquare
+    ((Transport.originalComponentSquare p q a h b c v rp rq first second
+      (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _)).restrict k).inverse projected
+  let change := TautologicalInput.recovery p d
+  let F := funPost (C := Morphism.Walking.«[1]») (ev₁ (C := D))
+  have triangle : ((F ◦ ((bc).arrow ◦ u)) ◦ k) =₁ (F ◦ ((bc).arrow ◦ d)) :=
+    (F ◁ (((bc).arrow ◁ change) ∙ comp_assoc k u (bc).arrow)) ∙ comp_assoc k ((bc).arrow ◦ u) F
+  exact InverseData.ofLift (factorization_retarget triangle component.lift)
+
+def cocartesianOfPointwise (given : Condition p q a h first second) :
+    IsCocartesian p q a h rp first second :=
+  Pointwise.ofTargetAtCore (SCT.Theory.LocalizationTheory.ofAxioms.intervalRealization Γ) p q a h rp first second rq (SCT.Axiom.Segal.segal _)
+    (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.Rezk.rezk D) (SCT.Axiom.Rezk.rezk (Ar D))
+    (targetInverse p q a h first second (coreInclusion _) (core_isAn _) given)
+
+/-- The two implications of the fiber-transport criterion for a functor over S. -/
+def criterion :
+    (IsCocartesian p q a h rp first second → Condition p q a h first second) ×
+    (Condition p q a h first second → IsCocartesian p q a h rp first second) :=
+  ⟨ofCocartesian p q a h first second, cocartesianOfPointwise p q a h first second⟩
+end SCT.Fibration.CocartesianFunctor.PointwiseTransport

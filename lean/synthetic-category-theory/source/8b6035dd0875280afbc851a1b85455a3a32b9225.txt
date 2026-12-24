@@ -1,0 +1,112 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.CosliceInducedHom
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.EndpointReindexingCartesian
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.GenericCocartesianHom
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeInverses.RelativeInverseLaws
+import SCT.VolumeI.Chapter01_Language.S02_ProductsAndMappingAnimae.SS09_CategoriesOverBase.RelativeCalculus
+import SCT.Axiom.Bundles
+
+/-! The source-evaluation comparison over A uses the actual directed
+action on Hom. Its cone has the precomposition and F-induced functors of
+the pointwise cocartesian criterion. The matching is obtained by
+transporting the entire evaluation cone to these four functors.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+namespace SCT.Fibration.Pointwise.CosliceEvaluationComparison
+open SCT SCT.Operations SCT.Fibration SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction.Evaluation
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Triangle SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B : CAT Γ} (F : MAP A B) {x y : MAP One A} (alpha : MorphismFamily x y)
+local notation "E" => DirectedEvaluation.source F
+local notation "aA" => restrict_family alpha (terminate A)
+local notation "u" => MorphismFamily.arrow aA
+local notation "v" => identityArrow ◦ id₁ A
+local notation "sourceHom" => CategoryOverBase.category_over (category (f := u) (g := v)) base
+local notation "targetHom" => CategoryOverBase.category_over (category (f := E ◦ u) (g := E ◦ v)) base
+local notation "sourceCoslice" => CategoryOverBase.category_over (Coslice A y) (coslice_projection y)
+local notation "T" => CosliceComparison.target F (SCT.Axiom.Segal.segal B) alpha
+local notation "acted" => EndpointReindexingCartesian.actionOver E u v (E ◦ u) (E ◦ v) (id₂ _) (id₂ _)
+local notation "cospan" => pullback_cone (CosliceComparison.map F x)
+  (CosliceMaps.Precompose.map (SCT.Axiom.Segal.segal B) (Postcomposition.map F alpha))
+local notation "q" => CosliceDirectedTarget.totalCone F alpha (SCT.Axiom.Segal.segal B)
+local notation "top" => CosliceMaps.Precompose.map (SCT.Axiom.Segal.segal A) alpha
+local notation "vertical" => CosliceComparison.map F y
+
+def sourceEquivalence : EquivalenceOver sourceHom sourceCoslice :=
+  NativeHom.Target.equivalenceOver aA (id₁ A) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _)
+    (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+
+def targetEquivalence : EquivalenceOver targetHom T :=
+  ⟨⟨CosliceDirectedTarget.totalMap F alpha (SCT.Axiom.Segal.segal B), CosliceDirectedTarget.totalParameter F alpha (SCT.Axiom.Segal.segal B)⟩,
+    CosliceDirectedTarget.totalUniversal F alpha⟩
+
+local notation "src" => sourceEquivalence alpha
+local notation "dst" => targetEquivalence F alpha
+local notation "forward" => EquivalenceOver.functor_over_base src
+local notation "back" => inverse_over forward (EquivalenceOver.isEquiv src)
+local notation "intoTarget" => comp_over (EquivalenceOver.functor_over_base dst) acted
+
+/-- The comparison functor over A transports the directed action across
+the native source and the genuine geometric target equivalences. -/
+def comparison : FunctorOverBase sourceCoslice T := comp_over intoTarget back
+
+/-- The identification lives over A, including agreement of its triangles. -/
+def actionImage : IdentificationOver (A := One) (comp_over (comparison F alpha) forward) intoTarget := by
+  let law := InverseLaws.RelativeInverse.left_law (F := forward) (e := (src).isEquiv)
+  exact comp_identification_over (IdentificationOver.rightUnit intoTarget)
+    (comp_identification_over (law.postcompose intoTarget) (IdentificationOver.associator intoTarget back forward))
+
+local notation "raw" => cone_restrict (FunctorOverBase.functor (comparison F alpha)) cospan
+
+private def coordinate {H I J K L : CAT Γ} (leg : MAP J L) (k : MAP I J) (act : MAP H I)
+    (eval : MAP H K) (e : IsEquiv eval) (p : MAP I L) (op : MAP K L)
+    (targetFrame : (leg ◦ k) =₁ p) (actionFrame : (p ◦ act) =₁ (op ◦ eval)) :
+    (leg ◦ ((k ◦ act) ◦ e.inverse)) =₁ op := by
+  calc
+    _ =₁ (leg ◦ (k ◦ act)) ◦ e.inverse := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ ((leg ◦ k) ◦ act) ◦ e.inverse := by exact (comp_assoc _ _ _) ⁻¹ ▷ _
+    _ =₁ (p ◦ act) ◦ e.inverse := by exact (targetFrame ▷ act) ▷ e.inverse
+    _ =₁ (op ◦ eval) ◦ e.inverse := by exact actionFrame ▷ _
+    _ =₁ op ◦ (eval ◦ e.inverse) := by exact comp_assoc _ _ _
+    _ =₁ op ◦ id₁ _ := by exact op ◁ (e.right_inverse_law ⁻¹)
+    _ =₁ op := comp_unitR _
+
+private def leftFrame : (raw).left =₁ top :=
+  coordinate pullback₁ _ _ _ (src).isEquiv (q).left top
+    (CosliceDirectedTarget.totalImage F alpha (SCT.Axiom.Segal.segal B)).left (CosliceInducedHom.totalLeft F alpha)
+
+private def rightFrame : (raw).right =₁ vertical :=
+  coordinate pullback₂ _ _ _ (src).isEquiv (q).right vertical
+    (CosliceDirectedTarget.totalImage F alpha (SCT.Axiom.Segal.segal B)).right (CosliceInducedHom.totalRight F alpha)
+
+def square : Cone (CosliceComparison.map F x)
+    (CosliceMaps.Precompose.map (SCT.Axiom.Segal.segal B) (Postcomposition.map F alpha)) (Coslice A y) :=
+  cone_change_legs raw top vertical (leftFrame F alpha) (rightFrame F alpha)
+
+def image : raw ≅ᶜ square F alpha := cone_change_legs_β _ _ _ _ _
+
+def factorComparison : (comparison F alpha).functor =₁ pullback_factor (square F alpha) :=
+  pullback_reflect _ _ (cone_compose (cone_inverse (pullback_factor_β _)) (image F alpha))
+
+def cocartesianOfPullback (h : IsPullback (square F alpha)) : IsCocartesianArrow F alpha.arrow := by
+  have cmp := equiv_transport ((factorComparison F alpha) ⁻¹) h
+  apply GenericCocartesianHom.cocartesianOfGeneric F alpha
+  apply equiv_cancel_left _ _ (dst).isEquiv
+  exact equiv_cancel_right _ _ (equiv_inverse (src).isEquiv) cmp
+
+def pullbackOfCocartesian (h : IsCocartesianArrow F alpha.arrow) :
+    IsPullback (square F alpha) := by
+  apply equiv_transport (factorComparison F alpha)
+  exact equiv_compose _ _ (equiv_inverse (src).isEquiv)
+    (equiv_compose _ _ (GenericCocartesianHom.genericOfCocartesian F alpha h) (dst).isEquiv)
+
+end SCT.Fibration.Pointwise.CosliceEvaluationComparison

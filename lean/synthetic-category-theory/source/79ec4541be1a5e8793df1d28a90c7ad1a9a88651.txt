@@ -1,0 +1,129 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS05_TransportAdjunction.LiftFiberAdjunction
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.SectionFibers.SectionFibers
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS05_Comparisons.FiberTransport
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.Axiom.Bundles
+
+/-! The two sections in the category of lifts of a prescribed base arrow
+recover the original transport functors, including the matchings in their
+pullback fibers. Composing the section adjunctions gives transport adjunction.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+namespace SCT.Fibration.FiberTransport.TransportAdjunction
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.FunctorCategory.Functoriality
+open SCT.Theory SCT.Adjunction SCT.Ident.Specialization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {A B P : CAT Γ} (f : MAP A B) (b c : MAP P B) (v : MorphismFamily b c)
+local notation "F" => funPost (C := Morphism.Walking.«[1]») f
+
+private def changeParameter {X Y Z T : CAT Γ} {h : MAP X Z} {k : MAP Y Z} (s : Cone h k T)
+    {r : MAP T Y} (alpha : s.right =₁ r) :
+    s ≅ᶜ (⟨s.left, r, (k ◁ alpha) ∙ s.match⟩ : Cone h k T) :=
+  ⟨id₂ _, alpha, by normalize_ident_whiskering⟩
+
+namespace Cocartesian
+variable (given : IsCocartesianFibration f)
+local notation "dom" => pullback_cone f b
+local notation "dst" => pullback_cone f c
+local notation "eta" => FiberTransport.Cocartesian.liftedArrow f b c v (SCT.Axiom.Rezk.rezk _) given
+local notation "base" => FiberTransport.Cocartesian.baseImage f b c v (SCT.Axiom.Rezk.rezk _) given
+local notation "T" => FiberTransport.Cocartesian.map f b c v (SCT.Axiom.Rezk.rezk _) given
+local notation "theta" => FiberTransport.Cocartesian.targetBase f b c v (SCT.Axiom.Rezk.rezk _) given
+local notation "sec" => LiftFiber.Source.sectionOf f b c v given
+
+private def liftCone : Cone F v.arrow (Pullback f b) :=
+  ⟨(eta).arrow, (dom).right, (base).arrow⟩
+
+def lift : MAP (Pullback f b) (Pullback F v.arrow) := pullback_factor (liftCone f b c v given)
+
+def sourceImage : (LiftFiber.Source.evaluation f b c v ◦ lift f b c v given) =₁ id₁ (Pullback f b) := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ cone_restrict (LiftEndpoint.evaluation f v.arrow zero v.source_frame ◦ lift f b c v given) dom :=
+      cone_action_One _ (LiftFiber.Source.evaluationImage f b c v ▷ _)
+    _ ≅ᶜ dom := LiftEndpoint.image f v.arrow zero v.source_frame (eta).arrow (dom).right (base).arrow
+      (eta).source_frame (dom).match (base).sourceSquare
+    _ ≅ᶜ _ := cone_inverse (cone_restrict_id _)
+
+def targetImage : (LiftFiber.Target.evaluation f b c v ◦ lift f b c v given) =₁ T := by
+  let im := FiberTransport.Cocartesian.image f b c v (SCT.Axiom.Rezk.rezk _) given
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ cone_restrict (LiftEndpoint.evaluation f v.arrow one v.target_frame ◦ lift f b c v given) dst :=
+      cone_action_One _ (LiftFiber.Target.evaluationImage f b c v ▷ _)
+    _ ≅ᶜ (⟨(dst).left ◦ T, (dom).right, theta⟩ : Cone f c _) :=
+      LiftEndpoint.image f v.arrow one v.target_frame (eta).arrow (dom).right (base).arrow
+        (eta).target_frame theta (base).targetSquare
+    _ ≅ᶜ _ := cone_inverse (changeParameter (cone_restrict T dst) im.right)
+
+def sectionImage : (sec).sectionFunctor =₁ lift f b c v given := by
+  let pres := LiftFiber.Source.presentation f b c v
+  apply SectionFiber.comparisonOver (DirectedEvaluation.source f) given.sectionFunctor
+    ((given.unitIdentification (SCT.Axiom.Rezk.rezk _)) ⁻¹) pres.cone pres.universal
+  · exact (LeftAdjointSection.baseChangeImage (SCT.Axiom.Rezk.rezk _) pres given).left
+  · exact (pullback_factor_β (liftCone f b c v given)).left
+  · exact (sourceImage f b c v given) ⁻¹ ∙ (((sec).unitIdentification (SCT.Axiom.Rezk.rezk _)) ⁻¹)
+
+end Cocartesian
+
+namespace Cartesian
+variable (given : IsCartesianFibration f)
+local notation "dom" => pullback_cone f c
+local notation "dst" => pullback_cone f b
+local notation "eta" => FiberTransport.Cartesian.liftedArrow f b c v (SCT.Axiom.Rezk.rezk _) given
+local notation "base" => FiberTransport.Cartesian.baseImage f b c v (SCT.Axiom.Rezk.rezk _) given
+local notation "T" => FiberTransport.Cartesian.map f b c v (SCT.Axiom.Rezk.rezk _) given
+local notation "theta" => FiberTransport.Cartesian.sourceBase f b c v (SCT.Axiom.Rezk.rezk _) given
+local notation "sec" => LiftFiber.Target.sectionOf f b c v given
+
+private def liftCone : Cone F v.arrow (Pullback f c) :=
+  ⟨(eta).arrow, (dom).right, (base).arrow⟩
+
+def lift : MAP (Pullback f c) (Pullback F v.arrow) := pullback_factor (liftCone f b c v given)
+
+def targetImage : (LiftFiber.Target.evaluation f b c v ◦ lift f b c v given) =₁ id₁ (Pullback f c) := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ cone_restrict (LiftEndpoint.evaluation f v.arrow one v.target_frame ◦ lift f b c v given) dom :=
+      cone_action_One _ (LiftFiber.Target.evaluationImage f b c v ▷ _)
+    _ ≅ᶜ dom := LiftEndpoint.image f v.arrow one v.target_frame (eta).arrow (dom).right (base).arrow
+      (eta).target_frame (dom).match (base).targetSquare
+    _ ≅ᶜ _ := cone_inverse (cone_restrict_id _)
+
+def sourceImage : (LiftFiber.Source.evaluation f b c v ◦ lift f b c v given) =₁ T := by
+  let im := FiberTransport.Cartesian.image f b c v (SCT.Axiom.Rezk.rezk _) given
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ cone_restrict (LiftEndpoint.evaluation f v.arrow zero v.source_frame ◦ lift f b c v given) dst :=
+      cone_action_One _ (LiftFiber.Source.evaluationImage f b c v ▷ _)
+    _ ≅ᶜ (⟨(dst).left ◦ T, (dom).right, theta⟩ : Cone f b _) :=
+      LiftEndpoint.image f v.arrow zero v.source_frame (eta).arrow (dom).right (base).arrow
+        (eta).source_frame theta (base).sourceSquare
+    _ ≅ᶜ _ := cone_inverse (changeParameter (cone_restrict T dst) im.right)
+
+def sectionImage : (sec).sectionFunctor =₁ lift f b c v given := by
+  let pres := LiftFiber.Target.presentation f b c v
+  apply SectionFiber.comparisonOver (DirectedEvaluation.target f) given.sectionFunctor
+    (given.counitIdentification (SCT.Axiom.Rezk.rezk _)) pres.cone pres.universal
+  · exact (RightAdjointSection.baseChangeImage (SCT.Axiom.Rezk.rezk _) pres given).left
+  · exact (pullback_factor_β (liftCone f b c v given)).left
+  · exact (targetImage f b c v given) ⁻¹ ∙ ((sec).counitIdentification (SCT.Axiom.Rezk.rezk _))
+
+end Cartesian
+
+/-- For any categorical parameter P and any family v : b → c, the actual
+cocartesian and cartesian transports between its two pullback fibers are adjoint. -/
+def adjunction (cov : IsCocartesianFibration f) (contra : IsCartesianFibration f) :
+    Data (FiberTransport.Cocartesian.map f b c v (SCT.Axiom.Rezk.rezk _) cov)
+      (FiberTransport.Cartesian.map f b c v (SCT.Axiom.Rezk.rezk _) contra) :=
+  (LiftFiber.adjunction f b c v cov contra).changeFunctors
+    (Cocartesian.targetImage f b c v cov ∙ (LiftFiber.Target.evaluation f b c v ◁ Cocartesian.sectionImage f b c v cov))
+    (Cartesian.sourceImage f b c v contra ∙ (LiftFiber.Source.evaluation f b c v ◁ Cartesian.sectionImage f b c v contra))
+
+end SCT.Fibration.FiberTransport.TransportAdjunction

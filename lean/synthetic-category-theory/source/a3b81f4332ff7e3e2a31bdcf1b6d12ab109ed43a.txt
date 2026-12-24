@@ -1,0 +1,78 @@
+import SCT.Theory.Constructions
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS03_BaseChange.AdjointSectionBaseChangeInvertibility
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS06_Closure.Theory
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS05_EvaluationNaturality.DirectedEvaluationNaturality
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS05_CounitCriterion.PointwiseBeckChevalley
+import SCT.Axiom.Bundles
+
+/-! The cartesian Beck–Chevalley transformation uses the unit of the
+target's directed evaluation adjunction. Its invertibility is equivalent to
+the posted source lift lying in the image of the target lift section.
+
+Manuscript: Section 4.7. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization]
+namespace SCT.Fibration.CartesianFunctor
+open SCT SCT.Operations SCT.DirectedPullback SCT.DirectedEvaluation.Naturality
+open SCT.Adjunction SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Isomorphism SCT.FunctorCategory.Functoriality SCT.Ident.Coherence
+open SCT.Theory SCT.Over SCT.Over.Factorization SCT.MappingAnima.Core
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D S P : CAT Γ} (p : MAP C S) (q : MAP D S) (a : MAP C D)
+  (h : (id₁ S ◦ p) =₁ (q ◦ a))
+  (first : IsCartesianFibration p) (second : IsCartesianFibration q)
+local notation "Xp" => category (id₁ S) p
+local notation "Eq" => DirectedEvaluation.target q
+local notation "V" => Change.map (id₁ S) p (id₁ S) q (id₁ S) a (id₁ S) (unitCell (id₁ S)) h
+local notation "F" => funPost (C := SCT.Morphism.Walking.«[1]») a
+local notation "posted" => F ◦ first.sectionFunctor
+local notation "unit" => second.adjunction.unit
+
+def evaluation : (Eq ◦ posted) =₁ V := by
+  calc
+    _ =₁ (Eq ◦ F) ◦ first.sectionFunctor := (comp_assoc _ _ _) ⁻¹
+    _ =₁ (V ◦ DirectedEvaluation.target p) ◦ first.sectionFunctor := (targetLaw p q a (id₁ S) h) ⁻¹ ▷ _
+    _ =₁ V ◦ (DirectedEvaluation.target p ◦ first.sectionFunctor) := comp_assoc _ _ _
+    _ =₁ V ◦ id₁ Xp := V ◁ first.counitIdentification (SCT.Axiom.Rezk.rezk _)
+    _ =₁ _ := comp_unitR _
+
+private def targetFrame : ((second.sectionFunctor ◦ Eq) ◦ posted) =₁ second.sectionFunctor ◦ V :=
+  (second.sectionFunctor ◁ evaluation p q a h first) ∙ comp_assoc _ _ _
+
+def transformation : MorphismFamily posted (second.sectionFunctor ◦ V) :=
+  retarget_family (restrict_family unit posted) (comp_unitL _) (targetFrame p q a h first second)
+
+abbrev IsCartesian := InverseData (transformation p q a h first second)
+
+private def originalSquare : FamilySquare (restrict_family unit posted) (transformation p q a h first second)
+    (comp_unitL _) (targetFrame p q a h first second) := FamilySquare.retarget _ _ _
+
+/-- An invertible mate identifies the image of the chosen lift with the
+chosen target lift at the prescribed changed input. -/
+def factorOfCartesian (bc : IsCartesian p q a h first second) : Factorization second.sectionFunctor posted :=
+  ⟨V, (Recovery.identification (SCT.Axiom.Rezk.rezk _) (transformation p q a h first second) bc.lift) ⁻¹⟩
+
+private def unitInverseOfFactor (u : MAP P (Ar D)) (l : Factorization second.sectionFunctor u) :
+    InverseData (restrict_family unit u) := by
+  let onSection := RightAdjointSection.BaseChangeInvertibility.oldRestrictedUnitInverse
+    (SCT.Axiom.Rezk.rezk _) second (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+  let twice := InverseData.ofSquare (FamilySquare.restrictTwice unit second.sectionFunctor (factor l)).inverse
+    (onSection.restrict (factor l))
+  exact InverseData.ofSquare (FamilySquare.parameter unit (triangle l)).inverse twice
+
+def cartesianOfFactor (l : Factorization second.sectionFunctor posted) : IsCartesian p q a h first second :=
+  InverseData.ofSquare (originalSquare p q a h first second).inverse (unitInverseOfFactor q second posted l)
+
+/-- Testing the universal family on the core suffices. -/
+def cartesianOfCoreFactor
+    (l : Factorization second.sectionFunctor (posted ◦ coreInclusion Xp)) : IsCartesian p q a h first second := by
+  let raw := unitInverseOfFactor q second (posted ◦ coreInclusion Xp) l
+  let twice := InverseData.ofSquare (FamilySquare.restrictTwice unit posted (coreInclusion Xp)) raw
+  apply InverseData.ofCore (SCT.Theory.LocalizationTheory.ofAxioms.intervalRealization Γ) (SCT.Axiom.Rezk.rezk _)
+  exact InverseData.ofSquare ((originalSquare p q a h first second).restrict (coreInclusion Xp)).inverse twice
+
+end SCT.Fibration.CartesianFunctor

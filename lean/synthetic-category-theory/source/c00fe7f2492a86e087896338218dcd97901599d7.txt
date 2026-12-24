@@ -1,0 +1,149 @@
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.ArrowFactorizations.EquivalentPresentations
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS04_BaseChangeOfCategories.SectionComparisons
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS01_UniqueArrowLifts.UniqueArrowSections
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS03_FullSubcategories.SpannedSubcategories.SpannedSubcategories
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS01_Realizations.RealizationFullness.Fullness
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.DiagonalPullbacks
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackInsertion
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS02_CoproductsAndFiniteCategories.UniversalityAxiom
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.SubcategoryAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+
+/-! Detection by the walking arrow extends a section of the core with unique
+arrow lifts. The self-pullback of the selected objects is the inverse image
+of constant arrows in the selected arrow anima. This proves the embedding
+needed to generate the full subcategory without choosing inverse arrows.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Rezk] [SCT.Axiom.Universality] [SCT.Axiom.Constructor]
+namespace SCT.FunctorialityUniversals.UniqueArrowSections.Spanned
+open SCT SCT.Operations SCT.Equivalence SCT.Terminal SCT.Terminal.Constructions
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.InternalPostcomposition SCT.Morphism SCT.Morphism.Walking
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares
+open SCT.Pullback.Constructions SCT.Product.Constructions SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Over SCT.Over.Factorization SCT.Over.Identifications.OverBase SCT.Subcategory
+open SCT.FunctorialityUniversals.FundamentalTheorem
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {C D : CAT Γ} (p : MAP D C)
+    (s : Section (mapPost (C := One) p)) (unique : UniqueLifts p s)
+
+local notation "K" => Pullback (boundary D) (productMap s.section s.section)
+local notation "q" => mapPost (C := «[1]») p
+local notation "u" => (pullback₁ : MAP K (Map «[1]» D))
+
+private def projection : IsEquiv (q ◦ u) :=
+  equiv_transport (liftMapImage p s pr₁ pr₂).left (equiv_compose _ _ unique
+    (pullback₁_isEquiv (boundary C) (pair pr₁ pr₂)
+      (equiv_transport (pair_projections ⁻¹) (id_isEquiv _))))
+
+private abbrev constantArrowMap (D : CAT Γ) := mapPre (D := D) (terminate «[1]»)
+
+private def constantBoundary (D : CAT Γ) :
+    boundary D ◦ constantArrowMap D =₁ pair (id₁ (Core D)) (id₁ (Core D)) :=
+  pair_eq (ArrowDetection.restrictionRetraction zero _ (terminal_identification _ _) D)
+    (ArrowDetection.restrictionRetraction one _ (terminal_identification _ _) D) ∙ pair_pre _ _ _
+
+variable {categories : Localization.InvertingCategories Γ}
+    (interval : Realization.Presentation categories («[1]» (Γ := Γ)))
+
+private def constantEmbedding (D : CAT Γ) : Embedding.IsEmbedding (constantArrowMap D) :=
+  Embedding.congr (FunctorCategory.CoreOfFun.constant «[1]» D)
+    (Embedding.composition _ _ (Embedding.mapPreserves One identityArrow
+      (Subcategory.isEmbedding (Realization.identityFull interval D)))
+      (Embedding.ofEquivalence _ FunctorCategory.CoreOfFun.coreFunUncurrying_isEquiv))
+
+local notation "H" => Pullback s.section s.section
+local notation "h" => (pullback₂ : MAP H (Core C))
+local notation "selfCone" => pullback_cone s.section s.section
+local notation "outer" => pullback_cone (boundary D) (productMap s.section s.section)
+
+private def rectangle : Cone (boundary D ◦ constantArrowMap D) (productMap s.section s.section) H :=
+  cone_swap (cone_change_right ((constantBoundary D) ⁻¹)
+    (SCT.Cone.Diagonal.Direct.cone s.section s.section selfCone))
+
+private def inserted : Cone (constantArrowMap D) u H :=
+  Insertion.cone (constantArrowMap D) (boundary D) outer (pullback_cone_isPullback _ _) (rectangle p s)
+
+private def insertedUniversal : IsPullback (inserted p s) :=
+  Insertion.isPullback _ _ outer (pullback_cone_isPullback _ _) (rectangle p s)
+    (SwappedCone.isPullback (e := RightArrowChange.isPullback (δ := (constantBoundary D) ⁻¹) (e :=
+      (SCT.Pullback.Diagonal.isPullback s.section s.section selfCone (pullback_cone_isPullback _ _)))))
+
+private def selectedImage : (q ◦ u) ◦ (inserted p s).right =₁ constantArrowMap C ◦ h := by
+  calc
+    _ =₁ q ◦ (u ◦ (inserted p s).right) := by exact comp_assoc _ _ _
+    _ =₁ q ◦ (constantArrowMap D ◦ (s.section ◦ h)) := by exact q ◁ (inserted p s).match ⁻¹
+    _ =₁ (q ◦ constantArrowMap D) ◦ (s.section ◦ h) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (constantArrowMap C ◦ mapPost (C := One) p) ◦ (s.section ◦ h) := by
+      exact (prePost (terminate «[1]») p) ⁻¹ ▷ _
+    _ =₁ constantArrowMap C ◦ (mapPost p ◦ (s.section ◦ h)) := by exact comp_assoc _ _ _
+    _ =₁ constantArrowMap C ◦ ((mapPost p ◦ s.section) ◦ h) := by exact _ ◁ (comp_assoc _ _ _) ⁻¹
+    _ =₁ constantArrowMap C ◦ (id₁ (Core C) ◦ h) := by exact _ ◁ (s.section_law ⁻¹ ▷ h)
+    _ =₁ _ := by exact _ ◁ comp_unitL _
+
+def inclusionEmbedding : Embedding.IsEmbedding s.section := by
+  let ins := inserted p s
+  have emb := Embedding.baseChange (cone_swap ins) (SwappedCone.isPullback (e := insertedUniversal p s))
+    (constantEmbedding interval D)
+  have both := Embedding.congr (selectedImage p s)
+    (Embedding.composition ins.right (q ◦ u) emb (Embedding.ofEquivalence _ (projection p s unique)))
+  have split : h ◦ Embedding.diagonal s.section =₁ id₁ (Core C) :=
+    (pullback_factor_β (Embedding.diagonalCone s.section)).right
+  have sectionFactor : Factorization (constantArrowMap C ◦ h) (constantArrowMap C) :=
+    ⟨Embedding.diagonal s.section, comp_unitR _ ∙ ((_ ◁ split) ∙ comp_assoc _ _ _)⟩
+  let forward : Factorization (constantArrowMap C) (constantArrowMap C ◦ h) := ⟨h, id₂ _⟩
+  exact Embedding.ofFirstProjection s.section (ProjectionEquivalences.swapFirst _ _
+    (Embedding.Comparisons.equivalence both (constantEmbedding interval C) forward sectionFactor))
+
+private def collection : ObjectCollection D :=
+  ⟨Core C, core_isAn C, s.section, inclusionEmbedding p s unique interval⟩
+
+variable (geometry : Square.Gluing.SquareCondition (Triangle.Walking.«[2]» (Γ := Γ)))
+    (segal : IsEquiv (Triangle.short_edges D))
+
+local notation "objects" => collection p s unique interval
+local notation "generated" => ObjectCollection.generatedArrows SCT.Axiom.Constructor.constructor objects segal
+local notation "full" => ObjectCollection.spanned SCT.Axiom.Constructor.constructor objects segal
+
+private def arrowTest : IsEquiv (mapPost (C := «[1]») (p ◦ (generated).inclusion)) := by
+  have source := ArrowPresentation.walkingArrowEquivalence generated
+    (ObjectCollection.endpointIdentities objects) geometry
+  have frame : (q ◦ u) ◦ factor (generated).arrows =₁ mapPost (C := «[1]») (p ◦ (generated).inclusion) := by
+    calc
+      _ =₁ q ◦ (u ◦ factor (generated).arrows) := by exact comp_assoc _ _ _
+      _ =₁ q ◦ mapPost (generated).inclusion := by exact q ◁ triangle (generated).arrows
+      _ =₁ _ := by exact mapPost_comp _ _
+  exact equiv_transport frame (equiv_compose _ _ source (projection p s unique))
+
+/-- The extension agrees with the given core section over the base, including
+its prescribed section law. The arrow detector is applied once, to the
+projection from the full subcategory on the selected objects. -/
+def extension (detect : {X Y : CAT Γ} → (j : MAP X Y) → IsEquiv (mapPost (C := «[1]») j) → IsEquiv j) :
+    Extension p s := by
+  let inverse := detect (p ◦ (generated).inclusion)
+    (arrowTest p s unique interval geometry segal)
+  let extended : Section p :=
+    ⟨(generated).inclusion ◦ inverse.inverse, comp_assoc _ _ _ ∙ inverse.right_inverse_law⟩
+  let factorization := factorization_retarget
+    (mapPost_comp (A := One) inverse.inverse (generated).inclusion)
+    (factorization_restrict (full).arrows (mapPost (C := One) inverse.inverse))
+  exact ⟨extended, RelativeTerminal.compareSectionsOfFactor (BaseChange.Section.over (onCores p extended))
+    (BaseChange.Section.over s) factorization⟩
+
+/-- The section includes the full subcategory spanned by the prescribed objects. -/
+def extensionFull (detect : {X Y : CAT Γ} → (j : MAP X Y) → IsEquiv (mapPost (C := «[1]») j) → IsEquiv j) :
+    IsFullSubcategory (extension p s unique interval geometry segal detect).globalSection.section := by
+  let inverse := detect (p ◦ (generated).inclusion)
+    (arrowTest p s unique interval geometry segal)
+  let change : Factorization (full).inclusion ((generated).inclusion ◦ inverse.inverse) :=
+    ⟨inverse.inverse, id₂ _⟩
+  exact ObjectPresentation.fullSubcategory ((full).change _ change (equiv_inverse inverse))
+
+end SCT.FunctorialityUniversals.UniqueArrowSections.Spanned

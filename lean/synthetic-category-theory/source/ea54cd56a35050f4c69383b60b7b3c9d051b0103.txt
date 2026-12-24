@@ -1,0 +1,111 @@
+import SCT.VolumeI.Chapter07_LimitsAndColimits.S03_LimitAndColimitFunctors.SS01_Existence.IndexedLimits
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS04_FunctorCategories.PrecompositionAdjunctionTriangles.PrecompositionAdjunctionTriangles
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS08_InitialTerminal.InitialTerminalAdjunctions
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS01_Morphisms.EndpointRestriction
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseIsomorphisms
+
+/-! # Evaluation at a terminal or initial vertex
+
+At a terminal object ω of I the transformation id → const ω induces
+F → const (F ω) by precomposition. This is the unit of the adjunction
+between restriction to ω and restriction along I → *. We identify the
+latter restriction with the constant diagram at F ω, and construct the
+cocone with precisely these legs. The construction at an initial object
+uses the counit instead.
+
+Manuscript: Section 7.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Limits.FinalVertex
+open SCT SCT.Operations SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun
+open SCT.FunctorCategory.Functoriality SCT.Adjunction SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Morphism.Family.Operations SCT.Terminal SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {I C : CAT Γ} (i : MAP One I)
+local notation "Δ" => constantArrow I C
+local notation "atPoint" => funPre (D := C) i
+local notation "extend" => funPre (D := C) (terminate I)
+
+/-- Restricting to i and extending back gives the constant diagram at F i. -/
+def constantValue {P : CAT Γ} (F : MAP P (Fun I C)) :
+    (extend ◦ (atPoint ◦ F)) =₁ (Δ ◦ (evAt i ◦ F)) := by
+  calc
+    _ =₁ (Δ ◦ Point.evaluation C) ◦ (atPoint ◦ F) := by
+      exact (TerminalRestriction.comparison I C) ⁻¹ ▷ _
+    _ =₁ Δ ◦ (Point.evaluation C ◦ (atPoint ◦ F)) := by exact comp_assoc _ _ _
+    _ =₁ Δ ◦ ((Point.evaluation C ◦ atPoint) ◦ F) := by exact Δ ◁ (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact Δ ◁ (EndpointRestriction.evaluation i ▷ F)
+
+section
+variable (terminal : IsTerminal i)
+
+/-- Restriction to a terminal vertex is left adjoint to restriction along I → *. -/
+def terminalAdjunction (C : CAT Γ) :
+    Data (funPre (D := C) i) (funPre (terminate I)) :=
+  Precomposition.adjunction (UniversalObjects.Terminal.adjointSection i terminal).adjunction C
+
+/-- Exercise 7.5.1. Whisker id → const i with a family of diagrams. -/
+def toTerminalValue {P : CAT Γ} (F : MAP P (Fun I C)) :
+    MorphismFamily F (Δ ◦ (evAt i ◦ F)) :=
+  retarget_family (HomComparison.unitAt (terminalAdjunction i terminal C) F)
+    (id₂ F) (constantValue i F)
+
+variable (F : MAP One (Fun I C))
+
+/-- The cocone under F obtained from the terminal vertex. -/
+def cocone : MAP One (cocones F) :=
+  coconeOfLegs F (evAt i ◦ F) (toTerminalValue i terminal F)
+
+/-- The vertex of the cocone is the value of F at i. -/
+def coconeValue : (coconeVertex F ◦ cocone i terminal F) =₁ (evAt i ◦ F) :=
+  coconeOfLegsVertex F _ (toTerminalValue i terminal F)
+
+/-- At this vertex the legs are the whiskered unit. -/
+def coconeImage :
+    retarget_family (coconeLegs F (cocone i terminal F))
+      (id₂ F) (Δ ◁ coconeValue i terminal F) ≅ₘ toTerminalValue i terminal F :=
+  coconeOfLegsImage F _ (toTerminalValue i terminal F)
+
+/-- For a diagram given as a functor f the vertex is f i. -/
+def coconeVertexOfFunctor (f : MAP I C) :
+    (coconeVertex (funName f) ◦ cocone i terminal (funName f)) =₁ (f ◦ i) :=
+  SCT.Realization.Objectwise.nameEvaluation f i ∙ coconeValue i terminal (funName f)
+end
+
+section
+variable (initial : IsInitial i)
+
+/-- Restriction to an initial vertex is right adjoint to restriction along I → *. -/
+def initialAdjunction (C : CAT Γ) :
+    Data (funPre (D := C) (terminate I)) (funPre i) :=
+  Precomposition.adjunction (UniversalObjects.Initial.adjointSection i initial).adjunction C
+
+/-- Exercise 7.5.1, dual. Whisker const i → id with a family of diagrams. -/
+def fromInitialValue {P : CAT Γ} (F : MAP P (Fun I C)) :
+    MorphismFamily (Δ ◦ (evAt i ◦ F)) F :=
+  retarget_family (HomComparison.counitAt (initialAdjunction i initial C) F)
+    (constantValue i F) (id₂ F)
+
+variable (F : MAP One (Fun I C))
+
+/-- The cone over F obtained from the initial vertex. -/
+def cone : MAP One (cones F) :=
+  coneOfLegs F (evAt i ◦ F) (fromInitialValue i initial F)
+
+/-- The vertex of the cone is the value of F at i. -/
+def coneValue : (coneVertex F ◦ cone i initial F) =₁ (evAt i ◦ F) :=
+  coneOfLegsVertex F _ (fromInitialValue i initial F)
+
+/-- At this vertex the legs are the whiskered counit. -/
+def coneImage :
+    retarget_family (coneLegs F (cone i initial F))
+      (Δ ◁ coneValue i initial F) (id₂ F) ≅ₘ fromInitialValue i initial F :=
+  coneOfLegsImage F _ (fromInitialValue i initial F)
+
+/-- For a diagram given as a functor f the vertex is f i. -/
+def coneVertexOfFunctor (f : MAP I C) :
+    (coneVertex (funName f) ◦ cone i initial (funName f)) =₁ (f ◦ i) :=
+  SCT.Realization.Objectwise.nameEvaluation f i ∙ coneValue i initial (funName f)
+end
+
+end SCT.Limits.FinalVertex

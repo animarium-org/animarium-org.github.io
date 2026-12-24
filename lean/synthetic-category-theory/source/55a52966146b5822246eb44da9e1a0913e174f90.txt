@@ -1,0 +1,449 @@
+import SCT.VolumeI.Chapter05_Contexts.S04_SectionsAndTotals.SS02_Totalization.Totalization
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS05_TotalFunctors.TotalFunctorIdentity
+import SCT.VolumeI.Chapter05_Contexts.S04_SectionsAndTotals.SS01_ContextualSections.ContextualSectionUnits
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS08_InitialTerminal.InitialTerminalAdjunctions
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationRestriction.PresentationRestriction
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentificationPresentations.IdentificationPresentations
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS03_PullbacksOverBase.RelativeTerminal
+import SCT.VolumeI.Chapter05_Contexts.S04_SectionsAndTotals.SS02_Totalization.TotalizationParameters
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS02_Presentations.PresentationSquareImages.DiagramComparisons
+import SCT.VolumeI.Chapter01_Language.S06_CategoriesOverBase.SS01_RelativeMappingFunctoriality.RelativePrecomposition.RelativePrecompositionCalculus
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS02_IdentificationsInGroupoids.PullbackInvertibility.PullbackInvertibility
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS02_Relaxation.AdjointSectionUnitCorrection
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EmbeddingCalculus.EmbeddingCalculus
+import SCT.VolumeI.Chapter05_Contexts.S04_SectionsAndTotals.SS02_Totalization.FrobeniusRestriction
+
+
+/-! Evaluate the actual categorical interval curve at a local point. The local
+terminal normalization is exposed as a full identification of its restricted
+diagram with the constant diagram, including both selected face equations.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Recognition]
+namespace SCT.Contexts.Recovery.Sections.Terminal.Local
+open SCT SCT.Operations SCT.Contexts SCT.Contexts.Totalization
+open SCT.Contexts.Totalization.Directed SCT.Morphism SCT.Morphism.Walking
+open SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.FunctorCategory SCT.FunctorCategory.Currying SCT.FunctorCategory.Evaluation
+open SCT.Product.Constructions SCT.Product.ProductPairing
+open SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+
+section Terminal
+variable {Γ : Context} {C : CAT Γ} (t : MAP One C)
+  (terminal : SCT.Morphism.HomAndSlices.IsTerminal t)
+
+local notation "alpha" => SCT.Adjunction.UniversalObjects.Terminal.unit t terminal
+local notation "epsilon" => SCT.Adjunction.UniversalObjects.Terminal.sectionIdentification t
+local notation "normal" => SCT.Adjunction.UniversalObjects.Terminal.rightNormalization t terminal
+local notation "change" => (SCT.Equivalence.Triangles.rightCounit epsilon) ⁻¹
+local notation "before" =>
+  retargetDiagram (restrictDiagram (decode alpha) t)
+    (comp_unitL t) (comp_assoc t (terminate C) t)
+local notation "after" => IdentificationPresentations.identificationDiagram change
+
+/-- Its identification contracts the actual restricted diagram to t ◦ pr₁;
+the two compatibility fields give the selected local source and target images. -/
+def terminalContraction : DiagramFamilyIdentification One before after :=
+  DiagramComparison.fromSquare
+    ((((decodedPresentation alpha).restrict t).retarget
+      (comp_unitL t) (comp_assoc t (terminate C) t)).diagramSquare
+        (IdentificationPresentations.identificationPresentation change)
+        (FamilySquare.ofIdentification normal))
+
+end Terminal
+
+section TerminalCurve
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (J : PreservesWalkingInterval W)
+  {C : CAT (extend Γ A)} (t : MAP One C)
+  (terminal : SCT.Morphism.HomAndSlices.IsTerminal t)
+
+/-- Evaluate the terminal-unit curve using the same full local contraction. -/
+def valueConstant :
+    localEvaluation P C C ◦ productMap t
+      (W.map (curve P J (SCT.Adjunction.UniversalObjects.Terminal.unit t terminal))) =₁
+        t ◦ pr₁ := by
+  let alpha := SCT.Adjunction.UniversalObjects.Terminal.unit t terminal
+  let d := DiagramFamily.diagram (decode alpha)
+  let k : MAP (One ×ₛ W.obj («[1]» : CAT Γ))
+      (One ×ₛ («[1]» : CAT (extend Γ A))) :=
+    productMap (id₁ One) J.interval.functor
+  have parameter :
+      productMap t (id₁ «[1]») ◦ k =₁ productMap t J.interval.functor := by
+    calc
+      _ =₁ productMap (t ◦ id₁ One) (id₁ «[1]» ◦ J.interval.functor) := by
+        exact productMap_comp (id₁ One) t J.interval.functor (id₁ «[1]»)
+      _ =₁ _ := by
+        exact SCT.Product.ProductFunctor.productMap_cong
+          (comp_unitR t) (comp_unitL J.interval.functor)
+  have contraction : d ◦ productMap t (id₁ «[1]») =₁ t ◦ pr₁ :=
+    (terminalContraction t terminal).identification
+  calc
+    _ =₁ d ◦ productMap t J.interval.functor := by exact SCT.Contexts.Totalization.Directed.curveAtPoint P J alpha t
+    _ =₁ d ◦ (productMap t (id₁ «[1]») ◦ k) := by exact d ◁ parameter ⁻¹
+    _ =₁ (d ◦ productMap t (id₁ «[1]»)) ◦ k := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (t ◦ pr₁) ◦ k := by exact contraction ▷ k
+    _ =₁ t ◦ (pr₁ ◦ k) := by exact comp_assoc _ _ _
+    _ =₁ t ◦ (id₁ One ◦ pr₁) := by exact t ◁ pair_β₁ _ _
+    _ =₁ t ◦ pr₁ := by exact t ◁ comp_unitL _
+
+end TerminalCurve
+end SCT.Contexts.Recovery.Sections.Terminal.Local
+
+
+/-! Record-only terminal unit for the original contextual section. The target
+adjustment uses the relative left law derived from the specified right law. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Recovery.Sections.Terminal.Transport
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Contexts SCT.Contexts.Recovery SCT.Contexts.Recovery.Sections
+open SCT.Over SCT.Over.InverseLaws SCT.Over.Identifications.OverBase
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (PU : Products.Universal W P)
+  (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+  (H : PreservesFunctorCategories O.products)
+  (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+  (J : PreservesWalkingInterval W)
+  {C : CAT (extend Γ A)} (t : MAP One C)
+
+local notation "X" => totalOver S e C
+local notation "p" => projection S e C
+local notation "section" => fromTerm P S U e t
+local notation "s" => FunctorOverBase.functor (fromTerm P S U e t)
+local notation "epsilon" => FunctorOverBase.cell (fromTerm P S U e t)
+local notation "E" => EquivalenceOver.functor_over_base (terminalTotal P S U e)
+local notation "I" => terminalInverse P S U e
+local notation "Q" => totalFunctor P S U e (terminate C)
+local notation "Tt" => totalFunctor P S U e t
+local notation "projectionOver" => SCT.Adjunction.SectionUnitTriangles.projectionOver p
+
+def terminalMapFrame : IdentificationOver (A := One) Q (comp_over I projectionOver) := by
+  calc
+    IdentificationOver (A := One) Q (comp_over (id_over (totalOver S e One)) Q) := by
+      exact (IdentificationOver.leftUnit Q).symm
+    IdentificationOver (A := One) _ (comp_over (comp_over I E) Q) := by
+      exact (RelativeInverse.left_law (F := E) (e := e.isEquiv)).symm.precompose Q
+    IdentificationOver (A := One) _ (comp_over I (comp_over E Q)) := by
+      exact IdentificationOver.associator I E Q
+    IdentificationOver (A := One) _ _ := by
+      exact (RelativeTerminal.compare (comp_over E Q) projectionOver).postcompose I
+
+def targetFrame : IdentificationOver (A := One)
+    (totalFunctor P S U e (t ◦ terminate C)) (comp_over section projectionOver) := by
+  calc
+    IdentificationOver (A := One) _ (comp_over Tt Q) := by
+      exact TotalComposition.relative P PU S U O e t (terminate C)
+    IdentificationOver (A := One) _ (comp_over Tt (comp_over I projectionOver)) := by
+      exact (terminalMapFrame P S U e (C := C)).postcompose Tt
+    IdentificationOver (A := One) _ _ := by
+      exact (IdentificationOver.associator Tt I projectionOver).symm
+
+variable (terminal : IsTerminal t)
+local notation "alpha" => SCT.Adjunction.UniversalObjects.Terminal.unit t terminal
+local notation "raw" => Totalization.Directed.transformation P PU S U O H e J alpha
+local notation "q0" => TotalIdentity.relative P PU S U O e C
+local notation "q1" => targetFrame P PU S U O e t
+
+def unitTransformation : Transformation (id_over X) (comp_over section projectionOver) :=
+  Transformation.retarget raw q0 q1
+
+def unit : MorphismFamily (id₁ (S.total C)) (s ◦ p) :=
+  (unitTransformation P PU S U O H e J t terminal).family
+
+def unitOver : Sections.UnitTriangles.unitOver P S U e t
+    (unit P PU S U O H e J t terminal) :=
+  (unitTransformation P PU S U O H e J t terminal).overBase
+
+def unitPresentation :=
+  (Totalization.Directed.presentation P PU S U O H e J alpha).retarget
+    (q0).identification (q1).identification
+
+def rightPresentation :=
+  ((unitPresentation P PU S U O H e J t terminal).restrict s).retarget
+    (comp_unitL s) (comp_assoc s p s)
+
+def rightDiagram : DiagramFamily s (s ◦ (p ◦ s)) :=
+  (fun {D : DiagramFamily s (s ◦ (p ◦ s))}
+    (_ : Presentation (SCT.Adjunction.rightFirst p s (unit P PU S U O H e J t terminal)) D) => D)
+    (rightPresentation P PU S U O H e J t terminal)
+
+def rightDiagramPresentation :
+    Presentation (SCT.Adjunction.rightFirst p s (unit P PU S U O H e J t terminal))
+      (rightDiagram P PU S U O H e J t terminal) :=
+  rightPresentation P PU S U O H e J t terminal
+
+def projectionTriangle :=
+  Sections.UnitTriangles.projectionTriangle P S U e t
+    (unit P PU S U O H e J t terminal) (unitOver P PU S U O H e J t terminal)
+
+end SCT.Contexts.Recovery.Sections.Terminal.Transport
+end
+
+
+/-! The actual totalized cylinder restricted to the original section. These
+relative identifications compute its diagram; the two unit frame images are
+separate obligations and are not asserted by this calculation. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Recovery.Sections.Terminal.Diagram
+open SCT.Contexts.Recovery.Sections.Terminal.Transport
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Contexts SCT.Contexts.Recovery SCT.Contexts.Recovery.Sections
+open SCT.Contexts.Totalization SCT.Contexts.Totalization.Directed
+open SCT.Over SCT.Over.InverseLaws SCT.Over.Identifications.OverBase
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices SCT.Morphism.Family
+open SCT.Product.Constructions SCT.Product.ProductFunctor
+open SCT.Product.ProductPairing SCT.Product.UniversalProperty.Calculus
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (PU : Products.Universal W P)
+  (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+  (H : PreservesFunctorCategories O.products)
+  (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+  (J : PreservesWalkingInterval W)
+  {C : CAT (extend Γ A)} (t : MAP One C) (terminal : IsTerminal t)
+
+local notation "alpha" => SCT.Adjunction.UniversalObjects.Terminal.unit t terminal
+local notation "K" => parameter P C C
+local notation "r" => curve P J alpha
+local notation "X" => totalOver S e C
+local notation "Xone" => totalOver S e (One : CAT (extend Γ A))
+local notation "base" => CategoryOverBase.category_over A.category (id₁ A.category)
+local notation "section" => fromTerm P S U e t
+local notation "Tt" => totalFunctor P S U e t
+local notation "I" => terminalInverse P S U e
+local notation "E" => localEvaluation P C C
+local notation "rt" => productMap t (id₁ (W.obj K))
+local notation "rr" => productMap (id₁ (One : CAT (extend Γ A))) (W.map r)
+local notation "G" => Sums.Frobenius.inverseOver O.products H P S U e C K
+local notation "GoneK" => Sums.Frobenius.inverseOver O.products H P S U e (One : CAT (extend Γ A)) K
+local notation "Gone" => Sums.Frobenius.inverseOver O.products H P S U e (One : CAT (extend Γ A)) («[1]» : CAT Γ)
+local notation "eval" => evaluation P S U O H e C C
+local notation "Dr" => RelativeMapping.Restriction.sourceMap r X
+local notation "Done" => RelativeMapping.Restriction.sourceMap r Xone
+local notation "Mt" => RelativeMapping.sourceMap («[1]» : CAT Γ) Tt
+local notation "Mi" => RelativeMapping.sourceMap («[1]» : CAT Γ) I
+local notation "MtK" => RelativeMapping.sourceMap K Tt
+local notation "cyl" => cylinder P S U O H e J alpha
+
+private def evaluationPoint : IdentificationOver (A := One)
+    (comp_over eval MtK) (comp_over (totalFunctor P S U e (E ◦ rt)) GoneK) := by
+  calc
+    IdentificationOver (A := One) _ (comp_over (totalFunctor P S U e E) (comp_over G MtK)) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _
+        (comp_over (totalFunctor P S U e E) (comp_over (totalFunctor P S U e rt) GoneK)) := by
+      exact (SCT.Contexts.Sums.Frobenius.InverseSquares.point P PU S U O H e t K).postcompose _
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (totalFunctor P S U e E) (totalFunctor P S U e rt)) GoneK) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ _ := by
+      exact (TotalComposition.relative P PU S U O e E rt).symm.precompose GoneK
+
+private def combinedPoint : (E ◦ rt) ◦ rr =₁ E ◦ productMap t (W.map r) := by
+  have together : rt ◦ rr =₁ productMap t (W.map r) := by
+    calc
+      _ =₁ productMap (t ◦ id₁ One) (id₁ (W.obj K) ◦ W.map r) := by
+        exact productMap_comp (id₁ One) t (W.map r) (id₁ (W.obj K))
+      _ =₁ _ := by exact productMap_cong (comp_unitR t) (comp_unitL _)
+  exact (E ◁ together) ∙ comp_assoc rr rt E
+
+def parameterAtPoint : IdentificationOver (A := One)
+    (comp_over (comp_over eval Dr) Mt)
+    (comp_over (totalFunctor P S U e (E ◦ productMap t (W.map r))) Gone) := by
+  calc
+    IdentificationOver (A := One) _ (comp_over eval (comp_over Dr Mt)) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over eval (comp_over MtK Done)) := by
+      exact (RelativeMapping.sourceMapSubstitution r Tt).symm.postcompose eval
+    IdentificationOver (A := One) _ (comp_over (comp_over eval MtK) Done) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (totalFunctor P S U e (E ◦ rt)) GoneK) Done) := by
+      exact (evaluationPoint P PU S U O H e t).precompose Done
+    IdentificationOver (A := One) _
+        (comp_over (totalFunctor P S U e (E ◦ rt)) (comp_over GoneK Done)) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _
+        (comp_over (totalFunctor P S U e (E ◦ rt)) (comp_over (totalFunctor P S U e rr) Gone)) := by
+      exact (SCT.Contexts.Sums.Frobenius.InverseSquares.restriction P PU S U O H e r).postcompose _
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (totalFunctor P S U e (E ◦ rt)) (totalFunctor P S U e rr)) Gone) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _
+        (comp_over (totalFunctor P S U e ((E ◦ rt) ◦ rr)) Gone) := by
+      exact (TotalComposition.relative P PU S U O e (E ◦ rt) rr).symm.precompose Gone
+    IdentificationOver (A := One) _ _ := by
+      exact (TotalFamilies.actionIdentification P PU S U O e
+        (combinedPoint P J t terminal)).precompose Gone
+
+def restrictedCylinder : IdentificationOver (A := One)
+    (comp_over cyl (RelativeMapping.sourceMap («[1]» : CAT Γ) section))
+    (comp_over (comp_over (totalFunctor P S U e (E ◦ productMap t (W.map r))) Gone) Mi) := by
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (comp_over eval Dr) (RelativeMapping.sourceMap («[1]» : CAT Γ) section)) := by
+      exact (parameterImage P S U O H e C C r).precompose _
+    IdentificationOver (A := One) _ (comp_over (comp_over eval Dr) (comp_over Mt Mi)) := by
+      exact (RelativeMapping.sourceCompositeImage («[1]» : CAT Γ) Tt I section
+        (id_identification_over section)).symm.postcompose _
+    IdentificationOver (A := One) _ (comp_over (comp_over (comp_over eval Dr) Mt) Mi) := by
+      exact (IdentificationOver.associator _ _ _).symm
+    IdentificationOver (A := One) _ _ := by
+      exact (parameterAtPoint P PU S U O H e J t terminal).precompose Mi
+
+private def inverseProjection : IdentificationOver (A := One)
+    (comp_over (totalFunctor P S U e (pr₁ : MAP ((One : CAT (extend Γ A)) ×ₛ W.obj («[1]» : CAT Γ)) One)) Gone)
+    (RelativeMapping.parameterProjection («[1]» : CAT Γ) Xone) := by
+  let Q := RelativeMapping.parameterProjection («[1]» : CAT Γ) Xone
+  let F := Sums.Frobenius.forwardOver P S U e (One : CAT (extend Γ A)) («[1]» : CAT Γ)
+  calc
+    IdentificationOver (A := One) _ (comp_over (comp_over Q F) Gone) := by
+      exact (Sums.Frobenius.forwardProjection P S U e (One : CAT (extend Γ A)) («[1]» : CAT Γ)).symm.precompose Gone
+    IdentificationOver (A := One) _ (comp_over Q (comp_over F Gone)) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over Q (id_over _)) := by
+      exact (Sums.Frobenius.rightLawOver O.products H P S U e (One : CAT (extend Γ A)) («[1]» : CAT Γ)).postcompose Q
+    IdentificationOver (A := One) _ _ := by exact IdentificationOver.rightUnit Q
+
+def cylinderConstant : IdentificationOver (A := One)
+    (comp_over cyl (RelativeMapping.sourceMap («[1]» : CAT Γ) section))
+    (comp_over section (RelativeMapping.parameterProjection («[1]» : CAT Γ) base)) := by
+  let q := (pr₁ : MAP ((One : CAT (extend Γ A)) ×ₛ W.obj («[1]» : CAT Γ)) One)
+  let Q := RelativeMapping.parameterProjection («[1]» : CAT Γ) Xone
+  let B := RelativeMapping.parameterProjection («[1]» : CAT Γ) base
+  calc
+    IdentificationOver (A := One) _
+        (comp_over (comp_over (totalFunctor P S U e (E ◦ productMap t (W.map r))) Gone) Mi) := by
+      exact restrictedCylinder P PU S U O H e J t terminal
+    IdentificationOver (A := One) _ (comp_over (comp_over (totalFunctor P S U e (t ◦ q)) Gone) Mi) := by
+      exact ((TotalFamilies.actionIdentification P PU S U O e
+        (SCT.Contexts.Recovery.Sections.Terminal.Local.valueConstant P J t terminal)).precompose Gone).precompose Mi
+    IdentificationOver (A := One) _ (comp_over (comp_over (comp_over Tt (totalFunctor P S U e q)) Gone) Mi) := by
+      exact ((TotalComposition.relative P PU S U O e t q).precompose Gone).precompose Mi
+    IdentificationOver (A := One) _ (comp_over (comp_over Tt (comp_over (totalFunctor P S U e q) Gone)) Mi) := by
+      exact (IdentificationOver.associator _ _ _).precompose Mi
+    IdentificationOver (A := One) _ (comp_over (comp_over Tt Q) Mi) := by
+      exact ((inverseProjection P S U O H e).postcompose Tt).precompose Mi
+    IdentificationOver (A := One) _ (comp_over Tt (comp_over Q Mi)) := by
+      exact IdentificationOver.associator _ _ _
+    IdentificationOver (A := One) _ (comp_over Tt (comp_over I B)) := by
+      exact (RelativeMapping.sourceMapProjection («[1]» : CAT Γ) I).postcompose Tt
+    IdentificationOver (A := One) _ _ := by
+      exact (IdentificationOver.associator Tt I B).symm
+
+/-- Orient the actual presented restricted unit diagram. This identification
+does not assert either of the two required presentation-frame equations. -/
+def diagramIdentification :
+    (rightDiagram P PU S U O H e J t terminal).diagram =₁
+      FunctorOverBase.functor section ◦ pr₁ := by
+  let s := FunctorOverBase.functor section
+  let M := RelativeMapping.sourceMap («[1]» : CAT Γ) section
+  have crossed :
+      (swap : MAP ((S.total C) ×ₛ («[1]» : CAT Γ)) («[1]» ×ₛ S.total C)) ◦
+        productMap s (id₁ «[1]») =₁
+      M.functor ◦ (swap : MAP (A.category ×ₛ «[1]») («[1]» ×ₛ A.category)) := by
+    calc
+      _ =₁ pair (pr₂ ◦ productMap s (id₁ «[1]»)) (pr₁ ◦ productMap s (id₁ «[1]»)) := by
+        exact pair_pre _ _ _
+      _ =₁ pair (id₁ «[1]» ◦ pr₂) (s ◦ pr₁) := by
+        exact pair_eq (pair_β₂ _ _) (pair_β₁ _ _)
+      _ =₁ _ := by exact (productMap_pair (id₁ «[1]») s pr₂ pr₁) ⁻¹
+  change ((FunctorOverBase.functor cyl ◦ swap) ◦ productMap s (id₁ «[1]»)) =₁ s ◦ pr₁
+  calc
+    _ =₁ FunctorOverBase.functor cyl ◦ (swap ◦ productMap s (id₁ «[1]»)) := by
+      exact comp_assoc _ _ _
+    _ =₁ FunctorOverBase.functor cyl ◦ (M.functor ◦ swap) := by
+      exact FunctorOverBase.functor cyl ◁ crossed
+    _ =₁ (FunctorOverBase.functor cyl ◦ M.functor) ◦ swap := by
+      exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (s ◦ pr₂) ◦ swap := by
+      exact (cylinderConstant P PU S U O H e J t terminal).identification ▷ swap
+    _ =₁ s ◦ (pr₂ ◦ swap) := by exact comp_assoc _ _ _
+    _ =₁ _ := by exact s ◁ pair_β₂ pr₂ pr₁
+
+end SCT.Contexts.Recovery.Sections.Terminal.Diagram
+end
+
+
+/-! Recover an arbitrary identification from the checked constant diagram,
+then correct the derived unit. The original section and counit are unchanged.
+The anima-base consumer explicitly adds the manuscript Recognition contract;
+it does not normalize the original transported unit. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Contexts.Recovery.Sections.Terminal
+open SCT.Contexts.Recovery.Sections.Terminal.Transport
+open SCT SCT.Operations SCT.Contexts SCT.Contexts.Recovery SCT.Contexts.Recovery.Sections
+open SCT.Over SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.Family
+open SCT.Morphism.Family.Operations SCT.Morphism.Family.Calculation
+open SCT.Adjunction SCT.Isomorphism SCT.Isomorphism.PullbackInvertibility
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A : AN Γ} {W : Core Γ (extend Γ A)}
+  (P : Products.Data W) (PU : Products.Universal W P)
+  (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+  (H : PreservesFunctorCategories O.products)
+  (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+  (J : PreservesWalkingInterval W)
+  {C : CAT (extend Γ A)} (t : MAP One C) (terminal : IsTerminal t)
+
+local notation "p" => projection S e C
+local notation "s" => FunctorOverBase.functor (fromTerm P S U e t)
+local notation "epsilon" => FunctorOverBase.cell (fromTerm P S U e t)
+local notation "eta" => SCT.Contexts.Recovery.Sections.Terminal.Transport.unit P PU S U O H e J t terminal
+local notation "presented" => rightDiagramPresentation P PU S U O H e J t terminal
+
+def constant : Groupoid.ConstantPresentation
+    (rightDiagram P PU S U O H e J t terminal).diagram where
+  vertex := s
+  image := SCT.Contexts.Recovery.Sections.Terminal.Diagram.diagramIdentification P PU S U O H e J t terminal
+
+def recoveredIdentification : s =₁ s ◦ (p ◦ s) :=
+  identificationOfConstant (rightFirst p s eta) presented (constant P PU S U O H e J t terminal)
+
+def recoveredFamily : MorphismFamilyIdentification One (rightFirst p s eta)
+    (identification_family (recoveredIdentification P PU S U O H e J t terminal)) :=
+  Calculation.reverse (recoveryOfConstant (rightFirst p s eta) presented
+    (constant P PU S U O H e J t terminal))
+
+/-- Deliberately change the derived unit's target frame using the recovered
+identification. No agreement with the old unit's right normalization is claimed. -/
+def correctedUnit : MorphismFamily (id₁ (S.total C)) (s ◦ p) :=
+  SectionUnitCorrection.unit epsilon (recoveredIdentification P PU S U O H e J t terminal) eta
+
+def adjunction (base : SCT.Embedding.IsEmbedding (identityArrow (C := A.category))) : Data p s :=
+  SectionUnitCorrection.Base.adjunction epsilon
+    (recoveredIdentification P PU S U O H e J t terminal) eta
+    (recoveredFamily P PU S U O H e J t terminal)
+    (SectionUnitTriangles.normalizedUnit p s epsilon eta
+      (unitOver P PU S U O H e J t terminal)) base
+
+def adjointSection (base : SCT.Embedding.IsEmbedding (identityArrow (C := A.category))) :
+    RightAdjointSection p where
+  sectionFunctor := s
+  adjunction := adjunction P PU S U O H e J t terminal base
+  counitInverse := InverseData.identification epsilon
+
+/-- Recognition makes the identity-arrow functor of the base an embedding. -/
+def animaAdjointSection : RightAdjointSection p :=
+  adjointSection P PU S U O H e J t terminal
+    (SCT.Embedding.ofEquivalence (identityArrow (C := A.category))
+      (SCT.Axiom.Recognition.recognition.toGroupoid A.witness))
+
+end SCT.Contexts.Recovery.Sections.Terminal
+end

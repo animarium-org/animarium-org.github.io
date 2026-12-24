@@ -1,0 +1,95 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.TransportInputFibers
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.LiftEndpointEvaluation
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS09_Evaluation.BousfieldTheory
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS06_Closure.Theory
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.Axiom.Bundles
+
+/-! Source and target evaluation on a single category of lifts of v. They
+are base changes of the two directed evaluations, so their adjoint sections
+compose to an adjunction between the endpoint fibers.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+namespace SCT.Fibration.FiberTransport.LiftFiber
+open SCT SCT.Operations SCT.Cone SCT.Morphism SCT.Morphism.Family SCT.FunctorCategory.Functoriality
+open SCT.DirectedPullback SCT.Pullback SCT.Pullback.Squares SCT.Over SCT.Theory SCT.Adjunction
+open SCT.Morphism.Walking SCT.Cone.Identifications
+open scoped SCT.Cone.Calculation SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B P : CAT Γ} (f : MAP A B) (b c : MAP P B) (v : MorphismFamily b c)
+local notation "F" => funPost (C := Morphism.Walking.«[1]») f
+local notation "L" => BaseChange.canonical v.arrow (CategoryOverBase.category_over (Ar A) F)
+
+namespace Source
+local notation "D" => InputFibers.Source.presentation f b c v
+local notation "E" => DirectedEvaluation.source f
+
+private def evaluationRow : cone_restrict E (Endpoint.source f) ≅ᶜ LiftEndpoint.endpointSquare f zero :=
+  cone_compose (Endpoint.sourceArrowCone f _ _ _)
+    (cone_compose (Endpoint.sourceCompare f (DirectedEvaluation.sourceImage f)) (Endpoint.sourceRestrict f _ _))
+
+private def over := BaseChange.EndpointPasting.over (Endpoint.source f) (LiftEndpoint.endpointSquare f zero) E (evaluationRow f)
+
+/-- The arrow category over v presents the base change along the actual fiber input. -/
+def presentation : BaseChange.Presentation (D).cone.left (CategoryOverBase.category_over (Ar A) E) :=
+  ⟨Pullback F v.arrow, BaseChange.Cartesian.square L D (over f),
+    BaseChange.Cartesian.squareUniversal L D (over f)⟩
+
+def evaluation : MAP (Pullback F v.arrow) (Pullback f b) := (presentation f b c v).cone.right
+
+def evaluationImage : evaluation f b c v =₁ LiftEndpoint.evaluation f v.arrow zero v.source_frame := by
+  apply pullback_reflect
+  exact cone_compose (cone_inverse (pullback_factor_β _))
+    (LiftEndpoint.baseChangeImage f v.arrow zero v.source_frame (Endpoint.source f) E (evaluationRow f) D
+      (InputFibers.rectangle f ev₀ v.arrow b v.source_frame) (InputFibers.Source.bottomImage f b c v)
+      (pullback_cone f b) (InputFibers.normalizedRectangle f ev₀ v.arrow b v.source_frame))
+
+def sectionOf (given : IsCocartesianFibration f) : LeftAdjointSection (evaluation f b c v) :=
+  SCT.Theory.UnivalentTheory.leftSectionBaseChange (presentation f b c v) given
+
+end Source
+
+namespace Target
+local notation "D" => InputFibers.Target.presentation f b c v
+local notation "E" => DirectedEvaluation.target f
+
+private def evaluationRow : cone_restrict E (Endpoint.target f) ≅ᶜ LiftEndpoint.endpointSquare f one :=
+  cone_compose (Endpoint.targetArrowCone f _ _ _)
+    (cone_compose (Endpoint.targetCompare f (DirectedEvaluation.targetImage f)) (Endpoint.targetRestrict f _ _))
+
+private def over := BaseChange.EndpointPasting.over (Endpoint.target f) (LiftEndpoint.endpointSquare f one) E (evaluationRow f)
+
+/-- The arrow category over v presents the base change along the actual fiber input. -/
+def presentation : BaseChange.Presentation (D).cone.left (CategoryOverBase.category_over (Ar A) E) :=
+  ⟨Pullback F v.arrow, BaseChange.Cartesian.square L D (over f),
+    BaseChange.Cartesian.squareUniversal L D (over f)⟩
+
+def evaluation : MAP (Pullback F v.arrow) (Pullback f c) := (presentation f b c v).cone.right
+
+def evaluationImage : evaluation f b c v =₁ LiftEndpoint.evaluation f v.arrow one v.target_frame := by
+  apply pullback_reflect
+  exact cone_compose (cone_inverse (pullback_factor_β _))
+    (LiftEndpoint.baseChangeImage f v.arrow one v.target_frame (Endpoint.target f) E (evaluationRow f) D
+      (InputFibers.rectangle f ev₁ v.arrow c v.target_frame) (InputFibers.Target.bottomImage f b c v)
+      (pullback_cone f c) (InputFibers.normalizedRectangle f ev₁ v.arrow c v.target_frame))
+
+def sectionOf (given : IsCartesianFibration f) : RightAdjointSection (evaluation f b c v) :=
+  SCT.Theory.UnivalentTheory.rightSectionBaseChange (presentation f b c v) given
+
+end Target
+
+variable (cov : IsCocartesianFibration f) (contra : IsCartesianFibration f)
+local notation "l" => Source.sectionOf f b c v cov
+local notation "r" => Target.sectionOf f b c v contra
+
+def adjunction : Data (Target.evaluation f b c v ◦ (l).sectionFunctor)
+    (Source.evaluation f b c v ◦ (r).sectionFunctor) :=
+  Composite.adjunction (l).adjunction (r).adjunction (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _)
+    (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+
+end SCT.Fibration.FiberTransport.LiftFiber

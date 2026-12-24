@@ -1,0 +1,89 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS08_InitialTerminal.CriteriaTheory
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS06_TransportCounit.TransportCounitVerticalInverse
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS06_TransportCounit.TransportCounitRetraction
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+import SCT.Axiom.Bundles
+
+/-! The section constructed from the transport counit is right adjoint to
+target evaluation. Its Hom equivalence supplies the opposite inverse law on
+the actual universal cone and the contextual prescribed-counit test.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Weakening]
+  [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum] [SCT.Axiom.TerminalSum]
+  [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+  [SCT.Axiom.Universality]
+namespace SCT.Fibration.FiberTransport.CounitUniversality
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Adjunction.HomComparison
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory.Functoriality
+open SCT.Equivalence SCT.Equivalence.Triangles SCT.Isomorphism SCT.Embedding
+open SCT.Pullback SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C B H P : CAT Γ} (an : isAn H)
+  (p : MAP C B) (given : IsCocartesianFibration p) {s t : MAP H B} (v : MorphismFamily s t) (emb : IsEmbedding v.arrow)
+variable {r : MAP (Pullback p t) (Pullback p s)} (adj : Data (Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given) r)
+local notation "tar" => LiftFiber.Target.evaluation p s t v
+local notation "sec" => AnimaLiftAssembly.counitSection an p given v adj
+local notation "S" => (sec).section
+local notation "I" => id₁ (Pullback (funPost (C := «[1]») p) v.arrow)
+local notation "e" => id₁ (Pullback p t)
+local notation "edge" => identification_family (comp_unitR tar)
+local notation "unit" => CounitInverse.lift an p given v emb adj I tar edge
+local notation "image" => CounitInverse.evaluation an p given v emb adj I tar edge
+local notation "q" => SectionHomLifting.frame tar sec tar
+
+private def normal : leftFirst tar S unit ≅ₘ identification_family (q ⁻¹) := by
+  let row := FamilySquare.compose (IdentificationConversion.targetIdentitySquare (comp_unitR tar)) image
+  exact IdentificationConversion.fromIdentitySquareAtTarget
+    (row.adjust (Single.comp₂_unitR _) (Single.comp₂_unitL _))
+
+def adjointSection : RightAdjointSection tar := by
+  let inv := InverseData.ofSquare image (InverseData.identification (comp_unitR tar))
+  let restricted := InverseData.ofSquare (FamilySquare.postRestriction tar unit S).inverse (inv.restrict S)
+  let a : (I ◦ S) =₁ (S ◦ e) := (comp_unitR S) ⁻¹ ∙ comp_unitL S
+  let q' : ((S ◦ tar) ◦ S) =₁ (S ◦ (tar ◦ S)) := comp_assoc _ _ _
+  let sectionInverse := CounitVerticalInverse.inverse an p given v emb adj a q'
+    (restrict_family unit S) restricted
+  exact SCT.Theory.UnivalentTheory.relaxRightAdjointSection unit sectionInverse ((sec).section_law ⁻¹) (normal an p given v emb adj)
+
+def native (k : MAP P (Pullback (funPost (C := «[1]») p) v.arrow)) (y : MAP P (Pullback p t)) :
+    IsEquiv (CompositionFunctoriality.map tar k (S ◦ y)) := by
+  let result := adjointSection an p given v emb adj
+  exact NativeEndpoints.leftMapIsEquiv k y result.adjunction (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _)
+    (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (NativeEndpoints.counitInverseAt y result.adjunction result.counitInverse)
+end SCT.Fibration.FiberTransport.CounitUniversality
+
+namespace SCT.Fibration.FiberTransport.CounitSectionCriterion
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Morphism SCT.Morphism.Walking
+open SCT.Morphism.HomAndSlices SCT.MappingAnima.Core SCT.Pullback SCT.Ident.Coherence SCT.FunctorCategory.Functoriality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {E B : CAT Γ} (p : MAP E B)
+  (given : IsCocartesianFibration p)
+local notation "u" => coreInclusion (Ar B)
+local notation "v" => CoreArrowTargetEvaluation.arrow (B := B)
+local notation "an" => core_isAn (Ar B)
+local notation "emb" => Anima.coreIsEmbedding (SCT.Axiom.Recognition.recognition (Γ := Γ)) (Ar B) (SCT.Theory.UnivalentTheory.ofAxioms.identityEmbedding _)
+variable {r : MAP (Pullback p (ev₁ ◦ coreInclusion (Ar B))) (Pullback p (ev₀ ◦ coreInclusion (Ar B)))}
+  (adj : Data (Cocartesian.map p (ev₀ ◦ coreInclusion (Ar B)) (ev₁ ◦ coreInclusion (Ar B))
+    (CoreArrowTargetEvaluation.arrow (B := B)) (SCT.Axiom.Rezk.rezk _) given) r)
+
+def oppositeMatching {P : CAT Γ} (k : MAP P (Pullback (funPost (C := «[1]») p) (coreInclusion (Ar B))))
+    (y : MAP P (Pullback p (ev₁ ◦ coreInclusion (Ar B)))) : OppositeMatching p given adj k y :=
+  matchingOfEquivalence p given adj k y
+    (CounitUniversality.native an p given v emb adj k y)
+
+def prescribedHom : HomCriterion p given adj :=
+  ofOppositeMatching p given adj (fun _ _ => oppositeMatching p given adj)
+
+def cartesianOfTransportAdjunction : IsCartesianFibration p :=
+  ofHom p given adj (prescribedHom p given adj)
+end SCT.Fibration.FiberTransport.CounitSectionCriterion

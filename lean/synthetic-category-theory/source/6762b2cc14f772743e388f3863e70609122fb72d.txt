@@ -1,0 +1,122 @@
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS03_SubstitutionPullback.LocalComparisons
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS04_TerminalObjects.TerminalSubstitution
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS02_DependentSums.SumEquivalences
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.FunctorPullbacks
+import SCT.VolumeI.Chapter02_InternalStructure.S01_MorphismsAndEvaluation.SS02_FamilyOperations.FamilyPostcomposition.Postcomposition
+
+/-! The interval instance of fixed-shape diagrams in an anima context.
+Its total comparison has a specified restriction, which identifies the image
+of the native identity-arrow functor and detects groupoidness of the total.
+
+Manuscript: Section 5.4. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Recognition]
+namespace SCT.Contexts.Substitution.TotalArrows
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Equivalence
+open SCT.Ident.Coherence SCT.Morphism SCT.Morphism.Walking SCT.FunctorCategory.Functoriality
+open SCT.Contexts.Recovery SCT.Cone SCT.Cone.Transport SCT.Cone.Identifications SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Morphism.Family SCT.Groupoid
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {K : AN Γ} {W : Core Γ (extend Γ K)} (P : Products.Data W)
+  (S : Sums.Data W) (U : Sums.Universal W P S)
+  (e : Equiv (S.total (One : CAT (extend Γ K))) K.category)
+  (Q : PreservesProducts W) (J : PreservesWalkingInterval W)
+  (C : CAT (extend Γ K))
+local notation "π" => projection S e C
+local notation "a" => generic S e
+local notation "F" => S.total C
+local notation "p" => (ev₀ (C := K.category)) ◦ funPost (C := «[1]») π
+local notation "k" => ArrowTransport.map Q J.interval K.category
+local notation "f" => ArrowTransport.map Q J.interval F
+variable (af : IsEquiv (FunctorComparison.comparison Q «[1]» (S.total C)))
+local notation "ef" => ArrowTransport.mapIsEquiv Q J.interval F af
+
+def projected : W.map p =₁ (ev₀ ◦ funPost (C := «[1]») (W.map π)) ◦ f := by
+  calc
+    _ =₁ W.map ev₀ ◦ W.map (funPost π) := by exact W.comp _ _
+    _ =₁ (ev₀ ◦ k) ◦ W.map (funPost π) := by
+      exact (TerminalSubstitution.endpoint Q J zero zero J.zeroImage) ⁻¹ ▷ _
+    _ =₁ ev₀ ◦ (k ◦ W.map (funPost π)) := by exact comp_assoc _ _ _
+    _ =₁ ev₀ ◦ (funPost (W.map π) ◦ f) := by exact ev₀ ◁ ArrowTransport.post Q J.interval π
+    _ =₁ _ := by exact (comp_assoc _ _ _) ⁻¹
+
+def left : ev₀ ◦ funPost (C := «[1]») (W.map π) =₁ W.map p ◦ (ef).inverse := by
+  let v := ev₀ ◦ funPost (C := «[1]») (W.map π)
+  calc
+    _ =₁ v ◦ id₁ _ := by exact (comp_unitR _) ⁻¹
+    _ =₁ v ◦ (f ◦ (ef).inverse) := by exact v ◁ (ef).right_inverse_law
+    _ =₁ (v ◦ f) ◦ (ef).inverse := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact (projected S e Q J C) ⁻¹ ▷ _
+
+local notation "source" => SCT.FunctorCategory.Pullbacks.mappedCone «[1]» (recoveryCone S e C)
+local notation "right" => Postcomposition.evaluation zero a
+local notation "frame" => left S e Q J C af
+
+def cone : Cone (W.map p) a (Ar C) :=
+  Projected.read _ _ _ _ (ef).inverse (ev₀ (C := One)) (ev₀ (C := W.obj K.category)) frame right source
+
+def evaluationEquiv {Δ : Context} {D : CAT Δ} (groupoid : IsGroupoid D) : IsEquiv (ev₀ (C := D)) :=
+  equiv_cancel_right identityArrow ev₀ groupoid (equiv_transport (identity_source ⁻¹) (id_isEquiv D))
+
+variable (ak : IsEquiv (FunctorComparison.comparison Q «[1]» K.category))
+  (groupoid : IsGroupoid K.category) (RC : IsEquiv (localRecovery S e C))
+
+def universal : IsPullback (cone S e Q J C af) := by
+  have group : IsGroupoid (W.obj K.category) := equiv_transport (ArrowTransport.constant Q J.interval K.category)
+    (equiv_compose _ _ (Substitution.mapEquivalence W groupoid) (ArrowTransport.mapIsEquiv Q J.interval K.category ak))
+  exact EquivalentCospans.preserves _ _ _ _ _ _ _ frame right (equiv_inverse ef)
+    (evaluationEquiv Groupoid.terminal) (evaluationEquiv group) source
+    (SCT.FunctorCategory.Pullbacks.preserves «[1]» (recoveryCone S e C) RC)
+
+local notation "c" => cone S e Q J C af
+local notation "i" => pullback_factor c
+def top : MAP (S.total (Ar C)) (Ar F) := total S e p ◦ S.map i
+
+def topImage : S.flatten (top S e Q J C af) =₁ (ef).inverse ◦ funPost (C := «[1]») (S.pair C) := by
+  calc
+    _ =₁ S.flatten (total S e p) ◦ i := by exact S.flattenPre _ _
+    _ =₁ inclusion S e p ◦ i := by exact (totalBeta S e p) ⁻¹ ▷ _
+    _ =₁ _ := by exact (pullback_factor_β c).left
+
+variable (RT : IsEquiv (total S e (ev₀ ◦ funPost (C := «[1]») (projection S e C))))
+
+def comparison : Equiv (S.total (Ar C)) (Ar F) :=
+  ⟨top S e Q J C af, equiv_compose _ _
+    (Sums.Action.mapIsEquiv P S U _ (universal S e Q J C af ak groupoid RC)) RT⟩
+
+def identityImage : top S e Q J C af ◦ S.map (identityArrow (C := C)) =₁ identityArrow (C := F) := by
+  apply Sums.Reflection.point P S U
+  have eliminate : (ef).inverse ◦ identityArrow (C := W.obj F) =₁ W.map (identityArrow (C := F)) := by
+    calc
+      _ =₁ (ef).inverse ◦ (f ◦ W.map identityArrow) := by exact (ef).inverse ◁ (ArrowTransport.constant Q J.interval F) ⁻¹
+      _ =₁ ((ef).inverse ◦ f) ◦ W.map identityArrow := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ id₁ (W.obj (Ar F)) ◦ W.map identityArrow := by exact (ef).left_inverse_law ⁻¹ ▷ _
+      _ =₁ _ := by exact comp_unitL _
+  calc
+    _ =₁ S.flatten (top S e Q J C af) ◦ identityArrow := by exact S.flattenPre _ _
+    _ =₁ ((ef).inverse ◦ funPost (S.pair C)) ◦ identityArrow := by exact topImage S e Q J C af ▷ _
+    _ =₁ (ef).inverse ◦ (funPost (S.pair C) ◦ identityArrow) := by exact comp_assoc _ _ _
+    _ =₁ (ef).inverse ◦ (identityArrow ◦ S.pair C) := by exact (ef).inverse ◁ Groupoid.Constants.naturality (S.pair C)
+    _ =₁ ((ef).inverse ◦ identityArrow) ◦ S.pair C := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ _ := by exact eliminate ▷ S.pair C
+
+def totalAnima (localAnima : isAn C) : isAn (S.total C) := by
+  apply (SCT.Axiom.Recognition.recognition (Γ := Γ)).toAnima
+  exact equiv_transport (identityImage P S U e Q J C af)
+    (equiv_compose _ _ (Sums.Action.mapIsEquiv P S U _ ((SCT.Axiom.Recognition.recognition (Γ := extend Γ K)).toGroupoid localAnima))
+      (comparison P S U e Q J C af ak ((SCT.Axiom.Recognition.recognition (Γ := Γ)).toGroupoid K.witness) RC RT).isEquiv)
+
+/-- The converse also uses local recovery at the contextual arrow category,
+so the equivalence of the total identity-arrow map is detected locally. -/
+def localAnima (RAr : IsEquiv (localRecovery S e (Ar C))) (anima : isAn (S.total C)) : isAn C := by
+  let E := comparison P S U e Q J C af ak ((SCT.Axiom.Recognition.recognition (Γ := Γ)).toGroupoid K.witness) RC RT
+  have composite : IsEquiv (E.functor ◦ S.map (identityArrow (C := C))) :=
+    equiv_transport ((identityImage P S U e Q J C af) ⁻¹) ((SCT.Axiom.Recognition.recognition (Γ := Γ)).toGroupoid anima)
+  exact (SCT.Axiom.Recognition.recognition (Γ := extend Γ K)).toAnima (LocalComparisons.reflectEquivalence P S U e RC RAr identityArrow
+    (equiv_cancel_left _ _ E.isEquiv composite))
+
+end SCT.Contexts.Substitution.TotalArrows
+end

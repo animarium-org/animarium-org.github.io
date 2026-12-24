@@ -1,0 +1,178 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS02_FiberCounits.CounitIntervalDatum
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS02_FiberCounits.PresentedFiberCounit
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeFibers.BaseChangeFiberInsertion
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS04_BaseChange.BaseChangeTheory
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS02_CoproductsAndFiniteCategories.UniversalityAxiom
+import SCT.Axiom.Bundles
+
+/-! The interval Hom-fiber argument for any cartesian square presenting the fiber functor. The point and projected counit stay fixed as the Hom datum varies.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Universality]
+namespace SCT.RelativeAdjunctions.PresentedFixedFiberCounit
+open SCT SCT.Operations SCT.Over SCT.Over.BaseChange SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction SCT.Adjunction.HomComparison
+open SCT.Fibration SCT.Fibration.Cocartesian SCT.FunctorialityUniversals SCT.UniversalArrows SCT.Theory SCT.FunctorCategory
+open SCT.Ident.Triangle SCT.Isomorphism SCT.Terminal SCT.Terminal.Constructions SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Universality SCT.Equivalence SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S} (F : FunctorOverBase X Y)
+  {V Z : CAT Γ} (w : MAP One Y.category) (out : MAP V Y.category)
+  (prior : Cone out F.functor Z) (pb : IsPullback prior) {r : MAP V Z} (A : Data prior.left r)
+  (pt : MAP One V) (fr : (out ◦ pt) =₁ w)
+local notation "k" => prior.left
+local notation "obj" => prior.right ◦ (r ◦ pt)
+
+def counit : MorphismFamily (F.functor ◦ obj) w :=
+  retarget_family (Postcomposition.map out (counitAt A pt)) (cone_restrict (r ◦ pt) prior).match fr
+
+variable (a : MAP One X.category) (u : MorphismFamily (F.functor ◦ a) w)
+  (B : Presentation (Y.map ◦ Points.decode u.arrow) X) (D : Presentation (Y.map ◦ Points.decode u.arrow) Y)
+local notation "v" => Y.map ◦ Points.decode u.arrow
+local notation "src" => CounitIntervalDatum.source F u B D
+local notation "sx" => CounitIntervalDatum.sourceFrame F u B D
+local notation "rel" => BaseChange.map B D F
+local notation "l" => (rel).functor
+local notation "sq" => (⟨l, B.cone.left, (liftImage D (comp_over F B.projection)).left⟩ : Cone D.cone.left F.functor B.category)
+local notation "fx" => (F.functor ◁ sx) ∙ (cone_restrict src sq).match
+
+/-- A presentation of the terminal face with a lift of the given Hom datum
+ending at the prescribed point. Its two total target frames agree. -/
+structure Face where
+  cone : Cone D.cone.right one V
+  universal : IsPullback cone
+  total : (D.cone.left ◦ cone.left) =₁ out
+  target : (D.cone.left ◦ (cone.left ◦ pt)) =₁ w
+  targetImage : target =₂ (fr ∙ restrict_triangle D.cone.left cone.left total pt)
+  arrow : MorphismFamily (l ◦ src) (cone.left ◦ pt)
+  image : FamilySquare (Postcomposition.map D.cone.left arrow) u fx target
+
+def canonicalFace : Face F w (canonical (Y.map ◦ w) Y).cone.left (FaceInsertion.point Y.map w)
+    (pullback_factor_β (FaceInsertion.pointCone Y.map w)).left a u B D where
+  cone := (CounitIntervalDatum.fixedTarget F u D).cone
+  universal := (CounitIntervalDatum.fixedTarget F u D).universal
+  total := CounitIntervalDatum.totalTarget F u D
+  target := CounitIntervalDatum.fixedFrame F u D
+  targetImage := CounitIntervalDatum.fixedFrameImage F u D
+  arrow := CounitIntervalDatum.fixedLift F u B D
+  image := CounitIntervalDatum.fixedImage F u B D
+
+variable (face : Face F w out pt fr a u B D)
+
+section Reindex
+open SCT.Ident.Square
+variable {V' : CAT Γ} (e : MAP V' V) (eqv : IsEquiv e) (out' : MAP V' Y.category)
+  (delta : (out ◦ e) =₁ out') (y : MAP One V') (ey : (e ◦ y) =₁ pt)
+local notation "j" => face.cone.left
+local notation "h" => face.total
+local notation "wh" => restrict_triangle D.cone.left j h e
+local notation "wht" => delta ∙ wh
+local notation "liftFrame" => (j ◁ ey) ∙ comp_assoc y e j
+local notation "fr'" => (fr ∙ (out ◁ ey)) ∙ (restrict_triangle out e delta y) ⁻¹
+local notation "landing" => face.target ∙ (D.cone.left ◁ liftFrame)
+
+private def targetRecovery : landing =₂
+    (fr' ∙ restrict_triangle D.cone.left (j ◦ e) wht y) := by
+  let mid := restrict_triangle D.cone.left (j ◦ e) wh y
+  let r := restrict_triangle D.cone.left j h pt
+  let b := comp_assoc y e out
+  let t := D.cone.left ◁ comp_assoc y e j
+  let post := D.cone.left ◁ (j ◁ ey)
+  have joined : (r ∙ (post ∙ t)) =₂ (((out ◁ ey) ∙ b) ∙ mid) :=
+    adjoin_square₂ (restrict_triangle_assoc D.cone.left j h e y)
+      (Single.restrict_change_square D.cone.left j out h ey)
+  have extra : restrict_triangle D.cone.left (j ◦ e) wht y =₂ ((delta ▷ y) ∙ mid) := by
+    dsimp only [mid, restrict_triangle]
+    normalize_ident_whiskering
+  calc
+    _ =₂ (fr ∙ r) ∙ (post ∙ t) := comp₂_cong face.targetImage (postWhisker_comp₂ _ _ _)
+    _ =₂ fr ∙ (((out ◁ ey) ∙ b) ∙ mid) := comp₂_cong (id₂ _) joined ∙ comp₂_assoc _ _ _
+    _ =₂ fr' ∙ ((delta ▷ y) ∙ mid) := by
+      dsimp only [b, restrict_triangle]
+      normalize_ident_whiskering
+    _ =₂ _ := comp₂_cong (id₂ _) (extra ⁻¹)
+
+/-- Replace the endpoint fiber by an equivalent pointed presentation. The
+total frame is fixed before the interval or source Hom datum is chosen. -/
+def reindex : Face F w out' y fr' a u B D where
+  cone := cone_restrict e face.cone
+  universal := restrictIsPullback _ _ face.universal eqv
+  total := wht
+  target := landing
+  targetImage := targetRecovery F w out pt fr a u B D face e out' delta y ey
+  arrow := retarget_family face.arrow (id₂ _) (liftFrame ⁻¹)
+  image := by
+    let x := (FamilySquare.retarget face.arrow (id₂ _) (liftFrame ⁻¹)).postcompose D.cone.left
+    apply (FamilySquare.compose face.image x.inverse).adjust
+    · change (fx ∙ (D.cone.left ◁ id₂ _) ⁻¹) =₂ fx
+      normalize_ident_whiskering
+    · change (face.target ∙ (D.cone.left ◁ liftFrame ⁻¹) ⁻¹) =₂ landing
+      normalize_ident_whiskering
+end Reindex
+local notation "J" => (⟨V, face.cone, face.universal⟩ : Presentation one D.over)
+local notation "jh" => face.total
+local notation "I" => FiberInsertion.Presented.source B D F prior (J).cone jh pb (J).universal
+local notation "inner" => FiberInsertion.Presented.square B D F prior (J).cone jh
+local notation "ip" => FiberInsertion.Presented.universal B D F prior (J).cone jh pb
+local notation "localCounit" => PresentedFiberCounit.counit I J rel (inner).match A pt
+local notation "z" => (I).cone.left ◦ (r ◦ pt)
+local notation "sz" => FiberInsertion.Presented.sourceFrame B D F prior (J).cone jh (r ◦ pt)
+local notation "sy" => face.target
+local notation "fz" => (F.functor ◁ sz) ∙ (cone_restrict z sq).match
+local notation "projected" => retarget_family (Postcomposition.map D.cone.left localCounit) fz sy
+
+/-- Both endpoint equations of the comparison with the fixed counit.
+The source uses the matching of the inserted square. The target uses the
+recovery equation at the distinguished point of the old fiber. -/
+def image : projected ≅ₘ counit F w out prior A pt fr := by
+  let e := counitAt A pt
+  let s := (cone_restrict (r ◦ pt) inner).match
+  let before := (FamilySquare.retarget (Postcomposition.map (J).cone.left e) s (id₂ _)).postcompose D.cone.left
+  let middle := FamilySquare.ofComparison (FunctorTriangle.action (J).cone.left D.cone.left jh e)
+  let after := FamilySquare.retarget (Postcomposition.map out e) (cone_restrict (r ◦ pt) prior).match fr
+  apply FamilySquare.comparison
+  apply (FamilySquare.compose after (FamilySquare.compose middle before.inverse)).adjust
+  · apply (FiberInsertion.Presented.matching B D F prior (J).cone jh (r ◦ pt)) ⁻¹ ∙ _
+    let m := (cone_restrict (r ◦ pt) prior).match
+    let h := restrict_triangle D.cone.left (J).cone.left jh (k ◦ (r ◦ pt))
+    change (m ∙ (h ∙ (D.cone.left ◁ s) ⁻¹)) =₂ ((m ∙ h) ∙ (D.cone.left ◁ s ⁻¹))
+    normalize_ident_whiskering
+  · apply face.targetImage ⁻¹ ∙ _
+    let h := restrict_triangle D.cone.left (J).cone.left jh pt
+    change (fr ∙ (h ∙ (D.cone.left ◁ id₂ _) ⁻¹)) =₂ (fr ∙ h)
+    normalize_ident_whiskering
+
+variable (pFib : IsCocartesianFibration X.map) (qFib : IsCocartesianFibration Y.map)
+  (pres : CocartesianFunctor.IsCocartesian X.map Y.map F.functor ((F.cell ⁻¹) ∙ comp_unitL X.map) (SCT.Axiom.Rezk.rezk _) pFib qFib)
+
+/-- Every ambient datum has contractible lifts for the *same* prescribed
+counit. The Hom map here is the fixed postcomposition used in 6.2.3. -/
+def fiberIn (gamma : MAP One (Hom Y.category (F.functor ◦ a) w))
+    (given : (extension (terminate One) (restrict_family u (terminate One))) =₁ gamma) : IsEquiv (pullback₂ (f := HomComposition.postcompose (F.functor ◦ a) (F.functor ◦ obj) w (SCT.Axiom.Segal.segal _)
+    (counit F w out prior A pt fr) ◦ CompositionFunctoriality.map F.functor a obj) (g := gamma)) := by
+  let im := (liftImage D (comp_over F B.projection)).left
+  let pres' := SCT.Theory.UnivalentTheory.ofAxioms.cocartesianFunctorBaseChange X.map Y.map F.functor _ B.cone.right D.cone.right l
+    (((rel).cell ⁻¹) ∙ comp_unitL _) v B.cone.left D.cone.left (B.cone.match ⁻¹)
+    (SwappedCone.isPullback (e := B.universal)) (D.cone.match ⁻¹) (SwappedCone.isPullback (e := D.universal)) im pFib qFib pres
+  let keeps := CocartesianFunctor.preservesArrowFamilies B.cone.right D.cone.right l _ SCT.Theory.UnivalentTheory.ofAxioms _ _ pres' (P := One)
+  let fib := SCT.Theory.UnivalentTheory.cocartesianBaseChange B.cone.right X.map B.cone.left v (B.cone.match ⁻¹) (SwappedCone.isPullback (e := B.universal)) pFib
+  have test := PresentedFiberCounit.atSource I J rel (inner).match ip A pt interval_one_terminal src one_isAn fib keeps
+  let beta := extension (terminate One) (restrict_family face.arrow (terminate One))
+  have betaImage := given ∙
+    CounitIntervalDatum.mapExtension D.cone.left _ _ face.image (terminate One)
+  have lifted := BaseChangeCounitHoms.fiber B D F sx sz sy localCounit (PresentedFiberCounit.vertical I J rel (inner).match A pt)
+    beta gamma betaImage test
+  let original := CompositionFunctoriality.map F.functor a obj
+  let change := SliceHomPoints.Cartesian.postMap (r := F.functor ◦ a) (image F w out prior pb A pt fr a u B D face) ▷ original
+  let c := pullback_cone (TerminalFiberCounit.action F.functor projected a) gamma
+  exact ProjectionEquivalences.second (cone_change_left change c)
+    (isPullback_change_left change c (pullback_cone_isPullback _ _)) lifted
+
+end SCT.RelativeAdjunctions.PresentedFixedFiberCounit

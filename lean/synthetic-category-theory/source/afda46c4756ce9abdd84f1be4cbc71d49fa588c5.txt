@@ -1,0 +1,101 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS01_HomCriterion.DirectedMateProjection
+import SCT.Axiom.Bundles
+
+/-! Read and write families in a directed cospan over a prescribed base
+arrow. The two vertex identifications are projected from one cone image.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+namespace SCT.RelativeAdjunctions.RelativeCospanFamilies
+open SCT SCT.Operations SCT.Over SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Product.Constructions SCT.Product.UniversalProperty.Calculus
+open SCT.DirectedPullback SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {S : CAT Γ} {X Y M : CategoryOverBase S}
+
+/-- A cospan projection can use the literal identity square at an
+identity leg. Record how its chosen square acts after the vertex unitor. -/
+structure VertexFrame (a : FunctorOverBase X M) where
+  cell : (M.map ◦ a.functor) =₁ (X.map ◦ id₁ X.category)
+  image : {P : CAT Γ} → (z : MAP P X.category) →
+    ((X.map ◁ comp_unitL z) ∙ Change.ArrowImages.sourceAdapter M.map a.functor X.map (id₁ X.category) cell z) =₂
+      restrict_triangle M.map a.functor a.cell z
+
+def vertex (a : FunctorOverBase X M) : VertexFrame a :=
+  ⟨DirectedMateProjection.cell a.cell, DirectedMateProjection.relativeFrame M.map a.cell⟩
+
+def identityVertex (X : CategoryOverBase S) : VertexFrame (id_over X) where
+  cell := id₂ _
+  image z := by
+    apply (fun k => k ∙ DirectedMateProjection.identityFrame X.map z)
+    change (X.map ◁ comp_unitL z) =₂ ((comp_unitR X.map ▷ z) ∙ (comp_assoc z (id₁ X.category) X.map) ⁻¹)
+    exact (comp₂_cong ((Whiskered.triangle z X.map) ⁻¹) (id₂ _) ∙ (comp_inv_right _ _) ⁻¹)
+
+variable {a : FunctorOverBase X M} {b : FunctorOverBase Y M} (fa : VertexFrame a) (fb : VertexFrame b)
+local notation "op" => Change.operation a.functor b.functor X.map Y.map (id₁ X.category) (id₁ Y.category) M.map fa.cell fb.cell
+
+def total : CategoryOverBase (DirectedPullback.category X.map Y.map) :=
+  ⟨DirectedPullback.category a.functor b.functor, (op).realize⟩
+
+variable {P : CAT Γ} (x : MAP P X.category) (y : MAP P Y.category) (h : MorphismFamily (X.map ◦ x) (Y.map ◦ y))
+
+structure Lift (a : FunctorOverBase X M) (b : FunctorOverBase Y M) where
+  family : MorphismFamily (a.functor ◦ x) (b.functor ◦ y)
+  image : FamilySquare (Postcomposition.map M.map family) h (restrict_triangle M.map a.functor a.cell x)
+    (restrict_triangle M.map b.functor b.cell y)
+
+def encode (u : Lift x y h a b) :
+    (op).act (arrowCone a.functor b.functor x y u.family) ≅ᶜ arrowCone X.map Y.map x y h := by
+  let frame := FamilySquare.retarget (Postcomposition.map M.map u.family)
+    (Change.ArrowImages.sourceAdapter M.map a.functor X.map (id₁ X.category) fa.cell x)
+    (Change.ArrowImages.targetAdapter M.map b.functor Y.map (id₁ Y.category) fb.cell y)
+  let read := (FamilySquare.compose u.image frame.inverse).adjust
+    (comp_inv_right _ _ ∙ comp₂_cong ((fa.image x) ⁻¹) (id₂ _))
+    (comp_inv_right _ _ ∙ comp₂_cong ((fb.image y) ⁻¹) (id₂ _))
+  exact cone_compose (ArrowConeComparisons.compare X.map Y.map _ h read.arrow (comp_unitL x) (comp_unitL y)
+    read.sourceSquare read.targetSquare) (Change.ArrowImages.comparison M.map a.functor b.functor X.map Y.map
+      (id₁ X.category) (id₁ Y.category) fa.cell fb.cell x y u.family)
+
+variable (t : Cone (endpoints M.category) (productMap a.functor b.functor) P)
+local notation "x₀" => pr₁ ◦ t.right
+local notation "y₀" => pr₂ ◦ t.right
+local notation "raw" => ArrowConeFamilies.family a.functor b.functor t
+local notation "u₀" => restrict_triangle M.map a.functor a.cell x₀
+local notation "v₀" => restrict_triangle M.map b.functor b.cell y₀
+local notation "baseArrow" => retarget_family (Postcomposition.map M.map raw) u₀ v₀
+
+private def decodedCone : (op).act t ≅ᶜ arrowCone X.map Y.map x₀ y₀ baseArrow :=
+  DirectedMateProjection.image X.map Y.map M.map fa.cell fb.cell t baseArrow
+    (FamilySquare.retarget (Postcomposition.map M.map raw) u₀ v₀) (fa.image x₀) (fb.image y₀)
+
+variable (w : (Change.operation a.functor b.functor X.map Y.map (id₁ X.category) (id₁ Y.category) M.map fa.cell fb.cell).act t ≅ᶜ arrowCone X.map Y.map x y h)
+local notation "comparison" => cone_compose w (cone_inverse (decodedCone fa fb t))
+local notation "dx" => pair_β₁ x y ∙ ((pr₁ ◁ (comparison).right) ∙ (pair_β₁ x₀ y₀) ⁻¹)
+local notation "dy" => pair_β₂ x y ∙ ((pr₂ ◁ (comparison).right) ∙ (pair_β₂ x₀ y₀) ⁻¹)
+
+private def projectedArrow : FamilySquare baseArrow h (X.map ◁ dx) (Y.map ◁ dy) := by
+  let first := ArrowConeFamilies.arrowImage X.map Y.map x₀ y₀ baseArrow
+  let mid := ArrowConeFamilies.compare X.map Y.map comparison
+  let last := ArrowConeFamilies.arrowImage X.map Y.map x y h
+  exact (FamilySquare.compose last (FamilySquare.compose mid first.inverse)).adjust
+    (by normalize_ident_whiskering) (by normalize_ident_whiskering)
+
+/-- Transport the output family along both vertices recovered from the
+whole base cone. Its prescribed image stays the supplied base arrow. -/
+def decode : Lift x y h a b := by
+  let change := FamilySquare.retarget raw (a.functor ◁ dx) (b.functor ◁ dy)
+  let proj := FamilySquare.compose (projectedArrow fa fb x y h t w)
+    (FamilySquare.retarget (Postcomposition.map M.map raw) u₀ v₀)
+  refine ⟨_, (FamilySquare.compose proj (change.postcompose M.map).inverse).adjust ?_ ?_⟩
+  · exact comp_inv_right _ _ ∙ comp₂_cong ((Single.restrict_change_square M.map a.functor X.map a.cell dx) ⁻¹) (id₂ _)
+  · exact comp_inv_right _ _ ∙ comp₂_cong ((Single.restrict_change_square M.map b.functor Y.map b.cell dy) ⁻¹) (id₂ _)
+
+/-- Reading a family preserves the whole input cone over its recovered vertices. -/
+def decodeImage : t ≅ᶜ arrowCone a.functor b.functor x y (decode fa fb x y h t w).family := by
+  let change := FamilySquare.retarget raw (a.functor ◁ dx) (b.functor ◁ dy)
+  exact cone_compose (ArrowConeComparisons.compare a.functor b.functor _ _ change.arrow dx dy
+    change.sourceSquare change.targetSquare) (cone_inverse (ArrowConePresentation.reencode a.functor b.functor t))
+end SCT.RelativeAdjunctions.RelativeCospanFamilies

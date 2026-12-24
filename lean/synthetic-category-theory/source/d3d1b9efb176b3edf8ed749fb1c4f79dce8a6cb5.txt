@@ -1,0 +1,90 @@
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS02_PrescribedSections.SectionOnCore
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS02_PrescribedSections.InitialHomAction
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS03_ContextChange.WeakenedInitialSection
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS02_PrescribedSections.SelectedNativeLifts
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS01_UniqueArrowLifts.UniqueArrowExtension
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS01_ArrowCoreSquares.ArrowHomTheory
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.HomAnimae.CoreHomTheory
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS02_CoproductsAndFiniteCategories.UniversalityAxiom
+import SCT.Axiom.Bundles
+
+/-! The cartesian fibration at 340. Base change of the prescribed left
+adjoint section gives an initial point over the source of the generic base
+arrow. Its Hom equivalence supplies both the unique-lift test for the
+section and the mixed Hom tests for its counit.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Weakening]
+  [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum] [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery]
+  [SCT.Axiom.Universality]
+namespace SCT.FunctorialityUniversals.PrescribedCartesianSection
+open SCT SCT.Operations SCT.Theory SCT.Equivalence SCT.Ident.Coherence SCT.Contexts
+open SCT.MappingAnima.Core SCT.MappingAnima.Functoriality SCT.Morphism.Walking
+open SCT.Morphism.HomAndSlices SCT.Over SCT.Over.Factorization SCT.Cone SCT.Pullback
+open SCT.Product.Constructions SCT.Fibration SCT.Adjunction SCT.FunctorialityUniversals.UniversalFamilies
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ : Context} {D C : CAT Γ} (p : MAP D C)
+    (family : InitialSection (coreProjection p)) (given : IsCartesianFibration p)
+local notation "overFamily" => BaseChange.Section.over family.splitting
+local notation "s" => SectionOnCore.coreSection p overFamily
+
+section Hom
+variable (P : AN Γ) (v : MAP P.category (MappingAnima.Core.Core C)) (x y : MAP P.category D)
+local notation "K" => GenericHomAction.targetAnima P p x y
+local notation "ext" => SCT.Axiom.extension K
+local notation "W" => ContextExtension.weakening ext
+local notation "M" => Contexts.Core.map W
+local notation "k" => GenericHomAction.index P p x y
+local notation "u" => (M v ◦ k)
+local notation "t" => family.splitting.section
+local notation "j" => (pullback_cone (coreInclusion C) p).right
+local notation "weak" => WeakenedInitialSection.initialSection W (ext).finite.products
+  (ext).interval (coreProjection p) family
+local notation "pres" => SectionOnCore.presentation p K u
+local notation "z" => LeftAdjointSection.baseChangeMap (SCT.Axiom.Rezk.rezk _) pres (weak).adjointSection
+
+/-- Test the native Hom action whenever its source is a prescribed object. -/
+def homFromSelected (source : (coreInclusion D ◦ ((s).section ◦ v)) =₁ x) :
+    IsEquiv (EndpointFiber.CompositionFunctoriality.map p x y) := by
+  apply InitialHomAction.hom P p x y given _ z
+  · calc
+      _ =₁ M j ◦ (M t ◦ u) := by
+        exact SectionOnCore.underlyingPoint p K u
+          ((weak).adjointSection.underlyingSection (SCT.Axiom.Rezk.rezk _))
+      _ =₁ M (j ◦ t) ◦ u := by exact (((W).comp _ _) ⁻¹ ▷ u) ∙ (comp_assoc _ _ _) ⁻¹
+      _ =₁ (M (j ◦ t) ◦ M v) ◦ k := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ M ((j ◦ t) ◦ v) ◦ k := by exact ((W).comp _ _) ⁻¹ ▷ k
+      _ =₁ _ := by
+        exact (W).point (source ∙ comp_assoc _ _ _ ∙ ((SectionOnCore.objectImage p overFamily) ⁻¹ ▷ v)) ▷ k
+  · exact SCT.Theory.UnivalentTheory.initialSectionFiber pres (weak).adjointSection
+end Hom
+
+/-- Unique lifts between the prescribed objects, tested at their universal pair. -/
+def uniqueLifts : UniqueArrowSections.UniqueLifts p s := by
+  apply SelectedNativeLifts.uniqueLifts p s (SCT.Theory.LocalizationTheory.endpointSquare D) (SCT.Theory.LocalizationTheory.endpointSquare C)
+    (SCT.Theory.LocalizationTheory.coreRestrictionEmbedding «[1]» C)
+  exact homFromSelected p family given
+    ⟨_, product_isAn (core_isAn C) (core_isAn C)⟩ pr₁ _ _ (id₂ _)
+
+variable (detect : {X Y : CAT Γ} → (f : MAP X Y) → IsEquiv (mapPost (C := «[1]») f) → IsEquiv f)
+
+/-- The section with the prescribed splitting on the core. -/
+def ofInitialSection : UniqueArrowSections.Extension p s :=
+  UniqueArrowSections.Spanned.extension p s (uniqueLifts p family given)
+    (SCT.Theory.LocalizationTheory.ofAxioms.intervalRealization Γ)
+    (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.Segal.segal D) detect
+
+/-- For any such extension the Hom test applies out of each of its values. -/
+def homFromExtension (e : UniqueArrowSections.Extension p s) (P : AN Γ)
+    (x : MAP P.category D) (y : MAP P.category C) :
+    IsEquiv (EndpointFiber.CompositionFunctoriality.map p (e.globalSection.section ◦ y) x) :=
+  homFromSelected p family given P (factor (factor_through_core P.witness y)) _ _
+    (UniqueArrowSections.Extension.objectImage p s e P y)
+
+end SCT.FunctorialityUniversals.PrescribedCartesianSection

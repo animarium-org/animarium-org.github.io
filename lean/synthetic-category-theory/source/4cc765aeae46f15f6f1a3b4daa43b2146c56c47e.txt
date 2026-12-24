@@ -1,0 +1,62 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS06_FiberwiseEquivalences.Theory
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS08_BaseChange.BaseChangeCartesian.BaseChangeCartesianComparison
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS03_TransportFunctors.FiberInput
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS02_PrescribedSections.SectionOnCore
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS05_UniversalFamilies.RecoveredSectionPoint
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS01_GenericPoint.ContextualFiberGeometry
+import SCT.Axiom.Bundles
+
+/-! The strong-surjectivity step of the fiberwise equivalence theorem.
+At y in D, first lift y to its own q-fiber and compute the fiber of f over y
+by pasting. At the generic y, descent supplies a section on cores.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery]
+namespace SCT.Fibration.Fiberwise.StrongSurjectivity
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.CocartesianFunctor SCT.Equivalence
+open SCT.Terminal.Constructions
+open SCT.Pullback SCT.Ident.Coherence
+open SCT.Theory SCT.Contexts SCT.Contexts.Recovery SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.FunctorialityUniversals SCT.FunctorialityUniversals.UniversalFamilies SCT.Over
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D S : CAT Γ} (p : MAP C S) (q : MAP D S)
+  (f : MAP C D) (h : (id₁ S ◦ p) =₁ (q ◦ f))
+
+/-- The fiber of f at y is contractible if the fiber functor over q(y)
+is an equivalence. No transport hypothesis is needed for this assertion. -/
+def fiberContractible (y : MAP One D) (ef : IsEquiv (FiberInput.fiberMap p q f h (q ◦ y))) :
+    IsContractible (Pullback f y) := by
+  let X := Over.BaseChange.canonical (q ◦ y) (CategoryOverBase.category_over C p)
+  let Y := Over.BaseChange.canonical (q ◦ y) (CategoryOverBase.category_over D q)
+  let over := FiberInput.overBase p q f h
+  exact FiberwiseEquivalence.contractible over y
+    (equiv_transport ((Over.BaseChange.Cartesian.agreement X Y over).identification ⁻¹) ef)
+
+/-- The original structure cell after substitution. -/
+def weakenedTriangle {Δ : Context} (W : Contexts.Core Γ Δ) :
+    (id₁ (W.obj S) ◦ W.map p) =₁ (W.map q ◦ W.map f) :=
+  W.comp q f ∙ (W.point (h ∙ (comp_unitL p) ⁻¹) ∙ comp_unitL (W.map p))
+
+local notation "I" => coreAnima D
+local notation "K" => SCT.Axiom.extension I
+local notation "W" => ContextExtension.weakening K
+local notation "M" => Contexts.Core.map W
+local notation "y" => SCT.Theory.ContextTheory.ofAxioms.genericCorePoint D
+
+/-- Only the single fiber test at the image of the generic object is needed. -/
+abbrev genericTest := IsEquiv (FiberInput.fiberMap (M p) (M q) (M f) (weakenedTriangle p q f h W) (M q ◦ y))
+
+def coreSection (given : genericTest p q f h) : Section (mapPost (C := One) f) := by
+  have contract := fiberContractible (M p) (M q) (M f) (weakenedTriangle p q f h W) y given
+  let e := ContextualFiber.isEquiv (K).products (K).productUniversal (K).sums (K).sumUniversal
+    (K).finite (K).terminalSum f (coreInclusion D)
+  let z := e.inverse ◦ contract.inverse
+  exact SectionOnCore.coreSection f (SCT.Theory.ContextTheory.SectionPoint.sectionOfPoint («I» := I) (coreProjection f) z)
+
+end SCT.Fibration.Fiberwise.StrongSurjectivity

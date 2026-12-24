@@ -1,0 +1,255 @@
+import SCT.Tactics.Regrouping
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.RepresentablePoints
+import SCT.VolumeI.Chapter07_LimitsAndColimits.S01_ConesAndCocones.SS01_DiagramsAndCones.ConeMorphisms
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS03_IdentificationsAsArrows.IdentificationPresentations.IdentificationPostcomposition
+import SCT.VolumeI.Chapter07_LimitsAndColimits.S01_ConesAndCocones.SS01_DiagramsAndCones.ConeFiberEvaluation
+import SCT.VolumeI.Chapter07_LimitsAndColimits.S01_ConesAndCocones.SS01_DiagramsAndCones.ConstantHom
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.ConstantPostcomposition
+
+/-! # A cone as a point of the fiber
+
+Identify the vertex of a cone a with t. Under the description of the
+fiber over t as a Hom, the point represented by a is the point of its
+legs, transported along that identification. In particular we compute
+the lift of any transformation const t → F by forming its cone. The
+calculation for cocones is dual. In both cases the vertex and legs
+determine the object.
+
+Manuscript: Section 7.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Limits
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Triangle SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle.Coherence SCT.Ident.FunctorCoherence SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT.Tactics
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization SCT.Morphism.Family.Calculation
+open SCT.Equivalence SCT.FunctorCategory SCT.Fibration SCT.UniversalArrows SCT.UniversalArrows.FibrationHomFibers
+variable {Γ : Context}
+
+section
+variable {A B D E : CAT Γ} {f : MAP A D} {g : MAP B D} (K : Cone f g E) (x : MAP One E)
+variable (t : MAP One B) (e : (K.right ◦ x) =₁ t)
+local notation "Q" => Fiber.framedCone K.right x t e
+local notation "ordinary" => cone_swap (SCT.Cone.Pasting.flatten t g (cone_swap K) (cone_swap Q))
+local notation "normalized" => cone_change_legs ordinary (Cone.left ordinary)
+  (terminate One) (id₂ _) (terminal_identification _ _)
+
+/-- Pasting back the point with its vertex identification recovers the matching of x,
+with the remaining terminal parameter made explicit. -/
+private def pointMatching :
+    ((const_over_terminal (g ◦ t)) ⁻¹ ∙ ((g ◁ e) ∙ (cone_restrict x K).match)) =₂ (Cone.match normalized) := by
+  have rev : (cone_restrict x (cone_swap K)).match =₂ ((cone_restrict x K).match) ⁻¹ := by
+    dsimp only [cone_restrict, cone_swap]
+    normalize_ident_whiskering
+  have frame : ((g ◁ (Cone.match Q) ⁻¹) ∙ comp_assoc (terminate One) t g) =₂
+      ((g ◁ e) ⁻¹ ∙ const_over_terminal (g ◦ t)) := by
+    calc
+      _ =₂ (g ◁ e) ⁻¹ ∙ ((g ◁ const_over_terminal t) ∙ comp_assoc (terminate One) t g) := by
+        dsimp only [Fiber.framedCone]
+        normalize_ident_whiskering
+      _ =₂ _ := by in_context ((postTerminal g t) ⁻¹)
+  calc
+    _ =₂ ((g ◦ t) ◁ id₂ (terminate One)) ∙
+        (((((cone_restrict x K).match) ⁻¹ ∙ ((g ◁ e) ⁻¹ ∙ const_over_terminal (g ◦ t))) ⁻¹) ∙ (f ◁ id₂ (K.left ◦ x)) ⁻¹) := by
+      normalize_ident_whiskering
+    _ =₂ ((g ◦ t) ◁ id₂ (terminate One)) ∙
+        (((cone_restrict x (cone_swap K)).match ∙
+          ((g ◁ (Cone.match Q) ⁻¹) ∙ comp_assoc (terminate One) t g)) ⁻¹ ∙ (f ◁ id₂ (K.left ◦ x)) ⁻¹) := by
+      in_context (inv₂ ◁ comp₂_cong (rev ⁻¹) (frame ⁻¹))
+    _ =₂ _ := by in_context (postWhisker (g ◦ t) ◁ terminal_unique₂ _ _)
+end
+
+variable {I C : CAT Γ} (F : MAP One (Fun I C))
+local notation "Δ" => constantArrow I C
+
+/-- A cone with specified vertex t defines the point of the Hom given by its legs at t. -/
+def coneFiberPoint (a : MAP One (cones F)) (t : MAP One C) (e : (coneVertex F ◦ a) =₁ t)
+    {ε : MorphismFamily (Δ ◦ t) F} (change : FamilySquare (coneLegs F a) ε (Δ ◁ e) (id₂ F)) :
+    Fiber.framedPoint (coneVertex F) a t e (coneFiber F t) (coneFiberIsPullback F t) =₁
+      HomComposition.Points.point (Δ ◦ t) F ε := by
+  let p := coneVertex F
+  let K := RelativeSlices.sliceCone Δ F
+  let h := cone_restrict a K
+  let edge := FamilySquare.retarget (restrict_family (sliceFamily F) h.left)
+    h.match (const_evaluate F h.left)
+  let fixed := (FamilySquare.compose change edge).adjust (id₂ _) (Single.comp₂_unitL _)
+  let sq := FamilySquare.compose (HomComposition.Points.restrictionSquare _ _ ε).inverse fixed
+  refine (HomComposition.Points.byRestriction _ _ ε) ⁻¹ ∙ ?_
+  refine HomComposition.reflect _ _ _ (restrict_family ε (terminate One)) ?_
+  calc
+    _ ≅ₘ coneFamilyLegs F t (Fiber.framedCone p a t e) := by
+      exact coneFiberRead F t _ _ (Fiber.framedPointImage p a t e (coneFiber F t) (coneFiberIsPullback F t))
+    _ ≅ₘ _ := by
+      exact (sq.adjust (pointMatching K a t e) (inv_comp_left (const_over_terminal F) (const_pre F h.left))).comparison
+
+/-- A cocone with specified vertex t defines the point of the Hom given by its legs at t. -/
+def coconeFiberPoint (a : MAP One (cocones F)) (t : MAP One C) (e : (coconeVertex F ◦ a) =₁ t)
+    {η : MorphismFamily F (Δ ◦ t)} (change : FamilySquare (coconeLegs F a) η (id₂ F) (Δ ◁ e)) :
+    Fiber.framedPoint (coconeVertex F) a t e (coconeFiber F t) (coconeFiberIsPullback F t) =₁
+      HomComposition.Points.point F (Δ ◦ t) η := by
+  let p := coconeVertex F
+  let K := RelativeSlices.cosliceCone Δ F
+  let h := cone_restrict a K
+  let edge := FamilySquare.retarget (restrict_family (cosliceFamily F) h.left)
+    (const_evaluate F h.left) h.match
+  let fixed := (FamilySquare.compose change edge).adjust (Single.comp₂_unitL _) (id₂ _)
+  let sq := FamilySquare.compose (HomComposition.Points.restrictionSquare _ _ η).inverse fixed
+  refine (HomComposition.Points.byRestriction _ _ η) ⁻¹ ∙ ?_
+  refine HomComposition.reflect _ _ _ (restrict_family η (terminate One)) ?_
+  calc
+    _ ≅ₘ coconeFamilyLegs F t (Fiber.framedCone p a t e) := by
+      exact coconeFiberRead F t _ _ (Fiber.framedPointImage p a t e (coconeFiber F t) (coconeFiberIsPullback F t))
+    _ ≅ₘ _ := by
+      exact (sq.adjust (inv_comp_left (const_over_terminal F) (const_pre F h.left)) (pointMatching K a t e)).comparison
+
+section
+variable (t : MAP One C)
+
+/-- A cone with vertex t and legs ε is the cone constructed from t and ε. -/
+def coneDeterminedByLegs (a : MAP One (cones F)) (e : (coneVertex F ◦ a) =₁ t)
+    {ε : MorphismFamily (Δ ◦ t) F} (legs : FamilySquare (coneLegs F a) ε (Δ ◁ e) (id₂ F)) :
+    a =₁ coneOfLegs F t ε := by
+  let b := coneOfLegs F t ε
+  let v := coneOfLegsVertex F t ε
+  let p := coneVertex F
+  let fiber := coneFiber F t
+  let universal := coneFiberIsPullback F t
+  let fromA := coneFiberPoint F a t e legs
+  let fromB := coneFiberPoint F b t v (FamilySquare.ofComparison (coneOfLegsImage F t ε))
+  calc
+    _ =₁ fiber.left ◦ Fiber.framedPoint p a t e fiber universal := by
+      exact (Fiber.framedPointImage p a t e fiber universal).left ⁻¹
+    _ =₁ fiber.left ◦ Fiber.framedPoint p b t v fiber universal := by
+      exact fiber.left ◁ (fromB ⁻¹ ∙ fromA)
+    _ =₁ _ := by exact (Fiber.framedPointImage p b t v fiber universal).left
+
+/-- A cocone with vertex t and legs η is the cocone constructed from t and η. -/
+def coconeDeterminedByLegs (a : MAP One (cocones F)) (e : (coconeVertex F ◦ a) =₁ t)
+    {η : MorphismFamily F (Δ ◦ t)} (legs : FamilySquare (coconeLegs F a) η (id₂ F) (Δ ◁ e)) :
+    a =₁ coconeOfLegs F t η := by
+  let b := coconeOfLegs F t η
+  let v := coconeOfLegsVertex F t η
+  let p := coconeVertex F
+  let fiber := coconeFiber F t
+  let universal := coconeFiberIsPullback F t
+  let fromA := coconeFiberPoint F a t e legs
+  let fromB := coconeFiberPoint F b t v (FamilySquare.ofComparison (coconeOfLegsImage F t η))
+  calc
+    _ =₁ fiber.left ◦ Fiber.framedPoint p a t e fiber universal := by
+      exact (Fiber.framedPointImage p a t e fiber universal).left ⁻¹
+    _ =₁ fiber.left ◦ Fiber.framedPoint p b t v fiber universal := by
+      exact fiber.left ◁ (fromB ⁻¹ ∙ fromA)
+    _ =₁ _ := by exact (Fiber.framedPointImage p b t v fiber universal).left
+end
+
+namespace LimitCone
+variable {F} (l : LimitCone F)
+local notation "p" => coneVertex F
+
+/-- Evaluate the Hom map using a morphism to l from a cone presented at t. -/
+def liftMapAt (a : MAP One (cones F)) (t : MAP One C) (e : (p ◦ a) =₁ t)
+    {ε : MorphismFamily (Δ ◦ t) F} (legs : FamilySquare (coneLegs F a) ε (Δ ◁ e) (id₂ F))
+    (α : MorphismFamily a l.1) {β : MorphismFamily t l.vertex}
+    (image : FamilySquare (Postcomposition.map p α) β e (id₂ _)) :
+    (l.liftMap t ◦ HomComposition.Points.point (Δ ◦ t) F ε) =₁
+      HomComposition.Points.point t l.vertex β := by
+  calc
+    _ =₁ l.liftMap t ◦ Fiber.framedPoint p a t e (coneFiber F t) (coneFiberIsPullback F t) := by
+      exact l.liftMap t ◁ (coneFiberPoint F a t e legs) ⁻¹
+    _ =₁ _ := by
+      exact Right.representPoint p a t e l.1 (coneFiber F t) (coneFiberIsPullback F t) l.2 α image
+
+/-- The arrow t → lim F induced by a transformation const t → F. -/
+def liftOfLegs (t : MAP One C) (ε : MorphismFamily (Δ ◦ t) F) : MorphismFamily t l.vertex :=
+  retarget_family (l.lift (coneOfLegs F t ε)) (coneOfLegsVertex F t ε) (id₂ _)
+
+/-- The Hom map takes every transformation const t → F to the arrow it induces. -/
+def liftMapOfLegs (t : MAP One C) (ε : MorphismFamily (Δ ◦ t) F) :
+    (l.liftMap t ◦ HomComposition.Points.point (Δ ◦ t) F ε) =₁
+      HomComposition.Points.point t l.vertex (l.liftOfLegs t ε) :=
+  l.liftMapAt (coneOfLegs F t ε) t (coneOfLegsVertex F t ε)
+    (FamilySquare.ofComparison (coneOfLegsImage F t ε))
+    (l.fromCone (coneOfLegs F t ε)) (FamilySquare.retarget _ _ _)
+
+/-- The Hom map takes the legs of a cone to the image of any morphism from it to l. -/
+def liftMapOfMorphism (a : MAP One (cones F)) (α : MorphismFamily a l.1) :
+    (l.liftMap (p ◦ a) ◦ coneLegsPoint F a) =₁
+      HomComposition.Points.point (p ◦ a) l.vertex (Postcomposition.map p α) :=
+  l.liftMapAt a (p ◦ a) (id₂ _) ((FamilySquare.refl (coneLegs F a)).adjust
+    ((postWhisker_id₂ _ _) ⁻¹) (id₂ _)) α (FamilySquare.refl _) ∙
+    (l.liftMap (p ◦ a) ◁ coneLegsAsPoint F a)
+
+/-- On the legs of a cone, the Hom map gives its canonical arrow into the limit. -/
+def liftMapPoint (a : MAP One (cones F)) :
+    (l.liftMap (p ◦ a) ◦ coneLegsPoint F a) =₁
+      HomComposition.Points.point (p ◦ a) l.vertex (l.lift a) :=
+  l.liftMapOfMorphism a (l.fromCone a)
+
+/-- The legs of the limit itself give the identity of its vertex. -/
+def liftMapSelf :
+    (l.liftMap l.vertex ◦ coneLegsPoint F l.1) =₁
+      HomComposition.Points.point l.vertex l.vertex (identity_family l.vertex) := by
+  calc
+    _ =₁ _ := by exact l.liftMapOfMorphism l.1 (identity_family l.1)
+    _ =₁ _ := by exact HomComposition.Points.pointComparison _ _ (IdentificationConversion.postIdentity p l.1)
+
+end LimitCone
+
+namespace ColimitCocone
+variable {F} (l : ColimitCocone F)
+local notation "p" => coconeVertex F
+
+/-- Evaluate the Hom map using a morphism from l to a cocone presented at t. -/
+def descendMapAt (a : MAP One (cocones F)) (t : MAP One C) (e : (p ◦ a) =₁ t)
+    {η : MorphismFamily F (Δ ◦ t)} (legs : FamilySquare (coconeLegs F a) η (id₂ F) (Δ ◁ e))
+    (α : MorphismFamily l.1 a) {β : MorphismFamily l.vertex t}
+    (image : FamilySquare (Postcomposition.map p α) β (id₂ _) e) :
+    (l.descendMap t ◦ HomComposition.Points.point F (Δ ◦ t) η) =₁
+      HomComposition.Points.point l.vertex t β := by
+  calc
+    _ =₁ l.descendMap t ◦ Fiber.framedPoint p a t e (coconeFiber F t) (coconeFiberIsPullback F t) := by
+      exact l.descendMap t ◁ (coconeFiberPoint F a t e legs) ⁻¹
+    _ =₁ _ := by
+      exact Left.representPoint p a t e l.1 (coconeFiber F t) (coconeFiberIsPullback F t) l.2 α image
+
+/-- The arrow colim F → t induced by a transformation F → const t. -/
+def descendOfLegs (t : MAP One C) (η : MorphismFamily F (Δ ◦ t)) : MorphismFamily l.vertex t :=
+  retarget_family (l.descend (coconeOfLegs F t η)) (id₂ _) (coconeOfLegsVertex F t η)
+
+/-- The Hom map takes every transformation F → const t to the arrow it induces. -/
+def descendMapOfLegs (t : MAP One C) (η : MorphismFamily F (Δ ◦ t)) :
+    (l.descendMap t ◦ HomComposition.Points.point F (Δ ◦ t) η) =₁
+      HomComposition.Points.point l.vertex t (l.descendOfLegs t η) :=
+  l.descendMapAt (coconeOfLegs F t η) t (coconeOfLegsVertex F t η)
+    (FamilySquare.ofComparison (coconeOfLegsImage F t η))
+    (l.toCocone (coconeOfLegs F t η)) (FamilySquare.retarget _ _ _)
+
+/-- The Hom map takes the legs of a cocone to the image of any morphism to it from l. -/
+def descendMapOfMorphism (a : MAP One (cocones F)) (α : MorphismFamily l.1 a) :
+    (l.descendMap (p ◦ a) ◦ coconeLegsPoint F a) =₁
+      HomComposition.Points.point l.vertex (p ◦ a) (Postcomposition.map p α) :=
+  l.descendMapAt a (p ◦ a) (id₂ _) ((FamilySquare.refl (coconeLegs F a)).adjust
+    (id₂ _) ((postWhisker_id₂ _ _) ⁻¹)) α (FamilySquare.refl _) ∙
+    (l.descendMap (p ◦ a) ◁ coconeLegsAsPoint F a)
+
+/-- On the legs of a cocone, the Hom map gives its canonical arrow from the colimit. -/
+def descendMapPoint (a : MAP One (cocones F)) :
+    (l.descendMap (p ◦ a) ◦ coconeLegsPoint F a) =₁
+      HomComposition.Points.point l.vertex (p ◦ a) (l.descend a) :=
+  l.descendMapOfMorphism a (l.toCocone a)
+
+/-- The legs of the colimit itself give the identity of its vertex. -/
+def descendMapSelf :
+    (l.descendMap l.vertex ◦ coconeLegsPoint F l.1) =₁
+      HomComposition.Points.point l.vertex l.vertex (identity_family l.vertex) := by
+  calc
+    _ =₁ _ := by exact l.descendMapOfMorphism l.1 (identity_family l.1)
+    _ =₁ _ := by exact HomComposition.Points.pointComparison _ _ (IdentificationConversion.postIdentity p l.1)
+
+end ColimitCocone
+
+end SCT.Limits

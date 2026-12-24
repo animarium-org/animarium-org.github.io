@@ -1,0 +1,68 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS01_Objectwise.ObjectwiseSquareFaces
+import SCT.Axiom.Bundles
+
+/-! Transport the Segal pullback along p. The target endpoint test transfers
+across this cube to restriction to the last edge of a triangle.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal]
+namespace SCT.Fibration.Objectwise.LastEdge
+open SCT SCT.Operations SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Morphism SCT.Morphism.Walking
+open SCT.Triangle SCT.Triangle.Walking SCT.Fibration.Cocartesian SCT.PointEvaluation
+open SCT.Pullback.Squares SCT.MappingAnima.Pullbacks SCT.Over.Square
+open SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.EndpointTransport
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {C D : CAT Γ} (p : MAP C D)
+local notation "F" => funPost (C := «[1]») p
+local notation "H" => funPost (C := «[2]») p
+local notation "O[" a "]" => Family.Postcomposition.evaluation a p
+local notation "native" => Composition.pointSquare one p
+local notation "read" => Projected.read ev₁ ev₀ ev₁ ev₀ F F p (O[one] ⁻¹) (O[zero] ⁻¹)
+local notation "tc" => triangle_cone C
+local notation "td" => triangle_cone D
+local notation "i" => id₁ (Triangles C)
+local notation "u" => funPost_funPre d₀ p
+local notation "edgeSquare" => Presentations.squareCone (Square.square H F u)
+
+private def prescribed {P : CAT Γ} (s : Cone (ev₁ (C := C)) ev₀ P) : read s ≅ᶜ TriangleMatching.prescribed p s := by
+  apply cone_retarget_match_identification (read s)
+  dsimp only [Projected.read, Projected.leftNormal, Projected.rightNormal, restrict_triangle, changeEndpoints,
+    TriangleMatching.prescribed, PointEvaluation.Postcomposition.point, ev₀, ev₁, evAt]
+  normalize_ident_whiskering
+
+private def cube : read tc ≅ᶜ cone_restrict H td :=
+  cone_compose (cone_action_One td (comp_unitR H))
+    (cone_compose (cone_inverse (TriangleMatching.postImage p i))
+      (cone_compose (prescribed p (cone_restrict i tc))
+        (Projected.compare _ _ _ _ _ _ _ _ _ (cone_inverse (cone_restrict_id tc)))))
+
+private def rightFrame : (cube p).right =₂ u ⁻¹ := by
+  let l := edge₀ (C := D) ◁ comp_unitR H
+  let r := F ◁ comp_unitR (edge₀ (C := C))
+  let m := (cone_restrict i edgeSquare).match
+  let n := PostRestriction.comparison p d₀ i
+  have reduced : (cube p).right =₂ l ∙ (n ⁻¹ ∙ r ⁻¹) := by
+    change l ∙ (n ⁻¹ ∙ (id₂ _ ∙ (F ◁ (comp_unitR (edge₀ (C := C))) ⁻¹))) =₂ _
+    dsimp only [r]; normalize_ident_whiskering
+  have atIdentity : u ∙ l =₂ r ∙ m := (cone_restrict_id edgeSquare).compatible
+  have restriction : m =₂ n := PrePostRestriction.comparison d₀ p i
+  calc
+    _ =₂ l ∙ (n ⁻¹ ∙ r ⁻¹) := reduced
+    _ =₂ l ∙ (m ⁻¹ ∙ r ⁻¹) := comp₂_cong (id₂ _) (comp₂_cong (show n ⁻¹ =₂ m ⁻¹ from inv₂ ◁ restriction ⁻¹) (id₂ _))
+    _ =₂ u ⁻¹ ∙ ((u ∙ l) ∙ (m ⁻¹ ∙ r ⁻¹)) := by normalize_ident_whiskering
+    _ =₂ u ⁻¹ ∙ ((r ∙ m) ∙ (m ⁻¹ ∙ r ⁻¹)) := comp₂_cong (id₂ _) (comp₂_cong atIdentity (id₂ _))
+    _ =₂ _ := by normalize_ident_whiskering
+
+def universal (given : IsPullback (square one p)) : IsPullback (mappedCone One edgeSquare) := by
+  have endpoint : IsPullback (mappedCone One native) := Presentations.ofImage (DirectedPullback.Endpoint.target p)
+    (DirectedPullback.Endpoint.targetIsPullback p) _ (targetCore p given) (Pointwise.SliceDirectedHom.evaluationImage p)
+  let c := SCT.Cone.Pasting.adjust (cube p) (cube p).left (u ⁻¹) (id₂ _) (rightFrame p)
+  have last := BaseChangeCube.mappedRight c (SCT.Axiom.Segal.segal C) (SCT.Axiom.Segal.segal D) (Presentations.swap native endpoint)
+  exact isPullback_cone_identification (MappingAnima.Pullbacks.compare (cone_swap_twice edgeSquare)) (Presentations.swap _ last)
+
+end SCT.Fibration.Objectwise.LastEdge

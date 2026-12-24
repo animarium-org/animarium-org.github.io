@@ -1,0 +1,56 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.SliceHomCriterion
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.SlicePostcomposition
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS02_UniversalLifts.FramedHomLifts
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS08_LocalArrows.LocalCocartesianParameterizedCancellation
+import SCT.Axiom.Bundles
+
+/-! The postcomposition square of a cartesian arrow, with independent images
+of all three endpoints and the induced matching.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback]
+namespace SCT.Fibration.Fiberwise.FramedCartesianSquare
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.Pointwise SCT.FunctorialityUniversals
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.HomAndSlices
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Equivalence SCT.Ident.Coherence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {P A B : CAT Γ} (f : MAP A B) {x y : MAP P A} (alpha : MorphismFamily x y)
+  (z : MAP P A) {u v w : MAP P B}
+  (sx : (f ◦ x) =₁ u) (sy : (f ◦ y) =₁ v) (sz : (f ◦ z) =₁ w)
+local notation "raw" => SliceHomCriterion.square f alpha z
+local notation "post" => Composition.Postcompose.map (SCT.Axiom.Segal.segal A) z x y alpha
+local notation "rawF" => CompositionFunctoriality.map f z y
+local notation "posted" => Postcomposition.map f alpha
+local notation "rawPost" => Composition.Postcompose.map (SCT.Axiom.Segal.segal B) (f ◦ z) (f ◦ x) (f ◦ y) posted
+local notation "newF" => Functoriality.map f z y w v sz sy
+local notation "newPost" => Composition.Postcompose.map (SCT.Axiom.Segal.segal B) w u v (retarget_family posted sx sy)
+local notation "side" => Functoriality.map f z x w u sz sx
+local notation "first" => FramedHomLifts.leftFrame f z y w v sz sy
+local notation "second" => FramedPostcomposition.matching (SCT.Axiom.Segal.segal B) sz sx sy posted
+local notation "read" => Projected.read rawF rawPost newF newPost (id₁ _) (Changes.map sz sx) (Changes.map sz sy) first second
+local notation "rawSquare" => read raw
+
+def square : Cone newF newPost (category (f := z) (g := x)) :=
+  cone_change_legs rawSquare post side (comp_unitL _) (FramedHomLifts.mapImage f z x w u sz sx)
+
+def universal (h : IsEquiv (CartesianArrow.homMap f alpha.arrow z)) : IsPullback (square f alpha z sx sy sz) :=
+  isPullback_cone_identification (cone_change_legs_β _ _ _ _ _)
+    (EquivalentCospans.preserves rawF rawPost newF newPost (id₁ _) (Changes.map sz sx) (Changes.map sz sy)
+      first second (id_isEquiv _) (Changes.isEquiv _ _) (Changes.isEquiv _ _)
+      raw (SliceHomCriterion.universalOfAction f alpha z
+        (SliceDirectedHom.universalOfEquivalence f alpha z (SCT.Axiom.Segal.segal B) (SCT.Theory.SegalTheory.cartesianDirectedHomPullback f alpha z) h)))
+
+def fiberOfFactor {T : CAT Γ} (beta : MAP T (category (f := w) (g := v)))
+    (gamma : MAP T (category (f := w) (g := u))) (image : (newPost ◦ gamma) =₁ beta)
+    (h : IsEquiv (CartesianArrow.homMap f alpha.arrow z))
+    (vertical : IsEquiv (pullback₂ (f := side) (g := gamma))) :
+    IsEquiv (pullback₂ (f := newF) (g := beta)) :=
+  Cocartesian.ParameterizedCancellation.descend (square f alpha z sx sy sz)
+    (universal f alpha z sx sy sz h) gamma beta image vertical
+
+end SCT.Fibration.Fiberwise.FramedCartesianSquare

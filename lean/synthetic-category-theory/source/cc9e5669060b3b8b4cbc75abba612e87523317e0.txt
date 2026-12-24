@@ -1,0 +1,204 @@
+import SCT.Tactics.Regrouping
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS04_SliceCriterion.SliceComparison
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.CosliceComparison
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.EndpointReindexingParameter
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointConeFraming.EndpointConeFraming
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS04_SquaresAndEquivalences.ConstantEvaluation
+
+/-! # The arrows of the slice and coslice comparisons
+
+Pending merge into SliceComparison.
+
+The slice comparison applies a functor to an arrow and changes its
+variable endpoint. We compute its action on the tautological arrow.
+The frame at the variable endpoint is the projection of the comparison.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Fibration.Pointwise.SliceAction
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Triangle SCT.Ident.Specialization SCT.Ident.Inverses
+open SCT.Ident.Triangle.Coherence SCT.Ident.FunctorCoherence SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT.Tactics
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization SCT.Morphism.Family.Calculation
+open SCT.Product.Pairing SCT.Product.UniversalProperty.Calculus
+variable {Γ : Context} {C D : CAT Γ} (p : MAP C D)
+
+section Action
+variable (x y : MAP C C) (x' y' : MAP D D)
+  (l : (p ◦ x) =₁ (x' ◦ p)) (m : (p ◦ y) =₁ (y' ◦ p))
+local notation "R" => EndpointReindexing.map x' y' p
+local notation "N" => Changes.map l m
+local notation "A" => CompositionFunctoriality.map p x y
+local notation "b" => base (f := x) (g := y)
+local notation "q" => base (f := x') (g := y')
+local notation "B" => base (f := p ◦ x) (g := p ◦ y)
+local notation "U" => universal (f := p ◦ x) (g := p ◦ y)
+local notation "V" => EndpointReindexing.square x' y' p
+local notation "input" => cone_restrict N (universal (f := x' ◦ p) (g := y' ◦ p))
+local notation "α" => Functoriality.family p x y (p ◦ x) (p ◦ y) (id₂ _) (id₂ _)
+local notation "β" => retarget_family α (l ▷ b) (m ▷ b)
+local notation "output" => retarget_family β (comp_assoc b p x') (comp_assoc b p y')
+
+/-- Read the arrow and parameter after applying p, changing the endpoints
+and passing from the reindexed category to the original one. -/
+private def full :
+    cone_restrict ((R ◦ N) ◦ A) (universal (f := x') (g := y')) ≅ᶜ
+      boundary_cone (p ◦ b) output := by
+  calc
+    _ ≅ᶜ _ := by exact cone_restrict_image A (ReindexingPrecomposition.imageAt x' y' p N)
+    _ ≅ᶜ _ := by exact ReindexingPrecomposition.onRestriction x' y' p input A
+    _ ≅ᶜ _ := by
+      exact ReindexingConeImage.compare x' y' p
+        (cone_identification_restrict_One A (Changes.image l m))
+    _ ≅ᶜ _ := by
+      exact ReindexingConeImage.compare x' y' p
+        (cone_change_right_restrict (pair_eq l m) A U)
+    _ ≅ᶜ _ := by
+      exact ReindexingConeImage.compare x' y' p (cone_change_right_identification
+        (pair_eq l m) (Functoriality.image p x y _ _ (id₂ _) (id₂ _)))
+    _ ≅ᶜ _ := by exact ReindexingConeImage.compare x' y' p (Framing.boundary l m b α)
+    _ ≅ᶜ _ := by exact ReindexingConeImage.boundaryImage x' y' p b β
+
+local notation "δ" => ConeIdentification₁.right (Changes.image l m)
+local notation "e" => Functoriality.baseImage p x y (p ◦ x) (p ◦ y) (id₂ _) (id₂ _)
+local notation "h" => Cone.match (cone_restrict N V)
+local notation "a" => (comp_assoc A (R ◦ N) q) ⁻¹
+local notation "vertex" => cone_change_legs (cone_restrict N V) (R ◦ N) B (id₂ _) δ
+
+/-- The parameter of the preceding image agrees with the projection obtained
+by composing the squares of the three operations. -/
+private def projection :
+    (full p x y x' y' l m).right =₂
+      ((p ◁ e) ∙ (comp_assoc A B p ∙ (((Cone.match vertex) ▷ A) ∙ a))) := by
+  let i := (ReindexingPrecomposition.imageAt x' y' p N).right
+  let u := (ReindexingPrecomposition.onRestriction x' y' p input A).right
+  let j := EndpointReindexingParameter.imageAt x' y' p N
+  let k := EndpointReindexingParameter.restriction x' y' p input A
+  calc
+    _ =₂ (p ◁ e) ∙ (((p ◁ (δ ▷ A)) ∙ u) ∙ ((i ▷ A) ∙ a)) := by
+      change (id₂ _ ∙ ((p ◁ id₂ _) ∙ ((p ◁ e) ∙ ((p ◁ id₂ _) ∙
+        ((p ◁ (δ ▷ A)) ∙ (u ∙ ((i ▷ A) ∙ a))))))) =₂ _
+      normalize_ident_whiskering
+    _ =₂ (p ◁ e) ∙ (((p ◁ (δ ▷ A)) ∙ comp_assoc A (Cone.right V ◦ N) p) ∙ ((i ▷ A) ∙ a)) := by
+      in_context (comp₂_cong (id₂ _) k)
+    _ =₂ (p ◁ e) ∙ (((p ◁ (δ ▷ A)) ∙ comp_assoc A (Cone.right V ◦ N) p) ∙ ((h ▷ A) ∙ a)) := by
+      in_context (preWhisker A ◁ j)
+    _ =₂ (p ◁ e) ∙ ((comp_assoc A B p ∙ ((p ◁ δ) ▷ A)) ∙ ((h ▷ A) ∙ a)) := by
+      in_context ((Single.whisker_assoc δ A p) ⁻¹)
+    _ =₂ _ := by
+      change _ =₂ ((p ◁ e) ∙ (comp_assoc A B p ∙ ((((p ◁ δ) ∙ (h ∙ (q ◁ id₂ (R ◦ N)) ⁻¹)) ▷ A) ∙ a)))
+      normalize_ident_whiskering
+
+/-- Endpoint corrections from the action on arrows to the chosen presentation. -/
+private def normalize {r s : MAP (category (f := x) (g := y)) D}
+    (i : (x' ◦ (p ◦ b)) =₁ r) (j : (y' ◦ (p ◦ b)) =₁ s) :=
+  let Z := EndpointFiber.family (f := x) (g := y)
+  let act := FamilySquare.retarget (Postcomposition.map p Z)
+    ((id₂ (p ◦ x) ▷ b) ∙ (comp_assoc b x p) ⁻¹)
+    ((id₂ (p ◦ y) ▷ b) ∙ (comp_assoc b y p) ⁻¹)
+  let change := FamilySquare.retarget α (l ▷ b) (m ▷ b)
+  let reindex := FamilySquare.retarget β (comp_assoc b p x') (comp_assoc b p y')
+  FamilySquare.compose (FamilySquare.retarget output i j)
+    (FamilySquare.compose reindex (FamilySquare.compose change act))
+
+end Action
+
+variable (d : MAP One C)
+local notation "variableFrame" => (comp_unitL p) ⁻¹ ∙ comp_unitR p
+local notation "constantFrame" => (const_pre (p ◦ d) p) ⁻¹ ∙ (comp_assoc (terminate C) d p) ⁻¹
+
+section Frames
+variable {T : CAT Γ} (b : MAP T C)
+
+/-- The variable coordinate is unchanged up to the two unit laws. -/
+private def variableImage :
+    (comp_unitL (p ◦ b) ∙ (comp_assoc b p (id₁ D) ∙ ((variableFrame ▷ b) ∙
+      ((id₂ (p ◦ id₁ C) ▷ b) ∙ (comp_assoc b (id₁ C) p) ⁻¹)))) =₂ (p ◁ comp_unitL b) := by
+  calc
+    _ =₂ (comp_unitL (p ◦ b) ∙ comp_assoc b p (id₁ D)) ∙
+        ((variableFrame ▷ b) ∙ (comp_assoc b (id₁ C) p) ⁻¹) := by normalize_ident_whiskering
+    _ =₂ (comp_unitL p ▷ b) ∙ ((variableFrame ▷ b) ∙ (comp_assoc b (id₁ C) p) ⁻¹) := by
+      in_context (left_unitor_comp b p)
+    _ =₂ (comp_unitR p ▷ b) ∙ (comp_assoc b (id₁ C) p) ⁻¹ := by normalize_ident_whiskering
+    _ =₂ ((p ◁ comp_unitL b) ∙ comp_assoc b (id₁ C) p) ∙ (comp_assoc b (id₁ C) p) ⁻¹ := by
+      in_context (Whiskered.triangle b p)
+    _ =₂ _ := by exact comp_inv_right _ _
+
+/-- At the fixed coordinate the endpoint correction is the associator for constants. -/
+private def constantImage :
+    (const_pre (p ◦ d) (p ◦ b) ∙ (comp_assoc b p (const (p ◦ d)) ∙ ((constantFrame ▷ b) ∙
+      ((id₂ (p ◦ const (P := C) d) ▷ b) ∙ (comp_assoc b (const d) p) ⁻¹)))) =₂
+      ((comp_assoc (terminate T) d p) ⁻¹ ∙ (p ◁ const_pre d b)) := by
+  let r := comp_assoc b (const (P := C) d) p
+  calc
+    _ =₂ (const_pre (p ◦ d) (p ◦ b) ∙ comp_assoc b p (const (p ◦ d))) ∙
+        ((constantFrame ▷ b) ∙ r ⁻¹) := by normalize_ident_whiskering
+    _ =₂ (const_pre (p ◦ d) b ∙ (const_pre (p ◦ d) p ▷ b)) ∙ ((constantFrame ▷ b) ∙ r ⁻¹) := by
+      in_context (const_pre_iterated (p ◦ d) p b)
+    _ =₂ (const_pre (p ◦ d) b ∙ ((comp_assoc (terminate C) d p) ⁻¹ ▷ b)) ∙ r ⁻¹ := by
+      normalize_ident_whiskering
+    _ =₂ ((comp_assoc (terminate T) d p) ⁻¹ ∙ post_triangle p (const d) b (const_pre d b)) ∙ r ⁻¹ := by
+      in_context (const_post_restrict d p b)
+    _ =₂ _ := by
+      dsimp only [post_triangle, r]
+      normalize_ident_whiskering
+
+end Frames
+
+
+section
+local notation "J" => SliceComparison.map p d
+local notation "b" => slice_projection d
+local notation "Z" => EndpointFiber.family (f := id₁ C) (g := const d)
+
+/-- The slice comparison applies p to the tautological arrow.
+The frame at the variable source is its projection. -/
+def sliceFamilyImage :
+    FamilySquare (restrict_family (sliceFamily (p ◦ d)) J) (Postcomposition.map p (sliceFamily d))
+      (SliceComparison.projection p d) ((comp_assoc (terminate _) d p) ∙ const_pre (p ◦ d) J) := by
+  let image := full p (id₁ C) (const d) (id₁ D) (const (p ◦ d)) variableFrame constantFrame
+  let over := projection p (id₁ C) (const d) (id₁ D) (const (p ◦ d)) variableFrame constantFrame
+  let read := sliceRepresentedImage (p ◦ d) J (p ◦ b) _ image
+  let packed := normalize p (id₁ C) (const d) (id₁ D) (const (p ◦ d)) variableFrame constantFrame
+    (comp_unitL (p ◦ b)) (const_pre (p ◦ d) (p ◦ b))
+  let corrected := packed.adjust (variableImage p b) (constantImage p d b)
+  let finish := FamilySquare.postcompose p (FamilySquare.retarget Z (comp_unitL b) (const_pre d b))
+  let result := FamilySquare.compose finish (FamilySquare.compose corrected.inverse
+    (FamilySquare.ofComparison read))
+  apply result.adjust
+  · refine over ∙ ?_
+    normalize_ident_whiskering
+  · normalize_ident_whiskering
+end
+
+section
+local notation "J" => CosliceComparison.map p d
+local notation "b" => coslice_projection d
+local notation "Z" => EndpointFiber.family (f := const d) (g := id₁ C)
+
+/-- The coslice comparison applies p to the tautological arrow.
+The frame at the variable target is its projection. -/
+def cosliceFamilyImage :
+    FamilySquare (restrict_family (cosliceFamily (p ◦ d)) J) (Postcomposition.map p (cosliceFamily d))
+      ((comp_assoc (terminate _) d p) ∙ const_pre (p ◦ d) J) (CosliceComparison.projection p d) := by
+  let image := full p (const d) (id₁ C) (const (p ◦ d)) (id₁ D) constantFrame variableFrame
+  let over := projection p (const d) (id₁ C) (const (p ◦ d)) (id₁ D) constantFrame variableFrame
+  let read := cosliceRepresentedImage (p ◦ d) J (p ◦ b) _ image
+  let packed := normalize p (const d) (id₁ C) (const (p ◦ d)) (id₁ D) constantFrame variableFrame
+    (const_pre (p ◦ d) (p ◦ b)) (comp_unitL (p ◦ b))
+  let corrected := packed.adjust (constantImage p d b) (variableImage p b)
+  let finish := FamilySquare.postcompose p (FamilySquare.retarget Z (const_pre d b) (comp_unitL b))
+  let result := FamilySquare.compose finish (FamilySquare.compose corrected.inverse
+    (FamilySquare.ofComparison read))
+  apply result.adjust
+  · normalize_ident_whiskering
+  · refine over ∙ ?_
+    normalize_ident_whiskering
+end
+
+end SCT.Fibration.Pointwise.SliceAction

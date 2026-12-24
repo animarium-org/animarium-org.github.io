@@ -1,0 +1,108 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.FramedPullbackHoms
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS04_DirectedEvaluation.DirectedEvaluationIdentityInputs
+import SCT.VolumeI.Chapter04_Fibrations.S01_DirectedPullbacks.SS06_IdentitySquares.HomIdentityComposition
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS09_Evaluation.EvaluationNativeHom
+import SCT.Theory.CategoryStructure
+import SCT.Axiom.Bundles
+
+/-! The target of the directed cartesian Hom action has the native
+postcomposition pullback presentation. This works over every parameter P.
+The comparison from the arrow corner uses source evaluation on actual
+squares out of an identity, with its postcomposition matching.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback]
+namespace SCT.Fibration.Pointwise.SliceDirectedHom
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction.Evaluation
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Pullback.Squares
+open SCT.DirectedPullback SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Isomorphism
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Equivalence
+open SCT.Triangle SCT.Square.Gluing
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Morphism.Family.Calculation
+variable {Γ : Context} {P A B : CAT Γ} (f : MAP A B) {x y : MAP P A}
+    (alpha : MorphismFamily x y) (z : MAP P A)
+local notation "E" => DirectedEvaluation.target f
+local notation "ep" => Endpoint.target f
+local notation "fa" => Postcomposition.map f alpha
+
+/-- Both coordinates of E are read once before parameter restriction. -/
+def evaluationImage : cone_restrict E ep ≅ᶜ
+    Cone.mk (funPost f) ev₁ (Postcomposition.evaluation one f) :=
+  cone_compose (Endpoint.targetArrowCone f _ _ _)
+    (cone_compose (Endpoint.targetCompare f (DirectedEvaluation.targetImage f)) (Endpoint.targetRestrict f _ _))
+
+private def restrictedImage (w : MAP P (Ar A)) {T : Cone (ev₁ : MAP (Ar B) B) f P}
+    (read : cone_restrict w (Cone.mk (funPost f) ev₁ (Postcomposition.evaluation one f)) ≅ᶜ T) :
+    cone_restrict (E ◦ w) ep ≅ᶜ T :=
+  cone_compose read (cone_restrict_image w (evaluationImage f))
+
+def inputCone : Cone (ev₁ : MAP (Ar B) B) f P := ⟨(fa).arrow, y, (fa).target_frame⟩
+
+/-- The arrow and object coordinates of E(alpha) come from one cone
+identification. Its compatibility is used by FramedPullbackHoms.leftComparison. -/
+def inputImage : cone_restrict (E ◦ alpha.arrow) ep ≅ᶜ inputCone f alpha := by
+  apply restrictedImage
+  refine ⟨id₂ _, alpha.target_frame, ?_⟩
+  exact SCT.PointEvaluation.Postcomposition.frameNormalization f alpha.arrow one alpha.target_frame ∙
+    (Single.comp₂_unitR _ ∙ comp₂_cong (id₂ _) (postWhisker_id₂ _ _))
+
+def identityFamily : Postcomposition.map f (ConstantFamily.native z) ≅ₘ ConstantFamily.native (f ◦ z) :=
+  Family.Calculation.followedBy (Postcomposition.comparison f (ConstantFamily.comparison z))
+    (Family.Calculation.followedBy (IdentificationConversion.postIdentity f z)
+      (Family.Calculation.reverse (ConstantFamily.comparison (f ◦ z))))
+
+/-- The identity input is computed from the same global image, so its
+projected action uses the same restricted triangle. -/
+def identityInputImage : cone_restrict (E ◦ (identityArrow ◦ z)) ep ≅ᶜ
+    DirectedEvaluation.IdentityInputs.Target.cone f z := by
+  apply restrictedImage
+  refine ⟨(identityFamily f z).identification, (ConstantFamily.native z).target_frame, ?_⟩
+  exact SCT.PointEvaluation.Postcomposition.frameNormalization f _ one _ ∙
+    FamilyComparison.target (given := identityFamily f z)
+
+
+local notation "u" => E ◦ (identityArrow ◦ z)
+local notation "v" => E ◦ alpha.arrow
+local notation "identityImage" => identityInputImage f z
+local notation "written" => FramedPullbackHoms.square ep (Endpoint.targetIsPullback f) u v identityImage (inputImage f alpha)
+local notation "fz" => f ◦ z
+local notation "lastMap" => Functoriality.map ev₁ (identityArrow ◦ fz) (MorphismFamily.arrow fa) fz (f ◦ y)
+  (MorphismFamily.target_frame (ConstantFamily.native fz)) (MorphismFamily.target_frame fa)
+local notation "firstMap" => NativeHom.Source.map fa fz
+local notation "action" => CompositionFunctoriality.map f z y
+variable (segal : IsEquiv (short_edges B))
+local notation "post" => Composition.Postcompose.map segal fz (f ◦ x) (f ◦ y) fa
+local notation "fromIdentity" => (HomIdentityComposition.Source.mapComparison fz fa segal) ⁻¹ ∙ comp_unitL lastMap
+local notation "units" => (comp_unitR action) ⁻¹ ∙ comp_unitL action
+
+/-- The two displayed cospan maps are Segal postcomposition by f(alpha) and
+the functor-induced map on native endpoint Hom categories. -/
+def square : Cone post action (EndpointFiber.category (f := u) (g := v)) :=
+  Projected.read lastMap action post action firstMap (id₁ _) (id₁ _) fromIdentity units written
+
+def universal (segalAr : IsEquiv (short_edges (Ar B))) (segalPoint : IsEquiv (short_edges (Fun One B)))
+    (segalArAr : IsEquiv (short_edges (Ar (Ar B)))) (squaresAr : SquareCondition (Ar B))
+    (segalArPoint : IsEquiv (short_edges (Ar (Fun One B)))) (squaresPoint : SquareCondition (Fun One B))
+    (squares : SquareCondition B) : IsPullback (square f alpha z segal) :=
+  EquivalentCospans.preserves lastMap action post action firstMap (id₁ _) (id₁ _) fromIdentity units
+    (NativeHom.Source.isEquiv fa fz segalAr segalPoint segal segalArAr squaresAr segalArPoint squaresPoint squares)
+    (id_isEquiv _) (id_isEquiv _) written
+    (FramedPullbackHoms.universal ep (Endpoint.targetIsPullback f) u v identityImage (inputImage f alpha))
+
+end SCT.Fibration.Pointwise.SliceDirectedHom
+
+namespace SCT.Theory.SegalTheory
+open SCT SCT.Morphism SCT.Fibration.Pointwise SCT.Pullback.Squares
+open scoped SCT SCT.Operations
+variable {Γ : Context} {P A B : CAT Γ} (f : MAP A B)
+    {x y : MAP P A} (alpha : MorphismFamily x y) (z : MAP P A)
+
+def cartesianDirectedHomPullback : IsPullback (SliceDirectedHom.square f alpha z (SCT.Axiom.Segal.segal B)) :=
+  SliceDirectedHom.universal f alpha z (SCT.Axiom.Segal.segal B) (SCT.Axiom.Segal.segal (Ar B)) (SCT.Axiom.Segal.segal _)
+    (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback (Ar B)) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback B)
+end SCT.Theory.SegalTheory
+end

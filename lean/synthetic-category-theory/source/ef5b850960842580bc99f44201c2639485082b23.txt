@@ -1,0 +1,69 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS05_TransportAdjunction.AnimaLiftAssembly
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.EmbeddingBaseChange
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.Axiom.Bundles
+
+/-! A change of parameter in an assembled lift. When the base-arrow family
+is an embedding, its full lift category reflects the resulting identification
+of the arrows in the total category.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+namespace SCT.Fibration.FiberTransport.AnimaLiftAssembly
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.Triangle.Coherence
+open SCT.Pullback SCT.Pullback.Squares SCT.Cone SCT.Embedding SCT.Triangle.Segal SCT.FunctorCategory.Functoriality
+open SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {C S P Q H : CAT Γ} (an : isAn P) (p : MAP C S)
+  (given : IsCocartesianFibration p) {s t : MAP P S} (v : MorphismFamily s t)
+  (x : MAP Q (Pullback p s)) (y : MAP Q (Pullback p t))
+  (h : MorphismFamily (Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given ◦ x) y)
+  (w : MAP H Q) (x' : MAP H (Pullback p s)) (y' : MAP H (Pullback p t))
+  (h' : MorphismFamily (Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given ◦ x') y')
+  (a : (x ◦ w) =₁ x') (b : (y ◦ w) =₁ y')
+local notation "T" => Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given
+local notation "eta" => Cocartesian.liftedArrow p s t v (SCT.Axiom.Rezk.rezk _) given
+local notation "i" => (pullback_cone p s).left
+local notation "j" => (pullback_cone p t).left
+local notation "c" => post_triangle T x w a
+local notation "one" => firstAt p given v x
+local notation "two" => Postcomposition.map j h
+private def firstRestriction : FamilySquare (restrict_family one w) (firstAt p given v x')
+    (post_triangle i x w a) ((j ◁ c) ∙ comp_assoc w (T ◦ x) j) := by
+  let before := ((FamilySquare.retarget (restrict_family eta x) (id₂ _) (comp_assoc x T j)).inverse.restrict w)
+  let param := FamilySquare.compose (FamilySquare.parameter eta a) (FamilySquare.restrictTwice eta x w)
+  let after := FamilySquare.retarget (restrict_family eta x') (id₂ _) (comp_assoc x' T j)
+  refine (FamilySquare.compose after (FamilySquare.compose param before)).adjust ?_ ?_
+  · dsimp only [post_triangle]
+    normalize_ident_whiskering
+  · let d := comp_assoc x T j
+    calc
+      _ =₂ (comp_assoc x' T j ∙ post_triangle (j ◦ T) x w a) ∙ (d ▷ w) ⁻¹ := by
+        dsimp only [d, post_triangle]
+        normalize_ident_whiskering
+      _ =₂ ((j ◁ c) ∙ (comp_assoc w (T ◦ x) j ∙ (d ▷ w))) ∙ (d ▷ w) ⁻¹ :=
+        comp₂_cong (post_triangle_comp j T x w a) (id₂ _)
+      _ =₂ _ := by normalize_ident_whiskering
+
+variable (sq : FamilySquare (restrict_family h w) h' (post_triangle (Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given) x w a) b)
+
+def compositeRestriction : FamilySquare (restrict_family (composite p given v x y h) w)
+    (composite p given v x' y' h') (post_triangle i x w a) (post_triangle j y w b) := by
+  let right := FamilySquare.compose (sq.postcompose j) (FamilySquare.postRestriction j h w)
+  let cmp := compositionSquare (SCT.Axiom.Segal.segal C) (firstRestriction p given v x w x' a) right
+  exact (FamilySquare.compose cmp (FamilySquare.ofIdentification (Calculation.reverse (restrictComposition (SCT.Axiom.Segal.segal C) one two w)))).adjust
+    (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+
+def realizeRestriction (emb : IsEmbedding v.arrow) :
+    (realize an p given v x y h ◦ w) =₁ realize an p given v x' y' h' := by
+  refine (Embedding.BaseChange.lift (f := funPost (C := Walking.«[1]») p) emb ?_).identification
+  exact (totalImage an p given v x' y' h') ⁻¹ ∙
+    ((compositeRestriction p given v x y h w x' y' h' a b sq).arrow ∙
+    ((totalImage an p given v x y h ▷ w) ∙ (comp_assoc _ _ _) ⁻¹))
+end SCT.Fibration.FiberTransport.AnimaLiftAssembly

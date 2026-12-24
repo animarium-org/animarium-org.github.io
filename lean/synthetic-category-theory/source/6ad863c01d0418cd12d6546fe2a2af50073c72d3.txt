@@ -1,0 +1,102 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.FramedHomAction
+import SCT.Tactics.IdentificationNormalization
+import SCT.VolumeI.Chapter07_LimitsAndColimits.S04_PullbackAndPushoutSquares.SS01_CospansAndSpans.CospanFamilies
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.PresentedPullbackHoms
+
+/-! # Homs from and to the diagonal
+
+Given a pair of arrows with common target w, the Hom from the diagonal
+at t to the cospan is a pullback over C(t,w). Its two factors are Homs
+in the arrow category. We keep the matching of the common target.
+For spans we obtain the dual pullback over C(w,t).
+
+Manuscript: Section 7.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Limits
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Universality SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.UniversalArrows.RelativeSliceHom SCT.Ident.Coherence SCT.Ident.Triangle
+open SCT.Pullback.Constructions SCT.Ident.Specialization SCT.Ident.Inverses SCT.Fibration.Pointwise
+open scoped SCT.Tactics.IdentificationNormalization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C : CAT Γ} {y z w : MAP One C}
+
+section Cospans
+variable (h : MorphismFamily y w) (k : MorphismFamily z w)
+local notation "cospan" => pullback_cone (ev₁ (C := C)) ev₁
+local notation "universal" => pullback_cone_isPullback (ev₁ (C := C)) ev₁
+
+variable (t : MAP One C)
+local notation "atT" => comp_unitL t ∙ restrict_triangle ev₁ identityArrow identity_target t
+local notation "diagonal" => cospanDiagonal C ◦ t
+local notation "diagonalImage" => cone_restrict_image t (cospanDiagonalImage C)
+local notation "firstFrame" => atT ∙ Cone.match (cone_restrict t (identityCospan C))
+local notation "lastFrame" => k.target_frame ∙ Cone.match (cospanPair h k)
+
+/-- The matching through the common target recovers the original frame of h. -/
+private def cospanFirstMap :
+    EndpointFiber.Functoriality.map ev₁ (identityArrow ◦ t) h.arrow t w firstFrame lastFrame =₁
+      EndpointFiber.Functoriality.map ev₁ (identityArrow ◦ t) h.arrow t w atT h.target_frame := by
+  apply FramedHomAction.frames ev₁ (identityArrow ◦ t) h.arrow firstFrame atT lastFrame h.target_frame
+  · dsimp only [identityCospan, cone_restrict]
+    normalize_ident_whiskering
+  · exact comp_inv_left _ _
+
+/-- First pullback in the proof of Lemma 7.3.2. The legs evaluate a morphism
+of cospans on h and k. Both sides map to C(t,w) by target evaluation. -/
+def cospanHomSquare :
+    Cone (EndpointFiber.Functoriality.map ev₁ (identityArrow ◦ t) h.arrow t w atT h.target_frame)
+      (EndpointFiber.Functoriality.map ev₁ (identityArrow ◦ t) k.arrow t w atT k.target_frame)
+      (Hom (cospans C) diagonal (cospanOf h k)) :=
+  cone_change_left (cospanFirstMap h k t) (Presented.square cospan universal
+    diagonal (cospanOf h k)
+    diagonalImage (cospanOfImage h k) atT k.target_frame)
+
+/-- The Hom from the diagonal to a cospan is the pullback of two arrow Homs. -/
+def cospanHomIsPullback : IsPullback (cospanHomSquare h k t) :=
+  isPullback_change_left (cospanFirstMap h k t) _ (Presented.universal cospan universal
+    diagonal (cospanOf h k)
+    diagonalImage (cospanOfImage h k) atT k.target_frame)
+
+end Cospans
+
+section Spans
+variable (h : MorphismFamily w y) (k : MorphismFamily w z)
+local notation "span" => pullback_cone (ev₀ (C := C)) ev₀
+local notation "universal" => pullback_cone_isPullback (ev₀ (C := C)) ev₀
+
+variable (t : MAP One C)
+local notation "atT" => comp_unitL t ∙ restrict_triangle ev₀ identityArrow identity_source t
+local notation "diagonal" => spanDiagonal C ◦ t
+local notation "diagonalImage" => cone_restrict_image t (spanDiagonalImage C)
+local notation "firstFrame" => k.source_frame ∙ Cone.match (spanPair h k)
+local notation "lastFrame" => atT ∙ Cone.match (cone_restrict t (identitySpan C))
+
+/-- The matching through the common source recovers the original frame of h. -/
+private def spanFirstMap :
+    EndpointFiber.Functoriality.map ev₀ h.arrow (identityArrow ◦ t) w t firstFrame lastFrame =₁
+      EndpointFiber.Functoriality.map ev₀ h.arrow (identityArrow ◦ t) w t h.source_frame atT := by
+  apply FramedHomAction.frames ev₀ h.arrow (identityArrow ◦ t) firstFrame h.source_frame lastFrame atT
+  · exact comp_inv_left _ _
+  · dsimp only [identitySpan, cone_restrict]
+    normalize_ident_whiskering
+
+/-- The two legs of the Hom square evaluate a morphism of spans on h and k.
+Both sides map to C(w,t) by source evaluation. -/
+def spanHomSquare :
+    Cone (EndpointFiber.Functoriality.map ev₀ h.arrow (identityArrow ◦ t) w t h.source_frame atT)
+      (EndpointFiber.Functoriality.map ev₀ k.arrow (identityArrow ◦ t) w t k.source_frame atT)
+      (Hom (spans C) (spanOf h k) diagonal) :=
+  cone_change_left (spanFirstMap h k t) (Presented.square span universal
+    (spanOf h k) diagonal
+    (spanOfImage h k) diagonalImage k.source_frame atT)
+
+/-- The Hom from a span to the diagonal is the pullback of two arrow Homs. -/
+def spanHomIsPullback : IsPullback (spanHomSquare h k t) :=
+  isPullback_change_left (spanFirstMap h k t) _ (Presented.universal span universal
+    (spanOf h k) diagonal
+    (spanOfImage h k) diagonalImage k.source_frame atT)
+
+end Spans
+end SCT.Limits

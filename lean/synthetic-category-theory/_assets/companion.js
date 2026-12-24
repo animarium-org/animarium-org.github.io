@@ -192,13 +192,14 @@
       row.append(number, code);
       return row;
     });
+    markComments(lines,rows);
     const result = { rows, linked: !!references };
     rowCache.set(path, result);
     return result;
   }
   function covering(path, line) {
     const matches = (rangesByFile.get(path) || []).filter(r => r.first <= line && line <= r.last);
-    matches.sort((a, b) => Number(isLocal(b.key)) - Number(isLocal(a.key)) || Number(!!passages[b.key].anchor) - Number(!!passages[a.key].anchor) || (a.last - a.first) - (b.last - b.first));
+    matches.sort((a, b) => highlighted(b,line)-highlighted(a,line) || Number(isLocal(b.key)) - Number(isLocal(a.key)) || Number(!!passages[b.key].anchor) - Number(!!passages[a.key].anchor) || (a.last - a.first) - (b.last - b.first));
     const seen = new Set();
     return matches.filter(r => !seen.has(r.key) && seen.add(r.key));
   }
@@ -207,7 +208,7 @@
   async function paint(path, focus) {
     const { rows, linked } = await rowsFor(path);
     if (painted !== path) {
-      source.replaceChildren(...rows);
+      displayLines(source,rows);
       painted = path;
       const dir = path.slice(0, -fileName(path).length);
       byId("lean-path").replaceChildren(element("span", dir), element("strong", fileName(path)));
@@ -223,10 +224,11 @@
       if (file === path) for (let i = first; i <= last; i++) rows[i - 1]?.classList.add("highlight");
     }
     if (focus.line) rows[focus.line - 1]?.classList.add("current");
+    showFocus(rows,focus,path);
     return rows;
   }
   function scrollCode(rows, line) {
-    const row = rows[(line || 1) - 1];
+    const row = visibleTarget(rows,rows.focusLine || line || 1);
     if (!row) return;
     const delta = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
     scroller.scrollTop += delta - scroller.clientHeight * 0.2;
@@ -271,7 +273,7 @@
     if (!node) return null;
     node.classList.add("active");
     const proof = node.closest("details");
-    if (proof && !proof.open) proof.open = true;
+    if (proof && !proof.open && (scrollProse || body.dataset.proofMode !== "collapsed")) proof.open = true;
     if (scrollProse) node.scrollIntoView({ block: "start", behavior: "auto" });
     return node;
   }
@@ -306,7 +308,7 @@
         scroller.scrollTop = 0;
         scrollCode(rows, line);
         document.querySelector(".passage.active")?.classList.remove("active");
-        choose("Lean locations", [], 0, () => {});
+        if(selections[key])locations(p,path,null,key);else choose("Lean locations", [], 0, () => {});
         updateBack();
         return;
       }
@@ -328,6 +330,8 @@
       const rows = await paint(path, { refs: p.refs, line: requested ? line : null });
       if (turn !== generation) return;
       scrollCode(rows, line || ref[1]);
+      if(selections[key]) locations(p,path,requested?line:null,key);
+      else {
       const refs = p.refs;
       choose("Lean locations", refs.map(([f, a, b, name]) => `${fileName(f)} · ${a === b ? a : a + "–" + b}`),
         refs.findIndex(([f, a, b]) => f === path && (!line || (a <= line && line <= b))),
@@ -335,7 +339,8 @@
       const matches = requested ? covering(path, line).filter(m => isLocal(m.key)) : [];
       if (matches.length > 1) choose("Passages on this line", matches.map(m => `${passages[m.key].title} · ${passages[m.key].step}`),
         matches.findIndex(m => m.key === key), i => go(placeURL(path, line, passages[matches[i].key].anchor), "code", false));
-      byId("lean-status").textContent = `${path}, line ${line || ref[1]}. ${p.step}`;
+      }
+      byId("lean-status").textContent = `${path}, line ${rows.focusLine || line || ref[1]}. ${p.step}`;
     } else {
       // A file and line without a passage on this page.
       if (!Object.hasOwn(files, path)) { note([element("span", `This edition contains no file named ${path}.`)]); openPanel(); return; }
@@ -408,18 +413,20 @@
         const tools = element("div", undefined, "lean-inline-tools");
         const full = element("button", "Open the full file");
         full.type = "button";
-        full.addEventListener("click", () => { userClosed = false; go(placeURL(path, first, p.anchor), "code", false); });
-        tools.append(full);
+        full.addEventListener("click", () => { userClosed = false; go(placeURL(path, ref[4]?.[0][0]||first, p.anchor), "code", false); });
+        tools.append(commentsButton(),full);
         details.append(summary, excerpt, tools);
         details.addEventListener("toggle", async () => {
           if (!details.open || excerpt.childElementCount) return;
           try {
             const { rows } = await rowsFor(path);
-            excerpt.replaceChildren(...rows.slice(first - 1, last).map(row => {
+            const spans = ref[4];
+            const copies=rows.slice(first - 1,last).map(row => {
               const copy = row.cloneNode(true);
-              copy.classList.remove("highlight", "current");
+              copy.classList.remove("highlight","current","lean-context"); copy.hidden=false;
               return copy;
-            }));
+            });
+            if(spans) inlineFocus(excerpt,copies,spans,tools); else displayLines(excerpt,copies);
           } catch (error) { excerpt.replaceChildren(element("p", error.message, "lean-load-error")); }
         });
         node.append(details);
@@ -572,6 +579,285 @@
       if (next) { e.preventDefault(); apply(next, true); }
     });
   }
+  // Keep the original row array indexed by source line. Only the displayed sequence
+  // has fold controls. Excerpts get their own controls even when a block is clipped.
+  const commentKey = "notes-reader:synthetic-category-theory:v1:lean-comments";
+  let showComments = readPref(commentKey, "off") === "on";
+  function markComments(lines, rows) {
+    // Count nested Lean comments. Strings (including raw strings), quoted names
+    // and character literals can contain apparent delimiters. Never fold mixed lines.
+    let depth = 0, end = "", escaped = false;
+    const mask = [];
+    for (const text of lines) {
+      let comment = depth > 0, code = !!end;
+      for (let i = 0; i < text.length;) {
+        if (depth) {
+          if (text.startsWith("/-", i)) { depth++; i += 2; }
+          else if (text.startsWith("-/", i)) { depth--; i += 2; }
+          else i++;
+        } else if (end) {
+          if (escaped && text[i] === "\\") i += 2;
+          else if (text.startsWith(end, i)) { i += end.length; end = ""; }
+          else i++;
+        } else if (text.startsWith("--", i)) {
+          comment = true; break;
+        } else if (text.startsWith("/-", i)) {
+          comment = true; depth = 1; i += 2;
+        } else if (/\s/.test(text[i])) i++;
+        else {
+          code = true;
+          const raw = text[i] === "r" && text.slice(i).match(/^r(#*)"/);
+          const char = text[i] === "'" && text.slice(i).match(/^'(?:\\.|[^'\\])'/u);
+          if (char) { i += char[0].length; continue; }
+          if (raw) { end = '"' + raw[1]; escaped = false; i += raw[0].length; continue; }
+          if (text[i] === '"' || text[i] === "«") {
+            escaped = text[i] === '"'; end = escaped ? '"' : "»";
+          }
+          i++;
+        }
+      }
+      mask.push(comment && !code);
+    }
+    // Leave the entire file expanded if the scanner could not balance it.
+    if (!depth && !end) mask.forEach((v, i) => { if (v) rows[i].dataset.commentOnly = ""; });
+  }
+  function commentsButton() {
+    const button = element("button", "Comments", "lean-comments");
+    button.type = "button";
+    button.title = "Show all Lean source comments";
+    button.setAttribute("aria-pressed", String(showComments));
+    button.onclick = () => {
+      writePref(commentKey, showComments ? "off" : "on");
+      changeComments(!showComments, button);
+    };
+    return button;
+  }
+  function keepPosition(button, change) {
+    const host = button?.closest(".lean-inline");
+    const top = scroller.getBoundingClientRect().top;
+    const anchor = [...source.querySelectorAll(".source-line:not([data-comment-only])")]
+      .find(row => row.getBoundingClientRect().bottom > top);
+    const y = anchor?.getBoundingClientRect().top;
+    const inlineY = host && button.getBoundingClientRect().top;
+    change();
+    if (anchor) scroller.scrollTop += anchor.getBoundingClientRect().top - y;
+    if (host) window.scrollBy(0, button.getBoundingClientRect().top - inlineY);
+  }
+  function changeComments(value, button) {
+    keepPosition(button, () => {
+      showComments = value;
+      document.querySelectorAll(".lean-comments").forEach(b => b.setAttribute("aria-pressed", String(value)));
+      document.querySelectorAll(".lean-fold:not(.lean-gap)").forEach(b => b.setFold(false));
+    });
+  }
+  function displayLines(box, rows) {
+    const content = document.createDocumentFragment();
+    for (let i = 0; i < rows.length;) {
+      const row = rows[i];
+      if (!row.hasAttribute("data-comment-only")) { content.append(row); i++; continue; }
+      const start = i;
+      while (i < rows.length && rows[i].hasAttribute("data-comment-only")) i++;
+      const group = rows.slice(start, i);
+      const n = group.length, first = row.dataset.line;
+      const label = (n === 1 ? first : first + "–" + group.at(-1).dataset.line) + "   " +
+        (n === 1 ? "1 comment line" : n + " comment lines");
+      const fold = element("button", label, "lean-fold");
+      fold.type = "button";
+      fold.setFold = expanded => {
+        fold.hidden = showComments;
+        fold.setAttribute("aria-expanded", String(expanded));
+        for (const r of group) r.hidden = !showComments && !expanded;
+      };
+      fold.onclick = () => fold.setFold(fold.getAttribute("aria-expanded") !== "true");
+      for (const r of group) r.commentFold = fold;
+      fold.setFold(false);
+      content.append(fold, ...group);
+    }
+    box.replaceChildren(content);
+  }
+  function visibleTarget(rows, line) {
+    const row = rows[line - 1];
+    if (!row?.hidden) return row;
+    // Explicit line links reveal the requested source. Passage links prefer code.
+    if (row.classList.contains("current")) { row.commentFold.setFold(true); return row; }
+    for (let i = line; i < rows.length && rows[i].classList.contains("highlight"); i++) {
+      if (!rows[i].hidden && rows[i].querySelector("code").textContent.trim()) return rows[i];
+    }
+    return row.commentFold;
+  }
+  function setupComments() {
+    byId("lean-wrap").after(commentsButton());
+    window.addEventListener("storage", event => {
+      if (event.key === commentKey || !event.key) changeComments(readPref(commentKey,"off") === "on");
+    });
+    const room = () => {
+      body.classList.toggle("lean-room", !panel.hidden && innerWidth - panel.getBoundingClientRect().width >= 1000);
+    };
+    new ResizeObserver(room).observe(panel);
+    window.addEventListener("resize", room);
+    room();
+  }
+
+const selections={};
+function installFocus(compact){
+  const paths=new Map(Object.entries(files).map(([path,id])=>[id,path]));
+  for(const [key,[views,added]] of Object.entries(compact)){
+    const p=passages[key];
+    p.coverage=p.refs.concat(added.map(([id,a,b])=>[paths.get(id),a,b]));
+    p.refs=views.map(([id,a,b,spans])=>[paths.get(id),a,b,null,spans]);
+    selections[key]={views:p.refs};
+  }
+  const strip=element('div',undefined,'lean-focus-strip');
+  scroller.before(strip);
+  strip.hidden=true;
+  // Some browser fonts lack the combining vector mark on the product sign.
+  // Keep the original text for selection and copying, and draw the arrow in CSS.
+  if(document.querySelector('.companion-article')){
+    const token='×\u20d7';
+    const walker=document.createTreeWalker(document.querySelector('.companion-article'),NodeFilter.SHOW_TEXT);
+    const nodes=[];
+    while(walker.nextNode()){
+      const text=walker.currentNode;
+      if(text.data.includes(token)&&!text.parentElement.closest('code,script,mjx-container'))nodes.push(text);
+    }
+    for(const text of nodes){
+      const [first,...rest]=text.data.split(token);
+      text.replaceWith(first,...rest.flatMap(part=>[element('span',token,'lean-directed-product'),part]));
+    }
+  }
+}
+function highlighted(match,line){
+  const v=selections[match.key]?.views.find(r=>r[0]===match.path);
+  return Number(v?v[4].some(([a,b])=>a<=line&&line<=b):true);
+}
+function showFocus(rows,focus,path){
+  delete rows.focusLine;
+  const strip=document.querySelector('.lean-focus-strip');
+  strip.replaceChildren();
+  strip.hidden=true;
+  for(const row of source.querySelectorAll('.lean-context'))row.classList.remove('lean-context');
+  const view=focus.refs?.find(r=>r[0]===path);
+  const spans=view?.[4];
+  if(!spans)return;
+  for(const row of source.querySelectorAll('.highlight')){
+    if(!spans.some(([a,b])=>a<=+row.dataset.line&&+row.dataset.line<=b))
+      row.classList.replace('highlight','lean-context');
+  }
+  if(!focus.line)rows.focusLine=spans[0][0];
+  const jump=n=>{delete rows.focusLine;scrollCode(rows,n)};
+  const button=(text,n,title)=>{
+    const b=element('button',text);
+    b.type='button';b.title=title;b.setAttribute('aria-label',text+', '+title);
+    b.onclick=()=>{
+      const select=strip.querySelector('select');
+      if(select)select.selectedIndex=0;
+      jump(n);
+    };
+    strip.append(b);
+  };
+  const range=(a,b)=>a===b?String(a):a+'–'+b;
+  strip.hidden=false;
+  strip.append('Passage');
+  if(spans.length>4){
+    const select=element('select');
+    select.setAttribute('aria-label','Code for this passage');
+    const prompt=new Option('Jump to code','');
+    prompt.disabled=true;
+    select.add(prompt);
+    for(const [a,b,name] of spans)select.add(new Option(range(a,b)+' · '+name,String(a)));
+    const active=spans.findIndex(([a,b])=>a<=focus.line&&focus.line<=b);
+    select.selectedIndex=Math.max(0,active)+1;
+    select.onchange=()=>jump(Number(select.value));
+    strip.append(select);
+  }else{
+    for(const [a,b,name] of spans)button(range(a,b),a,name);
+  }
+  button('Context',view[1],'Go to the start of the surrounding code');
+}
+function locations(p,path,line,key){
+  const box=byId('lean-choices');
+  box.replaceChildren();box.hidden=true;
+  const picker=(caption,items,selected,action)=>{
+    if(items.length<2)return;
+    const label=element('label',caption), select=element('select');
+    for(const item of items)select.add(new Option(item));
+    select.selectedIndex=Math.max(0,selected);
+    select.onchange=()=>action(select.selectedIndex);
+    label.append(select);box.append(label);box.hidden=false;
+  };
+  picker('Lean file',p.refs.map(r=>fileName(r[0])),p.refs.findIndex(r=>r[0]===path),
+    i=>go(placeURL(p.refs[i][0],null,p.anchor),'prose',false));
+  if(!line)return;
+  const hits=covering(path,line).filter(m=>passages[m.key].anchor);
+  picker('Passages on this line',hits.map(m=>{
+    const q=passages[m.key];
+    return q.title+' · '+q.step+(highlighted(m,line)?'':' (context)');
+  }),hits.findIndex(m=>m.key===key),i=>{
+    const target=hits[i].key;
+    if(isLocal(target))go(placeURL(path,line,passages[target].anchor),'code',false);
+    else location.href=passageURL(target,path,line).href;
+  });
+}
+function inlineFocus(excerpt,copies,spans,tools){
+  const summary=tools.closest('details').querySelector('summary');
+  const label=summary.lastChild,original=label.textContent;
+  const intervals=spans.map(([a,b])=>a===b?String(a):a+'–'+b).join(', ');
+  const button=element('button','Show context');
+  button.type='button';
+  let context=false;
+  for(const row of copies){
+    const n=+row.dataset.line;
+    row.classList.add(spans.some(([a,b])=>a<=n&&n<=b)?'highlight':'lean-context');
+  }
+  const requested=new URL(location.href).searchParams;
+  const line=Number(requested.get('line'));
+  const anchor=tools.closest('.passage').id;
+  if(location.hash==='#'+anchor&&requested.get('file')===copies[0].dataset.path){
+    const target=copies.find(row=>Number(row.dataset.line)===line);
+    if(target){target.classList.add('current');context=target.classList.contains('lean-context')}
+  }
+  if(!copies.some(row=>row.classList.contains('lean-context'))){
+    displayLines(excerpt,copies);return;
+  }
+  const render=()=>{
+    const shown=[];
+    for(const row of copies){
+      if(!context && row.classList.contains('lean-context'))continue;
+      if(!context){
+        const previous=Number(shown.at(-1)?.dataset.line??(+copies[0].dataset.line-1));
+        const first=previous+1,last=+row.dataset.line-1;
+        if(first<=last){
+          const gap=element('button',(first===last?first:first+'–'+last)+'   Show context','lean-fold lean-gap');
+          gap.type='button';
+          gap.onclick=()=>{
+            context=true;render();
+            excerpt.scrollTop+=row.getBoundingClientRect().top-excerpt.getBoundingClientRect().top-excerpt.clientHeight/2;
+            button.focus({preventScroll:true});
+          };
+          shown.push(gap);
+        }
+      }
+      shown.push(row);
+    }
+    if(!context && shown.at(-1)!==copies.at(-1)){
+      const a=Number(shown.at(-1).dataset.line)+1,b=Number(copies.at(-1).dataset.line);
+      const gap=element('button',(a===b?a:a+'–'+b)+'   Show context','lean-fold lean-gap');
+      gap.type='button';gap.onclick=()=>button.click();shown.push(gap);
+    }
+    displayLines(excerpt,shown);
+    label.textContent=context?original:spans.length>5?', '+spans.length+' code ranges':', lines '+intervals;
+    button.textContent=context?'Hide context':'Show context';
+    button.setAttribute('aria-expanded',String(context));
+  };
+  button.onclick=()=>{context=!context;render()};
+  tools.prepend(button);
+  render();
+  const active=excerpt.querySelector('.current');
+  if(active){
+    if(active.hidden)active.commentFold.setFold(true);
+    excerpt.scrollTop+=active.getBoundingClientRect().top-excerpt.getBoundingClientRect().top-excerpt.clientHeight/3;
+  }
+}
   function setupWrap() {
     const button = byId("lean-wrap");
     let on = readPref(wrapKey, "on") !== "off";
@@ -650,14 +936,16 @@
   async function loadIndex() {
     index = await (await fetchOk(root + "companion-index.json")).json();
     ({ files, symbols, passages, proofFor } = index);
-    for (const [key, p] of Object.entries(passages)) for (const [path, first, last] of p.refs) {
+    installFocus((await import(new URL(root+"_assets/focus-plan.js",location.href).href)).default);
+    for (const [key, p] of Object.entries(passages)) for (const [path, first, last] of p.coverage||p.refs) {
       if (!rangesByFile.has(path)) rangesByFile.set(path, []);
-      rangesByFile.get(path).push({ key, first, last });
+      rangesByFile.get(path).push({ key, first, last, path });
     }
   }
   async function init() {
     setupResize();
     setupWrap();
+    setupComments();
     applyMode(true);
     if (body.classList.contains("companion-authored") && !new URL(location.href).searchParams.has("file")) return;
     if (await ensureIndex()) {

@@ -1,0 +1,126 @@
+import SCT.Tactics.IdentificationNormalization
+import SCT.VolumeI.Chapter07_LimitsAndColimits.S04_PullbackAndPushoutSquares.SS01_CospansAndSpans.Cospans
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS01_Isomorphisms.InverseTrianglePresentations
+
+/-! # Families of cospans and spans
+
+A pair of arrows with a common target defines a cospan. Restricting
+a family of such pairs gives the cospan of the restricted arrows,
+provided the two identifications of the common target agree. We also
+identify the pair of identity arrows with the diagonal, and give the
+dual constructions for spans.
+
+Manuscript: Section 7.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Limits
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open SCT.Ident.Coherence SCT.Ident.Triangle SCT.Ident.Square SCT.Ident.Specialization SCT.Ident.Inverses
+open scoped SCT.Tactics.IdentificationNormalization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P Q C : CAT Γ} {y z w : MAP P C} {a b d : MAP Q C}
+
+section Cospans
+variable (h : MorphismFamily y w) (k : MorphismFamily z w)
+local notation "cospan" => pullback_cone (ev₁ (C := C)) ev₁
+
+/-- Two arrows to w give a cospan by identifying their targets through w. -/
+def cospanPair : Cone (ev₁ (C := C)) ev₁ P :=
+  ⟨h.arrow, k.arrow, k.target_frame ⁻¹ ∙ h.target_frame⟩
+
+/-- The family in the cospan category determined by h and k. -/
+def cospanOf : MAP P (cospans C) :=
+  pullback_factor (cospanPair h k)
+
+/-- Reading the two arrows back also recovers the identification at w. -/
+def cospanOfImage :
+    cone_restrict (cospanOf h k) cospan ≅ᶜ cospanPair h k :=
+  pullback_factor_β (cospanPair h k)
+
+/-- Restriction of a cospan uses a single identification at the common target. -/
+def cospanRestriction (r : MAP Q P) {h' : MorphismFamily a d} {k' : MorphismFamily b d}
+    {u : (y ◦ r) =₁ a} {v : (z ◦ r) =₁ b} {e : (w ◦ r) =₁ d}
+    (l : FamilySquare (restrict_family h r) h' u e)
+    (m : FamilySquare (restrict_family k r) k' v e) :
+    (cospanOf h k ◦ r) =₁ cospanOf h' k' := by
+  have matching : (cone_restrict r (cospanPair h k)).match =₂
+      ((restrict_family k r).target_frame ⁻¹ ∙ (restrict_family h r).target_frame) := by
+    dsimp only [cone_restrict, cospanPair, restrict_family, restrict_triangle]
+    normalize_ident_whiskering
+  have change : cone_restrict r (cospanPair h k) ≅ᶜ cospanPair h' k' :=
+    ⟨l.arrow, m.arrow, transpose_square₂ (replace_edges₂ (matching ⁻¹) (id₂ _)
+      (inv_comp_square₂ (transpose_square₂ l.targetSquare) (transpose_square₂ m.targetSquare)))⟩
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ _ := by exact cone_restrict_image r (cospanOfImage h k)
+    _ ≅ᶜ _ := by exact change
+    _ ≅ᶜ _ := by exact cone_inverse (cospanOfImage h' k')
+
+/-- The cospan of two identity morphisms at x lies on the diagonal. -/
+def cospanIdentities (x : MAP P C) :
+    cospanOf (identity_family x) (identity_family x) =₁ (cospanDiagonal C ◦ x) := by
+  let change := (SCT.Isomorphism.InverseTriangle.constantComparison x) ⁻¹
+  have image : cospanPair (identity_family x) (identity_family x) ≅ᶜ cone_restrict x (identityCospan C) := by
+    refine ⟨change, change, ?_⟩
+    dsimp only [cospanPair, cone_restrict, identityCospan]
+    normalize_ident_whiskering
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ _ := by exact cospanOfImage _ _
+    _ ≅ᶜ _ := by exact image
+    _ ≅ᶜ _ := by exact cone_inverse (cone_restrict_image x (cospanDiagonalImage C))
+end Cospans
+
+section Spans
+variable (h : MorphismFamily w y) (k : MorphismFamily w z)
+local notation "span" => pullback_cone (ev₀ (C := C)) ev₀
+
+/-- Two arrows out of w give a span by identifying their sources through w. -/
+def spanPair : Cone (ev₀ (C := C)) ev₀ P :=
+  ⟨h.arrow, k.arrow, k.source_frame ⁻¹ ∙ h.source_frame⟩
+
+/-- The family in the span category determined by h and k. -/
+def spanOf : MAP P (spans C) :=
+  pullback_factor (spanPair h k)
+
+/-- Reading the two arrows back also recovers the identification at w. -/
+def spanOfImage :
+    cone_restrict (spanOf h k) span ≅ᶜ spanPair h k :=
+  pullback_factor_β (spanPair h k)
+
+/-- Restriction of a span uses a single identification at the common source. -/
+def spanRestriction (r : MAP Q P) {h' : MorphismFamily d a} {k' : MorphismFamily d b}
+    {u : (y ◦ r) =₁ a} {v : (z ◦ r) =₁ b} {e : (w ◦ r) =₁ d}
+    (l : FamilySquare (restrict_family h r) h' e u)
+    (m : FamilySquare (restrict_family k r) k' e v) :
+    (spanOf h k ◦ r) =₁ spanOf h' k' := by
+  have matching : (cone_restrict r (spanPair h k)).match =₂
+      ((restrict_family k r).source_frame ⁻¹ ∙ (restrict_family h r).source_frame) := by
+    dsimp only [cone_restrict, spanPair, restrict_family, restrict_triangle]
+    normalize_ident_whiskering
+  have change : cone_restrict r (spanPair h k) ≅ᶜ spanPair h' k' :=
+    ⟨l.arrow, m.arrow, transpose_square₂ (replace_edges₂ (matching ⁻¹) (id₂ _)
+      (inv_comp_square₂ (transpose_square₂ l.sourceSquare) (transpose_square₂ m.sourceSquare)))⟩
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ _ := by exact cone_restrict_image r (spanOfImage h k)
+    _ ≅ᶜ _ := by exact change
+    _ ≅ᶜ _ := by exact cone_inverse (spanOfImage h' k')
+
+/-- The span of two identity morphisms at x lies on the diagonal. -/
+def spanIdentities (x : MAP P C) :
+    spanOf (identity_family x) (identity_family x) =₁ (spanDiagonal C ◦ x) := by
+  let change := (SCT.Isomorphism.InverseTriangle.constantComparison x) ⁻¹
+  have image : spanPair (identity_family x) (identity_family x) ≅ᶜ cone_restrict x (identitySpan C) := by
+    refine ⟨change, change, ?_⟩
+    dsimp only [spanPair, cone_restrict, identitySpan]
+    normalize_ident_whiskering
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ _ := by exact spanOfImage _ _
+    _ ≅ᶜ _ := by exact image
+    _ ≅ᶜ _ := by exact cone_inverse (cone_restrict_image x (spanDiagonalImage C))
+end Spans
+
+end SCT.Limits

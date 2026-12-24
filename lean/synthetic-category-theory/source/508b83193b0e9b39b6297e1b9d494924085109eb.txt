@@ -1,0 +1,109 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS08_InitialTerminal.UniversalObjectRecognition
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.LocalLiftBaseChange
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS02_IdentificationsInGroupoids.PullbackInvertibility.PullbackInvertibility
+import SCT.Axiom.Bundles
+
+/-! A base arrow with inverse data can be lifted by the identity of its
+prescribed source. Its Rezk presentation supplies the entire directed input
+image. On an anima times the interval, this applies to the two constant
+endpoint cases.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+namespace SCT.Fibration.IntervalTest.InvertibleInputs
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Isomorphism
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.DirectedPullback
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Terminal SCT.Terminal.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Morphism.Family.Calculation
+variable {Γ : Context} {A B : CAT Γ} (p : MAP A B)
+section FamilyInput
+variable {Q : CAT Γ}
+variable (x : MAP Q A) (t : MAP Q B) (w : MorphismFamily (p ◦ x) (id₁ B ◦ t))
+variable (inverse : InverseData w)
+local notation "recov" => Recovery.recovery (SCT.Axiom.Rezk.rezk B) w (InverseData.lift inverse)
+local notation "native" => ConstantFamily.native (p ◦ x)
+local notation "single" => DirectedEvaluation.IdentityInputs.Source.cone p x
+local notation "requested" => arrowCone p (id₁ B) x t w
+local notation "i" => DirectedPullback.lift p (id₁ B) requested
+
+private def sourceImage {s t' : MAP Q B} (alpha : MorphismFamily (p ◦ x) s)
+    (beta : MorphismFamily (p ◦ x) t')
+    (edge : alpha.arrow =₁ beta.arrow)
+    (atSource : (beta.source_frame ∙ (ev₀ ◁ edge)) =₂ alpha.source_frame) :
+    (⟨alpha.arrow, x, alpha.source_frame⟩ : Cone ev₀ p Q) ≅ᶜ ⟨beta.arrow, x, beta.source_frame⟩ where
+  left := edge
+  right := id₂ x
+  compatible := (Single.comp₂_unitL _ ∙ comp₂_cong (postWhisker_id₂ p x) (id₂ _)) ⁻¹ ∙ atSource
+
+def endpointImage : single ≅ᶜ (⟨w.arrow, x, w.source_frame⟩ : Cone ev₀ p Q) := by
+  let c := ConstantFamily.comparison (p ◦ x)
+  let h := Recovery.identification (SCT.Axiom.Rezk.rezk B) w inverse.lift
+  let b := sourceImage p x native (identity_family (p ◦ x)) c.identification (FamilyComparison.source (given := c))
+  let a := sourceImage p x (identification_family h) w (recov).identification (FamilyComparison.source (given := recov))
+  exact cone_compose a b
+
+def evaluation : (DirectedEvaluation.source p ◦ (identityArrow ◦ x)) =₁ i := by
+  apply UniversalCone.reflect (e := Endpoint.sourceIsPullback p)
+  calc
+    _ ≅ᶜ single := by exact DirectedEvaluation.IdentityInputs.Source.image p x
+    _ ≅ᶜ (⟨w.arrow, x, w.source_frame⟩ : Cone ev₀ p Q) := by exact endpointImage p x t w inverse
+    _ ≅ᶜ Endpoint.sourceOf p requested := by exact cone_inverse (Endpoint.sourceArrowCone p _ _ _)
+    _ ≅ᶜ Endpoint.sourceOf p (cone_restrict i (cone p (id₁ B))) := by
+      exact Endpoint.sourceCompare p (cone_inverse (DirectedPullback.liftImage p (id₁ B) requested))
+    _ ≅ᶜ _ := by exact cone_inverse (Endpoint.sourceRestrict p _ _)
+
+end FamilyInput
+
+variable (x : MAP One A) (t : MAP One B) (w : MorphismFamily (p ◦ x) (id₁ B ◦ t))
+variable (inverse : InverseData w)
+local notation "requested" => arrowCone p (id₁ B) x t w
+local notation "i" => DirectedPullback.lift p (id₁ B) requested
+
+def lift : IsCocartesianArrow p (identityArrow ◦ x) ×
+    ConeIdentification₁ (cone_restrict (identityArrow ◦ x) (DirectedEvaluation.sourceCone p)) requested := by
+  refine ⟨(SCT.Theory.SegalTheory.identityCocartesianLift p x).1, ?_⟩
+  calc
+    _ ≅ᶜ cone_restrict (identityArrow ◦ x) (cone_restrict (DirectedEvaluation.source p) (cone p (id₁ B))) := by
+      exact cone_identification_restrict_One _ (cone_inverse (DirectedEvaluation.sourceImage p))
+    _ ≅ᶜ cone_restrict (DirectedEvaluation.source p ◦ (identityArrow ◦ x)) (cone p (id₁ B)) := by exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict i (cone p (id₁ B)) := by exact cone_action_One _ (evaluation p x t w inverse)
+    _ ≅ᶜ _ := by exact DirectedPullback.liftImage p (id₁ B) requested
+
+section Cylinder
+variable (K : AN Γ) {P : CAT Γ} {b c : MAP P (K.category ×ₛ «[1]»)} (v : MorphismFamily b c)
+
+def invertible (interval : InverseData (Postcomposition.map pr₂ v)) : InverseData v := by
+  let initial := (SCT.Axiom.Recognition.recognition (Γ := Γ)).toGroupoid K.2
+  have groupoid : InverseData (Postcomposition.map pr₁ v) :=
+    PullbackInvertibility.inverseOfConstant _ (decodedPresentation (Postcomposition.map pr₁ v))
+      (Groupoid.presentConstant initial _)
+  exact PullbackInvertibility.reflect (f := terminate K.category) (g := terminate «[1]») TerminalBase.product_cone TerminalBase.product_cone_isPullback
+    (SCT.Axiom.Rezk.rezk _) (SCT.Axiom.Rezk.rezk _) (SCT.Theory.UnivalentTheory.ofAxioms.identityEmbedding One) v groupoid interval
+
+def atZero (src : (pr₂ ◦ b) =₁ const zero) (dest : (pr₂ ◦ c) =₁ const zero) : InverseData v :=
+  invertible K v ((InverseData.identification (dest ⁻¹ ∙ src)).change
+    (Family.UniversalObjects.fromInitial zero interval_zero_initial src _ (Postcomposition.map pr₂ v)))
+
+def atOne (src : (pr₂ ◦ b) =₁ const one) (dest : (pr₂ ◦ c) =₁ const one) : InverseData v :=
+  invertible K v ((InverseData.identification (dest ⁻¹ ∙ src)).change
+    (Family.UniversalObjects.toTerminal one interval_one_terminal dest _ (Postcomposition.map pr₂ v)))
+
+/-- Any prescribed reverse input is invertible by the two endpoint
+uniqueness principles, over its whole parameter category. -/
+def reverse (src : (pr₂ ◦ b) =₁ const one) (dest : (pr₂ ◦ c) =₁ const zero) : InverseData v := by
+  let beta := retarget_family (restrict_family
+    (Adjunction.UniversalObjects.Initial.canonical (zero (Γ := Γ)) interval_zero_initial one) (terminate P)) (dest ⁻¹) (src ⁻¹)
+  apply invertible K v
+  exact { left := beta, right := beta,
+          leftTriangle := (Triangle.Segal.compositionPresentation (SCT.Axiom.Segal.segal _) _ beta).changeResult
+            (Family.UniversalObjects.toTerminal one interval_one_terminal src _ _),
+          rightTriangle := (Triangle.Segal.compositionPresentation (SCT.Axiom.Segal.segal _) beta _).changeResult
+            (Family.UniversalObjects.fromInitial zero interval_zero_initial dest _ _) }
+end Cylinder
+end SCT.Fibration.IntervalTest.InvertibleInputs
+end

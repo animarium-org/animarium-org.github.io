@@ -1,0 +1,73 @@
+import SCT.VolumeI.Chapter03_Constructions.S02_Localizations.SS02_Localizations.LocalizationFunctoriality.LocalizationCompatibility
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS06_FiberOperations.EmbeddingPullbackCriterion
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+
+/-! The ordinary universal property as a full pullback square of mapping animae.
+The left leg is actual precomposition. The right leg records the inverted family.
+
+Manuscript: Section 3.3. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Rezk]
+namespace SCT.Localization.MappingSquare
+open SCT SCT.Operations SCT.Subcategory SCT.InvertingFunctors SCT.Isomorphism
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Functoriality
+open SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun SCT.FunctorCategory.Functoriality
+open SCT.Equivalence SCT.Ident.Coherence SCT.Over SCT.Over.Factorization
+open SCT.Cone.Transport SCT.Pullback.Constructions
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Pullback.Squares
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {categories : InvertingCategories Γ} {C D : CAT Γ}
+variable {W : ArrowCollection SCT.Morphism.Walking.«[1]» C}
+variable (localization : Presentation categories W)
+
+/-- Passage to the core of the full subcategory, then its actual object collection. -/
+def objectComparison : MAP (Core (Fun localization.category D)) (objects W (categories.isoEmbedding D)).category :=
+  factor (categories.full W D).arrows ◦ mapPost (factor (localization.restriction D))
+
+def objectComparisonIsEquiv : IsEquiv (objectComparison (D := D) localization) :=
+  equiv_compose _ _ (mapPost_isEquiv _ (localization.universal D)) (categories.full W D).coreEquivalence
+
+def objectImage : ((objects W (categories.isoEmbedding D)).inclusion ◦ objectComparison localization) =₁
+    mapPost (funPre (D := D) localization.unit) := by
+  calc
+    _ =₁ ((objects W (categories.isoEmbedding D)).inclusion ◦ factor (categories.full W D).arrows) ◦
+      mapPost (factor (localization.restriction D)) := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ mapPost (categories.full W D).inclusion ◦ mapPost (factor (localization.restriction D)) := by exact triangle (categories.full W D).arrows ▷ _
+    _ =₁ mapPost ((categories.full W D).inclusion ◦ factor (localization.restriction D)) := by exact mapPost_comp _ _
+    _ =₁ _ := by exact mapPost_eq (triangle (localization.restriction D))
+
+def coreCone : Cone (objectAction W) (mapPost (isoArrow D)) (Core (Fun localization.category D)) :=
+  cone_change_legs (cone_restrict (objectComparison localization) (pullback_cone _ _))
+    (mapPost (funPre localization.unit)) (pullback₂ ◦ objectComparison localization)
+    (objectImage localization) (id₂ _)
+
+def coreUniversal : IsPullback (coreCone (D := D) localization) :=
+  SCT.Cone.Universality.isPullback_cone_identification (cone_change_legs_β _ _ _ _ _)
+    (restrictIsPullback _ _ (pullback_cone_isPullback _ _) (objectComparisonIsEquiv localization))
+
+/-- Use the standard Core(Fun) = Map equivalences at both source and target. -/
+def rawCone : Cone (action W) (mapPost (isoArrow D)) (Map localization.category D) :=
+  cone_restrict coreFunUncurrying_isEquiv.inverse
+    (Composite.cone coreFunUncurrying (action W) (coreCone localization))
+
+def rawUniversal : IsPullback (rawCone (D := D) localization) :=
+  restrictIsPullback _ _
+    (EquivalentLegs.compositeIsPullback _ _ _ coreFunUncurrying_isEquiv _ (coreUniversal localization))
+    (equiv_inverse coreFunUncurrying_isEquiv)
+
+def leftImage : (rawCone (D := D) localization).left =₁ mapPre localization.unit := by
+  calc
+    _ =₁ (mapPre localization.unit ◦ coreFunUncurrying) ◦ coreFunUncurrying_isEquiv.inverse := by exact CoreOfFun.pre localization.unit ▷ _
+    _ =₁ mapPre localization.unit ◦ (coreFunUncurrying ◦ coreFunUncurrying_isEquiv.inverse) := by exact comp_assoc _ _ _
+    _ =₁ mapPre localization.unit ◦ id₁ _ := by exact _ ◁ coreFunUncurrying_isEquiv.right_inverse_law ⁻¹
+    _ =₁ _ := by exact comp_unitR _
+
+def cone : Cone (action W) (mapPost (isoArrow D)) (Map localization.category D) :=
+  cone_change_legs (rawCone localization) (mapPre localization.unit) (rawCone localization).right
+    (leftImage localization) (id₂ _)
+
+def universal : IsPullback (cone (D := D) localization) :=
+  SCT.Cone.Universality.isPullback_cone_identification (cone_change_legs_β _ _ _ _ _) (rawUniversal localization)
+end SCT.Localization.MappingSquare

@@ -1,0 +1,95 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS04_SliceCriterion.DirectedSliceCriterion
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS04_SliceCriterion.SliceDirectedTarget
+import SCT.Axiom.Bundles
+
+/-! A comparison over A for the total slice square with the directed
+matching. Its factorization through the actual directed evaluation on Hom
+recovers the whole geometric cone and will be base changed along families.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+namespace SCT.Fibration.Pointwise.DirectedSliceComparison
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Adjunction.Evaluation
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Ident.Coherence SCT.Ident.Specialization SCT.Ident.Inverses SCT.Triangle SCT.Theory
+open SCT.Isomorphism SCT.Terminal SCT.Terminal.Constructions SCT.Over SCT.Over.BaseChange SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B : CAT Γ} (F : MAP A B) {x y : MAP One A} (alpha : MorphismFamily x y)
+local notation "E" => DirectedEvaluation.target F
+local notation "aA" => restrict_family alpha (terminate A)
+local notation "w" => identityArrow ◦ id₁ A
+local notation "t" => MorphismFamily.arrow aA
+local notation "u" => E ◦ w
+local notation "v" => E ◦ t
+local notation "X" => CategoryOverBase.category_over (category (f := w) (g := t)) (base (f := w) (g := t))
+local notation "Y" => CategoryOverBase.category_over (category (f := u) (g := v)) (base (f := u) (g := v))
+local notation "Aₓ" => CategoryOverBase.category_over (Slice A x) (slice_projection x)
+local notation "T" => SliceComparison.target F (SCT.Axiom.Segal.segal B) alpha
+local notation "q" => SliceDirectedHom.square F aA (id₁ A) (SCT.Axiom.Segal.segal B)
+local notation "lower" => SliceNativePasting.lower F alpha (SCT.Axiom.Segal.segal B)
+local notation "native" => SliceHomCriterion.square F aA (id₁ A)
+local notation "geom" => DirectedSliceCriterion.square F alpha
+local notation "ambient" => pullback_cone (SliceComparison.map F y)
+  (SliceComparison.Postcompose.map (SCT.Axiom.Segal.segal B) (Postcomposition.map F alpha))
+
+def source : FunctorOverBase X Aₓ := ⟨NativeHom.Source.map aA (id₁ A),
+  Functoriality.baseImage ev₀ w t (id₁ A) (const x) (MorphismFamily.source_frame (ConstantFamily.native (id₁ A)))
+    (MorphismFamily.source_frame aA)⟩
+
+def target : FunctorOverBase Y T :=
+  ⟨SliceDirectedTarget.totalMap F alpha (SCT.Axiom.Segal.segal B), SliceDirectedTarget.totalParameter F alpha (SCT.Axiom.Segal.segal B)⟩
+
+def directed : FunctorOverBase X Y :=
+  EndpointReindexingCartesian.actionOver E w t u v (id₂ _) (id₂ _)
+
+local notation "s" => source alpha
+local notation "e" => SliceHomCriterion.sourceEquivalence aA (id₁ A)
+local notation "g" => target F alpha
+local notation "m" => directed F alpha
+
+def comparison : FunctorOverBase Aₓ T := comp_over (comp_over g m) (inverse_over s e)
+
+def directedImage : cone_restrict ((g).functor ◦ (m).functor) ambient ≅ᶜ cone_restrict (s).functor geom := by
+  calc
+    _ ≅ᶜ cone_restrict (m).functor (cone_restrict (g).functor ambient) := by exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict (m).functor (SliceNativePasting.targetCone F alpha (SCT.Axiom.Segal.segal B) (cone_swap q)) := by
+      exact cone_identification_restrict_One _ (SliceDirectedTarget.totalImage F alpha (SCT.Axiom.Segal.segal B))
+    _ ≅ᶜ SliceNativePasting.targetCone F alpha (SCT.Axiom.Segal.segal B) (cone_restrict (m).functor (cone_swap q)) := by
+      exact SCT.Cone.Pasting.restrict _ _ lower _ _
+    _ ≅ᶜ SliceNativePasting.targetCone F alpha (SCT.Axiom.Segal.segal B) (cone_restrict (s).functor native) := by
+      apply SCT.Cone.Pasting.compare
+      exact cone_compose (cone_inverse (SliceHomCriterion.sourceImage F aA (id₁ A)))
+        (cone_swap_image (SliceDirectedCoordinates.image F aA (id₁ A) (SCT.Axiom.Segal.segal A) (SCT.Axiom.Segal.segal B)))
+    _ ≅ᶜ _ := by exact cone_inverse (SCT.Cone.Pasting.restrict _ _ lower _ _)
+
+/-- The over-base comparison represents the actual total square, including the matching. -/
+def image : cone_restrict (comparison F alpha).functor ambient ≅ᶜ geom := by
+  let back := IsEquiv.inverse e
+  calc
+    _ ≅ᶜ cone_restrict back (cone_restrict ((g).functor ◦ (m).functor) ambient) := by exact cone_inverse (cone_restrict_assoc _ _ _)
+    _ ≅ᶜ cone_restrict back (cone_restrict (s).functor geom) := by exact cone_identification_restrict_One _ (directedImage F alpha)
+    _ ≅ᶜ cone_restrict ((s).functor ◦ back) geom := by exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict (id₁ _) geom := by exact cone_action_One _ ((IsEquiv.right_inverse_law e) ⁻¹)
+    _ ≅ᶜ _ := by exact cone_restrict_id _
+
+def factorComparison : (comparison F alpha).functor =₁ pullback_factor geom :=
+  pullback_reflect _ _ (cone_compose (cone_inverse (pullback_factor_β geom)) (image F alpha))
+/-- Use the constructed square's own pullback factor as comparison map.
+Its triangle is the transport of the directed triangle along the entire
+cone image. -/
+def factorOver : FunctorOverBase Aₓ T where
+  functor := pullback_factor geom
+  cell := (comparison F alpha).cell ∙ ((T).map ◁ factorComparison F alpha) ⁻¹
+
+def factorOverImage : IdentificationOver (A := One) (comparison F alpha) (factorOver F alpha) :=
+  ⟨factorComparison F alpha, Identifications.OverBase.compatible_to_over (inv_comp_right _ _)⟩
+
+end SCT.Fibration.Pointwise.DirectedSliceComparison
+end

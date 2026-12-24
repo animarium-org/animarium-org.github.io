@@ -1,0 +1,314 @@
+import SCT.VolumeI.Chapter07_LimitsAndColimits.S01_ConesAndCocones.SS01_DiagramsAndCones.ConeFiberPoints
+import SCT.VolumeI.Chapter07_LimitsAndColimits.S01_ConesAndCocones.SS01_DiagramsAndCones.ConstantHom
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS02_ObjectwiseCriterion.ObjectwiseIsomorphisms
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.ProductHoms
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.CoproductTransposition
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS02_CoproductsAndFiniteCategories.FinitePoints
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS04_LongEdge.SegalPushout
+
+/-! # Binary products and coproducts
+
+Evaluation at the two points identifies a diagram on * ⊔ * with a pair of
+objects. Under this equivalence a natural transformation is a pair of
+morphisms. In particular we compute the Hom from a constant diagram to
+the pair and the Hom in the reverse direction. Pairing is the lift
+of the transformation with the two prescribed components. Copairing
+is the dual construction.
+
+Manuscript: Section 7.1. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Limits.Binary
+open SCT SCT.Operations SCT.FunctorCategory SCT.FunctorCategory.CoreOfFun
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Coproduct SCT.Coproduct.Copairing SCT.Coproduct.Finite
+open SCT.DependentProduct.SegalPushout SCT.UniversalArrows
+open SCT.Product.UniversalProperty.Calculus SCT.Product.UniversalProperty.Coordinates
+open SCT.Product.ProductPairing SCT.Product.Constructions
+open SCT.Ident.Specialization SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Triangle SCT.Equivalence
+open scoped SCT.Morphism.Family.Calculation
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C : CAT Γ}
+local notation "first" => in₁ (C := One) (D := One) (Γ := Γ)
+local notation "second" => in₂ (C := One) (D := One) (Γ := Γ)
+
+/-- Definition 7.1.5. Evaluation identifies a two-point diagram with a pair of objects. -/
+def evaluations (C : CAT Γ) :
+    IsEquiv (pair (evAt (C := C) first) (evAt (C := C) second)) :=
+  let restrict := Coproducts.Transposition.restrictionIsEquiv One One C
+  let evaluate := SCT.Product.Equivalences.mapIsEquiv _ _
+    (PointFrames.isEquiv C) (PointFrames.isEquiv C)
+  let composite := equiv_compose _ _ restrict evaluate
+  let image := pair_eq (PointFrames.frame (D := C) first) (PointFrames.frame (D := C) second)
+  equiv_transport (image ∙ productMap_pair _ _ _ _) composite
+
+variable (x y : MAP One C)
+
+/-- The diagram with values x and y. -/
+def diagram : MAP One (Fun Two C) :=
+  funName (copair x y)
+
+/-- The first value of the diagram is x. -/
+def firstValue : (evAt first ◦ diagram x y) =₁ x :=
+  copair_β₁ x y ∙ SCT.Realization.Objectwise.nameEvaluation (copair x y) first
+
+/-- The second value of the diagram is y. -/
+def secondValue : (evAt second ◦ diagram x y) =₁ y :=
+  copair_β₂ x y ∙ SCT.Realization.Objectwise.nameEvaluation (copair x y) second
+
+/-- Definition 7.1.5. A product of x and y is a limit of their two-point diagram. -/
+def Product := LimitCone (diagram x y)
+
+/-- Definition 7.1.5. A coproduct of x and y is a colimit of their two-point diagram. -/
+def Coproduct := ColimitCocone (diagram x y)
+
+variable (t : MAP One C)
+local notation "Δ" => constantArrow Two C
+local notation "F" => diagram x y
+
+/-- Each component of the constant diagram at t is t. -/
+def constantValue (i : MAP One Two) : (evAt i ◦ (Δ ◦ t)) =₁ t :=
+  comp_unitL t ∙ restrict_triangle (evAt i) Δ (evAt_constant i) t
+
+/-- A cone with vertex t gives the pair of its projection arrows. -/
+def coneComponents : MAP (Hom (Fun Two C) (Δ ◦ t) F) (Hom C t x ×ₛ Hom C t y) :=
+  pair (Changes.map (constantValue t first) (firstValue x y) ◦
+      CompositionFunctoriality.map (evAt first) (Δ ◦ t) F)
+    (Changes.map (constantValue t second) (secondValue x y) ◦
+      CompositionFunctoriality.map (evAt second) (Δ ◦ t) F)
+
+/-- The two projections identify the cones with vertex t with C(t,x) × C(t,y). -/
+def coneComponentsIsEquiv : IsEquiv (coneComponents x y t) :=
+  ProductHoms.withEndpoints _ _ (evaluations C) (Δ ◦ t) F
+    (constantValue t first) (firstValue x y) (constantValue t second) (secondValue x y)
+
+/-- A cocone with vertex t gives the pair of its inclusion arrows. -/
+def coconeComponents : MAP (Hom (Fun Two C) F (Δ ◦ t)) (Hom C x t ×ₛ Hom C y t) :=
+  pair (Changes.map (firstValue x y) (constantValue t first) ◦
+      CompositionFunctoriality.map (evAt first) F (Δ ◦ t))
+    (Changes.map (secondValue x y) (constantValue t second) ◦
+      CompositionFunctoriality.map (evAt second) F (Δ ◦ t))
+
+/-- The two inclusions identify the cocones with vertex t with C(x,t) × C(y,t). -/
+def coconeComponentsIsEquiv : IsEquiv (coconeComponents x y t) :=
+  ProductHoms.withEndpoints _ _ (evaluations C) F (Δ ◦ t)
+    (firstValue x y) (constantValue t first) (secondValue x y) (constantValue t second)
+
+/-- The two components of a cone at its own vertex. -/
+def conePair (a : MAP One (cones F)) :
+    MAP One (Hom C (coneVertex F ◦ a) x ×ₛ Hom C (coneVertex F ◦ a) y) :=
+  coneComponents x y (coneVertex F ◦ a) ◦ coneLegsPoint F a
+
+/-- The two components of a cocone at its own vertex. -/
+def coconePair (a : MAP One (cocones F)) :
+    MAP One (Hom C x (coconeVertex F ◦ a) ×ₛ Hom C y (coconeVertex F ◦ a)) :=
+  coconeComponents x y (coconeVertex F ◦ a) ◦ coconeLegsPoint F a
+
+/-- A pair of arrows into x and y induces a morphism to their product. -/
+def pairMap (p : Product x y) : MAP (Hom C t x ×ₛ Hom C t y) (Hom C t (LimitCone.vertex p)) :=
+  let conesAt := coneComponentsIsEquiv x y t
+  LimitCone.liftMap t p ◦ conesAt.inverse
+
+/-- Pairing the components of a cone is its canonical morphism to the product. -/
+def pairMapComponents (p : Product x y) :
+    (pairMap x y t p ◦ coneComponents x y t) =₁ LimitCone.liftMap t p := by
+  let lift := LimitCone.liftMap t p
+  let e := coneComponentsIsEquiv x y t
+  calc
+    _ =₁ lift ◦ (e.inverse ◦ coneComponents x y t) := by exact comp_assoc _ _ _
+    _ =₁ lift ◦ id₁ _ := by exact lift ◁ (e.left_inverse_law ⁻¹)
+    _ =₁ lift := by exact comp_unitR _
+
+/-- A pair of arrows out of x and y induces a morphism from their coproduct. -/
+def copairMap (q : Coproduct x y) : MAP (Hom C x t ×ₛ Hom C y t) (Hom C (ColimitCocone.vertex q) t) :=
+  let coconesAt := coconeComponentsIsEquiv x y t
+  ColimitCocone.descendMap t q ◦ coconesAt.inverse
+
+/-- Copairing the components of a cocone is its canonical morphism from the coproduct. -/
+def copairMapComponents (q : Coproduct x y) :
+    (copairMap x y t q ◦ coconeComponents x y t) =₁ ColimitCocone.descendMap t q := by
+  let descend := ColimitCocone.descendMap t q
+  let e := coconeComponentsIsEquiv x y t
+  calc
+    _ =₁ descend ◦ (e.inverse ◦ coconeComponents x y t) := by exact comp_assoc _ _ _
+    _ =₁ descend ◦ id₁ _ := by exact descend ◁ (e.left_inverse_law ⁻¹)
+    _ =₁ descend := by exact comp_unitR _
+
+open SCT.Morphism.HomComposition.Points (point familyPoint pointFamily familyComparison)
+local notation "readArrow" => HomComposition.Points.family
+
+private def pointOfComponents {a b c d : MAP One C} (r : MAP One (Hom C a b ×ₛ Hom C c d)) :
+    pair (point a b (readArrow a b (pr₁ ◦ r))) (point c d (readArrow c d (pr₂ ◦ r))) =₁ r := by
+  calc
+    _ =₁ pair (pr₁ ◦ r) (pr₂ ◦ r) := by exact pair_eq (pointFamily _ _ _) (pointFamily _ _ _)
+    _ =₁ r := by exact pair_η r
+
+/-- The leg of a cone at x. -/
+def firstLeg (a : MAP One (cones F)) : MorphismFamily (coneVertex F ◦ a) x :=
+  readArrow _ x (pr₁ ◦ conePair x y a)
+
+/-- The leg of a cone at y. -/
+def secondLeg (a : MAP One (cones F)) : MorphismFamily (coneVertex F ◦ a) y :=
+  readArrow _ y (pr₂ ◦ conePair x y a)
+
+/-- The leg of a cocone at x. -/
+def firstCoconeLeg (a : MAP One (cocones F)) : MorphismFamily x (coconeVertex F ◦ a) :=
+  readArrow x _ (pr₁ ◦ coconePair x y a)
+
+/-- The leg of a cocone at y. -/
+def secondCoconeLeg (a : MAP One (cocones F)) : MorphismFamily y (coconeVertex F ◦ a) :=
+  readArrow y _ (pr₂ ◦ coconePair x y a)
+
+section
+variable (p : Product x y)
+local notation "vertex" => LimitCone.vertex p
+
+/-- The arrow from the product to x. -/
+def firstProjection : MorphismFamily vertex x := firstLeg x y p.1
+
+/-- The arrow from the product to y. -/
+def secondProjection : MorphismFamily vertex y := secondLeg x y p.1
+
+/-- Pair two arrows with common source t. -/
+def pairArrows (a : MorphismFamily t x) (b : MorphismFamily t y) : MorphismFamily t vertex :=
+  readArrow t vertex (pairMap x y t p ◦ pair (point t x a) (point t y b))
+
+section
+variable (a : MorphismFamily t x) (b : MorphismFamily t y)
+local notation "components" => pair (point t x a) (point t y b)
+local notation "componentEquiv" => coneComponentsIsEquiv x y t
+
+/-- Assemble the arrows a and b into a transformation from the constant diagram at t. -/
+def legsOfPair : MorphismFamily (Δ ◦ t) F :=
+  readArrow _ _ ((componentEquiv).inverse ◦ components)
+
+/-- The two components of this transformation are the original arrows. -/
+def legsOfPairImage :
+    (coneComponents x y t ◦ point _ _ (legsOfPair x y t a b)) =₁ components := by
+  let read := coneComponents x y t
+  calc
+    _ =₁ read ◦ ((componentEquiv).inverse ◦ components) := by exact read ◁ pointFamily _ _ _
+    _ =₁ (read ◦ (componentEquiv).inverse) ◦ components := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ components := by exact (componentEquiv).right_inverse_law ⁻¹ ▷ _
+    _ =₁ _ := by exact comp_unitL _
+
+/-- Pairing arbitrary arrows agrees with lifting the cone they define at t. -/
+def pairAsLift :
+    pairArrows x y t p a b ≅ₘ LimitCone.liftOfLegs p t (legsOfPair x y t a b) := by
+  let ε := legsOfPair x y t a b
+  let lift := LimitCone.liftMap t p
+  have image : (pairMap x y t p ◦ components) =₁ point t vertex (LimitCone.liftOfLegs p t ε) := by
+    calc
+      _ =₁ lift ◦ ((componentEquiv).inverse ◦ components) := by exact comp_assoc _ _ _
+      _ =₁ lift ◦ point _ _ ε := by exact lift ◁ (pointFamily _ _ _) ⁻¹
+      _ =₁ _ := by exact LimitCone.liftMapOfLegs p t ε
+  calc
+    _ ≅ₘ readArrow t vertex (point t vertex (LimitCone.liftOfLegs p t ε)) := by
+      exact familyComparison _ _ image
+    _ ≅ₘ _ := by exact familyPoint _ _ _
+end
+
+/-- Any morphism of cones into the product induces the pairing of the two legs. -/
+def pairLegs (a : MAP One (cones F)) (α : MorphismFamily a p.1) :
+    pairArrows x y (coneVertex F ◦ a) p (firstLeg x y a) (secondLeg x y a) ≅ₘ
+      Postcomposition.map (coneVertex F) α := by
+  let v := coneVertex F ◦ a
+  let paired := pairMap x y v p
+  let r := coneLegsPoint F a
+  have image : (paired ◦ conePair x y a) =₁ point v vertex (Postcomposition.map (coneVertex F) α) := by
+    calc
+      _ =₁ (paired ◦ coneComponents x y v) ◦ r := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ LimitCone.liftMap v p ◦ r := by exact pairMapComponents x y v p ▷ r
+      _ =₁ _ := by exact LimitCone.liftMapOfMorphism p a α
+  calc
+    _ ≅ₘ readArrow v vertex (paired ◦ conePair x y a) := by
+      exact familyComparison _ _ (paired ◁ pointOfComponents (conePair x y a))
+    _ ≅ₘ readArrow v vertex (point v vertex (Postcomposition.map (coneVertex F) α)) := by
+      exact familyComparison _ _ image
+    _ ≅ₘ _ := by exact familyPoint _ _ _
+
+/-- The pairing of the projection arrows is the identity. -/
+def pairProjections :
+    pairArrows x y vertex p (firstProjection x y p) (secondProjection x y p) ≅ₘ identity_family vertex := by
+  calc
+    _ ≅ₘ _ := by exact pairLegs x y p p.1 (identity_family p.1)
+    _ ≅ₘ _ := by exact IdentificationConversion.postIdentity (coneVertex F) p.1
+end
+
+section
+variable (q : Coproduct x y)
+local notation "vertex" => ColimitCocone.vertex q
+
+/-- The arrow from x into the coproduct. -/
+def firstInclusion : MorphismFamily x vertex := firstCoconeLeg x y q.1
+
+/-- The arrow from y into the coproduct. -/
+def secondInclusion : MorphismFamily y vertex := secondCoconeLeg x y q.1
+
+/-- Copair two arrows with common target t. -/
+def copairArrows (a : MorphismFamily x t) (b : MorphismFamily y t) : MorphismFamily vertex t :=
+  readArrow vertex t (copairMap x y t q ◦ pair (point x t a) (point y t b))
+
+section
+variable (a : MorphismFamily x t) (b : MorphismFamily y t)
+local notation "components" => pair (point x t a) (point y t b)
+local notation "componentEquiv" => coconeComponentsIsEquiv x y t
+
+/-- Assemble the arrows a and b into a transformation to the constant diagram at t. -/
+def legsOfCopair : MorphismFamily F (Δ ◦ t) :=
+  readArrow _ _ ((componentEquiv).inverse ◦ components)
+
+/-- The two components of this transformation are the original arrows. -/
+def legsOfCopairImage :
+    (coconeComponents x y t ◦ point _ _ (legsOfCopair x y t a b)) =₁ components := by
+  let read := coconeComponents x y t
+  calc
+    _ =₁ read ◦ ((componentEquiv).inverse ◦ components) := by exact read ◁ pointFamily _ _ _
+    _ =₁ (read ◦ (componentEquiv).inverse) ◦ components := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ _ ◦ components := by exact (componentEquiv).right_inverse_law ⁻¹ ▷ _
+    _ =₁ _ := by exact comp_unitL _
+
+/-- Copairing arbitrary arrows agrees with descent along the cocone they define at t. -/
+def copairAsDescent :
+    copairArrows x y t q a b ≅ₘ ColimitCocone.descendOfLegs q t (legsOfCopair x y t a b) := by
+  let η := legsOfCopair x y t a b
+  let descend := ColimitCocone.descendMap t q
+  have image : (copairMap x y t q ◦ components) =₁ point vertex t (ColimitCocone.descendOfLegs q t η) := by
+    calc
+      _ =₁ descend ◦ ((componentEquiv).inverse ◦ components) := by exact comp_assoc _ _ _
+      _ =₁ descend ◦ point _ _ η := by exact descend ◁ (pointFamily _ _ _) ⁻¹
+      _ =₁ _ := by exact ColimitCocone.descendMapOfLegs q t η
+  calc
+    _ ≅ₘ readArrow vertex t (point vertex t (ColimitCocone.descendOfLegs q t η)) := by
+      exact familyComparison _ _ image
+    _ ≅ₘ _ := by exact familyPoint _ _ _
+end
+
+/-- Any morphism of cocones out of the coproduct induces the copairing of the two legs. -/
+def copairLegs (a : MAP One (cocones F)) (α : MorphismFamily q.1 a) :
+    copairArrows x y (coconeVertex F ◦ a) q (firstCoconeLeg x y a) (secondCoconeLeg x y a) ≅ₘ
+      Postcomposition.map (coconeVertex F) α := by
+  let v := coconeVertex F ◦ a
+  let copaired := copairMap x y v q
+  let r := coconeLegsPoint F a
+  have image : (copaired ◦ coconePair x y a) =₁ point vertex v (Postcomposition.map (coconeVertex F) α) := by
+    calc
+      _ =₁ (copaired ◦ coconeComponents x y v) ◦ r := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ ColimitCocone.descendMap v q ◦ r := by exact copairMapComponents x y v q ▷ r
+      _ =₁ _ := by exact ColimitCocone.descendMapOfMorphism q a α
+  calc
+    _ ≅ₘ readArrow vertex v (copaired ◦ coconePair x y a) := by
+      exact familyComparison _ _ (copaired ◁ pointOfComponents (coconePair x y a))
+    _ ≅ₘ readArrow vertex v (point vertex v (Postcomposition.map (coconeVertex F) α)) := by
+      exact familyComparison _ _ image
+    _ ≅ₘ _ := by exact familyPoint _ _ _
+
+/-- The copairing of the inclusion arrows is the identity. -/
+def copairInclusions :
+    copairArrows x y vertex q (firstInclusion x y q) (secondInclusion x y q) ≅ₘ identity_family vertex := by
+  calc
+    _ ≅ₘ _ := by exact copairLegs x y q q.1 (identity_family q.1)
+    _ ≅ₘ _ := by exact IdentificationConversion.postIdentity (coconeVertex F) q.1
+end
+
+end SCT.Limits.Binary

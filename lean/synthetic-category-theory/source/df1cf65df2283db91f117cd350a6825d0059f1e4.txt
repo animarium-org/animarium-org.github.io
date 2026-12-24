@@ -1,0 +1,99 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS05_FiberwiseFibrations.FiberMapFrames
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS05_FiberwiseFibrations.FramedCocartesianSquare
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS05_FiberwiseFibrations.CocartesianVerticalFactors
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS05_FiberwiseFibrations.TransportPreservesVerticalLifts
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS04_HomTransport.FiberTransportHom
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS02_PrescribedSections.GenericHomAction
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS02_UniversalLifts.LiftFiberFraming
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS07_NativeFullFaithfulness.FullyFaithfulComposition.FullyFaithfulEquivalences
+import SCT.Axiom.Bundles
+
+/-! A lifting problem for a cocartesian functor reduces to its target fiber.
+A chosen lift is cocartesian for the intervening functor by cancellation.
+Its image in the target splits the prescribed arrow into a cocartesian
+arrow and a vertical arrow. The latter is tested on the actual fiber map.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Universality]
+namespace SCT.Fibration.Fiberwise.CocartesianHom
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.Pointwise SCT.FunctorialityUniversals
+open SCT.Fibration.CocartesianFunctor SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory.Functoriality
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Over SCT.Over.Factorization SCT.RelativeAdjunctions SCT.Theory SCT.Ident.Coherence SCT.Equivalence
+open SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {C D S : CAT Γ}
+  (p : MAP C S) (q : MAP D S) (f : MAP C D) (h : (id₁ S ◦ p) =₁ (q ◦ f))
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+  (pres : IsCocartesian p q f h (SCT.Axiom.Rezk.rezk _) first second)
+  (s t : MAP One S) (x : MAP One (Pullback p s)) (y : MAP One (Pullback p t))
+local notation "A" => pullback_cone p s
+local notation "B" => pullback_cone p t
+local notation "J" => pullback_cone q s
+local notation "E" => pullback_cone q t
+local notation "ks" => FiberInput.fiberMap p q f h s
+local notation "kt" => FiberInput.fiberMap p q f h t
+local notation "X" => Cone.left A ◦ x
+local notation "Y" => Cone.left B ◦ y
+local notation "d" => Cone.left J ◦ (ks ◦ x)
+local notation "z" => Cone.left E ◦ (kt ◦ y)
+local notation "dx" => FiberMapFrames.vertex p q f h s x
+local notation "dy" => FiberMapFrames.vertex p q f h t y
+local notation "qx" => PrescribedBaseImages.frame J (ks ◦ x)
+local notation "qy" => PrescribedBaseImages.frame E (kt ◦ y)
+local notation "act" => Functoriality.map f X Y d z dx dy
+local notation "qAct" => Functoriality.map q d z s t qx qy
+
+private def atPoint {V Z : CAT Γ} (r : MAP V Z) (a : MAP One (Ar V)) (h : IsCocartesianArrowOver r a)
+    (b : MAP One V) : IsEquiv (CocartesianArrow.homMap r a b) :=
+  Functoriality.inputIsEquiv (DirectedEvaluation.source r) ((comp_unitR a) ⁻¹) (id₂ _)
+    (h One one_isAn (id₁ One) b)
+
+def framedFiber (ff : FullyFaithful.Condition kt) (beta : MAP One (Hom D d z)) :
+    IsEquiv (pullback₂ (f := act) (g := beta)) := by
+  let v := HomComposition.Points.family s t (qAct ◦ beta)
+  let tr := FiberTransport.Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) first
+  let u := tr ◦ x
+  let alpha := FiberTransportHom.liftAt p first v x
+  let mid := FiberMapFrames.vertex p q f h t u
+  let image := retarget_family (Postcomposition.map f alpha) dx mid
+  let baseSquare := FiberMapFrames.postedSquare p q f h alpha v
+    (FiberTransportHom.baseSquare p first v x) dx mid qx (PrescribedBaseImages.frame E (kt ◦ u))
+    (FiberMapFrames.frame p q f h s x) (FiberMapFrames.frame p q f h t u)
+  let inp := FiberInput.input p s t v
+  have ha : IsCocartesianArrowOver p alpha.arrow := by
+    apply Cocartesian.LiftImage.cocartesianOfFactor p first alpha.arrow
+    exact ⟨inp ◦ x, (comp_assoc x inp first.sectionFunctor) ⁻¹⟩
+  let hf := TransportPreservesVerticalLifts.cancelProjection p q f h first second pres alpha.arrow ha
+  let hq := preservesArrowFamilies p q f h SCT.Theory.UnivalentTheory.ofAxioms first second pres alpha.arrow ha
+  let factorization := VerticalFactors.factorization E (pullback_cone_isPullback _ _) (kt ◦ u) (kt ◦ y)
+    d image v qx baseSquare (atPoint q image.arrow hq z) beta
+    ((GenericHomAction.prescribedImage s t (qAct ◦ beta)) ⁻¹)
+  let inc := CompositionFunctoriality.map (E).left (kt ◦ u) (kt ◦ y)
+  let gamma := inc ◦ factor factorization
+  apply FramedCocartesianSquare.fiberOfFactor f alpha Y dx mid dy beta gamma
+  · exact triangle factorization ∙ (comp_assoc _ _ _) ⁻¹
+  · exact atPoint f alpha.arrow hf Y
+  · exact VerticalFactors.fiber p q f h t u y (factor factorization) (ff u y)
+
+/-- At arbitrary absolute endpoints, full faithfulness of the fiber functor
+at the image of the target suffices for every prescribed arrow in D. -/
+def fiber (a b : MAP One C) (ff : FullyFaithful.Condition (FiberInput.fiberMap p q f h (p ◦ b)))
+    (datum : MAP One (Hom D (f ◦ a) (f ◦ b))) :
+    IsEquiv (pullback₂ (f := CompositionFunctoriality.map f a b) (g := datum)) := by
+  let s := p ◦ a
+  let t := p ◦ b
+  let x := LiftFiberFraming.point p s a (id₂ _)
+  let y := LiftFiberFraming.point p t b (id₂ _)
+  apply GenericHomAction.ofFramedLifts f (FiberMapFrames.vertex p q f h s x) (FiberMapFrames.vertex p q f h t y)
+    (LiftFiberFraming.image p s a (id₂ _)).left (LiftFiberFraming.image p t b (id₂ _)).left datum
+  intro beta
+  exact framedFiber p q f h first second pres s t x y ff _
+
+end SCT.Fibration.Fiberwise.CocartesianHom

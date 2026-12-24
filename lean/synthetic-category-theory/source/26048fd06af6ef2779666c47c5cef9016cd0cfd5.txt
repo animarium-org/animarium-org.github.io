@@ -1,0 +1,93 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.CosliceDirectedAction
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS04_DirectedCriteria.DirectedMorphismPredicates
+import SCT.Axiom.Bundles
+
+/-! A square on the ordinary Hom families obtained from the actual directed
+Hom action. Its matching is transported across the native target-evaluation
+equivalence. Universality of this particular square is equivalent to the
+directed test at the given parameter.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback]
+namespace SCT.Fibration.Pointwise.CosliceDirectedSquare
+open SCT SCT.Operations SCT.Fibration SCT.DirectedPullback SCT.Morphism SCT.Morphism.Family
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.Morphism.Family.Operations SCT.Morphism.HomAndSlices SCT.Adjunction.Evaluation
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport SCT.Pullback SCT.Pullback.Squares
+open SCT.Equivalence SCT.Triangle SCT.Isomorphism SCT.Ident.Coherence SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P A B : CAT Γ} (F : MAP A B) {x y : MAP P A}
+  (alpha : MorphismFamily x y) (z : MAP P A)
+local notation "E" => DirectedEvaluation.source F
+local notation "native" => NativeHom.Target.map alpha z
+local notation "directed" => CompositionFunctoriality.map E alpha.arrow (identityArrow ◦ z)
+local notation "pre" => Composition.Precompose.map (SCT.Axiom.Segal.segal A) x y z alpha
+local notation "byF" => CompositionFunctoriality.map F y z
+local notation "target" => CosliceDirectedHom.cone F alpha z (SCT.Axiom.Segal.segal B)
+
+private def evaluationEquiv : IsEquiv native :=
+  NativeHom.Target.isEquiv alpha z (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _)
+    (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+local notation "inv" => IsEquiv.inverse (evaluationEquiv alpha z)
+local notation "model" => cone_restrict (directed ◦ inv) target
+
+private def cancelEvaluation {X Y Z R : CAT Γ} (l : MAP Z R) (u : MAP X Z)
+    (top : MAP Y R) (q : MAP X Y) (eq : IsEquiv q) (frame : (l ◦ u) =₁ (top ◦ q)) :
+    (l ◦ (u ◦ eq.inverse)) =₁ top := by
+  calc
+    _ =₁ (l ◦ u) ◦ eq.inverse := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ (top ◦ q) ◦ eq.inverse := by exact frame ▷ _
+    _ =₁ top ◦ (q ◦ eq.inverse) := by exact comp_assoc _ _ _
+    _ =₁ top ◦ id₁ _ := by exact top ◁ (eq.right_inverse_law ⁻¹)
+    _ =₁ _ := by exact comp_unitR _
+
+private def leftFrame : (model).left =₁ pre :=
+  cancelEvaluation (target).left directed pre native (evaluationEquiv alpha z)
+    (CosliceDirectedAction.precomposeProjection F alpha z (SCT.Axiom.Segal.segal B) (SCT.Axiom.Segal.segal A))
+
+private def rightFrame : (model).right =₁ byF :=
+  cancelEvaluation (target).right directed byF native (evaluationEquiv alpha z)
+    (CosliceDirectedAction.baseProjection F alpha z (SCT.Axiom.Segal.segal B))
+
+/-- The four displayed functors are the native actions by F and by
+precomposition. The matching comes from the Hom action of E. -/
+def square : Cone (CompositionFunctoriality.map F x z)
+    (Composition.Precompose.map (SCT.Axiom.Segal.segal B) (F ◦ x) (F ◦ y) (F ◦ z) (Postcomposition.map F alpha))
+    (EndpointFiber.category (f := y) (g := z)) :=
+  cone_change_legs model pre byF (leftFrame F alpha z) (rightFrame F alpha z)
+
+def image : model ≅ᶜ square F alpha z :=
+  cone_change_legs_β _ _ _ _ _
+
+def ofDirected (h : IsEquiv directed) : IsPullback (square F alpha z) :=
+  isPullback_cone_identification (image F alpha z)
+    (restrictIsPullback _ _ (CosliceDirectedHom.universal F alpha z)
+      (equiv_compose _ _ (equiv_inverse (evaluationEquiv alpha z)) h))
+
+def toDirected (h : IsPullback (square F alpha z)) : IsEquiv directed := by
+  have raw := isPullback_cone_identification (cone_inverse (image F alpha z)) h
+  apply equiv_cancel_right _ _ (equiv_inverse (evaluationEquiv alpha z))
+  apply equiv_cancel_left _ _ (CosliceDirectedHom.universal F alpha z)
+  exact equiv_transport (pullback_factor_restrict (directed ◦ inv) target) raw
+end SCT.Fibration.Pointwise.CosliceDirectedSquare
+
+namespace SCT.Theory.SegalTheory
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.Pointwise SCT.Morphism SCT.Morphism.Family
+open SCT.Morphism.Family.Operations SCT.Pullback.Squares SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations
+variable {Γ : Context} {A B : CAT Γ} (F : MAP A B) {x y : MAP One A}
+  (alpha : MorphismFamily x y)
+
+def cosliceDirectedSquareOfCocartesian (given : IsCocartesianArrow F alpha.arrow) {P : CAT Γ}
+    (pAn : isAn P) (z : MAP P A) :
+    IsPullback (CosliceDirectedSquare.square F (restrict_family alpha (terminate P)) z) :=
+  CosliceDirectedSquare.ofDirected F _ z (given P pAn z)
+
+def cocartesianOfCosliceDirectedSquares
+    (tests : (P : CAT Γ) → isAn P → (z : MAP P A) →
+      IsPullback (CosliceDirectedSquare.square F (restrict_family alpha (terminate P)) z)) :
+    IsCocartesianArrow F alpha.arrow :=
+  fun P pAn z => CosliceDirectedSquare.toDirected F _ z (tests P pAn z)
+end SCT.Theory.SegalTheory

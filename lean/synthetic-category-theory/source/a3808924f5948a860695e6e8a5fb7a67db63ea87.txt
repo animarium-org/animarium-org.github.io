@@ -1,0 +1,70 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalIncomingCover
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.CosliceHomLeftFibration
+import SCT.Axiom.Bundles
+
+/-! The total projection of a pullback along a left fibration carries
+cocartesian arrows to cocartesian arrows, for an arbitrary original functor.
+The proof lifts the universal target-Hom family rather than presupposing
+an adjoint section on either side.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+namespace SCT.Fibration.IntervalTest.CrossingDescent
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber
+open SCT.Morphism.Family SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Terminal SCT.Terminal.Constructions SCT.Fibration.Pointwise SCT.Equivalence SCT.Theory SCT.DirectedPullback
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {A B X S : CAT Γ} (p : MAP A B) (q : MAP X S)
+  (a : MAP A X) (c : MAP B S) (cell : (c ◦ p) =₁ (q ◦ a))
+local notation "square" => (Cone.mk p a cell : Cone c q A)
+local notation "E" => DirectedEvaluation.source q
+local notation "sq" => DirectedEvaluation.BaseChange.sourceCone p q a c cell
+local notation "inputChange" => Change.map p (id₁ B) q (id₁ S) a c c cell (DirectedEvaluation.Naturality.unitCell c)
+
+/-- Cocartesianness of an arrow in the pullback implies genuine
+cocartesianness of its image when the base change is a left fibration. -/
+def ofLeft (univ : IsPullback square) (cov : IsLeftFibration c)
+    (alpha : MAP One (Ar A)) (h : IsCocartesianArrow p alpha) :
+    IsCocartesianArrow q (funPost a ◦ alpha) := by
+  intro P an z
+  let x := const (P := P) (funPost a ◦ alpha)
+  let y := identityArrow ◦ z
+  let Y := EndpointFiber.category (f := E ◦ x) (g := E ◦ y)
+  let r := EndpointFiber.base (f := E ◦ x) (g := E ◦ y)
+  let u := const (P := Y) alpha
+  have sx : (funPost a ◦ u) =₁ (x ◦ r) :=
+    (const_pre (funPost a ◦ alpha) r) ⁻¹ ∙ (comp_assoc (terminate Y) alpha (funPost a)) ⁻¹
+  have left := CrossingChange.inputs p q a c cell univ cov
+  have usq := DirectedEvaluation.BaseChange.sourceIsPullback p q a c cell univ
+  let v := IncomingCover.target sq usq left x y u sx
+  have vImage : (funPost a ◦ v) =₁ (identityArrow ◦ (z ◦ r)) :=
+    comp_assoc r z identityArrow ∙ IncomingCover.targetImage sq usq left x y u sx
+  let la := BaseChange.left square univ cov
+  let z' := IncomingHom.identityVertex a la v (z ◦ r) vImage
+  let vz := IncomingHom.identityImage a la v (z ◦ r) vImage
+  have src : (E ◦ x) =₁ const (E ◦ (funPost a ◦ alpha)) :=
+    (comp_assoc (terminate P) (funPost a ◦ alpha) E) ⁻¹
+  have leftY := CosliceHomLeftFibration.leftFibration (E ◦ (funPost a ◦ alpha)) src (E ◦ y)
+  have anY : isAn Y := (SCT.Axiom.Recognition.recognition (Γ := Γ)).toAnima
+    (GroupoidBases.ofLeft r ((SCT.Axiom.Recognition.recognition (Γ := Γ)).toGroupoid an) leftY)
+  exact IncomingCover.reflect sq usq left x y u sx
+    (EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source p) (id₂ u) (vz.left ⁻¹) (h Y anY z'))
+
+variable (q₀ : MAP X S) (alpha : MAP One (Ar X))
+local notation "b" => q₀ ◦ Points.decode alpha
+local notation "pb" => pullback_cone q₀ b
+local notation "diag" => LocalArrow.diagonal q₀ (Points.decode alpha)
+
+def genuine (cov : IsLeftFibration b) (localArrow : IsLocallyCocartesianArrow q₀ alpha) : IsCocartesianArrow q₀ alpha := by
+  let sec := cone_swap pb
+  let h := ofLeft sec.left q₀ sec.right b sec.match (SwappedCone.isPullback (e := pullback_cone_isPullback _ _))
+    cov (funName diag) localArrow
+  have comparison : (funPost sec.right ◦ funName diag) =₁ alpha :=
+    Realization.Objectwise.nameDecode alpha ∙ (Points.nameIdentification (LocalArrow.image q₀ (Points.decode alpha)).left ∙ funName_post sec.right diag)
+  exact fun P an z => EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source q₀) ((comparison ⁻¹) ▷ terminate P) (id₂ _) (h P an z)
+end SCT.Fibration.IntervalTest.CrossingDescent
+end

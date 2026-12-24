@@ -1,0 +1,106 @@
+import SCT.VolumeI.Chapter04_Fibrations.S07_CocartesianFunctors.SS04_BaseChange.BaseChangeTheory
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS02_CocartesianFunctors.LocalCriterion
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS02_CocartesianFunctors.LocalCriterionEvaluation
+import SCT.Theory.Constructions
+import SCT.Axiom.Bundles
+
+/-! `lem:Local_Criterion_Cocartesian_Functor`.
+
+Both pulled-back fibrations carry their chosen base-changed cocartesian
+structures, as in `cocartesianFunctorBaseChange`. The forward direction
+(1) ⇒ (2) is `UnivalentTheory.cocartesianFunctorBaseChange`. The reflection
+`SCT.Theory.LocalizationTheory.cocartesianFunctorOfBaseChange` needs the interval
+realization for pointwise detection, so it is stated over a localization
+theory: Chapter 8 applies it to its own (a registered conditional kernel).
+
+`cocartesianFunctorOfEvaluationBase` is the manuscript's condition (4) under
+the book axioms: the base change along the evaluation `Map([1], S) × [1] → S`,
+over the canonical pullbacks, with the lift of the core built in.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization]
+namespace SCT.Theory.LocalizationTheory
+open SCT SCT.Fibration SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.DirectedPullback SCT.DirectedEvaluation.Naturality SCT.Adjunction
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.MappingAnima.Core
+open SCT.Cone SCT.Pullback.Squares SCT.Isomorphism SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable (theory : LocalizationTheory) {Γ : Context}
+local notation "structural" => theory.toConstructionTheory.toUnivalentTheory
+
+section CocartesianReflection
+variable {C D S CT DT T : CAT Γ}
+  (p : MAP C S) (q : MAP D S) (a : MAP C D) (h : (id₁ S ◦ p) =₁ (q ◦ a))
+  (pT : MAP CT T) (qT : MAP DT T) (aT : MAP CT DT) (hT : (id₁ T ◦ pT) =₁ (qT ◦ aT))
+  (t : MAP T S) (cC : MAP CT C) (cD : MAP DT D)
+  (firstC : (t ◦ pT) =₁ (p ◦ cC)) (pullbackC : IsPullback (⟨pT, cC, firstC⟩ : Cone t p CT))
+  (firstD : (t ◦ qT) =₁ (q ◦ cD)) (pullbackD : IsPullback (⟨qT, cD, firstD⟩ : Cone t q DT))
+  (k : (cD ◦ aT) =₁ (a ◦ cC))
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+local notation "Xp" => category p (id₁ S)
+local notation "Xq" => category q (id₁ S)
+local notation "XpT" => category pT (id₁ T)
+local notation "changeC" => Change.map pT (id₁ T) p (id₁ S) cC t t firstC (unitCell t)
+local notation "firstT" => UnivalentTheory.cocartesianBaseChangeWith (ConstructionTheory.toUnivalentTheory (LocalizationTheory.toConstructionTheory theory)) pT p cC t firstC pullbackC first
+local notation "secondT" => UnivalentTheory.cocartesianBaseChangeWith (ConstructionTheory.toUnivalentTheory (LocalizationTheory.toConstructionTheory theory)) qT q cD t firstD pullbackD second
+
+/-- `lem:Local_Criterion_Cocartesian_Functor`, (3) ⇒ (1). If some pullback of
+`a` along `t : T → S` is a cocartesian functor over `T`, and the core of
+`C ×⃗_S S` lifts through the induced change of directed pullbacks, then `a` is a
+cocartesian functor over `S`. The new functor `aT` need only lie over `a`. -/
+def cocartesianFunctorOfBaseChange
+    (givenT : CocartesianFunctor.IsCocartesian pT qT aT hT ((structural).rezk XpT) firstT secondT)
+    (lift : MAP (Core Xp) XpT) (cell : (changeC ◦ lift) =₁ coreInclusion Xp) :
+    CocartesianFunctor.IsCocartesian p q a h ((structural).rezk Xp) first second := by
+  let presentedD := Fibration.BaseChange.Cocartesian.evaluationPullback qT q cD t firstD pullbackD
+  let epsilon := LeftAdjointSection.baseChangeCounit ((structural).rezk Xq) ((structural).segal Xq)
+    ((structural).segal (Ar Xq)) ((structural).squares Xq) presentedD second
+  exact CocartesianFunctor.LocalCriterion.reflect p q a h pT qT aT hT cC cD k
+    ((structural).rezk Xp) first second ((structural).rezk XpT) firstT secondT changeC
+    ((structural).cocartesianBaseChangeSectionImageWith p pT t cC firstC pullbackC first)
+    (FamilySquare.compose
+      (LeftAdjointSection.counitProjectionSquare ((structural).rezk Xq) ((structural).segal Xq)
+        ((structural).segal (Ar Xq)) ((structural).squares Xq) presentedD second)
+      ((FamilySquare.retarget epsilon _ _).postcompose
+        (funPost (C := SCT.Morphism.Walking.«[1]») cD)).inverse)
+    (theory.intervalRealization Γ) ((structural).rezk (Ar D)) givenT lift cell
+end CocartesianReflection
+section EvaluationBase
+open SCT.Pullback SCT.Pullback.Constructions SCT.MappingAnima SCT.Morphism.Walking
+variable {C D S : CAT Γ}
+  (p : MAP C S) (q : MAP D S) (a : MAP C D) (h : (id₁ S ◦ p) =₁ (q ◦ a))
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+local notation "T" => Map «[1]» S ×ₛ «[1]»
+local notation "t" => CocartesianFunctor.LocalCriterion.Evaluation.evaluation S
+local notation "Xp" => category p (id₁ S)
+variable (aT : MAP (Pullback (CocartesianFunctor.LocalCriterion.Evaluation.evaluation S) p) (Pullback (CocartesianFunctor.LocalCriterion.Evaluation.evaluation S) q))
+  (hT : (id₁ (Map «[1]» S ×ₛ «[1]») ◦ (pullback_cone (CocartesianFunctor.LocalCriterion.Evaluation.evaluation S) p).left) =₁ ((pullback_cone (CocartesianFunctor.LocalCriterion.Evaluation.evaluation S) q).left ◦ aT))
+  (k : ((pullback_cone (CocartesianFunctor.LocalCriterion.Evaluation.evaluation S) q).right ◦ aT) =₁ (a ◦ (pullback_cone (CocartesianFunctor.LocalCriterion.Evaluation.evaluation S) p).right))
+
+/-- `lem:Local_Criterion_Cocartesian_Functor`, (4) ⇒ (1). Pull `p` and `q` back
+along the evaluation `t : Map([1], S) × [1] → S` by the canonical pullbacks,
+with their chosen base-changed cocartesian structures. If a functor `aT` over
+`a` between them is cocartesian over `Map([1], S) × [1]`, then `a` is
+cocartesian over `S`. -/
+def cocartesianFunctorOfEvaluationBase
+    (givenT : CocartesianFunctor.IsCocartesian (pullback_cone t p).left (pullback_cone t q).left aT hT
+      (SCT.Axiom.Rezk.rezk (category (pullback_cone t p).left (id₁ T)))
+      (SCT.Theory.UnivalentTheory.cocartesianBaseChange (pullback_cone t p).left p (pullback_cone t p).right t
+        (pullback_cone t p).match (pullback_cone_isPullback t p) first)
+      (SCT.Theory.UnivalentTheory.cocartesianBaseChange (pullback_cone t q).left q (pullback_cone t q).right t
+        (pullback_cone t q).match (pullback_cone_isPullback t q) second)) :
+    CocartesianFunctor.IsCocartesian p q a h (SCT.Axiom.Rezk.rezk Xp) first second :=
+  SCT.Theory.LocalizationTheory.cocartesianFunctorOfBaseChange SCT.Theory.LocalizationTheory.ofAxioms p q a h (pullback_cone t p).left (pullback_cone t q).left aT hT t
+    (pullback_cone t p).right (pullback_cone t q).right (pullback_cone t p).match
+    (pullback_cone_isPullback t p) (pullback_cone t q).match (pullback_cone_isPullback t q) k first second
+    givenT
+    (CocartesianFunctor.LocalCriterion.Evaluation.lift p (pullback_cone t p).left (pullback_cone t p).right
+      (pullback_cone t p).match (pullback_cone_isPullback t p))
+    (CocartesianFunctor.LocalCriterion.Evaluation.liftCell p (pullback_cone t p).left (pullback_cone t p).right
+      (pullback_cone t p).match (pullback_cone_isPullback t p))
+end EvaluationBase
+end SCT.Theory.LocalizationTheory

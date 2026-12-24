@@ -1,0 +1,105 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS05_UniversalFamilies.PrescribedSectionTheory
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS04_FibersOfPullbacks.SectionFibers.SectionFibers
+import SCT.Axiom.Bundles
+
+/-! Evaluate a section at the generic parameter. Its direct pullback cone
+and the term obtained by total recovery give the same point in the fiber.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery]
+namespace SCT.Theory.ContextTheory.SectionPoint
+open SCT SCT.Operations SCT.Contexts SCT.Contexts.Recovery SCT.Over SCT.Cone
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {I : AN Γ} {X : CAT Γ} (q : MAP X I.category)
+    (s : FunctorOverBase (RelativeTerminal.object I.category) ⟨X,q⟩)
+local notation "K" => SCT.Axiom.extension I
+local notation "W" => ContextExtension.weakening K
+local notation "M" => Contexts.Core.map W
+local notation "S" => ContextExtension.sums K
+local notation "e" => ContextExtension.terminalSum K
+local notation "a" => generic S e
+local notation "F" => fiber S e q
+local notation "z" => SCT.Theory.ContextTheory.recoveredSectionPoint q s
+
+def splitting : (M q ◦ M s.functor) =₁ id₁ _ :=
+  (W).unit _ ∙ ((W).point s.cell ∙ ((W).comp _ _) ⁻¹)
+
+def cone : Cone (M q) a One :=
+  ⟨M s.functor ◦ a, id₁ One, by
+    calc
+      _ =₁ (M q ◦ M s.functor) ◦ a := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ id₁ _ ◦ a := by exact splitting q s ▷ a
+      _ =₁ a ◦ id₁ One := by exact (comp_unitR _) ⁻¹ ∙ comp_unitL _⟩
+
+/-- Compute the first projection without expanding the chosen inverse of total recovery. -/
+def projection : (inclusion S e q ◦ z) =₁ (M s.functor ◦ a) := by
+  let inv := Recovery.inverse (K).products S (K).sumUniversal e (K).recovery q
+  let H := Sections.totalizedSection (K).products S (K).sumUniversal e F (comp_over inv s)
+  let k := total S e q
+  have factor : (k ◦ H.functor) =₁ (s.functor ◦ (e).functor) := by
+    calc
+      _ =₁ (k ◦ (inv.functor ◦ s.functor)) ◦ (e).functor := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ ((k ◦ inv.functor) ◦ s.functor) ◦ (e).functor := by exact (comp_assoc _ _ _) ⁻¹ ▷ _
+      _ =₁ (id₁ X ◦ s.functor) ◦ (e).functor := by exact (((K).recovery.totalEquivalence q).right_inverse_law ⁻¹ ▷ s.functor) ▷ _
+      _ =₁ _ := by exact comp_unitL _ ▷ _
+  have point := (MappingCorrespondence.inverseCone S e One F ((K).recovery.localEquivalence F) H).left
+  calc
+    _ =₁ (S).flatten k ◦ z := by exact totalBeta S e q ▷ z
+    _ =₁ M k ◦ ((S).pair F ◦ z) := by exact comp_assoc _ _ _
+    _ =₁ M k ◦ (S).flatten H.functor := by exact M k ◁ point ⁻¹
+    _ =₁ (S).flatten (k ◦ H.functor) := by exact ((S).flattenPost _ _) ⁻¹
+    _ =₁ (S).flatten (s.functor ◦ (e).functor) := by exact Sums.Restriction.action S factor
+    _ =₁ _ := by exact (S).flattenPost _ _
+
+/-- Equality is in the generic fiber. Thus it compares the section cell as
+well as the map to the weakened total category. -/
+def identification : z =₁ pullback_factor (cone q s) :=
+  SectionFiber.comparison (M q) (M s.functor) (splitting q s)
+    (pullback_cone (M q) a) (pullback_cone_isPullback _ _) (projection q s)
+    (pullback_factor_β (cone q s)).left
+
+def image : ConeIdentification₁ (cone_restrict z (pullback_cone (M q) a)) (cone q s) :=
+  Cone.Identifications.cone_compose (pullback_factor_β _)
+    (Cone.Identifications.cone_action_One _ (identification q s))
+
+/-- Agreement of sections gives agreement in the generic fiber. -/
+def congr {s' : FunctorOverBase (RelativeTerminal.object I.category) ⟨X,q⟩}
+    (h : s.functor =₁ s'.functor) : z =₁ SCT.Theory.ContextTheory.recoveredSectionPoint (A := I) q s' :=
+  SectionFiber.comparison (M q) (M s'.functor) (splitting q s')
+    (pullback_cone (M q) a) (pullback_cone_isPullback _ _)
+    (((W).point h ▷ a) ∙ projection q s) (projection q s')
+
+variable (t : MAP One (fiber (SCT.Axiom.extension I).sums (SCT.Axiom.extension I).terminalSum q))
+local notation "k" => totalRecovery (ContextExtension.products K) S (ContextExtension.sumUniversal K) e q
+
+/-- Descend a point of the generic fiber as a section over its indexing anima. -/
+def sectionOfPoint : FunctorOverBase (RelativeTerminal.object I.category) ⟨X, q⟩ :=
+  comp_over k (Sections.fromTerm (K).products S (K).sumUniversal e t)
+
+local notation "sectionT" => sectionOfPoint q t
+
+def recoverSectionOfPoint : SCT.Theory.ContextTheory.recoveredSectionPoint (A := I) q sectionT =₁ t := by
+  have restricted : ((sectionT).functor ◦ (e).functor) =₁ (total S e q ◦ (S).map t) := by
+    let fromT := Sections.fromTerm (K).products S (K).sumUniversal e t
+    calc
+      _ =₁ (k).functor ◦ (fromT.functor ◦ (e).functor) := by exact comp_assoc _ _ _
+      _ =₁ (k).functor ◦ ((S).map t ◦ ((e).isEquiv.inverse ◦ (e).functor)) := by exact _ ◁ comp_assoc _ _ _
+      _ =₁ (k).functor ◦ ((S).map t ◦ id₁ _) := by exact (k).functor ◁ ((S).map t ◁ (e).isEquiv.left_inverse_law ⁻¹)
+      _ =₁ _ := by exact (k).functor ◁ comp_unitR _
+  have atGeneric : (inclusion S e q ◦ t) =₁ (M (sectionT).functor ◦ a) := by
+    calc
+      _ =₁ (S).flatten (total S e q) ◦ t := by exact totalBeta S e q ▷ t
+      _ =₁ (S).flatten (total S e q ◦ (S).map t) := by exact ((S).flattenPre _ _) ⁻¹
+      _ =₁ (S).flatten ((sectionT).functor ◦ (e).functor) := by exact (Sums.Restriction.action S restricted) ⁻¹
+      _ =₁ _ := by exact (S).flattenPost _ _
+  exact SectionFiber.comparison (M q) (M (sectionT).functor) (splitting q sectionT)
+    (pullback_cone (M q) a) (pullback_cone_isPullback _ _) (projection q sectionT) atGeneric
+
+end SCT.Theory.ContextTheory.SectionPoint
+end

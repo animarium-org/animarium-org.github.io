@@ -1,0 +1,47 @@
+import SCT.VolumeI.Chapter03_Constructions.S02_Localizations.SS02_Localizations.LocalizationMappingSquare
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS01_Substitution.UncurryingAction
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS04_PushoutAxiom.Pushouts.MappingCriterion
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+
+/-! Contract the inverted marked-arrow family to a family of objects using Rezk.
+This produces the actual cocone W × [1] → C, W → L.
+
+Manuscript: Section 3.3. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Rezk]
+namespace SCT.Localization.ContractedArrows
+open SCT SCT.Operations SCT.Subcategory SCT.InvertingFunctors SCT.Isomorphism SCT.Morphism.Walking
+open SCT.MappingAnima SCT.MappingAnima.Core SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.UncurryingAction SCT.Equivalence SCT.Ident.Coherence
+open SCT.Over SCT.Over.Factorization SCT.Terminal SCT.Terminal.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {categories : InvertingCategories Γ} {C : CAT Γ}
+variable {W : ArrowCollection «[1]» C} (localization : InvertingMap categories W)
+
+def objects : MAP W.category (Core localization.category) :=
+  (mapPost_isEquiv (A := One) (identityIso localization.category) (SCT.Axiom.Rezk.rezk localization.category)).inverse ◦ factor localization.inverts
+
+def arrowImage : (mapPre (D := localization.category) (terminate «[1]») ◦ objects localization) =₁
+    (mapPost localization.unit ◦ W.inclusion) := by
+  let equivalence := mapPost_isEquiv (A := One) (identityIso localization.category) (SCT.Axiom.Rezk.rezk localization.category)
+  calc
+    _ =₁ (isoArrow localization.category ◦ mapPost (identityIso localization.category)) ◦ objects localization := by exact (identityBoundary _) ⁻¹ ▷ _
+    _ =₁ isoArrow localization.category ◦ (mapPost (identityIso localization.category) ◦ (equivalence.inverse ◦ factor localization.inverts)) := by exact comp_assoc _ _ _
+    _ =₁ isoArrow localization.category ◦ ((mapPost (identityIso localization.category) ◦ equivalence.inverse) ◦ factor localization.inverts) := by exact _ ◁ (comp_assoc _ _ _) ⁻¹
+    _ =₁ isoArrow localization.category ◦ (id₁ _ ◦ factor localization.inverts) := by exact _ ◁ (equivalence.right_inverse_law ⁻¹ ▷ _)
+    _ =₁ isoArrow localization.category ◦ factor localization.inverts := by exact _ ◁ comp_unitL _
+    _ =₁ _ := by exact triangle localization.inverts
+
+def bottom : MAP W.category localization.category := coreInclusion _ ◦ objects localization
+
+def cocone : SCT.Cocone.Cocone (uncurry W.inclusion) (pr₁ (D := «[1]»)) localization.category where
+  left := localization.unit
+  right := bottom localization
+  «match» := by
+    calc
+      _ =₁ uncurry (mapPost localization.unit ◦ W.inclusion) := by exact (mapPost_uncurry _ _) ⁻¹
+      _ =₁ uncurry (mapPre (terminate «[1]») ◦ objects localization) := by exact uncurry_eq ((arrowImage localization) ⁻¹)
+      _ =₁ _ := by exact constantEvaluation _
+end SCT.Localization.ContractedArrows

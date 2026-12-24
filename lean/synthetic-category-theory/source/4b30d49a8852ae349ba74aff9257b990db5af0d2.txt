@@ -1,0 +1,72 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS06_FiberwiseEquivalences.CocartesianFiberwiseHom
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS06_FiberwiseEquivalences.WeakenedCocartesianFunctor
+import SCT.VolumeI.Chapter06_Functoriality.S04_FundamentalTheorem.SS04_Theorem.EquivalenceCriterion
+import SCT.Axiom.Bundles
+
+/-! Full faithfulness and equivalences of cocartesian functors over a base
+can be tested on their fibers. The generic target arrow supplies the base
+of the Hom test, and the generic target object supplies the core section.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Weakening]
+  [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum] [SCT.Axiom.TerminalSum]
+  [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+  [SCT.Axiom.Universality]
+namespace SCT.Fibration.Fiberwise
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.CocartesianFunctor
+open SCT.FunctorialityUniversals SCT.FunctorialityUniversals.FundamentalTheorem
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.Theory SCT.Contexts SCT.Equivalence
+open scoped SCT SCT.Operations
+
+variable {Γ : Context} {C D S : CAT Γ}
+  (p : MAP C S) (q : MAP D S) (f : MAP C D) (h : (id₁ S ◦ p) =₁ (q ◦ f))
+
+/-- The actual map of fibers after extending by an arbitrary anima. -/
+abbrev extendedFiberMap (K : AN Γ) (t : MAP One ((SCT.Axiom.extension K).weakening.obj S)) :=
+  let W := (SCT.Axiom.extension K).weakening
+  FiberInput.fiberMap (W.map p) (W.map q) (W.map f) (StrongSurjectivity.weakenedTriangle p q f h W) t
+
+abbrev FullyFaithfulFibers := (K : AN Γ) → (t : MAP One ((SCT.Axiom.extension K).weakening.obj S)) →
+  FullyFaithful.Condition (extendedFiberMap p q f h K t)
+
+abbrev EquivalenceFibers := (K : AN Γ) → (t : MAP One ((SCT.Axiom.extension K).weakening.obj S)) →
+  IsEquiv (extendedFiberMap p q f h K t)
+
+def equivalenceFibersOfEquivalence (e : IsEquiv f) : EquivalenceFibers p q f h :=
+  fun K t => FiberMapPullback.equivalence _ _ _ _ t (Substitution.mapEquivalence (SCT.Axiom.extension K).weakening e)
+
+namespace CocartesianHom
+variable (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+  (pres : IsCocartesian p q f h (SCT.Axiom.Rezk.rezk _) first second)
+
+def native (fibers : FullyFaithfulFibers p q f h) (P : AN Γ) (x y : MAP P.category C) :
+    IsEquiv (CompositionFunctoriality.map f x y) := by
+  apply GenericHomAction.ofFiber P f x y
+  let K := GenericHomAction.targetAnima P f x y
+  let W := (SCT.Axiom.extension K).weakening
+  let hp := IntervalTest.CorrectedEvaluation.fibration SCT.Theory.ContextTheory.ofAxioms K p first
+  let hq := IntervalTest.CorrectedEvaluation.fibration SCT.Theory.ContextTheory.ofAxioms K q second
+  let over := StrongSurjectivity.weakenedTriangle p q f h W
+  let posted := CocartesianFunctor.Weakening.cocartesian p q f h first second K pres
+  intro datum
+  exact fiber (W.map p) (W.map q) (W.map f)
+    over hp hq posted _ _ (fibers K _) datum
+
+/-- Lemma 1809, cocartesian case, in the contextual sense of full faithfulness. -/
+def fullyFaithful (fibers : FullyFaithfulFibers p q f h) : ContextualArrowTest.Condition f :=
+  ContextualArrowTest.ofCorePair f (native p q f h first second pres fibers (ContextualArrowTest.pairAnima C) _ _)
+
+/-- Theorem 1841, cocartesian case, for the original total functor. -/
+def equivalenceCriterion (preserved : IsCocartesian p q f h
+      (SCT.Axiom.Rezk.rezk _) first second) :
+    (IsEquiv f → EquivalenceFibers p q f h) × (EquivalenceFibers p q f h → IsEquiv f) := by
+  refine ⟨equivalenceFibersOfEquivalence p q f h, fun fibers => ?_⟩
+  let ff := fullyFaithful p q f h first second preserved
+    (fun K t => FullyFaithful.ofEquivalence _ (fibers K t))
+  exact (characterization f).2 ⟨ff, StrongSurjectivity.coreSection p q f h (fibers _ _)⟩
+end CocartesianHom
+end SCT.Fibration.Fiberwise

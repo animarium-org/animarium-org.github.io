@@ -1,0 +1,237 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.FramedPrecomposition
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS07_HomComposition.HomCompositionLaws
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.CosliceDirectedSquare
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.FramedHomAction
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS10_UniversalFamilies.UniversalObjectsTheory
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS09_Evaluation.UniversalObjectHoms
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointEquivalences.EndpointEquivalenceAction
+import SCT.VolumeI.Chapter04_Fibrations.S03_SliceCategories.SS05_AssembledSlices.Theory
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.RelativeSliceHomSquares
+import SCT.Axiom.Bundles
+
+/-! The precomposition square of manuscript 662, tested at an arbitrary
+category. The endpoint frames may be taken from the relative-coslice cone.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+namespace SCT.UniversalArrows.CosliceHomPoints
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Ident.Triangle SCT.Ident.Triangle.Coherence SCT.Ident.Inverses
+open SCT.Pullback SCT.Pullback.Squares SCT.Cone.Universality SCT.Fibration SCT.Triangle.Segal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Morphism.Family.Calculation
+variable {Γ : Context} {D P : CAT Γ} (d : MAP One D)
+local notation "p" => coslice_projection d
+variable (x y : MAP One (Coslice D d)) {a b : MAP One D}
+  (sx : (coslice_projection d ◦ x) =₁ a) (sy : (coslice_projection d ◦ y) =₁ b)
+
+/-- The arrow of a coslice point with the specified frame on its codomain. -/
+def represented : MorphismFamily d a :=
+  retarget_family (restrict_family (cosliceFamily d) x) (const_evaluate d x) sx
+
+private def atParameter :
+    retarget_family (restrict_family (cosliceFamily d) (const (P := P) x))
+      (const_pre d (const x)) (restrict_triangle p x sx (terminate P)) ≅ₘ
+      restrict_family (represented d x sx) (terminate P) := by
+  let square := FamilySquare.compose
+    (FamilySquare.restrict (FamilySquare.retarget (restrict_family (cosliceFamily d) x)
+      (const_evaluate d x) sx) (terminate P))
+    (FamilySquare.restrictTwice (cosliceFamily d) x (terminate P)).inverse
+  exact (square.adjust (const_evaluate_normalized d x) (id₂ _)).comparison
+
+def point : MAP One (Hom D d a) :=
+  HomComposition.realize d a (restrict_family (represented d x sx) (terminate One))
+
+/-- The selected Hom point reads as the represented arrow over every parameter. -/
+def pointRead (r : MAP P One) :
+    HomComposition.read d a (point d x sx ◦ r) ≅ₘ
+      restrict_family (represented d x sx) (terminate P) := by
+  calc
+    _ ≅ₘ _ := Family.Calculation.reverse (HomComposition.readRestriction d a (point d x sx) r)
+    _ ≅ₘ _ := retarget_family_comparison _ _ (restrict_family_comparison r
+      (HomComposition.realizeFamily d a (restrict_family (represented d x sx) (terminate One))))
+    _ ≅ₘ _ := (FamilySquare.constantRestriction (represented d x sx) r).comparison
+
+local notation "pre" => HomComposition.precompose d a b (SCT.Axiom.Segal.segal D) (represented d x sx)
+local notation "native" => EndpointFiber.Functoriality.map p x y a b sx sy
+local notation "op" => EndpointFiber.Functoriality.operation p x y a b sx sy
+local notation "onFamily" => EndpointFiber.Functoriality.onFamily p x y a b sx sy
+
+private def projectionTautological :
+    HomComposition.read a b native ≅ₘ
+      onFamily (terminate _) (HomComposition.tautological x y) := by
+  apply HomComposition.familyImage
+  calc
+    _ ≅ᶜ _ := EndpointFiber.Functoriality.image p x y a b sx sy
+    _ ≅ᶜ _ := (op).compare (HomComposition.tautologicalConeImage x y)
+    _ ≅ᶜ _ := EndpointFiber.boundaryComparison _ (retarget_family_comparison _ _
+      (Postcomposition.comparison p (EndpointFiber.boundaryImage _ _)))
+
+private def triangle (arrow : MorphismFamily (const (P := P) x) (const y)) :
+    compose (SCT.Axiom.Segal.segal D) (restrict_family (represented d x sx) (terminate P))
+      (onFamily (terminate P) arrow) ≅ₘ restrict_family (represented d y sy) (terminate P) := by
+  calc
+    _ ≅ₘ _ := composeComparison (SCT.Axiom.Segal.segal D) (Family.Calculation.reverse (atParameter d x sx)) (Family.Calculation.refl _)
+    _ ≅ₘ _ := NaturalTransformation.Constant.Source.comparison d p arrow _ _ _ (FamilySquare.retarget _ _ _) (SCT.Axiom.Segal.segal D) (cosliceFamily d)
+    _ ≅ₘ _ := atParameter d y sy
+
+private def naturality : (pre ◦ native) =₁ (point d y sy ◦ terminate _) := by
+  let result := restrict_family (represented d y sy) (terminate (Hom (Coslice D d) x y))
+  refine (HomComposition.reflect d b _ result (pointRead d y sy _)) ⁻¹ ∙ ?_
+  apply HomComposition.reflect d b _ result
+  calc
+    _ ≅ₘ _ := HomComposition.readPrecompose d a (SCT.Axiom.Segal.segal D) b _ native
+    _ ≅ₘ _ := composeComparison (SCT.Axiom.Segal.segal D) (Family.Calculation.refl _) (projectionTautological d x y sx sy)
+    _ ≅ₘ _ := triangle d x y sx sy _
+
+private def collapse {E T : CAT Γ} {u v u' v' u'' v'' : MAP T E}
+    (A : MorphismFamily u v) (l : u =₁ u') (r : v =₁ v') (l' : u' =₁ u'') (r' : v' =₁ v'')
+    (s : u =₁ u'') (t : v =₁ v'') (hs : (l' ∙ l) =₂ s) (ht : (r' ∙ r) =₂ t) :
+    retarget_family (retarget_family A l r) l' r' ≅ₘ retarget_family A s t :=
+  Family.Calculation.reverse (((FamilySquare.compose (FamilySquare.retarget _ l' r')
+    (FamilySquare.retarget A l r)).adjust hs ht).comparison)
+
+private def fixSource (q : MAP One (Coslice D d)) {c : MAP One D} (sq : (coslice_projection d ◦ q) =₁ c) :
+    retarget_family (retarget_family (restrict_family (cosliceFamily d) q) (const_pre d q) sq)
+      (const_over_terminal d) (id₂ c) ≅ₘ represented d q sq :=
+  collapse _ _ _ _ _ _ _ (id₂ _) (Single.comp₂_unitL _)
+
+def representedImage (q : MAP One (Coslice D d)) (r : MAP One D) (arrow : MorphismFamily d r)
+    (image : cone_restrict q (EndpointFiber.universal (f := const d) (g := id₁ D)) ≅ᶜ
+      EndpointFiber.boundary_cone r (retarget_family arrow ((const_evaluate d r) ⁻¹) ((comp_unitL r) ⁻¹))) :
+    represented d q image.right ≅ₘ arrow := by
+  let raw := retarget_family arrow ((const_evaluate d r) ⁻¹) ((comp_unitL r) ⁻¹)
+  calc
+    _ ≅ₘ _ := Family.Calculation.reverse (fixSource d q image.right)
+    _ ≅ₘ _ := retarget_family_comparison _ _ (cosliceRepresentedImage d q r raw image)
+    _ ≅ₘ retarget_family raw (const_evaluate d r) (comp_unitL r) := collapse _ _ _ _ _ _ _ (id₂ _) (Single.comp₂_unitL _)
+    _ ≅ₘ retarget_family arrow (id₂ _) (id₂ _) := collapse _ _ _ _ _ _ _ (Single.comp₂_inverseR _) (Single.comp₂_inverseR _)
+    _ ≅ₘ _ := (FamilySquare.refl _).comparison
+
+namespace Cocartesian
+open EndpointFiber SCT.Fibration.Pointwise SCT.Theory SCT.Equivalence
+local notation "z" => SliceIdentityObjects.coslicePoint d
+local notation "sz" => SliceIdentityObjects.cosliceBase d
+
+private def identityImage : represented d z sz ≅ₘ identity_family d :=
+  representedImage d z d (identity_family d) (SliceIdentityObjects.cosliceImage d)
+
+private def initialArrow : MorphismFamily z x :=
+  let initial := Adjunction.UniversalObjects.Initial.hom z (SCT.Theory.UnivalentTheory.cosliceIdentityInitial d) x
+  retarget_family (HomComposition.read z x (IsEquiv.inverse initial)) (const_over_terminal z) (const_over_terminal x)
+
+private def initialArrowImage (alpha : MorphismFamily z x) :
+    retarget_family (Postcomposition.map p alpha) sz sx ≅ₘ represented d x sx := by
+  let base := retarget_family (Postcomposition.map p alpha) sz sx
+  let first := retarget_family (restrict_family (cosliceFamily d) z) (const_pre d z) sz
+  let last := retarget_family (restrict_family (cosliceFamily d) x) (const_pre d x) sx
+  calc
+    _ ≅ₘ compose (SCT.Axiom.Segal.segal D) (identity_family d) base := Family.Calculation.reverse
+      (Triangle.Unit.FamilyPresentations.sourceUnit base (SCT.Axiom.Segal.segal D))
+    _ ≅ₘ compose (SCT.Axiom.Segal.segal D) (represented d z sz) base := composeComparison (SCT.Axiom.Segal.segal D)
+      (Family.Calculation.reverse (identityImage d)) (Family.Calculation.refl _)
+    _ ≅ₘ retarget_family (compose (SCT.Axiom.Segal.segal D) first base) (const_over_terminal d) (id₂ _) :=
+      Family.Calculation.reverse ((compositionSquare (SCT.Axiom.Segal.segal D) (FamilySquare.ofComparison (fixSource d z sz))
+        (FamilySquare.refl base)).comparison)
+    _ ≅ₘ retarget_family last (const_over_terminal d) (id₂ _) := retarget_family_comparison _ _
+      (NaturalTransformation.Constant.Source.comparison d p alpha base sz sx
+        (FamilySquare.retarget _ _ _) (SCT.Axiom.Segal.segal D) (cosliceFamily d))
+    _ ≅ₘ _ := fixSource d x sx
+
+def preMap {r t w : MAP One D} {alpha beta : MorphismFamily r t} (e : alpha ≅ₘ beta) :
+    Composition.Precompose.map (SCT.Axiom.Segal.segal D) r t w alpha =₁ HomComposition.precompose r t w (SCT.Axiom.Segal.segal D) beta := by
+  let act := Composition.Precompose.operation (SCT.Axiom.Segal.segal D) r t w alpha
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ act.act (EndpointFiber.universal (f := t) (g := w)) := by exact Composition.Precompose.image _ _ _ _ _
+    _ ≅ᶜ act.act (HomComposition.cone t w (HomComposition.tautological t w)) := by
+      exact act.compare (HomComposition.tautologicalConeImage t w)
+    _ ≅ᶜ _ := by exact EndpointFiber.boundaryComparison _ (composeComparison (SCT.Axiom.Segal.segal D)
+      (restrict_family_comparison _ e) (EndpointFiber.boundaryImage _ _))
+    _ ≅ᶜ _ := by exact cone_inverse (HomComposition.image _ _ _)
+
+local notation "alpha" => initialArrow d x
+local notation "rawSquare" => cone_swap (CosliceDirectedSquare.square p alpha y)
+local notation "F" => Composition.Precompose.map (SCT.Axiom.Segal.segal D) (p ◦ z) (p ◦ x) (p ◦ y) (Postcomposition.map p alpha)
+local notation "G" => CompositionFunctoriality.map p z y
+local notation "preX" => HomComposition.precompose d a b (SCT.Axiom.Segal.segal D) (represented d x sx)
+local notation "preId" => HomComposition.precompose d d b (SCT.Axiom.Segal.segal D) (represented d z sz)
+local notation "π" => Changes.map sz sy
+local notation "change" => Changes.map sx sy
+
+private def cocartesianUniversal : IsPullback rawSquare := by
+  apply SwappedCone.isPullback
+  apply CosliceDirectedSquare.ofDirected
+  exact Functoriality.Equivalences.native (DirectedEvaluation.source p) (SCT.Theory.SegalTheory.cosliceLeftFibration d) _ _
+
+private def bottomFrame : (π ◦ F) =₁ (preX ◦ change) := by
+  calc
+    _ =₁ _ := FramedPrecomposition.matching (SCT.Axiom.Segal.segal D) sz sx sy (Postcomposition.map p alpha)
+    _ =₁ _ := preMap (initialArrowImage d x sx alpha) ▷ change
+
+private def rightFrame : (π ◦ G) =₁ (point d y sy ◦ terminate _) := by
+  let proj := Functoriality.map p z y d b sz sy
+  have unit : preId =₁ id₁ (Hom D d b) := by
+    calc
+      _ =₁ HomComposition.precompose d d b (SCT.Axiom.Segal.segal D) (identity_family d) := by
+        exact HomComposition.comparison _ _ (composeComparison (SCT.Axiom.Segal.segal D)
+          (restrict_family_comparison _ (identityImage d)) (Family.Calculation.refl _))
+      _ =₁ _ := HomComposition.precomposeIdentity d b (SCT.Axiom.Segal.segal D)
+  calc
+    _ =₁ proj := FramedHomAction.output p z y sz sy
+    _ =₁ id₁ _ ◦ proj := (comp_unitL proj) ⁻¹
+    _ =₁ preId ◦ proj := unit ⁻¹ ▷ proj
+    _ =₁ _ := naturality d z y sz sy
+
+local notation "readCone" => Projected.read F G preX (point d y sy) change (terminate _) π
+  (bottomFrame d x y sx sy) (rightFrame d y sy)
+local notation "raw" => readCone rawSquare
+
+/-- Replace the Hom out of the initial coslice object by One, retaining the
+cocartesian matching. Its projected leg uses the given frames. -/
+def pullbackSquare : Cone preX (point d y sy) (Hom (Coslice D d) x y) :=
+  cone_change_legs raw native (terminate _) (FramedHomAction.output p x y sx sy)
+    (terminal_identification _ _)
+
+local notation "ec" => Adjunction.UniversalObjects.Initial.hom z (UnivalentTheory.cosliceIdentityInitial d) y
+/-- The arbitrary-parameter pullback property transports along the three
+coordinate equivalences, including the contraction of Hom(id_d,y). -/
+def universal : IsPullback (pullbackSquare d x y sx sy) :=
+  isPullback_cone_identification (cone_change_legs_β raw _ _ _ _)
+    (EquivalentCospans.preserves F G preX (point d y sy) change (terminate _) π
+      (bottomFrame d x y sx sy) (rightFrame d y sy) (Changes.isEquiv sx sy) ec
+      (Changes.isEquiv sz sy) rawSquare (cocartesianUniversal d x y))
+
+end Cocartesian
+
+namespace Relative
+variable {C : CAT Γ} (f : MAP C D) (X Y : MAP One (RelativeSlices.coslice f d))
+local notation "K" => RelativeSlices.cosliceCone f d
+local notation "rightSquare" => Cocartesian.pullbackSquare d (Cone.left K ◦ X) (Cone.left K ◦ Y)
+  (Cone.match (cone_restrict X K)) (Cone.match (cone_restrict Y K))
+local notation "leftSquare" => RelativeSliceHom.Coslice.square f d X Y
+local notation "cx" => Cone.right K ◦ X
+local notation "cy" => Cone.right K ◦ Y
+
+def rectangle := Cone.Pasting.flatten _ _ rightSquare (cone_swap leftSquare)
+
+def universal : IsPullback (rectangle d f X Y) :=
+  Pullback.Pasting.pasteIsPullback _ _ rightSquare (Cocartesian.universal d _ _ _ _) (cone_swap leftSquare)
+    (SwappedCone.isPullback (e := RelativeSliceHom.Coslice.universal f d X Y))
+
+/-- Under the hypothesis of 662 the relative-coslice Hom is contractible. -/
+def contractible (e : IsEquiv (HomComposition.precompose d (f ◦ cx) (f ◦ cy)
+    (SCT.Axiom.Segal.segal D) (represented d (Cone.left K ◦ X) (cone_restrict X K).match) ◦
+    EndpointFiber.CompositionFunctoriality.map f cx cy)) :
+    IsEquiv (terminate (Hom (RelativeSlices.coslice f d) X Y)) :=
+  Equivalence.equiv_transport (terminal_identification _ _)
+    (Pullback.Constructions.left_isEquiv_from_isPullback e (cone_swap (rectangle d f X Y))
+      (SwappedCone.isPullback (e := universal d f X Y)))
+end Relative
+end SCT.UniversalArrows.CosliceHomPoints
+end

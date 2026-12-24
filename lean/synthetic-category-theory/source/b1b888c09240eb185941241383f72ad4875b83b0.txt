@@ -1,0 +1,72 @@
+import SCT.VolumeI.Chapter05_Contexts.S02_DependentProductsAndSums.SS06_Frobenius.Theory
+import SCT.VolumeI.Chapter05_Contexts.S05_ChangingTheContext.SS01_Substitution.Substitution
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EmbeddingCalculus.EmbeddingCalculus
+
+/-! A factorization through a weakened functor can be read on the total
+category of its source. For embeddings this identifies restrictions of an
+ambient equivalence once the forward and total inverse triangles are known.
+
+Manuscript: Section 5.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Theory.ContextTheory
+open SCT SCT.Operations SCT.Contexts SCT.Over SCT.Over.Factorization SCT.Pullback
+open SCT.Embedding SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable (T : ContextTheory) {Γ : Context} (K : AN Γ)
+local notation "W" => ContextExtension.weakening (T.extension K)
+local notation "sums" => ContextExtension.sums (T.extension K)
+
+section
+variable {A B : CAT Γ} (i : MAP A B) {X : CAT (extend Γ K)} (f : MAP X ((T.extension K).weakening.obj B))
+
+/-- A factorization on the total category restricts to a factorization through
+the weakened functor, with the original contextual functor as its composite. -/
+def factorizationFromTotal (given : Factorization i ((sums).extend f)) : Factorization ((W).map i) f := by
+  refine ⟨(sums).flatten (factor given), ?_⟩
+  calc
+    _ =₁ (sums).flatten (i ◦ factor given) := by exact ((sums).flattenPost i _) ⁻¹
+    _ =₁ (sums).flatten ((sums).extend f) := by exact Sums.Reflection.action sums (triangle given)
+    _ =₁ f := by exact ((sums).beta f) ⁻¹
+end
+
+/-- Weakening preserves embeddings because it preserves their self-pullbacks
+and the equivalence on the first projection. -/
+def weakeningEmbedding {A B : CAT Γ} (i : MAP A B) (embedding : IsEmbedding i) : IsEmbedding ((W).map i) := by
+  let E := T.extension K
+  let comparison := Sums.WeakeningPullback.comparison («W» := E.weakening) i i
+  have triangle : (pullback₁ ◦ comparison) =₁ (W).map (pullback₁ (f := i) (g := i)) :=
+    (Sums.WeakeningPullback.comparisonImage («W» := W) i i).left
+  exact Embedding.ofFirstProjection _ (equiv_cancel_right comparison _ (Sums.WeakeningPullback.isEquiv E.products E.productUniversal E.sums E.sumUniversal E.finite i i)
+    (equiv_transport (triangle ⁻¹) (Substitution.mapEquivalence W (Embedding.firstProjection i embedding))))
+
+section
+variable {A B : CAT Γ} {C D : CAT (extend Γ K)} (i : MAP A B) (j : MAP C D)
+  (ambient : Equiv ((T.extension K).weakening.obj B) D)
+
+/-- The factor on the total category supplies the inverse triangle over the
+common ambient category. -/
+def inverseRestriction
+    (given : Factorization i ((sums).extend (ambient.isEquiv.inverse ◦ j))) :
+    Factorization (ambient.functor ◦ (W).map i) j := by
+  let inverse := T.factorizationFromTotal K i (ambient.isEquiv.inverse ◦ j) given
+  refine ⟨factor inverse, ?_⟩
+  calc
+    _ =₁ ambient.functor ◦ ((W).map i ◦ factor inverse) := by exact comp_assoc _ _ _
+    _ =₁ ambient.functor ◦ (ambient.isEquiv.inverse ◦ j) := by exact ambient.functor ◁ triangle inverse
+    _ =₁ (ambient.functor ◦ ambient.isEquiv.inverse) ◦ j := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ id₁ D ◦ j := by exact (ambient.isEquiv.right_inverse_law ⁻¹) ▷ j
+    _ =₁ j := by exact comp_unitL j
+
+/-- The two triangles through embeddings determine an equivalence on the
+given forward factor itself. -/
+def restrictionIsEquiv (source : IsEmbedding i) (target : IsEmbedding j)
+    (forward : Factorization j (ambient.functor ◦ (W).map i))
+    (backward : Factorization i ((sums).extend (ambient.isEquiv.inverse ◦ j))) :
+    IsEquiv (factor forward) :=
+  Embedding.Comparisons.equivalence
+    (Embedding.composition _ _ (T.weakeningEmbedding K i source) (Embedding.ofEquivalence _ ambient.isEquiv))
+    target forward (T.inverseRestriction K i j ambient backward)
+end
+end SCT.Theory.ContextTheory

@@ -10,6 +10,33 @@ repositories own the source, converter, and validated candidate for each work.
 | `stable-homotopy-higher-algebra` | `build-web.ps1` in `Notes/Text book SHT+HA` |
 | `topos-theory` | `build-layered-notes.ps1` in `Notes/Topos theory` |
 | `synthetic-category-theory` | `build-web.ps1` in `Synthetic Category Theory/Web/library-edition` |
+| `further-topics-in-higher-algebra` | `node web/build.mjs` in `Notes/Further topics in higher algebra` |
+
+### Optional collections and the shared reader
+
+The Further topics contents page links to two articles and one chapter. Each
+text has a PDF viewer. The work record lists the three files in `ReadingPdfs`.
+Their hashes are in the publication lock. The collection's PDF shortcut opens
+the contents page. Readers choose the AI texts and the Lean companion
+independently. Consent is a local reading preference. Static files are public.
+
+The [historical manifest](historical-ai-entries.json) records the 33 restored
+entries and one existing alias. Each move must match the old SHT tombstone,
+new entry, slug, label and registry assignment. The former SHT pages retain
+their notices. Run `node publication/test-historical-entries.mjs` for negative
+tests and `node publication/entry-tags.mjs --check` for the installed registry.
+
+Build the companion in SCT Web before running `node publication/refresh-reader.mjs`
+on a local integration branch. This local operation replaces the companion,
+keeps a backup beside the checkout, generates shared settings, refreshes the
+reading pages and updates bundle hashes. Review the diff before release.
+Normal publication applies the same reader transform during staging.
+
+Start the integrated preview from Animarium with `node publication/serve-local.mjs`.
+It serves the checkout at http://127.0.0.1:8765/ and listens only on loopback.
+The temporary browser checks create a fresh profile for each run. Call
+`await close()` in a `finally` block so the harness can close the browser
+through its control connection before removing that profile.
 
 In PDF and web editions, cite a numbered result in another work as a single bracketed link, for example [SHT, Proposition 23.3.7](https://animarium.org/tag/01BJ/). The permanent tag belongs in the destination URL. Use SCT, SHT, Topos, EKT, and Gestalten as the short titles, and identify the ones used in the opening matter of the citing work.
 

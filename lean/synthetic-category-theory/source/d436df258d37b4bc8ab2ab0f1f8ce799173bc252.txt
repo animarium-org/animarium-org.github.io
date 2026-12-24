@@ -1,0 +1,173 @@
+import SCT.Theory.CategoryStructure
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.ChosenLiftHomInputChange
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.ChosenLiftNativeHom
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS03_ChosenLiftHoms.CartesianChosenLiftHom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+
+/-! Cocartesian and cartesian morphisms through the directed pullback
+(`def:cocartesian-morphism`; see `docs/MANUSCRIPT-DIVERGENCES.md`).
+
+An arrow `α` of `A` is cocartesian for `f` when, for every object `z`, the map
+induced by directed source evaluation
+`Hom_{Ar A}(α, id_z) → Hom_{A ×⃗_B B}(E α, E id_z)`
+is an equivalence; dually for cartesian arrows and directed target
+evaluation. This is the Hom comparison used in the manuscript's proof of
+`lem:universal-prop-of-cocart-lift`. It involves a single map rather than a
+square, so no matching cell has to be chosen.
+
+The parameterized native squares are in `MorphismHomSquares`. Its historical
+predicates `IsCocartesianMorphism` and `IsCartesianMorphism` specialize those
+squares at absolute points. The directed tests here range over anima families.
+
+Manuscript: Section 4.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback]
+namespace SCT.Fibration
+open SCT SCT.Terminal SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices
+open SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Isomorphism
+open SCT.Cone SCT.Pullback SCT.Pullback.Squares SCT.Equivalence SCT.Over
+open SCT.Triangle SCT.Square.Gluing SCT.DirectedPullback
+open SCT.FunctorCategory SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B : CAT Γ} (f : MAP A B)
+
+/-- The directed-source-evaluation Hom map out of an arrow `α` into the
+identity arrow at `z`. -/
+def CocartesianArrow.homMap {P : CAT Γ} (alpha : MAP P (Ar A)) (z : MAP P A) :=
+  EndpointFiber.Functoriality.map (DirectedEvaluation.source f) alpha (identityArrow ◦ z)
+    (DirectedEvaluation.source f ◦ alpha) (DirectedEvaluation.source f ◦ (identityArrow ◦ z))
+    (id₂ _) (id₂ _)
+
+/-- The directed-target-evaluation Hom map from the identity arrow at `z`
+into an arrow `α`. -/
+def CartesianArrow.homMap {P : CAT Γ} (alpha : MAP P (Ar A)) (z : MAP P A) :=
+  EndpointFiber.Functoriality.map (DirectedEvaluation.target f) (identityArrow ◦ z) alpha
+    (DirectedEvaluation.target f ◦ (identityArrow ◦ z)) (DirectedEvaluation.target f ◦ alpha)
+    (id₂ _) (id₂ _)
+
+/-- The directed Hom test at the objects of the ambient context. -/
+def IsCocartesianArrowAtPoints (alpha : MAP One (Ar A)) : Type :=
+  (z : MAP One A) → IsEquiv (CocartesianArrow.homMap f alpha z)
+
+def IsCartesianArrowAtPoints (alpha : MAP One (Ar A)) : Type :=
+  (z : MAP One A) → IsEquiv (CartesianArrow.homMap f alpha z)
+
+/-- A parameterized arrow passes the directed test after each substitution
+from an anima into its parameter category. -/
+def IsCocartesianArrowOver {Q : CAT Γ} (alpha : MAP Q (Ar A)) : Type :=
+  (P : CAT Γ) → isAn P → (r : MAP P Q) → (z : MAP P A) →
+    IsEquiv (CocartesianArrow.homMap f (alpha ◦ r) z)
+
+def IsCartesianArrowOver {Q : CAT Γ} (alpha : MAP Q (Ar A)) : Type :=
+  (P : CAT Γ) → isAn P → (r : MAP P Q) → (z : MAP P A) →
+    IsEquiv (CartesianArrow.homMap f (alpha ◦ r) z)
+
+/-- `def:cocartesian-morphism`. Test the constant arrow over each anima
+against the identity of every object parameterized by that anima. -/
+def IsCocartesianArrow (alpha : MAP One (Ar A)) : Type :=
+  (P : CAT Γ) → isAn P → (z : MAP P A) →
+    IsEquiv (CocartesianArrow.homMap f (alpha ◦ terminate P) z)
+
+def IsCartesianArrow (alpha : MAP One (Ar A)) : Type :=
+  (P : CAT Γ) → isAn P → (z : MAP P A) →
+    IsEquiv (CartesianArrow.homMap f (alpha ◦ terminate P) z)
+
+def IsCocartesianArrow.atPoints {alpha : MAP One (Ar A)} (h : IsCocartesianArrow f alpha) :
+    IsCocartesianArrowAtPoints f alpha :=
+  fun z => EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source f)
+    ((SCT.Ident.Specialization.const_over_terminal alpha) ⁻¹) (id₂ _) (h One one_isAn z)
+
+def IsCartesianArrow.atPoints {alpha : MAP One (Ar A)} (h : IsCartesianArrow f alpha) :
+    IsCartesianArrowAtPoints f alpha :=
+  fun z => EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.target f)
+    (id₂ _) ((SCT.Ident.Specialization.const_over_terminal alpha) ⁻¹) (h One one_isAn z)
+
+def IsCocartesianFamilyAtPoints {x y : MAP One A} (alpha : MorphismFamily x y) : Type :=
+  IsCocartesianArrowAtPoints f alpha.arrow
+
+def IsCartesianFamilyAtPoints {x y : MAP One A} (alpha : MorphismFamily x y) : Type :=
+  IsCartesianArrowAtPoints f alpha.arrow
+
+/-- The predicate on a morphism family only concerns its arrow; the endpoint
+frames play no role. -/
+def IsCocartesianFamily {x y : MAP One A} (alpha : MorphismFamily x y) : Type :=
+  IsCocartesianArrow f alpha.arrow
+
+def IsCartesianFamily {x y : MAP One A} (alpha : MorphismFamily x y) : Type :=
+  IsCartesianArrow f alpha.arrow
+
+section ChosenLifts
+variable
+  (segalArA : IsEquiv (short_edges (Ar A)))
+  (arrowSegalArA : IsEquiv (short_edges (Ar (Ar A))))
+  (squaresArA : SquareCondition (Ar A))
+
+/-- `lem:universal-prop-of-cocart-lift`, last clause: chosen cocartesian lifts
+are cocartesian. This is the adjunction's Hom comparison at the chosen lift. -/
+def chosenLiftCocartesianOver {Q : CAT Γ} (given : IsCocartesianFibration f)
+    (input : MAP Q (DirectedPullback.category f (id₁ B)))
+    (segalD : IsEquiv (short_edges (DirectedPullback.category f (id₁ B))))
+    (arrowSegalD : IsEquiv (short_edges (Ar (DirectedPullback.category f (id₁ B)))))
+    (squaresD : SquareCondition (DirectedPullback.category f (id₁ B))) :
+    IsCocartesianArrowOver f (Cocartesian.Context.lift f given input) :=
+  fun _ _ r z => EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source f)
+    (Cocartesian.Context.restriction f given input r) (id₂ _)
+    (ChosenLiftNativeHom.toEvaluationIsEquiv f given (input ◦ r) z
+      segalD segalArA arrowSegalD arrowSegalArA squaresD squaresArA)
+
+def chosenLiftCocartesian (given : IsCocartesianFibration f)
+    (input : MAP One (DirectedPullback.category f (id₁ B)))
+    (segalD : IsEquiv (short_edges (DirectedPullback.category f (id₁ B))))
+    (arrowSegalD : IsEquiv (short_edges (Ar (DirectedPullback.category f (id₁ B)))))
+    (squaresD : SquareCondition (DirectedPullback.category f (id₁ B))) :
+    IsCocartesianArrow f (Cocartesian.Context.lift f given input) :=
+  fun P anima => chosenLiftCocartesianOver f segalArA arrowSegalArA squaresArA given input
+    segalD arrowSegalD squaresD P anima (terminate P)
+
+/-- Dual: chosen cartesian lifts are cartesian. -/
+def chosenLiftCartesianOver {Q : CAT Γ} (given : IsCartesianFibration f)
+    (input : MAP Q (DirectedPullback.category (id₁ B) f))
+    (segalD : IsEquiv (short_edges (DirectedPullback.category (id₁ B) f)))
+    (arrowSegalD : IsEquiv (short_edges (Ar (DirectedPullback.category (id₁ B) f))))
+    (squaresD : SquareCondition (DirectedPullback.category (id₁ B) f)) :
+    IsCartesianArrowOver f (Cartesian.Context.lift f given input) :=
+  fun _ _ r z => EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.target f)
+    (id₂ _) (Cartesian.Context.restriction f given input r)
+    (CartesianChosenLiftHom.toEvaluationIsEquiv f given (input ◦ r) z
+      segalD segalArA arrowSegalD arrowSegalArA squaresD squaresArA)
+
+def chosenLiftCartesian (given : IsCartesianFibration f)
+    (input : MAP One (DirectedPullback.category (id₁ B) f))
+    (segalD : IsEquiv (short_edges (DirectedPullback.category (id₁ B) f)))
+    (arrowSegalD : IsEquiv (short_edges (Ar (DirectedPullback.category (id₁ B) f))))
+    (squaresD : SquareCondition (DirectedPullback.category (id₁ B) f)) :
+    IsCartesianArrow f (Cartesian.Context.lift f given input) :=
+  fun P anima => chosenLiftCartesianOver f segalArA arrowSegalArA squaresArA given input
+    segalD arrowSegalD squaresD P anima (terminate P)
+
+end ChosenLifts
+end SCT.Fibration
+
+namespace SCT.Theory.SegalTheory
+open SCT SCT.Operations SCT.Morphism SCT.Fibration SCT.DirectedPullback
+open scoped SCT SCT.Operations
+variable {Γ : Context} {A B : CAT Γ} (f : MAP A B)
+
+/-- Bundle frontend: chosen cocartesian lifts are cocartesian. -/
+def chosenLiftCocartesian (given : IsCocartesianFibration f)
+    (input : MAP One (DirectedPullback.category f (id₁ B))) :
+    IsCocartesianArrow f (Cocartesian.Context.lift f given input) :=
+  Fibration.chosenLiftCocartesian f (SCT.Axiom.Segal.segal (Ar A)) (SCT.Axiom.Segal.segal (Ar (Ar A)))
+    (SCT.Axiom.SquareIsPullback.square_isPullback (Ar A)) given input (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+
+/-- Bundle frontend: chosen cartesian lifts are cartesian. -/
+def chosenLiftCartesian (given : IsCartesianFibration f)
+    (input : MAP One (DirectedPullback.category (id₁ B) f)) :
+    IsCartesianArrow f (Cartesian.Context.lift f given input) :=
+  Fibration.chosenLiftCartesian f (SCT.Axiom.Segal.segal (Ar A)) (SCT.Axiom.Segal.segal (Ar (Ar A)))
+    (SCT.Axiom.SquareIsPullback.square_isPullback (Ar A)) given input (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _)
+
+end SCT.Theory.SegalTheory

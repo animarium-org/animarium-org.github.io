@@ -1,0 +1,121 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS04_PairingAndParameters.DiagramPairingRestriction
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS04_PairingAndParameters.PairedShapes.DiagramPairingIdentity
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS04_InitialTerminalInterval.UniversalObjectComparisons
+
+/-! # Paths in a commutative square
+
+We apply S to pairs of paths in the interval. The two paths can
+themselves vary with a parameter σ. Restricting σ in the resulting
+family is the same as restricting each coordinate first. For the
+construction of the cone of S we need the paths u ↦ min(σ,u)
+and u ↦ σ. The dual construction uses max in place of min.
+
+Manuscript: Section 7.3. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.Limits.SquarePaths
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices
+open SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Ident.Inverses SCT.Ident.Coherence SCT.Ident.Specialization SCT.Terminal SCT.Terminal.Constructions
+open SCT.Product.UniversalProperty.Calculus SCT.Product.Constructions
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {P Q C : CAT Γ}
+local notation "I" => («[1]» (Γ := Γ))
+
+/-- The path u ↦ u from 0 to 1. -/
+def interval : DiagramFamily (zero (Γ := Γ)) one where
+  diagram := pr₂
+  source_frame := const_over_terminal zero ∙ pair_β₂ _ _
+  target_frame := const_over_terminal one ∙ pair_β₂ _ _
+
+section
+local notation "moving" => constantDiagram (id₁ I)
+local notation "meet" => decode (SCT.Triangle.Walking.minimum (Γ := Γ))
+local notation "joinPath" => decode (SCT.Triangle.Walking.maximum (Γ := Γ))
+
+/-- At σ = i the path constant at σ becomes the constant path at i. -/
+def constantAt (i : MAP One I) :
+    DiagramFamilySquare (restrictDiagram moving i) (constantDiagram i) (comp_unitL i) (comp_unitL i) :=
+  (DiagramFamilySquare.compose (DiagramFamilySquare.constantChange (comp_unitL i))
+    (DiagramFamilySquare.constantRestriction (id₁ I) i)).adjust (Single.comp₂_unitR _) (Single.comp₂_unitR _)
+
+/-- The path min(0,−) is the identity of 0. -/
+def minimumZero :
+    DiagramFamilySquare (restrictDiagram meet zero) (constantDiagram zero)
+      (const_over_terminal zero ∙ const_pre zero zero) (comp_unitL zero) := by
+  let m := SCT.Triangle.Walking.minimum (Γ := Γ)
+  apply ((decodedPresentation m).restrict zero).diagramSquare (identityPresentation zero)
+  apply FamilySquare.ofComparison
+  exact UniversalObjects.fromInitial zero interval_zero_initial ((const_over_terminal zero) ⁻¹) _ _
+
+/-- The path min(1,−) is the interval arrow. -/
+def minimumOne :
+    DiagramFamilySquare (restrictDiagram meet one) interval
+      (const_over_terminal zero ∙ const_pre zero one) (comp_unitL one) := by
+  let m := SCT.Triangle.Walking.minimum (Γ := Γ)
+  apply ((decodedPresentation m).restrict one).diagramSquare (encodedPresentation interval)
+  apply FamilySquare.ofComparison
+  exact UniversalObjects.fromInitial zero interval_zero_initial ((const_over_terminal zero) ⁻¹) _ _
+
+/-- The path max(0,−) is the interval arrow. -/
+def maximumZero :
+    DiagramFamilySquare (restrictDiagram joinPath zero) interval
+      (comp_unitL zero) (const_over_terminal one ∙ const_pre one zero) := by
+  let m := SCT.Triangle.Walking.maximum (Γ := Γ)
+  apply ((decodedPresentation m).restrict zero).diagramSquare (encodedPresentation interval)
+  apply FamilySquare.ofComparison
+  exact UniversalObjects.toTerminal one interval_one_terminal ((const_over_terminal one) ⁻¹) _ _
+
+/-- The path max(1,−) is the identity of 1. -/
+def maximumOne :
+    DiagramFamilySquare (restrictDiagram joinPath one) (constantDiagram one)
+      (comp_unitL one) (const_over_terminal one ∙ const_pre one one) := by
+  let m := SCT.Triangle.Walking.maximum (Γ := Γ)
+  apply ((decodedPresentation m).restrict one).diagramSquare (identityPresentation one)
+  apply FamilySquare.ofComparison
+  exact UniversalObjects.toTerminal one interval_one_terminal ((const_over_terminal one) ⁻¹) _ _
+end
+
+variable (S : MAP («[1]» ×ₛ «[1]») C)
+  {x y u v : MAP P «[1]»} {x' y' u' v' : MAP Q «[1]»}
+
+/-- The vertex S(i,j), possibly depending on parameters. -/
+def vertex (i j : MAP P «[1]») : MAP P C := by
+  exact S ◦ pair i j
+
+/-- Apply the square to a pair of paths. -/
+def path (p : DiagramFamily x y) (q : DiagramFamily u v) :
+    MorphismFamily (vertex S x u) (vertex S y v) :=
+  SCT.Morphism.encode (imageDiagram S (DiagramPairing.family p q))
+
+/-- Restricting a vertex uses the given identifications in both coordinates. -/
+def vertexAt (r : MAP Q P) (a : (x ◦ r) =₁ x') (b : (u ◦ r) =₁ u') :
+    (vertex S x u ◦ r) =₁ vertex S x' u' :=
+  (S ◁ (pair_eq a b ∙ pair_pre x u r)) ∙ comp_assoc _ _ _
+
+/-- Restricting the two paths first gives the same arrow, with the same vertex frames. -/
+def pathAt (r : MAP Q P) {p : DiagramFamily x y} {q : DiagramFamily u v}
+    {p' : DiagramFamily x' y'} {q' : DiagramFamily u' v'}
+    {a : (x ◦ r) =₁ x'} {b : (u ◦ r) =₁ u'} {c : (y ◦ r) =₁ y'} {d : (v ◦ r) =₁ v'}
+    (first : DiagramFamilySquare (restrictDiagram p r) p' a c)
+    (second : DiagramFamilySquare (restrictDiagram q r) q' b d) :
+    FamilySquare (restrict_family (path S p q) r) (path S p' q') (vertexAt S r a b) (vertexAt S r c d) := by
+  let paired := DiagramFamilySquare.compose (DiagramFamilySquare.pair first second)
+    (DiagramPairing.restriction p q r)
+  let change := DiagramFamilySquare.compose (paired.postcompose S)
+    (DiagramFamilySquare.postRestriction S (DiagramPairing.family p q) r)
+  exact ((encodedPresentation _).restrict r).square (encodedPresentation _)
+    change.identification _ _ change.sourceSquare change.targetSquare
+
+/-- A pair of constant paths gives the identity of the corresponding vertex. -/
+def constantPath (i j : MAP P «[1]») :
+    FamilySquare (path S (constantDiagram i) (constantDiagram j))
+      (identity_family (vertex S i j)) (id₂ _) (id₂ _) := by
+  let paired := DiagramFamilySquare.ofIdentification (DiagramPairing.constantComparison i j)
+  let change := (DiagramFamilySquare.compose (DiagramFamilySquare.constantImage S (pair i j))
+    (paired.postcompose S)).adjust
+      (postWhisker_id₂ _ _ ∙ Single.comp₂_unitL _) (postWhisker_id₂ _ _ ∙ Single.comp₂_unitL _)
+  exact (encodedPresentation _).square (identityPresentation _)
+    change.identification _ _ change.sourceSquare change.targetSquare
+
+end SCT.Limits.SquarePaths

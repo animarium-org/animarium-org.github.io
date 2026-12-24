@@ -1,0 +1,130 @@
+import SCT.VolumeI.Chapter02_InternalStructure.S03_HomCategories.SS02_InducedMapsOnHom.EndpointEquivalences.EndpointEquivalenceAction
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS04_DirectedCriteria.DirectedCriteriaHom
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS05_TransportAdjunction.TransportAssemblyComparison
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.FramedHomAction
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS02_PrescribedUniversalArrows.PrescribedCounit
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS06_HomCharacterization.HomNativeEndpointCancellation
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS06_Associativity.DegeneracyPullbacks.DegeneracyPullbacks
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.Axiom.Bundles
+
+/-! Native Hom actions from a chosen cocartesian lift into the assembled
+transport counit. Both comparisons use the actual adjoint sections of the
+directed projections.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+namespace SCT.Fibration.FiberTransport.FreeSourceHom
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Adjunction.HomComparison
+open SCT.UniversalArrows SCT.UniversalArrows.PrescribedInputs SCT.DirectedPullback
+open SCT.Over SCT.Over.Factorization SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Morphism.Walking
+open SCT.Cone SCT.Cone.Identifications SCT.Pullback SCT.Equivalence SCT.Ident.Specialization SCT.Ident.Coherence
+open SCT.FunctorCategory.Functoriality SCT.Embedding
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {X Y P : CAT Γ} (T : MAP X Y)
+local notation "ix" => id₁ X
+local notation "iy" => id₁ Y
+local notation "tx" => T ◦ ix
+local notation "free" => Right.point T ix tx (identity_family tx)
+local notation "l" => DirectedPullback.left T iy
+local notation "b" => DirectedPullback.right T iy
+
+def sourceOnIdentity (x : MAP P X) (z : MAP P (DirectedPullback.category T (id₁ Y))) :
+    IsEquiv (CompositionFunctoriality.map l (free ◦ x) z) := by
+  let pres := DirectedSection.Right.presentation T
+  let ev := SCT.Theory.SegalTheory.sourceEvaluation Y
+  let s := ev.underlyingSection (SCT.Axiom.Rezk.rezk Y)
+  let input : Factorization s.section (pres.cone.left ◦ free) :=
+    ⟨tx, (Right.pointImage T ix tx (identity_family tx)).left ⁻¹ ∙
+      (Triangle.Unit.Pullbacks.identityRestriction tx ∙ (SCT.Theory.SegalTheory.sourceEvaluationSection Y ▷ tx))⟩
+  let factorization := BaseChange.Section.liftFactor s pres free input
+  let sec := SCT.Theory.UnivalentTheory.rightDirectedIdentitySection T
+  let fx := factor factorization ◦ x
+  have cmp : (free ◦ x) =₁ (sec.sectionFunctor ◦ fx) :=
+    comp_assoc _ _ _ ∙ ((triangle factorization) ⁻¹ ▷ x)
+  exact Functoriality.inputIsEquiv l cmp (id₂ z)
+    (NativeEndpoints.rightMapIsEquiv fx z sec.adjunction (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _)
+      (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (NativeEndpoints.unitInverseAt fx sec.adjunction sec.unitInverse))
+
+variable {r : MAP Y X} (adj : Data T r)
+local notation "pt" => Right.point T (r ◦ iy) iy (counitAt adj iy)
+local notation "forward" => Forward.map adj (SCT.Axiom.Segal.segal X)
+local notation "q" => DirectedPullback.right (id₁ X) r
+
+def targetOnCounit (z : MAP P (DirectedPullback.category T (id₁ Y))) (y : MAP P Y) :
+    IsEquiv (CompositionFunctoriality.map b z (pt ◦ y)) := by
+  let pres := DirectedSection.Left.presentation r
+  let ev := SCT.Theory.SegalTheory.targetEvaluation X
+  let s := ev.underlyingSection (SCT.Axiom.Rezk.rezk X)
+  let image := cone_compose (Forward.compare adj (SCT.Axiom.Segal.segal X) (Right.pointImage T (r ◦ iy) iy (counitAt adj iy)))
+    ((Forward.operation adj (SCT.Axiom.Segal.segal X)).imageAt pt)
+  have diagramImage : (pres.cone.left ◦ (forward ◦ pt)) =₁ (identity_family (r ◦ iy)).arrow :=
+    ((RightTriangle.presentation adj iy).comparison (SCT.Axiom.Segal.segal X)).identification ∙
+      (PrescribedCounit.prescribedTranspose adj (r ◦ iy) iy (counitAt adj iy) ∙ image.left)
+  let input : Factorization s.section (pres.cone.left ◦ (forward ◦ pt)) :=
+    ⟨r ◦ iy, diagramImage ⁻¹ ∙ (Triangle.Unit.Pullbacks.identityRestriction _ ∙
+      (SCT.Theory.SegalTheory.targetEvaluationSection X ▷ (r ◦ iy)))⟩
+  let factorization := BaseChange.Section.liftFactor s pres (forward ◦ pt) input
+  let sec := SCT.Theory.UnivalentTheory.leftDirectedIdentitySection r
+  let fy := factor factorization ◦ y
+  have cmp : (forward ◦ (pt ◦ y)) =₁ (sec.sectionFunctor ◦ fy) :=
+    comp_assoc _ _ _ ∙ (((triangle factorization) ⁻¹ ▷ y) ∙ (comp_assoc _ _ _) ⁻¹)
+  have eqv := EquivalenceOver.isEquiv (HomComparison.equivalenceOver adj (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _)
+    (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback _))
+  apply Functoriality.Identified.isEquiv (AdjointDirectedSection.forwardProjection adj (SCT.Axiom.Segal.segal X))
+  apply Functoriality.composeIsEquiv forward q z (pt ◦ y) (Functoriality.Equivalences.native _ eqv _ _)
+  exact Functoriality.inputIsEquiv q (id₂ _) cmp
+    (NativeEndpoints.leftMapIsEquiv _ fy sec.adjunction (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _)
+      (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (NativeEndpoints.counitInverseAt fy sec.adjunction sec.counitInverse))
+
+section Transport
+variable {H C B : CAT Γ} (an : isAn H) (p : MAP C B) (given : IsCocartesianFibration p)
+  {s t : MAP H B} (v : MorphismFamily s t) (emb : IsEmbedding v.arrow)
+local notation "tr" => Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given
+local notation "A" => AnimaLiftAssembly.assemble an p given v
+local notation "src" => LiftFiber.Source.evaluation p s t v
+local notation "tar" => LiftFiber.Target.evaluation p s t v
+local notation "chosen" => TransportAdjunction.Cocartesian.lift p s t v given
+local notation "ex" => id₁ (Pullback p s)
+local notation "ey" => id₁ (Pullback p t)
+local notation "obj" => Right.point tr ex (tr ◦ ex) (identity_family (tr ◦ ex))
+variable (x : MAP P (Pullback p s))
+
+def sourceOnChosen (z : MAP P (Pullback (funPost (C := «[1]») p) v.arrow)) :
+    IsEquiv (CompositionFunctoriality.map src (chosen ◦ x) z) := by
+  let sec := LiftFiber.Source.sectionOf p s t v given
+  apply Functoriality.inputIsEquiv src ((TransportAdjunction.Cocartesian.sectionImage p s t v given) ⁻¹ ▷ x) (id₂ z)
+  exact NativeEndpoints.rightMapIsEquiv x z sec.adjunction (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _)
+    (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (NativeEndpoints.unitInverseAt x sec.adjunction sec.unitInverse)
+
+def assemblyOnFree (z : MAP P (DirectedPullback.category (Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given) (id₁ (Pullback p t)))) :
+    IsEquiv (CompositionFunctoriality.map A (obj ◦ x) z) := by
+  apply Functoriality.cancelPost A src
+  · exact Functoriality.inputIsEquiv src
+      ((AssemblyComparison.onIdentity an p given v emb ▷ x) ∙ (comp_assoc _ _ _) ⁻¹) (id₂ _)
+      (sourceOnChosen p given v x _)
+  · exact Functoriality.Identified.isEquiv ((AnimaLiftAssembly.assembleSource an p given v) ⁻¹) _ _
+      (sourceOnIdentity tr x z)
+
+variable {right : MAP (Pullback p t) (Pullback p s)} (data : Data (Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given) right)
+local notation "cpt" => Right.point tr (right ◦ ey) ey (counitAt data ey)
+local notation "sectionMap" => (AnimaLiftAssembly.counitSection an p given v data).section
+def targetOnChosen (y : MAP P (Pullback p t)) :
+    IsEquiv (CompositionFunctoriality.map tar (chosen ◦ x) (sectionMap ◦ y)) := by
+  let a := AssemblyComparison.onIdentity an p given v emb
+  let h := AssemblyComparison.onCounit an p given v emb data
+  apply Functoriality.inputIsEquiv tar (comp_assoc _ _ _ ∙ (a ⁻¹ ▷ x)) (comp_assoc _ _ _ ∙ (h ⁻¹ ▷ y))
+  have whole := Functoriality.Identified.isEquiv ((AnimaLiftAssembly.assembleTarget an p given v) ⁻¹) _ _
+    (targetOnCounit tr data (obj ◦ x) y)
+  let frame := Pointwise.FramedHomAction.composite A tar (obj ◦ x) (cpt ◦ y) (id₂ _) (id₂ _)
+  apply equiv_cancel_right _ _ (assemblyOnFree an p given v emb x (cpt ◦ y))
+  exact equiv_transport (frame ⁻¹) (Functoriality.retargetIsEquiv _ _ _ _ _ _ _ whole)
+end Transport
+end SCT.Fibration.FiberTransport.FreeSourceHom

@@ -1,0 +1,94 @@
+import SCT.VolumeI.Chapter03_Constructions.S01_Subcategories.SS02_ArrowPresentations.EndomorphismStability.EndomorphismStability
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.TriangleCollapseAndCore.TriangleCore
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS04_CompositionLaws.InternalPostcomposition
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS02_CoproductsAndFiniteCategories.ParameterizedCases
+import SCT.VolumeI.Chapter01_Language.S04_FurtherCalculus.SS02_CoproductsAndFiniteCategories.UniversalityAxiom
+
+/-! Endpoint identities imply stability under every walking-arrow endomorphism.
+The three-endomorphism cover reduces the family to source identity, identity,
+and target identity. A universal presentation then has exactly the given arrows.
+
+Manuscript: Section 3.1. -/
+set_option autoImplicit false
+set_option genInjectivity false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Universality]
+namespace SCT.Subcategory
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Morphism.Walking
+open SCT.MappingAnima SCT.MappingAnima.Currying SCT.MappingAnima.Functoriality
+open SCT.MappingAnima.InternalPostcomposition SCT.Over SCT.Over.Factorization
+open SCT.Product.Constructions SCT.Product.ProductFunctor SCT.Equivalence SCT.Ident.Coherence
+open SCT.Coproduct SCT.Coproduct.Finite SCT.Coproduct.ParameterizedFactorizations
+open scoped SCT SCT.Operations SCT.Coproduct SCT.Ident.Coherence.Composition SCT.Morphism.Walking
+variable {Γ : Context} {C : CAT Γ}
+
+/-- The endpoint-identity clause of closure of a collection of arrows.
+Composition closure is needed for the constructor axiom, not for this consequence
+of an already supplied universal presentation. -/
+structure ArrowCollection.EndpointIdentities (collection : ArrowCollection («[1]» (Γ := Γ)) C) where
+  source : Factorization collection.inclusion (mapPre (const zero) ◦ collection.inclusion)
+  target : Factorization collection.inclusion (mapPre (const one) ◦ collection.inclusion)
+
+namespace ArrowCollection.WalkingStability
+variable (collection : ArrowCollection («[1]» (Γ := Γ)) C)
+variable (endpoints : collection.EndpointIdentities)
+variable (squares : SCT.Square.Gluing.SquareCondition (SCT.Triangle.Walking.«[2]» (Γ := Γ)))
+
+def evaluated : MAP (collection.category ×ₛ Map «[1]» «[1]») (Map «[1]» C) :=
+  uncurry (post «[1]» «[1]» C ◦ collection.inclusion)
+
+def restricted : MAP (collection.category ×ₛ Three) (Map «[1]» C) :=
+  evaluated collection ◦ productMap (id₁ collection.category) SCT.Triangle.Core.endomorphisms
+
+/-- Each finite case is the actual external precomposition by its named endomorphism. -/
+def caseImage (point : MAP One Three) (endomorphism : MAP «[1]» «[1]»)
+    (pointImage : (SCT.Triangle.Core.endomorphisms ◦ point) =₁ Points.name endomorphism) :
+    (restricted collection ◦ productMap (id₁ collection.category) point) =₁
+      ((mapPre endomorphism ◦ collection.inclusion) ◦ pr₁) := by
+  calc
+    _ =₁ evaluated collection ◦ productMap (id₁ collection.category) (SCT.Triangle.Core.endomorphisms ◦ point) := by
+      exact successiveRestriction _ _ _
+    _ =₁ evaluated collection ◦ productMap (id₁ collection.category) (Points.name endomorphism) := by
+      exact evaluated collection ◁ productMap_cong (id₂ _) pointImage
+    _ =₁ _ := by exact InternalPrecomposition.atArgument collection.anima collection.inclusion endomorphism
+
+def identityCase : Factorization collection.inclusion (mapPre (id₁ «[1]») ◦ collection.inclusion) :=
+  factorization_retarget ((comp_unitL _ ∙ (mapPre_id «[1]» C ▷ collection.inclusion)) ⁻¹)
+    (id_over (CategoryOverBase.category_over collection.category collection.inclusion))
+
+def finiteFactorization : Factorization collection.inclusion (restricted collection) :=
+  let sourceCase := factorization_retarget ((caseImage collection point₀ (const zero) (threeFirst _ _ _)) ⁻¹)
+    (factorization_restrict endpoints.source pr₁)
+  let identityArrowCase := factorization_retarget ((caseImage collection point₁ (id₁ «[1]») (threeMiddle _ _ _)) ⁻¹)
+    (factorization_restrict (identityCase collection) pr₁)
+  let targetCase := factorization_retarget ((caseImage collection point₂ (const one) (threeLast _ _ _)) ⁻¹)
+    (factorization_restrict endpoints.target pr₁)
+  byThreeCases _ sourceCase identityArrowCase targetCase
+
+/-- Descend the finite factorization along the derived endomorphism cover. -/
+def evaluatedFactorization : Factorization collection.inclusion (evaluated collection) :=
+  factorization_from_equivalent_source _ _
+    (productMap (id₁ collection.category) SCT.Triangle.Core.endomorphisms)
+    (factor (finiteFactorization collection endpoints))
+    (Product.Equivalences.mapIsEquiv _ _ (id_isEquiv _) (SCT.Triangle.Core.endomorphismsIsEquiv squares))
+    ((triangle (finiteFactorization collection endpoints)) ⁻¹)
+
+def stability : collection.EndomorphismStable :=
+  collection.stabilityFromEvaluation (evaluatedFactorization collection endpoints squares)
+end ArrowCollection.WalkingStability
+
+namespace ArrowPresentation
+variable {collection : ArrowCollection («[1]» (Γ := Γ)) C} (presentation : ArrowPresentation collection)
+
+def walkingArrowEquivalence (endpoints : collection.EndpointIdentities)
+    (squares : SCT.Square.Gluing.SquareCondition (SCT.Triangle.Walking.«[2]» (Γ := Γ))) :
+    IsEquiv (factor presentation.arrows) :=
+  Endomorphisms.arrowEquivalence presentation (ArrowCollection.WalkingStability.stability collection endpoints squares)
+
+def walkingSubcategory (endpoints : collection.EndpointIdentities)
+    (squares : SCT.Square.Gluing.SquareCondition (SCT.Triangle.Walking.«[2]» (Γ := Γ))) :
+    IsSubcategory presentation.inclusion :=
+  presentation.asSubcategory (walkingArrowEquivalence presentation endpoints squares)
+end ArrowPresentation
+end SCT.Subcategory

@@ -1,0 +1,56 @@
+import SCT.VolumeI.Chapter03_Constructions.S04_DependentProducts.SS02_Exponentiability.BaseChange
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS06_Pasting.PullbackPasting
+
+/-! Exponentiability is existence of dependent products after every base change.
+The manuscript's second condition, invertibility of the actual Beck-Chevalley
+map, holds for all supplied presentations and is proved separately
+(`BaseChange.comparisonIsEquiv`), so it is not a field.
+
+Manuscript: Section 3.5. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.DependentProduct
+open SCT SCT.Operations SCT.Over SCT.Cone SCT.Cone.Identifications
+open SCT.Pullback.Squares SCT.Ident.Coherence
+open SCT.Cone.Transport SCT.Cone.Universality
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {S T T' T'' : CAT Γ} {f : MAP S T}
+
+namespace BaseChange
+/-- The identity base-change square keeps the original category literally. -/
+def identitySquare (f : MAP S T) : Over.BaseChange.Presentation (id₁ T) ⟨S, f⟩ where
+  category := S
+  cone := ⟨id₁ S, f, (comp_unitL f) ⁻¹ ∙ comp_unitR f⟩
+  universal := SCT.Pullback.Constructions.isPullback_from_left_isEquiv
+    (SCT.Equivalence.id_isEquiv T) _ (SCT.Equivalence.id_isEquiv S)
+
+/-- Horizontal pasting of witnessed base-change squares. -/
+def paste {g : MAP T' T} (first : Over.BaseChange.Presentation g ⟨S, f⟩)
+    {g' : MAP T'' T'} (second : Over.BaseChange.Presentation g' first.over) :
+    Over.BaseChange.Presentation (g ◦ g') ⟨S, f⟩ where
+  category := second.category
+  cone := cone_swap (Cone.Pasting.flatten g' g (cone_swap first.cone) (cone_swap second.cone))
+  universal := SwappedCone.isPullback (e := Pullback.Pasting.pasteIsPullback g' g
+    (cone_swap first.cone) (SwappedCone.isPullback (e := first.universal))
+    (cone_swap second.cone) (SwappedCone.isPullback (e := second.universal)))
+end BaseChange
+
+/-- def:Exponentiable_Functor, with arbitrary witnessed squares: dependent
+products exist after every base change. The manuscript's Beck-Chevalley clause
+is the theorem `BaseChange.comparisonIsEquiv`, proved for every square and all
+supplied presentations, so the structure does not carry it. -/
+structure Exponentiable (f : MAP S T) where
+  products : {T' : CAT Γ} → (g : MAP T' T) →
+    (square : Over.BaseChange.Presentation g ⟨S, f⟩) →
+    (C : CategoryOverBase square.category) → Presentation square.over.map C
+
+/-- Specializing the quantified existence clause to the identity square. -/
+def Exponentiable.product (e : Exponentiable f) (C : CategoryOverBase S) : Presentation f C :=
+  e.products (id₁ T) (BaseChange.identitySquare f) C
+
+/-- The quantified existence condition remains available after another base change. -/
+def Exponentiable.pullback (e : Exponentiable f) {g : MAP T' T}
+    (square : Over.BaseChange.Presentation g ⟨S, f⟩) : Exponentiable square.over.map where
+  products g' next C := e.products (g ◦ g') (BaseChange.paste square next) C
+
+end SCT.DependentProduct

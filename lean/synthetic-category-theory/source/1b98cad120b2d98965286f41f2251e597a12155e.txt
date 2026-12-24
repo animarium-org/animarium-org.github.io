@@ -1,0 +1,171 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS04_HomTransport.FiberTransportHom
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS06_HomCharacterization.HomNativeEndpointEquivalence
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.Axiom.Bundles
+
+/-! The counit construction in the converse of the transport adjunction
+criterion. The composite lift is a family over the original base arrow.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk]
+namespace SCT.Fibration.FiberTransport.CounitLift
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Cone SCT.Cone.Identifications
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.FunctorialityUniversals
+open SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Pullback SCT.Pullback.Squares SCT.Terminal SCT.Terminal.Constructions SCT.Triangle.Segal
+open SCT.Equivalence SCT.Over.Identifications.OverBase
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {C S K Q : CAT Γ} {p : MAP C S} {b : MAP One S} (c : Cone p b K)
+
+/-- The base frame for a family of objects in a presented fiber. -/
+def frame (x : MAP Q K) (w : MAP Q One) : (p ◦ (c.left ◦ x)) =₁ (b ◦ w) :=
+  RelativeBase.cell c x (terminal_identification _ w)
+
+/-- An arbitrary arrow family in the fiber lies over the identity, with
+the two frames induced independently by the original cone. -/
+def vertical {x y : MAP Q K} (a : MorphismFamily x y) (w : MAP Q One) :
+    FamilySquare (Postcomposition.map p (Postcomposition.map c.left a)) (identity_family (b ◦ w))
+      (frame c x w) (frame c y w) := by
+  let before := FamilySquare.ofComparison (FunctorTriangle.action c.left p c.match a)
+  let after := (Postcomposition.composition c.right b a).inverse
+  let last := TerminalBaseImages.terminalFamilyImage b (Postcomposition.map c.right a)
+    (terminal_identification _ w) (terminal_identification _ w)
+  refine (FamilySquare.compose last (FamilySquare.compose after before)).adjust ?_ ?_ <;>
+    dsimp only [frame, RelativeBase.cell, cone_restrict, restrict_triangle] <;> normalize_ident_whiskering
+
+variable (p : MAP C S) (given : IsCocartesianFibration p)
+  {s t : MAP One S} (v : MorphismFamily s t)
+local notation "D" => pullback_cone p s
+local notation "J" => pullback_cone p t
+local notation "i" => Cone.left D
+local notation "j" => Cone.left J
+local notation "q" => Cone.right D
+local notation "T" => FiberTransport.Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given
+local notation "eta" => FiberTransport.Cocartesian.liftedArrow p s t v (SCT.Axiom.Rezk.rezk _) given
+local notation "τ" => FiberTransport.Cocartesian.targetBase p s t v (SCT.Axiom.Rezk.rezk _) given
+
+/-- The cocartesian lift at a family of source objects, framed in the target fiber. -/
+def first (x : MAP Q (Pullback p s)) : MorphismFamily (i ◦ x) (j ◦ (T ◦ x)) :=
+  retarget_family (restrict_family eta x) (id₂ _) (comp_assoc x T j)
+
+private def restrictedFrame {H : CAT Γ} (c : Cone p b K) (k : MAP H K) {q' : MAP H One}
+    (h : (c.right ◦ k) =₁ q') (x : MAP Q H) (w : MAP Q One) :
+    ((b ◁ terminal_identification (q' ◦ x) w) ∙ comp_assoc x q' b) ∙
+      ((RelativeBase.cell c k h ▷ x) ∙ (comp_assoc x (c.left ◦ k) p) ⁻¹) =₂
+    frame c (k ◦ x) w ∙ (p ◁ comp_assoc x k c.left) := by
+  let δ := terminal_identification (q' ◦ x) w
+  let ε := compose_triangle c.right k h x δ
+  calc
+    _ =₂ compose_triangle p (c.left ◦ k) (RelativeBase.cell c k h) x (post_triangle b q' x δ) := by
+      dsimp only [compose_triangle, post_triangle, restrict_triangle, δ]
+      normalize_ident_whiskering
+    _ =₂ RelativeBase.cell c (k ◦ x) ε ∙ (p ◁ comp_assoc x k c.left) :=
+      (RelativeBase.precompose c k h x δ) ⁻¹
+    _ =₂ _ := by
+      exact comp₂_cong (comp₂_cong (postWhisker b ◁ terminal_unique₂ _ _) (id₂ _)) (id₂ _)
+
+def firstBase (x : MAP Q (Pullback p s)) (w : MAP Q One) :
+    FamilySquare (Postcomposition.map p (first p given v x)) (restrict_family v w)
+      (frame D x w) (frame J (T ◦ x) w) := by
+  let endSquare := FamilySquare.compose (FamilySquare.parameter v (terminal_identification (q ◦ x) w))
+    (FamilySquare.restrictTwice v q x)
+  let before := (FiberTransport.Cocartesian.baseImage p s t v (SCT.Axiom.Rezk.rezk _) given).restrict x
+  let post := (FamilySquare.postRestriction p eta x).inverse
+  let adapter := comp_assoc x T j
+  let change := ((FamilySquare.retarget (restrict_family eta x) (id₂ _) adapter).postcompose p).inverse
+  refine (FamilySquare.compose endSquare (FamilySquare.compose before (FamilySquare.compose post change))).adjust ?_ ?_
+  · dsimp only [frame, RelativeBase.cell, cone_restrict]
+    normalize_ident_whiskering
+  · let h := (FiberTransport.Cocartesian.image p s t v (SCT.Axiom.Rezk.rezk _) given).right
+    calc
+      _ =₂ (((t ◁ terminal_identification (q ◦ x) w) ∙ comp_assoc x q t) ∙
+        ((τ ▷ x) ∙ (comp_assoc x (j ◦ T) p) ⁻¹)) ∙ (p ◁ adapter) ⁻¹ := by
+          normalize_ident_whiskering
+      _ =₂ (frame J (T ◦ x) w ∙ (p ◁ adapter)) ∙ (p ◁ adapter) ⁻¹ := by
+        exact comp₂_cong (restrictedFrame p J T h x w) (id₂ _)
+      _ =₂ _ := comp_inv_right _ _
+
+variable {r : MAP (Pullback p t) (Pullback p s)} (adj : Data (FiberTransport.Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given) r)
+  (y : MAP Q (Pullback p t))
+
+/-- Lift from the prescribed right-adjoint object by following its cocartesian
+lift with the counit in the target fiber. -/
+def liftFamily : MorphismFamily (i ◦ (r ◦ y)) (j ◦ y) := by
+  exact SCT.Triangle.Segal.compose (SCT.Axiom.Segal.segal C) (first p given v (r ◦ y))
+    (Postcomposition.map j (HomComparison.counitAt adj y))
+
+/-- Its base is the given arrow, with the original fiber frame at both ends. -/
+def base (w : MAP Q One) : FamilySquare (Postcomposition.map p (liftFamily p given v adj y))
+    (restrict_family v w) (frame D (r ◦ y) w) (frame J y w) := by
+  let middle := compositionSquare (SCT.Axiom.Segal.segal S) (firstBase p given v (r ◦ y) w)
+    (vertical J (HomComparison.counitAt adj y) w)
+  let before := (FamilySquare.ofIdentification (preserveComposition p (SCT.Axiom.Segal.segal C) (SCT.Axiom.Segal.segal S)
+    (first p given v (r ◦ y)) (Postcomposition.map j (HomComparison.counitAt adj y)))).inverse
+  let after := FamilySquare.ofIdentification (SCT.Triangle.Unit.FamilyPresentations.targetUnit (restrict_family v w) (SCT.Axiom.Segal.segal S))
+  exact (FamilySquare.compose after (FamilySquare.compose middle before)).adjust
+    (by normalize_ident_whiskering) (by normalize_ident_whiskering)
+
+open SCT.Morphism.Family.Calculation
+open scoped SCT.Morphism.Family.Calculation
+
+private def naturality {a b : MAP Q (Pullback p s)} (h : MorphismFamily a b) :
+    compose (SCT.Axiom.Segal.segal C) (first p given v a) (Postcomposition.map j (Postcomposition.map T h)) ≅ₘ
+      compose (SCT.Axiom.Segal.segal C) (Postcomposition.map i h) (first p given v b) := by
+  let before := compositionSquare (SCT.Axiom.Segal.segal C)
+    (FamilySquare.retarget (restrict_family eta a) (id₂ _) (comp_assoc a T j))
+    (((Postcomposition.composition T j h).inverse).adjust (inverse_inverse _) (inverse_inverse _))
+  let after := compositionSquare (SCT.Axiom.Segal.segal C) (FamilySquare.ofIdentification (refl (Postcomposition.map i h)))
+    (FamilySquare.retarget (restrict_family eta b) (id₂ _) (comp_assoc b T j))
+  let middle := FamilySquare.ofIdentification (NaturalTransformation.naturality eta h (SCT.Axiom.Segal.segal C))
+  let chain := FamilySquare.compose after (FamilySquare.compose middle before.inverse)
+  refine followedBy (reverse (FamilySquare.refl _).comparison) ?_
+  exact (chain.adjust (sourceNew := id₂ _) (targetNew := id₂ _)
+    (by normalize_ident_whiskering) (by normalize_ident_whiskering)).comparison
+
+/-- On arbitrary families of vertical arrows, the composite lift acts by
+taking the adjoint transpose in the target fiber and then using the
+cocartesian lift at the original source. -/
+def action {z : MAP Q (Pullback p s)} (h : MorphismFamily z (r ◦ y)) :
+    compose (SCT.Axiom.Segal.segal C) (Postcomposition.map i h) (liftFamily p given v adj y) ≅ₘ
+      compose (SCT.Axiom.Segal.segal C) (first p given v z)
+        (Postcomposition.map j (HomComparison.toLeft adj (SCT.Axiom.Segal.segal _) h)) := by
+  let ε := HomComparison.counitAt adj y
+  let ha := Postcomposition.map i h
+  let hb := Postcomposition.map j (Postcomposition.map T h)
+  let e := Postcomposition.map j ε
+  calc
+    _ ≅ₘ compose (SCT.Axiom.Segal.segal C) (compose (SCT.Axiom.Segal.segal C) ha (first p given v (r ◦ y))) e :=
+      reverse (associativity (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) _ _ _)
+    _ ≅ₘ compose (SCT.Axiom.Segal.segal C) (compose (SCT.Axiom.Segal.segal C) (first p given v z) hb) e :=
+      composeComparison _ (reverse (naturality p given v h)) (refl _)
+    _ ≅ₘ compose (SCT.Axiom.Segal.segal C) (first p given v z) (compose (SCT.Axiom.Segal.segal C) hb e) :=
+      associativity (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) _ _ _
+    _ ≅ₘ _ := composeComparison _ (refl _) (preserveComposition j (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) _ _)
+
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.RelativeAdjunctions
+
+section Hom
+variable (z : MAP One (Pullback p s)) (d : MAP One (Pullback p t))
+local notation "back" => HomComparison.NativeEndpoints.Backward.map z d adj (SCT.Axiom.Segal.segal _)
+local notation "trans" => FiberTransportHom.comparison p given v z d
+local notation "src" => PrescribedBaseImages.frame D z
+local notation "dst" => PrescribedBaseImages.frame J d
+
+/-- The Hom equivalence over the fixed base arrow: transpose in the two
+fibers and then precompose with the chosen cocartesian lift. -/
+def hom : MAP (Hom (Pullback p s) z (r ◦ d))
+    (Pullback (Functoriality.map p (i ◦ z) (j ◦ d) s t src dst) (CocartesianHomTransport.basePoint v)) :=
+  trans ◦ back
+
+def homIsEquiv : IsEquiv (hom p given v adj z d) :=
+  equiv_compose _ _
+    (HomComparison.NativeEndpoints.backwardIsEquiv z d adj (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _)
+      (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) (SCT.Axiom.SquareIsPullback.square_isPullback _))
+    (FiberTransportHom.isEquiv p given v z d)
+end Hom
+end SCT.Fibration.FiberTransport.CounitLift

@@ -1,0 +1,97 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS05_TransportAdjunction.TransportCounitLift
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS01_HomCalculus.MappedEndpointFamily
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.Axiom.Bundles
+
+/-! On native Hom objects, postcomposition by the counit lift agrees with
+the fiber adjunction map followed by cocartesian transport.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk]
+namespace SCT.Fibration.FiberTransport.CounitLift.HomAction
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Adjunction.HomComparison
+open SCT.Cone SCT.Cone.Identifications SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Morphism.Family.WhiskeringFrames SCT.Morphism.HomAndSlices
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorialityUniversals SCT.Equivalence
+open SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Triangle SCT.Ident.FunctorCoherence
+open SCT.Pullback SCT.Pullback.Squares SCT.Terminal SCT.Triangle.Segal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+open scoped SCT.Tactics.IdentificationNormalization SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C S P Q : CAT Γ} (p : MAP C S)
+  (given : IsCocartesianFibration p) {s t : MAP One S} (v : MorphismFamily s t)
+  {r : MAP (Pullback p t) (Pullback p s)} (adj : Data (Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given) r)
+local notation "D" => pullback_cone p s
+local notation "J" => pullback_cone p t
+local notation "i" => Cone.left D
+local notation "j" => Cone.left J
+local notation "T" => Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given
+local notation "eta" => Cocartesian.liftedArrow p s t v (SCT.Axiom.Rezk.rezk _) given
+
+def firstRestriction (x : MAP P (Pullback p s)) (k : MAP Q P) :
+    FamilySquare (restrict_family (first p given v x) k) (first p given v (x ◦ k))
+      (comp_assoc k x i) ((j ◁ comp_assoc k x T) ∙ comp_assoc k (T ◦ x) j) :=
+  (FamilySquare.retargetRestrictionTwice eta x (id₂ _) (comp_assoc x T j) k
+    (id₂ _) (comp_assoc (x ◦ k) T j)).adjust
+    (by normalize_ident_whiskering) (pentagonFrame k x T j)
+
+private def firstChange {x x' : MAP Q (Pullback p s)} (e : x =₁ x') :
+    FamilySquare (first p given v x) (first p given v x') (i ◁ e) (j ◁ (T ◁ e)) :=
+  (FamilySquare.parameter eta e).reframe _ _ _ _ _ _ (by normalize_ident_whiskering)
+    (Single.postWhisker_comp e T j)
+
+def liftRestriction (y : MAP P (Pullback p t)) (k : MAP Q P) :
+    FamilySquare (restrict_family (liftFamily p given v adj y) k) (liftFamily p given v adj (y ◦ k))
+      ((i ◁ comp_assoc k y r) ∙ comp_assoc k (r ◦ y) i) (comp_assoc k y j) := by
+  let e := comp_assoc k y r
+  let left := FamilySquare.compose (firstChange p given v e) (firstRestriction p given v (r ◦ y) k)
+  let right := FamilySquare.compose ((counitAtRestriction adj y k).postcompose j)
+    (FamilySquare.postRestriction j (counitAt adj y) k)
+  let mid := (j ◁ ((T ◁ e) ∙ comp_assoc k (r ◦ y) T)) ∙ comp_assoc k (T ◦ (r ◦ y)) j
+  let pair := compositionSquare (SCT.Axiom.Segal.segal C)
+    (left.adjust (id₂ _) (show _ =₂ mid by dsimp only [mid]; normalize_ident_whiskering))
+    (right.adjust (id₂ _) (show _ =₂ comp_assoc k y j by normalize_ident_whiskering))
+  exact (FamilySquare.compose pair (FamilySquare.ofIdentification (reverse (restrictComposition (SCT.Axiom.Segal.segal C) _ _ k)))).adjust
+    (by normalize_ident_whiskering) (by normalize_ident_whiskering)
+
+variable (x : MAP P (Pullback p s)) (y : MAP P (Pullback p t))
+local notation "fwd" => Functoriality.operation i x (r ◦ y) (i ◦ x) (i ◦ (r ◦ y)) (id₂ _) (id₂ _)
+local notation "post" => Composition.Postcompose.operation (SCT.Axiom.Segal.segal C) (i ◦ x) (i ◦ (r ◦ y)) (j ◦ y) (liftFamily p given v adj y)
+local notation "back" => NativeEndpoints.Backward.operation x y adj (SCT.Axiom.Segal.segal _)
+local notation "incl" => Functoriality.operation j (T ◦ x) y (j ◦ (T ◦ x)) (j ◦ y) (id₂ _) (id₂ _)
+local notation "pre" => Composition.Precompose.operation (SCT.Axiom.Segal.segal C) (i ◦ x) (j ◦ (T ◦ x)) (j ◦ y) (first p given v x)
+
+def cone (c : Cone (endpointMap _) (pair x (r ◦ y)) Q) :
+    (post).act ((fwd).act c) ≅ᶜ (pre).act ((incl).act ((back).act c)) := by
+  let k := c.right
+  let h := NativeEndpoints.Backward.input x y c
+  let input := FamilySquare.retarget (familyOfCone c) (id₂ _) (comp_assoc k y r)
+  let left := (MappedEndpointFamily.read i c input).adjust (sourceNew := comp_assoc k x i) (by normalize_ident_whiskering) (id₂ _)
+  let l := compositionSquare (SCT.Axiom.Segal.segal C) left (liftRestriction p given v adj y k)
+  let raw := toLeft adj (SCT.Axiom.Segal.segal _) h
+  let read := FamilySquare.compose (FamilySquare.retarget raw ((comp_assoc k x T) ⁻¹) ((id₂ _) ⁻¹)).inverse
+    (FamilySquare.ofIdentification (NativeEndpoints.Backward.familyFormula x y adj (SCT.Axiom.Segal.segal _) c))
+  let rgt := (MappedEndpointFamily.read j ((back).act c) read).adjust
+    (sourceNew := (j ◁ comp_assoc k x T) ∙ comp_assoc k (T ◦ x) j)
+    (targetNew := comp_assoc k y j)
+    (by change (j ◁ ((comp_assoc k x T) ⁻¹ ⁻¹ ∙ id₂ _)) ∙ comp_assoc k (T ◦ x) j =₂ _; normalize_ident_whiskering)
+    (by change (j ◁ ((id₂ _) ⁻¹ ⁻¹ ∙ id₂ _)) ∙ comp_assoc k y j =₂ _; normalize_ident_whiskering)
+  let right := compositionSquare (SCT.Axiom.Segal.segal C) (firstRestriction p given v x k) rgt
+  let middle := FamilySquare.ofIdentification (CounitLift.action p given v adj (y ◦ k) h)
+  let chain := FamilySquare.compose right.inverse (FamilySquare.compose middle l)
+  apply boundaryComparison c.right
+  exact followedBy (reverse (FamilySquare.refl _).comparison) ((chain.adjust
+    (sourceNew := id₂ ((i ◦ x) ◦ k)) (targetNew := id₂ ((j ◦ y) ◦ k)) (by normalize_ident_whiskering) (by normalize_ident_whiskering)).comparison)
+
+def formula :
+    ((post).realize ◦ (fwd).realize) =₁ ((pre).realize ◦ ((incl).realize ◦ (back).realize)) := by
+  let A := ConeOperation.comp post fwd
+  let B := ConeOperation.comp pre (ConeOperation.comp incl back)
+  have change : A.realize =₁ B.realize := pullback_reflect _ _ (cone_compose (cone_inverse (pullback_factor_β _))
+    (cone_compose (cone p given v adj x y (universal (f := x) (g := r ◦ y))) (pullback_factor_β _)))
+  exact ((pre).realize ◁ ConeOperation.composition incl back) ∙
+    (ConeOperation.composition pre (ConeOperation.comp incl back) ∙ (change ∙ (ConeOperation.composition post fwd) ⁻¹))
+end SCT.Fibration.FiberTransport.CounitLift.HomAction

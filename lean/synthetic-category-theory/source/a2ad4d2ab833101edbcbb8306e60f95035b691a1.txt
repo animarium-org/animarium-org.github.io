@@ -1,0 +1,95 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS04_SliceCriterion.SliceComparison
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.CosliceComparisonFibers
+import SCT.Axiom.Bundles
+
+/-! The slice comparison is a map between right fibrations over A. It is an
+equivalence exactly when its actual base-change maps along all anima families
+are equivalences. The source of each map has the native cartesian arrow-Hom
+presentation from ArrowFibers.sliceFamilyFiber.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery] [SCT.Axiom.Substitution] [SCT.Axiom.Functoriality]
+namespace SCT.Fibration.Pointwise.SliceComparison
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.HomAndSlices
+open SCT.Over SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Cone SCT.Cone.Transport SCT.Cone.Universality SCT.Triangle SCT.Triangle.Walking SCT.Square.Gluing
+open SCT.FunctorialityUniversals.UniversalFamilies
+open scoped SCT SCT.Operations
+variable {Γ : Context} {A B : CAT Γ} (F : MAP A B) (segalB : IsEquiv (short_edges B))
+  {x y : MAP One A} (alpha : MorphismFamily x y)
+local notation "bottom" => Postcompose.map segalB (Postcomposition.map F alpha)
+
+def targetRight (geometry : SquareCondition («[2]» (Γ := Γ)))
+    (squaresA : SquareCondition A) (segalA : IsEquiv (short_edges A))
+    (squaresB : SquareCondition B) : IsRightFibration (target F segalB alpha).map := by
+  let over : FunctorOverBase
+      (⟨Slice B (F ◦ x), slice_projection (F ◦ x)⟩ : CategoryOverBase B)
+      ⟨Slice B (F ◦ y), slice_projection (F ◦ y)⟩ :=
+    ⟨bottom, Postcompose.projection segalB _⟩
+  have lower := FiberwiseEquivalence.rightFibration over
+    (ProjectionFibrations.Slice.rightFibration (F ◦ x) geometry squaresB segalB)
+    (ProjectionFibrations.Slice.rightFibration (F ◦ y) geometry squaresB segalB)
+  have first := Fibration.BaseChange.right (cone_swap (pullback_cone (map F y) bottom))
+    (SwappedCone.isPullback (e := pullback_cone_isPullback _ _)) lower
+  exact Fibration.Composition.right _ _ first (ProjectionFibrations.Slice.rightFibration y geometry squaresA segalA)
+
+/-- The functor between pullbacks along the same parameter, including the
+specified over-base cell of the slice comparison. -/
+def familyMap {P : CAT Γ} (z : MAP P A) (segalA : IsEquiv (short_edges A)) :=
+  (Over.BaseChange.Cartesian.map (Over.BaseChange.canonical z _)
+    (Over.BaseChange.canonical z _) (comparison F segalA segalB alpha)).functor
+
+def familyMapOfPullback {P : CAT Γ} (z : MAP P A) (segalA : IsEquiv (short_edges A))
+    (h : IsPullback (square F segalA segalB alpha)) : IsEquiv (familyMap F segalB alpha z segalA) := by
+  let src := Over.BaseChange.canonical z (⟨Slice A x, slice_projection x⟩ : CategoryOverBase A)
+  let dst := Over.BaseChange.canonical z (target F segalB alpha)
+  let j := comparison F segalA segalB alpha
+  let cartesian := Over.BaseChange.Cartesian.square src dst j
+  exact left_isEquiv_from_isPullback h (cone_swap cartesian)
+    (SwappedCone.isPullback (e := Over.BaseChange.Cartesian.squareUniversal src dst j))
+end SCT.Fibration.Pointwise.SliceComparison
+
+namespace SCT.Theory
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices SCT.Over SCT.Triangle.Walking
+open SCT.Fibration SCT.Fibration.Pointwise SCT.Pullback.Squares SCT.FunctorialityUniversals.UniversalFamilies
+open scoped SCT SCT.Operations
+variable {Γ : Context} {A B : CAT Γ} (F : MAP A B) {x y : MAP One A} (alpha : MorphismFamily x y)
+
+namespace SegalTheory
+def sliceComparison : FunctorOverBase (⟨Slice A x, slice_projection x⟩ : CategoryOverBase A)
+    (SliceComparison.target F (SCT.Axiom.Segal.segal B) alpha) :=
+  SliceComparison.comparison F (SCT.Axiom.Segal.segal A) (SCT.Axiom.Segal.segal B) alpha
+
+end SegalTheory
+
+namespace FunctorialityTheory
+local notation "comparison" => SCT.Theory.SegalTheory.sliceComparison F alpha
+local notation "square" => SliceComparison.square F (SCT.Axiom.Segal.segal A) (SCT.Axiom.Segal.segal B) alpha
+
+def sliceFamilyMapOfPullback {P : CAT Γ} (z : MAP P A) (h : IsPullback square) :
+    IsEquiv (SliceComparison.familyMap F (SCT.Axiom.Segal.segal B) alpha z (SCT.Axiom.Segal.segal A)) :=
+  SliceComparison.familyMapOfPullback F (SCT.Axiom.Segal.segal B) alpha z (SCT.Axiom.Segal.segal A) h
+
+/-- Evaluate at the family obtained by projecting the comparison target's
+core to A. This is one of the tested anima families. -/
+def slicePullbackOfFamilyMaps
+    (tests : (P : CAT Γ) → isAn P → (z : MAP P A) →
+      IsEquiv (SliceComparison.familyMap F (SCT.Axiom.Segal.segal B) alpha z (SCT.Axiom.Segal.segal A))) :
+    IsPullback square := by
+  let Y := SliceComparison.target F (SCT.Axiom.Segal.segal B) alpha
+  let b := SCT.MappingAnima.Core.coreInclusion Y.category
+  have test := tests _ (SCT.MappingAnima.Core.core_isAn Y.category) (Y.map ◦ b)
+  let fiber := overCore (comparison).functor
+  apply SCT.Theory.FunctorialityTheory.rightOfCoreProjection
+    (FiberwiseEquivalence.rightFibration comparison
+      (ProjectionFibrations.Slice.rightFibration x (SCT.Axiom.SquareIsPullback.square_isPullback «[2]») (SCT.Axiom.SquareIsPullback.square_isPullback A) (SCT.Axiom.Segal.segal A))
+      (SliceComparison.targetRight F (SCT.Axiom.Segal.segal B) alpha (SCT.Axiom.SquareIsPullback.square_isPullback «[2]») (SCT.Axiom.SquareIsPullback.square_isPullback A) (SCT.Axiom.Segal.segal A) (SCT.Axiom.SquareIsPullback.square_isPullback B)))
+  exact FiberwiseEquivalence.projectionIsEquiv comparison b test fiber.cone fiber.universal
+end FunctorialityTheory
+end SCT.Theory
+end

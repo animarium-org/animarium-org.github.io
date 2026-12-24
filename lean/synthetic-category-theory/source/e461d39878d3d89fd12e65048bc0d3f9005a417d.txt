@@ -1,0 +1,92 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS02_FiberCounits.ProjectedCounit
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS06_CounitRecognition.WeakenedCounitRealization
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.GenericUniversalArrows
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS04_ConservativeFibrations.ContextualConservativity
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter05_Contexts.S03_CategoriesOverAnAnima.SS01_GenericPoint.RecoveryAxiom
+import SCT.Axiom.Bundles
+
+/-! A vertical universal arrow at the generic target object suffices for
+a relative right adjoint. The projected global counit is detected by
+descending its factorization through the identity arrows from that context.
+
+Manuscript: Section 6.6. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Weakening] [SCT.Axiom.DependentProduct] [SCT.Axiom.DependentSum]
+  [SCT.Axiom.TerminalSum] [SCT.Axiom.Recovery] [SCT.Axiom.Substitution]
+  [SCT.Axiom.Functoriality]
+namespace SCT.RelativeAdjunctions.GenericTerminalCounit
+open SCT SCT.Operations SCT.Theory SCT.Contexts SCT.FunctorialityUniversals SCT.FunctorialityUniversals.UniversalFamilies
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.HomAndSlices SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Fibration SCT.Over SCT.Over.Factorization SCT.Isomorphism
+open SCT.Adjunction SCT.Adjunction.HomComparison SCT.UniversalArrows SCT.UniversalArrows.PrescribedAdjointComponents
+open SCT.MappingAnima.Core SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+
+variable {Γ : Context} {S : CAT Γ} {X Y : CategoryOverBase S} (F : FunctorOverBase X Y)
+local notation "K" => SCT.Axiom.extension (coreAnima Y.category)
+local notation "W" => ContextExtension.weakening K
+local notation "M" => Core.map W
+local notation "w" => SCT.Theory.ContextTheory.ofAxioms.genericCorePoint Y.category
+local notation "i" => SCT.Contexts.Recovery.generic (K).sums (K).terminalSum
+local notation "base" => coreInclusion Y.category
+local notation "f" => F.functor
+local notation "wf" => M f
+local notation "q" => Y.map
+local notation "Amap" => ArrowTransport.map (K).finite.products (K).interval.interval
+variable {categories : Localization.InvertingCategories Γ} (interval : Realization.Presentation categories («[1]» (Γ := Γ)))
+
+private def readback {B : CAT Γ} (g : MAP Y.category B) {r : MAP Y.category X.category} (adj : Data f r)
+    (inv : InverseData (Postcomposition.map (M g) (PrescribedWeakening.atPoint K f (r ◦ base) base (counitAt adj base) i))) :
+    InverseData (Postcomposition.map g adj.counit) := by
+  let e := counitAt adj base
+  let o := Postcomposition.map g e
+  let localPost := ContextualConservativity.InAnima.localPost (K).sums (K).terminalSum (K).finite.products
+    (K).interval.interval g e.arrow
+  let isoHere := factorization_retarget (localPost ⁻¹ ∙ (funPost (M g) ◁ comp_assoc i (M e.arrow) (Amap Y.category))) inv.lift
+  let constant := comp_over (Realization.isoComparison (Core.obj W B) (SCT.Axiom.Rezk.rezk _)) isoHere
+  let original := GenericFactorization.Constants.readback (K).products (K).sums (K).sumUniversal (K).terminalSum
+    ⟨Amap B, ArrowTransport.mapIsEquiv (K).finite.products (K).interval.interval B ((K).functors.isEquiv «[1]» B)⟩
+    (ArrowTransport.constant (K).finite.products (K).interval.interval B) o.arrow constant
+  let lifted : Factorization (projection (C := B)) o.arrow := comp_over (FunctorOverBase.functor_over (identityIso B) (identityIsoArrow B)) original
+  exact InverseData.ofCore interval (SCT.Axiom.Rezk.rezk B) _ (InverseData.ofLift
+    (factorization_retarget ((comp_assoc base adj.counit.arrow (funPost g)) ⁻¹) lifted))
+
+variable (c : MAP One ((SCT.Axiom.extension (coreAnima Y.category)).weakening.obj X.category))
+  (eps : MorphismFamily ((SCT.Axiom.extension (coreAnima Y.category)).weakening.map F.functor ◦ c)
+    (SCT.Theory.ContextTheory.ofAxioms.genericCorePoint Y.category))
+local notation "z" => RelativeSliceTerminal.Prescribed.point wf w c eps
+
+private def inverseAtGeneric {B : CAT Γ} (g : MAP Y.category B) (terminal : IsTerminal z)
+    {r : MAP Y.category X.category} (adj : Data f r) (vertical : InverseData (Postcomposition.map (M g) eps)) :
+    InverseData (Postcomposition.map g adj.counit) := by
+  let other := WeakenedAdjunction.adjunction W (K).finite.products (K).interval adj
+  let image := RelativeSliceTerminal.Prescribed.image wf w c eps
+  let edge := FamilySquare.ofComparison (RelativeSliceTerminal.Prescribed.counitImage wf w c eps)
+  have coords : SourceCoordinates.read wf w (cone_restrict z (RelativeSlices.sliceCone wf w)) ≅ᶜ
+      SourceCoordinates.ofFamily wf c eps := ⟨edge.arrow, image.right, edge.sourceSquare⟩
+  let actual := TerminalCounitRealization.realization wf w other c eps z terminal coords
+  let weakened := WeakenedCounitRealization.realization f K base i adj other
+  let first := (Counit.realizationSquare other (SCT.Axiom.Segal.segal _) actual).inverse.postcompose (M g)
+  let second := (Counit.realizationSquare other (SCT.Axiom.Segal.segal _) weakened).postcompose (M g)
+  exact readback F interval g adj (InverseData.ofSquare second (InverseData.ofSquare first vertical))
+
+def relative (terminal : IsTerminal z) (vertical : InverseData (Postcomposition.map (M q) eps)) :
+    Σ R : FunctorOverBase Y X, Relative.CounitPresentation F R := by
+  obtain ⟨r, adj⟩ := GenericUniversalArrows.Right.adjoint f z terminal
+  let inv := inverseAtGeneric F interval c eps q terminal adj vertical
+  exact ⟨ProjectedCounit.rightOver F adj (SCT.Axiom.Rezk.rezk _) inv,
+    ProjectedCounit.presentation F adj (SCT.Axiom.Rezk.rezk _) inv⟩
+/-- An invertible universal arrow at the generic target yields an absolute
+right adjoint section. Its counit is detected on the core of the target. -/
+def rightSection (terminal : IsTerminal z) (inv : InverseData eps) : RightAdjointSection f := by
+  obtain ⟨r, adj⟩ := GenericUniversalArrows.Right.adjoint f z terminal
+  let h := inverseAtGeneric F interval c eps (id₁ Y.category) terminal adj
+    (inv.postcompose (M (id₁ Y.category)))
+  exact ⟨r, adj, InverseData.ofSquare (FamilySquare.ofComparison (Postcomposition.identity adj.counit)).inverse h⟩
+end SCT.RelativeAdjunctions.GenericTerminalCounit

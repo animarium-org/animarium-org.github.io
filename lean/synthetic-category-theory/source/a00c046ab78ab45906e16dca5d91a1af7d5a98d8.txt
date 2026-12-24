@@ -1,0 +1,55 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS05_UniversalFamilies.PrescribedSections
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS03_ContextChange.WeakenedSectionFrames
+import SCT.Theory.UnivalentStructure
+import SCT.Axiom.Bundles
+
+/-! Weakening the prescribed left adjoint section transports its counit.
+The given unit determines the weakened section law.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+namespace SCT.FunctorialityUniversals.WeakenedInitialSection
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Adjunction SCT.Isomorphism SCT.Ident.Coherence SCT.Contexts SCT.Theory
+open SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.FunctorialityUniversals.UniversalFamilies
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+variable {Γ Δ : Context} (W : Contexts.Core Γ Δ) (Q : PreservesProducts W) (J : PreservesWalkingInterval W)
+variable {C D : CAT Γ} (f : MAP C D) (given : InitialSection f)
+local notation "s" => given.splitting.section
+local notation "old" => given.adjunction.counit
+local notation "p" => W.map f
+local notation "ws" => W.map s
+
+private def counit : MorphismFamily (ws ◦ p) (id₁ (W.obj C)) :=
+  retarget_family (Substitution.TerminalAdjunction.family Q J given.adjunction.counit) (W.comp s f) (W.unit C)
+
+local notation "newCounit" => counit W Q J f given
+
+private def projected : (identity_family p).arrow =₁ (Postcomposition.map p newCounit).arrow := by
+  exact WeakenedSectionFrames.projected W Q J f (old).arrow
+    ((LeftAdjointSection.counitOverBase (SCT.Axiom.Rezk.rezk D) (SCT.Axiom.Segal.segal D) (SCT.Axiom.Segal.segal (Ar D)) (SCT.Axiom.SquareIsPullback.square_isPullback D) given.adjointSection).arrow ⁻¹)
+
+private def restricted : (identity_family ws).arrow =₁ (newCounit).arrow ◦ ws := by
+  exact WeakenedSectionFrames.restricted W Q J s (old).arrow
+    ((LeftAdjointSection.counitOnSection (SCT.Axiom.Rezk.rezk D) (SCT.Axiom.Segal.segal C) (SCT.Axiom.Segal.segal (Ar C)) (SCT.Axiom.SquareIsPullback.square_isPullback C) given.adjointSection).arrow ⁻¹)
+
+/-- The left adjoint is the weakened section and its unit represents the
+weakening of the given splitting. -/
+def initialSection : InitialSection p := by
+  let law := W.comp f s ∙ (W.point given.splitting.section_law ∙ (W.unit D) ⁻¹)
+  let base := projected W Q J f given
+  let epsilon := SectionBaseCorrection.Counit.counit (law ⁻¹) newCounit base
+  let folded := restricted W Q J f given
+  let delta := Isomorphism.Recovery.FromConstant.identification (leftSecond ws p epsilon) ws folded
+  let adj := SectionCounitCorrection.Base.adjunction law epsilon
+    (SectionBaseCorrection.Counit.normalAtUnit newCounit base law) delta
+    (Calculation.reverse (Isomorphism.Recovery.FromConstant.recovery (leftSecond ws p epsilon) ws folded))
+    (SCT.Theory.UnivalentTheory.ofAxioms.identityEmbedding (W.obj D))
+  exact ⟨⟨ws, law⟩, adj, Calculation.refl _⟩
+
+end SCT.FunctorialityUniversals.WeakenedInitialSection

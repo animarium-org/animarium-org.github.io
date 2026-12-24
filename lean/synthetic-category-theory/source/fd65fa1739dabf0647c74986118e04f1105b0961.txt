@@ -1,0 +1,55 @@
+import SCT.VolumeI.Chapter04_Fibrations.S04_Adjunctions.SS02_HomMaps.HomInverseFamilies
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS10_UniversalFamilies.UniversalObjectsTheory
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS02_SquareAxiom.SquareAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+
+/-! Left adjoints of the same functor are identified by transposing their units.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk]
+namespace SCT.Adjunction.LeftAdjointUniqueness
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Family.Calculation SCT.Triangle SCT.Triangle.Segal SCT.Square.Gluing
+open SCT.Isomorphism SCT.Ident.Coherence SCT.Adjunction.HomComparison SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C D P : CAT Γ} {l l' : MAP C D} {r : MAP D C}
+    (adj : Data l r) (adj' : Data l' r)
+local notation "sc" => SCT.Axiom.Segal.segal C
+local notation "sd" => SCT.Axiom.Segal.segal D
+
+def post {x : MAP P C} {y z : MAP P D} (a : MorphismFamily x (r ◦ y)) (b : MorphismFamily y z) :
+    toLeft adj sd (compose sc a (Postcomposition.map r b)) ≅ₘ compose sd (toLeft adj sd a) b := by
+  calc
+    _ ≅ₘ compose sd (compose sd (Postcomposition.map l a) (Postcomposition.map l (Postcomposition.map r b))) (counitAt adj z) := by
+      exact composeComparison sd (reverse (preserveComposition l sc sd _ _)) (refl _)
+    _ ≅ₘ compose sd (Postcomposition.map l a) (compose sd (Postcomposition.map l (Postcomposition.map r b)) (counitAt adj z)) := by
+      exact associativity sd (SCT.Axiom.Segal.segal (Ar D)) (SCT.Axiom.SquareIsPullback.square_isPullback D) _ _ _
+    _ ≅ₘ compose sd (Postcomposition.map l a) (compose sd (counitAt adj y) b) := by
+      exact composeComparison sd (refl _) (counitNaturality adj sd b)
+    _ ≅ₘ _ := by exact reverse (associativity sd (SCT.Axiom.Segal.segal (Ar D)) (SCT.Axiom.SquareIsPullback.square_isPullback D) _ _ _)
+
+private def family (x : MAP P C) := toLeft adj sd (unitAt adj' x)
+
+private def triangle (x : MAP P C) :
+    compose sd (family adj adj' x) (family adj' adj x) ≅ₘ identity_family (l ◦ x) := by
+  calc
+    _ ≅ₘ toLeft adj sd (compose sc (unitAt adj' x) (Postcomposition.map r (family adj' adj x))) := by
+      exact reverse (post adj _ _)
+    _ ≅ₘ toLeft adj sd (unitAt adj x) := by
+      exact composeComparison sd (Postcomposition.comparison l (rightInverse adj' sc sd (SCT.Axiom.Segal.segal (Ar C)) (SCT.Axiom.SquareIsPullback.square_isPullback C) _)) (refl _)
+    _ ≅ₘ _ := by exact (LeftTriangle.presentation adj x).comparison sd
+
+def identification : l =₁ l' := by
+  let a := family adj adj' (id₁ C)
+  let framed := retarget_family a (comp_unitR l) (comp_unitR l')
+  apply Recovery.identification (SCT.Axiom.Rezk.rezk D) framed
+  exact TriangleLift.lift (arrow := a)
+    ((compositionPresentation sd _ _).changeResult (triangle adj adj' (id₁ C)))
+    ((compositionPresentation sd _ _).changeResult (triangle adj' adj (id₁ C)))
+
+end SCT.Adjunction.LeftAdjointUniqueness
+end

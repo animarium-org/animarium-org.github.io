@@ -1,0 +1,115 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.CosliceNativeCancellation
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS02_DirectedHoms.CosliceDirectedSquare
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS03_CosliceCriterion.CosliceTargetFamily
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.EquivalentLegs
+import SCT.Axiom.Bundles
+
+/-! The geometric comparison target over A and each of its pullbacks over
+a family z are presented by the actual directed Hom into the identity at z.
+Only endpoint reindexing at a general categorical parameter is used here.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback]
+namespace SCT.Fibration.Pointwise.CosliceDirectedTarget
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.HomAndSlices SCT.Morphism.HomAndSlices.EndpointFiber SCT.Over SCT.Over.BaseChange
+open SCT.Fibration SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Ident.Coherence SCT.Ident.Specialization
+open SCT.Terminal SCT.Terminal.Constructions SCT.Triangle SCT.Theory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {P A B : CAT Γ} (F : MAP A B)
+local notation "E" => SCT.DirectedEvaluation.source F
+
+section Parameter
+variable {x y : MAP P A} (alpha : MorphismFamily x y) (z : MAP P A) (segalB : IsEquiv (short_edges B))
+local notation "u" => E ◦ alpha.arrow
+local notation "v" => E ◦ (identityArrow ◦ z)
+local notation "c" => CosliceDirectedHom.cone F alpha z segalB
+local notation "s" => Cone.right (SCT.DirectedPullback.Endpoint.source F)
+local notation "xi" => ConeIdentification₁.right (CosliceEvaluationFrames.arrowInput F alpha)
+local notation "zi" => ConeIdentification₁.right (CosliceEvaluationFrames.identityInput F z)
+
+/-- The object-coordinate projection in the directed Hom cone lies over
+the original parameter. The change and functor images specify its triangle. -/
+def directedParameter : (base (f := x) (g := z) ◦ (c).left) =₁ base (f := u) (g := v) := by
+  let change := Changes.map xi zi
+  let act := CompositionFunctoriality.map s u v
+  calc
+    _ =₁ (base (f := x) (g := z) ◦ change) ◦ act := by exact (comp_assoc _ _ _) ⁻¹
+    _ =₁ base (f := s ◦ u) (g := s ◦ v) ◦ act := by exact (Changes.image xi zi).right ▷ _
+    _ =₁ _ := Functoriality.baseImage s u v _ _ (id₂ _) (id₂ _)
+end Parameter
+
+variable {x y : MAP One A} (alpha : MorphismFamily x y) (segalB : IsEquiv (short_edges B))
+local notation "aA" => restrict_family alpha (terminate A)
+local notation "uA" => E ◦ (MorphismFamily.arrow aA)
+local notation "vA" => E ◦ (identityArrow ◦ id₁ A)
+local notation "param" => base (f := uA) (g := vA)
+local notation "T" => CosliceComparison.target F segalB alpha
+local notation "C" => CosliceDirectedHom.cone F aA (id₁ A) segalB
+
+def totalCone := CosliceNativeCancellation.targetCone F alpha segalB C
+
+def totalUniversal :
+    IsPullback (totalCone F alpha (SCT.Axiom.Segal.segal B)) :=
+  CosliceNativeCancellation.targetUniversal F alpha (SCT.Axiom.Segal.segal B) _
+    (CosliceDirectedHom.universal F aA (id₁ A))
+
+def totalMap : MAP (category (f := uA) (g := vA)) (T).category :=
+  pullback_factor (totalCone F alpha segalB)
+
+def totalImage : cone_restrict (totalMap F alpha segalB) (pullback_cone (CosliceComparison.map F x)
+    (CosliceMaps.Precompose.map segalB (Postcomposition.map F alpha))) ≅ᶜ totalCone F alpha segalB :=
+  pullback_factor_β _
+
+def totalParameter : ((T).map ◦ totalMap F alpha segalB) =₁ param := by
+  calc
+    _ =₁ coslice_projection x ◦ (pullback₁ ◦ totalMap F alpha segalB) := by exact comp_assoc _ _ _
+    _ =₁ coslice_projection x ◦ (C).left := by exact _ ◁ (totalImage F alpha segalB).left
+    _ =₁ _ := directedParameter F aA (id₁ A) segalB
+
+variable (z : MAP P A)
+local notation "aP" => restrict_family alpha (terminate P)
+local notation "uP" => E ◦ (MorphismFamily.arrow aP)
+local notation "vP" => E ◦ (identityArrow ◦ z)
+
+private def input : (uA ◦ z) =₁ uP :=
+  (E ◁ const_pre alpha.arrow z) ∙ comp_assoc z (MorphismFamily.arrow aA) E
+
+private def output : (vA ◦ z) =₁ vP :=
+  (E ◁ ((identityArrow ◁ comp_unitL z) ∙ comp_assoc z (id₁ A) identityArrow)) ∙
+    comp_assoc z (identityArrow ◦ id₁ A) E
+
+local notation "change" => Changes.map ((input F alpha z) ⁻¹) ((output F z) ⁻¹)
+local notation "reindexed" => cone_restrict change (EndpointReindexing.square uA vA z)
+local notation "overTarget" => cone_change_left ((totalParameter F alpha segalB) ⁻¹) reindexed
+
+/-- This cone gives the map into the actual geometric fiber, with an image
+in the original target and its specified parameter triangle. -/
+def familyCone : Cone (T).map z (category (f := uP) (g := vP)) :=
+  Composite.cone (totalMap F alpha segalB) (T).map overTarget
+
+/-- The parameter of the directed target is its native Hom base projection. -/
+def familyParameter : (familyCone F alpha segalB z).right =₁ base (f := uP) (g := vP) :=
+  (Changes.image ((input F alpha z) ⁻¹) ((output F z) ⁻¹)).right
+
+def familyUniversal : IsPullback (familyCone F alpha (SCT.Axiom.Segal.segal B) z) := by
+  apply EquivalentLegs.compositeIsPullback _ _ _ (totalUniversal F alpha)
+  apply isPullback_change_left
+  exact restrictIsPullback _ _ (EndpointReindexing.isPullback _ _ _) (Changes.isEquiv _ _)
+
+/-- The equivalence goes from Hom(Eα_P,E(id_z)) to the actual base change
+of the comparison target along z. -/
+def familyMap : MAP (category (f := uP) (g := vP)) (canonical z T).category :=
+  pullback_factor (familyCone F alpha segalB z)
+
+def familyIsEquiv : IsEquiv (familyMap F alpha (SCT.Axiom.Segal.segal B) z) :=
+  familyUniversal F alpha z
+
+def familyImage : cone_restrict (familyMap F alpha segalB z) (canonical z T).cone ≅ᶜ familyCone F alpha segalB z :=
+  pullback_factor_β _
+
+end SCT.Fibration.Pointwise.CosliceDirectedTarget

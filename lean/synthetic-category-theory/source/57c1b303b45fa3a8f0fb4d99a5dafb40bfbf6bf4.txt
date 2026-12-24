@@ -1,0 +1,68 @@
+import SCT.VolumeI.Chapter03_Constructions.S03_GeometricRealizations.SS01_Realizations.MappingUniversal
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS03_UniversalProperties.RestrictionIdentifications.RestrictionIdentifications
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS04_PushoutAxiom.Pushouts.MappingCriterion
+import SCT.VolumeI.Chapter01_Language.S05_FunctorCategoriesAndPushouts.SS04_PushoutAxiom.CoconeFrames.CoconeFrames
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+
+/-! Realize a cocone by extending its four edges. The matching is lifted with
+its prescribed restriction image, so the original square is retained.
+
+Manuscript: Section 3.4. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Rezk]
+namespace SCT.Realization.RealizedCocone
+open SCT SCT.Operations SCT.Cocone SCT.Over SCT.Over.Factorization
+open SCT.Ident.Coherence SCT.Equivalence SCT.FunctorCategory
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+variable {Γ : Context} {A B C T : CAT Γ} {categories : Localization.InvertingCategories Γ}
+variable (a : Presentation categories A) (b : Presentation categories B)
+  (c : Presentation categories C) (t : Presentation categories T)
+variable {u : MAP A B} {v : MAP A C} (square : Cocone u v T)
+
+abbrev upper := extension (induced a b u)
+abbrev lower := extension (induced a c v)
+abbrev left := extension (induced b t square.left)
+abbrev right := extension (induced c t square.right)
+
+/-- The two-step unit comparison for a composable pair of arrows. -/
+def edgeFrame {X Y Z : CAT Γ} (x : Presentation categories X)
+    (y : Presentation categories Y) (z : Presentation categories Z)
+    (f : MAP X Y) (g : MAP Y Z) :
+    ((extension (induced y z g) ◦ extension (induced x y f)) ◦ x.unit) =₁ (z.unit ◦ (g ◦ f)) :=
+  comp_assoc f g z.unit ∙ ((extension_triangle (induced y z g) ▷ f) ∙
+    (SCT.Cocone.Restriction.frame f (extension (induced x y f)) x.unit y.unit
+      (extension_triangle (induced x y f)) (extension (induced y z g))) ⁻¹)
+
+/-- The original matching transported through the four unit triangles. -/
+def restrictedMatch : ((left b t square ◦ upper a b (u := u)) ◦ a.unit) =₁
+    ((right c t square ◦ lower a c (v := v)) ◦ a.unit) :=
+  (edgeFrame a c t v square.right) ⁻¹ ∙ ((t.unit ◁ square.match) ∙ edgeFrame a b t u square.left)
+
+variable (target : Groupoid.IsGroupoid t.category)
+
+def matching := FunctorCategory.RestrictionIdentifications.lift a.unit (groupoidTarget a target)
+  (restrictedMatch a b c t square)
+
+def cocone : Cocone (upper a b (u := u)) (lower a c (v := v)) t.category where
+  left := left b t square
+  right := right c t square
+  «match» := factor (matching a b c t square target)
+
+/-- The realized matching restricts to exactly the transported original matching. -/
+def matchingImage : ((cocone a b c t square target).match ▷ a.unit) =₂
+    restrictedMatch a b c t square := triangle (matching a b c t square target)
+
+/-- The realization units compare the whole square, including its matching. -/
+def unitCube : CoconeIdentification₁
+    (SCT.Cocone.Restriction.value u v (upper a b) (lower a c)
+      a.unit b.unit c.unit (extension_triangle (induced a b u))
+      (extension_triangle (induced a c v)) (cocone a b c t square target))
+    (cocone_postcompose t.unit square) :=
+  SCT.Cocone.Cube.comparison a.unit b.unit c.unit t.unit
+    (extension_triangle (induced a b u)) (extension_triangle (induced a c v))
+    square (cocone a b c t square target)
+    (extension_triangle (induced b t square.left)) (extension_triangle (induced c t square.right))
+    (matchingImage a b c t square target)
+end SCT.Realization.RealizedCocone

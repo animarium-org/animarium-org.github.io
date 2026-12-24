@@ -1,0 +1,115 @@
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS02_Relaxation.AdjointSectionRelaxation
+import SCT.VolumeI.Chapter01_Language.S01_IdentificationsAndEquivalences.SS05_Factorizations.WhiskeringEquivalence
+import SCT.VolumeI.Chapter02_InternalStructure.S02_ArrowFamilies.SS01_FamilySquares.WhiskeringFrames
+import SCT.Theory.UnivalentStructure
+import SCT.Axiom.Bundles
+
+/-! An augmentation of a split section gives an adjoint section when both
+its image on the base and its restriction to the section are invertible.
+Lift the discrepancy of its base frame through the split projection, then
+apply the framed adjoint-section correction to the same counit.
+
+Manuscript: Section 4.4. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+namespace SCT.Adjunction.LeftAdjointSection.Augmentation
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Triangle.Segal SCT.Isomorphism SCT.Equivalence SCT.Equivalence.Triangles SCT.Ident.Coherence
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C D : CAT Γ} {s : MAP D C} {p : MAP C D}
+    (eta : id₁ D =₁ (p ◦ s))
+
+def liftLoop (loop : (p ◦ (s ◦ p)) =₁ (p ◦ (s ◦ p))) :
+    Σ v : (s ◦ p) =₁ (s ◦ p), (p ◁ v) =₂ loop := by
+  let a := comp_assoc p s p
+  let inner := a ⁻¹ ∙ (loop ∙ a)
+  let e := equiv_transport eta (id_isEquiv D)
+  let w := equiv_reflect e p p inner
+  refine ⟨s ◁ w, ?_⟩
+  apply cancel_right a
+  calc
+    _ =₂ a ∙ ((p ◦ s) ◁ w) := by exact (Single.postWhisker_comp w s p) ⁻¹
+    _ =₂ a ∙ inner := by exact comp₂_cong (id₂ _) (equiv_reflect_image e inner)
+    _ =₂ loop ∙ a := by exact comp_inv_left _ _
+
+variable (eps : MorphismFamily (s ◦ p) (id₁ C))
+    (baseInverse : InverseData (Postcomposition.map p eps))
+local notation "base" => rightSecond s p eps
+local notation "inv" => InverseData.retarget baseInverse (id₂ _) (comp_unitR p)
+local notation "sigma" => Recovery.identification (SCT.Axiom.Rezk.rezk D) base (InverseData.lift inv)
+local notation "i" => rightUnit eta
+local notation "correction" => liftLoop eta (i ∙ sigma)
+local notation "changed" => retarget_family eps correction.1 (id₂ _)
+
+private def normal : rightSecond s p changed ≅ₘ identification_family (i ⁻¹) := by
+  have old := FamilySquare.compose (IdentificationConversion.targetIdentitySquare sigma)
+    (FamilySquare.ofIdentification (Calculation.reverse (Recovery.recovery (SCT.Axiom.Rezk.rezk D) base (InverseData.lift inv))))
+  let posted := ((FamilySquare.retarget eps correction.1 (id₂ _)).postcompose p).adjust
+    correction.2 (postWhisker_id₂ _ _)
+  let sq := posted.reframe (id₂ _) (comp_unitR p) (id₂ _) (comp_unitR p)
+    (i ∙ sigma) (id₂ p)
+    ((Single.comp₂_unitR _) ⁻¹ ∙ Single.comp₂_unitL _)
+    ((Single.comp₂_unitL _) ⁻¹ ∙ Single.comp₂_unitR _)
+  let joined := FamilySquare.compose old sq.inverse
+  have left : ((sigma ∙ id₂ _) ∙ (i ∙ sigma) ⁻¹) =₂ i ⁻¹ := by
+    calc
+      _ =₂ sigma ∙ (sigma ⁻¹ ∙ i ⁻¹) := by exact comp₂_cong (Single.comp₂_unitR _) (inverse_composite _ _)
+      _ =₂ _ := by exact comp_inv_left _ _
+  have right : ((id₂ p ∙ id₂ p) ∙ (id₂ p) ⁻¹) =₂ id₂ p :=
+    Single.comp₂_unitR _ ∙ comp₂_cong (Single.comp₂_unitL _) (inverse_identity _)
+  exact Calculation.followedBy (frameComparison _ ((Single.comp₂_unitL _) ⁻¹) ((Single.comp₂_unitL _) ⁻¹))
+    (IdentificationConversion.fromIdentitySquare (joined.adjust left right))
+
+def adjointSection (atSection : InverseData (restrict_family eps s)) : LeftAdjointSection p := by
+  let sq := (FamilySquare.retarget eps correction.1 (id₂ _)).restrict s
+  exact Relaxation.adjointSection (SCT.Axiom.Rezk.rezk C) changed (InverseData.ofSquare sq.inverse atSection)
+    eta (normal eta eps baseInverse) (SCT.Theory.UnivalentTheory.ofAxioms.identityEmbedding D)
+
+end SCT.Adjunction.LeftAdjointSection.Augmentation
+
+namespace SCT.Adjunction.RightAdjointSection.Coaugmentation
+open SCT SCT.Operations SCT.Theory SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Triangle.Segal SCT.Isomorphism SCT.Equivalence SCT.Equivalence.Triangles SCT.Ident.Coherence
+open SCT.Ident.Specialization SCT.Ident.Inverses SCT.Ident.Square SCT.Ident.FunctorCoherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Morphism.Family.Calculation
+variable {Γ : Context} {C D : CAT Γ} {s : MAP D C} {p : MAP C D}
+    (epsilon : (p ◦ s) =₁ id₁ D)
+    (eta : MorphismFamily (id₁ C) (s ◦ p))
+    (baseInverse : InverseData (Postcomposition.map p eta))
+
+local notation "base" => leftFirst p s eta
+local notation "inv" => InverseData.retarget baseInverse (comp_unitR p) (id₂ _)
+local notation "sigma" => Recovery.identification (SCT.Axiom.Rezk.rezk D) base (InverseData.lift inv)
+local notation "i" => leftCounit epsilon
+local notation "correction" => LeftAdjointSection.Augmentation.liftLoop (epsilon ⁻¹) ((sigma ∙ i) ⁻¹)
+local notation "changed" => retarget_family eta (id₂ _) correction.1
+
+private def normal : leftFirst p s changed ≅ₘ identification_family (i ⁻¹) := by
+  have old := FamilySquare.compose (IdentificationConversion.sourceIdentitySquare sigma)
+    (FamilySquare.ofIdentification (Calculation.reverse (Recovery.recovery (SCT.Axiom.Rezk.rezk D) base (InverseData.lift inv))))
+  let posted := ((FamilySquare.retarget eta (id₂ _) correction.1).postcompose p).adjust
+    (postWhisker_id₂ _ _) correction.2
+  let sq := posted.reframe (comp_unitR p) (id₂ _) (comp_unitR p) (id₂ _)
+    (id₂ p) ((sigma ∙ i) ⁻¹)
+    ((Single.comp₂_unitL _) ⁻¹ ∙ Single.comp₂_unitR _)
+    ((Single.comp₂_unitR _) ⁻¹ ∙ Single.comp₂_unitL _)
+  let joined := FamilySquare.compose old sq.inverse
+  have left : ((id₂ p ∙ id₂ p) ∙ (id₂ p) ⁻¹) =₂ id₂ p :=
+    Single.comp₂_unitR _ ∙ comp₂_cong (Single.comp₂_unitL _) (inverse_identity _)
+  have right : ((sigma ⁻¹ ∙ id₂ _) ∙ ((sigma ∙ i) ⁻¹) ⁻¹) =₂ i := by
+    calc
+      _ =₂ sigma ⁻¹ ∙ (sigma ∙ i) := by exact comp₂_cong (Single.comp₂_unitR _) (inverse_inverse _)
+      _ =₂ _ := by exact inv_comp_left _ _
+  exact Calculation.followedBy (frameComparison _ ((Single.comp₂_unitL _) ⁻¹) ((Single.comp₂_unitL _) ⁻¹))
+    (IdentificationConversion.fromIdentitySquareAtTarget (joined.adjust left right))
+
+def adjointSection (atSection : InverseData (restrict_family eta s)) : RightAdjointSection p := by
+  let sq := (FamilySquare.retarget eta (id₂ _) correction.1).restrict s
+  exact Relaxation.adjointSection (SCT.Axiom.Rezk.rezk C) changed (InverseData.ofSquare sq.inverse atSection)
+    epsilon (normal epsilon eta baseInverse) (SCT.Theory.UnivalentTheory.ofAxioms.identityEmbedding D)
+
+end SCT.Adjunction.RightAdjointSection.Coaugmentation
+end

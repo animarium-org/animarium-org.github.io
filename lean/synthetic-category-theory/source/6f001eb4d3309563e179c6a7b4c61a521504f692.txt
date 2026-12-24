@@ -1,0 +1,152 @@
+import SCT.VolumeI.Chapter06_Functoriality.S07_RelativeAdjunctions.SS05_TransportAdjunction.TransportLiftFactorization
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS01_Composition.SegalAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S06_IsomorphismsAndRezk.SS03_RezkAxiom.RezkAxiom
+import SCT.VolumeI.Chapter02_InternalStructure.S07_GroupoidsAndAnimae.SS03_RecognizingAnimae.RecognitionAxiom
+import SCT.Axiom.Bundles
+
+/-! Composition of a chosen cocartesian lift with a target-fiber factor for
+an anima family of base arrows. The factor may move the parameter. Its actual
+projected arrow supplies the change of parameter in the target cone.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+set_option quotPrecheck false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+namespace SCT.Fibration.FiberTransport.AnimaLiftAssembly
+open SCT SCT.Operations SCT.Fibration SCT.Theory SCT.Adjunction SCT.Cone SCT.Cone.Identifications
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.FunctorialityUniversals SCT.FunctorCategory.Functoriality SCT.DirectedPullback
+open SCT.Equivalence SCT.Ident.Specialization SCT.Ident.Coherence SCT.Ident.Inverses SCT.Ident.Triangle
+open SCT.Over.Identifications.OverBase SCT.Pullback SCT.Pullback.Squares SCT.Isomorphism SCT.Triangle.Segal
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation SCT.Tactics.IdentificationNormalization
+variable {Γ : Context} {C S P Q : CAT Γ} (an : isAn P)
+  (p : MAP C S) (given : IsCocartesianFibration p) {s t : MAP P S} (v : MorphismFamily s t)
+local notation "D" => pullback_cone p s
+local notation "J" => pullback_cone p t
+local notation "T" => Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given
+local notation "eta" => Cocartesian.liftedArrow p s t v (SCT.Axiom.Rezk.rezk _) given
+local notation "i" => Cone.left D
+local notation "j" => Cone.left J
+local notation "q" => Cone.right D
+local notation "F" => funPost (C := «[1]») p
+variable (x : MAP Q (Pullback p s)) (y : MAP Q (Pullback p t))
+  (h : MorphismFamily (Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given ◦ x) y)
+local notation "w" => q ◦ x
+local notation "change" => (Cocartesian.image p s t v (SCT.Axiom.Rezk.rezk _) given).right
+local notation "delta" => compose_triangle (Cone.right J) T change x (id₂ w)
+local notation "sf" => RelativeBase.cell D x (id₂ w)
+local notation "mf" => RelativeBase.cell J (T ◦ x) delta
+local notation "first" => retarget_family (restrict_family eta x) (id₂ _) (comp_assoc x T j)
+
+private def firstBase : FamilySquare (Postcomposition.map p first) (restrict_family v w) sf mf := by
+  let before := (Cocartesian.baseImage p s t v (SCT.Axiom.Rezk.rezk _) given).restrict x
+  let post := (FamilySquare.postRestriction p eta x).inverse
+  let adapter := comp_assoc x T j
+  let reframed := ((FamilySquare.retarget (restrict_family eta x) (id₂ _) adapter).postcompose p).inverse
+  let endSquare := FamilySquare.compose (FamilySquare.parameter v (id₂ w)) (FamilySquare.restrictTwice v q x)
+  refine (FamilySquare.compose endSquare (FamilySquare.compose before (FamilySquare.compose post reframed))).adjust ?_ ?_
+  · dsimp only [RelativeBase.cell, cone_restrict]
+    normalize_ident_whiskering
+  · let τ := Cocartesian.targetBase p s t v (SCT.Axiom.Rezk.rezk _) given
+    calc
+      _ =₂ (((t ◁ id₂ w) ∙ comp_assoc x q t) ∙
+        ((τ ▷ x) ∙ (comp_assoc x (j ◦ T) p) ⁻¹)) ∙ (p ◁ adapter) ⁻¹ := by normalize_ident_whiskering
+      _ =₂ (mf ∙ (p ◁ adapter)) ∙ (p ◁ adapter) ⁻¹ :=
+        comp₂_cong ((RelativeBase.precompose J T change x (id₂ w)) ⁻¹) (id₂ _)
+      _ =₂ _ := comp_inv_right _ _
+
+local notation "a" => Postcomposition.map (Cone.right J) h
+private def parameterChange : ((Cone.right J) ◦ (T ◦ x)) =₁ ((Cone.right J) ◦ y) := by
+  let inv := Groupoid.allInvertible ((SCT.Axiom.Recognition.recognition (Γ := Γ)).toGroupoid an) (a).arrow
+  exact Recovery.identification (SCT.Axiom.Rezk.rezk _) a ⟨inv.lift, inv.image⟩
+
+local notation "z" => delta ∙ (parameterChange an p given v x y h) ⁻¹
+local notation "tf" => RelativeBase.cell J y z
+
+private def vertical : FamilySquare (Postcomposition.map p (Postcomposition.map j h)) (identity_family (t ◦ w)) mf tf := by
+  let inv := Groupoid.allInvertible ((SCT.Axiom.Recognition.recognition (Γ := Γ)).toGroupoid an) (a).arrow
+  let recov := FamilySquare.ofIdentification (Calculation.reverse (Recovery.recovery (SCT.Axiom.Rezk.rezk _) a ⟨inv.lift, inv.image⟩))
+  let chi := parameterChange an p given v x y h
+  let atSource := FamilySquare.compose (IdentificationConversion.sourceIdentitySquare chi) recov
+  let unit := FamilySquare.ofComparison (IdentityTransport.change delta)
+  let param : FamilySquare a (identity_family w) delta z := by
+    refine (FamilySquare.compose unit atSource).adjust ?_ ?_ <;> normalize_ident_whiskering
+  let before := FamilySquare.ofComparison (FunctorTriangle.action j p (J).match h)
+  let after := (Postcomposition.composition (Cone.right J) t h).inverse
+  let last := FamilySquare.compose (FamilySquare.ofIdentification (IdentificationConversion.postIdentity t w)) (param.postcompose t)
+  refine (FamilySquare.compose last (FamilySquare.compose after before)).adjust ?_ ?_ <;>
+    dsimp only [RelativeBase.cell, cone_restrict, restrict_triangle] <;> normalize_ident_whiskering
+
+local notation "last" => Postcomposition.map j h
+local notation "edge" => compose (SCT.Axiom.Segal.segal C) first last
+
+private def projected : FamilySquare (Postcomposition.map p edge) (restrict_family v w) sf tf := by
+  let middle := compositionSquare (SCT.Axiom.Segal.segal S) (firstBase p given v x) (vertical an p given v x y h)
+  let before := (FamilySquare.ofIdentification (preserveComposition p (SCT.Axiom.Segal.segal C) (SCT.Axiom.Segal.segal S) first last)).inverse
+  let after := FamilySquare.ofIdentification (SCT.Triangle.Unit.FamilyPresentations.targetUnit (restrict_family v w) (SCT.Axiom.Segal.segal S))
+  exact (FamilySquare.compose after (FamilySquare.compose middle before)).adjust
+    (by normalize_ident_whiskering) (by normalize_ident_whiskering)
+
+local notation "over" => projected an p given v x y h
+
+def realize : MAP Q (Pullback F v.arrow) :=
+  pullback_factor (⟨(edge).arrow, w, (over).arrow⟩ : Cone F v.arrow Q)
+
+/-- The cocartesian edge and the composite represented in the total category. -/
+def firstAt : MorphismFamily (i ◦ x) (j ◦ (T ◦ x)) := first
+
+def composite : MorphismFamily (i ◦ x) (j ◦ y) := edge
+
+def totalImage : (pullback₁ ◦ realize an p given v x y h) =₁ (composite p given v x y h).arrow :=
+  pullback_factor_β₁ _
+
+private def parameterImage {A B K P Q : CAT Γ} {f : MAP A B} {b : MAP P B} (c : Cone f b K)
+    (k : MAP Q K) {r : MAP Q P} (d : (c.right ◦ k) =₁ r) :
+    cone_restrict k c ≅ᶜ (⟨c.left ◦ k, r, RelativeBase.cell c k d⟩ : Cone f b Q) := by
+  refine ⟨id₂ _, d, ?_⟩
+  dsimp only [RelativeBase.cell, cone_restrict]
+  normalize_ident_whiskering
+
+def sourceImage : (LiftFiber.Source.evaluation p s t v ◦ realize an p given v x y h) =₁ x := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ cone_restrict (LiftEndpoint.evaluation p v.arrow zero v.source_frame ◦ realize an p given v x y h) D :=
+      cone_action_One _ (LiftFiber.Source.evaluationImage p s t v ▷ _)
+    _ ≅ᶜ _ := cone_compose (cone_inverse (parameterImage D x (id₂ w)))
+      (LiftEndpoint.image p v.arrow zero v.source_frame (edge).arrow w (over).arrow
+        (edge).source_frame sf (over).sourceSquare)
+
+def targetImage : (LiftFiber.Target.evaluation p s t v ◦ realize an p given v x y h) =₁ y := by
+  apply pullback_reflect
+  calc
+    _ ≅ᶜ cone_restrict (LiftEndpoint.evaluation p v.arrow one v.target_frame ◦ realize an p given v x y h) J :=
+      cone_action_One _ (LiftFiber.Target.evaluationImage p s t v ▷ _)
+    _ ≅ᶜ _ := cone_compose (cone_inverse (parameterImage J y z))
+      (LiftEndpoint.image p v.arrow one v.target_frame (edge).arrow w (over).arrow
+        (edge).target_frame tf (over).targetSquare)
+
+local notation "e" => id₁ (Pullback p t)
+local notation "l" => DirectedPullback.left T e
+local notation "b" => DirectedPullback.right T e
+local notation "generic" => retarget_family (universalArrow T e) (id₂ _) (comp_unitL b)
+
+def assemble : MAP (DirectedPullback.category T e) (Pullback F v.arrow) := realize an p given v l b generic
+
+def assembleSource : (LiftFiber.Source.evaluation p s t v ◦ assemble an p given v) =₁ l :=
+  sourceImage an p given v l b generic
+
+def assembleTarget : (LiftFiber.Target.evaluation p s t v ◦ assemble an p given v) =₁ b :=
+  targetImage an p given v l b generic
+
+variable {r : MAP (Pullback p t) (Pullback p s)} (adj : Data (Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) given) r)
+local notation "atId" => r ◦ e
+local notation "sec" => realize an p given v atId e (HomComparison.counitAt adj e)
+
+def counitSection : Section (LiftFiber.Target.evaluation p s t v) :=
+  ⟨sec, (targetImage an p given v atId e (HomComparison.counitAt adj e)) ⁻¹⟩
+
+def counitSource : (LiftFiber.Source.evaluation p s t v ◦ (counitSection an p given v adj).section) =₁ r :=
+  comp_unitR r ∙ sourceImage an p given v atId e (HomComparison.counitAt adj e)
+end SCT.Fibration.FiberTransport.AnimaLiftAssembly

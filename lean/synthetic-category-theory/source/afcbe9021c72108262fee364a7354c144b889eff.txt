@@ -1,0 +1,92 @@
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS05_FiberwiseFibrations.FiberMapPullback
+import SCT.VolumeI.Chapter06_Functoriality.S06_FiberwiseCriteria.SS02_CocartesianFunctors.CocartesianArrowPreservation
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.CompositeCocartesianArrows
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS06_Composition.CocartesianCancellation
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS05_Comparisons.FiberTransport
+import SCT.VolumeI.Chapter02_InternalStructure.S05_SegalAxiom.SS08_NaturalityAndInterchange.NaturalitySquares.Naturality
+import SCT.Axiom.Bundles
+
+/-! Necessity in the fiberwise criterion for cocartesian fibrations.
+The naturality square of the chosen transport moves a cocartesian vertical
+arrow across a base arrow. Its two sides are cocartesian for the intervening
+functor by cancellation for a composite of projections.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk] [SCT.Axiom.Recognition]
+  [SCT.Axiom.Constructor] [SCT.Axiom.Localization] [SCT.Axiom.Universality]
+namespace SCT.Fibration.Fiberwise.TransportPreservesVerticalLifts
+open SCT SCT.Operations SCT.Fibration SCT.Fibration.CocartesianFunctor SCT.Over SCT.Theory
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.Equivalence
+open SCT.Morphism SCT.Morphism.Family SCT.Morphism.Family.Operations SCT.Morphism.HomAndSlices
+open SCT.Morphism.HomAndSlices.EndpointFiber SCT.FunctorCategory SCT.FunctorCategory.Functoriality
+open SCT.DirectedPullback SCT.Triangle.Segal SCT.Ident.Specialization SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C D S P Q : CAT Γ}
+
+/-- Changing the structure triangle carries the directed test to the
+identified projection, through a pullback with identity horizontal legs. -/
+private def changeProjection {p p' : MAP C S} (e : p' =₁ p) (a : MAP Q (Ar C))
+    (ha : IsCocartesianArrowOver p a) : IsCocartesianArrowOver p' a := by
+  let δ := (comp_unitR p) ⁻¹ ∙ (e ∙ comp_unitL p')
+  let c : Cone (id₁ S) p C := ⟨p', id₁ C, δ⟩
+  have hc : IsPullback c := isPullback_cone_identification (cone_swap_twice c)
+    (SwappedCone.isPullback (e := isPullback_from_left_isEquiv (id_isEquiv _)
+      (cone_swap c) (id_isEquiv _)))
+  exact Cocartesian.LocalBaseChange.over p' p (id₁ C) (id₁ S) δ hc a
+    (arrowOverTransport p (comp_unitL a ∙ (funPost_id _ _ ▷ a)) ha)
+
+variable (p : MAP C S) (q : MAP D S) (f : MAP C D) (h : (id₁ S ◦ p) =₁ (q ◦ f))
+  (first : IsCocartesianFibration p) (second : IsCocartesianFibration q)
+  (pres : IsCocartesian p q f h (SCT.Axiom.Rezk.rezk _) first second)
+
+/-- Every p-cocartesian arrow family is already f-cocartesian. -/
+def cancelProjection (a : MAP Q (Ar C)) (ha : IsCocartesianArrowOver p a) : IsCocartesianArrowOver f a :=
+  Cocartesian.CompositeArrows.cancelOver f q a (changeProjection (comp_unitL p ∙ h ⁻¹) a ha)
+    (preservesArrowFamilies p q f h SCT.Theory.UnivalentTheory.ofAxioms first second pres a ha)
+
+variable {s t : MAP P S} (v : MorphismFamily s t)
+local notation "X" => pullback_cone p s
+local notation "Y" => pullback_cone p t
+local notation "i" => Cone.left X
+local notation "j" => Cone.left Y
+local notation "T" => FiberTransport.Cocartesian.map p s t v (SCT.Axiom.Rezk.rezk _) first
+local notation "η" => FiberTransport.Cocartesian.liftedArrow p s t v (SCT.Axiom.Rezk.rezk _) first
+local notation "ks" => FiberInput.fiberMap p q f h s
+local notation "kt" => FiberInput.fiberMap p q f h t
+
+private def side (a : MAP Q (Pullback p s)) : IsCocartesianArrowOver f (MorphismFamily.arrow η ◦ a) := by
+  apply cancelProjection p q f h first second pres
+  intro W an r z
+  exact Functoriality.inputIsEquiv (DirectedEvaluation.source p) (comp_assoc r a (MorphismFamily.arrow η)) (id₂ _)
+    (chosenLiftCocartesianOver p (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) first (FiberInput.input p s t v)
+      (SCT.Axiom.Segal.segal _) (SCT.Axiom.Segal.segal _) (SCT.Axiom.SquareIsPullback.square_isPullback _) W an (a ◦ r) z)
+
+/-- The chosen base transport preserves the fiber functors' cocartesian
+arrows, including families over arbitrary categorical parameters. -/
+def transport (given : IsCocartesianFibration f) (alpha : MAP Q (Ar (Pullback p s)))
+    (ha : IsCocartesianArrowOver ks alpha) : IsCocartesianArrowOver kt (funPost T ◦ alpha) := by
+  let a := ev₀ ◦ alpha
+  let b := ev₁ ◦ alpha
+  let w : MorphismFamily a b := ⟨alpha, id₂ _, id₂ _⟩
+  let top := Postcomposition.map i w
+  let bottom := Postcomposition.map (j ◦ T) w
+  let left := restrict_family η a
+  let right := restrict_family η b
+  have topC : IsCocartesianArrowOver f top.arrow :=
+    FiberMapPullback.toAmbientOver p q f h s given alpha ha
+  have rightC := side p q f h first second pres v b
+  have leftC := side p q f h first second pres v a
+  have whole := Cocartesian.CompositionClosure.cocartesianOver f top right topC rightC
+  have equal := (NaturalTransformation.naturality η w (SCT.Axiom.Segal.segal C)).identification
+  have bottomC := Cocartesian.Cancellation.cocartesianOver f left bottom leftC
+    (arrowOverTransport f equal whole)
+  let c := FiberMapPullback.square p q f h t
+  apply Cocartesian.LocalBaseChange.over kt f j (pullback_cone q t).left (cone_swap c).match
+    (SwappedCone.isPullback (e := FiberMapPullback.universal p q f h t))
+  exact arrowOverTransport f ((funPost_comp T j ▷ alpha) ∙ (comp_assoc alpha (funPost T) (funPost j)) ⁻¹) bottomC
+
+end SCT.Fibration.Fiberwise.TransportPreservesVerticalLifts

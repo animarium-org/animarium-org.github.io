@@ -1,0 +1,80 @@
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS05_UniversalFamilies.SectionCylinder
+import SCT.VolumeI.Chapter06_Functoriality.S01_FunctorialityOfUniversals.SS05_UniversalFamilies.PrescribedSections
+import SCT.VolumeI.Chapter04_Fibrations.S05_AdjointSections.SS06_CobaseChange.AdjointSectionBaseCorrection
+import SCT.Axiom.Bundles
+
+/-! Totalize the counit of a local initial object. Its restriction to the
+selected section is constant by evaluation of the actual total cylinder.
+The base and section corrections give the inverse specified unit.
+
+Manuscript: Section 6.1. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Recognition]
+namespace SCT.FunctorialityUniversals.UniversalFamilies.InitialFamily
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions
+open SCT.Contexts SCT.Contexts.Recovery SCT.Contexts.Recovery.Sections
+open SCT.Contexts.Totalization SCT.Contexts.Totalization.Directed
+open SCT.Over SCT.Over.Identifications.OverBase SCT.Adjunction
+open SCT.Morphism SCT.Morphism.HomAndSlices SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Morphism.Walking SCT.Isomorphism SCT.Isomorphism.PullbackInvertibility
+open SCT.Product.Constructions SCT.Ident.Coherence SCT.Ident.Specialization
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition
+
+private def contraction {Δ : Context} {C : CAT Δ} (t : MAP One C) (initial : IsInitial t) :
+    (decode (UniversalObjects.Initial.counit t initial)).diagram ◦ productMap t (id₁ «[1]») =₁ t ◦ pr₁ := by
+  let alpha := UniversalObjects.Initial.counit t initial
+  let delta := (Equivalence.Triangles.leftUnit (UniversalObjects.Initial.sectionIdentification t)) ⁻¹
+  let normal := UniversalObjects.Initial.leftNormalization t initial
+  let compared := DiagramComparison.fromSquare
+    ((((decodedPresentation alpha).restrict t).retarget (comp_assoc t (terminate C) t) (comp_unitL t)).diagramSquare
+      (IdentificationPresentations.identificationPresentation delta) (FamilySquare.ofIdentification normal))
+  exact (delta ▷ pr₁) ∙ compared.identification
+
+variable {Γ : Context} {A : AN Γ} {W : Contexts.Core Γ (extend Γ A)}
+    (P : Products.Data W) (PU : Products.Universal W P)
+    (S : Sums.Data W) (U : Sums.Universal W P S) (O : FamilyOperations.Finite W)
+    (H : PreservesFunctorCategories O.products)
+    (e : Equiv (S.total (One : CAT (extend Γ A))) A.category)
+    (J : PreservesWalkingInterval W) {C : CAT (extend Γ A)} (t : MAP One C)
+    (initial : IsInitial t)
+
+local notation "alpha" => UniversalObjects.Initial.counit t initial
+local notation "p" => projection S e C
+local notation "s" => FunctorOverBase.functor (fromTerm P S U e t)
+local notation "rho" => FunctorOverBase.cell (fromTerm P S U e t)
+local notation "source" => Sections.Terminal.Transport.targetFrame P PU S U O e t
+local notation "target" => TotalIdentity.relative P PU S U O e C
+local notation "raw" => Totalization.Directed.transformation P PU S U O H e J alpha
+local notation "transformed" => Transformation.retarget raw source target
+local notation "epsilon" => Morphism.Family.Operations.retarget_family
+  (Transformation.family raw) (IdentificationOver.identification source) (IdentificationOver.identification target)
+local notation "presented" => Totalization.Directed.presentation P PU S U O H e J alpha
+
+private def restrictionPresentation :=
+  ((((presented).retarget (source).identification (target).identification).restrict s).retarget
+    (comp_assoc s p s) (comp_unitL s))
+
+private def restrictionDiagram : DiagramFamily (s ◦ (p ◦ s)) s :=
+  (fun {D : DiagramFamily (s ◦ (p ◦ s)) s} (_ : Presentation (leftSecond s p epsilon) D) => D)
+    (restrictionPresentation P PU S U O H e J t initial)
+
+private def restricted :
+    (identity_family s).arrow =₁ (leftSecond s p epsilon).arrow :=
+  constantArrowComparison (leftSecond s p epsilon) (restrictionPresentation P PU S U O H e J t initial)
+    (⟨s, SectionCylinder.diagramIdentification P PU S U O H e J t alpha (contraction t initial)⟩ :
+     Groupoid.ConstantPresentation (restrictionDiagram P PU S U O H e J t initial).diagram)
+
+def adjointSection : LeftAdjointSection p := by
+  let base := (transformed).overBase.arrow ⁻¹
+  let fixed := SectionBaseCorrection.Counit.counit rho epsilon base
+  let constant := restricted P PU S U O H e J t initial
+  let delta := Isomorphism.Recovery.FromConstant.identification (leftSecond s p fixed) s constant
+  let adj := SectionCounitCorrection.Base.adjunction (rho ⁻¹) fixed
+    (SectionBaseCorrection.Counit.normal rho epsilon base) delta
+    (Calculation.reverse (Isomorphism.Recovery.FromConstant.recovery (leftSecond s p fixed) s constant))
+    (Embedding.ofEquivalence identityArrow (SCT.Axiom.Recognition.recognition.toGroupoid A.witness))
+  exact ⟨s, adj, InverseData.identification (rho ⁻¹)⟩
+
+end SCT.FunctorialityUniversals.UniversalFamilies.InitialFamily

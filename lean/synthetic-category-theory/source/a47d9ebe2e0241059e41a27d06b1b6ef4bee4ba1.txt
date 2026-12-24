@@ -1,0 +1,119 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS07_IntervalLifts.IntervalSection
+import SCT.VolumeI.Chapter04_Fibrations.S06_CartesianFibrations.SS04_DirectedCriteria.DirectedLiftRecognition
+import SCT.Axiom.Bundles
+
+/-! Lift the walking arrow in an actual interval pullback. Pullbackness of
+the directed input square recovers the entire originally prescribed cone.
+
+Manuscript: Section 6.5. -/
+set_option autoImplicit false
+noncomputable section
+set_option linter.unusedSectionVars true
+variable [SCT.Axiom.Segal] [SCT.Axiom.SquareIsPullback] [SCT.Axiom.Rezk]
+namespace SCT.Fibration.IntervalTest.Ambient
+open SCT SCT.Operations SCT.Terminal SCT.Terminal.Constructions SCT.Equivalence
+open SCT.Morphism SCT.Morphism.Walking SCT.Morphism.Family SCT.Morphism.HomAndSlices
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Universality SCT.Cone.Transport
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions SCT.DirectedPullback
+open SCT.Ident.Coherence SCT.FunctorCategory SCT.FunctorCategory.Functoriality SCT.FunctorCategory.CoreOfFun
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {C S D : CAT Γ} (p : MAP C S)
+
+private def decodePost {A B : CAT Γ} (f : MAP A B) (v : MAP One (Ar A)) :
+    (f ◦ Points.decode v) =₁ Points.decode (funPost f ◦ v) := by
+  calc
+    _ =₁ Points.decode (funName (f ◦ Points.decode v)) := by exact (Points.decodeName _) ⁻¹
+    _ =₁ Points.decode (funPost f ◦ funName (Points.decode v)) := by exact Points.decodeIdentification ((funName_post _ _) ⁻¹)
+    _ =₁ _ := by exact Points.decodeIdentification (_ ◁ Realization.Objectwise.nameDecode v)
+
+variable (x : MAP One C) (t : MAP One S) (w : MorphismFamily (p ◦ x) (id₁ S ◦ t))
+local notation "baseArrow" => Points.decode w.arrow
+local notation "j" => funName (id₁ («[1]» : CAT Γ))
+local notation "original" => arrowCone p (id₁ S) x t w
+local notation "originalInput" => DirectedPullback.lift p (id₁ S) original
+local notation "total" => pullback_cone p baseArrow
+local notation "q" => pullback₂ (f := p) (g := baseArrow)
+local notation "d" => pullback₁ (f := p) (g := baseArrow)
+local notation "matching" => (pullback_match (f := p) (g := baseArrow)) ⁻¹
+local notation "unit" => DirectedEvaluation.Naturality.unitCell baseArrow
+local notation "change" => Change.map q (id₁ _) p (id₁ _) d baseArrow baseArrow matching unit
+local notation "diagramSquare" => Change.PullbackSquares.diagramCone q (id₁ _) p (id₁ _) d baseArrow baseArrow matching unit
+
+private def diagramUniversal : IsPullback diagramSquare := by
+  apply Change.PullbackSquares.diagramIsPullback
+  let baseSquare := cone_swap total
+  let unitSquare : Cone baseArrow (id₁ S) «[1]» := ⟨id₁ _, baseArrow, unit⟩
+  exact Pullback.ProductSquares.isPullback baseSquare unitSquare
+    (SwappedCone.isPullback (e := pullback_cone_isPullback p baseArrow))
+    (isPullback_from_left_isEquiv (id_isEquiv _) unitSquare (id_isEquiv _))
+
+private def wanted : Cone (funPost (C := «[1]») baseArrow) (diagram p (id₁ S)) One :=
+  ⟨j, originalInput, (DirectedPullback.liftImage p (id₁ S) original).left ⁻¹ ∙
+    (Realization.Objectwise.nameDecode _ ∙ (Points.nameIdentification (comp_unitR baseArrow) ∙ funName_post _ _))⟩
+
+def input := UniversalCone.factor (e := diagramUniversal p x t w) (wanted p x t w)
+def inputImage : cone_restrict (input p x t w) diagramSquare ≅ᶜ wanted p x t w :=
+  UniversalCone.β (e := diagramUniversal p x t w) _
+
+local notation "i" => input p x t w
+variable (a : MAP One (Ar (Pullback p (Points.decode w.arrow))))
+variable (img : cone_restrict a (DirectedEvaluation.sourceCone (pullback₂ (f := p) (g := Points.decode w.arrow))) ≅ᶜ
+  cone_restrict (input p x t w) (cone (pullback₂ (f := p) (g := Points.decode w.arrow)) (id₁ «[1]»)))
+local notation "projected" => funPost (C := «[1]») d ◦ a
+
+def intervalArrow : (funPost q ◦ a) =₁ j :=
+  (inputImage p x t w).left ∙ img.left
+
+/-- The directed pullback comparison retains both specified vertices and
+their pairing with the original base arrow. -/
+def projectionImage : cone_restrict projected (DirectedEvaluation.sourceCone p) ≅ᶜ original := by
+  have lifted : (DirectedEvaluation.source q ◦ a) =₁ i := by
+    apply pullback_reflect
+    calc
+      _ ≅ᶜ cone_restrict a (cone_restrict (DirectedEvaluation.source q) (cone q (id₁ _))) := by
+        exact cone_inverse (cone_restrict_assoc _ _ _)
+      _ ≅ᶜ cone_restrict a (DirectedEvaluation.sourceCone q) := by
+        exact cone_identification_restrict_One _ (DirectedEvaluation.sourceImage q)
+      _ ≅ᶜ _ := by exact img
+  have natural : (DirectedEvaluation.source p ◦ projected) =₁ originalInput := by
+    calc
+      _ =₁ (DirectedEvaluation.source p ◦ funPost d) ◦ a := by exact (comp_assoc _ _ _) ⁻¹
+      _ =₁ (change ◦ DirectedEvaluation.source q) ◦ a := by
+        exact (DirectedEvaluation.Naturality.sourceLaw q p d baseArrow matching) ⁻¹ ▷ a
+      _ =₁ change ◦ (DirectedEvaluation.source q ◦ a) := by exact comp_assoc _ _ _
+      _ =₁ change ◦ i := by exact change ◁ lifted
+      _ =₁ _ := by exact (inputImage p x t w).right
+  calc
+    _ ≅ᶜ cone_restrict projected (cone_restrict (DirectedEvaluation.source p) (cone p (id₁ S))) := by
+      exact cone_identification_restrict_One _ (cone_inverse (DirectedEvaluation.sourceImage p))
+    _ ≅ᶜ cone_restrict (DirectedEvaluation.source p ◦ projected) (cone p (id₁ S)) := by exact cone_restrict_assoc _ _ _
+    _ ≅ᶜ cone_restrict originalInput (cone p (id₁ S)) := by exact cone_action_One _ natural
+    _ ≅ᶜ _ := by exact DirectedPullback.liftImage _ _ _
+
+/-- Pullbacks along individual base arrows suffice for the ambient field of
+the local fibration structure. -/
+private def localLift
+    (along : (b : MAP «[1]» S) → IsCocartesianFibration (pullback₂ (f := p) (g := b))) :
+    Sigma fun arrow : MAP One (Ar C) =>
+      IsLocallyCocartesianArrow p arrow × ConeIdentification₁
+        (cone_restrict arrow (DirectedEvaluation.sourceCone p)) original := by
+  let given := along (Points.decode w.arrow)
+  let chosen := SCT.Theory.SegalTheory.cocartesianLiftExists q given (SCT.Axiom.Rezk.rezk _) (input p x t w)
+  let up := chosen.1
+  let result := funPost (C := «[1]») d ◦ up
+  have named : IsCocartesianArrow q (funName (Points.decode up)) := by
+    let h := chosen.2.1
+    exact fun P an z => EndpointFiber.Functoriality.inputIsEquiv (DirectedEvaluation.source q)
+      (Realization.Objectwise.nameDecode up ▷ terminate P) (id₂ _) (h P an z)
+  have rawBase : (q ◦ Points.decode up) =₁ id₁ _ :=
+    Points.decodeName _ ∙ (Points.decodeIdentification (SCT.Fibration.IntervalTest.Ambient.intervalArrow p x t w up chosen.2.2) ∙ decodePost q up)
+  exact ⟨result, Section.diagonalCocartesian total (Points.decode up) (Points.decode result)
+    (decodePost d up) rawBase (pullback_cone_isPullback _ _) (along _) named,
+    SCT.Fibration.IntervalTest.Ambient.projectionImage p x t w up chosen.2.2⟩
+
+def localLifts
+    (along : (b : MAP «[1]» S) → IsCocartesianFibration (pullback₂ (f := p) (g := b))) :
+    LocallyCocartesianLifts p := fun x t w => localLift p x t w along
+
+end SCT.Fibration.IntervalTest.Ambient
+end

@@ -1,0 +1,208 @@
+import SCT.VolumeI.Chapter06_Functoriality.S02_PointwiseCriteria.SS04_SliceCriterion.SliceFibrations
+import SCT.VolumeI.Chapter06_Functoriality.S03_UniversalArrowsAndAdjoints.SS05_HomCriterion.FibrationHomFibers
+import SCT.VolumeI.Chapter01_Language.S03_ConesAndPullbacks.SS08_Embeddings.EquivalentLegs.EquivalentLegs
+
+/-! # Representable fibers
+
+Pending merge into FibrationHomFibers.
+
+Fix y in E over B and t in B. Arrows to y whose source lies over t give
+a span from the fiber of E at t to Hom(t, p y). Forgetting the arrow is
+an equivalence when y is terminal. Projecting the arrow is an equivalence
+when p is a right fibration. We also treat arrows out of an initial object.
+
+Manuscript: Section 6.2. -/
+set_option autoImplicit false
+noncomputable section
+namespace SCT.UniversalArrows.FibrationHomFibers
+open SCT SCT.Operations SCT.Morphism SCT.Morphism.HomAndSlices
+open SCT.Morphism.Family SCT.Morphism.Family.Operations
+open SCT.Terminal SCT.Terminal.Constructions SCT.Ident.Specialization
+open scoped SCT.Morphism.Family.Calculation
+open SCT.Cone SCT.Cone.Identifications SCT.Cone.Transport SCT.Cone.Universality
+open SCT.Pullback SCT.Pullback.Squares SCT.Pullback.Constructions
+open SCT.Fibration SCT.FunctorCategory.Functoriality SCT.Equivalence SCT.Ident.Coherence
+open scoped SCT SCT.Operations SCT.Ident.Coherence.Composition SCT.Cone.Calculation
+variable {Γ : Context} {E B U P A : CAT Γ} (p : MAP E B)
+
+namespace Families
+variable (u : MAP U E) (t : MAP P B)
+local notation "S" => pullback_cone (p ◦ u) t
+
+/-- View the pullback of U over t as a square over E and t. -/
+def square : Cone p t (Pullback (p ◦ u) t) :=
+  Composite.cone u p S
+
+/-- If U → E is an equivalence, the same square presents the pullback of E. -/
+def universal (e : IsEquiv u) : IsPullback (square p u t) :=
+  EquivalentLegs.compositeIsPullback u p t e S (pullback_cone_isPullback _ _)
+
+/-- It suffices to test the square over the identity family of B. -/
+def ofIdentity (h : IsPullback (square p u (id₁ B))) : IsEquiv u :=
+  let projection := pullback₁_isEquiv (p ◦ u) (id₁ B) (id_isEquiv B)
+  let composite := left_isEquiv_from_isPullback (id_isEquiv B) (square p u (id₁ B)) h
+  equiv_cancel_right _ u projection composite
+
+variable (fiber : Cone p t A) (given : IsPullback fiber)
+
+/-- The map on pullbacks induced by U → E, with the given presentation over t. -/
+def forget : MAP (Pullback (p ◦ u) t) A :=
+  UniversalCone.factor (s := fiber) (e := given) (square p u t)
+
+/-- The map on pullbacks preserves the object, the parameter and their matching. -/
+def forgetImage :
+    cone_restrict (forget p u t fiber given) fiber ≅ᶜ square p u t :=
+  UniversalCone.β (s := fiber) (e := given) _
+
+/-- Pulling an equivalence back to a family gives an equivalence. -/
+def forgetIsEquiv (e : IsEquiv u) : IsEquiv (forget p u t fiber given) :=
+  let triangle := UniversalCone.factor_triangle (s := fiber) (e := given) (square p u t)
+  let pulledBack := universal p u t e
+  equiv_cancel_left _ _ given (equiv_transport (triangle ⁻¹) pulledBack)
+
+end Families
+
+namespace Projection
+variable {V : CAT Γ} {u : MAP U E} {v : MAP V B}
+  (j : MAP U V) (over : (v ◦ j) =₁ (p ◦ u)) (t : MAP P B)
+  (fiber : Cone v t A) (given : IsPullback fiber)
+local notation "S" => pullback_cone (p ◦ u) t
+local notation "lifted" => Composite.cone j v (cone_change_left (over ⁻¹) S)
+
+/-- Project a family along j and preserve the identification over the base. -/
+def map : MAP (Pullback (p ◦ u) t) A :=
+  UniversalCone.factor (s := fiber) (e := given) lifted
+
+/-- The projected family agrees with j on the first leg and preserves the parameter. -/
+def image :
+    cone_restrict (map p j over t fiber given) fiber ≅ᶜ lifted :=
+  UniversalCone.β (s := fiber) (e := given) lifted
+
+/-- An equivalence over B induces an equivalence on the families over t. -/
+def isEquiv (e : IsEquiv j) : IsEquiv (map p j over t fiber given) :=
+  let changed := isPullback_change_left (over ⁻¹) S (pullback_cone_isPullback _ _)
+  let projected := EquivalentLegs.compositeIsPullback j v t e _ changed
+  let triangle := UniversalCone.factor_triangle (s := fiber) (e := given) lifted
+  equiv_cancel_left _ _ given (equiv_transport (triangle ⁻¹) projected)
+
+end Projection
+
+namespace Right
+
+variable (y : MAP One E) (t : MAP One B) (given : IsRightFibration p)
+local notation "j" => Pointwise.SliceComparison.map p y
+local notation "ej" => Pointwise.SliceAction.sliceIsEquiv y p given
+local notation "frame" => Pointwise.SliceComparison.projection p y
+local notation "u" => slice_projection y
+local notation "v" => slice_projection (p ◦ y)
+local notation "baseHom" => HomTransport.Slice.inputSquare t (p ◦ y)
+local notation "baseUniversal" => HomTransport.Slice.inputUniversal t (p ◦ y)
+
+/-- Project an arrow into y with source over t to an arrow in B. -/
+def project : MAP (Pullback (p ◦ u) t) (Hom B t (p ◦ y)) :=
+  Projection.map p j frame t baseHom baseUniversal
+
+/-- The projected arrow has the specified source and target identifications. -/
+def projectImage :
+    cone_restrict (project p y t) baseHom ≅ᶜ
+      Composite.cone j v (cone_change_left (frame ⁻¹) (pullback_cone (p ◦ u) t)) :=
+  Projection.image p j frame t baseHom baseUniversal
+
+local notation "projected" => Composite.cone j v
+  (cone_change_left (frame ⁻¹) (pullback_cone (p ◦ u) t))
+local notation "normalized" => cone_change_legs projected (Cone.left projected)
+  (terminate _) (id₂ _) (terminal_identification _ _)
+
+/-- The family underlying the projected Hom map is the restriction of the
+slice family, with its source identified with t. -/
+def projectRead :
+    HomComposition.read t (p ◦ y) (project p y t) ≅ₘ
+      retarget_family (restrict_family (sliceFamily (p ◦ y)) (Cone.left projected))
+        (Cone.match normalized) (const_pre (p ◦ y) (Cone.left projected)) :=
+  let normalizedImage := cone_change_legs_β projected (Cone.left projected)
+    (terminate _) (id₂ _) (terminal_identification _ _)
+  let image := cone_compose normalizedImage (projectImage p y t)
+  HomTransport.Slice.readFiberImage t (p ◦ y) (project p y t)
+    (Cone.left projected) (Cone.match normalized) image
+
+/-- For a right fibration the projection on these arrows is an equivalence. -/
+def projectIsEquiv : IsEquiv (project p y t) :=
+  Projection.isEquiv p j frame t baseHom baseUniversal ej
+
+variable {F : CAT Γ} (fiber : Cone p t F) (uf : IsPullback fiber)
+  (terminal : IsTerminal y)
+local notation "uniqueArrow" => Families.forgetIsEquiv p u t fiber uf terminal
+
+/-- A terminal object gives a map from the fiber to Hom(t, p y)
+by projecting the unique arrow into y. -/
+def represent : MAP F (Hom B t (p ◦ y)) :=
+  project p y t ◦ IsEquiv.inverse uniqueArrow
+
+/-- A right fibration with a terminal object y has fibers represented by p y. -/
+def representIsEquiv : IsEquiv (represent p y t fiber uf terminal) :=
+  let lift := equiv_inverse uniqueArrow
+  let projectArrow := projectIsEquiv p y t given
+  equiv_compose _ _ lift projectArrow
+
+end Right
+
+namespace Left
+
+variable (y : MAP One E) (t : MAP One B) (given : IsLeftFibration p)
+local notation "j" => Pointwise.CosliceComparison.map p y
+local notation "ej" => Pointwise.SliceAction.cosliceIsEquiv y p given
+local notation "frame" => Pointwise.CosliceComparison.projection p y
+local notation "u" => coslice_projection y
+local notation "v" => coslice_projection (p ◦ y)
+local notation "baseHom" => HomTransport.Coslice.inputSquare (p ◦ y) t
+local notation "baseUniversal" => HomTransport.Coslice.inputUniversal (p ◦ y) t
+
+/-- Project an arrow out of y with target over t to an arrow in B. -/
+def project : MAP (Pullback (p ◦ u) t) (Hom B (p ◦ y) t) :=
+  Projection.map p j frame t baseHom baseUniversal
+
+/-- The projected arrow has the specified source and target identifications. -/
+def projectImage :
+    cone_restrict (project p y t) baseHom ≅ᶜ
+      Composite.cone j v (cone_change_left (frame ⁻¹) (pullback_cone (p ◦ u) t)) :=
+  Projection.image p j frame t baseHom baseUniversal
+
+local notation "projected" => Composite.cone j v
+  (cone_change_left (frame ⁻¹) (pullback_cone (p ◦ u) t))
+local notation "normalized" => cone_change_legs projected (Cone.left projected)
+  (terminate _) (id₂ _) (terminal_identification _ _)
+
+/-- The family underlying the projected Hom map is the restriction of the
+coslice family, with its target identified with t. -/
+def projectRead :
+    HomComposition.read (p ◦ y) t (project p y t) ≅ₘ
+      retarget_family (restrict_family (cosliceFamily (p ◦ y)) (Cone.left projected))
+        (const_pre (p ◦ y) (Cone.left projected)) (Cone.match normalized) :=
+  let normalizedImage := cone_change_legs_β projected (Cone.left projected)
+    (terminate _) (id₂ _) (terminal_identification _ _)
+  let image := cone_compose normalizedImage (projectImage p y t)
+  HomTransport.Coslice.readFiberImage (p ◦ y) t (project p y t)
+    (Cone.left projected) (Cone.match normalized) image
+
+/-- For a left fibration the projection on these arrows is an equivalence. -/
+def projectIsEquiv : IsEquiv (project p y t) :=
+  Projection.isEquiv p j frame t baseHom baseUniversal ej
+
+variable {F : CAT Γ} (fiber : Cone p t F) (uf : IsPullback fiber)
+  (initial : IsInitial y)
+local notation "uniqueArrow" => Families.forgetIsEquiv p u t fiber uf initial
+
+/-- An initial object gives a map from the fiber to Hom(p y, t)
+by projecting the unique arrow out of y. -/
+def represent : MAP F (Hom B (p ◦ y) t) :=
+  project p y t ◦ IsEquiv.inverse uniqueArrow
+
+/-- A left fibration with an initial object y has fibers represented by p y. -/
+def representIsEquiv : IsEquiv (represent p y t fiber uf initial) :=
+  let lift := equiv_inverse uniqueArrow
+  let projectArrow := projectIsEquiv p y t given
+  equiv_compose _ _ lift projectArrow
+
+end Left
+
+end SCT.UniversalArrows.FibrationHomFibers
