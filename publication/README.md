@@ -10,14 +10,13 @@ repositories own the source, converter, and validated candidate for each work.
 | `stable-homotopy-higher-algebra` | `build-web.ps1` in `Notes/Text book SHT+HA` |
 | `topos-theory` | `build-layered-notes.ps1` in `Notes/Topos theory` |
 | `synthetic-category-theory` | `build-web.ps1` in `Synthetic Category Theory/Web/library-edition` |
-| `bimodules-and-their-composition` | `Bimodules/build.ps1` in `Notes/Text book SHT+HA` |
 | `further-topics-in-higher-algebra` | `node web/build.mjs` in `Notes/Further topics in higher algebra` |
 
 ### Bimodules and their composition
 
-Build the independent article with `.\Bimodules\build.ps1` in the SHT repository. Install `bimodules-and-their-composition` before `stable-homotopy-higher-algebra` when updating both. The article uses the shared consent setting for AI-generated mathematics. Its PDF shortcut opens its reader. The old SHT addresses remain in the SHT ledger, including the alias from the former authorship bookmark to `#authorship`.
+Build the chapter with the other texts in `Notes/Further topics in higher algebra` using `node web/build.mjs`. Publish that collection before updating the book. Its third text has six independently numbered sections and uses the same consent setting and PDF viewer as the other chapters.
 
-The [migration and proof notes](bimodules-links.json) preserve the 22 tags that predate the separate work. The tag checker verifies both sides of each transfer. New article tags start at B000. Only the works named in `RedirectWorks` can receive cross-work redirects, and their installed addresses and fragments must be live. The web publisher inserts the proof notes on the SHT entry and section pages. The reader reveals them only when AI-generated mathematics is enabled.
+The [migration and proof notes](bimodules-links.json) preserve the 22 tags originally assigned in the book. The former book and standalone addresses lead directly to the series. Keep the standalone lock and redirect pages, including the two PDF shortcuts. The four bibliography bookmarks on the former landing page now lead to the end of §6. The publisher checks the target ledger before inserting the ten opt-in proof links on SHT entry and section pages.
 
 After installation, run `node publication/test-bimodules.mjs`. This checks redirects, anchors, tag links and the reader with consent both off and on. It starts and closes its own loopback server and browser.
 

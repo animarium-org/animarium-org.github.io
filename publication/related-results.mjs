@@ -49,7 +49,7 @@ function blockEnd(html, start) {
 export function installOptionalProofs(root, stage, contract) {
   const file = path.join(root, 'publication/bimodules-links.json');
   if (!fs.existsSync(file)) return;
-  const {Source, WorkId, Proofs} = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const {Source, WorkId, Chapter, Proofs} = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (contract.WorkId !== Source) return;
   const registry = new Map(JSON.parse(fs.readFileSync(path.join(root, "publication/entry-tags.json"), "utf8")).Tags);
   const targetPages = JSON.parse(fs.readFileSync(path.join(root, 'publication/locks', WorkId + '.json'), 'utf8')).Routes;
@@ -67,7 +67,7 @@ export function installOptionalProofs(root, stage, contract) {
       if (!page || (fragment && !page.Fragments.some(f => f.Id === fragment && f.Status === 'live'))) throw Error('Broken proof link ' + href);
       return '<p><a href="'+escape(href)+'">'+escape(locator)+'</a> · '+escape(note)+'</p>';
     }).join('');
-    const content = '<template data-optional-proof="'+source+'"><div class="ai-proof-note" role="note"><strong>AI-generated · <a href="/'+WorkId+'/#authorship">'+escape(notes[0].title)+'</a></strong>'+rows+'</div></template>';
+    const content = '<template data-optional-proof="'+source+'"><div class="ai-proof-note" role="note"><strong>AI-generated · <a href="/'+WorkId+'/'+Chapter+'/#authorship">'+escape(notes[0].title)+'</a></strong>'+rows+'</div></template>';
     for (const page of pages) {
       const filename = path.join(stage, page.Path, 'index.html');
       let html = fs.readFileSync(filename,'utf8');

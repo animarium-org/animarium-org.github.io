@@ -3,22 +3,26 @@ import fs from 'node:fs';
 import {server} from './serve-local.mjs';
 import {launchBrowser,waitFor} from './reader-shell-v1/browser-harness.mjs';
 const json=f=>JSON.parse(fs.readFileSync('publication/'+f+'.json','utf8'));
-const {Source,WorkId,Entries,Proofs}=json('bimodules-links');
-const base='/'+WorkId+'/',sht='/'+Source+'/';
+const {Source,WorkId,Chapter,PreviousWork,Entries,Proofs}=json('bimodules-links');
+const work='/'+WorkId+'/',base=work+Chapter+'/',sht='/'+Source+'/';
 const tags=new Map(json('entry-tags').Tags);
-const article=json('locks/'+WorkId).Routes;
+const article=json('locks/'+WorkId).Routes.filter(r=>r.Path.startsWith(base)||Entries.some(e=>e.Target===r.Path));
+const previous=json('locks/'+PreviousWork).Routes;
 const book=json('locks/'+Source).Routes;
 const html=url=>fs.readFileSync('.'+url+'index.html','utf8');
-const redirects=book.filter(r=>r.Target?.startsWith(base));
+const redirects=book.filter(r=>article.some(a=>a.Path===r.Target));
 const full=!process.argv.includes('--article-only');
 if(full){
  assert.equal(redirects.length,29);
- for(const r of redirects){
+ assert.equal(previous.length,30);
+ assert.equal(article.length,30);
+ assert.equal(article.filter(p=>p.Kind==='section').length,6);
+ for(const r of [...redirects,...previous]){
    const dest=article.find(a=>a.Path===r.Target&&a.Status==='live');
    assert(dest&&html(r.Path).includes('href="'+r.Target+'"'),r.Path);
    for(const f of r.Fragments){
-     assert(f.Target.startsWith(dest.Path+'#') && html(r.Path).includes(f.Target),f.Id);
-     assert(dest.Fragments.some(g=>dest.Path+'#'+g.Id===f.Target),f.Target);
+     assert(html(r.Path).includes(f.Target),f.Id);
+     assert(article.some(p=>p.Fragments.some(g=>g.Status==='live' && p.Path+'#'+g.Id===f.Target)),f.Target);
    }
  }
  assert.equal(Entries.length,22);
@@ -32,7 +36,7 @@ if(full){
      assert(t?.includes('href="'+n.href+'"')&&t.includes(n.note),Path);
    }
  }
- console.log(redirects.length,'redirects,',redirects.reduce((n,r)=>n+r.Fragments.length,0),'anchors and both presentations of',Proofs.length,'notes verified.');
+ console.log(redirects.length+previous.length,'redirects,',[...redirects,...previous].reduce((n,r)=>n+r.Fragments.length,0),'anchors and both presentations of',Proofs.length,'notes verified.');
 }
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
@@ -54,7 +58,11 @@ try{
  await until('document.querySelector("#ai-consent")?.open && !document.querySelector("h1")','direct link consent');
  await evaluate('document.querySelector("[data-ai-continue]").click()');
  await until('document.getElementById("authorship") && document.querySelector("mjx-container") && !document.querySelector("[aria-busy]")','author and article');
- assert(await evaluate('document.querySelector("#authorship").innerText.includes("not yet independently verified")'));
+ assert(await evaluate('document.querySelector("#authorship").innerText.includes("not yet been independently verified")'));
+ if(full){
+   await go('/'+PreviousWork+'/#references',base+'modules-over-a-commutative-algebra/#references');
+   await go('/'+PreviousWork+'/entry/bimodules-and-linear-functors/',tags.get('01KB'));
+ }
  await go('/');
  assert(await evaluate('!document.querySelector("#ai-collection").hidden && !!document.querySelector("#ai-collection a[href=\\\"'+base+'\\\"]")'));
  await go('/tag/01KB/',tags.get('01KB'));
