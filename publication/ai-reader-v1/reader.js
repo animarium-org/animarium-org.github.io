@@ -1,5 +1,6 @@
 // AI prose and the Lean formalization have independent consent.
 (() => {
+ const mathjax=document.currentScript?.dataset.mathjax || '/further-topics-in-higher-algebra/_assets/mathjax/tex-chtml.js';
  const key='animarium:ai-mathematics:v1:consent';
  let pageOnly=false;
  const read=()=>{try{return pageOnly||localStorage.getItem(key)==='yes'}catch{return pageOnly}};
@@ -91,7 +92,7 @@
    article.setAttribute('aria-busy','true');
    typeset.observe(article,{childList:true,subtree:true});
    const script=document.createElement('script');
-   script.src='/further-topics-in-higher-algebra/_assets/mathjax/tex-chtml.js';
+   script.src=mathjax;
    const fallback=()=>{article.removeAttribute('aria-busy');typeset.disconnect()};
    script.onerror=fallback;
    script.onload=()=>MathJax.startup.promise.catch(fallback);

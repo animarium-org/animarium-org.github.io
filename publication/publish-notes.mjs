@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { installRelatedResult } from "./related-results.mjs";
+import { installRelatedResult, installOptionalProofs } from "./related-results.mjs";
 import { renderNotice } from "./notice.mjs";
 import { installEntryLinks, loadPublicationTags } from "./entry-tags.mjs";
 import { validateReaderShell } from "./reader-shell-v1/install.mjs";
@@ -134,6 +134,9 @@ function fileHash(filePath) {
 }
 
 function validateLocalReferences(root, publicBase) {
+  // A chapter sidebar links to the same sections on hundreds of pages.
+  // Cache only for this pass so the staged bundle gets an independent check.
+  const resolved = new Map(), anchors = new Map();
   const htmlFiles = fs.readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith(".html"))
     .map((entry) => path.join(entry.parentPath, entry.name));
@@ -165,11 +168,16 @@ function validateLocalReferences(root, publicBase) {
         target = rel.startsWith('/_assets/') ? assertManagedPath(root,path.resolve(root,rel.slice(1)),'asset') : routeDocument(root,rel);
       }
       else target = path.resolve(path.dirname(htmlPath), decodedPath);
-      if (fs.existsSync(target) && fs.statSync(target).isDirectory()) target = path.join(target, "index.html");
-      if (!fs.existsSync(target)) throw new Error(`${path.relative(root, htmlPath)} links to missing local target ${reference}.`);
+      if (!resolved.has(target)) {
+        const file = fs.existsSync(target) && fs.statSync(target).isDirectory() ? path.join(target, "index.html") : target;
+        if (!fs.existsSync(file)) throw new Error(path.relative(root, htmlPath) + " links to missing local target " + reference);
+        resolved.set(target, file);
+      }
+      target = resolved.get(target);
       if (rawFragment && target.endsWith(".html")) {
         const fragment = decodeURIComponent(rawFragment);
-        if (!htmlIds(fs.readFileSync(target, "utf8")).includes(fragment)) {
+        if (!anchors.has(target)) anchors.set(target, new Set(htmlIds(fs.readFileSync(target, "utf8"))));
+        if (!anchors.get(target).has(fragment)) {
           throw new Error(`${path.relative(root, htmlPath)} links to missing fragment ${reference}.`);
         }
       }
@@ -245,7 +253,24 @@ function validateCandidate(sourceRoot, contract, workId, publicBase) {
   return routes;
 }
 
-function loadRetirements(filePath, workId, publicBase) {
+// Cross-work redirects must name a live page (and a live anchor, if any)
+ // in a work explicitly authorized by the source configuration.
+function redirectDestinations(root, works) {
+  const destinations = new Map();
+  for (const id of works || []) {
+    if (!/^[a-z0-9-]+$/.test(id)) throw Error('Invalid redirect work');
+    const lock = readJson(path.join(root, 'publication/locks', id + '.json'), 'destination ledger');
+    if (lock.WorkId !== id || lock.PublicBase !== '/' + id + '/') throw Error('Unexpected redirect work ' + id);
+    for (const page of lock.Routes.filter(r => r.Status === 'live')) {
+      normalizeFullRoute(page.Path, lock.PublicBase);
+      const ids = new Set(htmlIds(fs.readFileSync(routeDocument(root, page.Path), 'utf8')));
+      destinations.set(page.Path, new Set(page.Fragments.filter(f => f.Status === 'live' && ids.has(f.Id)).map(f => f.Id)));
+    }
+  }
+  return destinations;
+}
+
+function loadRetirements(filePath, workId, publicBase, external) {
   const data = readJson(filePath, "retirement registry");
   if (data.SchemaVersion !== 1 || data.WorkId !== workId) throw new Error("The retirement registry does not match the configured work.");
   const routes = new Map();
@@ -255,7 +280,9 @@ function loadRetirements(filePath, workId, publicBase) {
     if (!new Set(["redirect", "tombstone"]).has(rule.Action)) throw new Error(`Route retirement ${rule.Path} has invalid action ${rule.Action}.`);
     if (rule.Action === "redirect") {
       if (!rule.Target) throw new Error(`Route redirect ${rule.Path} has no Target.`);
-      normalizeFullRoute(splitTarget(rule.Target).Path, publicBase);
+      const target = splitTarget(rule.Target);
+      if (!external.has(target.Path)) normalizeFullRoute(target.Path, publicBase);
+      else if (target.Fragment && !external.get(target.Path).has(target.Fragment)) throw Error('Invalid redirect anchor');
     } else if (rule.Target) throw new Error(`Route tombstone ${rule.Path} must not have a Target.`);
     if (routes.has(rule.Path)) throw new Error(`The retirement registry repeats route ${rule.Path}.`);
     routes.set(rule.Path, rule);
@@ -268,14 +295,14 @@ function loadRetirements(filePath, workId, publicBase) {
     if (!new Set(["alias", "tombstone"]).has(rule.Action)) throw new Error(`Fragment retirement ${rule.Path}#${rule.Fragment} has invalid action ${rule.Action}.`);
     if (rule.Action === "alias") {
       const target = splitTarget(rule.Target || "");
-      normalizeFullRoute(target.Path, publicBase);
+      if (!external.has(target.Path)) normalizeFullRoute(target.Path, publicBase);
       validateFragmentId(target.Fragment, "target");
     } else if (rule.Target) throw new Error(`Fragment tombstone ${rule.Path}#${rule.Fragment} must not have a Target.`);
     const key = `${rule.Path}#${rule.Fragment}`;
     if (fragments.has(key)) throw new Error(`The retirement registry repeats ${key}.`);
     fragments.set(key, rule);
   }
-  return { Routes: routes, Fragments: fragments };
+  return { Routes: routes, Fragments: fragments, external };
 }
 
 function candidateLedgerRoute(route, publicBase) {
@@ -293,8 +320,9 @@ function candidateLedgerRoute(route, publicBase) {
   };
 }
 
-function targetFragmentExists(target, currentRoutes, publicBase) {
+function targetFragmentExists(target, currentRoutes, publicBase, external) {
   const parsed = splitTarget(target);
+  if (!parsed.Path.startsWith(publicBase)) return external.get(parsed.Path)?.has(parsed.Fragment) ?? false;
   const route = currentRoutes.get(relativeRoute(publicBase, parsed.Path));
   return Boolean(route && parsed.Fragment && route.FragmentsById.has(parsed.Fragment));
 }
@@ -360,7 +388,7 @@ function buildLedger(contract, currentRoutes, previous, retirements, publicBase)
       } else {
         const target = splitTarget(rule.Target);
         const inferredTarget = target.Fragment ? rule.Target : `${target.Path}#${priorFragment.Id}`;
-        if (!target.Fragment && !targetFragmentExists(inferredTarget, currentRoutes, publicBase)) {
+        if (!target.Fragment && !targetFragmentExists(inferredTarget, currentRoutes, publicBase, retirements.external)) {
           throw new Error(`Route redirect ${fullPath} cannot preserve fragment #${priorFragment.Id}. Add a fragment alias or tombstone.`);
         }
         next.Fragments.push({ Id: priorFragment.Id, Kind: priorFragment.Kind, Status: "redirect", Target: inferredTarget, Added: rule.Added, Reason: rule.Reason });
@@ -403,10 +431,10 @@ function buildLedger(contract, currentRoutes, previous, retirements, publicBase)
   for (const route of nextRoutes.values()) {
     if (route.Status === "redirect") {
       const targetPath = splitTarget(route.Target).Path;
-      if (!currentRoutes.has(relativeRoute(publicBase, targetPath))) throw new Error(`Redirect ${route.Path} targets non-current route ${targetPath}.`);
+      if (!retirements.external.has(targetPath) && !currentRoutes.has(relativeRoute(publicBase, targetPath))) throw new Error(`Redirect ${route.Path} targets non-current route ${targetPath}.`);
     }
     for (const fragment of route.Fragments) {
-      if (fragment.Status === "redirect" && !targetFragmentExists(fragment.Target, currentRoutes, publicBase)) {
+      if (fragment.Status === "redirect" && !targetFragmentExists(fragment.Target, currentRoutes, publicBase, retirements.external)) {
         throw new Error(`Fragment redirect ${route.Path}#${fragment.Id} targets a missing current fragment.`);
       }
     }
@@ -423,6 +451,7 @@ function buildLedger(contract, currentRoutes, previous, retirements, publicBase)
 }
 
 function relativeHref(fromRoute, target) {
+  if (fromRoute.split("/")[1] !== target.split("/")[1]) return target;
   const parsed = splitTarget(target);
   let href = path.posix.relative(fromRoute, parsed.Path);
   if (!href) href = "./";
@@ -440,7 +469,7 @@ function retirementStyles() {
 function renderRouteRetirement(route, contract, publicBase) {
   const title = route.Status === "redirect" ? "Page moved" : "Page retired";
   const canonical = route.Status === "redirect"
-    ? new URL(splitTarget(route.Target).Path.slice(publicBase.length), contract.CanonicalBase).href
+    ? new URL(splitTarget(route.Target).Path, contract.CanonicalBase).href
     : new URL(route.Path.slice(publicBase.length), contract.CanonicalBase).href;
   const fragmentNotices = route.Fragments.map((fragment) => {
     // The main notice already explains these anchors. Keep the old IDs.
@@ -745,7 +774,7 @@ function replacePublication(websiteRoot, stageRoot, publicRoot, stagedPdf, publi
   }
 }
 
-export function publishWork(configPath, { checkOnly = false, websiteRoot = defaultWebsiteRoot, publishedOn = new Date() } = {}) {
+export function publishWork(configPath, { checkOnly = false, websiteRoot = defaultWebsiteRoot, publishedOn = new Date(), inspectStage } = {}) {
   const root = path.resolve(websiteRoot);
   const config = readJson(path.resolve(configPath), "publication configuration");
   if (config.SchemaVersion !== 1) throw new Error("The publication configuration has an unsupported schema version.");
@@ -785,7 +814,7 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
   const contract = readJson(contractPath, "candidate public contract");
   const currentRoutes = validateCandidate(sourceRoot, contract, config.WorkId, publicBase);
   if (fs.existsSync(path.join(sourceRoot, "_meta", "reader-build.json"))) validateReaderShell(sourceRoot);
-  const retirements = loadRetirements(retirementPath, config.WorkId, publicBase);
+  const retirements = loadRetirements(retirementPath, config.WorkId, publicBase, redirectDestinations(root, config.RedirectWorks));
   const hasPublishedLock = fs.existsSync(lockPath);
   if (!hasPublishedLock && (fs.existsSync(publicRoot) || fs.existsSync(publicPdf))) {
     throw new Error(`Refusing to replace unmanaged public artifacts for ${config.WorkId} without a lockfile.`);
@@ -826,7 +855,7 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
       fs.mkdirSync(path.dirname(stagedPdf), { recursive: true });
       fs.copyFileSync(sourcePdf, stagedPdf);
     } else {
-      writePdfRedirect(stagedPdf, named ? publicBase : externalPdfUrl, config.WorkId, named ? (config.Title || config.WorkId) : null);
+      writePdfRedirect(stagedPdf, named ? (named.length === 1 ? publicBase + named[0].Viewer.slice(1) : publicBase) : externalPdfUrl, config.WorkId, named ? (config.Title || config.WorkId) : null);
       if (named) for (const pdf of ledger.ReadingPdfs) {
         if (fileHash(path.join(stageRoot,pdf.File)) !== pdf.Sha256) throw Error('Stale named PDF '+pdf.File);
       }
@@ -837,6 +866,7 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
     stampStagedEditionDates(stageRoot, config.WorkId, publishedOn);
     if (entryTags?.length) installEntryLinks(stageRoot, contract.CanonicalBase, entryTags);
     for (const note of config.RelatedResults ?? []) installRelatedResult(root, stageRoot, contract, note);
+    installOptionalProofs(root, stageRoot, contract);
     installPanel(root, stageRoot, ledger);
     validateLedgerFiles(stageRoot, ledger, publicBase);
     ledger.PublishedBundleSha256 = directoryHash(stageRoot);
@@ -844,6 +874,7 @@ export function publishWork(configPath, { checkOnly = false, websiteRoot = defau
     writeJson(stagedLock, ledger);
     const discovery = renderDiscovery(root, { ledger, directory: stageRoot });
     if (checkOnly) {
+      inspectStage?.({stageRoot, stagedPdf, stagedLock, ledger});
       fs.rmSync(stageRoot, { recursive: true, force: true });
       removeManagedPath(stagedPdf);
       fs.rmSync(stagedLock, { force: true });

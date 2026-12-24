@@ -270,6 +270,36 @@ function historicalEntries(root, works, registry, allocate) {
   return exceptions;
 }
 
+// Unlike restored tombstones, these entries moved intact. Check the original
+// live addresses during installation and both sides of each redirect thereafter.
+function movedEntries(root, works, registry, check, exceptions) {
+  const file = path.join(root, 'publication/bimodules-links.json');
+  if (!fs.existsSync(file)) return;
+  const {Source, WorkId, Entries} = readJson(file);
+  const source = works.get(Source), work = works.get(WorkId);
+  if (!source || source.AIGenerated || !work?.AIGenerated || !source.RedirectWorks?.includes(WorkId)) throw Error('Invalid moved works');
+  const directory = check || fs.existsSync(path.resolve(root, work.PublicDirectory)) ? work.PublicDirectory : work.SourceBundle;
+  const pages = readJson(path.resolve(root, directory, '_meta/public-contract.json')).Routes;
+  const old = readJson(path.join(root, source.Lockfile)).Routes;
+  const rules = readJson(path.join(root, source.Retirements)).Routes;
+  for (const {Tag, OriginalPath, Label, Target} of Entries) {
+    const route = old.find(r => r.Path === OriginalPath && r.Kind === 'entry');
+    const anchor = route?.Fragments.find(f => f.Id === Label);
+    const migrated = route?.Status === 'redirect' && route.Target === Target &&
+      anchor?.Status === 'redirect' && anchor.Target === Target + '#' + Label;
+    const pending = !check && route?.Status === 'live' && anchor?.Status === 'live';
+    if ((!pending && !migrated) || exceptions.has(Tag) || decodeTag(Tag) >= companionStart ||
+        !OriginalPath.startsWith(source.PublicBase + 'entry/') ||
+        Target !== work.PublicBase + OriginalPath.slice(source.PublicBase.length) ||
+        registry.byTag.get(Tag) !== Target ||
+        !rules.some(r => r.Path === OriginalPath && r.Action === 'redirect' && r.Target === Target) ||
+        !pages.some(r => r.Kind === 'entry' && work.PublicBase + r.Path.slice(1) === Target &&
+          r.Fragments.some(f => f.Id === Label && f.Kind === 'latex-label')))
+      throw Error('Invalid moved tag ' + Tag);
+    exceptions.set(Tag, Target);
+  }
+}
+
 function updateEntryTags(root, allocate, check) {
   const registry = loadRegistry(root, { allowNew: allocate.length > 0 });
   validateReservedTags(root, registry);
@@ -278,6 +308,7 @@ function updateEntryTags(root, allocate, check) {
   // Old tags may predate a work's current block. Check only the collection,
   // including aliases, before writing any new assignments.
   const exceptions = historicalEntries(root, works, registry, allocate);
+  movedEntries(root, works, registry, check, exceptions);
   const editions = [...works.values()].sort((a, b) => b.PublicBase.length - a.PublicBase.length);
   for (const [tag, record] of registry.byTag) {
     const target = resolveTagTarget(registry, record);
